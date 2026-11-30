@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>말랑 워드 레이스 · 빔 화면</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jua&family=Noto+Sans+KR:wght@400;500;700;900&display=swap">
+<link rel="stylesheet" href="/host/host.css">
+<script type="importmap">{"imports":{"three":"/vendor/three.module.min.js"}}</script>
+<script src="/vendor/qrcode.js"></script>
+</head>
+<body>
+<div id="stageLayer" aria-hidden="true"></div>
+<canvas id="fxCanvas" aria-hidden="true"></canvas>
+<div id="frame">
+  <div id="ui">
+    <section id="scrSetup" class="screen" hidden></section>
+    <section id="scrLobby" class="screen" hidden></section>
+    <section id="scrGame" class="screen" hidden></section>
+    <section id="scrBoard" class="screen" hidden></section>
+    <section id="scrFinal" class="screen" hidden></section>
+  </div>
+  <div id="toasts" class="toasts"></div>
+  <div id="itemFeed" class="item-feed"></div>
+  <div id="floatLayer" class="float-layer"></div>
+  <div id="overlay" class="overlay" hidden></div>
+  <div id="modal" class="modal-wrap" hidden></div>
+  <div id="soundHint" class="sound-hint">🔊 화면을 한 번 클릭하면 소리가 켜져요</div>
+  <div id="boot" class="boot"><div class="boot-blob"></div><div class="boot-text">말랑 워드 레이스 준비 중…</div></div>
+</div>
+<div id="ctrl" class="ctrl"></div>
+<script type="module" src="/host/host.js"></script>
+</body>
+</html>
