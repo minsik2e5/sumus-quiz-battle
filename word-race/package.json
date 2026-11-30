@@ -1,14 +1,15 @@
 {
   "name": "word-race",
   "version": "1.0.0",
-  "description": "",
-  "main": "index.js",
+  "private": true,
+  "type": "module",
+  "description": "말랑 워드 레이스 - 교실용 실시간 영어 단어 퀴즈 (Cloudflare Workers + Durable Objects)",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy",
+    "test": "node --test test/",
+    "bots": "node scripts/bots.mjs"
   },
-  "keywords": [],
-  "author": "",
-  "license": "ISC",
   "devDependencies": {
     "wrangler": "^4.169.1"
   },

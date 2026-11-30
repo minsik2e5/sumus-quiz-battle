@@ -1,0 +1,1060 @@
+// 말랑 워드 레이스 — 순수 게임 엔진 (WebSocket/Cloudflare API 없음 → Node 에서 단위 테스트)
+// room.js 는 엔진이 돌려주는 [{to:'host'|'players'|pid, msg, close?}] 를 그대로 보내기만 한다.
+// 시계(now)·타이머(setTimer/clearTimer)·난수(random)는 주입 가능.
+
+import {
+  SCORE, ITEMS, ITEM_KEYS, ITEM_MAX, ITEM_PER_QUESTION, RECHARGE_STREAK, DEFAULT_TIME,
+  TEAM_COLORS, TEAM_NAMES, KINDS, COUNTDOWN_MS, AUTO_NEXT_MS, ANSWER_GRACE_MS, NAME_MAX, TEXT_MAX, CLOSE,
+} from '../public/shared/protocol.js';
+import { gradeKo, gradeEn, norm, meaningsOverlap, firstMask } from './grade.js';
+
+export const MAX_PLAYERS = 60;
+export const LOBBY_LEAVE_MS = 45000;   // 로비에서 끊긴 뒤 이 시간 지나면 명단에서 뺌
+const LOBBY_FLUSH_MS = 200;            // 로비 방송 묶음 간격 (입장 러시 때 메시지 폭주 방지)
+
+const str = (v, max) => (typeof v === 'string' ? v.normalize('NFC').replace(/[\u0000-\u001f\u007f\u200b-\u200f\u2028-\u202e\u2060-\u206f\ufeff]/g, '').trim().slice(0, max) : '');
+const int = (v, lo, hi, def) => {
+  const n = Math.round(Number(v));
+  return Number.isFinite(n) ? Math.min(hi, Math.max(lo, n)) : def;
+};
+
+// ───────────────────────── 설정 검증 ─────────────────────────
+
+const DEFAULT_CONFIG = {
+  mode: 'solo', teamCount: 2, teamPick: 'auto', kinds: ['mc_en_ko'], order: 'random', count: 20,
+  time: { ...DEFAULT_TIME }, words: [], pool: [], trivia: [], triviaEvery: 5, boardEvery: 5, auto: false,
+};
+
+function cleanWord(w, i) {
+  if (!w || typeof w !== 'object') return null;
+  const word = str(w.word, 60);
+  const meaning = str(w.meaning, 160);
+  if (!word || !meaning) return null;
+  return { id: str(w.id, 64) || `w${i}`, word, meaning, pos: str(w.pos, 4), pic: str(w.pic, 24) };
+}
+
+function cleanList(list, max) {
+  const out = [];
+  const seen = new Set();
+  if (!Array.isArray(list)) return out;
+  for (let i = 0; i < list.length && out.length < max; i++) {
+    const w = cleanWord(list[i], i);
+    if (w && !seen.has(w.id)) { seen.add(w.id); out.push(w); }
+  }
+  return out;
+}
+
+function cleanTrivia(list) {
+  const out = [];
+  const seen = new Set();
+  if (!Array.isArray(list)) return out;
+  for (let i = 0; i < list.length && out.length < 500; i++) {
+    const t = list[i];
+    if (!t || typeof t !== 'object' || !Array.isArray(t.choices) || t.choices.length !== 4) continue;
+    const choices = t.choices.map((c) => str(String(c ?? ''), 60));
+    const q = str(t.q, 200);
+    const answer = Number(t.answer);
+    if (!q || choices.some((c) => !c) || new Set(choices).size !== 4 || !Number.isInteger(answer) || answer < 0 || answer > 3) continue;
+    const id = str(t.id, 64) || `t${i}`;
+    if (seen.has(id)) continue;
+    seen.add(id);
+    out.push({ id, q, choices, answer, pic: str(t.pic, 24) });
+  }
+  return out;
+}
+
+/** 빔이 보낸 setup 을 믿지 않고 깨끗하게 */
+export function sanitizeConfig(raw) {
+  const c = raw && typeof raw === 'object' ? raw : {};
+  const kinds = Array.isArray(c.kinds) ? [...new Set(c.kinds.filter((k) => KINDS.includes(k)))] : [];
+  const t = c.time && typeof c.time === 'object' ? c.time : {};
+  return {
+    mode: c.mode === 'team' ? 'team' : 'solo',
+    teamCount: int(c.teamCount, 2, 4, 2),
+    teamPick: c.teamPick === 'choose' ? 'choose' : 'auto',
+    kinds: kinds.length ? kinds : ['mc_en_ko'],
+    order: c.order === 'sequential' ? 'sequential' : 'random',
+    count: int(c.count, 1, 500, 20),
+    time: { mc: int(t.mc, 5, 120, DEFAULT_TIME.mc), type: int(t.type, 5, 180, DEFAULT_TIME.type), trivia: int(t.trivia, 5, 120, DEFAULT_TIME.trivia) },
+    words: cleanList(c.words, 2000),
+    pool: cleanList(c.pool, 5000),
+    trivia: cleanTrivia(c.trivia),
+    triviaEvery: int(c.triviaEvery, 0, 100, 5),
+    boardEvery: int(c.boardEvery, 0, 100, 5),
+    auto: c.auto === true,
+  };
+}
+
+// ───────────────────────── 문제 만들기 ─────────────────────────
+
+// 교재 범위가 너무 작을 때만 쓰는 비상용 오답 보기
+const FALLBACK_WORDS = [
+  ['apple', '사과', '명'], ['school', '학교', '명'], ['friend', '친구', '명'], ['water', '물', '명'],
+  ['window', '창문', '명'], ['river', '강', '명'], ['run', '달리다', '동'], ['sleep', '자다', '동'],
+  ['read', '읽다', '동'], ['sing', '노래하다', '동'], ['open', '열다', '동'], ['happy', '행복한', '형'],
+  ['tall', '키가 큰', '형'], ['cold', '추운', '형'], ['quickly', '빨리', '부'], ['often', '자주', '부'],
+].map(([word, meaning, pos], i) => ({ id: `fb:${i}`, word, meaning, pos, pic: '' }));
+
+export function shuffle(arr, random = Math.random) {
+  const a = arr.slice();
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+
+/** 오답 보기 3개: 같은 품사 우선, 정답과 뜻/철자 같은 것 제외, 중복 없음 */
+export function pickDistractors(w, pool, field, random = Math.random, need = 3) {
+  const taken = new Set([field === 'word' ? norm(w.word) : norm(w.meaning)]);
+  const ok = (c) => {
+    if (!c || c.id === w.id) return false;
+    if (norm(c.word) === norm(w.word)) return false;
+    const key = field === 'word' ? norm(c.word) : norm(c.meaning);
+    if (!key || taken.has(key)) return false;
+    if (meaningsOverlap(c.meaning, w.meaning)) return false;
+    return true;
+  };
+  const out = [];
+  const take = (list) => {
+    for (const c of list) {
+      if (out.length >= need) return;
+      if (ok(c)) {
+        out.push(field === 'word' ? c.word : c.meaning);
+        taken.add(field === 'word' ? norm(c.word) : norm(c.meaning));
+      }
+    }
+  };
+  const same = [], other = [];
+  for (const c of pool) (w.pos && c.pos === w.pos ? same : other).push(c);
+  take(shuffle(same, random));
+  take(shuffle(other, random));
+  take(shuffle(FALLBACK_WORDS, random));
+  return out;
+}
+
+function timeFor(kind, time) {
+  return kind === 'trivia' ? time.trivia : kind.startsWith('type') ? time.type : time.mc;
+}
+
+function wordQuestion(kind, w, pool, config, random) {
+  const q = { kind, wordId: w.id, word: w.word, meaning: w.meaning, pos: w.pos || '', pic: w.pic || '', isTrivia: false, timeLimit: timeFor(kind, config.time) };
+  if (kind === 'mc_en_ko' || kind === 'mc_ko_en') {
+    const field = kind === 'mc_en_ko' ? 'meaning' : 'word';
+    const right = w[field];
+    const choices = shuffle([right, ...pickDistractors(w, pool, field, random)], random);
+    q.prompt = kind === 'mc_en_ko' ? w.word : w.meaning;
+    q.choices = choices;
+    q.answer = choices.indexOf(right);
+    q.answerText = right;
+  } else if (kind === 'type_ko') {
+    q.prompt = w.word;
+    q.answer = null;
+    q.answerText = w.meaning;
+  } else {
+    q.prompt = w.meaning;
+    q.answer = null;
+    q.answerText = w.word;
+    const parts = w.word.split(/\s+/).filter(Boolean).map((p) => p.length);
+    q.len = parts.reduce((a, b) => a + b, 0);
+    if (parts.length > 1) q.parts = parts; // 여러 단어(구동사)면 칸 나누기용
+  }
+  return q;
+}
+
+function triviaQuestion(t, config, random) {
+  const order = shuffle([0, 1, 2, 3], random);
+  const choices = order.map((i) => t.choices[i]);
+  const answer = order.indexOf(t.answer);
+  return {
+    kind: 'trivia', triviaId: t.id, prompt: t.q, pos: '', choices, answer, answerText: t.choices[t.answer],
+    pic: t.pic || '', isTrivia: true, timeLimit: config.time.trivia,
+  };
+}
+
+/** 설정 → 문제 순서 (단어 + N문제마다 상식) */
+export function buildQuestions(config, random = Math.random) {
+  let words = config.words.slice();
+  if (config.order === 'random') words = shuffle(words, random);
+  words = words.slice(0, Math.min(config.count, words.length));
+  // 오답 보기 후보 = pool ∪ words
+  const pool = config.pool.length ? config.pool.slice() : [];
+  const ids = new Set(pool.map((p) => p.id));
+  for (const w of config.words) if (!ids.has(w.id)) pool.push(w);
+  // 유형 섞기: 고르게 나눈 뒤 셔플
+  const kinds = [];
+  for (let i = 0; i < words.length; i++) kinds.push(config.kinds[i % config.kinds.length]);
+  const kindSeq = config.kinds.length > 1 ? shuffle(kinds, random) : kinds;
+  const trivia = config.order === 'random' ? shuffle(config.trivia, random) : config.trivia.slice();
+  const out = [];
+  let ti = 0;
+  words.forEach((w, i) => {
+    out.push(wordQuestion(kindSeq[i], w, pool, config, random));
+    const k = i + 1;
+    // 마지막 단어 문제 뒤에는 끼우지 않음 (마지막은 단어로 마무리)
+    if (config.triviaEvery > 0 && k % config.triviaEvery === 0 && k < words.length && ti < trivia.length) {
+      out.push(triviaQuestion(trivia[ti++], config, random));
+    }
+  });
+  out.forEach((q, i) => { q.qi = i; });
+  return out;
+}
+
+/** 공개용 문제 (정답 없음) */
+function publicQuestion(q, total) {
+  const pq = { qi: q.qi, n: q.qi + 1, total, kind: q.kind, prompt: q.prompt, pos: q.pos || '', endsAt: q.endsAt, timeLimit: q.timeLimit, isTrivia: !!q.isTrivia };
+  if (q.choices) pq.choices = q.choices;
+  if (q.len != null) pq.len = q.len;
+  if (q.parts) pq.parts = q.parts;
+  if (q.isTrivia && q.pic) pq.pic = q.pic;
+  return pq;
+}
+
+// ───────────────────────── 이름 ─────────────────────────
+
+const BAD_WORDS = ['시발', '씨발', '씨빨', '시빨', 'ㅅㅂ', 'ㅆㅂ', '병신', 'ㅂㅅ', '븅신', '개새', '개색', '좆', '존나', 'ㅈㄴ', '썅', '니미', '느금', '지랄', 'ㅈㄹ', '꺼져', '미친', '섹스', '야동', '자지', '보지', '닥쳐', '애미', '애비', 'fuck', 'shit', 'bitch', 'sex', 'porn', 'dick', 'pussy'];
+
+export function cleanName(raw) {
+  const s = str(raw, 40).replace(/\s+/g, ' ').replace(/[<>]/g, '');
+  const name = Array.from(s).slice(0, NAME_MAX).join('').trim();
+  if (!name) return { error: '이름을 써 주세요' };
+  const flat = s.toLowerCase().replace(/[\s0-9._\-~!@#$%^&*()+=]/g, '');
+  if (BAD_WORDS.some((b) => flat.includes(b))) return { error: '고운 이름을 써 주세요 🙂' };
+  return { name };
+}
+
+function cleanAvatar(a) {
+  const o = a && typeof a === 'object' ? a : {};
+  const id = (v, def) => (typeof v === 'string' && /^[a-z][a-z0-9_-]{0,19}$/.test(v) ? v : def);
+  return { animal: id(o.animal, 'bear'), color: int(o.color, 0, 9, 0), acc: id(o.acc, 'none') };
+}
+
+const PID_RE = /^[A-Za-z0-9_-]{8,48}$/;
+
+// ───────────────────────── 엔진 ─────────────────────────
+
+export class Game {
+  constructor({ code = '0000', joinUrl = '', now = () => Date.now(), setTimer = (fn, ms) => setTimeout(fn, ms), clearTimer = (h) => clearTimeout(h), random = Math.random, onOutput = () => {} } = {}) {
+    Object.assign(this, { code, joinUrl, now, setTimer, clearTimer, random, onOutput });
+    this.config = { ...DEFAULT_CONFIG };
+    this.configSet = false;
+    this.phase = 'lobby';
+    this.players = new Map();      // pid → 상태
+    this.kicked = new Set();
+    this.questions = [];
+    this.qi = -1;
+    this.paused = false;
+    this.pausedRemaining = 0;
+    this.answers = new Map();      // pid → {choice|text, ok, at, rem}
+    this.used = new Map();         // 개인전 pid / 팀전 'T0' → {item, pid}
+    this.hints = new Map();        // 같은 키 → hint 페이로드 (재접속 복구용)
+    this.teamItems = [];           // 팀전: 팀별 아이템 주머니
+    this.teamStats = [];           // 팀전: 마지막 문제 {correct, of, gain}
+    this.lastReveal = null;
+    this.podium = [];
+    this.leader = null;
+    this.countdownEndsAt = 0;
+    this.joinSeq = 0;
+    this.version = 0;              // 저장할 만한 변화가 생길 때마다 +1
+    this._timers = new Map();
+    this._out = null;
+  }
+
+  // ── 출력/타이머 헬퍼 ──
+  _capture(fn) {
+    if (this._out) { fn(); return []; }
+    const out = (this._out = []);
+    try { fn(); } finally { this._out = null; }
+    return out;
+  }
+  _emit(to, msg, extra) {
+    const item = { to, msg: { ...msg, now: this.now() } };
+    if (extra) Object.assign(item, extra);
+    this._out.push(item);
+  }
+  _setTimer(name, ms, fn) {
+    this._clearTimer(name);
+    const h = this.setTimer(() => {
+      if (this._timers.get(name) !== h) return;
+      this._timers.delete(name);
+      const out = this._capture(fn);
+      if (out.length) this.onOutput(out);
+    }, Math.max(0, ms));
+    this._timers.set(name, h);
+  }
+  _clearTimer(name) {
+    const h = this._timers.get(name);
+    if (h !== undefined) { this.clearTimer(h); this._timers.delete(name); }
+  }
+  dispose() {
+    for (const h of this._timers.values()) this.clearTimer(h);
+    this._timers.clear();
+  }
+  hasPhaseTimer() { return this._timers.has('phase'); }
+
+  get isTeam() { return this.config.mode === 'team'; }
+  get q() { return this.questions[this.qi]; }
+
+  // ── 공개 객체 ──
+  publicPlayer(p) {
+    return { pid: p.pid, name: p.name, avatar: p.avatar, team: p.team, online: p.online, score: p.score, rank: p.rank };
+  }
+  playersList() { return [...this.players.values()].map((p) => this.publicPlayer(p)); }
+  onlineCount() { let n = 0; for (const p of this.players.values()) if (p.online) n++; return n; }
+
+  freshItems() { return Object.fromEntries(ITEM_KEYS.map((k) => [k, ITEMS[k].start])); }
+  itemsOf(p) {
+    if (this.isTeam && p.team != null && this.teamItems[p.team]) return this.teamItems[p.team];
+    return p.items;
+  }
+  useKey(p) { return this.isTeam && p.team != null ? `T${p.team}` : p.pid; }
+  teamMembers(t) { return [...this.players.values()].filter((p) => p.team === t); }
+
+  /** 점수 내림차순, 동점 같은 등수 */
+  sorted() {
+    return [...this.players.values()].sort((a, b) => b.score - a.score || a.joinedAt - b.joinedAt);
+  }
+  rankAll() {
+    let rank = 0, prev = null;
+    this.sorted().forEach((p, i) => {
+      if (p.score !== prev) { rank = i + 1; prev = p.score; }
+      p.rank = rank;
+    });
+  }
+  ranking(mode = 'question') {
+    return this.sorted().map((p) => ({
+      pid: p.pid, name: p.name, avatar: p.avatar, team: p.team, online: p.online, score: p.score, rank: p.rank,
+      delta: mode === 'board' ? p.score - (p.boardScore ?? 0) : p.lastGain || 0,
+      prevRank: mode === 'board' ? p.boardRank ?? null : p.prevRank ?? null,
+    }));
+  }
+  teams() {
+    if (!this.isTeam) return [];
+    const list = [];
+    for (let t = 0; t < this.config.teamCount; t++) {
+      const mem = this.teamMembers(t);
+      const total = mem.reduce((s, p) => s + p.score, 0);
+      list.push({ team: t, name: TEAM_NAMES[t], color: TEAM_COLORS[t], score: mem.length ? Math.round(total / mem.length) : 0, total, members: mem.length, rank: 0 });
+    }
+    const order = list.slice().sort((a, b) => b.score - a.score || a.team - b.team);
+    let rank = 0, prev = null;
+    order.forEach((x, i) => { if (x.score !== prev) { rank = i + 1; prev = x.score; } x.rank = rank; });
+    return list;
+  }
+  teamBlock(p, teams = this.teams()) {
+    if (!this.isTeam || p.team == null || !teams[p.team]) return undefined;
+    const t = teams[p.team];
+    const s = this.teamStats[p.team] || { correct: 0, of: t.members, gain: 0 };
+    return { rank: t.rank, score: t.score, correct: s.correct, of: s.of, gain: s.gain };
+  }
+  teamCounts() {
+    if (!this.isTeam) return null;
+    const c = new Array(this.config.teamCount).fill(0);
+    for (const p of this.players.values()) if (p.team != null && p.team < c.length) c[p.team]++;
+    return c;
+  }
+
+  /** 팀 화면 스냅샷 (같은 팀 폰들이 같은 화면) */
+  teamState(t) {
+    const members = this.teamMembers(t);
+    const inQ = this.phase === 'question';
+    const used = inQ ? this.used.get(`T${t}`) : null;
+    let answered = 0, of = 0;
+    const list = members.map((p) => {
+      const a = inQ && this.answers.has(p.pid);
+      if (a) answered++;
+      if (p.online || a) of++;
+      return { pid: p.pid, name: p.name, avatar: p.avatar, answered: a, online: p.online };
+    });
+    return { qi: this.qi, team: t, members: list, answered, of, items: { ...(this.teamItems[t] || this.freshItems()) }, used: used ? used.item : null };
+  }
+  _sendTeam(t) {
+    if (!this.isTeam || t == null) return;
+    const msg = { t: 'team', ...this.teamState(t) };
+    for (const p of this.teamMembers(t)) if (p.online) this._emit(p.pid, msg);
+  }
+  _sendAllTeams() {
+    if (!this.isTeam) return;
+    for (let t = 0; t < this.config.teamCount; t++) this._sendTeam(t);
+  }
+
+  // ── 팀 배정 ──
+  smallestTeam(exceptPid) {
+    const c = new Array(this.config.teamCount).fill(0);
+    for (const p of this.players.values()) if (p.pid !== exceptPid && p.team != null && p.team < c.length) c[p.team]++;
+    let best = 0;
+    for (let t = 1; t < c.length; t++) if (c[t] < c[best]) best = t;
+    return best;
+  }
+  /** 팀 규칙 맞추기: 개인전이면 팀 없음, 팀전이면 잘못된 팀 정리 (+auto 면 인원 균형) */
+  ensureTeams({ assignAll = false } = {}) {
+    if (!this.isTeam) { for (const p of this.players.values()) p.team = null; return; }
+    const n = this.config.teamCount;
+    for (const p of this.players.values()) if (p.team != null && (p.team < 0 || p.team >= n)) p.team = null;
+    if (this.config.teamPick === 'auto' || assignAll) {
+      for (const p of this.players.values()) if (p.team == null) p.team = this.smallestTeam(p.pid);
+    }
+    if (this.config.teamPick === 'auto') {
+      // 인원 차이가 2 이상이면 큰 팀의 늦게 온 사람을 작은 팀으로
+      for (let guard = 0; guard < 100; guard++) {
+        const c = this.teamCounts();
+        const max = c.indexOf(Math.max(...c)), min = c.indexOf(Math.min(...c));
+        if (c[max] - c[min] < 2) break;
+        const mover = this.teamMembers(max).sort((a, b) => b.joinedAt - a.joinedAt)[0];
+        mover.team = min;
+      }
+    }
+    while (this.teamItems.length < n) this.teamItems.push(this.freshItems());
+  }
+  shuffleTeams() {
+    const list = shuffle([...this.players.values()], this.random);
+    list.forEach((p, i) => { p.team = i % this.config.teamCount; });
+  }
+
+  // ───────── 입구: 빔 ─────────
+
+  /** 빔 접속/새로고침 → 전체 스냅샷 */
+  hello() { return this._capture(() => this._hello()); }
+  _hello() {
+    const { pool, ...cfg } = this.config;
+    const msg = {
+      t: 'hello', code: this.code, phase: this.phase, config: { ...cfg, poolCount: pool.length }, configSet: this.configSet,
+      players: this.playersList(), joinUrl: this.joinUrl, total: this.questions.length, paused: this.paused,
+    };
+    if (this.paused && this.phase === 'question') msg.remaining = this.pausedRemaining;
+    if (this.phase === 'countdown') msg.countdown = { endsAt: this.countdownEndsAt };
+    if (this.phase === 'question' && this.q) {
+      msg.question = { ...publicQuestion(this.q, this.questions.length), answered: this.answers.size, of: this.onlineCount() };
+      msg.answeredPids = [...this.answers.keys()];
+    }
+    if (this.phase !== 'lobby') { msg.ranking = this.ranking(this.phase === 'board' ? 'board' : 'question'); msg.teams = this.teams(); }
+    if (this.phase === 'reveal' && this.lastReveal) msg.reveal = this.lastReveal;
+    if (this.phase === 'final') msg.podium = this.podium;
+    this._emit('host', msg);
+  }
+
+  host(msg) {
+    return this._capture(() => {
+      if (!msg || typeof msg !== 'object') return;
+      switch (msg.t) {
+        case 'setup': return this._setup(msg.config);
+        case 'start': return this._start();
+        case 'next': return this._next();
+        case 'skip': if (this.phase === 'question') this._reveal(); return;
+        case 'pause': return this._pause();
+        case 'resume': return this._resume();
+        case 'kick': return this._kick(msg.pid);
+        case 'setTeam': return this._setTeam(msg.pid, msg.team);
+        case 'shuffleTeams':
+          if (!this.isTeam) return;
+          this.shuffleTeams();
+          return this._teamsChanged({ type: 'team', pid: null });
+        case 'end': if (this.phase !== 'lobby') this._final(); return;
+        case 'restart': return this._restart();
+        case 'hello': return this._hello();
+        default: return;
+      }
+    });
+  }
+
+  _hostError(text) { this._emit('host', { t: 'error', msg: text }); }
+
+  _setup(raw) {
+    if (this.phase !== 'lobby') return this._hostError('게임 중에는 설정을 바꿀 수 없어요');
+    const prevTeam = this.isTeam, prevCount = this.config.teamCount;
+    this.config = sanitizeConfig(raw);
+    this.configSet = true;
+    if (this.isTeam && (!prevTeam || prevCount !== this.config.teamCount)) this.teamItems = [];
+    this.ensureTeams();
+    this.version++;
+    const preview = this.config.words.length ? buildQuestions({ ...this.config, order: 'sequential' }, () => 0).length : 0;
+    this._emit('host', { t: 'setupOk', total: preview, words: Math.min(this.config.count, this.config.words.length), trivia: this.config.trivia.length });
+    this._emit('host', { t: 'players', players: this.playersList() });
+    this._lobbyDirty();
+  }
+
+  _resetScores() {
+    for (const p of this.players.values()) {
+      Object.assign(p, { score: 0, streak: 0, items: this.freshItems(), rank: 1, prevRank: null, boardRank: null, boardScore: 0, lastGain: 0, last: null });
+    }
+    this.teamItems = this.isTeam ? Array.from({ length: this.config.teamCount }, () => this.freshItems()) : [];
+    this.teamStats = [];
+    this.leader = null;
+    this.lastReveal = null;
+    this.podium = [];
+  }
+
+  _start() {
+    if (this.phase !== 'lobby') return this._hostError('이미 시작했어요');
+    if (!this.configSet || !this.config.words.length) return this._hostError('단어를 1개 이상 골라 주세요');
+    this.questions = buildQuestions(this.config, this.random);
+    if (!this.questions.length) return this._hostError('문제를 만들 수 없어요');
+    this._clearTimer('lobby');
+    this.ensureTeams({ assignAll: true });
+    this._resetScores();
+    this.rankAll();
+    for (const p of this.players.values()) { p.boardRank = p.rank; p.boardScore = 0; }
+    this.qi = -1;
+    this.phase = 'countdown';
+    this.paused = false;
+    this.version++;
+    this.countdownEndsAt = this.now() + COUNTDOWN_MS;
+    if (this.isTeam) this._emit('host', { t: 'players', players: this.playersList(), event: { type: 'team', pid: null } });
+    this._emit('host', { t: 'countdown', endsAt: this.countdownEndsAt, total: this.questions.length });
+    this._emit('players', { t: 'countdown', endsAt: this.countdownEndsAt, total: this.questions.length });
+    if (this.isTeam) for (const p of this.players.values()) if (p.online) this._emit(p.pid, { t: 'team', ...this.teamState(p.team) });
+    this._setTimer('phase', COUNTDOWN_MS, () => this._beginQuestion(0));
+  }
+
+  _beginQuestion(qi) {
+    const q = this.questions[qi];
+    if (!q) return this._final();
+    this.qi = qi;
+    this.phase = 'question';
+    this.paused = false;
+    this.answers = new Map();
+    this.used = new Map();
+    this.hints = new Map();
+    q.endsAt = this.now() + q.timeLimit * 1000;
+    this.version++;
+    const pq = publicQuestion(q, this.questions.length);
+    this._emit('host', { t: 'question', ...pq, answered: 0, of: this.onlineCount() });
+    this._emit('players', { t: 'question', ...pq });
+    this._sendAllTeams();
+    this._setTimer('phase', q.endsAt - this.now() + ANSWER_GRACE_MS, () => this._reveal());
+  }
+
+  _next() {
+    if (this.phase === 'question') return this._reveal();
+    if (this.phase === 'reveal') {
+      const last = this.qi >= this.questions.length - 1;
+      if (last) return this._final();
+      const be = this.config.boardEvery;
+      if (be > 0 && (this.qi + 1) % be === 0) return this._board();
+      return this._beginQuestion(this.qi + 1);
+    }
+    if (this.phase === 'board') {
+      if (this.qi >= this.questions.length - 1) return this._final();
+      return this._beginQuestion(this.qi + 1);
+    }
+  }
+
+  _pause() {
+    if (this.paused) return;
+    const m = { t: 'paused', qi: this.qi };
+    if (this.phase === 'question') {
+      this.pausedRemaining = Math.max(0, this.q.endsAt - this.now());
+      this._clearTimer('phase');
+      m.remaining = this.pausedRemaining;
+    } else if ((this.phase === 'reveal' || this.phase === 'board') && this._timers.has('phase')) {
+      this._clearTimer('phase'); // auto 모드의 자동 다음을 멈춤
+    } else return;
+    this.paused = true;
+    this.version++;
+    this._emit('host', m);
+    this._emit('players', m);
+  }
+
+  _resume() {
+    if (!this.paused) return;
+    this.paused = false;
+    this.version++;
+    if (this.phase === 'question') {
+      const q = this.q;
+      q.endsAt = this.now() + this.pausedRemaining;
+      this._setTimer('phase', this.pausedRemaining + ANSWER_GRACE_MS, () => this._reveal());
+      const m = { t: 'resumed', qi: this.qi, endsAt: q.endsAt };
+      this._emit('host', m);
+      this._emit('players', m);
+      return;
+    }
+    if (this.config.auto && (this.phase === 'reveal' || this.phase === 'board')) this._setTimer('phase', AUTO_NEXT_MS, () => this._next());
+    const m = { t: 'resumed', qi: this.qi };
+    this._emit('host', m);
+    this._emit('players', m);
+  }
+
+  _reveal() {
+    if (this.phase !== 'question') return;
+    this._clearTimer('phase');
+    const q = this.q;
+    const limitMs = q.timeLimit * 1000;
+    this.phase = 'reveal';
+    this.paused = false;
+    // 이전 순위 기억
+    for (const p of this.players.values()) p.prevRank = p.rank;
+    const prevLeader = this.leader;
+    const results = [];
+    const recharged = new Map();   // 키(pid 또는 T팀) → 충전된 아이템
+    let fastest = null, fastestAt = Infinity;
+    const dist = q.choices ? [0, 0, 0, 0] : undefined;
+    const typed = q.choices ? undefined : [];
+    for (const p of this.players.values()) {
+      const a = this.answers.get(p.pid);
+      const key = this.useKey(p);
+      const dbl = this.used.get(key)?.item === 'double';
+      let gain = 0;
+      if (a && dist && a.choice >= 0 && a.choice < 4) dist[a.choice]++;
+      if (a && typed) typed.push({ pid: p.pid, text: a.text, ok: a.ok });
+      if (a && a.ok) {
+        p.streak++;
+        gain = SCORE.base + SCORE.speed * (Math.min(limitMs, Math.max(0, a.rem)) / limitMs);
+        if (p.streak >= SCORE.streakFrom) gain += SCORE.streakBonus;
+        if (dbl) gain *= 2;
+        gain = Math.round(gain);
+        if (a.at < fastestAt) { fastestAt = a.at; fastest = p.pid; }
+        if (p.streak % RECHARGE_STREAK === 0) {
+          const bag = this.itemsOf(p);
+          const can = ITEM_KEYS.filter((k) => bag[k] < ITEM_MAX);
+          if (can.length) {
+            const pick = can[Math.floor(this.random() * can.length)];
+            bag[pick]++;
+            if (!recharged.has(key)) recharged.set(key, pick);
+          }
+        }
+      } else {
+        p.streak = 0;
+      }
+      p.score += gain;
+      p.lastGain = gain;
+      results.push({ pid: p.pid, ok: !!(a && a.ok), gain, streak: p.streak, double: dbl, answered: !!a });
+    }
+    this.rankAll();
+    const ranking = this.ranking('question');
+    const teams = this.teams();
+    if (this.isTeam) {
+      this.teamStats = teams.map((t) => {
+        const mem = this.teamMembers(t.team);
+        const correct = mem.filter((p) => this.answers.get(p.pid)?.ok).length;
+        const gainSum = mem.reduce((s, p) => s + p.lastGain, 0);
+        return { correct, of: mem.length, gain: mem.length ? Math.round(gainSum / mem.length) : 0 };
+      });
+    }
+    const top = ranking[0];
+    this.leader = top && top.score > 0 ? top.pid : null;
+    const last = this.qi >= this.questions.length - 1;
+    const reveal = {
+      qi: q.qi, kind: q.kind, answer: q.answer ?? null, answerText: q.answerText, results, ranking, teams,
+      leader: this.leader, prevLeader, fastest, last,
+    };
+    if (dist) reveal.dist = dist;
+    if (typed) reveal.typed = typed;
+    if (q.pic && !q.isTrivia) reveal.pic = q.pic;
+    if (q.kind !== 'trivia') { reveal.word = q.word; reveal.meaning = q.meaning; }
+    this.lastReveal = reveal;
+    this.version++;
+    this._emit('host', { t: 'reveal', ...reveal });
+    const of = this.players.size;
+    let ri = 0;
+    for (const p of this.players.values()) {
+      const r = results[ri++];
+      const res = {
+        t: 'result', qi: q.qi, ok: r.ok, gain: r.gain, score: p.score, rank: p.rank, of, streak: p.streak, answerText: q.answerText,
+        items: { ...this.itemsOf(p) }, answered: r.answered, double: r.double, last,
+      };
+      const rc = recharged.get(this.useKey(p));
+      if (rc) res.recharged = rc;
+      const tb = this.teamBlock(p, teams);
+      if (tb) res.team = tb;
+      p.last = res;
+      if (p.online) this._emit(p.pid, res);
+    }
+    if (this.config.auto) this._setTimer('phase', AUTO_NEXT_MS, () => this._next());
+  }
+
+  _board() {
+    this.phase = 'board';
+    this.paused = false;
+    const ranking = this.ranking('board');
+    const teams = this.teams();
+    for (const p of this.players.values()) { p.boardRank = p.rank; p.boardScore = p.score; }
+    this.version++;
+    this._emit('host', { t: 'board', ranking, teams, qi: this.qi, total: this.questions.length });
+    const of = this.players.size;
+    for (const p of this.players.values()) {
+      const m = { t: 'board', rank: p.rank, of, score: p.score };
+      const tb = this.teamBlock(p, teams);
+      if (tb) m.team = tb;
+      p.last = m;
+      if (p.online) this._emit(p.pid, m);
+    }
+    if (this.config.auto) this._setTimer('phase', AUTO_NEXT_MS, () => this._next());
+  }
+
+  _final() {
+    this._clearTimer('phase');
+    this.phase = 'final';
+    this.paused = false;
+    this.rankAll();
+    const sorted = this.sorted();
+    this.podium = sorted.slice(0, 3).map((p) => p.pid);
+    const ranking = this.ranking('question');
+    const teams = this.teams();
+    this.version++;
+    this._emit('host', { t: 'final', ranking, teams, podium: this.podium });
+    const of = this.players.size;
+    for (const p of this.players.values()) {
+      const m = { t: 'final', rank: p.rank, of, score: p.score, podium: this.podium.includes(p.pid) };
+      const tb = this.teamBlock(p, teams);
+      if (tb) m.team = tb;
+      p.last = m;
+      if (p.online) this._emit(p.pid, m);
+    }
+  }
+
+  _restart() {
+    this._clearTimer('phase');
+    // 끊긴 학생은 명단에서 정리 (다시 오면 같은 pid 로 새로 들어옴)
+    for (const p of [...this.players.values()]) {
+      if (!p.online) { this._clearTimer(`leave:${p.pid}`); this.players.delete(p.pid); }
+    }
+    this.phase = 'lobby';
+    this.paused = false;
+    this.questions = [];
+    this.qi = -1;
+    this.answers = new Map();
+    this.used = new Map();
+    this.hints = new Map();
+    this.ensureTeams();
+    this._resetScores();
+    this.version++;
+    this._hello();
+    for (const p of this.players.values()) if (p.online) this._emit(p.pid, this._welcome(p));
+  }
+
+  _kick(pid) {
+    const p = this.players.get(pid);
+    if (!p) return;
+    this.players.delete(pid);
+    this.kicked.add(pid);
+    this._clearTimer(`leave:${pid}`);
+    this.answers.delete(pid);
+    this.version++;
+    this._emit(pid, { t: 'kicked' }, { close: CLOSE.KICKED });
+    this._emit('host', { t: 'players', players: this.playersList(), event: { type: 'kick', pid } });
+    this._lobbyDirty();
+    if (this.phase === 'question') { this._sendTeam(p.team); this._checkAllAnswered(); }
+  }
+
+  _setTeam(pid, team) {
+    const p = this.players.get(pid);
+    const t = Number(team);
+    if (!p || !this.isTeam || !Number.isInteger(t) || t < 0 || t >= this.config.teamCount) return;
+    if (p.team === t) return;
+    p.team = t;
+    this._teamsChanged({ type: 'team', pid });
+  }
+
+  _teamsChanged(event) {
+    this.version++;
+    this._emit('host', { t: 'players', players: this.playersList(), event });
+    this._lobbyDirty();
+    if (this.phase === 'question') this._sendAllTeams();
+  }
+
+  // ───────── 입구: 학생 ─────────
+
+  /** join → {pid, out} 또는 {error, close?, out:[]} */
+  join(msg) {
+    let result = null;
+    const out = this._capture(() => { result = this._join(msg || {}); });
+    return { ...result, out };
+  }
+
+  _join(msg) {
+    let pid = typeof msg.pid === 'string' && PID_RE.test(msg.pid) ? msg.pid : null;
+    if (pid && this.kicked.has(pid)) return { error: '선생님이 내보냈어요', close: CLOSE.KICKED };
+    let p = pid ? this.players.get(pid) : null;
+    if (p) {
+      // 재접속: 점수/아이템 유지. 로비에서는 이름/캐릭터 바꾸기 허용
+      if (this.phase === 'lobby') {
+        if (msg.name != null) {
+          const n = cleanName(msg.name);
+          if (n.error) return { error: n.error };
+          p.name = this.uniqueName(n.name, p.pid);
+        }
+        if (msg.avatar) p.avatar = cleanAvatar(msg.avatar);
+        if (this.isTeam && this.config.teamPick === 'choose' && msg.team != null) this._pick(p, msg.team);
+      }
+      const wasOnline = p.online;
+      p.online = true;
+      this._clearTimer(`leave:${p.pid}`);
+      this.version++;
+      this._emit(p.pid, this._welcome(p));
+      this._emit('host', { t: 'players', players: this.playersList(), event: { type: wasOnline ? 'join' : 'online', pid: p.pid } });
+    } else {
+      if (this.players.size >= MAX_PLAYERS) return { error: '방이 꽉 찼어요' };
+      const n = cleanName(msg.name);
+      if (n.error) return { error: n.error };
+      if (!pid) pid = this.newPid();
+      p = {
+        pid, name: this.uniqueName(n.name, pid), avatar: cleanAvatar(msg.avatar), team: null, online: true,
+        score: 0, streak: 0, items: this.freshItems(), rank: 1, prevRank: null, boardRank: null, boardScore: 0, lastGain: 0,
+        joinedAt: ++this.joinSeq, last: null,
+      };
+      this.players.set(pid, p);
+      if (this.isTeam) {
+        const want = Number(msg.team);
+        const choose = this.phase === 'lobby' && this.config.teamPick === 'choose';
+        if (choose && Number.isInteger(want) && want >= 0 && want < this.config.teamCount) p.team = want;
+        else if (!choose) p.team = this.smallestTeam(pid);
+        if (this.phase === 'lobby') this.ensureTeams();
+      }
+      if (this.phase !== 'lobby') {
+        this.rankAll();
+        if (p.boardRank == null) p.boardRank = p.rank;
+      }
+      this.version++;
+      this._emit(pid, this._welcome(p));
+      this._emit('host', { t: 'players', players: this.playersList(), event: { type: 'join', pid } });
+    }
+    this._lobbyDirty();
+    if (this.phase === 'question') this._sendTeam(p.team);
+    return { pid: p.pid };
+  }
+
+  newPid() {
+    const abc = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789';
+    let s = '';
+    for (let i = 0; i < 16; i++) s += abc[Math.floor(this.random() * abc.length)];
+    return this.players.has(s) ? this.newPid() : s;
+  }
+
+  uniqueName(name, pid) {
+    const taken = new Set([...this.players.values()].filter((p) => p.pid !== pid).map((p) => p.name.toLowerCase()));
+    if (!taken.has(name.toLowerCase())) return name;
+    for (let i = 2; i < 1000; i++) {
+      const cand = name + i;
+      if (!taken.has(cand.toLowerCase())) return cand;
+    }
+    return name + Math.floor(this.random() * 1e6);
+  }
+
+  _welcome(p) {
+    const m = {
+      t: 'welcome', pid: p.pid, code: this.code, phase: this.phase, mode: this.config.mode, teamPick: this.config.teamPick, teamCount: this.config.teamCount,
+      you: this.publicPlayer(p), items: { ...this.itemsOf(p) }, paused: this.paused, total: this.questions.length,
+    };
+    if (this.paused && this.phase === 'question') m.remaining = this.pausedRemaining;
+    if (this.isTeam) {
+      m.team = p.team;
+      m.teams = this.teamCounts();
+      if (p.team != null) m.teamState = this.teamState(p.team);
+    }
+    if (this.phase === 'countdown') m.countdown = { endsAt: this.countdownEndsAt };
+    if (this.phase === 'question' && this.q) {
+      m.question = publicQuestion(this.q, this.questions.length);
+      if (this.answers.has(p.pid)) m.myAnswer = true;
+      const h = this.hints.get(this.useKey(p));
+      if (h) m.hint = h;
+    }
+    if (this.phase === 'reveal' && p.last && p.last.t === 'result' && p.last.qi === this.qi) m.result = p.last;
+    if (this.phase === 'board' && p.last && p.last.t === 'board') m.board = p.last;
+    if (this.phase === 'final' && p.last && p.last.t === 'final') m.final = p.last;
+    return m;
+  }
+
+  /** 소켓 끊김 */
+  offline(pid) {
+    return this._capture(() => {
+      const p = this.players.get(pid);
+      if (!p || !p.online) return;
+      p.online = false;
+      this.version++;
+      this._emit('host', { t: 'players', players: this.playersList(), event: { type: 'offline', pid } });
+      if (this.phase === 'lobby') {
+        this._setTimer(`leave:${pid}`, LOBBY_LEAVE_MS, () => {
+          const q = this.players.get(pid);
+          if (!q || q.online || this.phase !== 'lobby') return;
+          this.players.delete(pid);
+          this.version++;
+          this._emit('host', { t: 'players', players: this.playersList(), event: { type: 'leave', pid } });
+          this._lobbyDirty();
+        });
+      }
+      if (this.phase === 'question') { this._sendTeam(p.team); this._checkAllAnswered(); }
+    });
+  }
+
+  /** 방 잠들기: 모두 오프라인 처리 (출력 없음, 로비 명단 유지) */
+  sleepAll() {
+    for (const p of this.players.values()) { p.online = false; this._clearTimer(`leave:${p.pid}`); }
+    this._clearTimer('lobby');
+    this.version++;
+  }
+
+  player(pid, msg) {
+    return this._capture(() => {
+      const p = this.players.get(pid);
+      if (!p || !msg || typeof msg !== 'object') return;
+      switch (msg.t) {
+        case 'answer': return this._answer(p, msg);
+        case 'item': return this._item(p, msg);
+        case 'pickTeam':
+          if (this.phase !== 'lobby' || !this.isTeam || this.config.teamPick !== 'choose') return this._err(p, '지금은 팀을 고를 수 없어요');
+          if (this._pick(p, msg.team)) this._teamsChanged({ type: 'team', pid: p.pid });
+          return;
+        default: return;
+      }
+    });
+  }
+
+  _err(p, text) { this._emit(p.pid, { t: 'error', msg: text }); }
+
+  _pick(p, team) {
+    const t = Number(team);
+    if (!Number.isInteger(t) || t < 0 || t >= this.config.teamCount || p.team === t) return false;
+    p.team = t;
+    return true;
+  }
+
+  _answer(p, msg) {
+    const qi = Number(msg.qi);
+    if (this.phase !== 'question' || qi !== this.qi) {
+      if (qi === this.qi && this.phase === 'reveal') return this._err(p, '시간이 지났어요');
+      return; // 옛날 문제 답(재전송 등)은 조용히 무시
+    }
+    if (this.answers.has(p.pid)) return this._emit(p.pid, { t: 'accepted', qi }); // 중복: 다시 확인만
+    const now = this.now();
+    const q = this.q;
+    if (!this.paused && now > q.endsAt + ANSWER_GRACE_MS) return this._err(p, '시간이 지났어요');
+    let a;
+    if (q.choices) {
+      const c = msg.choice;
+      if (!Number.isInteger(c) || c < 0 || c > 3) return this._err(p, '보기를 골라 주세요');
+      a = { choice: c, ok: c === q.answer };
+    } else {
+      if (typeof msg.text !== 'string') return this._err(p, '답을 써 주세요');
+      const text = Array.from(str(msg.text, 200).replace(/\s+/g, ' ')).slice(0, TEXT_MAX).join('');
+      if (!text) return this._err(p, '답을 써 주세요');
+      const ok = q.kind === 'type_ko' ? gradeKo(text, q.meaning) : gradeEn(text, q.word);
+      a = { text, ok };
+    }
+    a.at = now;
+    a.rem = this.paused ? this.pausedRemaining : q.endsAt - now;
+    this.answers.set(p.pid, a);
+    this.version++;
+    this._emit(p.pid, { t: 'accepted', qi });
+    this._emit('host', { t: 'answered', qi, pid: p.pid, count: this.answers.size, of: this.onlineCount() });
+    this._sendTeam(p.team);
+    this._checkAllAnswered();
+  }
+
+  _checkAllAnswered() {
+    if (this.phase !== 'question') return;
+    let online = 0;
+    for (const p of this.players.values()) {
+      if (!p.online) continue;
+      online++;
+      if (!this.answers.has(p.pid)) return;
+    }
+    if (online > 0) this._reveal();
+  }
+
+  _item(p, msg) {
+    const item = msg.item;
+    if (!ITEM_KEYS.includes(item)) return;
+    if (this.phase !== 'question' || Number(msg.qi) !== this.qi) return this._err(p, '지금은 아이템을 쓸 수 없어요');
+    if (this.answers.has(p.pid)) return this._err(p, '답하기 전에만 쓸 수 있어요');
+    const key = this.useKey(p);
+    const usedNow = this.used.get(key);
+    if (usedNow && ITEM_PER_QUESTION <= 1) return this._err(p, this.isTeam ? '우리 팀은 이번 문제에 아이템을 이미 썼어요' : '한 문제에 아이템은 1개만!');
+    const bag = this.itemsOf(p);
+    if (!(bag[item] > 0)) return this._err(p, '아이템이 없어요');
+    const q = this.q;
+    if (item === 'pic' && (!q.pic || q.isTrivia)) {
+      // 그림이 없으면 아이템을 쓰지 않은 것으로 (개수 그대로)
+      return this._emit(p.pid, { t: 'hint', qi: this.qi, item, pic: '🤔', items: { ...bag }, none: true });
+    }
+    bag[item]--;
+    this.used.set(key, { item, pid: p.pid });
+    const hint = { qi: this.qi, item, items: { ...bag } };
+    if (item === 'first') hint.first = firstMask(q.answerText);
+    if (item === 'pic') hint.pic = q.pic;
+    if (item === 'double') hint.double = true;
+    if (this.isTeam) hint.by = { pid: p.pid, name: p.name };
+    this.hints.set(key, hint);
+    this.version++;
+    if (this.isTeam && p.team != null) {
+      for (const m of this.teamMembers(p.team)) if (m.online) this._emit(m.pid, { t: 'hint', ...hint });
+      this._sendTeam(p.team);
+    } else {
+      this._emit(p.pid, { t: 'hint', ...hint });
+    }
+    this._emit('host', { t: 'itemUsed', qi: this.qi, pid: p.pid, item });
+  }
+
+  // 로비 방송: 변화가 몰려도 200ms 에 한 번
+  _lobbyDirty() {
+    if (this.phase !== 'lobby' || this._timers.has('lobby')) return;
+    this._setTimer('lobby', LOBBY_FLUSH_MS, () => this._flushLobby());
+  }
+  _flushLobby() {
+    if (this.phase !== 'lobby') return;
+    const base = { t: 'lobby', count: this.players.size, mode: this.config.mode, teamPick: this.config.teamPick, teamCount: this.config.teamCount, teams: this.teamCounts() };
+    const states = new Map();
+    for (const p of this.players.values()) {
+      if (!p.online) continue;
+      const m = { ...base, you: this.publicPlayer(p), items: { ...this.itemsOf(p) } };
+      if (this.isTeam) {
+        m.team = p.team;
+        if (p.team != null) {
+          if (!states.has(p.team)) states.set(p.team, this.teamState(p.team));
+          m.teamState = states.get(p.team);
+        }
+      }
+      this._emit(p.pid, m);
+    }
+  }
+
+  // ───────── 저장/복구 (DO 재시작 대비, best effort) ─────────
+
+  snapshot() {
+    return {
+      v: 1, code: this.code, phase: this.phase, qi: this.qi, config: this.config, configSet: this.configSet,
+      questions: this.questions, paused: this.paused,
+      pausedRemaining: this.phase === 'question' ? (this.paused ? this.pausedRemaining : Math.max(0, (this.q?.endsAt || 0) - this.now())) : 0,
+      answers: this.phase === 'question' ? [...this.answers] : [],
+      used: this.phase === 'question' ? [...this.used] : [],
+      hints: this.phase === 'question' ? [...this.hints] : [],
+      players: [...this.players.values()].map((p) => ({ ...p, online: false, last: p.last })),
+      kicked: [...this.kicked], teamItems: this.teamItems, teamStats: this.teamStats, leader: this.leader, podium: this.podium,
+      lastReveal: this.lastReveal, joinSeq: this.joinSeq,
+    };
+  }
+
+  /** 스냅샷에서 복구. 진행 중 문제는 "일시정지" 상태로, 카운트다운은 로비로 되돌린다 */
+  static restore(snap, deps) {
+    const g = new Game(deps);
+    if (!snap || snap.v !== 1) return g;
+    g.config = { ...DEFAULT_CONFIG, ...snap.config };
+    g.configSet = !!snap.configSet;
+    g.questions = snap.questions || [];
+    g.qi = snap.qi ?? -1;
+    g.kicked = new Set(snap.kicked || []);
+    g.teamItems = snap.teamItems || [];
+    g.teamStats = snap.teamStats || [];
+    g.leader = snap.leader ?? null;
+    g.podium = snap.podium || [];
+    g.lastReveal = snap.lastReveal || null;
+    g.joinSeq = snap.joinSeq || 0;
+    for (const p of snap.players || []) g.players.set(p.pid, { ...p, online: false });
+    g.phase = snap.phase;
+    if (snap.phase === 'countdown') {
+      g.phase = 'lobby';
+      g.questions = [];
+      g.qi = -1;
+    } else if (snap.phase === 'question' && g.q) {
+      g.answers = new Map(snap.answers || []);
+      g.used = new Map(snap.used || []);
+      g.hints = new Map(snap.hints || []);
+      g.paused = true;
+      g.pausedRemaining = Math.max(5000, snap.pausedRemaining || 0);
+      g.q.endsAt = g.now() + g.pausedRemaining;
+    } else if (!['lobby', 'reveal', 'board', 'final'].includes(snap.phase)) {
+      g.phase = 'lobby';
+    }
+    g.rankAll();
+    return g;
+  }
+}
