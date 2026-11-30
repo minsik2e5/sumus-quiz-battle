@@ -23,6 +23,10 @@ export function createSetup(root, { books, trivia, triviaCats, defaultTime, onCh
   Object.assign(S, saved, { time: { ...DEFAULTS.time, ...(defaultTime || {}), ...(saved.time || {}) } });
   if (!books.some(b => b.id === S.bookId)) S.bookId = books[0]?.id || '';
   if (!Array.isArray(S.kinds) || !S.kinds.length) S.kinds = ['mc_en_ko'];
+  // 합쳐서 낼 교재들 (범위는 교재마다 따로 저장)
+  if (!Array.isArray(S.books)) S.books = [S.bookId];
+  S.books = S.books.filter(id => books.some(b => b.id === id));
+  if (!S.books.includes(S.bookId)) S.books.push(S.bookId);
 
   const triviaById = new Map(trivia.map(t => [t.id, t]));
   let triviaSel = new Set((lsGet('wr.trivia', null) || trivia.map(t => t.id)).filter(id => triviaById.has(id)));
@@ -33,7 +37,8 @@ export function createSetup(root, { books, trivia, triviaCats, defaultTime, onCh
   const emit = debounce(() => onChange?.(buildConfig()), 450);
   const persist = () => {
     lsSet('wr.settings', S);
-    if (book) { lsSet('wr.sel.' + book.id, [...sel]); lsSet('wr.sample.' + book.id, sample); }
+    if (book) lsSet('wr.sel.' + book.id, [...sel]);
+    lsSet('wr.sample.mix', sample);
     lsSet('wr.trivia', [...triviaSel]);
   };
   const changed = () => { persist(); renderSummary(); emit(); };
@@ -48,7 +53,7 @@ export function createSetup(root, { books, trivia, triviaCats, defaultTime, onCh
       <div class="join-count"><b id="sCount">0</b><small>명 입장</small></div>
     </div>
   </header>
-  <div class="setup-main">
+  <div class="setup-main ${S.fold ? 'folded' : ''}">
     <div class="setup-left">
       <div class="card books-card">
         <div class="card-h"><h3>📚 교재 고르기</h3></div>
@@ -81,7 +86,10 @@ export function createSetup(root, { books, trivia, triviaCats, defaultTime, onCh
         <div class="wgrid" id="sGrid"></div>
       </div>
     </div>
-    <div class="setup-right card" id="sOpts"></div>
+    <div class="setup-right card">
+      <button class="opt-fold" data-act="fold" title="설정 접기/펼치기"><span class="f-open">⚙️<br>설<br>정<br><br>펼<br>치<br>기</span><span class="f-close">접기 ▶</span></button>
+      <div class="opt-inner" id="sOpts"></div>
+    </div>
   </div>
   <footer class="setup-bottom">
     <div class="summary" id="sSummary"></div>
@@ -94,7 +102,8 @@ export function createSetup(root, { books, trivia, triviaCats, defaultTime, onCh
   /* ---------------- 교재 ---------------- */
   function renderBooks() {
     $('#sBooks', root).innerHTML = books.map(b => `
-      <button class="book ${b.id === S.bookId ? 'on' : ''}" data-book="${esc(b.id)}">
+      <button class="book ${b.id === S.bookId ? 'on' : ''} ${S.books.includes(b.id) ? 'inc' : ''}" data-book="${esc(b.id)}">
+        <span class="book-inc" data-inc="${esc(b.id)}" title="이 교재를 문제에 넣기/빼기">${S.books.includes(b.id) ? '✓ ' + selOf(b).size + '개' : '＋ 합치기'}</span>
         <span class="book-lv">${esc(b.level || '')}</span>
         <b>${esc(b.name)}</b>
         <small>${b.words.length}단어${b.units ? ` · ${b.units.length}개 단원` : ''}</small>
@@ -107,22 +116,36 @@ export function createSetup(root, { books, trivia, triviaCats, defaultTime, onCh
     b.units = us.length > 1 ? us : null;
   });
 
+  // 교재별 고른 단어 번호 (지금 보고 있는 교재는 화면의 sel)
+  function defaultSel(b) {
+    if (b.units) return new Set(b.words.filter(w => w.unit === b.units[0]).map(w => w.n));
+    return new Set(b.words.filter(w => w.n <= 50).map(w => w.n));
+  }
+  function selOf(b) {
+    if (book && b.id === book.id) return sel;
+    const saved = lsGet('wr.sel.' + b.id, null);
+    if (!Array.isArray(saved)) return defaultSel(b);
+    const nset = new Set(b.words.map(w => w.n));
+    return new Set(saved.filter(n => nset.has(n)));
+  }
+
   function selectBook(id) {
+    if (book) lsSet('wr.sel.' + book.id, [...sel]);
     S.bookId = id;
+    if (!S.books.includes(id)) S.books.push(id);
     book = books.find(b => b.id === id) || books[0];
     if (!book) return;
     const savedSel = lsGet('wr.sel.' + book.id, null);
     const nset = new Set(book.words.map(w => w.n));
     if (Array.isArray(savedSel)) sel = new Set(savedSel.filter(n => nset.has(n)));
-    else if (book.units) sel = new Set(book.words.filter(w => w.unit === book.units[0]).map(w => w.n));
-    else sel = new Set(book.words.filter(w => w.n <= 50).map(w => w.n));
-    const sm = lsGet('wr.sample.' + book.id, null);
-    sample = Array.isArray(sm) ? sm.filter(n => sel.has(n)) : null;
+    else sel = defaultSel(book);
+    const sm = lsGet('wr.sample.mix', null);
+    sample = Array.isArray(sm) ? sm : null;
     lastClickN = null;
     const ns = book.words.map(w => w.n);
     $('#sFrom', root).value = Math.min(...ns);
     $('#sTo', root).value = Math.min(Math.max(...ns), Math.min(...ns) + 49);
-    renderBooks(); renderGrid(); renderChips(); syncSel(); renderOpts();
+    renderBooks(); renderGrid(); renderChips(); syncSel(); renderOpts(); changed();
   }
 
   /* ---------------- 단어 격자 ---------------- */
@@ -174,7 +197,8 @@ export function createSetup(root, { books, trivia, triviaCats, defaultTime, onCh
       c.classList.toggle('on', k === gs[i].ns.length);
       c.classList.toggle('part', k > 0 && k < gs[i].ns.length);
     });
-    if (sample) sample = sample.filter(n => sel.has(n));
+    const badge = $(`.book.on .book-inc`, root);
+    if (badge && S.books.includes(book.id)) badge.textContent = '✓ ' + sel.size + '개';
     $('#sSelCount', root).innerHTML = `<b>${sel.size}</b>개 선택 <small>/ ${book.words.length}</small>`;
     $('#sReroll', root).hidden = !S.randomOn;
     renderOpts();
@@ -211,17 +235,27 @@ export function createSetup(root, { books, trivia, triviaCats, defaultTime, onCh
   };
   const tog = k => `<span class="tog ${getPath(S, k) ? 'on' : ''}" data-tog="${k}"><i></i></span>`;
 
+  // 합친 교재 전체에서 고른 단어 (w._b = 교재 id)
+  function allSelected() {
+    const out = [];
+    for (const b of books) {
+      if (!S.books.includes(b.id)) continue;
+      const s = selOf(b);
+      for (const w of b.words) if (s.has(w.n)) out.push({ ...w, _b: b.id });
+    }
+    return out;
+  }
   function usableWords() {
     if (!book) return [];
-    let ns = [...sel];
-    if (S.randomOn) {
-      const n = clamp(S.randomN | 0, 1, Math.max(1, ns.length));
-      if (!sample || sample.length !== Math.min(n, ns.length) || sample.some(x => !sel.has(x))) sample = shuffle(ns).slice(0, n);
-      ns = sample;
-    }
-    const set = new Set(ns);
-    return book.words.filter(w => set.has(w.n));
+    const all = allSelected();
+    if (!S.randomOn) return all;
+    const keys = all.map(w => w._b + ':' + w.n), kset = new Set(keys);
+    const n = clamp(S.randomN | 0, 1, Math.max(1, keys.length));
+    if (!sample || sample.length !== Math.min(n, keys.length) || sample.some(x => !kset.has(x))) sample = shuffle(keys).slice(0, n);
+    const pick = new Set(sample);
+    return all.filter(w => pick.has(w._b + ':' + w.n));
   }
+  const incBooks = () => books.filter(b => S.books.includes(b.id));
 
   function renderOpts() {
     if (!book) return;
@@ -283,7 +317,7 @@ export function createSetup(root, { books, trivia, triviaCats, defaultTime, onCh
     const mins = Math.max(1, Math.round((cnt * (avgT * 0.7 + 9) + nTriv * (S.time.trivia * 0.7 + 9)) / 60));
     const warn = !nw ? '<span class="warn">⚠️ 단어를 1개 이상 골라 주세요</span>' : '';
     $('#sSummary', root).innerHTML = `
-      <span class="sm-book">📚 ${esc(book.name)}</span>
+      <span class="sm-book">📚 ${incBooks().map(b => esc(b.name.split(' · ')[0]) + ' ' + selOf(b).size).join(' + ')}</span>
       <span><b>${nw}</b>단어</span><span><b>${cnt}</b>문제</span>
       ${nTriv ? `<span>🌈 상식 <b>${nTriv}</b></span>` : ''}
       <span>${S.mode === 'team' ? `🤝 ${S.teamCount}팀` : '🙋 개인전'}</span>
@@ -295,7 +329,17 @@ export function createSetup(root, { books, trivia, triviaCats, defaultTime, onCh
   root.addEventListener('click', e => {
     const t = e.target.closest('[data-book],[data-chip],[data-act],[data-set],[data-step],[data-tog],[data-kind]');
     if (!t || !root.contains(t)) return;
-    if (t.dataset.book) { selectBook(t.dataset.book); return; }
+    if (t.dataset.book) {
+      const inc = e.target.closest('[data-inc]');
+      if (inc) {
+        const id = inc.dataset.inc;
+        if (S.books.includes(id)) { if (S.books.length > 1) S.books = S.books.filter(x => x !== id); }
+        else S.books.push(id);
+        if (!S.books.includes(S.bookId)) { selectBook(S.books[0]); return; }
+        sample = null; renderBooks(); syncSel(); renderOpts(); changed(); return;
+      }
+      selectBook(t.dataset.book); return;
+    }
     if (t.dataset.chip != null) {
       const g = chipGroups()[+t.dataset.chip];
       setRange(g.ns, !g.ns.every(n => sel.has(n)));
@@ -331,6 +375,7 @@ export function createSetup(root, { books, trivia, triviaCats, defaultTime, onCh
     else if (act === 'reroll') { sample = null; usableWords(); renderOpts(); changed(); t.animate([{ transform: 'rotate(-8deg)' }, { transform: 'rotate(8deg)' }, { transform: 'none' }], 300); }
     else if (act === 'triviaPick') openTrivia();
     else if (act === 'lobby') { emit.flush(); onGoLobby?.(); }
+    else if (act === 'fold') { S.fold = !S.fold; $('.setup-main', root).classList.toggle('folded', S.fold); persist(); }
   });
   $('#sRandN', root).addEventListener('input', e => { S.randomN = clamp(+e.target.value || 1, 1, 999); sample = null; if (S.randomOn) syncSel(); else changed(); });
   for (const id of ['#sFrom', '#sTo']) $(id, root).addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); $('[data-act="onlyRange"]', root).click(); } });
@@ -402,7 +447,7 @@ export function createSetup(root, { books, trivia, triviaCats, defaultTime, onCh
   /* ---------------- 설정 → 서버 config ---------------- */
   function buildConfig() {
     const words = usableWords();
-    const toW = w => ({ id: `${book.id}:${w.n}`, word: w.word, meaning: w.meaning, pos: w.pos || '', pic: w.pic || '' });
+    const toW = w => ({ id: `${w._b}:${w.n}`, word: w.word, meaning: w.meaning, pos: w.pos || '', pic: w.pic || '' });
     const triv = S.triviaOn ? trivia.filter(t => triviaSel.has(t.id)).map(t => ({ id: t.id, q: t.q, choices: t.choices, answer: t.answer, pic: t.pic || '' })) : [];
     return {
       mode: S.mode, teamCount: S.teamCount, teamPick: S.teamPick,
@@ -410,7 +455,7 @@ export function createSetup(root, { books, trivia, triviaCats, defaultTime, onCh
       count: Math.max(1, Math.min(S.count, words.length || 1)),
       time: { ...S.time },
       words: words.map(toW),
-      pool: book.words.map(w => ({ id: `${book.id}:${w.n}`, word: w.word, meaning: w.meaning, pos: w.pos || '' })),
+      pool: incBooks().flatMap(b => b.words.map(w => ({ id: `${b.id}:${w.n}`, word: w.word, meaning: w.meaning, pos: w.pos || '' }))),
       trivia: triv,
       triviaEvery: S.triviaOn && triv.length ? S.triviaEvery : 0,
       boardEvery: S.boardEvery, auto: !!S.auto,
@@ -423,7 +468,7 @@ export function createSetup(root, { books, trivia, triviaCats, defaultTime, onCh
     buildConfig,
     flush: () => emit.flush(),
     get settings() { return S; },
-    get bookName() { return book?.name || ''; },
+    get bookName() { return incBooks().map(b => b.name.split(' · ')[0]).join(' + '); },
     get wordCount() { return usableWords().length; },
     get kindLabels() { return S.kinds.map(k => KINDS.find(x => x.id === k)?.title); },
     isModalOpen: () => !tv.hidden,
