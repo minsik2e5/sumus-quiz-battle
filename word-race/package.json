@@ -1,0 +1,19 @@
+{
+  "name": "word-race",
+  "version": "1.0.0",
+  "description": "",
+  "main": "index.js",
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "devDependencies": {
+    "wrangler": "^4.169.1"
+  },
+  "dependencies": {
+    "qrcode-generator": "^1.4.4",
+    "three": "^0.170.0"
+  }
+}
