@@ -1,0 +1,63 @@
+// 말랑 워드 레이스 — Workers 진입점. 방 하나 = Durable Object 하나 (idFromName(code)).
+export { GameRoom } from './room.js';
+import { STATIC } from './static.gen.js';
+
+// 정적 파일: 번들에 들어 있는 public/ 파일을 돌려준다
+function serveStatic(path) {
+  if (path === '/') path = '/index.html';
+  else if (path === '/host' || path === '/host/') path = '/host.html';
+  else if (path === '/play' || path === '/play/') path = '/play.html';
+  const f = STATIC[path];
+  if (!f) return new Response('찾을 수 없어요', { status: 404, headers: { 'content-type': 'text/plain; charset=utf-8' } });
+  const cache = path.startsWith('/vendor/') ? 'public, max-age=86400' : 'no-cache';
+  return new Response(f.body, { headers: { 'content-type': f.type, 'cache-control': cache } });
+}
+
+const json = (obj, status = 200) =>
+  new Response(JSON.stringify(obj), { status, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' } });
+
+const roomStub = (env, code) => env.ROOM.get(env.ROOM.idFromName(code));
+
+export default {
+  async fetch(request, env) {
+    const url = new URL(request.url);
+    const path = url.pathname;
+
+    if (path === '/health') return json({ ok: true });
+
+    // 새 방: 빈 4자리 코드를 찾을 때까지 DO 에 물어본다
+    if (path === '/api/room' && request.method === 'POST') {
+      for (let i = 0; i < 25; i++) {
+        const code = String(1000 + Math.floor(Math.random() * 9000));
+        const res = await roomStub(env, code).fetch(`https://room/claim?code=${code}`, { method: 'POST' });
+        const out = await res.json();
+        if (out.ok) return json({ code, hostKey: out.hostKey });
+      }
+      return json({ error: '방을 만들 수 없어요. 잠시 후 다시 해 주세요' }, 503);
+    }
+
+    let m = path.match(/^\/api\/room\/(\d{4})$/);
+    if (m && request.method === 'GET') {
+      const res = await roomStub(env, m[1]).fetch(`https://room/info?code=${m[1]}`);
+      return json(await res.json());
+    }
+
+    m = path.match(/^\/ws\/(\d{4})$/);
+    if (m) {
+      if (request.headers.get('Upgrade') !== 'websocket') return new Response('WebSocket only', { status: 426 });
+      const q = new URLSearchParams();
+      q.set('code', m[1]);
+      q.set('role', url.searchParams.get('role') === 'host' ? 'host' : 'player');
+      q.set('key', (url.searchParams.get('key') || '').slice(0, 64));
+      q.set('origin', url.origin); // joinUrl 은 요청한 주소 기준
+      return roomStub(env, m[1]).fetch(new Request(`https://room/ws?${q}`, request));
+    }
+
+    m = path.match(/^\/p\/(\d{4})\/?$/);
+    if (m) return Response.redirect(`${url.origin}/play?code=${m[1]}`, 302);
+
+    if (path.startsWith('/api/') || path.startsWith('/ws/')) return json({ error: 'not found' }, 404);
+    return serveStatic(path);
+  },
+};
+

@@ -1,0 +1,295 @@
+// 방 하나 = Durable Object 하나. 표준 ws.accept() (하이버네이션 없음, 상태는 메모리 + 스냅샷 저장).
+import { DurableObject } from 'cloudflare:workers';
+import { Game } from './game.js';
+import { CLOSE } from '../public/shared/protocol.js';
+
+const ROOM_TTL_MS = 3 * 60 * 60 * 1000;      // 3시간 활동 없으면 방 정리
+const IDLE_SLEEP_MS = 30 * 60 * 1000;         // 로비/정답공개/순위/최종에서 30분 조용하면 잠자기
+const PAUSED_SLEEP_MS = 20 * 60 * 1000;       // 일시정지 20분이면 잠자기
+const IDLE_CHECK_MS = 60 * 1000;
+const HOST_MSG_MAX = 1_000_000;
+const PLAYER_MSG_MAX = 2000;
+const SAVE_DEBOUNCE_MS = 3000;
+
+function randomKey(n = 32) {
+  const abc = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789';
+  const bytes = crypto.getRandomValues(new Uint8Array(n));
+  let s = '';
+  for (const b of bytes) s += abc[b % abc.length];
+  return s;
+}
+
+function sameKey(a, b) {
+  if (typeof a !== 'string' || typeof b !== 'string' || a.length !== b.length) return false;
+  let d = 0;
+  for (let i = 0; i < a.length; i++) d |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return d === 0;
+}
+
+export class GameRoom extends DurableObject {
+  constructor(ctx, env) {
+    super(ctx, env);
+    this.meta = null;          // {code, hostKey, created, last}
+    this.game = null;
+    this.host = null;          // 현재 빔 소켓 (하나만)
+    this.conns = new Map();    // ws → {role, pid, tokens, at}
+    this.byPid = new Map();    // pid → ws
+    this.lastGame = Date.now();
+    this.saveTimer = null;
+    this.idleTimer = null;
+    this.origin = '';
+    ctx.blockConcurrencyWhile(async () => {
+      this.meta = (await ctx.storage.get('meta')) || null;
+      if (this.meta) {
+        const snap = await ctx.storage.get('snap');
+        this.game = this.makeGame(snap);
+      }
+    });
+  }
+
+  makeGame(snap) {
+    const deps = {
+      code: this.meta.code,
+      onOutput: (out) => this.dispatch(out),
+    };
+    const g = snap ? Game.restore(snap, deps) : new Game(deps);
+    g.code = this.meta.code;
+    return g;
+  }
+
+  alive() { return !!this.meta && Date.now() - (this.meta.last || 0) < ROOM_TTL_MS; }
+
+  async fetch(request) {
+    const url = new URL(request.url);
+    if (url.pathname === '/claim') return this.claim(url.searchParams.get('code'));
+    if (url.pathname === '/info') {
+      return Response.json({ exists: this.alive(), phase: this.alive() && this.game ? this.game.phase : null });
+    }
+    if (url.pathname === '/ws') return this.openSocket(request, url);
+    return new Response('not found', { status: 404 });
+  }
+
+  async claim(code) {
+    if (this.alive()) return Response.json({ ok: false });
+    await this.wipe();
+    const now = Date.now();
+    this.meta = { code: String(code), hostKey: randomKey(32), created: now, last: now };
+    this.game = this.makeGame(null);
+    await this.ctx.storage.put('meta', this.meta);
+    await this.ctx.storage.setAlarm(now + ROOM_TTL_MS);
+    return Response.json({ ok: true, hostKey: this.meta.hostKey });
+  }
+
+  async openSocket(request, url) {
+    if (request.headers.get('Upgrade') !== 'websocket') return new Response('WebSocket only', { status: 426 });
+    const [client, ws] = Object.values(new WebSocketPair());
+    ws.accept();
+    const role = url.searchParams.get('role') === 'host' ? 'host' : 'player';
+    this.origin = url.searchParams.get('origin') || this.origin;
+    const fail = (code, msg) => {
+      this.sendRaw(ws, JSON.stringify({ t: 'error', msg, code, now: Date.now() }));
+      try { ws.close(code, msg.slice(0, 60)); } catch { /* 이미 닫힘 */ }
+      return new Response(null, { status: 101, webSocket: client });
+    };
+    if (!this.alive() || !this.game) return fail(CLOSE.NO_ROOM, '방이 없어요');
+    if (role === 'host' && !sameKey(url.searchParams.get('key') || '', this.meta.hostKey)) return fail(CLOSE.BAD_KEY, '방 열쇠가 맞지 않아요');
+
+    const conn = { role, pid: null, tokens: 20, at: Date.now() };
+    this.conns.set(ws, conn);
+    ws.addEventListener('message', (ev) => this.onMessage(ws, conn, ev.data));
+    const gone = () => this.onClose(ws, conn);
+    ws.addEventListener('close', gone);
+    ws.addEventListener('error', gone);
+
+    if (role === 'host') {
+      const old = this.host;
+      this.host = ws;
+      if (old && old !== ws) this.closeWs(old, CLOSE.REPLACED, '다른 창에서 빔을 열었어요');
+      this.game.joinUrl = `${this.origin}/p/${this.meta.code}`;
+      this.dispatch(this.game.hello());
+    }
+    this.touch(false);
+    this.armIdle();
+    return new Response(null, { status: 101, webSocket: client });
+  }
+
+  onMessage(ws, conn, data) {
+    if (typeof data !== 'string') return;
+    const max = conn.role === 'host' ? HOST_MSG_MAX : PLAYER_MSG_MAX;
+    if (data.length > max) return;
+    // 학생 메시지 속도 제한 (토큰 버킷: 초당 4개, 최대 20개)
+    if (conn.role === 'player') {
+      const now = Date.now();
+      conn.tokens = Math.min(20, conn.tokens + ((now - conn.at) / 1000) * 4);
+      conn.at = now;
+      if (conn.tokens < 1) return;
+      conn.tokens -= 1;
+    }
+    let msg;
+    try { msg = JSON.parse(data); } catch { return; }
+    if (!msg || typeof msg !== 'object' || typeof msg.t !== 'string') return;
+    if (msg.t === 'ping') {
+      this.sendRaw(ws, JSON.stringify({ t: 'pong', c: Number(msg.c) || 0, now: Date.now() }));
+      return;
+    }
+    if (!this.game) return;
+    try {
+      const phase0 = this.game.phase;
+      if (conn.role === 'host') {
+        if (ws !== this.host) return;
+        this.dispatch(this.game.host(msg));
+      } else if (msg.t === 'join') {
+        const res = this.game.join(msg);
+        if (res.error) {
+          this.sendRaw(ws, JSON.stringify({ t: 'error', msg: res.error, now: Date.now() }));
+          if (res.close) this.closeWs(ws, res.close, 'bye');
+        } else {
+          const prev = this.byPid.get(res.pid);
+          if (conn.pid && conn.pid !== res.pid && this.byPid.get(conn.pid) === ws) this.byPid.delete(conn.pid);
+          conn.pid = res.pid;
+          this.byPid.set(res.pid, ws);
+          if (prev && prev !== ws) {
+            const pc = this.conns.get(prev);
+            if (pc) pc.pid = null; // 옛 소켓이 닫혀도 오프라인 처리 안 되게
+            this.closeWs(prev, CLOSE.REPLACED, '다른 곳에서 접속했어요');
+          }
+          this.dispatch(res.out);
+        }
+      } else if (conn.pid) {
+        this.dispatch(this.game.player(conn.pid, msg));
+      }
+      this.touch(phase0 !== this.game.phase);
+    } catch (err) {
+      console.error('room error', err && err.stack || err);
+    }
+  }
+
+  onClose(ws, conn) {
+    if (!this.conns.has(ws)) return;
+    this.conns.delete(ws);
+    if (ws === this.host) this.host = null;
+    if (conn.pid && this.byPid.get(conn.pid) === ws) {
+      this.byPid.delete(conn.pid);
+      try { this.dispatch(this.game.offline(conn.pid)); } catch (err) { console.error('offline error', err); }
+    }
+    if (!this.conns.size) {
+      this.saveNow();
+      clearTimeout(this.idleTimer);
+      this.idleTimer = null;
+    }
+  }
+
+  // 엔진 출력 보내기 ('players' 는 한 번만 JSON 으로 만든다)
+  dispatch(out) {
+    if (!out || !out.length) return;
+    const phase0 = this.lastPhase;
+    for (const o of out) {
+      const text = JSON.stringify(o.msg);
+      if (o.to === 'host') {
+        if (this.host) this.sendRaw(this.host, text);
+      } else if (o.to === 'players') {
+        for (const ws of this.byPid.values()) this.sendRaw(ws, text);
+      } else {
+        const ws = this.byPid.get(o.to);
+        if (ws) {
+          this.sendRaw(ws, text);
+          if (o.close) {
+            this.byPid.delete(o.to);
+            const c = this.conns.get(ws);
+            if (c) c.pid = null;
+            this.closeWs(ws, o.close, 'bye');
+          }
+        }
+      }
+    }
+    // 타이머로 바뀐 단계도 저장
+    if (this.game && this.game.phase !== phase0) { this.lastPhase = this.game.phase; this.touch(true); }
+    else this.scheduleSave();
+  }
+
+  sendRaw(ws, text) {
+    try { ws.send(text); } catch { /* 닫힌 소켓 */ }
+  }
+  closeWs(ws, code, reason) {
+    try { ws.close(code, reason); } catch { /* 이미 닫힘 */ }
+  }
+
+  // 게임 활동 기록 (ping 은 제외) + 저장
+  touch(phaseChanged) {
+    const now = Date.now();
+    this.lastGame = now;
+    if (this.meta) this.meta.last = now;
+    if (phaseChanged) this.saveNow();
+    else this.scheduleSave();
+  }
+
+  scheduleSave() {
+    if (!this.game || this.saveTimer) return;
+    if (this.game.version === this.savedVersion) return;
+    this.saveTimer = setTimeout(() => { this.saveTimer = null; this.saveNow(); }, SAVE_DEBOUNCE_MS);
+  }
+
+  saveNow() {
+    if (!this.meta || !this.game) return;
+    clearTimeout(this.saveTimer);
+    this.saveTimer = null;
+    this.savedVersion = this.game.version;
+    const snap = this.game.snapshot();
+    this.ctx.storage.put({ meta: this.meta, snap }).catch((e) => console.error('save failed', e));
+  }
+
+  // 잊힌 빔 탭이 방을 밤새 살려두지 않도록: 조용하면 모두에게 sleep 보내고 소켓 닫기
+  armIdle() {
+    if (this.idleTimer) return;
+    this.idleTimer = setTimeout(() => { this.idleTimer = null; this.checkIdle(); }, IDLE_CHECK_MS);
+  }
+
+  checkIdle() {
+    if (!this.conns.size || !this.game) return;
+    const g = this.game;
+    const idle = Date.now() - this.lastGame;
+    const limit = g.paused ? PAUSED_SLEEP_MS : ['lobby', 'reveal', 'board', 'final'].includes(g.phase) ? IDLE_SLEEP_MS : Infinity;
+    if (idle >= limit) return this.sleep();
+    this.armIdle();
+  }
+
+  sleep() {
+    this.game.sleepAll();
+    this.saveNow();
+    const text = JSON.stringify({ t: 'sleep', now: Date.now() });
+    for (const ws of [...this.conns.keys()]) {
+      this.sendRaw(ws, text);
+      this.closeWs(ws, CLOSE.SLEEP, 'sleep');
+    }
+    this.conns.clear();
+    this.byPid.clear();
+    this.host = null;
+  }
+
+  async alarm() {
+    if (!this.meta) return;
+    const left = (this.meta.last || 0) + ROOM_TTL_MS - Date.now();
+    if (left > 0 && this.conns.size >= 0) {
+      await this.ctx.storage.setAlarm(Date.now() + Math.max(60000, left));
+      return;
+    }
+    // 3시간 조용 → 방 정리
+    for (const ws of [...this.conns.keys()]) {
+      this.sendRaw(ws, JSON.stringify({ t: 'error', msg: '방이 정리됐어요', now: Date.now() }));
+      this.closeWs(ws, CLOSE.NO_ROOM, 'room closed');
+    }
+    await this.wipe();
+  }
+
+  async wipe() {
+    if (this.game) this.game.dispose();
+    this.game = null;
+    this.meta = null;
+    this.conns.clear();
+    this.byPid.clear();
+    this.host = null;
+    clearTimeout(this.saveTimer);
+    this.saveTimer = null;
+    await this.ctx.storage.deleteAll();
+  }
+}

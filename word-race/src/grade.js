@@ -88,8 +88,11 @@ export function gradeKo(typed, meaning) {
   const raw = String(typed ?? '').normalize('NFC');
   if (matchOneKo(norm(raw), variants) || matchOneKo(norm(stripHead(raw)), variants)) return true;
   // "부수다, 깨다" 처럼 여러 개 쓴 경우: 모든 조각이 각각 정답이어야 인정 (찍기 방지)
-  const parts = splitMeanings(raw).map((p) => norm(stripHead(p))).filter(Boolean);
-  return parts.length > 1 && parts.every((p) => matchOneKo(p, variants));
+  for (const pieces of [splitMeanings(raw), raw.split(/[\s,;\/]+/)]) {
+    const parts = pieces.map((p) => norm(stripHead(p))).filter(Boolean);
+    if (parts.length > 1 && parts.every((p) => matchOneKo(p, variants))) return true;
+  }
+  return false;
 }
 
 /** 편집 거리 ≤ 1 (삽입/삭제/교체/인접 바꿈) */

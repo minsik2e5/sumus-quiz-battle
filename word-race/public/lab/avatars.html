@@ -1,0 +1,10 @@
+<!doctype html><html><head><meta charset="utf-8"><title>아바타 그리드</title>
+<script type="importmap">{"imports":{"three":"/vendor/three.module.min.js"}}</script>
+<style>body{margin:0;background:radial-gradient(120% 90% at 30% 10%,#fbeef1,#e6edf9);font-family:sans-serif}#g{display:grid;grid-template-columns:repeat(6,200px);gap:8px;padding:16px}figure{margin:0;text-align:center;font-size:14px}</style></head>
+<body><div id="g"></div><script type="module">
+import { avatarImage, ANIMALS, ACCS, COLORS } from '/shared/clay.js';
+const g=document.getElementById('g'); const t0=performance.now();
+const specs=[...ANIMALS.map(a=>({animal:a.id,color:a.color,acc:'none',l:a.name})),...ANIMALS.map((a,i)=>({animal:a.id,color:COLORS[(i*3)%10],acc:ACCS[(i%9)+1].id,l:a.name+' '+ACCS[(i%9)+1].name}))];
+for(const s of specs){const f=document.createElement('figure');const im=new Image();im.width=200;im.src=await avatarImage(s,200);f.append(im,document.createTextNode(s.l));g.append(f);}
+window.__ms=performance.now()-t0;window.__ready=true;
+</script></body></html>

@@ -38,7 +38,7 @@ export function createLobby(root, ctx) {
   function setSummary(html) { $('#lSum', root).innerHTML = html; }
 
   function render(list, cfg) {
-    players = list.filter(p => p.online !== false || true);
+    players = list;
     const on = players.filter(p => p.online !== false);
     const cnt = $('#lCount', root);
     if (cnt.textContent !== String(on.length)) {

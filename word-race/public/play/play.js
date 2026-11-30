@@ -1,5 +1,5 @@
 // 말랑 워드 레이스 — 학생 폰 컨트롤러
-import { fillAvatar, cachedAvatar, renderAvatar, loadClay, emojiFor } from './avatar.js';
+import { fillAvatar, cachedAvatar, renderAvatar, loadClay, emojiFor, colorHex } from './avatar.js';
 import * as P from '/shared/protocol.js';
 import { connect } from './link.js';
 
@@ -153,6 +153,11 @@ document.addEventListener('focusin', () => setTimeout(onViewport, 50));
 document.addEventListener('focusout', () => setTimeout(() => { onViewport(); window.scrollTo(0, 0); }, 80));
 onViewport();
 
+// 페이지 자체가 옆/아래로 밀리지 않게 (입력칸 포커스·scrollIntoView 등)
+window.addEventListener('scroll', () => { if (window.scrollX || (window.scrollY && !document.body.classList.contains('kb'))) window.scrollTo(0, 0); }, { passive: true });
+app.addEventListener('scroll', () => { if (app.scrollLeft || app.scrollTop) { app.scrollLeft = 0; app.scrollTop = 0; } }, { passive: true });
+document.querySelectorAll('.scr:not(.scroll)').forEach((sc) => sc.addEventListener('scroll', () => { sc.scrollLeft = 0; sc.scrollTop = 0; }, { passive: true }));
+
 // 길게 눌러 메뉴/확대 방지 (입력칸 제외)
 document.addEventListener('contextmenu', (e) => { if (e.target.tagName !== 'INPUT') e.preventDefault(); });
 document.addEventListener('gesturestart', (e) => e.preventDefault());
@@ -233,19 +238,29 @@ async function submitCode() {
 // ------------------------------------------------------------------ 이름 + 캐릭터
 const FALLBACK = {
   ANIMALS: ['bear', 'cat', 'dog', 'rabbit', 'fox', 'panda', 'pig', 'frog', 'chick', 'penguin', 'tiger', 'koala'].map((id) => ({ id, name: id })),
-  COLORS: ['#ffb3c7', '#ffd59e', '#fff1a8', '#c9f2b5', '#a8e6ff', '#b9c6ff', '#e1c2ff', '#ffffff', '#c8a17a', '#9aa4b1'],
+  COLORS: ['#ff9cbb', '#ffb35c', '#ffd85a', '#8edb75', '#5fd3be', '#72b8ff', '#a99bff', '#c69472', '#b8bfcc', '#fff3e0'],
   ACCS: [{ id: 'none', name: '없음' }],
 };
 let CL = FALLBACK;
 
+// 색은 서버와 같게 COLORS 인덱스(0~9)로 주고받는다
+const colorIdx = (c) => {
+  if (typeof c === 'number') return c >= 0 && c < CL.COLORS.length ? c : 0;
+  const i = CL.COLORS.findIndex((x) => x.toLowerCase() === String(c).toLowerCase());
+  return i < 0 ? 0 : i;
+};
 function randomSpec() {
-  if (CL.randomAvatar) { try { return CL.randomAvatar(); } catch { /* */ } }
-  const pick = (a) => a[Math.floor(Math.random() * a.length)];
-  return { animal: pick(CL.ANIMALS).id, color: pick(CL.COLORS), acc: pick(CL.ACCS).id };
+  let r = null;
+  if (CL.randomAvatar) { try { r = CL.randomAvatar(); } catch { /* */ } }
+  if (!r) {
+    const pick = (a) => a[Math.floor(Math.random() * a.length)];
+    r = { animal: pick(CL.ANIMALS).id, color: Math.floor(Math.random() * CL.COLORS.length), acc: pick(CL.ACCS).id };
+  }
+  return { animal: r.animal, color: colorIdx(r.color), acc: r.acc || 'none' };
 }
 
 function validSpec(s) {
-  return s && CL.ANIMALS.some((a) => a.id === s.animal) && CL.COLORS.includes(s.color) && CL.ACCS.some((a) => a.id === (s.acc || 'none'));
+  return s && CL.ANIMALS.some((a) => a.id === s.animal) && Number.isInteger(s.color) && s.color >= 0 && s.color < CL.COLORS.length && CL.ACCS.some((a) => a.id === (s.acc || 'none'));
 }
 
 async function showJoin() {
@@ -253,11 +268,12 @@ async function showJoin() {
   $('joinCode').textContent = S.code;
   $('nameInput').value = S.name;
   $('joinErr').textContent = '';
-  if (!S.avatar) S.avatar = randomSpec();
+  if (!validSpec(S.avatar)) S.avatar = S.avatar && S.avatar.animal ? { animal: S.avatar.animal, color: colorIdx(S.avatar.color), acc: S.avatar.acc || 'none' } : randomSpec();
+  if (!validSpec(S.avatar)) S.avatar = randomSpec();
   drawMaker();
   const clay = await loadClay();
   if (clay && clay.ANIMALS) {
-    CL = { ANIMALS: clay.ANIMALS, COLORS: clay.COLORS, ACCS: clay.ACCS, randomAvatar: clay.randomAvatar };
+    CL = { ANIMALS: clay.ANIMALS, COLORS: clay.COLORS || FALLBACK.COLORS, ACCS: clay.ACCS || FALLBACK.ACCS, randomAvatar: clay.randomAvatar };
     if (!validSpec(S.avatar)) S.avatar = randomSpec();
     drawMaker();
     // 그리드 그림을 하나씩 (이미 캐시돼 있으면 즉시)
@@ -272,31 +288,31 @@ async function showJoin() {
   }
 }
 
-const gridSpec = (a, i) => ({ animal: a.id, color: CL.COLORS[(i * 3) % CL.COLORS.length], acc: 'none' });
+const gridSpec = (a, i) => ({ animal: a.id, color: a.color ? colorIdx(a.color) : (i * 3) % CL.COLORS.length, acc: 'none' });
 
 function drawMaker() {
   const av = S.avatar;
   $('animalGrid').innerHTML = CL.ANIMALS.map((a, i) => {
     const u = cachedAvatar(gridSpec(a, i), 128);
     return `<button type="button" class="animal${a.id === av.animal ? ' sel' : ''}" data-a="${esc(a.id)}" aria-label="${esc(a.name)}">
-      <span class="ph">${u ? `<img alt="" src="${u}">` : `<span class="av-ph">${emojiFor(a.id)}</span>`}</span>
+      <span class="ph">${u ? `<img alt="" src="${u}">` : `<span class="av-ph">${a.emoji || emojiFor(a.id)}</span>`}</span>
       <span class="nm">${esc(a.name)}</span></button>`;
   }).join('');
-  $('swatches').innerHTML = CL.COLORS.map((c) => `<button type="button" class="sw${c === av.color ? ' sel' : ''}" data-c="${esc(c)}" style="background:${esc(c)}" aria-label="색 ${esc(c)}"></button>`).join('');
-  $('accChips').innerHTML = CL.ACCS.map((a) => `<button type="button" class="acc${a.id === (av.acc || 'none') ? ' sel' : ''}" data-acc="${esc(a.id)}">${esc(a.name)}</button>`).join('');
+  $('swatches').innerHTML = CL.COLORS.map((c, i) => `<button type="button" class="sw${i === av.color ? ' sel' : ''}" data-c="${i}" style="background:${esc(c)}" aria-label="색 ${i + 1}"></button>`).join('');
+  $('accChips').innerHTML = CL.ACCS.map((a) => `<button type="button" class="acc${a.id === (av.acc || 'none') ? ' sel' : ''}" data-acc="${esc(a.id)}">${a.emoji && a.id !== 'none' ? a.emoji + ' ' : ''}${esc(a.name)}</button>`).join('');
   fillAvatar($('preview'), av, 256, { render: true });
 }
 
 function setSpec(patch) {
   S.avatar = { ...S.avatar, ...patch };
   document.querySelectorAll('#animalGrid .animal').forEach((b) => b.classList.toggle('sel', b.dataset.a === S.avatar.animal));
-  document.querySelectorAll('#swatches .sw').forEach((b) => b.classList.toggle('sel', b.dataset.c === S.avatar.color));
+  document.querySelectorAll('#swatches .sw').forEach((b) => b.classList.toggle('sel', +b.dataset.c === S.avatar.color));
   document.querySelectorAll('#accChips .acc').forEach((b) => b.classList.toggle('sel', b.dataset.acc === (S.avatar.acc || 'none')));
   fillAvatar($('preview'), S.avatar, 256, { render: true, pop: true });
   vibrate(8);
 }
 $('animalGrid').addEventListener('click', (e) => { const b = e.target.closest('.animal'); if (b) setSpec({ animal: b.dataset.a }); });
-$('swatches').addEventListener('click', (e) => { const b = e.target.closest('.sw'); if (b) setSpec({ color: b.dataset.c }); });
+$('swatches').addEventListener('click', (e) => { const b = e.target.closest('.sw'); if (b) setSpec({ color: +b.dataset.c }); });
 $('accChips').addEventListener('click', (e) => { const b = e.target.closest('.acc'); if (b) setSpec({ acc: b.dataset.acc }); });
 $('diceBtn').addEventListener('click', () => { setSpec(randomSpec()); });
 $('nameInput').addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.isComposing) e.target.blur(); });
@@ -382,24 +398,37 @@ const H = {
     $('ovPause').classList.toggle('on', S.paused);
     $('ovNet').classList.remove('on');
     keepAwake();
-    if (m.team && typeof m.team === 'object') S.mate = m.team;
+    if (m.teamState && typeof m.teamState === 'object') S.mate = m.teamState;
     switch (m.phase) {
       case 'lobby': showLobby(); break;
-      case 'countdown': showWait('곧 시작해요!', '준비하세요 💪'); break;
-      case 'question':
-        if (m.question) restoreQuestion(m);
-        else showWait('문제 진행 중!', '다음 문제부터 참여해요');
+      case 'countdown':
+        if (m.countdown && m.countdown.endsAt) showCountdown(m.countdown.endsAt);
+        else showWait('곧 시작해요!', '준비하세요 💪');
         break;
-      case 'reveal': showWait('정답 공개 중!', '빔 화면을 봐요 👀'); break;
-      case 'board': showWait('중간 순위 발표!', '빔 화면을 봐요 👀'); break;
+      case 'question':
+        if (m.question) {
+          restoreQuestion(m);
+          if (S.paused && m.remaining != null && S.q) { S.pausedAt = serverNow(); S.q.endsAt = S.pausedAt + m.remaining; }
+        } else showWait('문제 진행 중!', '다음 문제부터 참여해요');
+        break;
+      case 'reveal':
+        if (m.result) { if (S.screen !== 's-result') showResult(m.result); }
+        else showWait('정답 공개 중!', '빔 화면을 봐요 👀');
+        break;
+      case 'board':
+        if (m.board) { if (S.screen !== 's-board') showBoard(m.board); }
+        else showWait('중간 순위 발표!', '빔 화면을 봐요 👀');
+        break;
       case 'final':
-        if (S.screen !== 's-final') showFinal({ rank: S.you?.rank, of: m.of || S.count, score: S.you?.score, podium: (S.you?.rank || 99) <= 3, team: m.teamResult });
+        if (S.screen !== 's-final') showFinal(m.final || { rank: S.you?.rank, of: S.count, score: S.you?.score });
         break;
       default: showLobby();
     }
   },
   lobby(m) {
     takeRoom(m);
+    if (m.items) S.items = { ...m.items };
+    if (m.teamState && typeof m.teamState === 'object') S.mate = m.teamState;
     if (S.phase === 'lobby' || !S.phase) { S.phase = 'lobby'; showLobby(); }
   },
   countdown(m) { S.phase = 'countdown'; showCountdown(m.endsAt); },
@@ -412,6 +441,13 @@ const H = {
   hint(m) {
     if (m.items) S.items = { ...m.items };
     if (!S.q || m.qi !== S.q.qi) { renderItems(); return; }
+    if (m.none) { // 이 문제엔 그림이 없음 → 아이템 안 씀
+      S.itemQi = -1; S.itemPending = -1; S.hint = null;
+      toast('이 문제는 그림 힌트가 없어요 🤔 (아이템은 그대로!)');
+      renderItems();
+      return;
+    }
+    S.itemPending = -1;
     S.itemQi = m.qi;
     S.hint = m;
     SS.set('wr.hint.' + S.code, m);
@@ -430,13 +466,14 @@ const H = {
   board(m) { S.phase = 'board'; showBoard(m); },
   final(m) { S.phase = 'final'; showFinal(m); },
   paused(m) {
-    S.paused = true; S.pausedAt = m.now || serverNow();
+    S.paused = true; S.pausedAt = serverNow();
+    if (S.q && m.remaining != null) S.q.endsAt = S.pausedAt + m.remaining;
     $('ovPause').classList.add('on');
   },
   resumed(m) {
     if (S.q) {
       if (m.endsAt) S.q.endsAt = m.endsAt;
-      else if (S.pausedAt) S.q.endsAt += (m.now || serverNow()) - S.pausedAt;
+      else if (S.pausedAt) S.q.endsAt += serverNow() - S.pausedAt;
     }
     S.paused = false;
     $('ovPause').classList.remove('on');
@@ -925,7 +962,7 @@ function renderStrip() {
     const me = x.pid === S.pid;
     const url = me ? (cachedAvatar(S.avatar, 128) || cachedAvatar(S.avatar, 256)) : (x.avatar && cachedAvatar(x.avatar, 128));
     const face = url ? `<img alt="" src="${url}">` : `<span>${emojiFor(x.avatar && x.avatar.animal)}</span>`;
-    return `<span class="mate${me ? ' me' : ''}${x.answered ? ' ok' : ''}${x.online === false ? ' off' : ''}" title="${esc(x.name)}" style="${!url && x.avatar && x.avatar.color ? `background:${esc(x.avatar.color)}` : ''}">${face}</span>`;
+    return `<span class="mate${me ? ' me' : ''}${x.answered ? ' ok' : ''}${x.online === false ? ' off' : ''}" title="${esc(x.name)}" style="${!url && x.avatar ? `background:${colorHex(x.avatar.color)}` : ''}">${face}</span>`;
   }).join('');
   st.innerHTML = `<span class="tlabel">우리 팀 <b>${answered}/${of}</b> 응답</span><span class="mates">${mates}</span>`;
   st.classList.add('on');
@@ -944,7 +981,7 @@ function teamLine(t) {
 }
 
 function showResult(r) {
-  const mine = S.ans && S.ans.qi === r.qi;
+  const mine = r.answered != null ? !!r.answered : !!(S.ans && S.ans.qi === r.qi);
   const sc = $('s-result');
   const state = r.ok ? 'ok' : (mine ? 'bad' : 'late');
   sc.classList.remove('ok', 'bad', 'late');
@@ -952,7 +989,7 @@ function showResult(r) {
   if (S.you) { S.you.score = r.score; S.you.rank = r.rank; }
   if (r.rank != null) S.rankHist.push(r.rank);
   if (r.items) S.items = { ...r.items };
-  const dbl = S.doubleQi === r.qi;
+  const dbl = r.double != null ? !!r.double : S.doubleQi === r.qi;
   const badges = [];
   if (r.ok && r.streak >= 2) badges.push(`<span class="badge fire">🔥 ${r.streak}연속!</span>`);
   if (dbl && r.ok) badges.push('<span class="badge gold">✨ 2배!</span>');
@@ -966,7 +1003,7 @@ function showResult(r) {
   let ans = '';
   if (!r.ok && r.answerText) {
     ans = `정답<b>${esc(r.answerText)}</b>`;
-    if (mine && S.ans.text) ans += `<small style="display:block;margin-top:4px;font-size:15px">내 답: ${esc(S.ans.text)}</small>`;
+    if (mine && S.ans && S.ans.qi === r.qi && S.ans.text) ans += `<small style="display:block;margin-top:4px;font-size:15px">내 답: ${esc(S.ans.text)}</small>`;
   } else if (r.ok && r.answerText && isType(S.q?.kind)) {
     ans = `<b>${esc(r.answerText)}</b>`;
   }
@@ -1066,7 +1103,7 @@ function showMsg(emoji, title, text, btn, fn) {
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'visible') {
     keepAwake();
-    if (S.link && S.joined && S.status !== 'open' && S.status !== 'sleep') S.link.reconnect();
+    if (S.link && S.joined && (S.status === 'reconnecting' || S.status === 'closed')) S.link.reconnect();
   }
 });
 

@@ -10,6 +10,9 @@ const EMOJI = {
   alpaca: '🦙', llama: '🦙', shiba: '🐕', ghost: '👻', bee: '🐝', dragon: '🐲', capybara: '🦫', beaver: '🦫', hippo: '🦛',
 };
 export const emojiFor = (id) => EMOJI[id] || '🐾';
+// clay.COLORS 와 같은 순서 (서버는 색을 인덱스로 저장) — 이모지 대체 그림 배경용
+const PALETTE = ['#ff9cbb', '#ffb35c', '#ffd85a', '#8edb75', '#5fd3be', '#72b8ff', '#a99bff', '#c69472', '#b8bfcc', '#fff3e0'];
+export const colorHex = (c) => (typeof c === 'number' ? PALETTE[c] || PALETTE[0] : (/^#[0-9a-f]{6}$/i.test(String(c)) ? c : PALETTE[0]));
 
 let clayP = null;
 /** clay.js 를 한 번만 불러온다 (입장 화면 전용). 실패하면 null. */
@@ -95,7 +98,7 @@ function setEmoji(el, spec) {
   el.textContent = '';
   const d = document.createElement('div');
   d.className = 'av-emoji';
-  d.style.setProperty('--av-c', spec.color && /^#/.test(spec.color) ? spec.color : '#ffb3c7');
+  d.style.setProperty('--av-c', colorHex(spec.color));
   d.textContent = emojiFor(spec.animal);
   el.appendChild(d);
 }

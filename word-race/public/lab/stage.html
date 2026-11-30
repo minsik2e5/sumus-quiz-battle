@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>무대 실험실</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jua&family=Noto+Sans+KR:wght@500;700&display=swap">
+<script type="importmap">{"imports":{"three":"/vendor/three.module.min.js"}}</script>
+<style>
+:root{--ink:#2b2433;--muted:#7a6f85}
+html,body{margin:0;height:100%;font-family:"Noto Sans KR",system-ui,sans-serif;color:var(--ink);background:radial-gradient(120% 90% at 30% 10%,#fbeef1,#e6edf9)}
+body{display:flex;overflow:hidden}
+#wrap{flex:1;position:relative;overflow:hidden}
+#screen{position:absolute;left:0;top:0;width:1920px;height:1080px;transform-origin:0 0;box-shadow:0 10px 34px rgba(80,60,110,.2)}
+#card{position:absolute;left:160px;top:40px;width:1600px;height:560px;border-radius:32px;background:rgba(255,255,255,.78);backdrop-filter:blur(12px);border:1px solid #fff;box-shadow:0 10px 34px rgba(80,60,110,.13);display:none;z-index:5;font-family:Jua;font-size:120px;align-items:center;justify-content:center}
+#fps{position:absolute;left:8px;top:8px;z-index:9;background:#2b2433;color:#fff;font:700 13px monospace;padding:4px 8px;border-radius:8px}
+#side{width:330px;overflow:auto;padding:12px;background:rgba(255,255,255,.7);border-left:1px solid #fff;box-sizing:border-box}
+#side h4{margin:12px 0 6px;font-size:12px;color:var(--muted)}
+#side button{font:700 12px "Noto Sans KR";border:0;border-radius:10px;padding:7px 9px;margin:2px;background:#fff;box-shadow:0 2px 6px rgba(60,40,90,.12);cursor:pointer}
+#side button:active{transform:scale(.95)}
+body.clean #side,body.clean #fps{display:none}
+</style></head><body>
+<div id="wrap"><div id="fps">-- fps</div><div id="screen"><div id="card">apple</div></div></div>
+<div id="side"></div>
+<script type="module">
+import { createStage } from '/host/stage.js';
+import { sfx } from '/shared/sfx.js';
+import { randomAvatar, avatarImage, ANIMALS } from '/shared/clay.js';
+const clean = new URLSearchParams(location.search).has('clean'); if (clean) document.body.classList.add('clean');
+const screen = document.getElementById('screen'), wrap = document.getElementById('wrap');
+function fit() { const s = clean ? 1 : Math.min(wrap.clientWidth / 1920, wrap.clientHeight / 1080); screen.style.transform = `scale(${s})`; }
+addEventListener('resize', fit); fit();
+const stage = await createStage(screen, { quality: clean ? 'high' : 'auto', maxDt: clean ? .3 : .05 }); window.stage = stage;
+const NAMES = '민준 서연 하준 지우 도윤 서윤 시우 하은 주원 지호 지유 예준 수아 유준 채원 건우 지안 우진 다은 선우 소율 연우 하린 이안 예린 은우 시아 정우 윤서 승우 아린 준서'.split(' ');
+let players = [], seq = 0, teams = null;
+const push = () => stage.setPlayers(players.map(p => ({ ...p })));
+const pick = () => players[Math.floor(Math.random() * players.length)];
+const L = window.lab = {
+  add(n) { for (let i = 0; i < n && players.length < 32; i++) { const id = 'p' + (seq++); players.push({ pid: id, name: NAMES[seq % NAMES.length], avatar: randomAvatar(), team: teams ? players.length % teams : null, online: true, score: 0 }); } push(); },
+  fill(n) { L.add(n - players.length); },
+  remove() { if (players.length) { players.splice(Math.floor(Math.random() * players.length), 1); push(); } },
+  clear() { players = []; push(); },
+  offline() { const p = pick(); if (p) { p.online = !p.online; push(); } },
+  restyle() { const p = pick(); if (p) { p.avatar = randomAvatar(); push(); } },
+  teams(n) { teams = n; players.forEach((p, i) => p.team = n ? i % n : null); push(); stage.setTeams(n); },
+  markOne() { const p = players.find(p => !p._a); if (p) { p._a = 1; stage.markAnswered(p.pid); } },
+  markAll() { players.forEach((p, i) => setTimeout(() => { p._a = 1; stage.markAnswered(p.pid); sfx.play('pop'); }, i * 90)); },
+  clearA() { players.forEach(p => p._a = 0); stage.clearAnswered(); },
+  reveal() { const m = {}; players.forEach(p => m[p.pid] = { ok: Math.random() < .6 }); stage.reveal(m); sfx.play('reveal'); },
+  leader() { const p = pick(); if (p) { stage.setLeader(p.pid); sfx.play('crown'); } },
+  item() { const p = pick(); if (p) { const it = ['first', 'pic', 'double'][Math.floor(Math.random() * 3)]; stage.itemFx(p.pid, it); sfx.play('item'); } },
+  podium() { const s = [...players].sort(() => Math.random() - .5); stage.podium(s.slice(0, 3).map(p => p.pid)); sfx.play('drum'); setTimeout(() => sfx.play('fanfare'), 2000); },
+  card(b) { document.getElementById('card').style.display = b ? 'flex' : 'none'; },
+};
+const side = document.getElementById('side');
+const G = (title, btns) => { const h = document.createElement('h4'); h.textContent = title; side.appendChild(h); btns.forEach(([t, f]) => { const b = document.createElement('button'); b.textContent = t; b.onclick = () => { sfx.unlock(); f(); }; side.appendChild(b); }); };
+G('플레이어', [['+1', () => L.add(1)], ['+10', () => L.add(10)], ['30명', () => L.fill(30)], ['-1', L.remove], ['모두 제거', L.clear], ['오프라인 토글', L.offline], ['꾸미기 변경', L.restyle]]);
+G('모드', [['lobby', () => stage.setMode('lobby')], ['game', () => stage.setMode('game')], ['podium', L.podium]]);
+G('팀', [['팀 끔', () => L.teams(null)], ['2팀', () => L.teams(2)], ['4팀', () => L.teams(4)]]);
+G('게임', [['답 1명', L.markOne], ['답 전원', L.markAll], ['clearAnswered', L.clearA], ['reveal', L.reveal], ['setLeader', L.leader], ['leader 없음', () => stage.setLeader(null)], ['confetti', () => stage.confetti()], ['shake .4', () => { stage.shake(.4); sfx.play('tick'); }], ['shake 1', () => { stage.shake(1); sfx.play('tock'); }], ['itemFx', L.item], ['카드 표시', () => L.card(true)], ['카드 숨김', () => L.card(false)]]);
+G('효과음', sfx.names.map(n => [n, () => sfx.play(n)]));
+G('배경음', [['lobby', () => sfx.bgm('lobby')], ['question', () => sfx.bgm('question')], ['podium', () => sfx.bgm('podium')], ['끄기', () => sfx.bgm(null)], ['tempo 1', () => sfx.bgmTempo(1)], ['tempo 1.5', () => sfx.bgmTempo(1.5)], ['음소거', () => sfx.setMuted(!sfx.muted)]]);
+G('아바타', [['avatarImage 12종', async () => { const box = document.createElement('div'); side.appendChild(box); for (const a of ANIMALS) { const img = new Image(); img.width = 96; img.src = await avatarImage({ animal: a.id, color: a.color, acc: 'none' }, 192); box.appendChild(img); } }]]);
+let fr = 0, t0 = performance.now(); const fpsEl = document.getElementById('fps');
+(function loop() { fr++; const t = performance.now(); if (t - t0 > 1000) { fpsEl.textContent = Math.round(fr * 1000 / (t - t0)) + ' fps'; window.__fps = fr * 1000 / (t - t0); fr = 0; t0 = t; } requestAnimationFrame(loop); })();
+window.__ready = true;
+</script></body></html>

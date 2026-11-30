@@ -44,7 +44,7 @@ input { -webkit-user-select: text; user-select: text; }
   position: fixed; left: 0; top: 0; width: 100%;
   height: var(--app-h);
   transform: translateY(var(--vv-top));
-  overflow: hidden;
+  overflow: hidden; overflow: clip; contain: layout paint;
   background:
     radial-gradient(120% 90% at 30% 10%, var(--bg1), var(--bg2));
   transition: background-color .6s;
@@ -378,7 +378,7 @@ input { -webkit-user-select: text; user-select: text; }
 @keyframes itemOut { 0% { transform: scale(1); } 30% { transform: scale(1.15); } 100% { transform: scale(0); opacity: 0; } }
 
 /* ---------- 결과 ---------- */
-#s-result { align-items: center; justify-content: center; overflow: hidden; }
+#s-result { align-items: center; justify-content: center; overflow: hidden; overflow: clip; }
 #s-result.ok { background: radial-gradient(110% 80% at 50% 30%, #c9f7dc, #6ed7a0 60%, #25b06d); }
 #s-result.bad { background: radial-gradient(110% 80% at 50% 30%, #fbeef1, #e8dbe4 60%, #cbbccb); }
 #s-result.late { background: radial-gradient(110% 80% at 50% 30%, #f3eefc, #ded8ee 60%, #c5bede); }
