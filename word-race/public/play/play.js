@@ -178,6 +178,7 @@ async function checkRoom(code) {
     const r = await fetch(`/api/room/${code}`, { cache: 'no-store' });
     if (!r.ok) return r.status === 404 ? false : null;
     const j = await r.json();
+    S.room = j.exists ? { classId: j.classId || null, className: j.className || '' } : null;
     return !!j.exists;
   } catch { return null; } // 네트워크 문제: 일단 진행
 }
@@ -202,9 +203,84 @@ async function enterCode(code, fromUrl) {
   S.code = code;
   if (codeFromUrl() !== code) history.replaceState(null, '', `/play?code=${code}`);
   S.pid = LS.get('wr.pid.' + code);
+  if (S.room && S.room.classId) {
+    // 명단 반 방: 번호 + 비밀번호로 들어온다
+    const stu = loadStu();
+    if (!stu || stu.classId !== S.room.classId) { showLogin(); return; }
+    S.stu = stu;
+    S.name = stu.student.name;
+    if (stu.student.avatar && !S.avatar) S.avatar = stu.student.avatar;
+    if (S.pid && S.avatar) { startLink(); return; }
+    showJoin();
+    return;
+  }
+  S.stu = null;
   if (S.pid && S.name && S.avatar) { startLink(); return; }  // 다시 접속: 바로 대기실로
   showJoin();
 }
+
+// ------------------------------------------------------------------ 반 명단 로그인 (번호 + 비밀번호 4자리)
+function loadStu() { try { return JSON.parse(LS.get('wr.stu') || 'null'); } catch { return null; } }
+const L = { num: '', who: null };
+function showLogin(err = '') {
+  show('s-login');
+  $('loginClass').textContent = `🏫 ${S.room?.className || '우리 반'}`;
+  loginStep('num');
+  $('numInput').value = L.num || '';
+  loginMsg(err || '선생님이 알려준 내 번호를 넣어요', !!err);
+}
+function loginMsg(t, err) { $('loginMsg').textContent = t; $('loginMsg').classList.toggle('err', !!err); if (err) vibrate(100); }
+function loginStep(step) {
+  L.step = step;
+  $('loginStepNum').hidden = step !== 'num';
+  $('loginStepPin').hidden = step !== 'pin';
+  $('loginBack').hidden = step !== 'pin';
+  $('loginGo').textContent = step === 'num' ? '다음' : (L.who && !L.who.hasPin ? '비밀번호 정하기' : '들어가기');
+}
+const postJson = async (url, body) => {
+  const r = await fetch(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+  return r.json().catch(() => ({ error: '서버 응답이 이상해요' }));
+};
+let loginBusy = false;
+async function loginNext() {
+  if (loginBusy) return;
+  loginBusy = true;
+  try {
+    if (L.step === 'num') {
+      const num = $('numInput').value.replace(/\s/g, '');
+      if (!num) { loginMsg('번호를 써 주세요', true); return; }
+      loginMsg('확인하는 중…');
+      const j = await postJson('/api/student/check', { classId: S.room.classId, num });
+      if (!j.exists) { loginMsg('명단에 없는 번호예요. 선생님께 물어봐요!', true); return; }
+      L.num = num; L.who = j;
+      $('loginWho').innerHTML = `${esc(j.name)}<small>${esc(num)}번 · 맞으면 비밀번호를 넣어요</small>`;
+      $('pinLbl').textContent = j.hasPin ? '비밀번호 4자리' : '처음이에요! 비밀번호 4자리를 정해요';
+      $('pin2Wrap').hidden = j.hasPin;
+      $('pinInput').value = ''; $('pin2Input').value = '';
+      loginStep('pin');
+      loginMsg(j.hasPin ? '' : '잊지 않게 꼭 기억해요 🔑');
+      setTimeout(() => $('pinInput').focus(), 60);
+      return;
+    }
+    const pin = $('pinInput').value;
+    if (!/^\d{4}$/.test(pin)) { loginMsg('숫자 4자리를 넣어요', true); return; }
+    if (!L.who.hasPin && $('pin2Input').value !== pin) { loginMsg('두 비밀번호가 달라요', true); return; }
+    loginMsg('들어가는 중…');
+    const j = await postJson('/api/student/login', { classId: S.room.classId, num: L.num, pin });
+    if (!j.token) { loginMsg(j.error || '들어갈 수 없어요', true); $('pinInput').value = ''; return; }
+    S.stu = { token: j.token, classId: S.room.classId, student: j.student };
+    LS.set('wr.stu', JSON.stringify(S.stu));
+    S.name = j.student.name;
+    if (j.student.avatar) S.avatar = j.student.avatar;
+    if (j.first) toast('비밀번호를 정했어요! 🔑', 'ok');
+    showJoin();
+  } finally { loginBusy = false; }
+}
+$('loginGo').addEventListener('click', loginNext);
+$('numInput').addEventListener('keydown', (e) => { if (e.key === 'Enter') loginNext(); });
+$('pinInput').addEventListener('input', (e) => { e.target.value = e.target.value.replace(/\D/g, '').slice(0, 4); if (e.target.value.length === 4 && L.who?.hasPin) loginNext(); });
+$('pin2Input').addEventListener('input', (e) => { e.target.value = e.target.value.replace(/\D/g, '').slice(0, 4); if (e.target.value.length === 4) loginNext(); });
+$('loginBack').addEventListener('click', () => { loginStep('num'); loginMsg('선생님이 알려준 내 번호를 넣어요'); });
 
 // ------------------------------------------------------------------ 방 코드 화면
 function showCode(code = '', err = '') {
@@ -267,6 +343,9 @@ async function showJoin() {
   show('s-join');
   $('joinCode').textContent = S.code;
   $('nameInput').value = S.name;
+  $('nameInput').hidden = !!S.stu;
+  $('nameFixed').hidden = !S.stu;
+  if (S.stu) $('nameFixed').textContent = S.stu.student.name;
   $('joinErr').textContent = '';
   if (!validSpec(S.avatar)) S.avatar = S.avatar && S.avatar.animal ? { animal: S.avatar.animal, color: colorIdx(S.avatar.color), acc: S.avatar.acc || 'none' } : randomSpec();
   if (!validSpec(S.avatar)) S.avatar = randomSpec();
@@ -322,6 +401,15 @@ $('joinGo').addEventListener('click', () => {
 });
 
 function submitJoin() {
+  if (S.stu) {
+    LS.set('wr.avatar', JSON.stringify(S.avatar));
+    S.stu.student.avatar = S.avatar;
+    LS.set('wr.stu', JSON.stringify(S.stu));
+    fetch('/api/student/avatar', { method: 'POST', headers: { 'content-type': 'application/json', authorization: 'Bearer ' + S.stu.token }, body: JSON.stringify({ avatar: S.avatar }) }).catch(() => {});
+    renderAvatar(S.avatar, 256);
+    startLink();
+    return;
+  }
   const name = $('nameInput').value.trim().replace(/\s+/g, ' ');
   const len = [...name].length;
   if (len < 1) { $('joinErr').textContent = '이름을 써 주세요!'; $('nameInput').focus(); vibrate(80); return; }
@@ -349,6 +437,7 @@ function startLink() {
 
 function sendJoin() {
   const m = { t: 'join', name: S.name, avatar: S.avatar };
+  if (S.stu) m.token = S.stu.token;
   if (S.pid) m.pid = S.pid;
   if (S.you && S.you.team != null) m.team = S.you.team;
   S.link.send(m);
@@ -388,6 +477,7 @@ function onMsg(m) {
 }
 
 const H = {
+  points(m) { S.points = m; showPoints(m); },
   welcome(m) {
     S.joined = true;
     if (m.pid) { S.pid = m.pid; LS.set('wr.pid.' + S.code, m.pid); }
@@ -489,6 +579,12 @@ const H = {
   sleep() { onStatus('sleep'); },
   error(m) {
     const msg = String(m.msg || '');
+    if (m.code === 'login') {
+      LS.del('wr.stu'); S.stu = null; S.joined = false;
+      if (S.link) { S.link.close(); S.link = null; }
+      $('ovNet').classList.remove('on');
+      if (S.room && S.room.classId) { showLogin(msg || '다시 로그인해 주세요'); return; }
+    }
     if (/방이 없|없는 방|not.?found/i.test(msg)) {
       if (S.link) { S.link.close(); S.link = null; }
       S.joined = false;
@@ -519,6 +615,7 @@ function takeRoom(m) {
 }
 
 function paintMe() {
+  document.querySelectorAll('[data-rec]').forEach((a) => { a.hidden = !S.stu; });
   document.querySelectorAll('[data-me-name]').forEach((e) => { e.textContent = S.name; });
   document.querySelectorAll('[data-me-avatar]').forEach((e) => {
     const size = e.classList.contains('sm') ? 128 : 256;
@@ -1075,6 +1172,9 @@ function showFinal(f) {
   $('finalOf').textContent = `${f.of ?? S.count}명 중`;
   $('finalScore').textContent = `${num(f.score)}점`;
   $('finalTeam').innerHTML = teamBox(f.team);
+  $('finalPoints').hidden = true;
+  if (f.points) S.points = f.points;
+  if (S.points) setTimeout(() => showPoints(S.points), reduced ? 0 : 1900);
   show('s-final');
   paintMe();
   clearTimeout(finalTimer);
@@ -1087,6 +1187,19 @@ function showFinal(f) {
     else vibrate(40);
   }, reduced ? 0 : 1700);
   if (wakeLock) { try { wakeLock.release(); } catch { /* */ } wakeLock = null; }
+}
+
+// 썸어스 포인트 받은 카드 (최종 화면)
+function showPoints(p) {
+  const el = $('finalPoints');
+  if (!el || p == null) return;
+  const parts = [];
+  if (p.rankPts) parts.push(`등수 ${p.rankPts}`);
+  if (p.joinPts) parts.push(`참가 ${p.joinPts}`);
+  el.innerHTML = p.gained
+    ? `<b>+${num(p.gained)} 썸어스 포인트!</b><span>${parts.join(' + ')}${p.total != null ? ` · 내 포인트 ${num(p.total)}` : ''}</span>`
+    : `<b>썸어스 포인트 0</b><span>다음 판에 도전! 💪</span>`;
+  if (S.screen === 's-final') { el.hidden = false; el.style.animation = 'none'; void el.offsetWidth; el.style.animation = ''; if (p.gained) vibrate([30, 40, 30]); }
 }
 
 // ------------------------------------------------------------------ 안내

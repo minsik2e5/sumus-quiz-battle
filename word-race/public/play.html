@@ -30,6 +30,32 @@
     </div>
   </section>
 
+  <!-- 반 명단 로그인: 번호 + 비밀번호 -->
+  <section class="scr scroll" id="s-login">
+    <div class="code-wrap">
+      <div class="logo"><span class="logo-a">말랑</span><span class="logo-b">워드 레이스</span></div>
+      <div class="card code-card login-card">
+        <div class="login-class" id="loginClass">반</div>
+        <div id="loginStepNum">
+          <label for="numInput" class="lbl">내 번호</label>
+          <input id="numInput" class="code-input" type="text" inputmode="numeric" maxlength="6" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="next" placeholder="번호">
+        </div>
+        <div id="loginStepPin" hidden>
+          <div class="login-who" id="loginWho"></div>
+          <label for="pinInput" class="lbl" id="pinLbl">비밀번호 4자리</label>
+          <input id="pinInput" class="code-input pin" type="password" inputmode="numeric" maxlength="4" autocomplete="off" placeholder="••••">
+          <div id="pin2Wrap" hidden>
+            <label for="pin2Input" class="lbl">한 번 더</label>
+            <input id="pin2Input" class="code-input pin" type="password" inputmode="numeric" maxlength="4" autocomplete="off" placeholder="••••">
+          </div>
+        </div>
+        <p class="code-msg" id="loginMsg">선생님이 알려준 내 번호를 넣어요</p>
+        <button class="btn big pink" id="loginGo" type="button">다음</button>
+        <button class="chip ghost login-back" id="loginBack" type="button" hidden>← 번호 다시 쓰기</button>
+      </div>
+    </div>
+  </section>
+
   <!-- 이름 + 캐릭터 만들기 -->
   <section class="scr scroll" id="s-join">
     <div class="join-wrap">
@@ -43,6 +69,7 @@
       </div>
       <div class="card join-card">
         <label class="lbl" for="nameInput">내 이름</label>
+        <div class="name-fixed" id="nameFixed" hidden></div>
         <input id="nameInput" class="name-input" type="text" maxlength="8" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="done" placeholder="이름 (8자까지)">
         <div class="lbl">동물</div>
         <div class="animal-grid" id="animalGrid"></div>
@@ -82,6 +109,7 @@
         <div class="lobby-sub" id="lobbySub"></div>
       </div>
       <button class="chip ghost" id="changeTeam" type="button" hidden>팀 바꾸기</button>
+      <a class="chip ghost my-rec" href="/me" target="_blank" rel="noopener" data-rec hidden>📒 내 기록 · 썸어스 포인트</a>
     </div>
   </section>
 
@@ -165,7 +193,9 @@
         <div class="final-of" id="finalOf"></div>
         <div class="final-score" id="finalScore"></div>
         <div class="card team-rank" id="finalTeam"></div>
+        <div class="card points-card" id="finalPoints" hidden></div>
         <div class="final-thanks">수고했어요! 👏</div>
+        <a class="chip ghost my-rec" href="/me" target="_blank" rel="noopener" data-rec hidden>📒 내 기록 보기</a>
       </div>
     </div>
   </section>

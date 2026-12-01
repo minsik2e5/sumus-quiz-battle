@@ -475,7 +475,7 @@ export class Game {
 
   _resetScores() {
     for (const p of this.players.values()) {
-      Object.assign(p, { score: 0, streak: 0, items: this.freshItems(), rank: 1, prevRank: null, boardRank: null, boardScore: 0, lastGain: 0, last: null });
+      Object.assign(p, { score: 0, streak: 0, items: this.freshItems(), rank: 1, prevRank: null, boardRank: null, boardScore: 0, lastGain: 0, last: null, correct: 0, answered: 0 });
     }
     this.teamItems = this.isTeam ? Array.from({ length: this.config.teamCount }, () => this.freshItems()) : [];
     this.teamStats = [];
@@ -596,7 +596,9 @@ export class Game {
       let gain = 0;
       if (a && dist && a.choice >= 0 && a.choice < 4) dist[a.choice]++;
       if (a && typed) typed.push({ pid: p.pid, text: a.text, ok: a.ok });
+      if (a) p.answered = (p.answered || 0) + 1;
       if (a && a.ok) {
+        p.correct = (p.correct || 0) + 1;
         p.streak++;
         gain = SCORE.base + SCORE.speed * (Math.min(limitMs, Math.max(0, a.rem)) / limitMs);
         if (p.streak >= SCORE.streakFrom) gain += SCORE.streakBonus;
@@ -790,7 +792,7 @@ export class Game {
       p = {
         pid, name: this.uniqueName(n.name, pid), avatar: cleanAvatar(msg.avatar), team: null, online: true,
         score: 0, streak: 0, items: this.freshItems(), rank: 1, prevRank: null, boardRank: null, boardScore: 0, lastGain: 0,
-        joinedAt: ++this.joinSeq, last: null,
+        joinedAt: ++this.joinSeq, last: null, correct: 0, answered: 0, sid: typeof msg.sid === 'string' ? msg.sid : null,
       };
       this.players.set(pid, p);
       if (this.isTeam) {

@@ -530,3 +530,16 @@ input { -webkit-user-select: text; user-select: text; }
   background: rgba(255,255,255,.6); border-radius: 18px; padding: 10px 12px; }
 .sleep-card { cursor: pointer; }
 .sleep-go { min-height: 54px; font-size: 20px; margin-top: 8px; width: 100%; }
+
+/* ---- 반 명단 로그인 · 썸어스 포인트 ---- */
+.login-class { align-self: center; font-family: var(--head); font-size: 20px; background: #ffe9f0; color: #e23f71; border-radius: 999px; padding: 6px 16px; margin-bottom: 14px; }
+.login-who { text-align: center; font-family: var(--head); font-size: 30px; margin: 2px 0 6px; }
+.login-who small { display: block; font-size: 16px; color: var(--sub); font-family: inherit; }
+.code-input.pin { letter-spacing: .4em; }
+.login-back { align-self: center; margin-top: 12px; }
+.name-fixed { font-family: var(--head); font-size: 30px; text-align: center; padding: 10px; border-radius: 18px; background: #fff5f8; }
+.points-card { margin-top: 14px; padding: 14px 20px; text-align: center; background: linear-gradient(135deg, #fff6d6, #ffe9a8); border: 2px solid #ffd45c; box-shadow: 0 6px 0 #f2c443; animation: ptsPop .5s cubic-bezier(.34,1.56,.64,1); }
+.points-card b { display: block; font-family: var(--head); font-size: 40px; color: #b77800; line-height: 1.1; }
+.points-card span { font-size: 15px; color: #8a6a1f; }
+.my-rec { display: inline-block; margin-top: 12px; text-decoration: none; color: inherit; }
+@keyframes ptsPop { 0% { transform: scale(.6); opacity: 0; } 100% { transform: none; opacity: 1; } }

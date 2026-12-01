@@ -12,15 +12,29 @@ const DEFAULTS = {
   bookId: '', kinds: ['mc_en_ko', 'mc_ko_en'], order: 'random', count: 20,
   time: { mc: 15, type: 25, trivia: 15 }, triviaOn: true, triviaEvery: 5,
   boardEvery: 5, auto: false, mode: 'solo', teamCount: 2, teamPick: 'auto', randomOn: false, randomN: 20,
+  classId: '', prizes: { first: 30, second: 20, third: 10, join: 5 },
 };
+
+// 선생님 로그인 토큰 (명단 관리 페이지 /teacher 와 같은 저장소)
+export function teacherToken() {
+  try { const raw = localStorage.getItem('wr.teacher'); if (!raw) return ''; try { const v = JSON.parse(raw); return typeof v === 'string' ? v : (v && v.token) || ''; } catch { return raw; } } catch { return ''; }
+}
+function setTeacherToken(t) { try { t ? localStorage.setItem('wr.teacher', t) : localStorage.removeItem('wr.teacher'); } catch { /* */ } }
 
 const getPath = (o, p) => p.split('.').reduce((a, k) => a?.[k], o);
 const setPath = (o, p, v) => { const ks = p.split('.'); const last = ks.pop(); ks.reduce((a, k) => a[k] ??= {}, o)[last] = v; };
 
-export function createSetup(root, { books, trivia, triviaCats, defaultTime, onChange, onGoLobby }) {
+export function createSetup(root, { books, trivia, triviaCats, defaultTime, onChange, onGoLobby, onToast }) {
   const saved = lsGet('wr.settings', {});
   const S = structuredClone(DEFAULTS);
-  Object.assign(S, saved, { time: { ...DEFAULTS.time, ...(defaultTime || {}), ...(saved.time || {}) } });
+  Object.assign(S, saved, { time: { ...DEFAULTS.time, ...(defaultTime || {}), ...(saved.time || {}) }, prizes: { ...DEFAULTS.prizes, ...(saved.prizes || {}) } });
+  let classes = [];
+  let tToken = teacherToken();
+  const loadClasses = async () => {
+    try { classes = (await (await fetch('/api/academy/classes', { cache: 'no-store' })).json()).classes || []; } catch { classes = []; }
+    if (S.classId && !classes.some(c => c.id === S.classId)) S.classId = '';
+    renderOpts(); changed();
+  };
   if (!books.some(b => b.id === S.bookId)) S.bookId = books[0]?.id || '';
   if (!Array.isArray(S.kinds) || !S.kinds.length) S.kinds = ['mc_en_ko'];
   // 합쳐서 낼 교재들 (범위는 교재마다 따로 저장)
@@ -262,7 +276,25 @@ export function createSetup(root, { books, trivia, triviaCats, defaultTime, onCh
     const nWords = usableWords().length;
     const nTriv = triviaSel.size;
     const tPerCat = triviaCats.map(c => ({ ...c, all: trivia.filter(t => t.cat === c.id).length, on: trivia.filter(t => t.cat === c.id && triviaSel.has(t.id)).length }));
+    const pz = S.prizes;
+    const acad = !tToken ? `
+        <p class="acad-note">선생님 로그인을 하면 <b>반 명단(번호 + 비밀번호)</b>으로 들어오고, 등수와 <b>썸어스 포인트</b>가 자동으로 쌓여요.</p>
+        <div class="acad-login"><input type="password" id="sTpw" placeholder="선생님 비밀번호" autocomplete="current-password"><button class="btn sm primary" data-act="tLogin">🔑 로그인</button></div>`
+      : `
+        <div class="opt"><label>반 <small>(명단 반이면 학생은 번호로 로그인)</small></label>
+          <div class="seg wrap">${[['', '🙋 명단 없이'], ...classes.map(c => [c.id, '🏫 ' + c.name])].map(([v, l]) => `<button class="${S.classId === v ? 'on' : ''}" data-cls="${esc(v)}">${esc(l)}</button>`).join('')}</div>
+        </div>
+        ${S.classId ? `<div class="opt-grid four">
+          <div class="opt"><label>🥇 1등</label>${step('prizes.first', { min: 0, max: 500, st: 5, suf: 'P' })}</div>
+          <div class="opt"><label>🥈 2등</label>${step('prizes.second', { min: 0, max: 500, st: 5, suf: 'P' })}</div>
+          <div class="opt"><label>🥉 3등</label>${step('prizes.third', { min: 0, max: 500, st: 5, suf: 'P' })}</div>
+          <div class="opt"><label>🙌 참가</label>${step('prizes.join', { min: 0, max: 500, st: 1, suf: 'P' })}</div>
+        </div><p class="acad-note small">${S.mode === 'team' ? '팀전은 <b>팀 등수</b>대로 팀원 모두에게 줘요. ' : ''}참가 포인트는 1문제 이상 답한 학생만 받아요. 게임이 끝나면 자동으로 쌓여요.</p>` : '<p class="acad-note small">명단 없이 하면 아무나 이름을 써서 들어오고, 기록·포인트는 남지 않아요.</p>'}`;
     $('#sOpts', root).innerHTML = `
+      <div class="opt-sec acad-sec">
+        <div class="opt-h"><h3>🪙 반 · 썸어스 포인트</h3><a class="acad-link" href="/teacher" target="_blank" rel="noopener">명단 관리 ↗</a></div>
+        ${acad}
+      </div>
       <div class="opt-sec">
         <div class="opt-h"><h3>📝 문제 유형</h3><small>2개 이상 고르면 랜덤으로 섞여요</small></div>
         <div class="kinds">${KINDS.map(k => `
@@ -321,14 +353,16 @@ export function createSetup(root, { books, trivia, triviaCats, defaultTime, onCh
       <span><b>${nw}</b>단어</span><span><b>${cnt}</b>문제</span>
       ${nTriv ? `<span>🌈 상식 <b>${nTriv}</b></span>` : ''}
       <span>${S.mode === 'team' ? `🤝 ${S.teamCount}팀` : '🙋 개인전'}</span>
+      ${tToken && S.classId ? `<span class="sm-acad">🏫 ${esc(classes.find(c => c.id === S.classId)?.name || '')} · 🥇${S.prizes.first}P</span>` : ''}
       <span class="muted">약 ${mins}분</span>${warn}`;
     $('[data-act="lobby"]', root).disabled = !nw;
   }
 
   /* ---------------- 클릭 처리 ---------------- */
   root.addEventListener('click', e => {
-    const t = e.target.closest('[data-book],[data-chip],[data-act],[data-set],[data-step],[data-tog],[data-kind]');
+    const t = e.target.closest('[data-book],[data-chip],[data-act],[data-set],[data-step],[data-tog],[data-kind],[data-cls]');
     if (!t || !root.contains(t)) return;
+    if (t.dataset.cls != null) { S.classId = t.dataset.cls; renderOpts(); changed(); return; }
     if (t.dataset.book) {
       const inc = e.target.closest('[data-inc]');
       if (inc) {
@@ -375,9 +409,21 @@ export function createSetup(root, { books, trivia, triviaCats, defaultTime, onCh
     else if (act === 'reroll') { sample = null; usableWords(); renderOpts(); changed(); t.animate([{ transform: 'rotate(-8deg)' }, { transform: 'rotate(8deg)' }, { transform: 'none' }], 300); }
     else if (act === 'triviaPick') openTrivia();
     else if (act === 'lobby') { emit.flush(); onGoLobby?.(); }
+    else if (act === 'tLogin') {
+      const pw = $('#sTpw', root).value;
+      if (!pw) return;
+      fetch('/api/teacher/login', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ password: pw }) })
+        .then(r => r.json()).then(j => {
+          if (!j.token) { onToast?.(j.error || '로그인 실패'); return; }
+          tToken = j.token; setTeacherToken(j.token);
+          onToast?.(j.created ? '선생님 비밀번호를 정했어요 🔑' : '선생님 로그인 완료 🔑');
+          loadClasses();
+        }).catch(() => onToast?.('로그인 서버에 연결하지 못했어요'));
+    }
     else if (act === 'fold') { S.fold = !S.fold; $('.setup-main', root).classList.toggle('folded', S.fold); persist(); }
   });
   $('#sRandN', root).addEventListener('input', e => { S.randomN = clamp(+e.target.value || 1, 1, 999); sample = null; if (S.randomOn) syncSel(); else changed(); });
+  root.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.id === 'sTpw') $('[data-act="tLogin"]', root)?.click(); });
   for (const id of ['#sFrom', '#sTo']) $(id, root).addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); $('[data-act="onlyRange"]', root).click(); } });
 
   /* ---------------- 상식 문제 고르기 (모달) ---------------- */
@@ -459,10 +505,14 @@ export function createSetup(root, { books, trivia, triviaCats, defaultTime, onCh
       trivia: triv,
       triviaEvery: S.triviaOn && triv.length ? S.triviaEvery : 0,
       boardEvery: S.boardEvery, auto: !!S.auto,
+      academy: tToken && S.classId
+        ? { classId: S.classId, className: classes.find(c => c.id === S.classId)?.name || '', title: incBooks().map(b => b.name.split(' · ')[0]).join(' + '), prizes: { ...S.prizes }, teacherToken: tToken }
+        : { classId: '' },
     };
   }
 
   selectBook(S.bookId);
+  loadClasses();
 
   return {
     buildConfig,
@@ -471,6 +521,8 @@ export function createSetup(root, { books, trivia, triviaCats, defaultTime, onCh
     get bookName() { return incBooks().map(b => b.name.split(' · ')[0]).join(' + '); },
     get wordCount() { return usableWords().length; },
     get kindLabels() { return S.kinds.map(k => KINDS.find(x => x.id === k)?.title); },
+    teacherLost() { tToken = ''; setTeacherToken(''); S.classId = S.classId; renderOpts(); changed(); },
+    get classMode() { return !!(tToken && S.classId); },
     isModalOpen: () => !tv.hidden,
     closeModal: () => closeTrivia(),
     setRoom(r) {

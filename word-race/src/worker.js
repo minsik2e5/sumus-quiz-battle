@@ -1,5 +1,6 @@
 // 말랑 워드 레이스 — Workers 진입점. 방 하나 = Durable Object 하나 (idFromName(code)).
 export { GameRoom } from './room.js';
+export { Academy } from './academy.js';
 import { STATIC } from './static.gen.js';
 
 // 정적 파일: 번들에 들어 있는 public/ 파일을 돌려준다
@@ -7,6 +8,8 @@ function serveStatic(path) {
   if (path === '/') path = '/index.html';
   else if (path === '/host' || path === '/host/') path = '/host.html';
   else if (path === '/play' || path === '/play/') path = '/play.html';
+  else if (path === '/teacher' || path === '/teacher/') path = '/teacher.html';
+  else if (path === '/me' || path === '/me/') path = '/me.html';
   const f = STATIC[path];
   if (!f) return new Response('찾을 수 없어요', { status: 404, headers: { 'content-type': 'text/plain; charset=utf-8' } });
   const cache = path.startsWith('/vendor/') ? 'public, max-age=86400' : 'no-cache';
@@ -24,6 +27,12 @@ export default {
     const path = url.pathname;
 
     if (path === '/health') return json({ ok: true });
+
+    // 명단 · 썸어스 포인트 (학원 전체 Durable Object 하나)
+    if (path.startsWith('/api/teacher/') || path.startsWith('/api/student/') || path.startsWith('/api/academy/')) {
+      const stub = env.ACADEMY.get(env.ACADEMY.idFromName('academy'));
+      return stub.fetch(new Request(`https://academy${path}${url.search}`, request));
+    }
 
     // 새 방: 빈 4자리 코드를 찾을 때까지 DO 에 물어본다
     if (path === '/api/room' && request.method === 'POST') {

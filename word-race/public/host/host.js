@@ -343,12 +343,29 @@ function refreshJoin() {
 
 const sendSetup = debounce(cfg => { if (state.phase === 'lobby' && cfg.words.length) send({ t: 'setup', config: cfg }); }, 200);
 
+// 게임 끝: 썸어스 포인트 지급 결과 카드 (최종 화면 오른쪽 위)
+function showPointsAwarded(m) {
+  let card = document.getElementById('ptsCard');
+  if (!card) { card = document.createElement('div'); card.id = 'ptsCard'; card.className = 'pts-card'; document.body.appendChild(card); }
+  if (!m.ok) {
+    card.innerHTML = `<b>⚠️ 썸어스 포인트를 못 줬어요</b><small>${esc(m.msg || '')}</small>`;
+  } else {
+    const list = (m.awards || []).filter(a => a.points > 0).sort((a, b) => b.points - a.points);
+    const total = list.reduce((n, a) => n + a.points, 0);
+    card.innerHTML = `<b>🪙 썸어스 포인트 지급 완료${m.duplicate ? ' (이미 지급됨)' : ''}</b>
+      <small>${list.length}명 · 모두 ${total.toLocaleString('ko-KR')}P</small>
+      <div class="pts-list">${list.slice(0, 12).map(a => `<span>${esc(a.name || '')} <em>+${a.points}</em></span>`).join('')}${list.length > 12 ? `<span>외 ${list.length - 12}명</span>` : ''}</div>`;
+  }
+  card.classList.remove('show'); void card.offsetWidth; card.classList.add('show');
+}
+
 function onMsg(m) {
   if (typeof m.now === 'number') offset = m.now - Date.now();
   switch (m.t) {
     case 'hello': return onHello(m);
     case 'players': return setPlayers(m.players, m.event);
     case 'countdown':
+      document.getElementById('ptsCard')?.classList.remove('show');
       state.phase = 'countdown'; state.paused = false;
       show('game');
       st('setMode', 'game');
@@ -385,6 +402,10 @@ function onMsg(m) {
       show('final');
       board.showFinal(m);
       return renderCtrl();
+    case 'academy':
+      if (!m.ok) { toast('🔑 ' + esc(m.msg || '선생님 로그인이 필요해요'), { cls: 'err', ms: 5000 }); if (/로그인/.test(m.msg || '')) setup?.teacherLost?.(); }
+      return;
+    case 'pointsAwarded': return showPointsAwarded(m);
     case 'sleep': return showSleep();
     case 'error': toast('⚠️ ' + esc(m.msg || '문제가 생겼어요'), { cls: 'err' }); return;
   }
@@ -461,6 +482,7 @@ async function boot() {
   setup = createSetup(screens.setup, {
     books: data.books, trivia: data.trivia, triviaCats: data.cats, defaultTime: P.DEFAULT_TIME,
     onChange: cfg => { setConfig(cfg); sendSetup(cfg); },
+    onToast: text => toast(esc(text)),
     onGoLobby: () => {
       const cfg = setup.buildConfig();
       setConfig(cfg);

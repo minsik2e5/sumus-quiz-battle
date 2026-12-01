@@ -593,3 +593,27 @@ body[data-screen="setup"] .ctrl, body[data-screen="lobby"] .ctrl { display: none
 .fp-list.two .fp-row .ava { display: none; }
 .final-btns { position: absolute; left: 260px; width: 1140px; bottom: 40px; display: flex; justify-content: center; gap: 24px; opacity: 0; transform: translateY(60px); transition: .5s cubic-bezier(.2, 1.4, .4, 1); pointer-events: none; }
 .final-btns.in { opacity: 1; transform: none; pointer-events: auto; }
+
+/* ---- 반 · 썸어스 포인트 ---- */
+.acad-sec { background: linear-gradient(135deg, #fffaf0, #fff3d6); border-radius: 22px; padding: 14px 16px !important; border: 2px solid #ffe3a3; }
+.acad-link { font: 19px var(--jua); color: #b77800; text-decoration: none; }
+.acad-note { margin: 4px 0 0; font-size: 18px; color: #7a6040; line-height: 1.45; }
+.acad-note.small { font-size: 16px; }
+.acad-login { display: flex; gap: 10px; margin-top: 10px; }
+.acad-login input { flex: 1; font-size: 20px; padding: 10px 14px; border-radius: 14px; border: 2px solid #eadff2; }
+.seg.wrap { flex-wrap: wrap; }
+.seg.wrap button { flex: 0 0 auto; }
+.opt-grid.four { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+.opt-grid.four .stepper b { font-size: 20px; }
+.sm-acad { color: #b77800; }
+.pts-card { position: fixed; z-index: 80; left: 24px; bottom: 24px; width: 380px; max-width: 40vw; padding: 16px 20px; border-radius: 24px;
+  background: linear-gradient(135deg, #fff6d6, #ffe9a8); border: 3px solid #ffd45c; box-shadow: 0 8px 0 #f2c443, 0 14px 30px rgba(120, 90, 0, .2);
+  display: none; flex-direction: column; gap: 4px; }
+.pts-card.show { display: flex; animation: ptsIn .6s cubic-bezier(.34,1.56,.64,1); }
+body:not([data-screen="final"]) .pts-card { display: none; }
+.pts-card b { font: 26px var(--jua); color: #8a5a00; }
+.pts-card small { font-size: 17px; color: #8a6a1f; }
+.pts-list { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.pts-list span { background: #fff; border-radius: 999px; padding: 3px 10px; font-size: 16px; }
+.pts-list em { font-style: normal; color: #d08a00; font-weight: 700; }
+@keyframes ptsIn { 0% { transform: translateY(20px) scale(.8); opacity: 0; } 100% { transform: none; opacity: 1; } }

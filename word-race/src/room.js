@@ -63,7 +63,8 @@ export class GameRoom extends DurableObject {
     const url = new URL(request.url);
     if (url.pathname === '/claim') return this.claim(url.searchParams.get('code'));
     if (url.pathname === '/info') {
-      return Response.json({ exists: this.alive(), phase: this.alive() && this.game ? this.game.phase : null });
+      const ac = this.alive() ? this.meta.academy : null;
+      return Response.json({ exists: this.alive(), phase: this.alive() && this.game ? this.game.phase : null, classId: ac?.classId || null, className: ac?.className || null });
     }
     if (url.pathname === '/ws') return this.openSocket(request, url);
     return new Response('not found', { status: 404 });
@@ -137,8 +138,78 @@ export class GameRoom extends DurableObject {
       const phase0 = this.game.phase;
       if (conn.role === 'host') {
         if (ws !== this.host) return;
+        if (msg.t === 'setup' && msg.config && typeof msg.config === 'object' && 'academy' in msg.config) {
+          const ac = msg.config.academy;
+          delete msg.config.academy;
+          this.applyAcademy(ac);
+        }
+        if (msg.t === 'start' && this.game.phase === 'lobby') this.meta.gameId = `${this.meta.code}-${Date.now()}`;
+        if (msg.t === 'restart') this.meta.gameId = null;
         this.dispatch(this.game.host(msg));
+      } else if (msg.t === 'join' && this.meta.academy?.classId) {
+        // 명단 반 방: 학생 토큰 확인 후 입장 (비동기)
+        this.studentJoin(ws, conn, msg);
+        return;
       } else if (msg.t === 'join') {
+        this.doJoin(ws, conn, msg);
+      } else if (conn.pid) {
+        this.dispatch(this.game.player(conn.pid, msg));
+      }
+      this.touch(phase0 !== this.game.phase);
+    } catch (err) {
+      console.error('room error', err && err.stack || err);
+    }
+  }
+
+  academy() { return this.env.ACADEMY.get(this.env.ACADEMY.idFromName('academy')); }
+  async academyCall(path, body) {
+    const res = await this.academy().fetch(`https://academy${path}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+    return res.json();
+  }
+
+  // 빔이 고른 반 + 포인트 규칙. 선생님 토큰이 맞아야 저장한다
+  async applyAcademy(ac) {
+    try {
+      if (!ac || !ac.classId) {
+        this.meta.academy = null;
+        this.sendHost({ t: 'academy', ok: true, classId: null });
+      } else {
+        const v = await this.academyCall('/internal/teacher', { token: String(ac.teacherToken || '') });
+        if (!v.ok) { this.sendHost({ t: 'academy', ok: false, msg: '선생님 로그인이 필요해요' }); return; }
+        const n = (x) => Math.max(0, Math.min(1000, Math.round(Number(x) || 0)));
+        const pz = ac.prizes || {};
+        this.meta.academy = {
+          classId: String(ac.classId).slice(0, 40), className: String(ac.className || '').slice(0, 30), title: String(ac.title || '').slice(0, 80),
+          teacherToken: String(ac.teacherToken), prizes: { first: n(pz.first), second: n(pz.second), third: n(pz.third), join: n(pz.join) },
+        };
+        this.sendHost({ t: 'academy', ok: true, classId: this.meta.academy.classId, className: this.meta.academy.className });
+      }
+      this.ctx.storage.put('meta', this.meta).catch(() => {});
+    } catch (err) {
+      console.error('academy setup', err);
+      this.sendHost({ t: 'academy', ok: false, msg: '명단 서버에 연결하지 못했어요' });
+    }
+  }
+  sendHost(obj) { if (this.host) this.sendRaw(this.host, JSON.stringify({ ...obj, now: Date.now() })); }
+
+  async studentJoin(ws, conn, msg) {
+    try {
+      const v = await this.academyCall('/internal/verify', { token: String(msg.token || ''), classId: this.meta.academy.classId });
+      if (!this.conns.has(ws)) return;
+      if (!v.ok) { this.sendRaw(ws, JSON.stringify({ t: 'error', msg: v.error || '다시 로그인해 주세요', code: 'login', now: Date.now() })); return; }
+      const st = v.student;
+      const phase0 = this.game.phase;
+      this.doJoin(ws, conn, { ...msg, pid: 'S' + st.id, sid: st.id, name: st.name, avatar: msg.avatar || st.avatar });
+      this.touch(phase0 !== this.game.phase);
+    } catch (err) {
+      console.error('student join', err);
+      this.sendRaw(ws, JSON.stringify({ t: 'error', msg: '입장 확인에 실패했어요. 다시 해 주세요', now: Date.now() }));
+    }
+  }
+
+  doJoin(ws, conn, msg) {
+    {
+      {
         const res = this.game.join(msg);
         if (res.error) {
           this.sendRaw(ws, JSON.stringify({ t: 'error', msg: res.error, now: Date.now() }));
@@ -155,13 +226,54 @@ export class GameRoom extends DurableObject {
           }
           this.dispatch(res.out);
         }
-      } else if (conn.pid) {
-        this.dispatch(this.game.player(conn.pid, msg));
       }
-      this.touch(phase0 !== this.game.phase);
-    } catch (err) {
-      console.error('room error', err && err.stack || err);
     }
+  }
+
+  // 게임이 끝나면: 명단 학생 기록 + 썸어스 포인트 지급 (게임마다 한 번)
+  async recordFinal() {
+    const ac = this.meta?.academy, g = this.game;
+    if (!ac || !ac.classId || !g || !this.meta.gameId || this.meta.recorded === this.meta.gameId) return;
+    const gameId = this.meta.gameId;
+    this.meta.recorded = gameId;
+    const pz = ac.prizes;
+    const teams = g.teams();
+    const of = g.players.size;
+    const prizeFor = (rank) => (rank === 1 ? pz.first : rank === 2 ? pz.second : rank === 3 ? pz.third : 0);
+    const results = [];
+    for (const p of g.players.values()) {
+      if (!p.sid) continue;
+      const teamRank = g.isTeam && p.team != null && teams[p.team] ? teams[p.team].rank : null;
+      const place = g.isTeam ? teamRank : p.rank;
+      const rankPts = place && (g.isTeam ? (teams[p.team]?.score || 0) > 0 : p.score > 0) ? prizeFor(place) : 0; // 0점이면 등수 포인트 없음
+      const joinPts = (p.answered || 0) > 0 ? pz.join : 0;
+      const reason = rankPts ? `워드 레이스 ${g.isTeam ? '팀 ' : ''}${place}등` : '워드 레이스 참가';
+      results.push({ pid: p.pid, studentId: p.sid, rank: p.rank, of, score: p.score, correct: p.correct || 0, total: g.questions.length, team: p.team, teamRank, points: rankPts + joinPts, rankPts, joinPts, reason });
+    }
+    if (!results.length) return;
+    let res;
+    try {
+      res = await this.academyCall('/internal/record', { gameId, teacherToken: ac.teacherToken, classId: ac.classId, code: this.meta.code, mode: g.config.mode, title: ac.title, players: of, questions: g.questions.length, prizes: pz, results });
+    } catch (err) {
+      res = { ok: false, error: '명단 서버에 연결하지 못했어요' };
+    }
+    if (!res.ok) {
+      this.meta.recorded = null;
+      this.sendHost({ t: 'pointsAwarded', ok: false, msg: res.error || '포인트 지급 실패' });
+      return;
+    }
+    const totals = new Map((res.awards || []).map((a) => [a.studentId, a.total]));
+    const list = [];
+    for (const r of results) {
+      const pts = { gained: r.points, rankPts: r.rankPts, joinPts: r.joinPts, total: totals.get(r.studentId) ?? null };
+      const p = g.players.get(r.pid);
+      if (p && p.last && p.last.t === 'final') p.last.points = pts;
+      const w = this.byPid.get(r.pid);
+      if (w) this.sendRaw(w, JSON.stringify({ t: 'points', ...pts, now: Date.now() }));
+      list.push({ pid: r.pid, name: p?.name, points: r.points });
+    }
+    this.sendHost({ t: 'pointsAwarded', ok: true, duplicate: !!res.duplicate, awards: list });
+    this.ctx.storage.put('meta', this.meta).catch(() => {});
   }
 
   onClose(ws, conn) {
@@ -203,7 +315,11 @@ export class GameRoom extends DurableObject {
       }
     }
     // 타이머로 바뀐 단계도 저장
-    if (this.game && this.game.phase !== phase0) { this.lastPhase = this.game.phase; this.touch(true); }
+    if (this.game && this.game.phase !== phase0) {
+      this.lastPhase = this.game.phase;
+      if (this.game.phase === 'final') this.recordFinal();
+      this.touch(true);
+    }
     else this.scheduleSave();
   }
 
