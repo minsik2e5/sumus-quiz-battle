@@ -314,7 +314,10 @@ function parseLines(text) {
     let cols = line.includes('\t') ? line.split('\t') : line.split(/[\s,]+/);
     cols = cols.map((c) => c.trim()).filter(Boolean);
     const isNum = (c) => /^\d{1,4}(번)?$/.test(c);
-    let num = '', name = '';
+    let num = '', name = '', pts = null;
+    // 맨 끝 칸이 숫자(또는 1315P)이고 이름 뒤에 있으면 포인트
+    const isPts = (c) => /^-?\d{1,7}P?$/i.test(c);
+    if (cols.length >= 3 && isPts(cols[cols.length - 1]) && !isNum(cols[cols.length - 2])) pts = Number(cols.pop().replace(/P$/i, ''));
     const ni = cols.findIndex(isNum);
     if (ni >= 0) {
       num = cols[ni].replace('번', '');
@@ -327,7 +330,7 @@ function parseLines(text) {
       out.push({ bad: true, raw: line });
       continue;
     }
-    out.push({ num: String(Number(num)), name: name.slice(0, 12) });
+    out.push({ num: String(Number(num)), name: name.slice(0, 12), pts });
   }
   // 같은 번호가 두 번 나오면 뒤엣것
   const seen = new Map();
@@ -338,11 +341,12 @@ function renderPreview() {
   const rows = parseLines($('#addLines').value);
   const have = new Map(classStudents().map((s) => [String(s.num), s]));
   const good = rows.filter((r) => !r.bad);
-  const changes = good.filter((r) => have.get(r.num)?.name !== r.name);
+  const changes = good.filter((r) => have.get(r.num)?.name !== r.name || (r.pts != null && have.get(r.num)?.points !== r.pts));
   $('#addPreview').innerHTML = rows.slice(0, 80).map((r) => {
     if (r.bad) return `<li class="err"><span class="tag bad">못 읽음</span><span class="pname">${esc(r.raw)}</span></li>`;
     const ex = have.get(r.num);
-    const tag = !ex ? '<span class="tag new">새 학생</span>' : ex.name === r.name ? '<span class="tag same">이미 있음</span>' : `<span class="tag upd">${esc(ex.name)} → 이름 바꿈</span>`;
+    const ptsTag = r.pts == null ? '' : (ex && ex.points === r.pts ? '' : `<span class="tag new">포인트 ${r.pts.toLocaleString('ko-KR')}</span>`);
+    const tag = (!ex ? '<span class="tag new">새 학생</span>' : ex.name === r.name ? (ptsTag ? '' : '<span class="tag same">이미 있음</span>') : `<span class="tag upd">${esc(ex.name)} → 이름 바꿈</span>`) + ptsTag;
     return `<li><span class="pn">${esc(r.num)}</span><span class="pname">${esc(r.name)}</span>${tag}</li>`;
   }).join('');
   const btn = $('#addBtn');
@@ -755,16 +759,17 @@ $('#addForm').addEventListener('submit', async (e) => {
   e.preventDefault();
   const c = curClass();
   if (!c) return;
-  const have = new Map(classStudents().map((s) => [String(s.num), s.name]));
-  const rows = parseLines($('#addLines').value).filter((r) => !r.bad && have.get(r.num) !== r.name);
+  const have = new Map(classStudents().map((s) => [String(s.num), s]));
+  const rows = parseLines($('#addLines').value).filter((r) => !r.bad && (have.get(r.num)?.name !== r.name || (r.pts != null && have.get(r.num)?.points !== r.pts)));
   if (!rows.length) return;
   const btn = $('#addBtn');
   btn.disabled = true;
   try {
-    const r = await api('/api/teacher/students', { classId: c.id, lines: rows.map((x) => `${x.num} ${x.name}`).join('\n') });
+    const r = await api('/api/teacher/students', { classId: c.id, lines: rows.map((x) => `${x.num} ${x.name}${x.pts != null ? ' ' + x.pts : ''}`).join('\n') });
     const parts = [];
     if (r.added) parts.push(`새 학생 ${r.added}명`);
     if (r.updated) parts.push(`이름 바꿈 ${r.updated}명`);
+    if (r.pointsSet) parts.push(`포인트 맞춤 ${r.pointsSet}명`);
     toast(parts.length ? `${parts.join(' · ')} 넣었어요 ✅` : '바뀐 게 없어요', 'ok');
     if (r.errors?.length) toast(`못 읽은 줄 ${r.errors.length}개: ${r.errors.slice(0, 2).join(', ')}`, 'err');
     $('#addLines').value = '';

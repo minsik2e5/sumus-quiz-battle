@@ -181,16 +181,30 @@ export class Academy extends DurableObject {
     const lines = String(body.lines || '').split(/\r?\n/).map((l) => l.trim()).filter(Boolean).slice(0, 200);
     let added = 0, updated = 0;
     const errors = [];
+    let pointsSet = 0;
     for (const line of lines) {
-      const m = line.match(/^(\S+)[\s,\t]+(.+)$/);
+      // 번호 이름 [포인트]  — 포인트가 있으면 그 값으로 맞춘다 (엑셀 포인트 옮기기)
+      const m = line.match(/^(\S+)[\s,\t]+(.+?)(?:[\s,\t]+(-?\d{1,7})\s*P?)?$/i);
       if (!m) { errors.push(line); continue; }
       const num = cleanNum(m[1]), name = str(m[2].replace(/[,\t]/g, ' '), 12);
       if (!num || !name) { errors.push(line); continue; }
-      const ex = this.one('SELECT * FROM students WHERE class_id = ? AND num = ?', c.id, num);
+      let ex = this.one('SELECT * FROM students WHERE class_id = ? AND num = ?', c.id, num);
       if (ex) { this.sql.exec('UPDATE students SET name = ?, active = 1 WHERE id = ?', name, ex.id); updated++; }
-      else { this.sql.exec('INSERT INTO students (id, class_id, num, name, created) VALUES (?, ?, ?, ?, ?)', 's' + randomId(15), c.id, num, name, Date.now()); added++; }
+      else {
+        const id = 's' + randomId(15);
+        this.sql.exec('INSERT INTO students (id, class_id, num, name, created) VALUES (?, ?, ?, ?, ?)', id, c.id, num, name, Date.now());
+        ex = { id, points: 0 }; added++;
+      }
+      if (m[3] != null) {
+        const target = int(m[3], -1000000, 10000000, 0), delta = target - (ex.points || 0);
+        if (delta) {
+          this.sql.exec('UPDATE students SET points = ? WHERE id = ?', target, ex.id);
+          this.sql.exec('INSERT INTO point_log (student_id, delta, reason, game_id, at) VALUES (?, ?, ?, NULL, ?)', ex.id, delta, str(body.reason, 40) || '기존 포인트 옮기기', Date.now());
+          pointsSet++;
+        }
+      }
     }
-    return json({ ok: true, added, updated, errors });
+    return json({ ok: true, added, updated, pointsSet, errors });
   }
 
   studentEdit(body) {
