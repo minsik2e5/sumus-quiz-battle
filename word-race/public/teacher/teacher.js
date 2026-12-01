@@ -229,6 +229,7 @@ function sorted(list) {
 function render() {
   renderTabs();
   const c = curClass();
+  $('#tabs').hidden = !c;
   $('#noClass').hidden = !!c;
   $('#classView').hidden = !c;
   if (!c) { setTimeout(() => $('#firstClassName')?.focus(), 30); return; }
@@ -263,6 +264,8 @@ function renderRoster() {
   const list = sorted(classStudents());
   $('#rosterEmpty').hidden = list.length > 0;
   $('#roster thead').hidden = list.length === 0;
+  $('.toolbar').hidden = list.length === 0;
+  $('#bulk').hidden = list.length === 0;
   $$('#sortSeg button').forEach((b) => b.classList.toggle('on', b.dataset.sort === S.sort));
   $$('#stepSeg button').forEach((b) => b.classList.toggle('on', Number(b.dataset.step) === S.step));
   $('#rosterBody').innerHTML = list.map((s) => `

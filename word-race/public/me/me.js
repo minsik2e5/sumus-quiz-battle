@@ -49,6 +49,11 @@ function fmtDay(at) {
   return `${d.getMonth() + 1}월 ${d.getDate()}일 (${WD[d.getDay()]})`;
 }
 
+function fmtTime(at) {
+  const d = new Date(at), h = d.getHours();
+  return `${h < 12 ? '오전' : '오후'} ${h % 12 || 12}:${String(d.getMinutes()).padStart(2, '0')}`;
+}
+
 const EMOJI = { bear: '🐻', cat: '🐱', dog: '🐶', puppy: '🐶', rabbit: '🐰', bunny: '🐰', fox: '🦊', panda: '🐼', pig: '🐷', frog: '🐸', chick: '🐥', duck: '🦆', penguin: '🐧', tiger: '🐯', lion: '🦁', koala: '🐨', monkey: '🐵', mouse: '🐭', hamster: '🐹', cow: '🐮', owl: '🦉', unicorn: '🦄', sheep: '🐑', raccoon: '🦝', seal: '🦭', dino: '🦖', whale: '🐳', otter: '🦦', hedgehog: '🦔', deer: '🦌', elephant: '🐘', giraffe: '🦒', bird: '🐦', octopus: '🐙', turtle: '🐢', horse: '🐴', wolf: '🐺', squirrel: '🐿️', sloth: '🦥', alpaca: '🦙', shiba: '🐕', ghost: '👻', bee: '🐝', dragon: '🐲', capybara: '🦫', hippo: '🦛' };
 const PALETTE = ['#ff9cbb', '#ffb35c', '#ffd85a', '#8edb75', '#5fd3be', '#72b8ff', '#a99bff', '#c69472', '#b8bfcc', '#fff3e0'];
 const SOFT = ['#ff9cbb', '#ffb35c', '#8edb75', '#5fd3be', '#72b8ff', '#a99bff', '#f59bd6', '#7fc8f8'];
@@ -68,6 +73,7 @@ const CLS_COLORS = ['#ffe3ec', '#e3efff', '#fff1cc', '#dff6e9', '#efe6ff', '#ffe
 const CLS_ICONS = ['🌸', '🐳', '⭐', '🍀', '🫧', '🍊'];
 
 function showStep(step) {
+  if (L.step !== step) $('#toasts').textContent = '';
   L.step = step;
   $('#stepClass').hidden = step !== 'class';
   $('#stepNum').hidden = step !== 'num';
@@ -103,6 +109,7 @@ async function showLogin(prefClassId = '') {
 
 function pickClass(c) {
   L.classId = c.id; L.className = c.name; L.num = '';
+  $('#numErr').textContent = '';
   $('#numClass').textContent = '🏫 ' + c.name;
   renderNum();
   showStep('num');
@@ -117,6 +124,7 @@ $('#pinPad').innerHTML = padHtml(`<button class="key small" data-k="who">다른 
 
 function renderNum() {
   $('#numVal').textContent = L.num;
+  if (L.num) $('#numErr').textContent = '';
   $('#numOk').disabled = !L.num;
 }
 
@@ -127,7 +135,7 @@ async function submitNum() {
     const r = await api('/api/student/check', { classId: L.classId, num: L.num });
     if (!r.exists) {
       shake($('#numShow')); buzz(60);
-      toast(`${L.className}에 ${L.num}번이 없어요. 번호를 확인하거나 선생님께 물어보세요`, 'err');
+      $('#numErr').textContent = `${L.num}번이 없어요. 번호를 확인해 주세요 🙏`;
       L.num = ''; renderNum();
       return;
     }
@@ -247,8 +255,8 @@ async function loadMe({ quiet = false } = {}) {
   catch (e) {
     if (e.status === 401) {
       clearStu();
+      await showLogin(stu.classId || '');
       toast('다시 로그인해 주세요 🙂', 'err');
-      showLogin(stu.classId || '');
       return;
     }
     hideBoot();
@@ -303,7 +311,7 @@ function renderMe(r) {
   if (more) more.onclick = () => { more.remove(); $('#games').insertAdjacentHTML('beforeend', games.slice(SHOW).map(gameRow).join('')); };
 
   $('#log').innerHTML = log.length
-    ? log.slice(0, 30).map((l) => `<div class="lg"><div class="lg-t"><b>${esc(l.reason || (l.delta > 0 ? '선생님 지급' : '선생님 차감'))}</b><small>${fmtDay(l.at)}</small></div><div class="lg-d${l.delta < 0 ? ' neg' : ''}">${l.delta > 0 ? '+' : '−'}${fmt(Math.abs(l.delta))}</div></div>`).join('')
+    ? log.slice(0, 30).map((l) => `<div class="lg"><div class="lg-t"><b>${esc(l.reason || (l.delta > 0 ? '선생님 지급' : '선생님 차감'))}</b><small>${fmtDay(l.at)} ${fmtTime(l.at)}</small></div><div class="lg-d${l.delta < 0 ? ' neg' : ''}">${l.delta > 0 ? '+' : '−'}${fmt(Math.abs(l.delta))}</div></div>`).join('')
     : '<div class="lg"><div class="lg-t" style="text-align:center;color:var(--sub);padding:8px 0">아직 포인트 내역이 없어요</div></div>';
 }
 
@@ -328,8 +336,7 @@ $('#sheetYes').addEventListener('click', () => {
   clearStu();
   $('#sheet').hidden = true;
   shownPts = 0;
-  toast('로그아웃했어요 👋');
-  showLogin();
+  showLogin().then(() => toast('로그아웃했어요 👋'));
 });
 
 // 다시 이 화면으로 돌아오면 새로 고침 (게임 끝나고 포인트가 바뀌었을 수 있음)
