@@ -1,4 +1,5 @@
-// sfx.js — WebAudio 합성 효과음/배경음 (파일 없음) [3D]
+// sfx.js — 효과음: CC0 녹음·제작 파일(/sounds/*.mp3, 출처는 /sounds/CREDITS.md)을 AudioBuffer로 재생하고,
+// 파일을 못 불러오면 아래의 WebAudio 합성음으로 대신한다. 배경음은 합성. [3D]
 let ctx = null, master, sfxBus, musicBus, noiseBuf, muted = false, wantBgm = null, cur = null, tempoMult = 1, timer = 0;
 const mtof = m => 440 * Math.pow(2, (m - 69) / 12);
 
@@ -11,6 +12,7 @@ function ac() {
   sfxBus = ctx.createGain(); sfxBus.gain.value = .8; musicBus = ctx.createGain(); musicBus.gain.value = .22;
   sfxBus.connect(master); musicBus.connect(master); master.connect(comp); comp.connect(ctx.destination);
   noiseBuf = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate); const d = noiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+  loadFiles();
   return ctx;
 }
 function env(g, t, vol, atk, dur) { g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(vol, t + atk); g.gain.exponentialRampToValueAtTime(0.0001, t + dur); }
@@ -34,6 +36,7 @@ const hat = (t, v, d) => noise(t, .04, v, { type: 'highpass', f: 7000, dest: d }
 const clap = (t, v, d) => { [0, .012, .024].forEach(o => noise(t + o, .06, v, { f: 1500, q: 1.2, dest: d })); };
 const bass = (m, t, v, d) => tone(mtof(m), t, .24, v, { type: 'triangle', lp: 900, dest: d });
 
+// ---- 합성 효과음 (파일을 못 불러왔을 때의 대체음) ----
 const SOUNDS = {
   join(t) { const r = 1 + (Math.random() - .5) * .15; tone(880 * r, t, .1, .5, { f2: 340 * r }); tone(1760 * r, t, .03, .12, { type: 'triangle' }); },
   pop(t) { tone(300, t, .08, .45, { f2: 1150 }); noise(t, .03, .08, { f: 3000 }); },
@@ -58,6 +61,47 @@ const SOUNDS = {
     kick(t + n * .045, .6, sfxBus); noise(t + n * .045, 1.3, .3, { type: 'highpass', f: 5000, atk: .002 });
   },
 };
+
+// ---- 파일 효과음 ----
+const FILE_NAMES = ['join', 'pop', 'tick', 'tock', 'correct', 'wrong', 'reveal', 'whoosh', 'crown', 'fanfare', 'count', 'go', 'item', 'drum'];
+const BASE = (() => { try { return new URL('../sounds/', import.meta.url).href; } catch (e) { return '/sounds/'; } })();
+const VOL = { join: .8, pop: .7, tick: .75, tock: .85, correct: .9, wrong: .85, reveal: .9, whoosh: .7, crown: .9, fanfare: 1, count: .8, go: .9, item: .85, drum: 1 };
+const VARY = { join: .04, pop: .03, tick: .01, tock: .01, whoosh: .03 };          // 재생 속도(음높이) ±비율
+const GAP = { join: 1000 / 12, pop: 1000 / 12, tick: 150, tock: 150 };           // 같은 소리 최소 간격(ms)
+const DEFAULT_GAP = 50, MAX_VOICES = 24;
+const bufs = {}, failed = {}, bytes = {}, lastAt = {};
+let loading = null, ends = [];   // ends: 재생 중인 파일 소리들이 끝나는 시각(ctx 시간)
+// 바이트는 미리 받아 두고(제스처 필요 없음), AudioContext가 생기면 디코딩한다.
+function fetchBytes(name) {
+  if (!bytes[name]) {
+    const p = bytes[name] = fetch(BASE + name + '.mp3').then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.arrayBuffer(); });
+    p.catch(() => { if (bytes[name] === p) delete bytes[name]; });   // 미리 받기 실패 → 나중에 다시 시도
+  }
+  return bytes[name];
+}
+function decode(ab) {
+  return new Promise((res, rej) => {
+    try { const p = ctx.decodeAudioData(ab, res, rej); if (p && p.then) p.then(res, rej); } catch (e) { rej(e); }
+  });
+}
+function loadFiles() {
+  if (loading || !ctx) return loading;
+  loading = Promise.all(FILE_NAMES.map(name =>
+    fetchBytes(name).then(decode).then(b => { bufs[name] = b; }).catch(e => { failed[name] = String(e && e.message || e); })));
+  return loading;
+}
+try { if (typeof fetch === 'function') FILE_NAMES.forEach(n => fetchBytes(n).catch(() => { })); } catch (e) { }
+function playFile(name, t) {
+  const b = bufs[name]; if (!b) return false;
+  ends = ends.filter(e => e > ctx.currentTime);
+  if (ends.length >= MAX_VOICES) return true;   // 너무 많이 겹치면 조용히 건너뜀(소리 깨짐 방지)
+  const s = ctx.createBufferSource(), g = ctx.createGain();
+  const v = VARY[name] || 0, rate = v ? 1 + (Math.random() * 2 - 1) * v : 1;
+  s.buffer = b; s.playbackRate.value = rate;
+  g.gain.value = VOL[name] ?? .9; s.connect(g); g.connect(sfxBus);
+  s.onended = () => { try { g.disconnect(); } catch (e) { } };
+  s.start(t); ends.push(t + b.duration / rate); return true;
+}
 
 // ---- BGM (lookahead scheduler) ----
 const _ = null;
@@ -122,13 +166,19 @@ export const sfx = {
     try {
       if (!ac()) return; if (ctx.state !== 'running') ctx.resume();
       const b = ctx.createBufferSource(); b.buffer = ctx.createBuffer(1, 1, 22050); b.connect(ctx.destination); b.start(0);
+      loadFiles();
       if (wantBgm && (!cur || cur.name !== wantBgm)) startBgm(wantBgm);
     } catch (e) { }
   },
-  play(name) {
+  // opts.synth: true 면 파일 대신 합성음(비교·시험용)
+  play(name, opts) {
     try {
-      if (!ac() || !SOUNDS[name]) return; if (ctx.state === 'suspended') ctx.resume().catch(() => { });
-      SOUNDS[name](ctx.currentTime + .01);
+      if (!ac() || !(SOUNDS[name] || FILE_NAMES.includes(name))) return; if (ctx.state === 'suspended') ctx.resume().catch(() => { });
+      const now = performance.now(), gap = GAP[name] ?? DEFAULT_GAP;
+      if (now - (lastAt[name] || -1e9) < gap) return; lastAt[name] = now;
+      const t = ctx.currentTime + .005;
+      if (!(opts && opts.synth) && playFile(name, t)) return;
+      if (SOUNDS[name]) SOUNDS[name](t + .005);
     } catch (e) { }
   },
   bgm(name) {
@@ -141,5 +191,9 @@ export const sfx = {
   },
   get muted() { return muted; },
   names: Object.keys(SOUNDS),
+  // 파일을 모두 받아 디코딩할 때까지 기다린다(실패해도 resolve). unlock() 뒤에 쓰면 된다.
+  ready() { try { return (ac() && loadFiles()) || Promise.resolve(); } catch (e) { return Promise.resolve(); } },
+  get _loaded() { return Object.keys(bufs); },
+  get _failed() { return { ...failed }; },
 };
 export default sfx;

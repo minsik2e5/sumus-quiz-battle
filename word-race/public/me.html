@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="ko"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#fbeef1">
+<title>내 기록 — 말랑 워드 레이스</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><circle cx='50' cy='50' r='44' fill='%23ffcf3f' stroke='%23e9a400' stroke-width='8'/><text x='50' y='68' font-size='52' text-anchor='middle' fill='%23a86a00' font-family='sans-serif' font-weight='900'>S</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jua&family=Noto+Sans+KR:wght@400;500;700;900&display=swap">
+<link rel="stylesheet" href="/me/me.css">
+</head>
+<body>
+<div id="boot" class="boot"><div class="boot-coin"><span class="coin" style="--s:84px">S</span></div></div>
+
+<!-- ============ 로그인 ============ -->
+<section id="login" class="login" hidden>
+  <header class="l-top">
+    <button class="back" id="back" hidden>‹ 뒤로</button>
+    <a class="back" id="home" href="/">‹ 처음</a>
+    <div class="steps" id="steps"><i></i><i></i><i></i></div>
+  </header>
+
+  <!-- 1. 반 -->
+  <div class="step" id="stepClass">
+    <div class="hero-coin"><span class="coin" style="--s:76px">S</span></div>
+    <h1>내 기록 보기</h1>
+    <p class="lead">내 반을 골라 주세요</p>
+    <div class="classes" id="classes"></div>
+  </div>
+
+  <!-- 2. 번호 -->
+  <div class="step" id="stepNum" hidden>
+    <span class="pill" id="numClass"></span>
+    <h1>내 번호는?</h1>
+    <div class="num-show" id="numShow"><b id="numVal"></b><span>번</span></div>
+    <div class="pad" id="numPad"></div>
+  </div>
+
+  <!-- 3. 비밀번호 -->
+  <div class="step" id="stepPin" hidden>
+    <span class="pill" id="pinWho"></span>
+    <h1 id="pinTitle">비밀번호 4자리</h1>
+    <p class="lead" id="pinLead"></p>
+    <div class="dots" id="dots"><i></i><i></i><i></i><i></i></div>
+    <p class="pin-err" id="pinErr" role="alert"></p>
+    <div class="pad" id="pinPad"></div>
+  </div>
+</section>
+
+<!-- ============ 내 기록 ============ -->
+<main id="me" class="me" hidden>
+  <header class="m-top">
+    <span class="m-brand">말랑 워드 레이스</span>
+  </header>
+
+  <section class="profile">
+    <span id="ava"></span>
+    <div>
+      <h1 id="myName"></h1>
+      <p id="myClass"></p>
+    </div>
+  </section>
+
+  <section class="bank">
+    <div class="bank-coin"><span class="coin big">S</span></div>
+    <div class="bank-n" id="myPts">0</div>
+    <div class="bank-l">썸어스 포인트</div>
+    <div class="bank-rank" id="myRank"></div>
+  </section>
+
+  <a class="play-btn" href="/play">🎮 게임 참가하기</a>
+
+  <section class="stats" id="stats"></section>
+
+  <h2 class="sec">🏁 최근 게임</h2>
+  <div class="list" id="games"></div>
+
+  <h2 class="sec">🪙 포인트 내역</h2>
+  <div class="list log" id="log"></div>
+
+  <button class="logout" id="logout">로그아웃</button>
+</main>
+
+<div class="sheet-wrap" id="sheet" hidden>
+  <div class="sheet">
+    <h3>로그아웃할까요?</h3>
+    <p>다시 들어올 때 반 · 번호 · 비밀번호가 필요해요.</p>
+    <button class="s-yes" id="sheetYes">로그아웃</button>
+    <button class="s-no" id="sheetNo">취소</button>
+  </div>
+</div>
+
+<div class="toasts" id="toasts" aria-live="polite"></div>
+<script type="module" src="/me/me.js"></script>
+</body></html>

@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>소리 실험실</title>
+<style>
+:root{--ink:#2b2433;--muted:#7a6f85;--card:rgba(255,255,255,.8);--ok:#2f9e6b;--bad:#d9485f}
+html,body{margin:0;min-height:100%;font-family:"Noto Sans KR",system-ui,sans-serif;color:var(--ink);background:radial-gradient(120% 90% at 30% 10%,#fbeef1,#e6edf9)}
+main{max-width:860px;margin:0 auto;padding:20px 16px 40px}
+h1{font-size:22px;margin:4px 0 4px}
+p.note{margin:0 0 14px;color:var(--muted);font-size:13px}
+section{background:var(--card);border:1px solid #fff;border-radius:18px;padding:12px 14px;margin:12px 0;box-shadow:0 6px 20px rgba(80,60,110,.1)}
+h2{font-size:13px;color:var(--muted);margin:2px 0 8px}
+.grid{display:flex;flex-wrap:wrap;gap:6px}
+button{font:700 14px "Noto Sans KR",system-ui,sans-serif;border:0;border-radius:12px;padding:9px 12px;background:#fff;color:var(--ink);box-shadow:0 2px 6px rgba(60,40,90,.14);cursor:pointer}
+button:active{transform:scale(.95)}
+button.big{background:#2b2433;color:#fff;font-size:16px;padding:12px 18px}
+button .st{font-size:11px;margin-left:4px}
+button.ok .st{color:var(--ok)} button.bad .st{color:var(--bad)}
+label{font-size:13px;display:inline-flex;align-items:center;gap:6px;margin-right:12px}
+#status{font:600 12px ui-monospace,monospace;white-space:pre-wrap;color:var(--muted);margin-top:8px}
+</style></head><body>
+<main>
+<h1>🔊 소리 실험실</h1>
+<p class="note">먼저 <b>소리 켜기</b>를 누르세요. 버튼 옆 ●는 파일(CC0)로 재생, ○는 합성 대체음입니다. 출처: <a href="/sounds/CREDITS.md">/sounds/CREDITS.md</a></p>
+<section>
+  <button class="big" id="unlock">▶ 소리 켜기</button>
+  <label><input type="checkbox" id="synth"> 합성음으로 듣기(비교)</label>
+  <label><input type="checkbox" id="mute"> 음소거</label>
+  <div id="status">대기 중…</div>
+</section>
+<section><h2>효과음</h2><div class="grid" id="fx"></div></section>
+<section><h2>연속 재생 시험</h2><div class="grid">
+  <button id="burst">30명 동시 입장 (join ×30)</button>
+  <button id="answers">30명 답 제출 (pop ×30, 1.5초)</button>
+  <button id="timer">타이머 5→1 (tick·tock)</button>
+  <button id="countdown">3·2·1·시작!</button>
+  <button id="podium">시상식 (drum → reveal ×2 → fanfare)</button>
+</div></section>
+<section><h2>배경음</h2><div class="grid">
+  <button data-bgm="lobby">lobby</button><button data-bgm="question">question</button><button data-bgm="podium">podium</button><button data-bgm="">■ 끄기</button>
+  <button data-tempo="1">빠르기 ×1</button><button data-tempo="1.5">빠르기 ×1.5</button>
+</div></section>
+</main>
+<script type="module">
+import { sfx } from '/shared/sfx.js';
+const NAMES = ['join', 'pop', 'tick', 'tock', 'correct', 'wrong', 'reveal', 'whoosh', 'crown', 'fanfare', 'count', 'go', 'item', 'drum'];
+const $ = s => document.querySelector(s);
+const synth = () => $('#synth').checked;
+const play = n => sfx.play(n, synth() ? { synth: true } : undefined);
+const wait = ms => new Promise(r => setTimeout(r, ms));
+const fx = $('#fx');
+for (const n of NAMES) {
+  const b = document.createElement('button'); b.dataset.name = n; b.innerHTML = `${n}<span class="st"></span>`;
+  b.onclick = () => play(n); fx.appendChild(b);
+}
+function refresh() {
+  const loaded = sfx._loaded || [], failed = sfx._failed || {};
+  for (const b of fx.children) {
+    const n = b.dataset.name, ok = loaded.includes(n), bad = n in failed;
+    b.className = ok ? 'ok' : bad ? 'bad' : ''; b.querySelector('.st').textContent = ok ? '●' : '○';
+  }
+  $('#status').textContent = `파일 ${loaded.length}/${NAMES.length}개 준비` + (Object.keys(failed).length ? `\n실패(합성음 사용): ${JSON.stringify(failed)}` : '');
+}
+$('#unlock').onclick = async () => { sfx.unlock(); refresh(); await sfx.ready(); refresh(); };
+$('#mute').onchange = e => sfx.setMuted(e.target.checked);
+$('#burst').onclick = async () => { for (let i = 0; i < 30; i++) { play('join'); await wait(Math.random() * 40); } };
+$('#answers').onclick = async () => { for (let i = 0; i < 30; i++) { play('pop'); await wait(Math.random() * 100); } };
+$('#timer').onclick = async () => { for (const s of [5, 4, 3, 2, 1]) { play(s <= 3 ? 'tock' : 'tick'); await wait(1000); } play('wrong'); };
+$('#countdown').onclick = async () => { for (let i = 0; i < 3; i++) { play('count'); await wait(1000); } play('go'); };
+$('#podium').onclick = async () => { play('drum'); await wait(2600); await wait(1100); play('reveal'); await wait(1100); play('reveal'); await wait(1500); play('fanfare'); };
+document.querySelectorAll('[data-bgm]').forEach(b => b.onclick = () => sfx.bgm(b.dataset.bgm || null));
+document.querySelectorAll('[data-tempo]').forEach(b => b.onclick = () => sfx.bgmTempo(+b.dataset.tempo));
+window.sfx = sfx;
+</script>
+</body></html>

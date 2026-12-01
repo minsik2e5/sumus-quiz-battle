@@ -1,0 +1,206 @@
+<!doctype html>
+<html lang="ko"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>썸어스 명단 · 포인트 — 말랑 워드 레이스</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><circle cx='50' cy='50' r='44' fill='%23ffcf3f' stroke='%23e9a400' stroke-width='8'/><text x='50' y='68' font-size='52' text-anchor='middle' fill='%23a86a00' font-family='sans-serif' font-weight='900'>S</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jua&family=Noto+Sans+KR:wght@400;500;700;900&display=swap">
+<link rel="stylesheet" href="/teacher/teacher.css">
+</head>
+<body>
+
+<!-- ============ 로그인 ============ -->
+<section id="login" class="login" hidden>
+  <form class="login-card card" id="loginForm" autocomplete="on">
+    <div class="login-blob" aria-hidden="true"><span class="coin xl">S</span></div>
+    <h1 class="login-title">썸어스 명단 · 포인트</h1>
+    <p class="login-sub" id="loginSub">선생님 비밀번호를 넣어 주세요</p>
+    <input type="text" name="username" value="teacher" autocomplete="username" hidden>
+    <label class="field">
+      <span>비밀번호</span>
+      <input id="pw1" type="password" autocomplete="current-password" placeholder="비밀번호" required minlength="4">
+    </label>
+    <label class="field" id="pw2Wrap" hidden>
+      <span>한 번 더</span>
+      <input id="pw2" type="password" autocomplete="new-password" placeholder="같은 비밀번호를 한 번 더">
+    </label>
+    <p class="login-err" id="loginErr" role="alert"></p>
+    <button class="btn primary big wide" id="loginBtn" type="submit">들어가기</button>
+    <a class="login-back" href="/">← 첫 화면</a>
+  </form>
+</section>
+
+<!-- ============ 메인 ============ -->
+<div id="app" hidden>
+  <header class="top">
+    <a class="brand" href="/" title="첫 화면">
+      <span class="coin">S</span>
+      <span class="brand-t"><small>말랑 워드 레이스</small><b>썸어스 명단 · 포인트</b></span>
+    </a>
+    <div class="top-r">
+      <a class="btn sky sm" href="/host" target="_blank" rel="noopener">📺 빔 화면 열기</a>
+      <div class="menu-wrap">
+        <button class="btn ghost sm icon" id="menuBtn" aria-haspopup="true" aria-expanded="false" title="설정">⚙️</button>
+        <div class="menu card" id="menu" hidden>
+          <button data-act="password">🔒 비밀번호 바꾸기</button>
+          <button data-act="logout">🚪 로그아웃</button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <nav class="tabs" id="tabs" aria-label="반"></nav>
+
+  <main id="main">
+    <!-- 반 없음 -->
+    <section id="noClass" class="empty-big card" hidden>
+      <div class="empty-emoji">🏫</div>
+      <h2>반을 먼저 만들어 주세요</h2>
+      <p>반을 만들고 학생 명단을 붙여 넣으면, 게임 결과와 썸어스 포인트가 학생별로 쌓여요.</p>
+      <form class="inline-form" id="firstClassForm">
+        <input id="firstClassName" maxlength="30" placeholder="예: 중2 A반" autocomplete="off">
+        <button class="btn primary mid" type="submit">＋ 반 만들기</button>
+      </form>
+    </section>
+
+    <section id="classView" hidden>
+      <div class="class-head card">
+        <div class="ch-l">
+          <h2 id="className"></h2>
+          <div class="ch-stats" id="classStats"></div>
+        </div>
+        <div class="ch-r">
+          <button class="btn ghost xs" data-act="renameClass">✏️ 반 이름</button>
+          <button class="btn ghost xs" data-act="exportCsv">⬇️ CSV 내보내기</button>
+          <button class="btn ghost xs danger-t" data-act="deleteClass">🗑️ 반 삭제</button>
+        </div>
+      </div>
+
+      <div class="subtabs" role="tablist">
+        <button role="tab" data-view="roster" class="on">👩‍🎓 명단 · 포인트</button>
+        <button role="tab" data-view="games">🏁 게임 기록</button>
+      </div>
+
+      <!-- 명단 -->
+      <div id="rosterView" class="roster-grid">
+        <div class="card roster-card">
+          <div class="toolbar">
+            <div class="seg" id="sortSeg" title="정렬">
+              <button data-sort="num" class="on">번호순</button>
+              <button data-sort="points">포인트순</button>
+            </div>
+            <div class="seg small" id="stepSeg" title="표 안의 ＋/－ 버튼이 한 번에 주는 포인트">
+              <span class="seg-l">＋/－ 단위</span>
+              <button data-step="1">1</button>
+              <button data-step="5" class="on">5</button>
+              <button data-step="10">10</button>
+            </div>
+          </div>
+
+          <div class="bulk" id="bulk">
+            <span class="bulk-who" id="bulkWho">학생을 체크하면 한꺼번에 줄 수 있어요</span>
+            <div class="bulk-ctl">
+              <div class="amt">
+                <button type="button" data-amt="-1" aria-label="줄이기">－</button>
+                <input id="bulkAmt" type="number" inputmode="numeric" value="10" min="1" max="100000" aria-label="포인트">
+                <button type="button" data-amt="1" aria-label="늘리기">＋</button>
+              </div>
+              <span class="bulk-unit">포인트</span>
+              <input id="bulkReason" class="reason" maxlength="40" placeholder="사유 (예: 숙제 완료)" list="reasonList" autocomplete="off">
+              <datalist id="reasonList">
+                <option value="숙제 완료"><option value="발표 칭찬"><option value="단어 시험 만점"><option value="수업 태도 칭찬"><option value="출석 개근">
+              </datalist>
+              <button class="btn primary xs" id="bulkGive" disabled>＋ 주기</button>
+              <button class="btn ghost xs" id="bulkTake" disabled>－ 빼기</button>
+            </div>
+          </div>
+
+          <div class="table-wrap">
+            <table class="roster" id="roster">
+              <thead><tr>
+                <th class="c-ck"><button class="ck" id="ckAll" aria-label="모두 선택"></button></th>
+                <th class="c-num">번호</th>
+                <th class="c-name">이름</th>
+                <th class="c-pts">썸어스 포인트</th>
+                <th class="c-pin">PIN</th>
+                <th class="c-games">게임</th>
+                <th class="c-recent">최근 등수</th>
+                <th class="c-act"></th>
+              </tr></thead>
+              <tbody id="rosterBody"></tbody>
+            </table>
+            <div class="empty-mini" id="rosterEmpty" hidden>
+              <div class="empty-emoji">📝</div>
+              <b>아직 학생이 없어요</b>
+              <span>오른쪽 <em>학생 추가</em> 칸에 명단을 붙여 넣어 주세요.</span>
+            </div>
+          </div>
+        </div>
+
+        <aside class="side">
+          <form class="card add-card" id="addForm">
+            <h3>➕ 학생 추가</h3>
+            <p class="hint">한 줄에 한 명: <b>번호 이름</b><br>엑셀에서 번호·이름 칸을 복사해 붙여도 돼요. 같은 번호가 있으면 이름만 바뀌어요.</p>
+            <textarea id="addLines" rows="6" placeholder="1 김민준&#10;2 이서연&#10;3 박지호" spellcheck="false"></textarea>
+            <ul class="preview" id="addPreview"></ul>
+            <button class="btn primary sm wide" id="addBtn" type="submit" disabled>명단에 넣기</button>
+          </form>
+          <div class="card help-card">
+            <h3>📱 학생은 이렇게 들어와요</h3>
+            <ol>
+              <li>폰에서 <b id="meUrl">/me</b> 또는 게임 참가 화면</li>
+              <li>반 고르고 → 번호 → <b>비밀번호 4자리</b></li>
+              <li>비밀번호는 처음 들어올 때 스스로 정해요</li>
+            </ol>
+            <p class="hint">잊어버렸다면 표에서 🔑 를 눌러 초기화해 주세요.</p>
+          </div>
+        </aside>
+      </div>
+
+      <!-- 게임 기록 -->
+      <div id="gamesView" class="card games-card" hidden>
+        <div class="table-wrap">
+          <table class="games" id="games">
+            <thead><tr>
+              <th>날짜</th><th>교재 · 제목</th><th>방식</th><th class="r">인원</th><th class="r">문제</th><th>상금 (썸어스 포인트)</th><th></th>
+            </tr></thead>
+            <tbody id="gamesBody"></tbody>
+          </table>
+          <div class="empty-mini" id="gamesEmpty" hidden>
+            <div class="empty-emoji">🏁</div>
+            <b>아직 이 반의 게임 기록이 없어요</b>
+            <span>빔 화면에서 이 반으로 게임을 하면 여기에 쌓여요.</span>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+</div>
+
+<!-- 서랍 (학생 상세 · 게임 결과) -->
+<div class="scrim" id="scrim" hidden></div>
+<aside class="drawer" id="drawer" aria-hidden="true">
+  <button class="drawer-x" id="drawerX" aria-label="닫기">✕</button>
+  <div class="drawer-body" id="drawerBody"></div>
+</aside>
+
+<!-- 대화창 -->
+<div class="modal-wrap" id="modal" hidden>
+  <form class="modal card" id="modalForm">
+    <h3 id="modalTitle"></h3>
+    <p id="modalText"></p>
+    <div id="modalFields"></div>
+    <p class="modal-err" id="modalErr"></p>
+    <div class="modal-btns">
+      <button type="button" class="btn ghost sm" id="modalNo">취소</button>
+      <button type="submit" class="btn primary sm" id="modalYes">확인</button>
+    </div>
+  </form>
+</div>
+
+<div class="toasts" id="toasts" aria-live="polite"></div>
+
+<script type="module" src="/teacher/teacher.js"></script>
+</body></html>
