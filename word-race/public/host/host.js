@@ -431,6 +431,7 @@ function onHello(m) {
 async function loadData() {
   let books = [], trivia = [], cats = [];
   try { ({ BOOKS: books } = await import('/data/words.js')); } catch (e) { console.warn('words.js', e); }
+  try { const { EXTRA_BOOKS } = await import('/data/books-extra.js'); books = [...EXTRA_BOOKS, ...(books || [])]; } catch (e) { console.warn('books-extra.js', e); }
   try { ({ TRIVIA: trivia, TRIVIA_CATEGORIES: cats } = await import('/data/trivia.js')); } catch (e) { console.warn('trivia.js', e); }
   return { books: books || [], trivia: trivia || [], cats: cats || [] };
 }
