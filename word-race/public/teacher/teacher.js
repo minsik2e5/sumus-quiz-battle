@@ -130,13 +130,14 @@ function ask({ title, text = '', fields = [], ok = '확인', danger = false, val
     $('#modalTitle').textContent = title;
     $('#modalText').textContent = text;
     $('#modalErr').textContent = '';
-    $('#modalFields').innerHTML = fields.map((f, i) => `<label class="field"><span>${esc(f.label)}</span>
+    $('#modalFields').innerHTML = fields.map((f, i) => f.type === 'textarea' ? `<label class="field"><span>${esc(f.label)}</span>
+      <textarea data-i="${i}" rows="${f.rows || 12}" maxlength="${f.max || 20000}" placeholder="${esc(f.placeholder || '')}" style="width:100%;font-size:16px;padding:10px 12px;border-radius:14px;border:2px solid #eadff2;resize:vertical">${esc(f.value ?? '')}</textarea></label>` : `<label class="field"><span>${esc(f.label)}</span>
       <input data-i="${i}" type="${f.type || 'text'}" ${f.inputmode ? `inputmode="${f.inputmode}"` : ''} maxlength="${f.max || 40}" value="${esc(f.value ?? '')}" placeholder="${esc(f.placeholder || '')}" autocomplete="${f.type === 'password' ? 'new-password' : 'off'}"></label>`).join('');
     const yes = $('#modalYes');
     yes.textContent = ok;
     yes.className = 'btn sm ' + (danger ? 'danger' : 'primary');
     wrap.hidden = false;
-    const inputs = $$('#modalFields input');
+    const inputs = $$('#modalFields input, #modalFields textarea');
     setTimeout(() => (inputs[0] || yes).focus(), 30);
     if (inputs[0]) inputs[0].select();
     const done = (v) => { wrap.hidden = true; form.onsubmit = null; $('#modalNo').onclick = null; wrap.onclick = null; document.removeEventListener('keydown', onKey); resolve(v); };
@@ -152,6 +153,26 @@ function ask({ title, text = '', fields = [], ok = '확인', danger = false, val
     $('#modalNo').onclick = () => done(null);
     wrap.onclick = (e) => { if (e.target === wrap) done(null); };
   });
+}
+
+/* ================= 명단 한 번에 가져오기 ([반] + 번호 이름 포인트) ================= */
+async function importAll() {
+  const v = await ask({
+    title: '📋 명단 한 번에 가져오기',
+    text: '[반 이름] 줄 아래에 "번호 이름 포인트"를 한 줄씩 써요. 없는 반은 새로 만들고, 같은 번호는 이름·포인트가 바뀌어요.',
+    fields: [{ label: '명단', type: 'textarea', placeholder: '[중2]\n1 홍길동 120\n2 김하나 85\n[중3]\n1 이두리 300' }],
+    ok: '가져오기',
+    validate: ([t]) => (/^\s*\[.+\]/m.test(t) ? '' : '맨 위에 [반 이름] 줄이 필요해요'),
+  });
+  if (!v) return;
+  try {
+    const r = await api('/api/teacher/import', { text: v[0] });
+    const msg = (r.classes || []).map((c) => `${c.cls} ${c.added + c.updated}명`).join(' · ');
+    toast(`가져왔어요 ✅ ${msg}`, 'ok');
+    const bad = (r.classes || []).flatMap((c) => c.errors || []);
+    if (bad.length) toast(`못 읽은 줄 ${bad.length}개: ${bad.slice(0, 2).join(', ')}`, 'err');
+    await refresh();
+  } catch (err) { fail(err); }
 }
 
 /* ================= 로그인 ================= */
@@ -706,6 +727,7 @@ document.addEventListener('click', async (e) => {
     }
     case 'exportCsv': exportCsv(); break;
     case 'password': $('#menu').hidden = true; changePassword(); break;
+    case 'import': $('#menu').hidden = true; importAll(); break;
     case 'logout': $('#menu').hidden = true; logout(); break;
     case 'ck':
       if (!id) break;

@@ -80,6 +80,7 @@ export class Academy extends DurableObject {
     if (request.method === 'POST' || request.method === 'PATCH') { try { body = await request.json(); } catch { body = {}; } }
     const auth = (request.headers.get('authorization') || '').replace(/^Bearer\s+/i, '');
     try {
+      await this.applySeed();
       /* ---------- 내부: 게임방 ---------- */
       if (path === '/internal/verify') return this.verify(body);
       if (path === '/internal/record') return this.record(body);
@@ -101,6 +102,7 @@ export class Academy extends DurableObject {
       if (path === '/api/teacher/password') return this.teacherPassword(body);
       if (path === '/api/teacher/class') return this.classEdit(request.method, body);
       if (path === '/api/teacher/students') return this.studentsBulk(body);
+      if (path === '/api/teacher/import') return json({ ok: true, classes: this.importSections(body.text, body.reason) });
       if (path === '/api/teacher/student') return this.studentEdit(body);
       if (path === '/api/teacher/points') return this.pointsEdit(body);
       if (path === '/api/teacher/history') return this.history(url.searchParams.get('id'));
@@ -178,7 +180,11 @@ export class Academy extends DurableObject {
   studentsBulk(body) {
     const c = this.one('SELECT * FROM classes WHERE id = ? AND archived = 0', str(body.classId, 40));
     if (!c) return bad('반을 찾을 수 없어요', 404);
-    const lines = String(body.lines || '').split(/\r?\n/).map((l) => l.trim()).filter(Boolean).slice(0, 200);
+    return json({ ok: true, ...this.bulkLines(c, body.lines, body.reason) });
+  }
+
+  bulkLines(c, text, reasonIn) {
+    const lines = String(text || '').split(/\r?\n/).map((l) => l.trim()).filter(Boolean).slice(0, 200);
     let added = 0, updated = 0;
     const errors = [];
     let pointsSet = 0;
@@ -199,12 +205,51 @@ export class Academy extends DurableObject {
         const target = int(m[3], -1000000, 10000000, 0), delta = target - (ex.points || 0);
         if (delta) {
           this.sql.exec('UPDATE students SET points = ? WHERE id = ?', target, ex.id);
-          this.sql.exec('INSERT INTO point_log (student_id, delta, reason, game_id, at) VALUES (?, ?, ?, NULL, ?)', ex.id, delta, str(body.reason, 40) || '기존 포인트 옮기기', Date.now());
+          this.sql.exec('INSERT INTO point_log (student_id, delta, reason, game_id, at) VALUES (?, ?, ?, NULL, ?)', ex.id, delta, str(reasonIn, 40) || '기존 포인트 옮기기', Date.now());
           pointsSet++;
         }
       }
     }
-    return json({ ok: true, added, updated, pointsSet, errors });
+    return { added, updated, pointsSet, errors };
+  }
+
+  // [반이름] 줄 아래에 "번호 이름 포인트" — 반이 없으면 만든다
+  importSections(text, reason) {
+    let cls = null, buf = [];
+    const out = [];
+    const flush = () => { if (cls && buf.length) out.push({ cls: cls.name, ...this.bulkLines(cls, buf.join('\n'), reason) }); buf = []; };
+    for (const raw of String(text || '').split(/\r?\n/)) {
+      const line = raw.trim();
+      if (!line) continue;
+      const h = line.match(/^\[(.+)\]$/);
+      if (h) {
+        flush();
+        const name = str(h[1], 30);
+        cls = this.one('SELECT * FROM classes WHERE name = ? AND archived = 0', name);
+        if (!cls) {
+          const id = 'c' + randomId(10);
+          this.sql.exec('INSERT INTO classes (id, name, created) VALUES (?, ?, ?)', id, name, Date.now() + out.length);
+          cls = { id, name };
+        }
+        continue;
+      }
+      buf.push(line);
+    }
+    flush();
+    return out;
+  }
+
+  // Cloudflare 비밀값 SEED_ROSTER (공개 저장소에 명단을 올리지 않으려고) — 내용이 바뀌었을 때 한 번만 넣는다
+  async applySeed() {
+    if (this.seedChecked) return;
+    this.seedChecked = true;
+    const seed = this.env && this.env.SEED_ROSTER;
+    if (!seed) return;
+    const h = await sha(seed);
+    if (this.kvGet('seed_hash') === h) return;
+    const res = this.importSections(seed, '기존 포인트 옮기기');
+    this.kvSet('seed_hash', h);
+    console.log('seed roster applied', JSON.stringify(res.map((r) => ({ cls: r.cls, added: r.added, pointsSet: r.pointsSet }))));
   }
 
   studentEdit(body) {
