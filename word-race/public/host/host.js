@@ -271,7 +271,8 @@ function start() {
   if (state.phase !== 'lobby') return;
   if (!onlineCount()) { toast('아직 입장한 친구가 없어요 🙌'); return; }
   const cfg = setup.buildConfig();
-  if (!cfg.words.length) { toast('⚠️ 단어 범위를 먼저 골라 주세요'); show('setup'); return; }
+  const gOnly = cfg.grammarMode === 'only';
+  if (gOnly ? !(cfg.grammar && cfg.grammar.length) : !cfg.words.length) { toast(gOnly ? '⚠️ 문법 파트를 먼저 골라 주세요' : '⚠️ 단어 범위를 먼저 골라 주세요'); show('setup'); return; }
   send({ t: 'setup', config: cfg });
   send({ t: 'start' });
   board.resetTeams();
@@ -284,7 +285,7 @@ async function restart(toSetup) {
   $('#scrFinal').innerHTML = '';
   show(toSetup ? 'setup' : 'lobby');
   const cfg = setup.buildConfig();
-  if (cfg.words.length) send({ t: 'setup', config: cfg });
+  if (cfg.words.length || (cfg.grammar && cfg.grammar.length)) send({ t: 'setup', config: cfg });
 }
 
 function setPlayers(list, ev) {
@@ -321,7 +322,7 @@ function updateLobbySummary() {
   const cfg = setup.buildConfig();
   lobby.setSummary(`
     <span>📚 ${esc(setup.bookName)}</span>
-    <span>🎯 ${cfg.words.length}단어 · ${cfg.count}문제</span>
+    <span>${cfg.grammarMode === 'only' ? `✏️ 문법 ${Math.min(cfg.grammarCount, (cfg.grammar || []).length)}문제` : `🎯 ${cfg.words.length}단어 · ${cfg.count}문제${cfg.grammarMode === 'mix' ? ' + ✏️ 문법' : ''}`}</span>
     <span>${setup.kindLabels.map(esc).join(' · ')}</span>
     ${cfg.triviaEvery ? `<span>🌈 상식 ${cfg.triviaEvery}문제마다</span>` : ''}
     <span>${S.mode === 'team' ? `🤝 팀전 ${S.teamCount}팀` : '🙋 개인전'}</span>`);
@@ -341,7 +342,7 @@ function refreshJoin() {
   setup.setQr(svg);
 }
 
-const sendSetup = debounce(cfg => { if (state.phase === 'lobby' && cfg.words.length) send({ t: 'setup', config: cfg }); }, 200);
+const sendSetup = debounce(cfg => { if (state.phase === 'lobby' && (cfg.words.length || (cfg.grammar && cfg.grammar.length))) send({ t: 'setup', config: cfg }); }, 200);
 
 // 게임 끝: 썸어스 포인트 지급 결과 카드 (최종 화면 오른쪽 위)
 function showPointsAwarded(m) {
@@ -425,7 +426,7 @@ function onHello(m) {
   if (state.phase === 'lobby') {
     const cfg = setup.buildConfig();
     setConfig({ ...cfg });
-    if (cfg.words.length) send({ t: 'setup', config: cfg });
+    if (cfg.words.length || (cfg.grammar && cfg.grammar.length)) send({ t: 'setup', config: cfg });
     if (prevPhase === 'lobby' && (state.screen === 'setup' || state.screen === 'lobby')) { renderCtrl(); return; }
     show(ssGet('wr.host.screen', 'setup') === 'lobby' ? 'lobby' : 'setup');
     return;
@@ -454,7 +455,9 @@ async function loadData() {
   try { ({ BOOKS: books } = await import('/data/words.js')); } catch (e) { console.warn('words.js', e); }
   try { const { EXTRA_BOOKS } = await import('/data/books-extra.js'); books = [...EXTRA_BOOKS, ...(books || [])]; } catch (e) { console.warn('books-extra.js', e); }
   try { ({ TRIVIA: trivia, TRIVIA_CATEGORIES: cats } = await import('/data/trivia.js')); } catch (e) { console.warn('trivia.js', e); }
-  return { books: books || [], trivia: trivia || [], cats: cats || [] };
+  let grammar = [];
+  try { ({ GRAMMAR_BOOKS: grammar } = await import('/data/grammar.js')); } catch (e) { console.warn('grammar.js', e); }
+  return { books: books || [], trivia: trivia || [], cats: cats || [], grammar: grammar || [] };
 }
 
 async function loadStage() {
@@ -480,13 +483,13 @@ async function boot() {
   try { const nm = await import('/shared/net.js'); if (nm.connect) netConnect = nm.connect; } catch (e) { console.warn('net.js 없음 → 임시 연결', e); }
 
   setup = createSetup(screens.setup, {
-    books: data.books, trivia: data.trivia, triviaCats: data.cats, defaultTime: P.DEFAULT_TIME,
+    books: data.books, trivia: data.trivia, triviaCats: data.cats, defaultTime: P.DEFAULT_TIME, grammar: data.grammar,
     onChange: cfg => { setConfig(cfg); sendSetup(cfg); },
     onToast: text => toast(esc(text)),
     onGoLobby: () => {
       const cfg = setup.buildConfig();
       setConfig(cfg);
-      if (cfg.words.length) send({ t: 'setup', config: cfg });
+      if (cfg.words.length || (cfg.grammar && cfg.grammar.length)) send({ t: 'setup', config: cfg });
       show('lobby');
     },
   });

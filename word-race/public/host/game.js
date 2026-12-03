@@ -3,8 +3,17 @@ import { $, $$, esc, el, sleep, fitText, josa, avatarHtml, countUp, POS_NAME } f
 import { feed, banner } from './ui.js';
 
 const KIND_LABEL = {
-  mc_en_ko: '영어 → 뜻', mc_ko_en: '뜻 → 영어', type_ko: '뜻 쓰기 ✏️', type_en: '영어 쓰기 ✏️', trivia: '🌈 상식 퀴즈!',
+  mc_en_ko: '영어 → 뜻', mc_ko_en: '뜻 → 영어', type_ko: '뜻 쓰기 ✏️', type_en: '영어 쓰기 ✏️', trivia: '🌈 상식 퀴즈!', grammar: '✏️ 문법',
 };
+const GTYPE_LABEL = { choose: '어법 선택', concept: '개념 퀴즈', error: '틀린 곳 찾기', blank: '빈칸 채우기', classify: '분류하기', ox: 'O / X', type: '쓰기' };
+// 문법 문장: [[구간]] → 밑줄 ①~④, ___ → 빈칸
+function grammarHtml(text, gtype) {
+  let i = 0;
+  let h = esc(text).replace(/\[\[(.+?)\]\]/g, (_, seg) => `<u class="gseg" data-i="${i}"><sup>${NUMS[i++] || ''}</sup>${seg}</u>`);
+  h = h.replace(/_{3,}/g, '<span class="gap">&nbsp;?&nbsp;</span>');
+  return h;
+}
+const segsOf = (text) => [...String(text).matchAll(/\[\[(.+?)\]\]/g)].map(m => m[1]);
 const NUMS = ['①', '②', '③', '④'];
 const RING_R = 96, RING_C = 2 * Math.PI * RING_R;
 
@@ -114,18 +123,25 @@ export function createGame(root, ctx) {
     const card = R('gCard');
     card.className = 'q-card card k-' + kind;
     R('gNum').textContent = `${q.n} / ${q.total}`;
-    R('gKind').textContent = KIND_LABEL[kind] || '';
+    R('gKind').textContent = kind === 'grammar' ? `✏️ 문법${q.part ? ' · ' + q.part : ''}` : (KIND_LABEL[kind] || '');
     R('gKind').className = 'q-kind' + (kind === 'trivia' ? ' rainbow' : '');
-    const pos = !q.isTrivia && q.pos ? (POS_NAME[q.pos] || q.pos) : '';
+    const pos = kind === 'grammar' ? (GTYPE_LABEL[q.gtype] || '') : !q.isTrivia && q.pos ? (POS_NAME[q.pos] || q.pos) : '';
     R('gPos').textContent = pos; R('gPos').hidden = !pos;
     R('gAnswer').hidden = true;
     const prompt = R('gPrompt');
-    prompt.textContent = q.prompt || '';
     const isEn = kind === 'mc_en_ko' || kind === 'type_ko';
-    prompt.className = 'q-prompt ' + (kind === 'trivia' ? 'trivia' : isEn ? 'en' : 'ko');
+    if (kind === 'grammar') {
+      const askLine = q.ask ? `<div class="g-ask">${esc(q.ask)}</div>` : '';
+      prompt.innerHTML = askLine + `<div class="g-sent">${grammarHtml(q.prompt || '', q.gtype)}</div>`;
+      prompt.className = 'q-prompt grammar ' + (q.gtype === 'concept' || q.gtype === 'type' ? 'ko' : 'en');
+    } else {
+      prompt.textContent = q.prompt || '';
+      prompt.className = 'q-prompt ' + (kind === 'trivia' ? 'trivia' : isEn ? 'en' : 'ko');
+    }
     R('gPromptBox').style.height = '';
     requestAnimationFrame(() => {
-      if (kind === 'trivia') fitText(prompt, 78, 40, { lines: 3 });
+      if (kind === 'grammar') fitText(prompt.querySelector('.g-sent') || prompt, 76, 34, { lines: 3 });
+      else if (kind === 'trivia') fitText(prompt, 78, 40, { lines: 3 });
       else fitText(prompt, isEn ? 150 : 112, 44, { lines: 2 });
     });
 
@@ -134,13 +150,15 @@ export function createGame(root, ctx) {
     R('gTyped').hidden = true; R('gTyped').innerHTML = '';
     if (Array.isArray(q.choices) && q.choices.length) {
       choices.hidden = false; typing.hidden = true;
-      choices.innerHTML = q.choices.map((c, i) => `
+      const segs = kind === 'grammar' && q.gtype === 'error' ? segsOf(q.prompt) : null;
+      choices.classList.toggle('two', q.choices.length === 2);
+      choices.innerHTML = q.choices.map((c0, i) => { const c = segs ? (segs[i] || c0) : c0; return `
         <div class="tile c${i}" style="--d:${i * 70}ms">
           <span class="t-num">${NUMS[i]}</span>
           <span class="t-txt ${kind === 'mc_ko_en' ? 'en' : ''}">${esc(c)}</span>
           <span class="t-shape">${ctx.shapes[i]}</span>
           <span class="t-bar"></span><span class="t-cnt"></span>
-        </div>`).join('');
+        </div>`; }).join('');
       requestAnimationFrame(() => $$('.t-txt', choices).forEach(t => fitText(t, kind === 'mc_ko_en' ? 58 : 50, 26, { lines: 2 })));
     } else {
       choices.hidden = true; typing.hidden = false;
@@ -241,6 +259,7 @@ export function createGame(root, ctx) {
         $('.t-bar', t).style.setProperty('--w', String((dist[i] || 0) / max));
       });
       if (tiles[r.answer]) $('.t-num', tiles[r.answer]).textContent = '✓';
+      if (q.gtype === 'error') { const seg = $(`.gseg[data-i="${r.answer}"]`, R('gPrompt')); if (seg) seg.classList.add('bad'); }
     } else {
       // 쓰기 문제: 정답 크게 + 학생 답 벽
       const ans = R('gAnswer');
@@ -259,6 +278,15 @@ export function createGame(root, ctx) {
     // 쓰기 문제가 아니어도 정답 텍스트 보여주기 (상식 X)
     if (Array.isArray(q.choices) && q.choices.length && r.answerText && q.kind !== 'trivia' && !q.isTrivia) {
       R('gAnswer').hidden = true;
+    }
+    // 문법: 해설 한 줄 (+ 해석)
+    if (q.kind === 'grammar' && (r.explain || r.ko)) {
+      const ans = R('gAnswer');
+      ans.hidden = false;
+      ans.className = 'q-answer g-explain';
+      ans.innerHTML = `${q.gtype === 'type' ? `<span>정답</span> <b>${esc(r.answerText || '')}</b> · ` : q.gtype === 'error' ? `<span>고치기</span> <b>${esc(r.answerText || '')}</b> · ` : ''}<span>💡 해설</span> <b>${esc(r.explain || '')}</b>${r.ko ? `<small>${esc(r.ko)}</small>` : ''}`;
+    } else {
+      R('gAnswer').className = 'q-answer';
     }
 
     // 사이드 통계

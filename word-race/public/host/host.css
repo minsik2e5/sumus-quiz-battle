@@ -617,3 +617,26 @@ body:not([data-screen="final"]) .pts-card { display: none; }
 .pts-list span { background: #fff; border-radius: 999px; padding: 3px 10px; font-size: 16px; }
 .pts-list em { font-style: normal; color: #d08a00; font-weight: 700; }
 @keyframes ptsIn { 0% { transform: translateY(20px) scale(.8); opacity: 0; } 100% { transform: none; opacity: 1; } }
+
+/* ---- 문법 문제 ---- */
+.q-prompt.grammar { display: flex; flex-direction: column; align-items: center; gap: 10px; line-height: 1.35; }
+.q-prompt.grammar .g-ask { font: 30px var(--jua); color: #8a6fae; background: #f3ecfa; border-radius: 999px; padding: 4px 18px; }
+.q-prompt.grammar .g-sent { text-align: center; }
+.gseg { text-decoration: none; border-bottom: 5px solid #9b7bff; padding: 0 4px; position: relative; }
+.gseg sup { font: 26px var(--jua); color: #7a5de0; margin-right: 2px; vertical-align: super; }
+.gseg.bad { background: #ffe1e1; border-bottom-color: #ff5a4e; border-radius: 8px; }
+.gap { display: inline-block; min-width: 120px; border-bottom: 5px solid #ff5c8a; color: #ff5c8a; text-align: center; margin: 0 6px; }
+.q-choices.two { grid-template-columns: 1fr 1fr; }
+.q-answer.g-explain { font-size: 30px; line-height: 1.4; }
+.q-answer.g-explain small { display: block; font-size: 22px; color: var(--sub); margin-top: 4px; }
+.q-answer.g-explain b { font-size: 34px; color: var(--ink); margin-left: 6px; }
+.q-answer.g-explain span { font-size: 26px; }
+.gram-sec { background: linear-gradient(135deg, #f6f1ff, #eef4ff); border-radius: 22px; padding: 14px 16px !important; border: 2px solid #ddd0ff; }
+.gparts { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.gpart { text-align: left; border: 2px solid #e6dcf7; background: #fff; border-radius: 16px; padding: 8px 12px; font: 19px var(--jua); cursor: pointer; color: var(--ink); }
+.gpart small { display: block; font: 14px 'Noto Sans KR', sans-serif; color: var(--sub); }
+.gpart.on { border-color: #8a63ff; background: #f1eaff; box-shadow: 0 3px 0 #cdb8ff; }
+.gtypes { display: flex; flex-wrap: wrap; gap: 6px; }
+.gtype { border: 2px solid #e6dcf7; background: #fff; border-radius: 999px; padding: 5px 12px; font: 17px var(--jua); cursor: pointer; color: var(--ink); }
+.gtype.on { border-color: #8a63ff; background: #8a63ff; color: #fff; }
+.gram-sec.off .gparts, .gram-sec.off .gtypes, .gram-sec.off .opt-grid { opacity: .4; pointer-events: none; }

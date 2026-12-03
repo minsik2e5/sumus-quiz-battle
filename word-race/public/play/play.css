@@ -543,3 +543,12 @@ input { -webkit-user-select: text; user-select: text; }
 .points-card span { font-size: 15px; color: #8a6a1f; }
 .my-rec { display: inline-block; margin-top: 12px; text-decoration: none; color: inherit; }
 @keyframes ptsPop { 0% { transform: scale(.6); opacity: 0; } 100% { transform: none; opacity: 1; } }
+
+/* ---- 문법 ---- */
+.mc-grid.two { grid-template-rows: 1fr; }
+.mc-grid.two .mc { min-height: 0; }
+.mc .oxl { font-family: var(--head); font-size: 120px; color: #fff; line-height: 1; text-shadow: 0 4px 0 rgba(0,0,0,.12); }
+.mc.cut { opacity: .15 !important; filter: grayscale(1); pointer-events: none; transform: scale(.9); }
+.hint.concept { display: flex; align-items: center; gap: 10px; font-size: 18px; line-height: 1.4; text-align: left; }
+.hint.concept .ctext { font-weight: 700; }
+.res-explain { display: block; margin-top: 8px; font-size: 16px; line-height: 1.45; color: var(--ink); background: #f3ecfa; border-radius: 12px; padding: 8px 12px; }

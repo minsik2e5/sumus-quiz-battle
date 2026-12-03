@@ -9,7 +9,10 @@ const TEAM_NAMES = P.TEAM_NAMES;
 const CHOICE_COLORS = P.CHOICE_COLORS;
 const CHOICE_DARK = ['#d93a5d', '#1f78d6', '#d98b00', '#139c5e'];
 const ITEM_ORDER = ['first', 'pic', 'double'];
-const KIND_LABEL = { mc_en_ko: '뜻 고르기', mc_ko_en: '단어 고르기', type_ko: '뜻 쓰기', type_en: '철자 쓰기', trivia: '⭐ 상식 퀴즈!' };
+const KIND_LABEL = { mc_en_ko: '뜻 고르기', mc_ko_en: '단어 고르기', type_ko: '뜻 쓰기', type_en: '철자 쓰기', trivia: '⭐ 상식 퀴즈!', grammar: '✏️ 문법', grammar_type: '✏️ 문법 쓰기' };
+// 문법 문제에서는 아이템 이름이 바뀐다
+const GRAMMAR_ITEM = { first: { icon: '💡', name: '개념' }, pic: { icon: '✂️', name: '반반' } };
+const itemLook = (k) => (S.q && (S.q.kind === 'grammar' || S.q.kind === 'grammar_type') && GRAMMAR_ITEM[k]) || ITEMS[k];
 const SHAPES = [
   '<svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="42" fill="#fff"/></svg>',
   '<svg viewBox="0 0 100 100"><path d="M50 9 Q55 9 58 15 L94 80 Q97 88 88 89 L12 89 Q3 88 6 80 L42 15 Q45 9 50 9Z" fill="#fff"/></svg>',
@@ -533,7 +536,7 @@ const H = {
     if (!S.q || m.qi !== S.q.qi) { renderItems(); return; }
     if (m.none) { // 이 문제엔 그림이 없음 → 아이템 안 씀
       S.itemQi = -1; S.itemPending = -1; S.hint = null;
-      toast('이 문제는 그림 힌트가 없어요 🤔 (아이템은 그대로!)');
+      toast(m.msg ? `${m.msg} (아이템은 그대로!)` : '이 문제는 그림 힌트가 없어요 🤔 (아이템은 그대로!)');
       renderItems();
       return;
     }
@@ -719,9 +722,10 @@ function showCountdown(endsAt) {
 }
 
 // ------------------------------------------------------------------ 문제
-const isType = (k) => k === 'type_ko' || k === 'type_en';
+const isType = (k) => k === 'type_ko' || k === 'type_en' || k === 'grammar_type';
 
 function startQuestion(q) {
+  if (q && q.kind === 'grammar' && q.gtype === 'type') q.kind = 'grammar_type'; // 문법 쓰기 = 입력칸
   const same = S.q && S.q.qi === q.qi && S.phase === 'question' && S.screen === 's-q';
   S.q = { ...q };
   if (q.timeLimit && q.timeLimit < 1000) S.q.timeMs = q.timeLimit * 1000; else S.q.timeMs = q.timeLimit || 15000;
@@ -738,6 +742,7 @@ function startQuestion(q) {
 
 function restoreQuestion(m) {
   const q = m.question;
+  if (q && q.kind === 'grammar' && q.gtype === 'type') q.kind = 'grammar_type';
   const saved = SS.get('wr.ans.' + S.code);
   const sameAsLocal = S.q && S.q.qi === q.qi;
   const localAns = (S.ans && S.ans.qi === q.qi) ? S.ans : (saved && saved.qi === q.qi ? saved : null);
@@ -784,7 +789,8 @@ function renderQuestion() {
     $('typeWord').textContent = word;
     $('typeWord').classList.toggle('long', [...word].length > 9);
     $('typePos').textContent = q.pos ? `(${q.pos})` : '';
-    $('typeAsk').textContent = q.kind === 'type_ko' ? '뜻을 한글로 써요' : '영어 단어를 써요';
+    $('typeAsk').textContent = q.kind === 'type_ko' ? '뜻을 한글로 써요' : q.kind === 'grammar_type' ? '영어로 써요' : '영어 단어를 써요';
+    if (q.kind === 'grammar_type') $('typeWord').classList.add('long');
     const inp = $('typeInput');
     inp.value = '';
     inp.disabled = false;
@@ -795,10 +801,12 @@ function renderQuestion() {
     $('typeGo').disabled = false;
     renderSlots();
   } else {
-    $('mcGrid').className = 'mc-grid';
-    $('mcGrid').innerHTML = [0, 1, 2, 3].map((i) =>
-      `<button type="button" class="mc" data-i="${i}" style="--cc:${CHOICE_COLORS[i]};--cd:${CHOICE_DARK[i]}" aria-label="${i + 1}번">
-        ${SHAPES[i]}<span class="num">${i + 1}</span></button>`).join('');
+    const nC = Array.isArray(q.choices) && q.choices.length >= 2 ? Math.min(4, q.choices.length) : 4;
+    const ox = q.gtype === 'ox';
+    $('mcGrid').className = 'mc-grid' + (nC === 2 ? ' two' : '') + (ox ? ' ox' : '');
+    $('mcGrid').innerHTML = Array.from({ length: nC }, (_, i) => i).map((i) =>
+      `<button type="button" class="mc" data-i="${i}" style="--cc:${CHOICE_COLORS[i]};--cd:${CHOICE_DARK[i]}" aria-label="${ox ? q.choices[i] : (i + 1) + '번'}">
+        ${ox ? `<span class="oxl">${i === 0 ? 'O' : 'X'}</span>` : SHAPES[i]}${ox ? '' : `<span class="num">${i + 1}</span>`}</button>`).join('');
   }
   renderItems();
   renderStrip();
@@ -969,12 +977,14 @@ function renderItems() {
         b.type = 'button';
         b.className = 'item';
         b.dataset.item = k;
-        b.innerHTML = `<span class="ii">${ITEMS[k].icon}</span><span class="il">${ITEMS[k].name}</span><span class="cnt"></span>`;
+        b.innerHTML = `<span class="ii">${itemLook(k).icon}</span><span class="il">${itemLook(k).name}</span><span class="cnt"></span>`;
         // 순서 유지
         const after = ITEM_ORDER.slice(ITEM_ORDER.indexOf(k) + 1).map((x) => bar.querySelector(`[data-item="${x}"]:not(.gone)`)).find(Boolean);
         bar.insertBefore(b, after || null);
       }
       b.querySelector('.cnt').textContent = n;
+      b.querySelector('.ii').textContent = itemLook(k).icon;
+      b.querySelector('.il').textContent = itemLook(k).name;
     } else if (b && !b.classList.contains('gone') && !(usedItem === k && false)) {
       // 다 쓰면 '뿅' 사라짐
       b.classList.add('gone');
@@ -1023,13 +1033,18 @@ function renderHint(fresh) {
   const h = S.hint;
   const slot = $('hintSlot');
   if (!h || !S.q || h.qi !== S.q.qi) { slot.classList.remove('on'); slot.innerHTML = ''; return; }
-  const k = h.item || (h.first ? 'first' : h.pic ? 'pic' : 'double');
+  const k = h.item || (h.first || h.concept ? 'first' : h.pic || h.remove ? 'pic' : 'double');
   let by = '';
   if (S.mode === 'team' && h.by && h.by.pid && h.by.pid !== S.pid && h.by.name) {
-    by = `<div class="hint-by">${esc(josa(h.by.name, '이', '가'))} ${ITEMS[k].icon} ${esc(ITEMS[k].name)}${k === 'double' ? '를' : '를'} 썼어요!</div>`;
+    by = `<div class="hint-by">${esc(josa(h.by.name, '이', '가'))} ${itemLook(k).icon} ${esc(itemLook(k).name)}${k === 'double' ? '를' : '를'} 썼어요!</div>`;
   }
   let card = '';
-  if (k === 'first' && h.first) {
+  if (h.concept) {
+    card = `<div class="hint concept"><span class="hi">💡</span><span class="ctext">${esc(h.concept)}</span></div>`;
+  } else if (Array.isArray(h.remove)) {
+    for (const i of h.remove) { const b = document.querySelector(`#mcGrid .mc[data-i="${i}"]`); if (b) { b.classList.add('cut'); b.disabled = true; } }
+    card = `<div class="hint concept"><span class="hi">✂️</span><span class="ctext">오답 2개를 지웠어요!</span></div>`;
+  } else if (k === 'first' && h.first) {
     const parts = String(h.first).trim().split(/\s+/);
     const letters = parts.map((p, i) => `<span class="lt ${i === 0 ? 'on' : 'dim'}">${esc(p)}</span>`).join('');
     card = `<div class="hint"><span class="hi">💡</span><span class="letters">${letters}</span></div>`;
@@ -1104,6 +1119,7 @@ function showResult(r) {
   } else if (r.ok && r.answerText && isType(S.q?.kind)) {
     ans = `<b>${esc(r.answerText)}</b>`;
   }
+  if (r.explain) ans += `<small class="res-explain">💡 ${esc(r.explain)}</small>`;
   $('resAnswer').innerHTML = ans;
   $('resCard').innerHTML =
     `<div class="res-row"><span>내 점수</span><b>${num(r.score)}점</b></div>` +

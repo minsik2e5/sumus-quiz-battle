@@ -22,8 +22,43 @@ const int = (v, lo, hi, def) => {
 
 const DEFAULT_CONFIG = {
   mode: 'solo', teamCount: 2, teamPick: 'auto', kinds: ['mc_en_ko'], order: 'random', count: 20,
-  time: { ...DEFAULT_TIME }, words: [], pool: [], trivia: [], triviaEvery: 5, boardEvery: 5, auto: false,
+  time: { ...DEFAULT_TIME, grammar: 20 }, words: [], pool: [], trivia: [], triviaEvery: 5, boardEvery: 5, auto: false,
+  grammar: [], grammarMode: 'off', grammarEvery: 3, grammarCount: 10,
 };
+
+// 문법 문제 (public/data/grammar.js 의 item + 파트 정보)
+const GTYPES = ['choose', 'concept', 'error', 'blank', 'classify', 'ox', 'type'];
+function cleanGrammar(list) {
+  const out = [];
+  const seen = new Set();
+  if (!Array.isArray(list)) return out;
+  for (let i = 0; i < list.length && out.length < 1000; i++) {
+    const g = list[i];
+    if (!g || typeof g !== 'object' || !GTYPES.includes(g.type)) continue;
+    const id = str(g.id, 64) || `g${i}`;
+    if (seen.has(id)) continue;
+    const prompt = str(g.prompt, 240);
+    if (!prompt) continue;
+    const it = { id, type: g.type, prompt, ask: str(g.ask, 80), explain: str(g.explain, 120), ko: str(g.ko, 160), part: str(g.part, 40), hint: str(g.hint, 120), fix: str(g.fix, 60) };
+    if (g.type === 'type') {
+      it.answerText = str(String(g.answer ?? ''), 60);
+      it.accept = Array.isArray(g.accept) ? g.accept.map((x) => str(String(x), 60)).filter(Boolean).slice(0, 5) : [];
+      if (!it.answerText) continue;
+    } else if (g.type === 'error') {
+      if ((prompt.match(/\[\[[^\]]+\]\]/g) || []).length !== 4) continue;
+      it.answer = int(g.answer, 0, 3, -1);
+      if (it.answer < 0) continue;
+    } else {
+      if (!Array.isArray(g.choices) || g.choices.length < 2 || g.choices.length > 4) continue;
+      it.choices = g.choices.map((c) => str(String(c ?? ''), 80));
+      it.answer = Number(g.answer);
+      if (it.choices.some((c) => !c) || new Set(it.choices).size !== it.choices.length || !Number.isInteger(it.answer) || it.answer < 0 || it.answer >= it.choices.length) continue;
+    }
+    seen.add(id);
+    out.push(it);
+  }
+  return out;
+}
 
 function cleanWord(w, i) {
   if (!w || typeof w !== 'object') return null;
@@ -75,13 +110,17 @@ export function sanitizeConfig(raw) {
     kinds: kinds.length ? kinds : ['mc_en_ko'],
     order: c.order === 'sequential' ? 'sequential' : 'random',
     count: int(c.count, 1, 500, 20),
-    time: { mc: int(t.mc, 5, 120, DEFAULT_TIME.mc), type: int(t.type, 5, 180, DEFAULT_TIME.type), trivia: int(t.trivia, 5, 120, DEFAULT_TIME.trivia) },
+    time: { mc: int(t.mc, 5, 120, DEFAULT_TIME.mc), type: int(t.type, 5, 180, DEFAULT_TIME.type), trivia: int(t.trivia, 5, 120, DEFAULT_TIME.trivia), grammar: int(t.grammar, 5, 180, 20) },
     words: cleanList(c.words, 2000),
     pool: cleanList(c.pool, 5000),
     trivia: cleanTrivia(c.trivia),
     triviaEvery: int(c.triviaEvery, 0, 100, 5),
     boardEvery: int(c.boardEvery, 0, 100, 5),
     auto: c.auto === true,
+    grammar: cleanGrammar(c.grammar),
+    grammarMode: ['only', 'mix'].includes(c.grammarMode) ? c.grammarMode : 'off',
+    grammarEvery: int(c.grammarEvery, 1, 20, 3),
+    grammarCount: int(c.grammarCount, 1, 300, 10),
   };
 }
 
@@ -172,8 +211,44 @@ function triviaQuestion(t, config, random) {
   };
 }
 
+const CIRCLED = ['①', '②', '③', '④'];
+function grammarQuestion(g, config, random) {
+  const q = {
+    kind: 'grammar', gtype: g.type, grammarId: g.id, prompt: g.prompt, ask: g.ask || '', part: g.part || '', explain: g.explain || '', ko: g.ko || '',
+    hint: g.hint || '', pos: '', isTrivia: false, timeLimit: config.time.grammar || 20,
+  };
+  if (g.type === 'type') {
+    q.answer = null; q.answerText = g.answerText; q.accept = g.accept || [];
+  } else if (g.type === 'error') {
+    q.choices = CIRCLED.slice(); q.answer = g.answer; q.answerText = `${CIRCLED[g.answer]}${g.fix ? ' ' + g.fix : ''}`;
+  } else if (g.type === 'concept' || g.type === 'blank') {
+    // 보기 순서 섞기 (어법 선택·분류·OX 는 순서가 의미 있어서 그대로)
+    const order = shuffle(g.choices.map((_, i) => i), random);
+    q.choices = order.map((i) => g.choices[i]); q.answer = order.indexOf(g.answer); q.answerText = g.choices[g.answer];
+  } else {
+    q.choices = g.choices.slice(); q.answer = g.answer; q.answerText = g.choices[g.answer];
+  }
+  return q;
+}
+
 /** 설정 → 문제 순서 (단어 + N문제마다 상식) */
 export function buildQuestions(config, random = Math.random) {
+  const gm = config.grammarMode || 'off';
+  let gList = config.grammar && config.grammar.length && gm !== 'off' ? (config.order === 'random' ? shuffle(config.grammar, random) : config.grammar.slice()) : [];
+  if (gm === 'only') {
+    // 문법만: 문법 N문제 (+ 상식 끼우기)
+    gList = gList.slice(0, config.grammarCount);
+    const trivia = config.order === 'random' ? shuffle(config.trivia, random) : config.trivia.slice();
+    const out = [];
+    let ti = 0;
+    gList.forEach((g, i) => {
+      out.push(grammarQuestion(g, config, random));
+      const k = i + 1;
+      if (config.triviaEvery > 0 && k % config.triviaEvery === 0 && k < gList.length && ti < trivia.length) out.push(triviaQuestion(trivia[ti++], config, random));
+    });
+    out.forEach((q, i) => { q.qi = i; });
+    return out;
+  }
   let words = config.words.slice();
   if (config.order === 'random') words = shuffle(words, random);
   words = words.slice(0, Math.min(config.count, words.length));
@@ -187,10 +262,12 @@ export function buildQuestions(config, random = Math.random) {
   const kindSeq = config.kinds.length > 1 ? shuffle(kinds, random) : kinds;
   const trivia = config.order === 'random' ? shuffle(config.trivia, random) : config.trivia.slice();
   const out = [];
-  let ti = 0;
+  let ti = 0, gi = 0;
   words.forEach((w, i) => {
     out.push(wordQuestion(kindSeq[i], w, pool, config, random));
     const k = i + 1;
+    // 섞기: 단어 N문제마다 문법 1문제
+    if (gm === 'mix' && k % config.grammarEvery === 0 && k < words.length && gi < gList.length) out.push(grammarQuestion(gList[gi++], config, random));
     // 마지막 단어 문제 뒤에는 끼우지 않음 (마지막은 단어로 마무리)
     if (config.triviaEvery > 0 && k % config.triviaEvery === 0 && k < words.length && ti < trivia.length) {
       out.push(triviaQuestion(trivia[ti++], config, random));
@@ -207,6 +284,7 @@ function publicQuestion(q, total) {
   if (q.len != null) pq.len = q.len;
   if (q.parts) pq.parts = q.parts;
   if (q.isTrivia && q.pic) pq.pic = q.pic;
+  if (q.kind === 'grammar') { pq.gtype = q.gtype; pq.ask = q.ask; pq.part = q.part; }
   return pq;
 }
 
@@ -640,6 +718,7 @@ export class Game {
       leader: this.leader, prevLeader, fastest, last,
     };
     if (dist) reveal.dist = dist;
+    if (q.kind === 'grammar') { reveal.explain = q.explain; reveal.ko = q.ko; reveal.gtype = q.gtype; reveal.part = q.part; }
     if (typed) reveal.typed = typed;
     if (q.pic && !q.isTrivia) reveal.pic = q.pic;
     if (q.kind !== 'trivia') { reveal.word = q.word; reveal.meaning = q.meaning; }
@@ -654,6 +733,7 @@ export class Game {
         t: 'result', qi: q.qi, ok: r.ok, gain: r.gain, score: p.score, rank: p.rank, of, streak: p.streak, answerText: q.answerText,
         items: { ...this.itemsOf(p) }, answered: r.answered, double: r.double, last,
       };
+      if (q.kind === 'grammar') res.explain = q.explain;
       const rc = recharged.get(this.useKey(p));
       if (rc) res.recharged = rc;
       const tb = this.teamBlock(p, teams);
@@ -923,13 +1003,14 @@ export class Game {
     let a;
     if (q.choices) {
       const c = msg.choice;
-      if (!Number.isInteger(c) || c < 0 || c > 3) return this._err(p, '보기를 골라 주세요');
+      if (!Number.isInteger(c) || c < 0 || c >= q.choices.length) return this._err(p, '보기를 골라 주세요');
       a = { choice: c, ok: c === q.answer };
     } else {
       if (typeof msg.text !== 'string') return this._err(p, '답을 써 주세요');
       const text = Array.from(str(msg.text, 200).replace(/\s+/g, ' ')).slice(0, TEXT_MAX).join('');
       if (!text) return this._err(p, '답을 써 주세요');
-      const ok = q.kind === 'type_ko' ? gradeKo(text, q.meaning) : gradeEn(text, q.word);
+      const norm = (x) => String(x).toLowerCase().replace(/[’‘]/g, "'").replace(/[^a-z']/g, '');
+      const ok = q.kind === 'grammar' ? [q.answerText, ...(q.accept || [])].some((x) => norm(x) === norm(text)) : q.kind === 'type_ko' ? gradeKo(text, q.meaning) : gradeEn(text, q.word);
       a = { text, ok };
     }
     a.at = now;
@@ -964,15 +1045,26 @@ export class Game {
     const bag = this.itemsOf(p);
     if (!(bag[item] > 0)) return this._err(p, '아이템이 없어요');
     const q = this.q;
-    if (item === 'pic' && (!q.pic || q.isTrivia)) {
+    if (q.kind === 'grammar' && ((item === 'pic' && !(q.choices && q.choices.length === 4 && q.gtype !== 'error')) || (item === 'first' && !q.hint))) {
+      return this._emit(p.pid, { t: 'hint', qi: this.qi, item, none: true, items: { ...bag }, msg: item === 'pic' ? '이 문제는 반반을 쓸 수 없어요' : '이 문제는 힌트가 없어요' });
+    }
+    if (q.kind !== 'grammar' && item === 'pic' && (!q.pic || q.isTrivia)) {
       // 그림이 없으면 아이템을 쓰지 않은 것으로 (개수 그대로)
       return this._emit(p.pid, { t: 'hint', qi: this.qi, item, pic: '🤔', items: { ...bag }, none: true });
     }
     bag[item]--;
     this.used.set(key, { item, pid: p.pid });
     const hint = { qi: this.qi, item, items: { ...bag } };
-    if (item === 'first') hint.first = firstMask(q.answerText);
-    if (item === 'pic') hint.pic = q.pic;
+    if (q.kind === 'grammar') {
+      if (item === 'first') hint.concept = q.hint;
+      if (item === 'pic') {
+        const wrong = shuffle(q.choices.map((_, i) => i).filter((i) => i !== q.answer), this.random).slice(0, 2);
+        hint.remove = wrong.sort();
+      }
+    } else {
+      if (item === 'first') hint.first = firstMask(q.answerText);
+      if (item === 'pic') hint.pic = q.pic;
+    }
     if (item === 'double') hint.double = true;
     if (this.isTeam) hint.by = { pid: p.pid, name: p.name };
     this.hints.set(key, hint);
