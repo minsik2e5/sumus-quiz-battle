@@ -31,6 +31,16 @@ export default {
 
     if (path === '/health') return json({ ok: true });
 
+    // 비공개 지문 묶음: 선생님 로그인한 경우에만
+    if (path === '/api/teacher/packs' && request.method === 'GET') {
+      const token = (request.headers.get('authorization') || '').replace(/^Bearer\s+/i, '');
+      const stub = env.ACADEMY.get(env.ACADEMY.idFromName('academy'));
+      const ok = await (await stub.fetch('https://academy/internal/teacher', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ token }) })).json();
+      if (!ok.ok) return json({ error: '선생님 로그인이 필요해요' }, 401);
+      const packs = env.CONTENT ? await env.CONTENT.get('packs', 'json') : null;
+      return json({ packs: packs || [] });
+    }
+
     // 명단 · 썸어스 포인트 (학원 전체 Durable Object 하나)
     if (path.startsWith('/api/teacher/') || path.startsWith('/api/student/') || path.startsWith('/api/academy/')) {
       const stub = env.ACADEMY.get(env.ACADEMY.idFromName('academy'));

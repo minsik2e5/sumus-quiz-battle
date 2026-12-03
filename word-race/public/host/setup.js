@@ -14,7 +14,10 @@ const DEFAULTS = {
   boardEvery: 5, auto: false, mode: 'solo', teamCount: 2, teamPick: 'auto', randomOn: false, randomN: 20,
   classId: '', prizes: { first: 30, second: 20, third: 10, join: 5 },
   gMode: 'off', gParts: [], gTypes: ['choose', 'concept', 'error', 'blank', 'classify', 'ox'], gEvery: 3, gCount: 15,
+  // 이번 게임 구성: 단어 / 문법 / 지문 켜기 + 문제 수 + 섞는 순서
+  useWords: true, gOn: false, pOn: false, pCount: 10, pParts: [], pTypes: ['choose', 'ox', 'blank', 'concept'], mixOrder: 'mix', leftTab: 'words',
 };
+const PTYPES = [{ id: 'choose', name: '어법 선택' }, { id: 'ox', name: '내용 O/X' }, { id: 'blank', name: '어휘 빈칸' }, { id: 'concept', name: '동의어' }];
 const GTYPES = [
   { id: 'choose', name: 'A 어법 선택' }, { id: 'concept', name: 'B 개념 퀴즈' }, { id: 'error', name: 'C 틀린 곳 찾기' },
   { id: 'blank', name: 'D 빈칸 4지선다' }, { id: 'classify', name: 'F 분류하기' }, { id: 'ox', name: 'O/X' }, { id: 'type', name: 'G 쓰기' },
@@ -34,13 +37,37 @@ export function createSetup(root, { books, trivia, triviaCats, defaultTime, onCh
   const S = structuredClone(DEFAULTS);
   Object.assign(S, saved, { time: { grammar: 20, ...DEFAULTS.time, ...(defaultTime || {}), ...(saved.time || {}) }, prizes: { ...DEFAULTS.prizes, ...(saved.prizes || {}) } });
   if (!S.time.grammar) S.time.grammar = 20;
+  if (saved.gMode && saved.gOn == null) { S.gOn = saved.gMode !== 'off'; S.useWords = saved.gMode !== 'only'; }
+  let packs = [];   // 비공개 지문 묶음 (선생님 로그인 시 서버에서)
   // 문법: 모든 교재의 파트를 한 줄로
   const gParts = grammar.flatMap(gb => (gb.parts || []).map(pt => ({ ...pt, book: gb.name })));
   S.gParts = (S.gParts || []).filter(id => gParts.some(pt => pt.id === id));
   const grammarItems = () => {
     const types = new Set(S.gTypes);
-    return gParts.filter(pt => S.gParts.includes(pt.id)).flatMap(pt => (pt.items || []).filter(it => types.has(it.type)).map(it => ({ ...it, part: pt.short || pt.title, hint: pt.hint || '' })));
+    return gParts.filter(pt => S.gParts.includes(pt.id)).flatMap(pt => (pt.items || []).filter(it => types.has(it.type)).map(it => ({ ...it, part: pt.short || pt.title, hint: pt.hint || '', cat: '문법' })));
   };
+  const pParts = () => packs.flatMap(pk => (pk.parts || []).map(pt => ({ ...pt, key: pk.id + '/' + pt.id, pack: pk.name })));
+  const passageItems = () => {
+    const types = new Set(S.pTypes);
+    return pParts().filter(pt => S.pParts.includes(pt.key)).flatMap(pt => (pt.items || []).filter(it => types.has(it.type)).map(it => ({ ...it, id: pt.key + '/' + it.id, part: pt.short || pt.title, hint: pt.hint || '', cat: '지문' })));
+  };
+  // 선생님 로그인 후 비공개 지문 묶음 받기 (지문 + 어휘 교재)
+  async function loadPacks() {
+    if (!tToken) { packs = []; return; }
+    try {
+      const r = await fetch('/api/teacher/packs', { headers: { authorization: 'Bearer ' + tToken }, cache: 'no-store' });
+      if (!r.ok) return;
+      packs = (await r.json()).packs || [];
+      for (const pk of packs) for (const b of pk.books || []) {
+        if (books.some(x => x.id === b.id)) continue;
+        const us = []; for (const w of b.words) if (w.unit && !us.includes(w.unit)) us.push(w.unit);
+        b.units = us.length > 1 ? us : null;
+        books.push(b);
+      }
+      S.pParts = (S.pParts || []).filter(k => pParts().some(pt => pt.key === k));
+      renderBooks(); renderLeft(); renderOpts(); changed();
+    } catch (e) { console.warn('packs', e); }
+  }
   let classes = [];
   let tToken = teacherToken();
   const loadClasses = async () => {
@@ -81,12 +108,15 @@ export function createSetup(root, { books, trivia, triviaCats, defaultTime, onCh
     </div>
   </header>
   <div class="setup-main ${S.fold ? 'folded' : ''}">
-    <div class="setup-left">
-      <div class="card books-card">
+    <div class="setup-left" id="sLeft" data-tab="${S.leftTab}">
+      <div class="src-tabs" id="sTabs"></div>
+      <div class="card gsrc-card" id="sGram" data-tab="grammar"></div>
+      <div class="card gsrc-card" id="sPass" data-tab="passage"></div>
+      <div class="card books-card" data-tab="words">
         <div class="card-h"><h3>📚 교재 고르기</h3></div>
         <div class="books" id="sBooks"></div>
       </div>
-      <div class="card range-card">
+      <div class="card range-card" data-tab="words">
         <div class="card-h">
           <h3>🎯 범위 고르기</h3>
           <div class="sel-count" id="sSelCount"></div>
@@ -227,6 +257,7 @@ export function createSetup(root, { books, trivia, triviaCats, defaultTime, onCh
     const badge = $(`.book.on .book-inc`, root);
     if (badge && S.books.includes(book.id)) badge.textContent = '✓ ' + sel.size + '개';
     $('#sSelCount', root).innerHTML = `<b>${sel.size}</b>개 선택 <small>/ ${book.words.length}</small>`;
+    if ($('#sTabs', root)) { const tw = $('[data-ltab="words"] small', root); if (tw) tw.textContent = usableWords().length + '개'; }
     $('#sReroll', root).hidden = !S.randomOn;
     renderOpts();
     changed();
@@ -304,16 +335,20 @@ export function createSetup(root, { books, trivia, triviaCats, defaultTime, onCh
           <div class="opt"><label>🙌 참가</label>${step('prizes.join', { min: 0, max: 500, st: 1, suf: 'P' })}</div>
         </div><p class="acad-note small">${S.mode === 'team' ? '팀전은 <b>팀 등수</b>대로 팀원 모두에게 줘요. ' : ''}참가 포인트는 1문제 이상 답한 학생만 받아요. 게임이 끝나면 자동으로 쌓여요.</p>` : '<p class="acad-note small">명단 없이 하면 아무나 이름을 써서 들어오고, 기록·포인트는 남지 않아요.</p>'}`;
     const gN = grammarItems().length;
-    const gram = !gParts.length ? '' : `
-      <div class="opt-sec gram-sec ${S.gMode === 'off' ? 'off' : ''}">
-        <div class="opt-h"><h3>✏️ 문법</h3>${seg('gMode', [['off', '끄기'], ['only', '문법만'], ['mix', '단어 + 문법']])}</div>
-        <div class="gparts">${gParts.map(pt => `<button class="gpart ${S.gParts.includes(pt.id) ? 'on' : ''}" data-gpart="${esc(pt.id)}">${pt.lesson}과 ${'①②③④'[pt.no - 1] || ''} ${esc(pt.short || pt.title)}<small>${esc(pt.title)} · ${(pt.items || []).length}문제</small></button>`).join('')}</div>
-        <div class="gtypes">${GTYPES.map(t => `<button class="gtype ${S.gTypes.includes(t.id) ? 'on' : ''}" data-gtype="${t.id}">${t.name}</button>`).join('')}</div>
-        <div class="opt-grid three">
-          ${S.gMode === 'mix' ? `<div class="opt"><label>단어 몇 문제마다?</label>${step('gEvery', { min: 1, max: 10, suf: '문제마다' })}</div>` : `<div class="opt"><label>문법 문제 수 <small>(최대 ${gN})</small></label>${step('gCount', { min: 1, max: 100, st: 5, suf: '문제' })}</div>`}
-          <div class="opt"><label>문법 제한 시간</label>${step('time.grammar', { min: 10, max: 60, st: 5, suf: '초' })}</div>
-          <div class="opt"><label>고른 문법 문제</label><div class="gcount"><b>${gN}</b>개</div></div>
-        </div>
+    const pN = passageItems().length;
+    const nwAll = usableWords().length;
+    const row = (key, on, icon, name, have, cnt, stepKey, hint) => `
+      <div class="mix-row ${on ? 'on' : ''}">
+        <span class="tog ${on ? 'on' : ''}" data-mix="${key}"><i></i></span>
+        <b>${icon} ${name}</b><small>${hint}</small>
+        ${on ? step(stepKey, { min: 1, max: 200, st: 5, suf: '문제' }) : '<span class="muted">안 넣음</span>'}
+      </div>`;
+    const gram = `
+      <div class="opt-sec mix-sec">
+        <div class="opt-h"><h3>🎮 이번 게임 구성</h3>${seg('mixOrder', [['mix', '🔀 섞기'], ['block', '➡️ 차례로']])}</div>
+        ${row('useWords', S.useWords, '📚', '단어', nwAll, S.count, 'count', `고른 단어 ${nwAll}개`)}
+        ${row('gOn', S.gOn, '✏️', '문법', gN, S.gCount, 'gCount', gParts.length ? `고른 문제 ${gN}개` : '문법 자료 없음')}
+        ${row('pOn', S.pOn, '📖', '지문', pN, S.pCount, 'pCount', packs.length ? `고른 문제 ${pN}개` : (tToken ? '지문 자료 없음' : '🔑 선생님 로그인하면 보여요'))}
       </div>`;
     $('#sOpts', root).innerHTML = `
       ${gram}
@@ -330,8 +365,8 @@ export function createSetup(root, { books, trivia, triviaCats, defaultTime, onCh
           </button>`).join('')}</div>
       </div>
       <div class="opt-grid">
-        <div class="opt"><label>순서</label>${seg('order', [['random', '🔀 랜덤'], ['sequential', '🔢 번호순']])}</div>
-        <div class="opt"><label>문제 수 <small>(최대 ${nWords})</small></label>${step('count', { min: 1, max: 200, st: 5, suf: '문제' })}</div>
+        <div class="opt"><label>문제 순서</label>${seg('order', [['random', '🔀 랜덤'], ['sequential', '🔢 번호순']])}</div>
+        <div class="opt"><label>문법·지문 제한 시간</label>${step('time.grammar', { min: 10, max: 60, st: 5, suf: '초' })}</div>
       </div>
       <div class="opt-sec">
         <div class="opt-h"><h3>⏱️ 제한 시간</h3></div>
@@ -366,36 +401,72 @@ export function createSetup(root, { books, trivia, triviaCats, defaultTime, onCh
   }
 
   /* ---------------- 요약 ---------------- */
+  function composition() {
+    const nw = S.useWords ? usableWords().length : 0;
+    const gN = S.gOn ? grammarItems().length : 0;
+    const pN = S.pOn ? passageItems().length : 0;
+    return { nw, gN, pN, w: Math.min(S.count, nw), g: Math.min(S.gCount, gN), p: Math.min(S.pCount, pN) };
+  }
   function renderSummary() {
     if (!book) return;
-    const nwAll = usableWords().length;
-    const gN = S.gMode !== 'off' ? grammarItems().length : 0;
-    const gOnly = S.gMode === 'only';
-    const nw = gOnly ? 0 : nwAll;
-    const cnt = gOnly ? Math.min(S.gCount, gN) : Math.min(S.count, nw);
-    const nGram = gOnly ? cnt : S.gMode === 'mix' ? Math.min(gN, Math.floor(Math.max(0, cnt - 1) / Math.max(1, S.gEvery))) : 0;
-    const nTriv = S.triviaOn && triviaSel.size ? Math.min(triviaSel.size, Math.floor(cnt / Math.max(1, S.triviaEvery))) : 0;
+    const c = composition();
+    const total = c.w + c.g + c.p;
+    const nTriv = S.triviaOn && triviaSel.size ? Math.min(triviaSel.size, Math.floor(total / Math.max(1, S.triviaEvery))) : 0;
     const avgT = S.kinds.reduce((a, k) => a + (k.startsWith('type') ? S.time.type : S.time.mc), 0) / S.kinds.length;
-    const mins = Math.max(1, Math.round((cnt * (avgT * 0.7 + 9) + nTriv * (S.time.trivia * 0.7 + 9)) / 60));
-    const ready = gOnly ? gN > 0 : nw > 0;
-    const warn = !ready ? `<span class="warn">⚠️ ${gOnly ? '문법 파트를 1개 이상 골라 주세요' : '단어를 1개 이상 골라 주세요'}</span>` : '';
+    const mins = Math.max(1, Math.round((c.w * (avgT * 0.7 + 9) + (c.g + c.p) * (S.time.grammar * 0.7 + 11) + nTriv * (S.time.trivia * 0.7 + 9)) / 60));
+    const ready = total > 0;
+    const warn = !ready ? '<span class="warn">⚠️ 단어·문법·지문 중 하나 이상 골라 주세요</span>' : '';
     $('#sSummary', root).innerHTML = `
-      ${gOnly ? '' : `<span class="sm-book">📚 ${incBooks().map(b => esc(b.name.split(' · ')[0]) + ' ' + selOf(b).size).join(' + ')}</span>`}
-      ${gOnly ? `<span>✏️ 문법 <b>${cnt}</b>문제</span>` : `<span><b>${nw}</b>단어</span><span><b>${cnt}</b>문제</span>${nGram ? `<span>✏️ 문법 <b>${nGram}</b></span>` : ''}`}
+      ${c.w ? `<span class="sm-book">📚 ${incBooks().map(b => esc(b.name.split(' · ')[0]) + ' ' + selOf(b).size).join(' + ')}</span><span>단어 <b>${c.w}</b></span>` : ''}
+      ${c.g ? `<span>✏️ 문법 <b>${c.g}</b></span>` : ''}
+      ${c.p ? `<span>📖 지문 <b>${c.p}</b></span>` : ''}
       ${nTriv ? `<span>🌈 상식 <b>${nTriv}</b></span>` : ''}
       <span>${S.mode === 'team' ? `🤝 ${S.teamCount}팀` : '🙋 개인전'}</span>
-      ${tToken && S.classId ? `<span class="sm-acad">🏫 ${esc(classes.find(c => c.id === S.classId)?.name || '')} · 🥇${S.prizes.first}P</span>` : ''}
+      ${tToken && S.classId ? `<span class="sm-acad">🏫 ${esc(classes.find(c2 => c2.id === S.classId)?.name || '')} · 🥇${S.prizes.first}P</span>` : ''}
       <span class="muted">약 ${mins}분</span>${warn}`;
     $('[data-act="lobby"]', root).disabled = !ready;
   }
 
+  /* ---------------- 왼쪽 탭: 단어 / 문법 / 지문 ---------------- */
+  function srcCard(kind) {
+    const isG = kind === 'grammar';
+    const parts = isG ? gParts.map(pt => ({ key: pt.id, label: `${pt.lesson}과 ${'①②③④'[pt.no - 1] || ''} ${pt.short || pt.title}`, sub: `${pt.title} · ${(pt.items || []).length}문제` }))
+      : pParts().map(pt => ({ key: pt.key, label: `${pt.label}번 ${pt.title}`, sub: `${pt.pack} · ${(pt.items || []).length}문제` }));
+    const sel = isG ? S.gParts : S.pParts;
+    const types = isG ? GTYPES : PTYPES;
+    const tsel = isG ? S.gTypes : S.pTypes;
+    const n = isG ? grammarItems().length : passageItems().length;
+    const on = isG ? S.gOn : S.pOn;
+    const empty = isG ? '문법 자료가 없어요' : (tToken ? '지문 자료가 없어요' : '🔑 오른쪽 "반 · 썸어스 포인트"에서 선생님 로그인을 하면 지문이 보여요');
+    return `
+      <div class="card-h"><h3>${isG ? '✏️ 문법 파트 고르기' : '📖 지문 고르기'}</h3><div class="sel-count"><b>${n}</b>문제 ${on ? '' : '<small class="muted">(게임 구성에서 꺼짐)</small>'}</div></div>
+      ${parts.length ? `
+      <div class="src-tools"><button class="btn sm" data-act="${kind}All">전체 선택</button><button class="btn sm ghost" data-act="${kind}None">전체 해제</button></div>
+      <div class="gparts big">${parts.map(pt => `<button class="gpart ${sel.includes(pt.key) ? 'on' : ''}" data-${isG ? 'gpart' : 'ppart'}="${esc(pt.key)}">${esc(pt.label)}<small>${esc(pt.sub)}</small></button>`).join('')}</div>
+      <div class="lbl-row">문제 유형</div>
+      <div class="gtypes">${types.map(t => `<button class="gtype ${tsel.includes(t.id) ? 'on' : ''}" data-${isG ? 'gtype' : 'ptype'}="${t.id}">${t.name}</button>`).join('')}</div>` : `<p class="empty-src">${empty}</p>`}`;
+  }
+  function renderLeft() {
+    const tabs = [['words', '📚 단어', usableWords().length + '개'], ['grammar', '✏️ 문법', grammarItems().length + '문제'], ['passage', '📖 지문', passageItems().length + '문제']];
+    $('#sTabs', root).innerHTML = tabs.map(([id, name, cnt]) => `<button class="src-tab ${S.leftTab === id ? 'on' : ''}" data-ltab="${id}">${name}<small>${cnt}</small></button>`).join('');
+    $('#sLeft', root).dataset.tab = S.leftTab;
+    if (S.leftTab === 'grammar') $('#sGram', root).innerHTML = srcCard('grammar');
+    if (S.leftTab === 'passage') $('#sPass', root).innerHTML = srcCard('passage');
+  }
+
   /* ---------------- 클릭 처리 ---------------- */
   root.addEventListener('click', e => {
-    const t = e.target.closest('[data-book],[data-chip],[data-act],[data-set],[data-step],[data-tog],[data-kind],[data-cls],[data-gpart],[data-gtype]');
+    const t = e.target.closest('[data-book],[data-chip],[data-act],[data-set],[data-step],[data-tog],[data-kind],[data-cls],[data-gpart],[data-gtype],[data-ppart],[data-ptype],[data-ltab],[data-mix]');
     if (!t || !root.contains(t)) return;
     if (t.dataset.cls != null) { S.classId = t.dataset.cls; renderOpts(); changed(); return; }
-    if (t.dataset.gpart) { const id = t.dataset.gpart; S.gParts = S.gParts.includes(id) ? S.gParts.filter(x => x !== id) : [...S.gParts, id]; if (S.gMode === 'off') S.gMode = 'mix'; renderOpts(); changed(); return; }
-    if (t.dataset.gtype) { const id = t.dataset.gtype; const nx = S.gTypes.includes(id) ? S.gTypes.filter(x => x !== id) : [...S.gTypes, id]; if (nx.length) S.gTypes = nx; renderOpts(); changed(); return; }
+    const toggleIn = (arr, id) => (arr.includes(id) ? arr.filter(x => x !== id) : [...arr, id]);
+    const after = () => { renderLeft(); renderOpts(); changed(); };
+    if (t.dataset.ltab) { S.leftTab = t.dataset.ltab; renderLeft(); persist(); return; }
+    if (t.dataset.mix) { const k = t.dataset.mix; S[k] = !S[k]; if (k === 'gOn' && S.gOn && !S.gParts.length) S.leftTab = 'grammar'; if (k === 'pOn' && S.pOn && !S.pParts.length) S.leftTab = 'passage'; after(); return; }
+    if (t.dataset.gpart) { S.gParts = toggleIn(S.gParts, t.dataset.gpart); if (S.gParts.length) S.gOn = true; after(); return; }
+    if (t.dataset.ppart) { S.pParts = toggleIn(S.pParts, t.dataset.ppart); if (S.pParts.length) S.pOn = true; after(); return; }
+    if (t.dataset.gtype) { const nx = toggleIn(S.gTypes, t.dataset.gtype); if (nx.length) S.gTypes = nx; after(); return; }
+    if (t.dataset.ptype) { const nx = toggleIn(S.pTypes, t.dataset.ptype); if (nx.length) S.pTypes = nx; after(); return; }
     if (t.dataset.book) {
       const inc = e.target.closest('[data-inc]');
       if (inc) {
@@ -442,6 +513,10 @@ export function createSetup(root, { books, trivia, triviaCats, defaultTime, onCh
     else if (act === 'reroll') { sample = null; usableWords(); renderOpts(); changed(); t.animate([{ transform: 'rotate(-8deg)' }, { transform: 'rotate(8deg)' }, { transform: 'none' }], 300); }
     else if (act === 'triviaPick') openTrivia();
     else if (act === 'lobby') { emit.flush(); onGoLobby?.(); }
+    else if (act === 'grammarAll') { S.gParts = gParts.map(pt => pt.id); S.gOn = true; renderLeft(); renderOpts(); changed(); }
+    else if (act === 'grammarNone') { S.gParts = []; renderLeft(); renderOpts(); changed(); }
+    else if (act === 'passageAll') { S.pParts = pParts().map(pt => pt.key); S.pOn = true; renderLeft(); renderOpts(); changed(); }
+    else if (act === 'passageNone') { S.pParts = []; renderLeft(); renderOpts(); changed(); }
     else if (act === 'tLogin') {
       const pw = $('#sTpw', root).value;
       if (!pw) return;
@@ -450,7 +525,7 @@ export function createSetup(root, { books, trivia, triviaCats, defaultTime, onCh
           if (!j.token) { onToast?.(j.error || '로그인 실패'); return; }
           tToken = j.token; setTeacherToken(j.token);
           onToast?.(j.created ? '선생님 비밀번호를 정했어요 🔑' : '선생님 로그인 완료 🔑');
-          loadClasses();
+          loadClasses(); loadPacks();
         }).catch(() => onToast?.('로그인 서버에 연결하지 못했어요'));
     }
     else if (act === 'fold') { S.fold = !S.fold; $('.setup-main', root).classList.toggle('folded', S.fold); persist(); }
@@ -531,15 +606,15 @@ export function createSetup(root, { books, trivia, triviaCats, defaultTime, onCh
     return {
       mode: S.mode, teamCount: S.teamCount, teamPick: S.teamPick,
       kinds: [...S.kinds], order: S.order,
-      count: Math.max(1, Math.min(S.count, words.length || 1)),
+      count: S.useWords ? Math.max(1, Math.min(S.count, words.length || 1)) : 0,
       time: { ...S.time },
-      words: words.map(toW),
+      words: S.useWords ? words.map(toW) : [],
       pool: incBooks().flatMap(b => b.words.map(w => ({ id: `${b.id}:${w.n}`, word: w.word, meaning: w.meaning, pos: w.pos || '' }))),
       trivia: triv,
       triviaEvery: S.triviaOn && triv.length ? S.triviaEvery : 0,
       boardEvery: S.boardEvery, auto: !!S.auto,
-      grammar: S.gMode !== 'off' ? grammarItems() : [],
-      grammarMode: S.gMode, grammarEvery: S.gEvery, grammarCount: S.gCount,
+      grammar: [...(S.gOn ? grammarItems() : []), ...(S.pOn ? passageItems() : [])],
+      grammarMode: 'counts', grammarCount: S.gOn ? S.gCount : 0, passageCount: S.pOn ? S.pCount : 0, mixOrder: S.mixOrder,
       academy: tToken && S.classId
         ? { classId: S.classId, className: classes.find(c => c.id === S.classId)?.name || '', title: incBooks().map(b => b.name.split(' · ')[0]).join(' + '), prizes: { ...S.prizes }, teacherToken: tToken }
         : { classId: '' },
@@ -547,7 +622,9 @@ export function createSetup(root, { books, trivia, triviaCats, defaultTime, onCh
   }
 
   selectBook(S.bookId);
+  renderLeft();
   loadClasses();
+  loadPacks();
 
   return {
     buildConfig,

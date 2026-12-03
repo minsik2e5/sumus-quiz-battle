@@ -271,8 +271,8 @@ function start() {
   if (state.phase !== 'lobby') return;
   if (!onlineCount()) { toast('아직 입장한 친구가 없어요 🙌'); return; }
   const cfg = setup.buildConfig();
-  const gOnly = cfg.grammarMode === 'only';
-  if (gOnly ? !(cfg.grammar && cfg.grammar.length) : !cfg.words.length) { toast(gOnly ? '⚠️ 문법 파트를 먼저 골라 주세요' : '⚠️ 단어 범위를 먼저 골라 주세요'); show('setup'); return; }
+  const hasWords = cfg.words.length && cfg.count > 0, hasExtra = cfg.grammar && cfg.grammar.length && (cfg.grammarCount > 0 || cfg.passageCount > 0);
+  if (!hasWords && !hasExtra) { toast('⚠️ 단어·문법·지문 중 하나 이상 골라 주세요'); show('setup'); return; }
   send({ t: 'setup', config: cfg });
   send({ t: 'start' });
   board.resetTeams();
@@ -322,7 +322,7 @@ function updateLobbySummary() {
   const cfg = setup.buildConfig();
   lobby.setSummary(`
     <span>📚 ${esc(setup.bookName)}</span>
-    <span>${cfg.grammarMode === 'only' ? `✏️ 문법 ${Math.min(cfg.grammarCount, (cfg.grammar || []).length)}문제` : `🎯 ${cfg.words.length}단어 · ${cfg.count}문제${cfg.grammarMode === 'mix' ? ' + ✏️ 문법' : ''}`}</span>
+    <span>${[cfg.count && cfg.words.length ? `📚 단어 ${cfg.count}` : '', cfg.grammarCount ? `✏️ 문법 ${cfg.grammarCount}` : '', cfg.passageCount ? `📖 지문 ${cfg.passageCount}` : ''].filter(Boolean).join(' · ')}</span>
     <span>${setup.kindLabels.map(esc).join(' · ')}</span>
     ${cfg.triviaEvery ? `<span>🌈 상식 ${cfg.triviaEvery}문제마다</span>` : ''}
     <span>${S.mode === 'team' ? `🤝 팀전 ${S.teamCount}팀` : '🙋 개인전'}</span>`);

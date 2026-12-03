@@ -123,7 +123,7 @@ export function createGame(root, ctx) {
     const card = R('gCard');
     card.className = 'q-card card k-' + kind;
     R('gNum').textContent = `${q.n} / ${q.total}`;
-    R('gKind').textContent = kind === 'grammar' ? `✏️ 문법${q.part ? ' · ' + q.part : ''}` : (KIND_LABEL[kind] || '');
+    R('gKind').textContent = kind === 'grammar' ? `${q.cat === '지문' ? '📖 지문' : '✏️ 문법'}${q.part ? ' · ' + q.part : ''}` : (KIND_LABEL[kind] || '');
     R('gKind').className = 'q-kind' + (kind === 'trivia' ? ' rainbow' : '');
     const pos = kind === 'grammar' ? (GTYPE_LABEL[q.gtype] || '') : !q.isTrivia && q.pos ? (POS_NAME[q.pos] || q.pos) : '';
     R('gPos').textContent = pos; R('gPos').hidden = !pos;
@@ -140,7 +140,7 @@ export function createGame(root, ctx) {
     }
     R('gPromptBox').style.height = '';
     requestAnimationFrame(() => {
-      if (kind === 'grammar') fitText(prompt, 76, 30, { lines: 3 });
+      if (kind === 'grammar') fitText(prompt, (q.prompt || '').length > 140 ? 60 : 76, 26, { lines: 4 });
       else if (kind === 'trivia') fitText(prompt, 78, 40, { lines: 3 });
       else fitText(prompt, isEn ? 150 : 112, 44, { lines: 2 });
     });
@@ -284,7 +284,7 @@ export function createGame(root, ctx) {
       const ans = R('gAnswer');
       ans.hidden = false;
       ans.className = 'q-answer g-explain';
-      requestAnimationFrame(() => fitText(R('gPrompt'), parseFloat(R('gPrompt').style.fontSize) || 60, 28, { lines: 3 }));
+      requestAnimationFrame(() => fitText(R('gPrompt'), parseFloat(R('gPrompt').style.fontSize) || 60, 24, { lines: 4 }));
       ans.innerHTML = `${q.gtype === 'type' ? `<span>정답</span> <b>${esc(r.answerText || '')}</b> · ` : q.gtype === 'error' ? `<span>고치기</span> <b>${esc(r.answerText || '')}</b> · ` : ''}<span>💡 해설</span> <b>${esc(r.explain || '')}</b>${r.ko ? `<small>${esc(r.ko)}</small>` : ''}`;
     } else {
       R('gAnswer').className = 'q-answer';

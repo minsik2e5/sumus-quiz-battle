@@ -640,3 +640,31 @@ body:not([data-screen="final"]) .pts-card { display: none; }
 .gtype { border: 2px solid #e6dcf7; background: #fff; border-radius: 999px; padding: 5px 12px; font: 17px var(--jua); cursor: pointer; color: var(--ink); }
 .gtype.on { border-color: #8a63ff; background: #8a63ff; color: #fff; }
 .gram-sec.off .gparts, .gram-sec.off .gtypes, .gram-sec.off .opt-grid { opacity: .4; pointer-events: none; }
+/* ---- 왼쪽 탭 (단어 / 문법 / 지문) ---- */
+.setup-left { grid-template-rows: auto auto 1fr; }
+.setup-left[data-tab="grammar"], .setup-left[data-tab="passage"] { grid-template-rows: auto 1fr; }
+.setup-left > .card[data-tab] { display: none; }
+.setup-left[data-tab="words"] > .card[data-tab="words"], .setup-left[data-tab="grammar"] > .card[data-tab="grammar"], .setup-left[data-tab="passage"] > .card[data-tab="passage"] { display: flex; }
+.setup-left > .books-card[data-tab] { display: none; }
+.setup-left[data-tab="words"] > .books-card { display: block; }
+.src-tabs { display: flex; gap: 10px; }
+.src-tab { flex: 1; border: 0; cursor: pointer; border-radius: 20px; padding: 12px 16px; font: 28px var(--jua); color: var(--sub); background: rgba(255,255,255,.6); box-shadow: 0 4px 0 #eadff2; display: flex; align-items: baseline; justify-content: center; gap: 10px; }
+.src-tab small { font: 18px var(--jua); color: var(--sub); }
+.src-tab.on { background: #fff; color: var(--ink); box-shadow: 0 5px 0 #ffc2d4, 0 8px 20px rgba(255,92,138,.18); outline: 3px solid var(--pink); }
+.src-tab.on small { color: var(--pink); }
+.gsrc-card { padding: 20px 26px; flex-direction: column; gap: 12px; min-height: 0; overflow-y: auto; }
+.gparts.big { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.gparts.big .gpart { font-size: 22px; padding: 12px 14px; }
+.gparts.big .gpart small { font-size: 15px; margin-top: 2px; }
+.src-tools { display: flex; gap: 8px; }
+.lbl-row { font: 22px var(--jua); color: var(--sub); margin-top: 4px; }
+.gsrc-card .gtype { font-size: 20px; padding: 8px 16px; }
+.empty-src { font-size: 22px; color: var(--sub); padding: 30px 10px; text-align: center; line-height: 1.6; }
+/* ---- 이번 게임 구성 ---- */
+.mix-sec { background: linear-gradient(135deg, #f6f1ff, #eef4ff); border-radius: 22px; padding: 14px 16px !important; border: 2px solid #ddd0ff; }
+.mix-row { display: grid; grid-template-columns: auto auto 1fr auto; align-items: center; gap: 12px; padding: 8px 6px; border-top: 1px dashed #e2d8f5; }
+.mix-row:first-of-type { border-top: 0; }
+.mix-row b { font: 24px var(--jua); font-weight: normal; }
+.mix-row small { font-size: 16px; color: var(--sub); }
+.mix-row:not(.on) b { color: var(--sub); }
+.mix-row .stepper b { font-size: 20px; }

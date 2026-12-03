@@ -8,5 +8,7 @@
     "bindings": [{ "name": "ROOM", "class_name": "GameRoom" }, { "name": "ACADEMY", "class_name": "Academy" }]
   },
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["GameRoom"] }, { "tag": "v2", "new_sqlite_classes": ["Academy"] }],
+  // 비공개 지문 묶음 (학평·교과서 원문은 공개 저장소에 올리지 않고 여기에만 둔다)
+  "kv_namespaces": [{ "binding": "CONTENT", "id": "7c40a59a09fe41808554ac085bee772e" }],
   "observability": { "enabled": true }
 }
