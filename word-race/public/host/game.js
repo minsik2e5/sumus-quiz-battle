@@ -140,7 +140,7 @@ export function createGame(root, ctx) {
     }
     R('gPromptBox').style.height = '';
     requestAnimationFrame(() => {
-      if (kind === 'grammar') fitText(prompt.querySelector('.g-sent') || prompt, 76, 34, { lines: 3 });
+      if (kind === 'grammar') fitText(prompt, 76, 30, { lines: 3 });
       else if (kind === 'trivia') fitText(prompt, 78, 40, { lines: 3 });
       else fitText(prompt, isEn ? 150 : 112, 44, { lines: 2 });
     });
@@ -284,6 +284,7 @@ export function createGame(root, ctx) {
       const ans = R('gAnswer');
       ans.hidden = false;
       ans.className = 'q-answer g-explain';
+      requestAnimationFrame(() => fitText(R('gPrompt'), parseFloat(R('gPrompt').style.fontSize) || 60, 28, { lines: 3 }));
       ans.innerHTML = `${q.gtype === 'type' ? `<span>정답</span> <b>${esc(r.answerText || '')}</b> · ` : q.gtype === 'error' ? `<span>고치기</span> <b>${esc(r.answerText || '')}</b> · ` : ''}<span>💡 해설</span> <b>${esc(r.explain || '')}</b>${r.ko ? `<small>${esc(r.ko)}</small>` : ''}`;
     } else {
       R('gAnswer').className = 'q-answer';

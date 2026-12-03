@@ -380,7 +380,7 @@ export function createSetup(root, { books, trivia, triviaCats, defaultTime, onCh
     const ready = gOnly ? gN > 0 : nw > 0;
     const warn = !ready ? `<span class="warn">⚠️ ${gOnly ? '문법 파트를 1개 이상 골라 주세요' : '단어를 1개 이상 골라 주세요'}</span>` : '';
     $('#sSummary', root).innerHTML = `
-      <span class="sm-book">📚 ${incBooks().map(b => esc(b.name.split(' · ')[0]) + ' ' + selOf(b).size).join(' + ')}</span>
+      ${gOnly ? '' : `<span class="sm-book">📚 ${incBooks().map(b => esc(b.name.split(' · ')[0]) + ' ' + selOf(b).size).join(' + ')}</span>`}
       ${gOnly ? `<span>✏️ 문법 <b>${cnt}</b>문제</span>` : `<span><b>${nw}</b>단어</span><span><b>${cnt}</b>문제</span>${nGram ? `<span>✏️ 문법 <b>${nGram}</b></span>` : ''}`}
       ${nTriv ? `<span>🌈 상식 <b>${nTriv}</b></span>` : ''}
       <span>${S.mode === 'team' ? `🤝 ${S.teamCount}팀` : '🙋 개인전'}</span>
