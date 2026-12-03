@@ -14,7 +14,7 @@ export function feed(html, { color = '', ms = 4200 } = {}) {
   const box = $('#itemFeed');
   const t = el(`<div class="feed" style="${color ? `--tc:${color}` : ''}">${html}</div>`);
   box.append(t);
-  while (box.children.length > 6) box.firstElementChild.remove();
+  while (box.children.length > 3) box.firstElementChild.remove();
   setTimeout(() => { t.classList.add('out'); setTimeout(() => t.remove(), 420); }, ms);
 }
 

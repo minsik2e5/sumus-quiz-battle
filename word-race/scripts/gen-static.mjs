@@ -2,14 +2,15 @@
 // 글자 파일은 { type, body: 문자열 }, 소리 같은 바이너리 파일은 { type, body: base64 문자열, bin: true }.
 import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
-const root = new URL('../public/', import.meta.url).pathname;
+import { fileURLToPath } from 'node:url';
+const root = fileURLToPath(new URL('../public/', import.meta.url));
 const TYPES = { html: 'text/html; charset=utf-8', js: 'text/javascript; charset=utf-8', css: 'text/css; charset=utf-8', json: 'application/json; charset=utf-8', svg: 'image/svg+xml' };
 const BIN_TYPES = { mp3: 'audio/mpeg', wav: 'audio/wav', ogg: 'audio/ogg' };
 const out = {};
 let binBytes = 0;
 (function walk(dir) {
   for (const name of readdirSync(dir)) {
-    const p = join(dir, name), rel = '/' + relative(root, p);
+    const p = join(dir, name), rel = '/' + relative(root, p).split('\\').join('/');
     if (rel.startsWith('/lab') || name.startsWith('.')) continue;
     if (statSync(p).isDirectory()) { walk(p); continue; }
     const ext = name.split('.').pop().toLowerCase();
