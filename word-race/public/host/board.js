@@ -161,7 +161,9 @@ export function createBoard(root, finalRoot, ctx) {
       await sleep(place === 1 ? 1500 : 1100);
       if (tok !== token) return;
       c.classList.add('in');
+      { const sc = c.querySelector('span:last-child'), to = pod[place - 1]?.score || 0; if (sc) countUp(sc, 0, to, 1100, v => Math.round(v).toLocaleString('ko-KR') + '점'); }
       if (place === 1) {
+        const fl = el('<div class="final-flash"></div>'); finalRoot.append(fl); setTimeout(() => fl.remove(), 1000);
         ctx.sfx('fanfare'); ctx.confetti(); ctx.bgm('podium');
         $('#fTitle', finalRoot).classList.add('gold');
       } else ctx.sfx('reveal');

@@ -25,6 +25,8 @@ export function createLobby(root, ctx) {
   let lastCode = '';
   let players = [];
   let dragPid = null;
+  const seen = new Set(); // 이미 보인 친구 (새로 들어온 친구만 팝!)
+  let firstRender = true;
 
   function setRoom({ code, joinUrl, qrSvg }) {
     if (code && code !== lastCode) {
@@ -49,7 +51,11 @@ export function createLobby(root, ctx) {
     const team = cfg?.mode === 'team';
     const R = $('#lRoster', root);
     R.classList.toggle('team', team);
-    const chip = p => `<div class="pchip ${p.online === false ? 'off' : ''}" data-pid="${esc(p.pid)}" draggable="true">${avatarHtml(p, 40)}<span>${esc(p.name)}</span></div>`;
+    const fresh = new Set(on.filter(p => !seen.has(p.pid)).map(p => p.pid));
+    on.forEach(p => seen.add(p.pid));
+    if (fresh.size && !firstRender) ctx.sfx('pop');
+    firstRender = false;
+    const chip = p => `<div class="pchip ${p.online === false ? 'off' : ''} ${fresh.has(p.pid) ? 'new' : ''}" data-pid="${esc(p.pid)}" draggable="true">${avatarHtml(p, 40)}<span>${esc(p.name)}</span></div>`;
     if (!team) {
       R.innerHTML = `<div class="ro-h">입장한 친구들 <small>이름을 누르면 내보낼 수 있어요</small></div>
         <div class="ro-list">${on.length ? on.map(chip).join('') : '<div class="ro-empty">아직 아무도 없어요…<br>QR을 찍어 들어와요! 🙌</div>'}</div>`;

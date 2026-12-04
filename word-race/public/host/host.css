@@ -387,7 +387,9 @@ body[data-screen="setup"] .ctrl, body[data-screen="lobby"] .ctrl { display: none
 .ro-h small { font-size: 18px; color: var(--sub); flex: 1; }
 .ro-list { display: flex; flex-wrap: wrap; gap: 10px; align-content: flex-start; overflow-y: auto; flex: 1; scrollbar-width: none; }
 .ro-empty { font: 32px/1.4 var(--jua); color: var(--sub); text-align: center; width: 100%; margin-top: 90px; }
-.pchip { display: flex; align-items: center; gap: 8px; padding: 4px 16px 4px 4px; border-radius: 999px; background: #fff; box-shadow: 0 3px 0 #ece3f3; font: 25px var(--jua); cursor: pointer; animation: chipIn .4s cubic-bezier(.2, 1.5, .4, 1); max-width: 100%; }
+.pchip { display: flex; align-items: center; gap: 8px; padding: 4px 16px 4px 4px; border-radius: 999px; background: #fff; box-shadow: 0 3px 0 #ece3f3; font: 25px var(--jua); cursor: pointer; max-width: 100%; }
+.pchip.new { animation: chipIn .55s cubic-bezier(.2, 1.7, .4, 1), chipGlow 1.2s ease-out; }
+@keyframes chipGlow { 0% { box-shadow: 0 0 0 0 rgba(255, 92, 138, .8), 0 3px 0 #ece3f3; } 100% { box-shadow: 0 0 0 26px rgba(255, 92, 138, 0), 0 3px 0 #ece3f3; } }
 .pchip span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pchip:hover { background: #fff0f4; }
 .pchip.off { opacity: .45; }
@@ -688,3 +690,14 @@ body:not([data-screen="final"]) .pts-card { display: none; }
 .mix-row small { font-size: 16px; color: var(--sub); }
 .mix-row:not(.on) b { color: var(--sub); }
 .mix-row .stepper b { font-size: 20px; }
+
+/* ---------- 시상식 연출 ---------- */
+.final-flash { position: absolute; inset: 0; background: #fff; pointer-events: none; z-index: 60; animation: finalFlash .9s ease-out forwards; }
+@keyframes finalFlash { 0% { opacity: .9; } 100% { opacity: 0; } }
+.pcard.p1.in::before { content: ''; position: absolute; left: 50%; top: 40%; width: 1500px; height: 1500px; margin: -750px 0 0 -750px; z-index: -1; pointer-events: none;
+  background: repeating-conic-gradient(rgba(255, 214, 80, .32) 0 8deg, transparent 8deg 20deg);
+  -webkit-mask: radial-gradient(closest-side, #000 15%, transparent 70%); mask: radial-gradient(closest-side, #000 15%, transparent 70%);
+  animation: spin 22s linear infinite; }
+.pcard.in .pc-medal { animation: medalDrop .8s cubic-bezier(.2, 1.8, .4, 1) both; }
+@keyframes medalDrop { 0% { transform: translateY(-80px) scale(.3) rotate(-40deg); opacity: 0; } 100% { transform: none; opacity: 1; } }
+@keyframes spin { to { transform: rotate(360deg); } }
