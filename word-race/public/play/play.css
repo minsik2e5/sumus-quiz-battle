@@ -509,6 +509,33 @@ input { -webkit-user-select: text; user-select: text; }
   .confetti { display: none; }
 }
 
+/* ---------- 폰 피드백 강화 ---------- */
+.mc .ripple { position: absolute; width: 20px; height: 20px; margin: -10px 0 0 -10px; border-radius: 50%; pointer-events: none;
+  background: rgba(255,255,255,.7); animation: ripple .55s ease-out forwards; }
+@keyframes ripple { to { transform: scale(18); opacity: 0; } }
+/* 결과 화면: 들어올 때 번쩍 */
+#s-result::before { content: ''; position: absolute; inset: 0; pointer-events: none; opacity: 0; z-index: 3; }
+#s-result.hit::before { animation: resFlash .6s ease-out; }
+#s-result.ok::before { background: #fff; }
+#s-result.bad::before, #s-result.late::before { background: #7a5c8a; }
+@keyframes resFlash { 0% { opacity: .85; } 100% { opacity: 0; } }
+/* 정답: 이모지 뒤에서 링이 퍼짐 */
+.res-emoji { position: relative; line-height: 1.25; margin-bottom: 6px; }
+#s-result.hit.ok .res-emoji::after { content: ''; position: absolute; left: 50%; top: 50%; width: 120px; height: 120px; margin: -60px 0 0 -60px;
+  border-radius: 50%; border: 8px solid #fff; animation: resRing .8s .1s ease-out both; pointer-events: none; }
+@keyframes resRing { 0% { transform: scale(.4); opacity: 1; } 100% { transform: scale(3.2); opacity: 0; } }
+/* 오답: 화면이 한 번 흔들림 */
+#s-result.hit.bad .res-wrap { animation: resShake .5s ease-out; }
+@keyframes resShake { 0%, 100% { transform: none; } 15% { transform: translateX(-14px) rotate(-1.5deg); } 35% { transform: translateX(12px) rotate(1deg); }
+  55% { transform: translateX(-8px); } 75% { transform: translateX(5px); } }
+/* 점수·순위 */
+#s-result.ok .res-gain { font-size: 64px; }
+.rk-move { font-family: var(--head); font-size: 18px; padding: 2px 8px; border-radius: 99px; color: #fff; vertical-align: middle; }
+.rk-move.up { background: #25b06d; animation: pop .6s .5s var(--spring) both; }
+.rk-move.down { background: #e0587a; }
+.badge.fire { font-size: 24px; animation: pop .6s var(--spring) both, fireGlow 1s .6s ease-in-out infinite alternate; }
+@keyframes fireGlow { to { box-shadow: 0 6px 22px rgba(255,90,60,.65); transform: scale(1.06); } }
+
 /* ---------- 팀 줄 (팀전: 같은 팀은 같은 화면) ---------- */
 .tstrip { display: none; flex: none; align-items: center; gap: 8px; padding: 6px 10px 6px 12px; border-radius: 20px;
   background: rgba(255,255,255,.7); border: 1px solid #fff; box-shadow: 0 4px 12px rgba(80,60,110,.08); }

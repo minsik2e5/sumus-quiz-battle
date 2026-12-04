@@ -878,8 +878,20 @@ $('mcGrid').addEventListener('pointerdown', (e) => {
   const b = e.target.closest('.mc');
   if (!b || !canAnswer()) return;
   e.preventDefault();
+  ripple(b, e);
   answer({ qi: S.q.qi, choice: +b.dataset.i });
 });
+// 누른 자리에서 퍼지는 물결 (눌렀다는 느낌)
+function ripple(btn, e) {
+  if (reduced) return;
+  const r = btn.getBoundingClientRect();
+  const d = document.createElement('i');
+  d.className = 'ripple';
+  d.style.left = (e.clientX - r.left) + 'px';
+  d.style.top = (e.clientY - r.top) + 'px';
+  btn.appendChild(d);
+  setTimeout(() => d.remove(), 600);
+}
 // 키보드/접근성 대비 (pointerdown 이 없는 환경)
 $('mcGrid').addEventListener('click', (e) => {
   const b = e.target.closest('.mc');
@@ -1121,11 +1133,18 @@ function showResult(r) {
   }
   if (r.explain) ans += `<small class="res-explain">💡 ${esc(r.explain)}</small>`;
   $('resAnswer').innerHTML = ans;
+  const prevRank = S.rankHist.length >= 2 ? S.rankHist[S.rankHist.length - 2] : null;
+  const dRank = prevRank != null && r.rank != null ? prevRank - r.rank : 0;
+  const mvTag = dRank ? ` <small class="rk-move ${dRank > 0 ? 'up' : 'down'}">${dRank > 0 ? '▲' : '▼'}${Math.abs(dRank)}</small>` : '';
   $('resCard').innerHTML =
     `<div class="res-row"><span>내 점수</span><b>${num(r.score)}점</b></div>` +
-    `<div class="res-row"><span>현재 순위</span><b>${r.rank ?? '-'}등 <small style="font-size:18px;color:var(--sub)">/ ${r.of ?? S.count}명</small></b></div>` +
+    `<div class="res-row"><span>현재 순위</span><b>${r.rank ?? '-'}등${mvTag} <small style="font-size:18px;color:var(--sub)">/ ${r.of ?? S.count}명</small></b></div>` +
     teamLine(r.team);
   show('s-result');
+  // 전체 화면 번쩍임 + 정답 도장 / 오답 흔들림
+  sc.classList.remove('hit');
+  void sc.offsetWidth;
+  sc.classList.add('hit');
   if (r.ok) {
     vibrate([30, 40, 30]);
     confetti(r.streak >= 3 || dbl ? 60 : 36);
