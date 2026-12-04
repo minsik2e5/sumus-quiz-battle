@@ -51,8 +51,8 @@ const byQ = new Map(TRIVIA.map((t) => [t.q, t]));
 
 function smartAnswer(q) {
   const know = Math.random() < CORRECT;
-  if (q.kind === 'mc_en_ko') { const w = byWord.get(q.prompt); const i = w ? q.choices.indexOf(w.meaning) : -1; return { choice: know && i >= 0 ? i : Math.floor(Math.random() * 4) }; }
-  if (q.kind === 'mc_ko_en') { const w = byMeaning.get(q.prompt); const i = w ? q.choices.indexOf(w.word) : -1; return { choice: know && i >= 0 ? i : Math.floor(Math.random() * 4) }; }
+  if (q.kind === 'mc_en_ko') { const i = Math.max(-1, ...DATA.filter((x) => x.word === q.prompt).map((x) => q.choices.indexOf(x.meaning))); return { choice: know && i >= 0 ? i : Math.floor(Math.random() * 4) }; }
+  if (q.kind === 'mc_ko_en') { const i = Math.max(-1, ...DATA.filter((x) => x.meaning === q.prompt).map((x) => q.choices.indexOf(x.word))); return { choice: know && i >= 0 ? i : Math.floor(Math.random() * 4) }; }
   if (q.kind === 'trivia') { const t = byQ.get(q.prompt); const i = t ? q.choices.indexOf(t.choices[t.answer]) : -1; return { choice: know && i >= 0 ? i : Math.floor(Math.random() * 4) }; }
   if (q.kind === 'type_ko') { const w = byWord.get(q.prompt); return { text: know && w ? w.meaning.split(',')[0] : pick(['몰라', '사과', '음...', '달리다']) }; }
   if (q.kind === 'type_en') { const w = byMeaning.get(q.prompt); return { text: know && w ? w.word : pick(['idk', 'apple', 'run', 'hmm']) }; }

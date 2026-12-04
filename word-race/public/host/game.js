@@ -310,7 +310,8 @@ export function createGame(root, ctx) {
     if (tok !== revealToken) return;
     ctx.sfx(okN ? 'correct' : 'wrong');
     if (okN) ctx.confetti();
-    floatGains(results);
+    floatGains(results, r.fastest);
+    celebrate(results, okN, total, tok);
 
     // 왕관 이동
     if (r.leader && r.leader !== r.prevLeader) {
@@ -323,27 +324,67 @@ export function createGame(root, ctx) {
     }
   }
 
-  function floatGains(results) {
+  // 정답 순간 연출: 번쩍, 쿵, 전원 정답, 연속 정답 불꽃
+  async function celebrate(results, okN, total, tok) {
+    if (!okN) return;
+    const frame = $('#frame');
+    if (frame) {
+      const f = document.createElement('div'); f.className = 'flash';
+      frame.append(f); setTimeout(() => f.remove(), 600);
+      frame.classList.remove('bump'); void frame.offsetWidth; frame.classList.add('bump');
+      setTimeout(() => frame.classList.remove('bump'), 500);
+    }
+    ctx.st('shake', Math.min(.55, .2 + okN / Math.max(1, total) * .35));
+    setTimeout(() => ctx.st('shake', 0), 380);
+    let t = 700;
+    if (total >= 3 && okN === total) {
+      await sleep(t); t = 0;
+      if (tok !== revealToken) return;
+      ctx.sfx('fanfare'); ctx.confetti();
+      banner('<span class="perfect-ic">🎉</span> 전원 정답!', { cls: 'perfect-banner', ms: 1900 });
+    }
+    // 연속 정답 (5, 10, 15 … 연속에 도달한 친구)
+    const hot = results.filter(x => x.ok && x.streak >= 5 && x.streak % 5 === 0).sort((a, b) => b.streak - a.streak)[0];
+    if (hot) {
+      const p = ctx.player(hot.pid);
+      if (p) {
+        await sleep(t + 1100); t = 0;
+        if (tok !== revealToken) return;
+        ctx.sfx('item');
+        banner(`<span class="fire">🔥</span><div><small>${hot.streak}연속 정답!</small><b>${esc(p.name)}</b></div>`, { cls: 'streak-banner', ms: 2100 });
+      }
+    }
+  }
+
+  function floatGains(results, fastestPid) {
     if (!ctx.hasStage()) return;
     const layer = $('#floatLayer');
     layer.innerHTML = '';
     const s = window.__frameScale || 1;
     const frag = document.createDocumentFragment();
-    for (const x of results) {
-      if (!x.ok || !x.gain) continue;
+    const place = (pid, cls, html, dx, dy, delay) => {
       let p = null;
-      try { p = ctx.stage.screenPos(x.pid); } catch {}
-      if (!p || !isFinite(p.x) || !isFinite(p.y)) continue;
+      try { p = ctx.stage.screenPos(pid); } catch {}
+      if (!p || !isFinite(p.x) || !isFinite(p.y)) return null;
       const d = document.createElement('div');
-      d.className = 'gain' + (x.double ? ' dbl' : '');
-      d.textContent = `+${x.gain}${x.double ? ' ✨' : ''}`;
-      d.style.left = (p.x / s) + 'px';
-      d.style.top = (p.y / s - 40) + 'px';
-      d.style.animationDelay = (Math.random() * 300 | 0) + 'ms';
-      frag.append(d);
+      d.className = cls; d.innerHTML = html;
+      d.style.left = (p.x / s + dx) + 'px';
+      d.style.top = (p.y / s + dy) + 'px';
+      d.style.animationDelay = delay + 'ms';
+      frag.append(d); return d;
+    };
+    for (const x of results) {
+      if (!x.ok) continue;
+      const delay = Math.random() * 300 | 0;
+      if (x.gain) {
+        const d = place(x.pid, 'gain' + (x.double ? ' dbl' : '') + (x.gain >= 900 ? ' big' : ''), `+${x.gain}${x.double ? ' ✨' : ''}`, 0, -40, delay);
+        if (d && x.gain >= 900) d.style.fontSize = (x.double ? 64 : 54) + 'px';
+      }
+      if (x.streak >= 3) place(x.pid, 'streak-tag' + (x.streak >= 5 ? ' hot' : ''), `<span>🔥</span>${x.streak}`, 0, 34, delay + 150);
     }
+    if (fastestPid) place(fastestPid, 'fast-tag', '⚡', 46, -30, 250);
     layer.append(frag);
-    setTimeout(() => { layer.innerHTML = ''; }, 2600);
+    setTimeout(() => { layer.innerHTML = ''; }, 2800);
   }
 
   root.addEventListener('click', e => { if (e.target.closest('[data-g="next"]')) ctx.next(); });
