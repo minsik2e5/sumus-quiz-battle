@@ -237,12 +237,12 @@ export async function createStage(container, opts = {}) {
 
   function lobbySpot(p) {
     let zone = null;
-    if (teamCount && p.data.team != null) { const n = teamCount, i = p.data.team % n, w = 12 / n; zone = { x: -6 + w * (i + .5), rx: w / 2 - .5, z: .6, rz: 3.6 }; }
+    if (teamCount && p.data.team != null) { const n = teamCount, i = p.data.team % n, w = 12 / n; zone = { x: -6 + w * (i + .5), rx: w / 2 - .5, z: .9, rz: 2.9 }; }
     let best = null, bd = -1;
     for (let tries = 0; tries < 10; tries++) {
       let x, z;
       if (zone) { const a = Math.random() * Math.PI * 2, r = Math.sqrt(Math.random()); x = zone.x + Math.cos(a) * r * zone.rx; z = zone.z + Math.sin(a) * r * zone.rz; }
-      else { const a = Math.random() * Math.PI * 2, r = Math.sqrt(Math.random()) * 6; x = Math.cos(a) * r; z = Math.sin(a) * r * .85 + .5; if (z < -3.8) z = -3.8 + Math.random(); }
+      else { const a = Math.random() * Math.PI * 2, r = Math.sqrt(Math.random()) * 6; x = Math.cos(a) * r; z = Math.sin(a) * r * .85 + .5; if (z < -2.2) z = -2.2 + Math.random() * .8; }
       let md = 99; players.forEach(q => { if (q !== p && q.home) md = Math.min(md, Math.hypot(q.home.x - x - SET.lobby.x, q.home.z - z)); });
       if (md > bd) { bd = md; best = new THREE.Vector3(x + SET.lobby.x, 0, z); }
     }
