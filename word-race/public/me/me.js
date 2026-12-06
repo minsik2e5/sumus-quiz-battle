@@ -300,6 +300,7 @@ function renderMe(r) {
     <div class="st"><span class="si t-word">${icon('player-play')}</span><b class="num">${games.length}</b><span>참가한 게임</span></div>
     <div class="st"><span class="si t-quiz">${icon('trophy')}</span><b class="num">${wins}</b><span>1등</span></div>
     <div class="st"><span class="si t-pass">${icon('circle-check')}</span><b class="num">${tot ? Math.round((cor / tot) * 100) + '<small>%</small>' : '—'}</b><span>정답률</span></div>`;
+  paintStreak();
 
   const SHOW = 10;
   const gameRow = (g) => {
@@ -323,6 +324,17 @@ function renderMe(r) {
   $('#log').innerHTML = log.length
     ? log.slice(0, 30).map((l) => `<div class="lg"><div class="lg-t"><b>${esc(l.reason || (l.delta > 0 ? '선생님 지급' : '선생님 차감'))}</b><small>${fmtDay(l.at)} ${fmtTime(l.at)}</small></div><div class="lg-d num${l.delta < 0 ? ' neg' : ''}">${l.delta > 0 ? '+' : '−'}${fmt(Math.abs(l.delta))}</div></div>`).join('')
     : '<div class="empty">아직 포인트 내역이 없어요</div>';
+}
+
+// 최고 연속 정답 (avatar-state 의 stats.streak 이 있을 때만 네 번째 칸으로)
+function paintStreak() {
+  const box = $('#stats');
+  const n = Number(ME.avState?.stats?.streak);
+  let el = box.querySelector('.st.streak');
+  if (!(n > 0) || !box.children.length) { if (el) el.remove(); box.classList.remove('n4'); return; }
+  if (!el) { el = document.createElement('div'); el.className = 'st streak'; box.appendChild(el); }
+  el.innerHTML = `<span class="si t-pink">${icon('flame')}</span><b class="num">${fmt(n)}</b><span>최고 연속</span>`;
+  box.classList.add('n4');
 }
 
 /* ================= 내 캐릭터 (잠금 해제 진행) ================= */
@@ -349,6 +361,7 @@ function renderChar() {
   $('#charCount').innerHTML = `<b class="num">${have}</b> / ${all.length}개 가짐`;
   const rules = (st && st.rules) || DEFAULT_RULES;
   const stats = (st && st.stats) || null;
+  paintStreak();
   // 새로 열린 것
   const newly = (st && Array.isArray(st.newly) ? st.newly : []).filter((k) => all.includes(k));
   $('#charNew').hidden = !newly.length;

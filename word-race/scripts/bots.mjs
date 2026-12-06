@@ -6,6 +6,7 @@
 //   node scripts/bots.mjs --drive                  → 봇이 빔 역할도 함 (setup→start→next 자동, 폰 화면 테스트용)
 //   node scripts/bots.mjs --drive --mode team --n 0  (봇 없이 빔만 자동 진행, 내 폰으로 참가)
 //   옵션: --kinds mc_en_ko,type_ko  --count 8  --time 10  --correct 0.7  --quiet
+//         --auto 4 (자동 진행 4초, 빔이 next 안 보냄)  --toggle (게임 중 setAuto 켜고 끄기 시험)  --cheer (봇이 응원)
 
 const args = process.argv.slice(2);
 const opt = (name, def) => {
@@ -23,6 +24,10 @@ const MODE = opt('mode', 'solo');
 const KINDS = String(opt('kinds', 'mc_en_ko,mc_ko_en,type_ko,type_en')).split(',');
 const COUNT = Number(opt('count', 10));
 const TIME = Number(opt('time', 12));
+const AUTO = opt('auto', false);
+const AUTO_SEC = AUTO === true ? 6 : Number(AUTO) || 6;
+const TOGGLE = !!opt('toggle', false);
+const CHEER = !!opt('cheer', false);
 let code = opt('code', null);
 const WS_BASE = BASE.replace(/^http/, 'ws');
 
@@ -91,7 +96,10 @@ function bot(i) {
       } else if (m.t === 'accepted') stats.accepted++;
       else if (m.t === 'hint') { stats.hints++; items = m.items; }
       else if (m.t === 'team') items = m.items;
-      else if (m.t === 'result') { stats.results++; items = m.items; }
+      else if (m.t === 'result') {
+        stats.results++; items = m.items;
+        if (CHEER && Math.random() < 0.5) for (let k = 0; k < 2; k++) ws.send(JSON.stringify({ t: 'cheer', kind: pick(['heart', 'clap', 'fire', 'laugh']) }));   // 2번째는 서버가 버림
+      }
       else if (m.t === 'error') { stats.errors++; log(`[${name}] error: ${m.msg}`); }
       else if (m.t === 'kicked') log(`[${name}] kicked`);
       else if (m.t === 'final' && i === 0) log(`[${name}] final rank ${m.rank}/${m.of} score ${m.score}`, m.team ? `team ${JSON.stringify(m.team)}` : '');
@@ -110,9 +118,11 @@ function driver(hostKey) {
   const words = DATA.slice(0, Math.max(COUNT, 4)).map(({ id, word, meaning, pos, pic }) => ({ id, word, meaning, pos, pic }));
   const config = {
     mode: MODE, teamCount: 2, teamPick: 'auto', kinds: KINDS, order: 'random', count: COUNT,
-    time: { mc: TIME, type: TIME + 5, trivia: TIME }, words, pool: DATA.slice(0, 400), trivia: TRIVIA.slice(0, 5), triviaEvery: 4, boardEvery: 4, auto: false,
+    time: { mc: TIME, type: TIME + 5, trivia: TIME }, words, pool: DATA.slice(0, 400), trivia: TRIVIA.slice(0, 5), triviaEvery: 4, boardEvery: 4, auto: !!AUTO, autoSec: AUTO_SEC,
   };
   const ws = new WebSocket(`${WS_BASE}/ws/${code}?role=host&key=${hostKey}`);
+  let autoOn = !!AUTO;
+  const hostAuto = () => autoOn;
   ws.onmessage = async (ev) => {
     const m = JSON.parse(ev.data);
     if (m.t === 'hello') {
@@ -123,11 +133,16 @@ function driver(hostKey) {
         log(`[host] ${wait / 1000}s 후 시작`);
         setTimeout(() => ws.send(JSON.stringify({ t: 'start' })), wait);
       }
-    } else if (m.t === 'question') log(`[host] Q${m.n}/${m.total} ${m.kind} "${m.prompt}" of=${m.of}`);
+    } else if (m.t === 'question') log(`[host] Q${m.n}/${m.total} ${m.kind} "${m.prompt}" of=${m.of}${m.final ? ' FINAL' : ''}${m.x2 ? ' x2' : ''}`);
     else if (m.t === 'reveal') {
-      log(`[host] reveal "${m.answerText}" correct=${m.results.filter((r) => r.ok).length}/${m.results.length} leader=${m.leader}`);
-      setTimeout(() => ws.send(JSON.stringify({ t: 'next' })), 3000);
-    } else if (m.t === 'board') { log(`[host] board top: ${m.ranking.slice(0, 3).map((r) => `${r.name}(${r.score})`).join(', ')}`); setTimeout(() => ws.send(JSON.stringify({ t: 'next' })), 3000); }
+      log(`[host] reveal "${m.answerText}" correct=${m.results.filter((r) => r.ok).length}/${m.results.length} leader=${m.leader}${m.autoEndsAt ? ' auto' : ''}${m.x2 ? ' x2' : ''}`);
+      stats.reveals = (stats.reveals || 0) + 1;
+      // --toggle: 2번째 정답공개에서 자동 진행을 켰다가(자동이면 껐다가) 4번째에서 되돌림
+      if (TOGGLE && (stats.reveals === 2 || stats.reveals === 4)) { autoOn = stats.reveals === 2 ? !AUTO : !!AUTO; ws.send(JSON.stringify({ t: 'setAuto', on: autoOn, sec: 3 })); }
+      if (!hostAuto(m)) setTimeout(() => ws.send(JSON.stringify({ t: 'next' })), 3000);
+    } else if (m.t === 'board') { log(`[host] board top: ${m.ranking.slice(0, 3).map((r) => `${r.name}(${r.score})`).join(', ')}`); if (!hostAuto(m)) setTimeout(() => ws.send(JSON.stringify({ t: 'next' })), 3000); }
+    else if (m.t === 'auto') { stats.autoMsgs = (stats.autoMsgs || 0) + 1; log(`[host] auto on=${m.on} sec=${m.sec} endsAt=${m.endsAt ? m.endsAt - m.now : '-'}`); }
+    else if (m.t === 'cheer') stats.cheers = (stats.cheers || 0) + 1;
     else if (m.t === 'final') { log(`[host] FINAL podium: ${m.ranking.slice(0, 3).map((r) => `${r.rank}.${r.name}(${r.score})`).join(', ')}`, m.teams.length ? JSON.stringify(m.teams.map((t) => [t.name, t.score])) : ''); log('stats', stats); }
     else if (m.t === 'error') log('[host] error', m.msg);
   };

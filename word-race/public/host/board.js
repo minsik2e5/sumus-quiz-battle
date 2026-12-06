@@ -3,6 +3,7 @@ import { $, $$, esc, el, sleep, avatarHtml, countUp, flip } from './util.js';
 import { banner } from './ui.js';
 import { icon } from './ic.js';
 import { plateHtml } from '/shared/plate.js';
+import { overtakesOf } from './game.js';
 
 export function createBoard(root, finalRoot, ctx) {
   let token = 0;
@@ -45,7 +46,7 @@ export function createBoard(root, finalRoot, ctx) {
       <div class="board-title"><h1>${icon('chart-bar')}${title}</h1>${sub ? `<small>${sub}</small>` : ''}</div>
       ${team ? `<div class="board-teams card"><h2>${icon('users')}팀 순위</h2><div class="trows" id="bTeams"></div><small class="foot">팀 점수 = 팀원 점수 평균</small></div>` : ''}
       <div class="board-list card"><h2>${team ? `${icon('user')}개인 순위` : ''}</h2><div class="brows" id="bRows">${byPrev.map(rowHtml).join('')}</div></div>
-      <button class="btn mid pink board-next" data-b="next">다음 문제${icon('arrow-right')}</button>`;
+      <div class="board-next-box">${ctx.autoBoxHtml()}<button class="btn mid pink board-next next-btn" data-b="next">${ctx.willNextBeFinal?.() ? `${icon('flag')}마지막 문제` : `다음 문제${icon('arrow-right')}`}<i class="nring"></i></button></div>`;
     ctx.st('setMode', 'game');
 
     // 팀 막대
@@ -104,6 +105,27 @@ export function createBoard(root, finalRoot, ctx) {
     ]);
     if (moved) ctx.sfx('whoosh');
     if (team) prevTeamRank = Object.fromEntries(teams.map(t => [t.team, t.rank]));
+
+    // 역전! 스티커: 순위가 올라 누군가를 앞지른 줄 (1등이 바뀌었으면 더 크게)
+    const ots = overtakesOf(ranking);
+    const shown = top.map(p => p.pid);
+    const newLeader = top.find(p => p.rank === 1 && p.prevRank != null && p.prevRank !== 1);
+    let i = 0;
+    for (const o of ots) {
+      if (!shown.includes(o.pid) || i >= 4) continue;
+      const r = rows.find(x => x.dataset.pid === o.pid);
+      if (!r) continue;
+      const big = newLeader && newLeader.pid === o.pid;
+      setTimeout(() => {
+        if (tok !== token) return;
+        const st = el(`<span class="row-stk ${big ? 'big' : ''}">${big ? `${icon('crown')}1등 역전!` : '역전!'}</span>`);
+        r.append(st); setTimeout(() => st.remove(), 2600);
+        r.animate([{ transform: 'translateX(0)' }, { transform: 'translateX(-26px) skewX(8deg)' }, { transform: 'translateX(14px) skewX(-4deg)' }, { transform: 'none' }], { duration: 520, easing: 'cubic-bezier(.2,.9,.3,1.2)' });
+        ctx.sfx(big ? 'crown' : 'pop');
+        if (big) ctx.confetti();
+      }, 150 + i * 280);
+      i++;
+    }
   }
 
   /* ---------------- 최종 ---------------- */

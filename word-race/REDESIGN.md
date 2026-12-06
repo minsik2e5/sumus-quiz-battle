@@ -73,3 +73,22 @@
 - 이름표(plate)·칭호(title): 3D 없음. `public/shared/plate.js` 의 `plateHtml(name, spec, opts)` 로 이름표+칭호 HTML, 스타일은 `public/shared/plate.css`. 출석판·순위표·최종·폰 대기실·내 기록에서 이름이 나오는 곳에 쓴다.
 - 세리머니(dance): `public/shared/emotes.js` 의 `playEmote(THREE, avatarGroup, id, opts) → {update(dt), stop()}` (뼈대 없이 위치·회전·크기 트윈, 하트 날리기는 파티클). 빔 최종 시상대에서 1등(팀전이면 1등 팀 대표)이 자기 세리머니를 한다. 폰 편집기 미리보기에서도 재생.
 - 서버: 선생님이 예전에 저장한 규칙에 없는 새 아이템은 기본값(무료/기본 규칙)을 따른다(저장 때 알던 아이템 목록을 함께 저장해서 구분).
+
+## 7. 퀄리티 3차 (연출·자동 진행·백업·오류·결과 카드)
+
+설정(config, `sanitizeConfig` 에 추가):
+- `auto` (기존) + `autoSec` 3..15 (기본 6) — 정답 공개/순위 뒤 자동으로 다음.
+- `finalBoost` (기본 true) — 마지막 문제 점수 2배.
+
+메시지:
+- 빔 → 서버 `{t:'setAuto', on:bool, sec?:int}` 게임 중 자동 진행 켜기/끄기 → 서버가 config 바꾸고 빔에 `{t:'auto', on, sec}`.
+- 서버 → 빔/폰 `question` 에 마지막 문제면 `final:true, x2:true` (finalBoost 일 때만 x2).
+- 서버 → 빔 `reveal.results[i]` 에 이미 `streak`; `reveal.ranking[i]` 에 `prevRank` 포함(없으면 서버 담당이 넣는다).
+- 폰 → 서버 `{t:'cheer', kind:'heart'|'clap'|'fire'|'laugh'}` (lobby/reveal/board/final 에서만, 한 사람 1초에 1번) → 서버 → 빔 `{t:'cheer', pid, kind}`.
+
+API:
+- 오류 기록: `POST /api/log {page, msg, stack, url}` (누구나, 크기 제한·초당 제한, 최근 300개 보관) / `GET /api/teacher/errors` → `{errors:[{at, page, msg, stack, url, ua, n}]}` (같은 오류는 n 으로 묶기) / `POST /api/teacher/errors/clear`.
+  `public/shared/errlog.js` — 페이지에서 `<script type="module" src="/shared/errlog.js">` 한 줄로 window error/unhandledrejection 을 보냄(같은 오류는 1번만).
+- 백업: 매일 새벽 3시(한국) 크론 → Academy 전체(반·학생·포인트·기록·보상·규칙·세트)를 KV `CONTENT` 의 `backup:YYYY-MM-DD` 에 JSON 저장(35일 뒤 자동 삭제).
+  `GET /api/teacher/backups` → `{backups:[{date, size, students, points}]}` / `POST /api/teacher/backup/now` / `POST /api/teacher/backup/restore {date}` (되돌리기 전에 지금 상태를 `backup:before-restore-<시각>` 으로 먼저 저장).
+- 결과 카드: 게임 기록에 문제별 정답률을 저장. `GET /api/teacher/game?id=` 응답에 `missed:[{word, meaning, wrong, of}]` (많이 틀린 순 10개) 추가. `GET /api/teacher/games` 각 게임에 `top3:[{name, avatar, score}]`.

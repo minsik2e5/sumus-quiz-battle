@@ -13,7 +13,7 @@ const KINDS = [
 const DEFAULTS = {
   bookId: '', kinds: ['mc_en_ko', 'mc_ko_en'], order: 'random', count: 20,
   time: { mc: 15, type: 25, trivia: 15 }, triviaOn: true, triviaEvery: 5,
-  boardEvery: 5, auto: false, typo: false, mode: 'solo', teamCount: 2, teamPick: 'auto', randomOn: false, randomN: 20,
+  boardEvery: 5, auto: false, autoSec: 6, finalBoost: true, speak: true, typo: false, mode: 'solo', teamCount: 2, teamPick: 'auto', randomOn: false, randomN: 20,
   classId: '', prizes: { first: 30, second: 20, third: 10, join: 5 },
   gMode: 'off', gParts: [], gTypes: ['choose', 'concept', 'error', 'blank', 'classify', 'ox'], gEvery: 3, gCount: 15,
   // 이번 게임 구성: 단어 / 문법 / 지문 켜기 + 문제 수 + 섞는 순서
@@ -387,7 +387,11 @@ export function createSetup(root, { books, trivia, triviaCats, defaultTime, onCh
       ${S.mode === 'team' ? `<div class="opts team-opts">
         ${seg('teamCount', [[2, '2팀'], [3, '3팀'], [4, '4팀']])}
         ${seg('teamPick', [['auto', '자동 배정'], ['choose', '학생이 고르기']])}
-      </div>` : ''}`;
+      </div>` : ''}
+      <div class="opts auto-opts ${S.auto ? 'on' : 'off'}">
+        <button class="auto-lbl" data-tog="auto" title="정답 공개·순위 뒤 저절로 다음 문제로">${icon('player-skip-forward')}<span>자동 진행<small>${S.auto ? `정답 공개 ${S.autoSec}초 뒤 다음` : '선생님이 다음을 눌러요'}</small></span><span class="tog ${S.auto ? 'on' : ''}" role="switch"></span></button>
+        ${seg('autoSec', [[3, '3초'], [6, '6초'], [10, '10초']])}
+      </div>`;
   }
 
   /* ---------------- 오른쪽: 3 누구와 ---------------- */
@@ -423,7 +427,7 @@ export function createSetup(root, { books, trivia, triviaCats, defaultTime, onCh
   function renderMore() {
     const nTriv = triviaSel.size;
     const tPerCat = triviaCats.map(c => ({ ...c, on: trivia.filter(t => t.cat === c.id && triviaSel.has(t.id)).length }));
-    const parts = [`문제당 ${S.time.mc}초`, S.triviaOn && nTriv ? `상식 ${S.triviaEvery}문제마다` : '상식 끔', S.boardEvery ? `순위 ${S.boardEvery}문제마다` : '중간 순위 안 봄', `자동 진행 ${S.auto ? '켬' : '끔'}`];
+    const parts = [`문제당 ${S.time.mc}초`, S.triviaOn && nTriv ? `상식 ${S.triviaEvery}문제마다` : '상식 끔', S.boardEvery ? `순위 ${S.boardEvery}문제마다` : '중간 순위 안 봄', `발음 ${S.speak !== false ? '켬' : '끔'}`];
     $('#sMoreBtn', root).innerHTML = `${icon('adjustments-horizontal')}더보기<span class="dim">${parts.join(' · ')}</span>${icon('chevron-down', 'ch')}`;
     $('#sMoreBtn', root).classList.toggle('open', moreOpen);
     const panel = $('#sMore', root);
@@ -453,8 +457,13 @@ export function createSetup(root, { books, trivia, triviaCats, defaultTime, onCh
         <div class="tcat-mini dim-off">${tPerCat.filter(c => c.on).map(c => `<span>${esc(c.name)} ${c.on}</span>`).join('') || '<span class="muted">고른 상식 문제가 없어요</span>'}</div>
       </div>
       <div class="msec">
-        <div class="ml">${icon('player-skip-forward')}자동 진행 <small>정답 공개 6초 뒤 다음 문제로</small><span class="r">${tog('auto')}</span></div>
+        <div class="ml">${icon('language')}단어 발음 <small>정답 공개 뒤 영어 단어를 읽어 줘요</small><span class="r">${tog('speak')}</span></div>
+        <div class="ml">${icon('flag')}마지막 문제 2배 <small>FINAL 소개 + 점수 2배</small><span class="r">${tog('finalBoost')}</span></div>
         <div class="ml">${icon('pencil')}영어 쓰기 오타 봐주기 <small>5글자 이상 단어에서 1글자 틀려도 정답 (advise↔advice 도 통과돼요)</small><span class="r">${tog('typo')}</span></div>
+      </div>
+      <div class="msec keys">
+        <div class="ml">${icon('keyboard')}단축키 <small>게임 화면에서</small></div>
+        <div class="keys-grid"><span><kbd>Space</kbd><kbd>→</kbd>다음</span><span><kbd>P</kbd>일시정지 / 계속</span><span><kbd>S</kbd>바로 마감</span><span><kbd>A</kbd>자동 진행 켜기·끄기</span><span><kbd>R</kbd>발음 다시 듣기</span><span><kbd>M</kbd>소리</span><span><kbd>F</kbd>전체화면</span><span><kbd>Esc</kbd>창 닫기</span></div>
       </div>`;
   }
 
@@ -718,7 +727,7 @@ export function createSetup(root, { books, trivia, triviaCats, defaultTime, onCh
       else S.kinds = KINDS.map(x => x.id).filter(x => x === k || S.kinds.includes(x));
       renderOpts(); changed(); return;
     }
-    if (t.dataset.set) { setPath(S, t.dataset.set, JSON.parse(t.dataset.v)); renderOpts(); changed(); return; }
+    if (t.dataset.set) { setPath(S, t.dataset.set, JSON.parse(t.dataset.v)); if (t.dataset.set === 'autoSec') S.auto = true; renderOpts(); changed(); return; }
     if (t.dataset.tog) { setPath(S, t.dataset.tog, !getPath(S, t.dataset.tog)); renderOpts(); changed(); return; }
     if (t.dataset.step) {
       const box = t.closest('.stepper');
@@ -843,7 +852,7 @@ export function createSetup(root, { books, trivia, triviaCats, defaultTime, onCh
       pool: incBooks().flatMap(b => b.words.map(w => ({ id: `${b.id}:${w.n}`, word: w.word, meaning: w.meaning, pos: w.pos || '' }))),
       trivia: triv,
       triviaEvery: S.triviaOn && triv.length ? S.triviaEvery : 0,
-      boardEvery: S.boardEvery, auto: !!S.auto, typo: !!S.typo,
+      boardEvery: S.boardEvery, auto: !!S.auto, autoSec: [3, 6, 10].includes(+S.autoSec) ? +S.autoSec : 6, finalBoost: S.finalBoost !== false, typo: !!S.typo,
       grammar: [...(S.gOn ? grammarItems() : []), ...(S.pOn ? passageItems() : [])],
       grammarMode: 'counts', grammarCount: S.gOn ? S.gCount : 0, passageCount: S.pOn ? S.pCount : 0, mixOrder: S.mixOrder,
       academy: tToken && S.classId
@@ -863,6 +872,8 @@ export function createSetup(root, { books, trivia, triviaCats, defaultTime, onCh
     buildConfig,
     flush: () => emit.flush(),
     get settings() { return S; },
+    // 게임 중 바꾼 설정(자동 진행·발음)을 메뉴판에도 반영해 둔다 (다음 게임에 그대로)
+    setOpt(k, v) { setPath(S, k, v); persist(); renderOpts(); },
     get bookName() { return incBooks().map(b => b.name.split(' · ')[0]).join(' + '); },
     get wordCount() { return usableWords().length; },
     get kindLabels() { return S.kinds.map(k => KINDS.find(x => x.id === k)?.title); },

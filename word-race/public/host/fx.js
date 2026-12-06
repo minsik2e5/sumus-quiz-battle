@@ -51,3 +51,23 @@ export function createConfetti(canvas) {
 
   return { burst };
 }
+
+// 마지막 문제 긴장감: 낮은 심장 박동 (WebAudio 합성, shared/sfx.js 에 없는 소리라 빔에서 따로 만든다)
+let hbCtx = null;
+export function heartbeat(beats = 3, gapMs = 720) {
+  try {
+    const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
+    hbCtx ??= new AC();
+    if (hbCtx.state === 'suspended') hbCtx.resume().catch(() => {});
+    const c = hbCtx, out = c.createGain(); out.gain.value = 0.9; out.connect(c.destination);
+    const thump = (t, f, v) => {
+      const o = c.createOscillator(), g = c.createGain(), lp = c.createBiquadFilter();
+      lp.type = 'lowpass'; lp.frequency.value = 260;
+      o.type = 'sine'; o.frequency.setValueAtTime(f, t); o.frequency.exponentialRampToValueAtTime(f * 0.55, t + 0.16);
+      g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(v, t + 0.012); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.2);
+      o.connect(lp); lp.connect(g); g.connect(out); o.start(t); o.stop(t + 0.25);
+    };
+    const t0 = c.currentTime + 0.02;
+    for (let i = 0; i < beats; i++) { const t = t0 + i * gapMs / 1000; thump(t, 78, 0.8); thump(t + 0.17, 64, 0.55); }
+  } catch { /* 소리 없이 */ }
+}

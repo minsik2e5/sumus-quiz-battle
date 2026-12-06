@@ -150,6 +150,7 @@
       <span class="timer"><i id="tbar"></i></span>
       <span class="secs num" id="qSecs"></span>
     </header>
+    <div class="final-band display" id="qFinal" hidden><i data-i="flame"></i><span id="qFinalT">FINAL · 점수 2배</span><i data-i="flame"></i></div>
     <div class="qsub"><i data-i="eye"></i><span id="qAsk">빔 화면의 문제를 보고 골라요</span><span class="r" id="qScore"></span></div>
     <div class="tstrip" id="tstrip"></div>
     <div class="q-body">
@@ -274,8 +275,18 @@
   </div>
   <div class="toasts" id="toasts"></div>
   <div class="confetti" id="confetti"></div>
-  <button class="btn vib-toggle" id="vibToggle" type="button" aria-label="진동 켜기/끄기"><i data-i="device-mobile-vibration"></i></button>
+  <!-- 응원 (대기실·정답 공개·순위·최종에서만, 문제 중에는 숨김) -->
+  <div class="cheer-dock" id="cheerDock" aria-label="응원 보내기">
+    <div class="cheers" id="cheers">
+      <button class="btn cheer c-heart" type="button" data-cheer="heart" aria-label="하트 응원"><i data-i="heart"></i></button>
+      <button class="btn cheer c-clap" type="button" data-cheer="clap" aria-label="박수 응원"><i data-i="thumb-up"></i></button>
+      <button class="btn cheer c-fire" type="button" data-cheer="fire" aria-label="불꽃 응원"><i data-i="flame"></i></button>
+      <button class="btn cheer c-laugh" type="button" data-cheer="laugh" aria-label="웃음 응원"><i data-i="mood-xd"></i></button>
+    </div>
+    <button class="btn vib-toggle" id="vibToggle" type="button" aria-label="진동 켜기/끄기"><i data-i="device-mobile-vibration"></i></button>
+  </div>
 </div>
+<script type="module" src="/shared/errlog.js"></script>
 <script type="module" src="/play/play.js"></script>
 </body>
 </html>

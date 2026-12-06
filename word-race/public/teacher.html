@@ -165,6 +165,7 @@
       </div>
 
       <!-- 게임 기록 -->
+      <div class="card last-card" id="lastCard" hidden></div>
       <div id="gamesView" class="card games-card" hidden>
         <div class="table-wrap">
           <table class="games" id="games">
@@ -258,6 +259,40 @@
       </div>
       <div id="itSlots"></div>
     </section>
+
+    <!-- 백업 · 오류 -->
+    <section id="adminView" hidden>
+      <div class="class-head card">
+        <div class="ch-l">
+          <h2 class="display"><span class="h-ic t-word"><i data-i="database"></i></span>백업 · 오류</h2>
+          <p class="it-lead"><i data-i="clock"></i>매일 새벽 3시에 반 · 학생 · 포인트 · 기록을 자동으로 보관해요 (35일 동안).</p>
+        </div>
+        <div class="ch-r">
+          <button class="btn xs" data-act="adReload"><i data-i="refresh"></i>새로 고침</button>
+        </div>
+      </div>
+      <div class="ad-grid">
+        <div class="card ad-card" id="bkCard">
+          <div class="ad-h">
+            <h3><span class="h-ic t-pass"><i data-i="archive"></i></span>백업</h3>
+            <button class="btn primary xs" data-act="bkNow" id="bkNow"><i data-i="device-floppy"></i>지금 백업</button>
+          </div>
+          <p class="hint">잘못 지웠거나 포인트가 엉켰을 때, 그날 상태로 되돌릴 수 있어요. 되돌리기 전에 지금 상태도 따로 보관해요.</p>
+          <div class="bk-list" id="bkList"></div>
+        </div>
+        <div class="card ad-card" id="erCard">
+          <div class="ad-h">
+            <h3><span class="h-ic t-pink"><i data-i="bug"></i></span>최근 오류 <span class="rw-cnt" id="erCount"></span></h3>
+            <div class="ad-btns">
+              <button class="btn xs" data-act="erCopy" id="erCopy"><i data-i="copy"></i>복사</button>
+              <button class="btn xs danger-t" data-act="erClear" id="erClear"><i data-i="trash"></i>모두 지우기</button>
+            </div>
+          </div>
+          <p class="hint">학생 폰이나 빔 화면에서 난 오류가 여기 모여요. <b>복사</b>를 눌러 개발자에게 그대로 붙여 보내 주세요.</p>
+          <div class="er-list" id="erList"></div>
+        </div>
+      </div>
+    </section>
   </main>
 </div>
 
@@ -282,7 +317,24 @@
   </form>
 </div>
 
+<!-- 결과 카드 -->
+<div class="modal-wrap rc-wrap" id="rcModal" hidden>
+  <div class="modal card rc-modal" role="dialog" aria-modal="true" aria-labelledby="rcTitle">
+    <div class="rc-head">
+      <h3 id="rcTitle"><span class="h-ic t-quiz"><i data-i="photo"></i></span><span>결과 카드</span></h3>
+      <button class="drawer-x rc-x" id="rcX" aria-label="닫기"><i data-i="x"></i></button>
+    </div>
+    <div class="rc-stage" id="rcStage"></div>
+    <p class="rc-note"><i data-i="lock"></i>카드는 이 컴퓨터(폰)에서 바로 만들어져요. 어디에도 올리지 않아요.</p>
+    <div class="rc-btns">
+      <button class="btn sm" id="rcSave" disabled><i data-i="photo-down"></i>이미지 저장</button>
+      <button class="btn primary sm" id="rcShare" hidden disabled><i data-i="share"></i>카톡으로 공유</button>
+    </div>
+  </div>
+</div>
+
 <div class="toasts" id="toasts" aria-live="polite"></div>
 
+<script type="module" src="/shared/errlog.js"></script>
 <script type="module" src="/teacher/teacher.js"></script>
 </body></html>

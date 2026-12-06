@@ -33,6 +33,16 @@ const parse = (t, def = null) => { if (!t) return def; try { return JSON.parse(t
 const SET_MAX = 30;              // 저장해 두는 게임 설정 개수
 const SET_BYTES = 20000;         // 게임 설정 하나 크기 (JSON)
 const STAT_KEYS = ['games', 'wins', 'top3', 'streak', 'days', 'correct'];
+// 오류 기록 (POST /api/log): 최근 300종류, 같은 page+msg 는 n 으로 묶음. 초과 요청은 조용히 버림
+const ERR_KEEP = 300;
+const ERR_IP_BURST = 20, ERR_IP_PER_MIN = 10;       // IP 하나: 처음 20개, 그다음 1분에 10개
+const ERR_ALL_BURST = 200, ERR_ALL_PER_MIN = 120;   // 전체
+// 백업 (KV CONTENT 의 backup:<날짜>). 세션·오류 기록은 빼고, kv 의 teacher_*·seed_hash 는 되돌리지 않는다
+const BACKUP_TTL = 35 * 24 * 3600;
+const BACKUP_TABLES = ['kv', 'classes', 'students', 'games', 'results', 'point_log', 'reward_tiers', 'reward_requests', 'game_sets'];
+const keepKv = (k) => /^teacher_/.test(k) || k === 'seed_hash';   // 백업/복원에서 건드리지 않는 kv
+const kstStamp = (t = Date.now()) => new Date(t + 9 * 3600 * 1000).toISOString();   // '2026-12-06T12:34:56.789Z' (한국 시각)
+const BACKUP_NAME_RE = /^[0-9A-Za-z_-]{1,60}$/;
 // 2차 확장(눈·입·무늬·등·신발·펫·이름표·칭호·세리머니) 전에 있던 아이템. item_known 없이 저장된 규칙은 이것만 알던 것으로 본다
 const LEGACY_ITEMS = ALL_ITEMS.filter((k) => ['hat', 'face', 'outfit', 'hand', 'fx'].includes(k.split(':')[0]));
 
@@ -64,6 +74,11 @@ export class Academy extends DurableObject {
     try { this.sql.exec('ALTER TABLE results ADD COLUMN best_streak INTEGER DEFAULT 0'); } catch { /* 이미 있음 */ }
     try { this.sql.exec('ALTER TABLE students ADD COLUMN seen_items TEXT'); } catch { /* 이미 있음 */ }
     this.sql.exec('CREATE TABLE IF NOT EXISTS game_sets (id TEXT PRIMARY KEY, name TEXT, config TEXT, saved INTEGER)');
+    try { this.sql.exec('ALTER TABLE games ADD COLUMN qstats TEXT'); } catch { /* 이미 있음 */ }
+    this.sql.exec(`CREATE TABLE IF NOT EXISTS errors (id INTEGER PRIMARY KEY AUTOINCREMENT, gkey TEXT UNIQUE, at INTEGER, first INTEGER,
+      page TEXT, msg TEXT, stack TEXT, url TEXT, ua TEXT, n INTEGER DEFAULT 1)`);
+    this.sql.exec('CREATE INDEX IF NOT EXISTS errors_at ON errors(at)');
+    this.errBuckets = new Map();   // ip → {tokens, at} (메모리만)
   }
 
   rows(q, ...a) { return this.sql.exec(q, ...a).toArray(); }
@@ -127,49 +142,189 @@ export class Academy extends DurableObject {
       await this.applySeed();
       await this.applyTeacherReset();
       /* ---------- 내부: 게임방 ---------- */
-      if (path === '/internal/verify') return this.verify(body);
-      if (path === '/internal/record') return this.record(body);
+      if (path === '/internal/verify') return await this.verify(body);
+      if (path === '/internal/record') return await this.record(body);
       if (path === '/internal/teacher') return json({ ok: !!this.session(body.token, 'teacher') });
+      if (path === '/internal/log') return await this.logError(body);
+      if (path === '/internal/backup') return json(await this.backup(body.kind === 'manual' ? 'manual' : 'daily'));
 
       /* ---------- 공개 ---------- */
       if (path === '/api/academy/classes') return json({ classes: this.rows('SELECT id, name FROM classes WHERE archived = 0 ORDER BY created') });
-      if (path === '/api/student/check') return this.studentCheck(body);
-      if (path === '/api/student/login') return this.studentLogin(body);
-      if (path === '/api/student/me') return this.studentMe(auth);
-      if (path === '/api/student/avatar') return this.studentAvatar(auth, body);
-      if (path === '/api/student/avatar-state') return this.studentAvatarState(auth);
-      if (path === '/api/student/rewards') return this.studentRewards(auth);
-      if (path === '/api/student/reward') return this.studentRewardRequest(auth, body);
-      if (path === '/api/student/reward/cancel') return this.studentRewardCancel(auth, body);
+      if (path === '/api/student/check') return await this.studentCheck(body);
+      if (path === '/api/student/login') return await this.studentLogin(body);
+      if (path === '/api/student/me') return await this.studentMe(auth);
+      if (path === '/api/student/avatar') return await this.studentAvatar(auth, body);
+      if (path === '/api/student/avatar-state') return await this.studentAvatarState(auth);
+      if (path === '/api/student/rewards') return await this.studentRewards(auth);
+      if (path === '/api/student/reward') return await this.studentRewardRequest(auth, body);
+      if (path === '/api/student/reward/cancel') return await this.studentRewardCancel(auth, body);
       if (path === '/api/teacher/status') return json({ hasPassword: !!this.kvGet('teacher_hash') });
-      if (path === '/api/teacher/login') return this.teacherLogin(body);
+      if (path === '/api/teacher/login') return await this.teacherLogin(body);
 
       /* ---------- 선생님 ---------- */
       if (!path.startsWith('/api/teacher/')) return bad('not found', 404);
       if (!this.session(auth, 'teacher')) return bad('선생님 로그인이 필요해요', 401);
-      if (path === '/api/teacher/state') return this.teacherState();
-      if (path === '/api/teacher/password') return this.teacherPassword(body);
-      if (path === '/api/teacher/class') return this.classEdit(request.method, body);
-      if (path === '/api/teacher/students') return this.studentsBulk(body);
+      if (path === '/api/teacher/state') return await this.teacherState();
+      if (path === '/api/teacher/password') return await this.teacherPassword(body);
+      if (path === '/api/teacher/class') return await this.classEdit(request.method, body);
+      if (path === '/api/teacher/students') return await this.studentsBulk(body);
       if (path === '/api/teacher/import') return json({ ok: true, classes: this.importSections(body.text, body.reason) });
-      if (path === '/api/teacher/student') return this.studentEdit(body);
-      if (path === '/api/teacher/points') return this.pointsEdit(body);
-      if (path === '/api/teacher/history') return this.history(url.searchParams.get('id'));
-      if (path === '/api/teacher/games') return this.games(url.searchParams.get('classId'));
-      if (path === '/api/teacher/game') return this.gameDetail(url.searchParams.get('id'));
-      if (path === '/api/teacher/export') return this.exportCsv(url.searchParams.get('classId'));
-      if (path === '/api/teacher/rewards') return this.teacherRewards();
-      if (path === '/api/teacher/reward/decide') return this.rewardDecide(body);
-      if (path === '/api/teacher/reward/deliver') return this.rewardDeliver(body);
-      if (path === '/api/teacher/tiers') return this.saveTiers(body);
+      if (path === '/api/teacher/student') return await this.studentEdit(body);
+      if (path === '/api/teacher/points') return await this.pointsEdit(body);
+      if (path === '/api/teacher/history') return await this.history(url.searchParams.get('id'));
+      if (path === '/api/teacher/games') return await this.games(url.searchParams.get('classId'));
+      if (path === '/api/teacher/game') return await this.gameDetail(url.searchParams.get('id'));
+      if (path === '/api/teacher/export') return await this.exportCsv(url.searchParams.get('classId'));
+      if (path === '/api/teacher/rewards') return await this.teacherRewards();
+      if (path === '/api/teacher/reward/decide') return await this.rewardDecide(body);
+      if (path === '/api/teacher/reward/deliver') return await this.rewardDeliver(body);
+      if (path === '/api/teacher/tiers') return await this.saveTiers(body);
       if (path === '/api/teacher/item-rules') return request.method === 'POST' ? this.saveItemRules(body) : json(this.itemRulesOut());
       if (path === '/api/teacher/sets') return request.method === 'POST' ? this.saveSet(body) : json({ sets: this.sets() });
-      if (path === '/api/teacher/sets/delete') return this.deleteSet(body);
+      if (path === '/api/teacher/sets/delete') return await this.deleteSet(body);
+      if (path === '/api/teacher/errors') return json({ errors: this.errorList() });
+      if (path === '/api/teacher/errors/clear') { this.sql.exec('DELETE FROM errors'); return json({ ok: true }); }
+      if (path === '/api/teacher/backups') return json({ backups: await this.backupList() });
+      if (path === '/api/teacher/backup/now' && request.method === 'POST') return json(await this.backup('manual'));
+      if (path === '/api/teacher/backup/restore' && request.method === 'POST') return await this.restore(body);
       return bad('not found', 404);
     } catch (err) {
       console.error('academy error', err && err.stack || err);
+      try { this.saveError({ page: 'server:academy', msg: `${path}: ${err && err.message || err}`, stack: err && err.stack, ip: 'server' }); } catch { /* 기록 실패는 무시 */ }
       return bad('서버 오류가 났어요', 500);
     }
+  }
+
+  /* ================= 오류 기록 ================= */
+  // 토큰 버킷 (IP 별 + 전체). false 면 버림
+  errAllow(ip) {
+    const now = Date.now();
+    const take = (key, burst, perMin) => {
+      let b = this.errBuckets.get(key);
+      if (!b) { if (this.errBuckets.size > 2000) this.errBuckets.clear(); b = { tokens: burst, at: now }; this.errBuckets.set(key, b); }
+      b.tokens = Math.min(burst, b.tokens + ((now - b.at) / 60000) * perMin);
+      b.at = now;
+      if (b.tokens < 1) return false;
+      b.tokens -= 1;
+      return true;
+    };
+    return take('*all*', ERR_ALL_BURST, ERR_ALL_PER_MIN) && take('ip:' + (ip || '?'), ERR_IP_BURST, ERR_IP_PER_MIN);
+  }
+  logError(body) {
+    if (!this.errAllow(str(body.ip, 64))) return json({ ok: true, dropped: true });
+    return json({ ok: this.saveError(body) });
+  }
+  saveError(e) {
+    const clip = (v, n) => (typeof v === 'string' ? v : v == null ? '' : String(v)).replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g, '').slice(0, n);
+    const page = clip(e.page, 80).trim() || '?', msg = clip(e.msg, 300).trim();
+    if (!msg) return false;
+    const now = Date.now();
+    this.sql.exec(`INSERT INTO errors (gkey, at, first, page, msg, stack, url, ua, n) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1)
+      ON CONFLICT(gkey) DO UPDATE SET n = n + 1, at = excluded.at, stack = excluded.stack, url = excluded.url, ua = excluded.ua`,
+      page + '\n' + msg, now, now, page, msg, clip(e.stack, 2000), clip(e.url, 300), clip(e.ua, 200));
+    if (Math.random() < 0.1 || this.one('SELECT COUNT(*) AS n FROM errors').n > ERR_KEEP + 20) {
+      this.sql.exec('DELETE FROM errors WHERE id NOT IN (SELECT id FROM errors ORDER BY at DESC LIMIT ?)', ERR_KEEP);
+    }
+    return true;
+  }
+  errorList() {
+    return this.rows('SELECT at, first, page, msg, stack, url, ua, n FROM errors ORDER BY at DESC LIMIT ?', ERR_KEEP);
+  }
+
+  /* ================= 백업 (KV CONTENT: backup:<이름>) ================= */
+  snapshotAll() {
+    const tables = {};
+    for (const t of BACKUP_TABLES) {
+      const cur = this.sql.exec(`SELECT * FROM ${t}`);
+      const cols = cur.columnNames;
+      const rows = [];
+      const ki = cols.indexOf('k');
+      for (const r of cur.raw()) {
+        if (t === 'kv' && keepKv(r[ki])) continue;
+        rows.push(r);
+      }
+      tables[t] = { cols, rows };
+    }
+    const students = this.one('SELECT COUNT(*) AS n FROM students WHERE active = 1').n;
+    const points = this.one('SELECT COALESCE(SUM(points), 0) AS n FROM students WHERE active = 1').n;
+    return { v: 1, at: Date.now(), students, points, tables };
+  }
+  async putBackup(name, kind) {
+    if (!this.env.CONTENT) throw new Error('KV CONTENT 없음');
+    const snap = this.snapshotAll();
+    snap.kind = kind;
+    const text = JSON.stringify(snap);
+    const meta = { size: text.length, students: snap.students, points: snap.points, at: snap.at, kind };
+    await this.env.CONTENT.put('backup:' + name, text, { expirationTtl: BACKUP_TTL, metadata: meta });
+    return { ok: true, date: name, ...meta };
+  }
+  // daily: backup:YYYY-MM-DD (한국 날짜, 하루 1개) / manual: backup:YYYY-MM-DD-HHMMSS (매일 백업을 덮어쓰지 않게)
+  backup(kind) {
+    const k = kstStamp();
+    const name = kind === 'daily' ? k.slice(0, 10) : `${k.slice(0, 10)}-${k.slice(11, 19).replace(/:/g, '')}`;
+    return this.putBackup(name, kind);
+  }
+  async backupList() {
+    if (!this.env.CONTENT) return [];
+    const out = [];
+    let cursor;
+    for (let i = 0; i < 10; i++) {
+      const page = await this.env.CONTENT.list({ prefix: 'backup:', cursor });
+      for (const k of page.keys) {
+        const m = k.metadata || {};
+        out.push({ date: k.name.slice(7), size: m.size ?? null, students: m.students ?? null, points: m.points ?? null, at: m.at ?? null, kind: m.kind || (k.name.includes('before-restore') ? 'before-restore' : 'daily'), expires: k.expiration ? k.expiration * 1000 : null });
+      }
+      if (page.list_complete || !page.cursor) break;
+      cursor = page.cursor;
+    }
+    out.sort((a, b) => (b.at || 0) - (a.at || 0) || (a.date < b.date ? 1 : -1));
+    return out;
+  }
+  async restore(body) {
+    const name = str(body.date, 60);
+    if (!BACKUP_NAME_RE.test(name)) return bad('백업 날짜가 이상해요');
+    if (!this.env.CONTENT) return bad('백업 저장소가 없어요', 500);
+    const snap = await this.env.CONTENT.get('backup:' + name, 'json');
+    if (!snap || snap.v !== 1 || !snap.tables || typeof snap.tables !== 'object') return bad('백업을 찾을 수 없어요', 404);
+    // 1) 지금 상태 먼저 저장
+    const k = kstStamp();
+    const before = await this.putBackup(`before-restore-${k.slice(0, 10)}-${k.slice(11, 19).replace(/:/g, '')}`, 'before-restore');
+    // 2) 표 갈아끼우기
+    const counts = {};
+    try {
+      this.restoreTables(snap, counts);
+    } catch (err) {
+      this.saveError({ page: 'server:academy', msg: `restore ${name}: ${err && err.message || err}`, stack: err && err.stack });
+      return bad(`되돌리지 못했어요 (지금 상태 그대로예요): ${String(err && err.message || err).slice(0, 80)}`, 500);
+    }
+    // 학생 세션은 그대로 두되, 백업에 없는 학생의 세션은 정리
+    this.sql.exec("DELETE FROM sessions WHERE kind = 'student' AND sid NOT IN (SELECT id FROM students)");
+    const students = this.one('SELECT COUNT(*) AS n FROM students WHERE active = 1').n;
+    const points = this.one('SELECT COALESCE(SUM(points), 0) AS n FROM students WHERE active = 1').n;
+    return json({ ok: true, date: name, before: before.date, counts, students, points });
+  }
+  // 한 트랜잭션으로 갈아끼우기 (개수가 안 맞거나 오류면 throw → 전부 취소)
+  restoreTables(snap, counts) {
+    this.ctx.storage.transactionSync(() => {
+      for (const t of BACKUP_TABLES) {
+        const data = snap.tables[t];
+        if (!data || !Array.isArray(data.cols) || !Array.isArray(data.rows)) throw new Error(`백업에 ${t} 가 없어요`);
+        const have = new Set(this.sql.exec(`PRAGMA table_info(${t})`).toArray().map((c) => c.name));
+        const idx = [];
+        data.cols.forEach((c, i) => { if (have.has(c)) idx.push(i); });   // 지금 표에 있는 칸만 (예전 백업 호환)
+        const cols = idx.map((i) => data.cols[i]);
+        const rows = t === 'kv' ? data.rows.filter((r) => !keepKv(r[data.cols.indexOf('k')])) : data.rows;
+        if (t === 'kv') this.sql.exec("DELETE FROM kv WHERE k NOT LIKE 'teacher\\_%' ESCAPE '\\' AND k != 'seed_hash'");
+        else this.sql.exec(`DELETE FROM ${t}`);
+        const q = `INSERT INTO ${t} (${cols.join(', ')}) VALUES (${cols.map(() => '?').join(', ')})`;
+        for (const r of rows) this.sql.exec(q, ...idx.map((i) => r[i] ?? null));
+        const n = t === 'kv'
+          ? this.one("SELECT COUNT(*) AS n FROM kv WHERE k NOT LIKE 'teacher\\_%' ESCAPE '\\' AND k != 'seed_hash'").n
+          : this.one(`SELECT COUNT(*) AS n FROM ${t}`).n;
+        if (n !== rows.length) throw new Error(`${t}: ${n} != ${rows.length}`);
+        counts[t] = n;
+      }
+    });
   }
 
   /* ================= 선생님 ================= */
@@ -368,18 +523,44 @@ export class Academy extends DurableObject {
     return json({ student: this.pubStudent(s), ...this.historyOf(s.id) });
   }
 
+  pubGame(g) { const { qstats, ...rest } = g; return { ...rest, prizes: parse(g.prizes) }; }
+
   games(classId) {
     const list = classId
       ? this.rows('SELECT * FROM games WHERE class_id = ? ORDER BY at DESC LIMIT 50', str(classId, 40))
       : this.rows('SELECT * FROM games ORDER BY at DESC LIMIT 50');
-    return json({ games: list.map((g) => ({ ...g, prizes: g.prizes ? JSON.parse(g.prizes) : null })) });
+    return json({
+      games: list.map((g) => ({
+        ...this.pubGame(g),
+        top3: this.rows('SELECT r.rank, r.score, s.name, s.avatar FROM results r LEFT JOIN students s ON s.id = r.student_id WHERE r.game_id = ? AND r.score > 0 ORDER BY r.rank, r.score DESC LIMIT 3', g.id)
+          .map((r) => ({ name: r.name || '', avatar: this.avatarOf(r.avatar), score: r.score, rank: r.rank })),
+      })),
+    });
   }
 
   gameDetail(id) {
     const g = this.one('SELECT * FROM games WHERE id = ?', str(id, 60));
     if (!g) return bad('기록이 없어요', 404);
     const rows = this.rows('SELECT r.*, s.name, s.num FROM results r LEFT JOIN students s ON s.id = r.student_id WHERE r.game_id = ? ORDER BY r.rank', g.id);
-    return json({ game: { ...g, prizes: g.prizes ? JSON.parse(g.prizes) : null }, results: rows });
+    // 많이 틀린 문제 10개 (틀린 수 → 틀린 비율 순)
+    const qs = parse(g.qstats, []);
+    const missed = (Array.isArray(qs) ? qs : []).filter((q) => q && q.wrong > 0)
+      .sort((a, b) => b.wrong - a.wrong || b.wrong / (b.of || 1) - a.wrong / (a.of || 1))
+      .slice(0, 10).map((q) => ({ word: q.word, meaning: q.meaning, wrong: q.wrong, of: q.of, kind: q.kind }));
+    return json({ game: this.pubGame(g), results: rows, missed });
+  }
+
+  // 게임방이 보낸 문제별 정답 수 → 저장용 [{word, meaning, wrong, of, kind}]
+  cleanQstats(list) {
+    if (!Array.isArray(list)) return null;
+    const out = [];
+    for (const q of list.slice(0, 500)) {
+      if (!q || typeof q !== 'object') continue;
+      const of = int(q.of, 0, 999, 0);
+      if (!of) continue;
+      out.push({ word: str(q.word, 60), meaning: str(q.meaning, 80), wrong: int(q.wrong, 0, of, 0), of, kind: str(q.kind, 12) });
+    }
+    return out;
   }
 
   exportCsv(classId) {
@@ -627,8 +808,9 @@ export class Academy extends DurableObject {
     const results = Array.isArray(body.results) ? body.results.slice(0, 100) : [];
     const now = Date.now();
     const title = str(body.title, 80);
-    this.sql.exec('INSERT INTO games (id, at, class_id, code, mode, title, players, questions, prizes) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
-      gameId, now, str(body.classId, 40), str(body.code, 8), str(body.mode, 8), title, int(body.players, 0, 999), int(body.questions, 0, 999), JSON.stringify(prizes));
+    const qs = this.cleanQstats(body.qstats);
+    this.sql.exec('INSERT INTO games (id, at, class_id, code, mode, title, players, questions, prizes, qstats) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+      gameId, now, str(body.classId, 40), str(body.code, 8), str(body.mode, 8), title, int(body.players, 0, 999), int(body.questions, 0, 999), JSON.stringify(prizes), qs ? JSON.stringify(qs) : null);
     const awards = [];
     const ir = this.itemRules();
     for (const r of results) {

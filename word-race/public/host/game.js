@@ -3,6 +3,7 @@ import { $, $$, esc, el, sleep, fitText, josa, avatarHtml, countUp, POS_NAME } f
 import { feed, banner } from './ui.js';
 import { icon } from './ic.js';
 import { plateHtml } from '/shared/plate.js';
+import { heartbeat } from './fx.js';
 
 const KIND_LABEL = {
   mc_en_ko: ['abc', '영어 → 뜻'], mc_ko_en: ['language', '뜻 → 영어'], type_ko: ['pencil', '뜻 쓰기'], type_en: ['keyboard', '영어 쓰기'], trivia: ['bulb', '상식 퀴즈!'],
@@ -19,6 +20,19 @@ function grammarHtml(text, gtype) {
 }
 const segsOf = (text) => [...String(text).matchAll(/\[\[(.+?)\]\]/g)].map(m => m[1]);
 const NUMS = ['①', '②', '③', '④'];
+// 문제 종류가 바뀔 때 띄우는 띠 (다음은 영어 쓰기!)
+const TYPE_NAME = { mc_en_ko: ['abc', '영어 → 뜻'], mc_ko_en: ['language', '뜻 → 영어'], type_ko: ['pencil', '뜻 쓰기'], type_en: ['keyboard', '영어 쓰기'], trivia: ['bulb', '상식 퀴즈'] };
+const WORD_KINDS = new Set(['mc_en_ko', 'mc_ko_en', 'type_ko', 'type_en']);
+/** 역전 계산: prevRank 보다 순위가 올라 누군가를 앞지른 친구들 (passed = 앞지른 친구 pid) */
+export function overtakesOf(ranking = []) {
+  const out = [];
+  for (const p of ranking) {
+    if (p.prevRank == null || p.rank == null || !(p.rank < p.prevRank)) continue;
+    const passed = ranking.filter(o => o.pid !== p.pid && o.prevRank != null && o.prevRank < p.prevRank && o.rank > p.rank).map(o => o.pid);
+    if (passed.length) out.push({ pid: p.pid, rank: p.rank, jump: p.prevRank - p.rank, passed });
+  }
+  return out.sort((a, b) => a.rank - b.rank || b.jump - a.jump);
+}
 const RING_R = 96, RING_C = 2 * Math.PI * RING_R;
 
 export function createGame(root, ctx) {
@@ -28,6 +42,8 @@ export function createGame(root, ctx) {
         <span class="q-num" id="gNum"></span>
         <span class="q-kind" id="gKind"></span>
         <span class="q-pos" id="gPos"></span>
+        <span class="q-final" id="gFinal" hidden></span>
+        <span class="q-say-box" id="gSay"></span>
       </div>
       <div class="q-prompt-box" id="gPromptBox"><div class="q-prompt" id="gPrompt"></div></div>
       <div class="q-answer" id="gAnswer" hidden></div>
@@ -53,6 +69,9 @@ export function createGame(root, ctx) {
   let lastSec = -1;
   let raf = 0;
   let revealed = false;
+  let lastTypeKey = null;  // 직전 문제 종류 (띠 보여주기용)
+  let intro = null, introQi = -1;   // 마지막 문제 소개 (FINAL QUESTION)
+  let sayWord = '';
 
   /* ---------------- 타이머 (rAF, 쓰기만 함) ---------------- */
   const ring = R('gRing'), secEl = R('gSec'), timerEl = R('gTimer');
@@ -88,6 +107,7 @@ export function createGame(root, ctx) {
   let cdToken = 0;
   async function countdown(endsAt) {
     const tok = ++cdToken;
+    lastTypeKey = null; introQi = -1; closeIntro(true);
     const ov = $('#overlay');
     ov.hidden = false;
     ov.className = 'overlay cd';
@@ -135,6 +155,19 @@ export function createGame(root, ctx) {
     const pos = kind === 'grammar' ? (GTYPE_LABEL[q.gtype] || '') : !q.isTrivia && q.pos ? (POS_NAME[q.pos] || q.pos) : '';
     R('gPos').textContent = pos; R('gPos').hidden = !pos;
     R('gAnswer').hidden = true;
+    sayWord = ''; R('gSay').innerHTML = '';
+    // 마지막 문제: 배지 (+ 소개를 못 봤으면 짧게, 화면을 막지 않고)
+    const isFinal = q.final === true || (q.final == null && q.n > 1 && q.n === q.total);
+    const x2 = q.x2 === true;
+    card.classList.toggle('final', isFinal);
+    R('gFinal').hidden = !isFinal;
+    R('gFinal').innerHTML = isFinal ? `${icon('flag')}FINAL${x2 ? `<em>${icon('multiplier-2x')}점수 2배</em>` : ''}` : '';
+    let shortIntro = false;
+    if (!isFinal) closeIntro();
+    else if (!restore) {
+      if (intro) closeIntro();
+      else if (introQi !== q.qi) { finalIntro({ x2, short: true, forQi: q.qi }); shortIntro = true; }
+    }
     const prompt = R('gPrompt');
     const isEn = kind === 'mc_en_ko' || kind === 'type_ko';
     if (kind === 'grammar') {
@@ -181,15 +214,64 @@ export function createGame(root, ctx) {
     $('#itemFeed').innerHTML = '';
     $('#floatLayer').innerHTML = '';
 
+    const typeKey = kind === 'grammar' ? 'g:' + (q.cat === '지문' ? '지문' : '문법') : kind;
     if (!restore) {
       card.animate([{ transform: 'translateY(-40px) scale(.96)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 450, easing: 'cubic-bezier(.2,.9,.3,1.15)' });
       ctx.sfx('whoosh');
-      if (kind === 'trivia') { banner(`<span class="bic">${icon('bulb')}</span>상식 퀴즈 타임!`, { cls: 'rainbow-banner', ms: 1600 }); ctx.sfx('item'); }
+      if (typeKey !== lastTypeKey && !shortIntro) typeRibbon(kind, area, q);
+      if (kind === 'trivia') ctx.sfx('item');
     }
+    lastTypeKey = typeKey;
     ctx.st('setMode', 'game');
     ctx.st('clearAnswered');
+    ctx.st('camFocus', 'question', { sec: q.timeLimit || 15 });
     ctx.bgm('question');
     startLoop();
+  }
+
+  /* ---------------- 다음 문제 종류 띠 (1.2초, 화면을 막지 않음) ---------------- */
+  function typeRibbon(kind, area, qq) {
+    const [ic, name] = kind === 'grammar' ? [qq.cat === '지문' ? 'file-text' : 'text-grammar', qq.cat === '지문' ? '지문 문제' : '문법 문제'] : (TYPE_NAME[kind] || ['abc', '단어 문제']);
+    const lead = qq.n === 1 ? '첫 문제는' : '다음은';
+    $$('.type-ribbon').forEach(x => x.remove());
+    const t = document.createElement('div');
+    t.className = `type-ribbon t-${area}`;
+    t.innerHTML = `<span class="tr-ic">${icon(ic)}</span><small>${lead}</small><b>${esc(name)}!</b>`;
+    $('#frame').append(t);
+    setTimeout(() => t.remove(), 1250);
+  }
+
+  /* ---------------- 마지막 문제 소개 ----------------
+     long: 2.4초 (선생님이 '다음'을 누르면 이걸 먼저 보여 주고, 끝날 때쯤 서버에 next 를 보낸다 → 답할 시간을 잡아먹지 않음)
+     short: 1.1초 (소개 없이 문제가 와 버렸을 때. 화면 클릭을 막지 않고 문제 위에 잠깐 겹침) */
+  function finalIntro({ x2 = false, short = false, forQi = -1 } = {}) {
+    closeIntro(true);
+    introQi = forQi;
+    const box = document.createElement('div');
+    box.className = 'final-intro' + (short ? ' short' : '');
+    box.innerHTML = `<div class="fi-box"><small>${icon('flag')}마지막 문제</small><b class="fi-t"><span>FINAL</span><span>QUESTION</span></b>${x2 ? `<span class="fi-x2">${icon('multiplier-2x')}점수 2배!</span>` : ''}</div>`;
+    $('#frame').append(box);
+    const ms = short ? 1100 : 2400;
+    const loud = !ctx.isMuted?.();
+    if (short) { ctx.sfx('whoosh'); if (loud) heartbeat(1, 600); }
+    else {
+      ctx.bgm(null); ctx.sfx('drum'); if (loud) heartbeat(3, 720);
+      [0, 720, 1440].forEach(d => setTimeout(() => { if (intro?.el === box) ctx.st('shake', .22 + d / 5000); }, d));
+      if (x2) setTimeout(() => { if (intro?.el === box) { ctx.sfx('crown'); ctx.confetti(); } }, 1800);
+    }
+    let done;
+    const p = new Promise(r => { done = r; });
+    intro = { el: box, done };
+    setTimeout(() => { if (intro?.el === box) closeIntro(); }, ms);
+    setTimeout(() => done(true), short ? 0 : ms - 180);
+    return p;
+  }
+  function closeIntro(instant) {
+    if (!intro) return;
+    const { el: box, done } = intro; intro = null;
+    done?.(false);
+    if (instant) { box.remove(); return; }
+    box.classList.add('out'); setTimeout(() => box.remove(), 320);
   }
 
   let lastPop = 0;
@@ -251,10 +333,16 @@ export function createGame(root, ctx) {
     const results = r.results || [];
     const okN = results.filter(x => x.ok).length;
     const total = Math.max(results.length, +R('gCountOf').textContent || 0);
-    const map = {}; for (const x of results) map[x.pid] = { ok: !!x.ok };
+    const map = {}; for (const x of results) map[x.pid] = { ok: !!x.ok, answered: x.answered !== false, fast: x.pid === r.fastest, streak: typeof x.streak === 'number' ? x.streak : undefined };
 
     ctx.sfx('reveal');
     ctx.st('reveal', map);
+    ctx.st('camFocus', 'reveal');
+    // 발음: 단어 문제만 (문법·지문·상식 X), 정답 소리 뒤에 한 번
+    const qKind = q.isTrivia ? 'trivia' : (q.kind || r.kind);
+    sayWord = WORD_KINDS.has(qKind) && r.word ? String(r.word) : '';
+    R('gSay').innerHTML = sayWord ? `<button class="q-say" data-g="say" title="발음 다시 듣기 (R)">${icon('volume')}<b>${esc(sayWord)}</b></button>` : '';
+    if (sayWord) setTimeout(() => { if (tok === revealToken) ctx.say(sayWord); }, 1150);
 
     if (Array.isArray(q.choices) && q.choices.length && r.answer != null) {
       const tiles = $$('.tile', R('gChoices'));
@@ -308,8 +396,8 @@ export function createGame(root, ctx) {
       <div class="st-lbl">${okN === 0 ? '앗, 다 같이 다시 기억해요!' : pct >= 80 ? '대단해요!' : pct >= 50 ? '정답! 잘했어요' : '정답!'}</div>
       <div class="st-bar"><i style="--w:${pct / 100}"></i></div>
       ${fast ? `<div class="fast">${avatarHtml(fast, 52)}<div><small>${icon('bolt')}가장 빨리 맞힌 친구</small><b>${plateHtml(fast.name, fast.avatar, { size: 'md', titlePos: 'none' })}</b></div></div>` : ''}
-      <button class="btn mid primary next-btn" data-g="next">${r.last ? `${icon('trophy')}최종 결과` : `다음${icon('arrow-right')}`}</button>
-      ${ctx.state.config?.auto && !r.last ? '<div class="auto-bar"><i></i><small>자동으로 넘어가요</small></div>' : ''}`;
+      <button class="btn mid primary next-btn" data-g="next">${r.last ? `${icon('trophy')}최종 결과` : `다음${icon('arrow-right')}`}<i class="nring"></i></button>
+      ${r.last ? '' : ctx.autoBoxHtml()}`;
     countUp($('#gOkN', st), 0, okN, 700);
     st.animate([{ transform: 'translateX(60px)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 380, easing: 'cubic-bezier(.2,.9,.3,1.2)' });
 
@@ -320,14 +408,27 @@ export function createGame(root, ctx) {
     floatGains(results, r.fastest);
     celebrate(results, okN, total, tok);
 
+    // 역전! (1등이 바뀐 건 따로 크게)
+    const leaderChange = !!(r.leader && r.prevLeader && r.leader !== r.prevLeader);
+    const ots = overtakesOf(r.ranking || []).filter(o => o.pid !== r.leader || !leaderChange).slice(0, 2);
+    await sleep(1000);
+    if (tok !== revealToken) return;
+    ots.forEach((o, i) => setTimeout(() => { if (tok === revealToken) { ctx.st('overtake', o.pid, o.passed); ctx.sfx('whoosh'); } }, i * 450));
+    if (ots.length) { await sleep(700 + ots.length * 450); if (tok !== revealToken) return; }
+
     // 왕관 이동
     if (r.leader && r.leader !== r.prevLeader) {
-      await sleep(900);
-      if (tok !== revealToken) return;
+      const lp = ctx.player(r.leader);
+      if (leaderChange) {
+        ctx.st('overtake', r.leader, [r.prevLeader], { big: true });
+        ctx.sfx('whoosh');
+        await sleep(900);
+        if (tok !== revealToken) return;
+        ctx.st('camFocus', 'leader', { pid: r.leader, hold: 1800 });
+      }
       ctx.st('setLeader', r.leader);
       ctx.sfx('crown');
-      const lp = ctx.player(r.leader);
-      if (lp) banner(`<span class="bic">${icon('crown')}</span><div><small>${r.prevLeader ? '새로운 1등!' : '첫 번째 1등!'}</small><b>${esc(lp.name)}</b></div>`, { cls: 'leader-banner', ms: 2400 });
+      if (lp) banner(`<span class="bic">${icon('crown')}</span><div><small>${r.prevLeader ? '1등 역전!' : '첫 번째 1등!'}</small><b>${esc(lp.name)}</b></div>`, { cls: 'leader-banner', ms: 2400 });
     }
   }
 
@@ -394,9 +495,17 @@ export function createGame(root, ctx) {
     setTimeout(() => { layer.innerHTML = ''; }, 2800);
   }
 
-  root.addEventListener('click', e => { if (e.target.closest('[data-g="next"]')) ctx.next(); });
+  root.addEventListener('click', e => {
+    if (e.target.closest('[data-g="next"]')) ctx.next();
+    else if (e.target.closest('[data-g="say"]')) ctx.say(sayWord, { force: true });
+  });
 
-  function stop() { cancelAnimationFrame(raf); raf = 0; cdToken++; revealToken++; hideOverlay(); }
+  function stop() { cancelAnimationFrame(raf); raf = 0; cdToken++; revealToken++; hideOverlay(); closeIntro(true); }
 
-  return { countdown, showQuestion, onAnswered, onItemUsed, onPaused, onResumed, showReveal, stop, get q() { return q; }, get revealed() { return revealed; } };
+  return {
+    countdown, showQuestion, onAnswered, onItemUsed, onPaused, onResumed, showReveal, stop, finalIntro, closeIntro,
+    introFor: qi => introQi === qi, get introOpen() { return !!intro; },
+    replaySay: () => { if (sayWord && revealed) ctx.say(sayWord, { force: true }); },
+    get q() { return q; }, get revealed() { return revealed; },
+  };
 }

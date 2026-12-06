@@ -19,6 +19,23 @@ function randomKey(n = 32) {
   return s;
 }
 
+// 결과 카드용 문제별 정답 수: 단어 문제는 단어+뜻, 나머지는 짧은 문제 이름 + 정답
+function questionStats(questions) {
+  const out = [];
+  for (const q of questions || []) {
+    if (!q || !q.stat || !q.stat.of) continue;
+    let word, meaning;
+    if (q.kind === 'trivia') { word = `상식: ${q.prompt}`; meaning = q.answerText; }
+    else if (q.kind === 'grammar') {
+      const p = String(q.prompt || '').replace(/\[\[([^\]]*)\]\]/g, '$1').replace(/\s+/g, ' ').trim();
+      word = `${q.cat === '지문' ? '지문' : '문법'}: ${q.part ? q.part + ' · ' : ''}${p}`;
+      meaning = q.answerText;
+    } else { word = q.word; meaning = q.meaning; }
+    out.push({ word: String(word || '').slice(0, 60), meaning: String(meaning || '').slice(0, 80), wrong: q.stat.of - q.stat.ok, of: q.stat.of, kind: q.kind });
+  }
+  return out;
+}
+
 function sameKey(a, b) {
   if (typeof a !== 'string' || typeof b !== 'string' || a.length !== b.length) return false;
   let d = 0;
@@ -160,7 +177,22 @@ export class GameRoom extends DurableObject {
       this.touch(phase0 !== this.game.phase);
     } catch (err) {
       console.error('room error', err && err.stack || err);
+      this.logServer(`message ${String(msg.t).slice(0, 20)}`, err);
     }
+  }
+
+  // 서버 오류도 선생님 오류 기록(/api/teacher/errors)에 남긴다. 같은 오류는 방마다 한 번만
+  logServer(where, err) {
+    try {
+      const msg = `${where}: ${(err && err.message) || err}`.slice(0, 300);
+      this.loggedErrs = this.loggedErrs || new Set();
+      if (this.loggedErrs.has(msg) || this.loggedErrs.size > 50) return;
+      this.loggedErrs.add(msg);
+      this.academy().fetch('https://academy/internal/log', {
+        method: 'POST', headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ page: 'server:room', msg, stack: String((err && err.stack) || '').slice(0, 2000), ip: 'server' }),
+      }).catch(() => {});
+    } catch { /* 기록 실패는 무시 */ }
   }
 
   academy() { return this.env.ACADEMY.get(this.env.ACADEMY.idFromName('academy')); }
@@ -189,6 +221,7 @@ export class GameRoom extends DurableObject {
       this.ctx.storage.put('meta', this.meta).catch(() => {});
     } catch (err) {
       console.error('academy setup', err);
+      this.logServer('academy setup', err);
       this.sendHost({ t: 'academy', ok: false, msg: '명단 서버에 연결하지 못했어요' });
     }
   }
@@ -207,6 +240,7 @@ export class GameRoom extends DurableObject {
       this.touch(phase0 !== this.game.phase);
     } catch (err) {
       console.error('student join', err);
+      this.logServer('student join', err);
       this.sendRaw(ws, JSON.stringify({ t: 'error', msg: '입장 확인에 실패했어요. 다시 해 주세요', now: Date.now() }));
     }
   }
@@ -257,8 +291,9 @@ export class GameRoom extends DurableObject {
     if (!results.length) return;
     let res;
     try {
-      res = await this.academyCall('/internal/record', { gameId, teacherToken: ac.teacherToken, classId: ac.classId, code: this.meta.code, mode: g.config.mode, title: ac.title, players: of, questions: g.questions.length, prizes: pz, results });
+      res = await this.academyCall('/internal/record', { gameId, teacherToken: ac.teacherToken, classId: ac.classId, code: this.meta.code, mode: g.config.mode, title: ac.title, players: of, questions: g.questions.length, prizes: pz, results, qstats: questionStats(g.questions) });
     } catch (err) {
+      this.logServer('record', err);
       res = { ok: false, error: '명단 서버에 연결하지 못했어요' };
     }
     if (!res.ok) {

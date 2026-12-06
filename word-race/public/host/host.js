@@ -9,6 +9,7 @@ import { createBoard } from './board.js';
 import * as P from '/shared/protocol.js';
 import { icon } from './ic.js';
 import { itemName } from '/shared/catalog.js';
+import { say as speakWord, hush } from './speak.js';
 
 /* =========================================================
    1. 1920×1080 화면 맞추기
@@ -33,7 +34,7 @@ window.addEventListener('resize', fit);
 const state = {
   code: '', hostKey: '', joinUrl: '', phase: 'lobby', screen: 'setup',
   config: null, players: [], ranking: [], teams: [], leader: null,
-  status: 'connecting', offset: 0, paused: false,
+  status: 'connecting', offset: 0, paused: false, qi: -1, total: 0,
 };
 let offset = 0;
 const now = () => Date.now() + offset;
@@ -185,7 +186,9 @@ function renderCtrl() {
     ${inGame ? `
       <button data-c="pause" ${ph !== 'question' ? 'disabled' : ''}>${icon(state.paused ? 'player-play' : 'player-pause')}<small>${state.paused ? '계속' : '일시정지'} <kbd>P</kbd></small></button>
       <button data-c="skip" ${ph !== 'question' ? 'disabled' : ''}>${icon('alarm')}<small>바로 마감 <kbd>S</kbd></small></button>
-      <button data-c="next" class="hi" ${canNext ? '' : 'disabled'}>${icon('player-skip-forward')}<small>다음 <kbd>Space</kbd></small></button>` : ''}
+      <button data-c="next" class="hi" ${canNext ? '' : 'disabled'}>${icon('player-skip-forward')}<small>다음 <kbd>Space</kbd></small></button>
+      <button data-c="auto" class="${auto.on ? 'on' : ''}">${icon('rotate')}<small>자동 ${auto.on ? auto.sec + '초' : '끔'} <kbd>A</kbd></small></button>` : ''}
+    <button data-c="speak" class="${speakOn() ? 'on' : ''}">${icon('language')}<small>발음 ${speakOn() ? '켬' : '끔'}</small></button>
     <button data-c="mute">${icon(muted ? 'volume-3' : 'volume')}<small>${muted ? '소리 켬' : '소리 끔'} <kbd>M</kbd></small></button>
     <button data-c="fs">${icon('maximize')}<small>전체화면 <kbd>F</kbd></small></button>
     ${inGame ? `<button data-c="end" class="warn">${icon('player-stop')}<small>끝내기</small></button>` : ''}`;
@@ -210,6 +213,8 @@ async function command(c) {
   else if (c === 'skip') { if (state.phase === 'question') send({ t: 'skip' }); }
   else if (c === 'mute') { try { sfx.setMuted(!sfx.muted); } catch {} toast(sfx.muted ? `${icon('volume-3')}소리 꺼짐` : `${icon('volume')}소리 켜짐`, { ms: 1200 }); renderCtrl(); }
   else if (c === 'fs') toggleFs();
+  else if (c === 'auto') setAuto(!auto.on);
+  else if (c === 'speak') { const on = !speakOn(); setup?.setOpt('speak', on); if (!on) hush(); toast(`${icon('language')}단어 발음 ${on ? '켬' : '끔'}`, { ms: 1200 }); renderCtrl(); }
   else if (c === 'end') {
     const ok = await modal({ title: '게임을 끝낼까요?', body: '지금까지 점수로 바로 시상식을 해요.', buttons: [{ label: `${icon('trophy')}끝내기`, value: true, cls: 'danger' }, { label: '계속하기', value: false, cls: 'ghost' }] });
     if (ok) send({ t: 'end' });
@@ -222,13 +227,135 @@ function toggleFs() {
   } catch {}
 }
 
-let nextLock = 0;
+let nextLock = 0, introBusy = false;
+// 다음 문제가 마지막 문제인가? (서버 _next 와 같은 규칙: 정답 공개 뒤 중간 순위가 끼면 그 다음)
+function willNextBeFinal() {
+  const total = state.total | 0, qi = state.qi | 0;
+  if (total < 2 || qi !== total - 2) return false;
+  if (state.phase === 'board') return true;
+  if (state.phase === 'reveal') { const be = state.config?.boardEvery | 0; return !(be > 0 && (qi + 1) % be === 0); }
+  return false;
+}
+const finalX2 = () => state.config?.finalBoost !== false;
 function next() {
   if (state.phase !== 'reveal' && state.phase !== 'board') return;
+  if (introBusy) return;
   const t = performance.now();
   if (t - nextLock < 600) return;
   nextLock = t;
+  // 마지막 문제: FINAL QUESTION 소개(2.4초)를 먼저 보여 주고 next 를 보낸다.
+  // 서버 타이머는 question 메시지부터 도니까, 이렇게 하면 소개가 답할 시간을 잡아먹지 않는다.
+  if (willNextBeFinal() && !game.introFor(state.total - 1) && !game.introOpen) {
+    introBusy = true;
+    const ph = state.phase, qi = state.qi;
+    game.finalIntro({ x2: finalX2(), forQi: state.total - 1 }).then(() => {
+      introBusy = false;
+      if (state.phase === ph && state.qi === qi) send({ t: 'next' });
+    });
+    return;
+  }
   send({ t: 'next' });
+}
+
+/* ---------- 자동 진행 (설정 auto + autoSec, 게임 중 {t:'setAuto'} ↔ {t:'auto'}) ---------- */
+const auto = { on: false, sec: 6, endsAt: 0, wait: 0 };
+let autoRaf = 0, introTimer = 0;
+function autoBoxHtml() {
+  return `<div class="auto-box ${auto.on ? 'on' : ''}">
+    <button class="auto-tog" data-auto="toggle" title="자동 진행 켜기/끄기 (A)"><span class="tog ${auto.on ? 'on' : ''}"></span>자동</button>
+    <span class="auto-sec">${[3, 6, 10].map(n => `<button data-auto-sec="${n}" class="${auto.on && auto.sec === n ? 'on' : ''}">${n}초</button>`).join('')}</span>
+  </div>`;
+}
+function updateAutoUi() {
+  for (const b of $$('.auto-box')) b.outerHTML = autoBoxHtml();
+  renderCtrl();
+}
+function setAutoEnds(t) {
+  auto.endsAt = t > 0 ? t : 0;
+  clearTimeout(introTimer);
+  // 자동 진행 중 다음이 마지막 문제면: 서버가 넘기기 2.4초 전에 소개를 시작해서, 문제가 올 때 딱 끝나게
+  if (auto.endsAt && willNextBeFinal() && !game?.introFor(state.total - 1)) {
+    const t0 = auto.endsAt, d = Math.max(1200, t0 - now() - 2400);
+    introTimer = setTimeout(() => { if (auto.endsAt === t0 && willNextBeFinal() && !game.introOpen) game.finalIntro({ x2: finalX2(), forQi: state.total - 1 }); }, d);
+  }
+  if (!autoRaf) autoRaf = requestAnimationFrame(autoTick);
+}
+function autoTick() {
+  autoRaf = 0;
+  const left = auto.endsAt ? auto.endsAt - now() : 0;
+  const total = Math.max(1, auto.sec * 1000);
+  const on = left > 0 && (state.phase === 'reveal' || state.phase === 'board');
+  for (const r of $$('.nring')) {
+    r.parentElement.classList.toggle('counting', on);
+    if (on) r.style.setProperty('--p', String(Math.max(0, Math.min(1, 1 - left / total))));
+  }
+  if (on) autoRaf = requestAnimationFrame(autoTick);
+}
+function setAuto(on, sec) {
+  if (sec) auto.sec = sec;
+  auto.on = !!on;
+  send({ t: 'setAuto', on: auto.on, sec: auto.sec });
+  if (state.config) { state.config.auto = auto.on; state.config.autoSec = auto.sec; }
+  setup?.setOpt('auto', auto.on); setup?.setOpt('autoSec', auto.sec);
+  const live = (state.phase === 'reveal' && !game?.revealedLast) || state.phase === 'board';
+  setAutoEnds(auto.on && live && !state.paused ? now() + auto.sec * 1000 : 0);   // 서버 답({t:'auto', endsAt})이 오면 맞춘다
+  clearTimeout(auto.wait);
+  auto.wait = setTimeout(() => toast(`${icon('alert-triangle')}서버가 자동 진행 바꾸기에 답하지 않았어요`, { cls: 'err', ms: 2600 }), 2500);
+  toast(`${icon('rotate')}자동 진행 ${auto.on ? `켬 · ${auto.sec}초` : '끔'}`, { ms: 1200 });
+  updateAutoUi();
+}
+function onAuto(m) {
+  clearTimeout(auto.wait);
+  auto.on = !!m.on; if (m.sec) auto.sec = +m.sec;
+  if (state.config) { state.config.auto = auto.on; state.config.autoSec = auto.sec; }
+  setAutoEnds(auto.on ? (m.endsAt || 0) : 0);
+  updateAutoUi();
+}
+document.addEventListener('click', e => {
+  const t = e.target.closest('[data-auto],[data-auto-sec]');
+  if (!t) return;
+  if (t.dataset.autoSec) setAuto(true, +t.dataset.autoSec);
+  else setAuto(!auto.on);
+});
+
+/* ---------- 응원 (폰 → {t:'cheer', pid, kind}) : 그 친구 캐릭터/이름에서 아이콘이 떠오름 ---------- */
+const CHEER_IC = { heart: 'heart', clap: 'hand-stop', fire: 'flame', laugh: 'mood-xd' };
+const cheerAt = new Map();
+let cheerN = 0, cheerSfxAt = 0, cheerLayer = null;
+function cheerPos(pid) {
+  const s = window.__frameScale || 1, fr = frame.getBoundingClientRect();
+  const q = `[data-pid="${CSS.escape(pid)}"]`;
+  const domEl = state.screen === 'lobby' ? screens.lobby.querySelector(q) : state.screen === 'board' ? screens.board.querySelector(`.brow${q} .ava`) : null;
+  if (domEl && domEl.getClientRects().length) {
+    const r = domEl.getBoundingClientRect();
+    return { x: (r.left + r.width / 2 - fr.left) / s, y: (r.top + r.height * .25 - fr.top) / s };
+  }
+  if (state.screen === 'setup') return null;
+  const p = stage?.screenPos?.(pid);
+  if (p && isFinite(p.x) && isFinite(p.y)) return { x: p.x / s, y: p.y / s };
+  return null;
+}
+function onCheer(m) {
+  const ic = CHEER_IC[m.kind];
+  if (!ic || !m.pid || document.hidden) return;
+  const t = performance.now();
+  if (t - (cheerAt.get(m.pid) || 0) < 300 || cheerN >= 36) return;
+  cheerAt.set(m.pid, t);
+  if (cheerAt.size > 200) cheerAt.clear();
+  const pos = cheerPos(m.pid);
+  if (!pos) return;
+  if (!cheerLayer) { cheerLayer = document.createElement('div'); cheerLayer.className = 'cheer-layer'; frame.append(cheerLayer); }
+  const d = document.createElement('div');
+  d.className = 'cheer c-' + m.kind;
+  d.innerHTML = m.kind === 'clap' ? `<span>${icon(ic)}</span><span>${icon(ic)}</span>` : icon(ic);
+  d.style.left = pos.x + 'px'; d.style.top = pos.y + 'px';
+  d.style.setProperty('--dx', (Math.random() * 90 - 45).toFixed(0) + 'px');
+  d.style.setProperty('--r', (Math.random() * 30 - 15).toFixed(0) + 'deg');
+  cheerLayer.append(d); cheerN++;
+  let gone = false;
+  const rm = () => { if (gone) return; gone = true; d.remove(); cheerN--; };
+  d.addEventListener('animationend', rm, { once: true }); setTimeout(rm, 2600);
+  if (t - cheerSfxAt > 700) { cheerSfxAt = t; playSfx('pop'); }
 }
 
 /* =========================================================
@@ -237,13 +364,21 @@ function next() {
 window.addEventListener('keydown', e => {
   const tag = e.target?.tagName;
   if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || e.ctrlKey || e.metaKey || e.altKey) return;
-  if (e.key === 'Escape') { if (modalOpen()) closeModal(null); else if (setup?.isModalOpen()) setup.closeModal(); return; }
+  if (e.key === 'Escape') {
+    if (modalOpen()) closeModal(null);
+    else if (setup?.isModalOpen()) setup.closeModal();
+    else if (game?.introOpen) game.closeIntro();
+    else document.getElementById('ptsCard')?.classList.remove('show');
+    return;
+  }
   if (modalOpen()) return;
   const k = e.key.toLowerCase();
   if (e.key === ' ' || e.key === 'ArrowRight') { e.preventDefault(); next(); }
   else if (k === 'p' || k === 'ㅔ') command('pause');
   else if (k === 's' || k === 'ㄴ') command('skip');
   else if (k === 'm' || k === 'ㅡ') command('mute');
+  else if ((k === 'a' || k === 'ㅁ') && ['countdown', 'question', 'reveal', 'board'].includes(state.phase)) command('auto');
+  else if (k === 'r' || k === 'ㄱ') game?.replaySay();
   else if (k === 'f' || k === 'ㄹ') toggleFs();
   else if (e.key === 'Enter' && state.screen === 'lobby' && state.phase === 'lobby') start();
 });
@@ -269,7 +404,12 @@ const ctx = {
   teamColors: P.TEAM_COLORS, teamNames: P.TEAM_NAMES, shapes: P.CHOICE_SHAPES, items: P.ITEMS,
   next, start, goSetup: () => show('setup'), restart,
   roster: id => setup?.rosterOf(id) || [],
+  autoBoxHtml, willNextBeFinal,
+  isMuted: () => !!sfx.muted,
+  // 발음: 설정이 켜져 있고 소리가 켜져 있을 때만 (다시 듣기 버튼은 force)
+  say: (word, { force = false } = {}) => { if (!force && (!speakOn() || sfx.muted || !unlocked)) return; speakWord(word); },
 };
+function speakOn() { return setup?.settings?.speak !== false; }
 
 function start() {
   if (state.phase !== 'lobby') return;
@@ -316,6 +456,7 @@ function setPlayers(list, ev) {
 function setConfig(cfg) {
   if (!cfg) return;
   state.config = cfg;
+  if (state.phase === 'lobby' || state.phase === 'final' || !auto.endsAt) { auto.on = !!cfg.auto; auto.sec = +cfg.autoSec || auto.sec || 6; }
   st('setTeams', cfg.mode === 'team' ? (cfg.teamCount || 2) : null);
   lobby?.render(state.players, cfg);
   updateLobbySummary();
@@ -379,37 +520,51 @@ function onMsg(m) {
     case 'players': return setPlayers(m.players, m.event);
     case 'countdown':
       document.getElementById('ptsCard')?.classList.remove('show');
-      state.phase = 'countdown'; state.paused = false;
+      state.phase = 'countdown'; state.paused = false; state.qi = -1;
+      if (m.total) state.total = m.total;
+      setAutoEnds(0);
       show('game');
       st('setMode', 'game');
       game.countdown(m.endsAt);
       return renderCtrl();
     case 'question':
       state.phase = 'question'; state.paused = false;
+      state.qi = m.qi ?? state.qi; if (m.total) state.total = m.total;
+      setAutoEnds(0); hush();
       show('game');
       game.showQuestion(m);
       return renderCtrl();
     case 'answered': return game.onAnswered(m);
     case 'itemUsed': return game.onItemUsed(m);
-    case 'paused': state.paused = true; game.onPaused(m); renderCtrl(); return;
-    case 'resumed': state.paused = false; game.onResumed(m); renderCtrl(); return;
+    case 'paused': state.paused = true; game.onPaused(m); setAutoEnds(0); renderCtrl(); return;
+    case 'resumed':
+      state.paused = false; game.onResumed(m);
+      if (state.phase === 'reveal' || state.phase === 'board') setAutoEnds(m.autoEndsAt ?? (auto.on ? now() + auto.sec * 1000 : 0));
+      renderCtrl(); return;
+    case 'auto': return onAuto(m);
+    case 'cheer': return onCheer(m);
     case 'reveal':
       state.phase = 'reveal'; state.paused = false;
       if (m.ranking) state.ranking = m.ranking;
       if (m.teams) state.teams = m.teams;
       state.leader = m.leader || state.leader;
+      state.qi = m.qi ?? state.qi;
+      game.revealedLast = !!m.last;
       show('game');
       game.showReveal(m);
+      setAutoEnds(m.last ? 0 : (m.autoEndsAt ?? (auto.on ? now() + auto.sec * 1000 : 0)));
       return renderCtrl();
     case 'board':
       state.phase = 'board';
       state.ranking = m.ranking || state.ranking; state.teams = m.teams || state.teams;
+      if (m.qi != null) state.qi = m.qi; if (m.total) state.total = m.total;
       game.stop();
       show('board');
       board.showBoard(m);
+      setAutoEnds(m.autoEndsAt ?? (auto.on ? now() + auto.sec * 1000 : 0));
       return renderCtrl();
     case 'final':
-      state.phase = 'final';
+      state.phase = 'final'; setAutoEnds(0);
       state.ranking = m.ranking || state.ranking; state.teams = m.teams || state.teams;
       game.stop();
       show('final');
@@ -444,6 +599,11 @@ function onHello(m) {
     return;
   }
   setConfig(m.config || setup.buildConfig());
+  if (m.config) { auto.on = !!m.config.auto; auto.sec = +m.config.autoSec || auto.sec; }
+  if (m.question) { state.qi = m.question.qi ?? state.qi; state.total = m.question.total || state.total; }
+  if (m.total) state.total = m.total;
+  if (m.qi != null) state.qi = m.qi;
+  if (m.reveal && m.reveal.qi != null) state.qi = m.reveal.qi;
   const leader = state.ranking.find(p => p.rank === 1);
   if (leader && state.ranking.some(p => p.score > 0)) st('setLeader', leader.pid);
   if (state.phase === 'question' || state.phase === 'countdown') {
@@ -452,6 +612,7 @@ function onHello(m) {
   } else if (state.phase === 'reveal' || state.phase === 'board') {
     show('board');
     board.showBoard({ ranking: state.ranking, teams: state.teams }, { title: '지금 순위', sub: '다음을 누르면 계속해요' });
+    setAutoEnds(m.autoEndsAt || 0);
   } else if (state.phase === 'final') {
     show('final');
     board.showFinal({ ranking: state.ranking, teams: state.teams, podium: m.podium }, { restore: true });

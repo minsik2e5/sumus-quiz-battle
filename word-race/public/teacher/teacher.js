@@ -4,6 +4,7 @@
 import { icon, hydrateIcons } from '/shared/icons.js';
 import { ITEM_SLOTS, SLOT_NAMES, SLOT_GROUPS, SLOTS_3D, STATS, ruleLabel, DEFAULT_RULES, FREE_ITEMS } from '/shared/catalog.js';
 import { plateHtml, titleHtml } from '/shared/plate.js';
+import { renderResultCard } from './card.js';
 
 hydrateIcons();
 
@@ -40,6 +41,7 @@ const S = {
   rw: null, rwFilter: 'all',
   tierEdit: null, tierDirty: false, tierDeleted: [],
   it: null, itSaved: '', itPrev: new Map(), itDirty: false, itMissing: false,
+  bk: null, bkMissing: false, er: null, erMissing: false, erRecent: 0,
 };
 
 /* ================= 공통 ================= */
@@ -274,6 +276,7 @@ async function boot() {
     $('#login').hidden = true;
     $('#app').hidden = false;
     render();
+    loadErrors(true).catch(() => {}); // 탭의 오류 배지 (없는 기능이면 조용히)
   } catch (e) { fail(e); }
 }
 
@@ -292,12 +295,14 @@ function render() {
   renderTabs();
   renderBadge();
   const c = curClass();
-  const rw = S.page === 'rewards', it = S.page === 'items', other = rw || it;
+  const rw = S.page === 'rewards', it = S.page === 'items', ad = S.page === 'admin', other = rw || it || ad;
   $('#tabs').hidden = !c && !other;
   $('#noClass').hidden = other || !!c;
   $('#classView').hidden = other || !c;
   $('#rewardView').hidden = !rw;
   $('#itemView').hidden = !it;
+  $('#adminView').hidden = !ad;
+  if (ad) { renderAdminView(); return; }
   if (rw) { renderRewardsView(); return; }
   if (it) { renderItemsView(); return; }
   if (!c) { setTimeout(() => $('#firstClassName')?.focus(), 30); return; }
@@ -306,6 +311,7 @@ function render() {
   $$('.subtabs button').forEach((b) => b.classList.toggle('on', b.dataset.view === S.view));
   $('#rosterView').hidden = S.view !== 'roster';
   $('#gamesView').hidden = S.view !== 'games';
+  if (S.view !== 'games') $('#lastCard').hidden = true;
   if (S.view === 'roster') { renderRoster(); renderPreview(); }
   else renderGames();
 }
@@ -314,7 +320,8 @@ function renderTabs() {
   $('#tabs').innerHTML = S.classes.map((c) => `<button class="tab${c.id === S.cur && S.page === 'class' ? ' on' : ''}" data-cls="${esc(c.id)}">${esc(c.name)} <small>${classStudents(c.id).length}명</small></button>`).join('')
     + `<button class="tab add" data-act="newClass">${icon('plus')}반 만들기</button>`
     + `<span class="tabs-r"><button class="tab rw-tab t-point${S.page === 'rewards' ? ' on' : ''}" data-act="rewards">${icon('gift')}보상${S.pending ? ` <small class="hot">${S.pending} 대기</small>` : ''}</button>`
-    + `<button class="tab it-tab t-gram${S.page === 'items' ? ' on' : ''}" data-act="items">${icon('shirt')}캐릭터 아이템</button></span>`;
+    + `<button class="tab it-tab t-gram${S.page === 'items' ? ' on' : ''}" data-act="items">${icon('shirt')}캐릭터 아이템</button>`
+    + `<button class="tab ad-tab t-word${S.page === 'admin' ? ' on' : ''}" data-act="admin" title="${S.erRecent ? `최근 24시간 오류 ${S.erRecent}건` : '백업 · 오류 기록'}">${icon('database')}백업 · 오류${S.erRecent ? ` <small class="hot">${S.erRecent > 99 ? '99+' : S.erRecent}</small>` : ''}</button></span>`;
 }
 
 function renderHead() {
@@ -449,6 +456,7 @@ async function renderGames(force = false) {
       S.games = r.games || []; S.gamesFor = want;
     } catch (e) { body.innerHTML = ''; fail(e); return; }
   }
+  if (S.view !== 'games' || S.page !== 'class') return;
   $('#gamesEmpty').hidden = S.games.length > 0;
   $('#games thead').hidden = S.games.length === 0;
   body.innerHTML = S.games.map((g) => `
@@ -459,8 +467,23 @@ async function renderGames(force = false) {
       <td class="r"><span class="games-n">${g.players}</span><span class="dim">명</span></td>
       <td class="r"><span class="games-n">${g.questions}</span><span class="dim">문제</span></td>
       <td>${prizeHtml(g.prizes)}</td>
-      <td class="r"><span class="go">결과 보기${icon('chevron-right')}</span></td>
+      <td class="r"><span class="g-acts"><button class="btn xs rc-btn" data-act="card" data-gid="${esc(g.id)}" title="반 단톡방에 올릴 결과 그림">${icon('photo')}결과 카드</button><span class="go">결과 보기${icon('chevron-right')}</span></span></td>
     </tr>`).join('');
+  renderLastCard();
+}
+
+// 게임 기록 맨 위: 방금 끝난 게임의 결과 카드를 한 번에
+function renderLastCard() {
+  const el = $('#lastCard');
+  const g = S.view === 'games' && S.games[0];
+  el.hidden = !g;
+  if (!g) return;
+  const fresh = Date.now() - (g.at || 0) < 6 * 3600e3;
+  const top = Array.isArray(g.top3) ? g.top3.slice(0, 3) : [];
+  const who = top.length ? `<span class="lc-top">${top.map((t, i) => `<span class="lc-p"><i class="medal m${i + 1}">${i + 1}</i>${esc(t.name || '?')}</span>`).join('')}</span>` : '';
+  el.innerHTML = `<span class="lc-ic">${icon('photo')}</span>
+    <div class="lc-t"><b>${fresh ? '방금 게임 결과 카드' : '가장 최근 게임 결과 카드'}</b><small>${fmtDay(g.at)} ${fmtTime(g.at)} · ${esc(g.title || '워드 레이스')}</small>${who}</div>
+    <button class="btn primary sm" data-act="card" data-gid="${esc(g.id)}">${icon('share')}카드 만들기</button>`;
 }
 
 /* ================= 서랍 ================= */
@@ -550,6 +573,7 @@ async function openGame(id) {
   openDrawer(`
     <div class="d-head"><span class="ava lg sq t-quiz">${icon('flag')}</span><div><h3>${esc(g.title || '워드 레이스')}</h3><p>${fmtDay(g.at)} ${fmtTime(g.at)} · ${team ? '팀전' : '개인전'} · 방 ${esc(g.code || '')}</p></div></div>
     <div class="g-prizes">${prizeHtml(g.prizes)}</div>
+    <button class="btn primary xs d-card" data-act="card" data-gid="${esc(g.id)}">${icon('photo')}결과 카드 만들기</button>
     <div class="d-stats">
       <div class="d-stat"><b>${g.players}</b><span>참가 인원</span></div>
       <div class="d-stat"><b>${g.questions}</b><span>문제 수</span></div>
@@ -565,7 +589,233 @@ async function openGame(id) {
         <td class="r c-hide-m">${fmt(x.score)}</td>
         <td class="r">${x.correct}<span class="dim">/${x.total}</span></td>
         <td class="r"><span class="plus-n">${x.points ? '+' + fmt(x.points) : '<span class="dim">0</span>'}</span></td></tr>`).join('')}
-      </tbody></table>` : '<div class="d-empty">기록된 학생이 없어요</div>'}</div>`);
+      </tbody></table>` : '<div class="d-empty">기록된 학생이 없어요</div>'}</div>
+    ${missedHtml(r.missed)}`);
+}
+function missedHtml(list) {
+  if (!Array.isArray(list) || !list.length) return '';
+  const top = list.filter((m) => m && m.word).slice(0, 10);
+  if (!top.length) return '';
+  return `<h4 class="d-sec">${icon('alert-triangle')} 많이 틀린 단어 <small>틀린 학생 수</small></h4>
+    <div class="d-table"><table><tbody>${top.map((m, i) => `<tr><td style="width:36px"><span class="t">${i + 1}</span></td>
+      <td><b>${esc(m.word)}</b> <span class="dim">${esc(m.meaning || '')}</span></td>
+      <td class="r" style="white-space:nowrap"><span class="minus-n">${fmt(m.wrong)}</span><span class="dim">${m.of ? '/' + fmt(m.of) : ''}명</span></td></tr>`).join('')}</tbody></table></div>`;
+}
+
+/* ================= 결과 카드 (반 단톡방 공유용 그림) ================= */
+const RC = { busy: false, file: null, url: '', gid: '' };
+async function openResultCard(gid) {
+  if (!gid || RC.busy) return;
+  RC.busy = true; RC.gid = gid;
+  const wrap = $('#rcModal');
+  wrap.hidden = false;
+  $('#rcStage').innerHTML = `<div class="d-loading"><div class="spin"></div><div>카드를 그리는 중…</div></div>`;
+  $('#rcSave').disabled = true; $('#rcShare').disabled = true; $('#rcShare').hidden = true;
+  if (RC.url) { URL.revokeObjectURL(RC.url); RC.url = ''; }
+  RC.file = null;
+  try {
+    const r = await api('/api/teacher/game?id=' + encodeURIComponent(gid));
+    if (RC.gid !== gid || wrap.hidden) return;
+    const g = r.game || {}, rows = r.results || [];
+    const listed = S.games.find((x) => x.id === gid) || {};
+    const cls = S.classes.find((c) => c.id === (g.class_id || g.classId || listed.class_id)) || curClass();
+    const avOf = (x) => x.avatar || byId(x.student_id || x.studentId)?.avatar || null;
+    let podium = [...rows].filter((x) => x.rank).sort((a, b) => a.rank - b.rank).slice(0, 3)
+      .map((x) => ({ rank: x.rank, name: x.name || '(빠진 학생)', avatar: avOf(x), score: x.score, points: x.points || 0 }));
+    const t3 = Array.isArray(g.top3) ? g.top3 : Array.isArray(listed.top3) ? listed.top3 : null;
+    if (!podium.length && t3) podium = t3.slice(0, 3).map((x, i) => ({ rank: i + 1, name: x.name, avatar: x.avatar, score: x.score, points: x.points || 0 }));
+    else if (t3) podium.forEach((p, i) => { if (!p.avatar && t3[i]?.name === p.name) p.avatar = t3[i].avatar; });
+    const cor = rows.reduce((a, x) => a + (x.correct || 0), 0), tot = rows.reduce((a, x) => a + (x.total || 0), 0);
+    const given = rows.reduce((a, x) => a + (x.points || 0), 0);
+    const { canvas, blob } = await renderResultCard({
+      className: cls?.name || '',
+      game: { title: g.title || listed.title, at: g.at || listed.at, mode: g.mode || listed.mode, players: g.players ?? listed.players, questions: g.questions ?? listed.questions },
+      podium,
+      missed: Array.isArray(r.missed) ? r.missed : null,
+      stats: { rate: tot ? Math.round((cor / tot) * 100) : null, given },
+    });
+    if (RC.gid !== gid || wrap.hidden) return;
+    const d = new Date(g.at || Date.now());
+    const p2 = (n) => String(n).padStart(2, '0');
+    const name = `word-race-${d.getFullYear()}${p2(d.getMonth() + 1)}${p2(d.getDate())}-${p2(d.getHours())}${p2(d.getMinutes())}.png`; // 한글 파일 이름은 일부 브라우저에서 깨짐
+    RC.file = new File([blob], name, { type: 'image/png' });
+    RC.url = URL.createObjectURL(blob);
+    canvas.className = 'rc-canvas';
+    canvas.setAttribute('role', 'img');
+    canvas.setAttribute('aria-label', `${cls?.name || ''} 게임 결과 카드`);
+    $('#rcStage').innerHTML = '';
+    $('#rcStage').appendChild(canvas);
+    $('#rcSave').disabled = false;
+    let can = false;
+    try { can = !!(navigator.canShare && navigator.canShare({ files: [RC.file] })); } catch { can = false; }
+    $('#rcShare').hidden = !can;
+    $('#rcShare').disabled = !can;
+  } catch (e) {
+    if (wrap.hidden) return;
+    $('#rcStage').innerHTML = `<div class="d-empty">카드를 만들지 못했어요</div>`;
+    fail(e);
+  } finally { RC.busy = false; }
+}
+function closeResultCard() {
+  $('#rcModal').hidden = true;
+  RC.gid = '';
+}
+$('#rcX').addEventListener('click', closeResultCard);
+$('#rcModal').addEventListener('click', (e) => { if (e.target.id === 'rcModal') closeResultCard(); });
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('#rcModal').hidden) closeResultCard(); });
+$('#rcSave').addEventListener('click', () => {
+  if (!RC.file) return;
+  const a = document.createElement('a');
+  a.href = RC.url; a.download = RC.file.name;
+  document.body.appendChild(a); a.click(); a.remove();
+  toast('이미지를 저장했어요', 'ok');
+});
+$('#rcShare').addEventListener('click', async () => {
+  if (!RC.file) return;
+  try { await navigator.share({ files: [RC.file], title: '워드 레이스 결과' }); }
+  catch (e) { if (e && e.name !== 'AbortError') toast('공유하지 못했어요. 이미지 저장을 눌러 주세요', 'err'); }
+});
+
+/* ================= 백업 · 오류 ================= */
+async function loadBackups() {
+  try {
+    const r = await api('/api/teacher/backups');
+    S.bk = Array.isArray(r.backups) ? r.backups : []; S.bkMissing = false;
+  } catch (e) {
+    if (e.status === 404) { S.bk = []; S.bkMissing = true; } else throw e;
+  }
+}
+async function loadErrors(quiet = false) {
+  let r;
+  try { r = await api('/api/teacher/errors'); }
+  catch (e) {
+    if (e.status === 404) { S.er = []; S.erMissing = true; return; }
+    if (quiet) return;
+    throw e;
+  }
+  S.er = (Array.isArray(r.errors) ? r.errors : []).slice().sort((a, b) => (b.at || 0) - (a.at || 0));
+  S.erMissing = false;
+  const dayAgo = Date.now() - 864e5;
+  const n = S.er.filter((x) => (x.at || 0) >= dayAgo).reduce((a, x) => a + (Number(x.n) || 1), 0);
+  if (n !== S.erRecent) { S.erRecent = n; renderTabs(); }
+}
+async function renderAdminView(force = false) {
+  if (force || !S.bk) $('#bkList').innerHTML = loadingHtml;
+  if (force || !S.er) $('#erList').innerHTML = loadingHtml;
+  const jobs = [];
+  if (force || !S.bk) jobs.push(loadBackups().then(renderBackups).catch((e) => { $('#bkList').innerHTML = ''; fail(e); }));
+  else renderBackups();
+  if (force || !S.er) jobs.push(loadErrors().then(renderErrors).catch((e) => { $('#erList').innerHTML = ''; fail(e); }));
+  else renderErrors();
+  await Promise.all(jobs);
+}
+const notReady = (what) => `<div class="it-note ad-note"><span class="h-ic t-quiz">${icon('alert-circle')}</span><div><b>${what} 기능을 서버에 준비하고 있어요</b><small>조금 뒤 새로 고침을 눌러 주세요.</small></div></div>`;
+function fmtSize(b) {
+  const n = Number(b) || 0;
+  if (n >= 1048576) return (n / 1048576).toFixed(1) + 'MB';
+  if (n >= 1024) return Math.round(n / 1024) + 'KB';
+  return n + 'B';
+}
+// 'YYYY-MM-DD' 또는 'before-restore-<시각>'
+function bkLabel(date) {
+  const s = String(date || '');
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s);
+  if (m) {
+    const d = new Date(+m[1], +m[2] - 1, +m[3]);
+    return { day: fmtDay(d.getTime()), sub: s, auto: false, t: d.getTime() + 3 * 3600e3 };
+  }
+  const t = /before-restore-(\d+)/.exec(s);
+  if (t) return { day: '되돌리기 전 보관', sub: `${fmtDay(+t[1])} ${fmtTime(+t[1])}`, auto: true, t: +t[1] };
+  return { day: s, sub: '', auto: false, t: Date.parse(s) || 0 };
+}
+function renderBackups() {
+  const box = $('#bkList');
+  $('#bkNow').disabled = S.bkMissing;
+  if (S.bkMissing) { box.innerHTML = notReady('백업'); return; }
+  const list = (S.bk || []).slice().sort((a, b) => bkLabel(b.date).t - bkLabel(a.date).t);
+  const newest = list.find((b) => !bkLabel(b.date).auto);
+  if (!list.length) { box.innerHTML = `<div class="empty-mini"><span class="empty-ic t-pass">${icon('archive')}</span><b>아직 백업이 없어요</b><span>오늘 새벽 3시에 처음 만들어져요. 지금 바로 만들 수도 있어요.</span></div>`; return; }
+  box.innerHTML = list.map((b) => {
+    const L = bkLabel(b.date);
+    return `<div class="bk-row${L.auto ? ' auto' : ''}">
+      <span class="bk-ic">${icon(L.auto ? 'restore' : 'calendar')}</span>
+      <div class="bk-t"><b>${esc(L.day)}${b === newest ? ' <em class="bk-new">최신</em>' : ''}</b><small>${esc(L.sub)}${L.sub ? ' · ' : ''}${fmtSize(b.size)}</small></div>
+      <div class="bk-n"><span>${icon('users')}<b>${fmt(b.students)}</b>명</span><span><i class="coin sm">${icon('point')}</i><b>${fmt(b.points)}</b></span></div>
+      <button class="btn xs" data-act="bkRestore" data-date="${esc(b.date)}">${icon('restore')}이날로 되돌리기</button>
+    </div>`;
+  }).join('');
+}
+function renderErrors() {
+  const box = $('#erList');
+  const list = S.er || [];
+  const total = list.reduce((a, x) => a + (Number(x.n) || 1), 0);
+  $('#erCount').textContent = total ? (total > 999 ? '999+' : String(total)) : '';
+  $('#erCopy').disabled = !list.length; $('#erClear').disabled = !list.length;
+  if (S.erMissing) { box.innerHTML = notReady('오류 기록'); return; }
+  if (!list.length) { box.innerHTML = `<div class="empty-mini"><span class="empty-ic t-pass">${icon('circle-check')}</span><b>오류가 없어요</b><span>모두 잘 돌아가고 있어요.</span></div>`; return; }
+  const dayAgo = Date.now() - 864e5;
+  box.innerHTML = list.map((x) => `<details class="er-row${(x.at || 0) >= dayAgo ? ' recent' : ''}">
+    <summary>
+      <span class="er-when">${fmtDay(x.at)}<small>${fmtTime(x.at)}</small></span>
+      <span class="er-msg"><b>${esc(x.msg || '(내용 없음)')}</b><small>${x.page ? `<i class="er-page">${esc(x.page)}</i>` : ''}${esc(shortUrl(x.url))}</small></span>
+      ${(Number(x.n) || 1) > 1 ? `<span class="er-n">×${fmt(x.n)}</span>` : ''}
+      ${icon('chevron-down', 'er-chev')}
+    </summary>
+    <div class="er-more">${x.stack ? `<pre>${esc(x.stack)}</pre>` : ''}${x.ua ? `<p class="er-ua">${esc(x.ua)}</p>` : ''}${x.url ? `<p class="er-ua">${esc(x.url)}</p>` : ''}</div>
+  </details>`).join('');
+}
+function shortUrl(u) {
+  if (!u) return '';
+  try { const x = new URL(u, location.origin); return x.pathname + (x.search || ''); } catch { return String(u).slice(0, 80); }
+}
+function errorsText() {
+  const list = S.er || [];
+  const lines = [`[말랑 워드 레이스 오류 ${list.length}종 · ${new Date().toLocaleString('ko-KR')} 복사]`];
+  for (const x of list) {
+    lines.push('', `■ ${new Date(x.at || 0).toLocaleString('ko-KR')}${(Number(x.n) || 1) > 1 ? ` (×${x.n})` : ''} · ${x.page || '?'}`);
+    lines.push(`msg: ${x.msg || ''}`);
+    if (x.url) lines.push(`url: ${x.url}`);
+    if (x.ua) lines.push(`ua: ${x.ua}`);
+    if (x.stack) lines.push(String(x.stack).split('\n').slice(0, 12).join('\n'));
+  }
+  return lines.join('\n');
+}
+async function copyText(text) {
+  try { await navigator.clipboard.writeText(text); return true; } catch { /* 아래 방법으로 */ }
+  const ta = document.createElement('textarea');
+  ta.value = text; ta.setAttribute('readonly', ''); ta.style.cssText = 'position:fixed;left:-9999px;top:0';
+  document.body.appendChild(ta); ta.select();
+  let ok = false;
+  try { ok = document.execCommand('copy'); } catch { ok = false; }
+  ta.remove();
+  return ok;
+}
+async function backupNow(btn) {
+  btn.disabled = true;
+  try {
+    await api('/api/teacher/backup/now', {});
+    toast('지금 상태를 백업했어요', 'ok');
+    await loadBackups(); renderBackups();
+  } catch (e) { fail(e); } finally { btn.disabled = S.bkMissing; }
+}
+async function backupRestore(date) {
+  const L = bkLabel(date);
+  const word = '되돌리기';
+  const v = await ask({
+    title: `${L.day} 상태로 되돌리기`, icon: 'restore', danger: true, ok: '되돌리기',
+    text: `지금의 반 · 학생 명단 · 썸어스 포인트 · 게임 기록 · 보상 신청이 모두 ${L.day}${L.sub && !L.auto ? ` (${L.sub})` : ''} 백업 내용으로 바뀌어요.\n그 뒤에 준 포인트나 새 기록은 사라져요.\n\n안전하게, 바꾸기 직전 지금 상태를 먼저 따로 보관해요 (목록의 "되돌리기 전 보관").\n\n정말 되돌리려면 아래에 "${word}"라고 써 주세요.`,
+    fields: [{ label: '확인', placeholder: word, max: 10 }],
+    validate: ([x]) => (x === word ? '' : `"${word}"라고 똑같이 써 주세요`),
+  });
+  if (!v) return;
+  try {
+    await api('/api/teacher/backup/restore', { date });
+    toast(`${L.day} 상태로 되돌렸어요`, 'ok');
+    S.gamesFor = null; S.rw = null; S.it = null;
+    await load();
+    await loadBackups();
+    render();
+  } catch (e) { fail(e); }
 }
 
 /* ================= 동작 ================= */
@@ -1330,6 +1580,24 @@ document.addEventListener('click', async (e) => {
     case 'exportCsv': exportCsv(); break;
     case 'rewards': openRewards(); break;
     case 'items': openPage('items'); break;
+    case 'admin': S.bk = null; S.er = null; openPage('admin'); break;
+    case 'adReload': renderAdminView(true); break;
+    case 'bkNow': backupNow(t); break;
+    case 'bkRestore': backupRestore(t.dataset.date); break;
+    case 'erCopy': {
+      if (!S.er?.length) break;
+      const ok = await copyText(errorsText());
+      toast(ok ? `오류 ${S.er.length}종을 복사했어요. 개발자에게 붙여 보내 주세요` : '복사하지 못했어요', ok ? 'ok' : 'err');
+      break;
+    }
+    case 'erClear': {
+      if (!S.er?.length) break;
+      const v = await ask({ title: '오류 기록 모두 지우기', icon: 'trash', danger: true, ok: '지우기', text: '지운 오류는 다시 볼 수 없어요. 개발자에게 보낼 거라면 먼저 "복사"를 눌러 주세요.' });
+      if (!v) break;
+      try { await api('/api/teacher/errors/clear', {}); S.er = []; S.erRecent = 0; renderErrors(); renderTabs(); toast('오류 기록을 지웠어요', 'ok'); } catch (err) { fail(err); }
+      break;
+    }
+    case 'card': openResultCard(t.dataset.gid); break;
     case 'itReset': itemsReset(); break;
     case 'itSave': itemsSave(); break;
     case 'itRetry': renderItemsView(true); break;
@@ -1431,6 +1699,7 @@ document.addEventListener('visibilitychange', () => {
   if (!S.token || $('#app').hidden || !$('#modal').hidden || Date.now() - hiddenAt < 10000) return;
   S.gamesFor = null;
   refresh();
+  loadErrors(true).catch(() => {});
 });
 
 $('#meUrl').textContent = location.host + '/me';

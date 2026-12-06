@@ -5,6 +5,7 @@
 import {
   SCORE, ITEMS, ITEM_KEYS, ITEM_MAX, ITEM_PER_QUESTION, RECHARGE_STREAK, DEFAULT_TIME,
   TEAM_COLORS, TEAM_NAMES, KINDS, COUNTDOWN_MS, AUTO_NEXT_MS, ANSWER_GRACE_MS, NAME_MAX, TEXT_MAX, CLOSE,
+  AUTO_SEC, FINAL_BOOST, CHEER_KINDS, CHEER_PHASES, CHEER_GAP_MS,
 } from '../public/shared/protocol.js';
 import { gradeKo, gradeEn, norm, meaningsOverlap, firstMask } from './grade.js';
 import { normAvatar, FREE_ITEMS } from '../public/shared/catalog.js';
@@ -23,7 +24,7 @@ const int = (v, lo, hi, def) => {
 
 const DEFAULT_CONFIG = {
   mode: 'solo', teamCount: 2, teamPick: 'auto', kinds: ['mc_en_ko'], order: 'random', count: 20,
-  time: { ...DEFAULT_TIME, grammar: 20 }, words: [], pool: [], trivia: [], triviaEvery: 5, boardEvery: 5, auto: false, typo: false,
+  time: { ...DEFAULT_TIME, grammar: 20 }, words: [], pool: [], trivia: [], triviaEvery: 5, boardEvery: 5, auto: false, autoSec: AUTO_SEC.def, finalBoost: true, typo: false,
   grammar: [], grammarMode: 'off', grammarEvery: 3, grammarCount: 10, passageCount: 0, mixOrder: 'mix',
 };
 
@@ -118,6 +119,8 @@ export function sanitizeConfig(raw) {
     triviaEvery: int(c.triviaEvery, 0, 100, 5),
     boardEvery: int(c.boardEvery, 0, 100, 5),
     auto: c.auto === true,
+    autoSec: int(c.autoSec, AUTO_SEC.min, AUTO_SEC.max, AUTO_SEC.def),
+    finalBoost: c.finalBoost !== false,
     typo: c.typo === true,
     grammar: cleanGrammar(c.grammar),
     grammarMode: ['only', 'mix', 'counts'].includes(c.grammarMode) ? c.grammarMode : 'off',
@@ -147,32 +150,111 @@ export function shuffle(arr, random = Math.random) {
   return a;
 }
 
-/** 오답 보기 3개: 같은 품사 우선, 정답과 뜻/철자 같은 것 제외, 중복 없음 */
+// ── 오답 보기: 헷갈리는 것 우선 ──
+// 영어 보기(mc_ko_en): 철자가 닮은 단어(앞·뒤 글자 같음, 편집 거리 작음, 길이 비슷) + 같은 품사.
+// 한글 보기(mc_en_ko): 같은 품사 + 뜻 길이·끝 글자 비슷 + (조금) 철자가 닮은 단어의 뜻.
+// 점수에 난수를 섞어서 매번 같은 보기만 나오지 않게 한다. 후보 정보는 pool 배열마다 한 번만 계산(WeakMap).
+
+const letters = (s) => String(s ?? '').toLowerCase().replace(/[^a-z]/g, '');
+const POOL_INDEX = new WeakMap();
+function poolIndex(pool) {
+  let idx = POOL_INDEX.get(pool);
+  if (idx) return idx;
+  idx = pool.map((c) => candInfo(c));
+  POOL_INDEX.set(pool, idx);
+  return idx;
+}
+function candInfo(c) {
+  if (!c || typeof c !== 'object') return null;
+  const disp = String(c.meaning ?? '').split(/[,;/]/)[0].replace(/\([^)]*\)|~/g, '').replace(/\s+/g, '');
+  return { c, wn: norm(c.word), mn: norm(c.meaning), wl: letters(c.word), ml: disp.length, mlast: disp.slice(-1), pos: c.pos || '' };
+}
+const FALLBACK_INDEX = FALLBACK_WORDS.map(candInfo);
+
+function commonPrefix(a, b, max = 6) {
+  const n = Math.min(a.length, b.length, max);
+  let i = 0;
+  while (i < n && a[i] === b[i]) i++;
+  return i;
+}
+function commonSuffix(a, b, max = 6) {
+  const n = Math.min(a.length, b.length, max);
+  let i = 0;
+  while (i < n && a[a.length - 1 - i] === b[b.length - 1 - i]) i++;
+  return i;
+}
+/** 편집 거리 (max 넘으면 max+1) */
+export function editDistance(a, b, max = 4) {
+  if (Math.abs(a.length - b.length) > max) return max + 1;
+  if (a === b) return 0;
+  let prev = new Array(b.length + 1), cur = new Array(b.length + 1);
+  for (let j = 0; j <= b.length; j++) prev[j] = j;
+  for (let i = 1; i <= a.length; i++) {
+    cur[0] = i;
+    let rowMin = i;
+    const ca = a.charCodeAt(i - 1);
+    for (let j = 1; j <= b.length; j++) {
+      const v = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (ca === b.charCodeAt(j - 1) ? 0 : 1));
+      cur[j] = v;
+      if (v < rowMin) rowMin = v;
+    }
+    if (rowMin > max) return max + 1;
+    [prev, cur] = [cur, prev];
+  }
+  return Math.min(prev[b.length], max + 1);
+}
+/** 철자 닮음 점수 (0 ~ 약 12) */
+export function spellingLike(a, b) {
+  if (!a || !b) return 0;
+  let s = 0;
+  const pre = commonPrefix(a, b), suf = commonSuffix(a, b);
+  if (pre >= 2) s += pre * 1.2;
+  if (suf >= 2) s += suf;
+  const short = Math.min(a.length, b.length);
+  const ed = editDistance(a, b, 4);
+  if (ed <= 4 && ed < short) s += (5 - ed) * 1.1;
+  s -= Math.min(6, Math.abs(a.length - b.length)) * 0.5;
+  return s;
+}
+
+/** 오답 보기 3개: 헷갈리는 것 우선(난수 섞음), 정답과 뜻이 겹치거나 철자 같은 것 제외, 중복 없음 */
 export function pickDistractors(w, pool, field, random = Math.random, need = 3) {
-  const taken = new Set([field === 'word' ? norm(w.word) : norm(w.meaning)]);
-  const ok = (c) => {
-    if (!c || c.id === w.id) return false;
-    if (norm(c.word) === norm(w.word)) return false;
-    const key = field === 'word' ? norm(c.word) : norm(c.meaning);
+  const me = candInfo(w);
+  const taken = new Set([field === 'word' ? me.wn : me.mn]);
+  const ok = (x) => {
+    if (!x || x.c.id === w.id || !x.wn || x.wn === me.wn) return false;
+    const key = field === 'word' ? x.wn : x.mn;
     if (!key || taken.has(key)) return false;
-    if (meaningsOverlap(c.meaning, w.meaning)) return false;
+    if (meaningsOverlap(x.c.meaning, w.meaning)) return false;
     return true;
   };
-  const out = [];
-  const take = (list) => {
-    for (const c of list) {
-      if (out.length >= need) return;
-      if (ok(c)) {
-        out.push(field === 'word' ? c.word : c.meaning);
-        taken.add(field === 'word' ? norm(c.word) : norm(c.meaning));
-      }
+  const score = (x) => {
+    let s = random() * 3.5;                                  // 매번 조금씩 다르게
+    const samePos = me.pos && x.pos === me.pos;
+    if (field === 'word') {
+      s += spellingLike(me.wl, x.wl);
+      if (samePos) s += 1.5;
+    } else {
+      if (samePos) s += 4;
+      else if (me.mlast && x.mlast === me.mlast) s += 1.5;   // 품사 없을 때: 끝 글자(…다/…한)
+      s -= Math.min(6, Math.abs(me.ml - x.ml)) * 0.5;        // 뜻 길이 비슷
+      s += spellingLike(me.wl, x.wl) * 0.35;                 // 닮은 단어의 뜻도 조금
     }
+    return s;
   };
-  const same = [], other = [];
-  for (const c of pool) (w.pos && c.pos === w.pos ? same : other).push(c);
-  take(shuffle(same, random));
-  take(shuffle(other, random));
-  take(shuffle(FALLBACK_WORDS, random));
+  const idx = poolIndex(pool);
+  // 싼 검사(중복·같은 단어)만 먼저 하고 점수순 정렬 → 비싼 meaningsOverlap 은 위에서부터 필요한 만큼만
+  const cands = [];
+  for (const x of idx) if (x && x.c.id !== w.id && x.wn && x.wn !== me.wn) cands.push({ x, s: score(x) });
+  cands.sort((a, b) => b.s - a.s);
+  const out = [];
+  const take = (x) => {
+    if (out.length >= need || !ok(x)) return;
+    out.push(field === 'word' ? x.c.word : x.c.meaning);
+    taken.add(field === 'word' ? x.wn : x.mn);
+  };
+  for (const { x } of cands) { if (out.length >= need) break; take(x); }
+  if (out.length < need) for (const x of shuffle(FALLBACK_INDEX, random)) take(x);
   return out;
 }
 
@@ -315,9 +397,10 @@ function buildMixed(config, random) {
   return out;
 }
 
-/** 공개용 문제 (정답 없음) */
-function publicQuestion(q, total) {
+/** 공개용 문제 (정답 없음). 마지막 문제면 final:true (+ finalBoost 면 x2:true) */
+function publicQuestion(q, total, config) {
   const pq = { qi: q.qi, n: q.qi + 1, total, kind: q.kind, prompt: q.prompt, pos: q.pos || '', endsAt: q.endsAt, timeLimit: q.timeLimit, isTrivia: !!q.isTrivia };
+  if (q.qi === total - 1) { pq.final = true; if (config && config.finalBoost) pq.x2 = true; }
   if (q.choices) pq.choices = q.choices;
   if (q.len != null) pq.len = q.len;
   if (q.parts) pq.parts = q.parts;
@@ -374,6 +457,8 @@ export class Game {
     this.version = 0;              // 저장할 만한 변화가 생길 때마다 +1
     this._timers = new Map();
     this._out = null;
+    this._cheerAt = new Map();     // pid → 마지막 응원 시각 (저장 안 함)
+    this.autoEndsAt = 0;           // 자동 다음 예정 시각 (0 = 없음)
   }
 
   // ── 출력/타이머 헬퍼 ──
@@ -407,6 +492,32 @@ export class Game {
     this._timers.clear();
   }
   hasPhaseTimer() { return this._timers.has('phase'); }
+
+  // ── 자동 진행 (config.auto + autoSec) ──
+  autoMs() { return (this.config.autoSec || AUTO_NEXT_MS / 1000) * 1000; }
+  /** 정답공개/순위에서 자동 다음 예약 (auto 가 꺼져 있거나 멈춤이면 안 함) */
+  _armAuto() {
+    if (!this.config.auto || this.paused || !(this.phase === 'reveal' || this.phase === 'board')) { this.autoEndsAt = 0; return; }
+    const ms = this.autoMs();
+    this.autoEndsAt = this.now() + ms;
+    this._setTimer('phase', ms, () => { this.autoEndsAt = 0; this._next(); });
+  }
+  _cancelAuto() {
+    if ((this.phase === 'reveal' || this.phase === 'board') && this._timers.has('phase')) this._clearTimer('phase');
+    this.autoEndsAt = 0;
+  }
+  /** 빔: 게임 중 자동 진행 켜기/끄기 {on, sec?} → 빔에 {t:'auto', on, sec, endsAt?} */
+  _setAuto(msg) {
+    const on = msg.on === true || msg.on === 1;
+    if (msg.sec != null) this.config.autoSec = int(msg.sec, AUTO_SEC.min, AUTO_SEC.max, this.config.autoSec || AUTO_SEC.def);
+    this.config.auto = on;
+    this.version++;
+    if (on) this._armAuto(); // 정답공개/순위 중이면 지금부터 autoSec 초 뒤 다음 (다시 누르면 처음부터)
+    else this._cancelAuto();
+    const m = { t: 'auto', on, sec: this.config.autoSec };
+    if (this.autoEndsAt) m.endsAt = this.autoEndsAt;
+    this._emit('host', m);
+  }
 
   get isTeam() { return this.config.mode === 'team'; }
   get q() { return this.questions[this.qi]; }
@@ -540,12 +651,13 @@ export class Game {
     if (this.paused && this.phase === 'question') msg.remaining = this.pausedRemaining;
     if (this.phase === 'countdown') msg.countdown = { endsAt: this.countdownEndsAt };
     if (this.phase === 'question' && this.q) {
-      msg.question = { ...publicQuestion(this.q, this.questions.length), answered: this.answers.size, of: this.onlineCount() };
+      msg.question = { ...publicQuestion(this.q, this.questions.length, this.config), answered: this.answers.size, of: this.onlineCount() };
       msg.answeredPids = [...this.answers.keys()];
     }
     if (this.phase !== 'lobby') { msg.ranking = this.ranking(this.phase === 'board' ? 'board' : 'question'); msg.teams = this.teams(); }
     if (this.phase === 'reveal' && this.lastReveal) msg.reveal = this.lastReveal;
     if (this.phase === 'final') msg.podium = this.podium;
+    if (this.autoEndsAt && (this.phase === 'reveal' || this.phase === 'board')) msg.autoEndsAt = this.autoEndsAt;
     this._emit('host', msg);
   }
 
@@ -568,6 +680,7 @@ export class Game {
         case 'end': if (this.phase !== 'lobby') this._final(); return;
         case 'restart': return this._restart();
         case 'hello': return this._hello();
+        case 'setAuto': return this._setAuto(msg);
         default: return;
       }
     });
@@ -628,12 +741,13 @@ export class Game {
     this.qi = qi;
     this.phase = 'question';
     this.paused = false;
+    this.autoEndsAt = 0;
     this.answers = new Map();
     this.used = new Map();
     this.hints = new Map();
     q.endsAt = this.now() + q.timeLimit * 1000;
     this.version++;
-    const pq = publicQuestion(q, this.questions.length);
+    const pq = publicQuestion(q, this.questions.length, this.config);
     this._emit('host', { t: 'question', ...pq, answered: 0, of: this.onlineCount() });
     this._emit('players', { t: 'question', ...pq });
     this._sendAllTeams();
@@ -663,7 +777,7 @@ export class Game {
       this._clearTimer('phase');
       m.remaining = this.pausedRemaining;
     } else if ((this.phase === 'reveal' || this.phase === 'board') && this._timers.has('phase')) {
-      this._clearTimer('phase'); // auto 모드의 자동 다음을 멈춤
+      this._cancelAuto(); // auto 모드의 자동 다음을 멈춤
     } else return;
     this.paused = true;
     this.version++;
@@ -684,8 +798,9 @@ export class Game {
       this._emit('players', m);
       return;
     }
-    if (this.config.auto && (this.phase === 'reveal' || this.phase === 'board')) this._setTimer('phase', AUTO_NEXT_MS, () => this._next());
+    this._armAuto();
     const m = { t: 'resumed', qi: this.qi };
+    if (this.autoEndsAt) m.autoEndsAt = this.autoEndsAt;
     this._emit('host', m);
     this._emit('players', m);
   }
@@ -705,6 +820,9 @@ export class Game {
     let fastest = null, fastestAt = Infinity;
     const dist = q.choices ? [0, 0, 0, 0] : undefined;
     const typed = q.choices ? undefined : [];
+    const last = this.qi >= this.questions.length - 1;
+    const boost = last && this.config.finalBoost ? FINAL_BOOST : 1;   // 마지막 문제 점수 ×2
+    let nOk = 0, nOf = 0;
     for (const p of this.players.values()) {
       const a = this.answers.get(p.pid);
       const key = this.useKey(p);
@@ -720,7 +838,7 @@ export class Game {
         gain = SCORE.base + SCORE.speed * (Math.min(limitMs, Math.max(0, a.rem)) / limitMs);
         if (p.streak >= SCORE.streakFrom) gain += SCORE.streakBonus;
         if (dbl) gain *= 2;
-        gain = Math.round(gain);
+        gain = Math.round(gain * boost);
         if (a.at < fastestAt) { fastestAt = a.at; fastest = p.pid; }
         if (p.streak % RECHARGE_STREAK === 0) {
           const bag = this.itemsOf(p);
@@ -736,6 +854,7 @@ export class Game {
       }
       p.score += gain;
       p.lastGain = gain;
+      if (a || p.online) { nOf++; if (a && a.ok) nOk++; }
       results.push({ pid: p.pid, ok: !!(a && a.ok), gain, streak: p.streak, double: dbl, answered: !!a });
     }
     this.rankAll();
@@ -749,21 +868,25 @@ export class Game {
         return { correct, of: mem.length, gain: mem.length ? Math.round(gainSum / mem.length) : 0 };
       });
     }
+    q.stat = { ok: nOk, of: nOf };   // 문제별 정답 수 (게임 기록 · 결과 카드용, 스냅샷에 같이 저장)
     const top = ranking[0];
     this.leader = top && top.score > 0 ? top.pid : null;
-    const last = this.qi >= this.questions.length - 1;
     const reveal = {
       qi: q.qi, kind: q.kind, answer: q.answer ?? null, answerText: q.answerText, results, ranking, teams,
       leader: this.leader, prevLeader, fastest, last,
     };
     if (dist) reveal.dist = dist;
+    if (boost > 1) reveal.x2 = true;
     if (q.kind === 'grammar') { reveal.explain = q.explain; reveal.ko = q.ko; reveal.gtype = q.gtype; reveal.part = q.part; reveal.cat = q.cat; }
     if (typed) reveal.typed = typed;
     if (q.pic && !q.isTrivia) reveal.pic = q.pic;
     if (q.kind !== 'trivia') { reveal.word = q.word; reveal.meaning = q.meaning; }
     this.lastReveal = reveal;
     this.version++;
-    this._emit('host', { t: 'reveal', ...reveal });
+    this._armAuto();
+    const hostReveal = { t: 'reveal', ...reveal };
+    if (this.autoEndsAt) hostReveal.autoEndsAt = this.autoEndsAt;
+    this._emit('host', hostReveal);
     const of = this.players.size;
     let ri = 0;
     for (const p of this.players.values()) {
@@ -780,7 +903,6 @@ export class Game {
       p.last = res;
       if (p.online) this._emit(p.pid, res);
     }
-    if (this.config.auto) this._setTimer('phase', AUTO_NEXT_MS, () => this._next());
   }
 
   _board() {
@@ -790,7 +912,10 @@ export class Game {
     const teams = this.teams();
     for (const p of this.players.values()) { p.boardRank = p.rank; p.boardScore = p.score; }
     this.version++;
-    this._emit('host', { t: 'board', ranking, teams, qi: this.qi, total: this.questions.length });
+    this._armAuto();
+    const hb = { t: 'board', ranking, teams, qi: this.qi, total: this.questions.length };
+    if (this.autoEndsAt) hb.autoEndsAt = this.autoEndsAt;
+    this._emit('host', hb);
     const of = this.players.size;
     for (const p of this.players.values()) {
       const m = { t: 'board', rank: p.rank, of, score: p.score };
@@ -799,11 +924,11 @@ export class Game {
       p.last = m;
       if (p.online) this._emit(p.pid, m);
     }
-    if (this.config.auto) this._setTimer('phase', AUTO_NEXT_MS, () => this._next());
   }
 
   _final() {
     this._clearTimer('phase');
+    this.autoEndsAt = 0;
     this.phase = 'final';
     this.paused = false;
     this.rankAll();
@@ -825,6 +950,7 @@ export class Game {
 
   _restart() {
     this._clearTimer('phase');
+    this.autoEndsAt = 0;
     // 끊긴 학생은 명단에서 정리 (다시 오면 같은 pid 로 새로 들어옴)
     for (const p of [...this.players.values()]) {
       if (!p.online) { this._clearTimer(`leave:${p.pid}`); this.players.delete(p.pid); }
@@ -967,7 +1093,7 @@ export class Game {
     }
     if (this.phase === 'countdown') m.countdown = { endsAt: this.countdownEndsAt };
     if (this.phase === 'question' && this.q) {
-      m.question = publicQuestion(this.q, this.questions.length);
+      m.question = publicQuestion(this.q, this.questions.length, this.config);
       if (this.answers.has(p.pid)) m.myAnswer = true;
       const h = this.hints.get(this.useKey(p));
       if (h) m.hint = h;
@@ -1014,6 +1140,7 @@ export class Game {
       switch (msg.t) {
         case 'answer': return this._answer(p, msg);
         case 'item': return this._item(p, msg);
+        case 'cheer': return this._cheer(p, msg);
         case 'pickTeam':
           if (this.phase !== 'lobby' || !this.isTeam || this.config.teamPick !== 'choose') return this._err(p, '지금은 팀을 고를 수 없어요');
           if (this._pick(p, msg.team)) this._teamsChanged({ type: 'team', pid: p.pid });
@@ -1024,6 +1151,16 @@ export class Game {
   }
 
   _err(p, text) { this._emit(p.pid, { t: 'error', msg: text }); }
+
+  /** 응원 (저장 안 함): 정해진 단계에서만, 한 사람 1초에 1번. 넘치면 조용히 버림 */
+  _cheer(p, msg) {
+    if (!CHEER_KINDS.includes(msg.kind) || !CHEER_PHASES.includes(this.phase)) return;
+    const now = this.now();
+    if (now - (this._cheerAt.get(p.pid) || 0) < CHEER_GAP_MS) return;
+    this._cheerAt.set(p.pid, now);
+    if (this._cheerAt.size > MAX_PLAYERS * 3) this._cheerAt.clear();
+    this._emit('host', { t: 'cheer', pid: p.pid, kind: msg.kind });
+  }
 
   _pick(p, team) {
     const t = Number(team);

@@ -82,7 +82,7 @@ function show(id) {
   document.querySelectorAll('.scr.on').forEach((e) => e.classList.remove('on'));
   $(id).classList.add('on');
   S.screen = id;
-  $('vibToggle').classList.toggle('show', id === 's-lobby' || id === 's-team');
+  paintDock();
   if (id !== 's-q') { $('glowDouble').classList.remove('on'); stopTimer(); }
   if (id !== 's-result' && id !== 's-final') document.querySelectorAll('.confetti i').forEach((e) => e.remove());
 }
@@ -145,8 +145,16 @@ let wakeLock = null;
 async function keepAwake() {
   if (!S.joined || !('wakeLock' in navigator) || document.visibilityState !== 'visible') return;
   if (wakeLock && !wakeLock.released) return;
-  try { wakeLock = await navigator.wakeLock.request('screen'); } catch { /* 지원 안 함/거부 */ }
+  try {
+    wakeLock = await navigator.wakeLock.request('screen');
+    wakeLock.addEventListener?.('release', () => { wakeLock = null; });
+  } catch { /* 지원 안 함/거부 */ }
 }
+function releaseAwake() {
+  if (wakeLock) { try { wakeLock.release(); } catch { /* */ } wakeLock = null; }
+}
+// 일부 브라우저는 손으로 누른 뒤에만 허락한다 → 첫 터치에 한 번 더 시도
+document.addEventListener('pointerdown', () => { if (S.joined && !wakeLock) keepAwake(); }, { passive: true });
 
 // 키보드 위로 입력칸 유지 (visualViewport)
 let baseH = 0;
@@ -557,6 +565,7 @@ const H = {
     $('ovPause').classList.toggle('on', S.paused);
     $('ovNet').classList.remove('on');
     keepAwake();
+    paintDock();
     if (m.teamState && typeof m.teamState === 'object') S.mate = m.teamState;
     switch (m.phase) {
       case 'lobby': showLobby(); break;
@@ -640,6 +649,7 @@ const H = {
   kicked() {
     LS.del('wr.pid.' + S.code);
     S.pid = null; S.joined = false;
+    releaseAwake();
     if (S.link) { S.link.close(); S.link = null; }
     $('ovNet').classList.remove('on'); $('ovPause').classList.remove('on');
     setTheme(null);
@@ -791,6 +801,56 @@ $('vibToggle').addEventListener('click', () => {
 });
 $('vibToggle').classList.toggle('off', !S.vib);
 
+// ------------------------------------------------------------------ 응원 (lobby/reveal/board/final 에서만, 1초에 1번)
+const CHEER_SCREENS = new Set(['s-lobby', 's-result', 's-board', 's-final']);
+const CHEER_GAP = 1000;
+let cheerAt = 0, coolTimer = 0;
+function paintDock() {
+  const id = S.screen;
+  const cheer = !!S.joined && CHEER_SCREENS.has(id);
+  const canVib = 'vibrate' in navigator;
+  const dock = cheer || (canVib && (id === 's-team' || id === 's-lobby'));
+  $('cheerDock').classList.toggle('on', dock);
+  $('cheerDock').classList.toggle('cheering', cheer);
+  $('vibToggle').classList.toggle('show', dock && canVib);
+  app.classList.toggle('dock-on', dock);
+}
+function sendCheer(btn) {
+  const kind = btn.dataset.cheer;
+  if (!kind || !S.joined || !CHEER_SCREENS.has(S.screen)) return;
+  const now = Date.now();
+  btn.classList.remove('pop'); void btn.offsetWidth; btn.classList.add('pop');
+  if (now - cheerAt < CHEER_GAP) return; // 너무 빨리 누름: 통통 튀기만 하고 보내지 않음
+  cheerAt = now;
+  send({ t: 'cheer', kind });
+  vibrate(12);
+  if (!reduced) {
+    const fly = document.createElement('span');
+    fly.className = 'cheer-fly';
+    fly.style.setProperty('--fx', `${Math.round((Math.random() - .5) * 26)}px`);
+    fly.innerHTML = btn.querySelector('svg')?.outerHTML || '';
+    btn.appendChild(fly);
+    setTimeout(() => fly.remove(), 950);
+  }
+  const box = $('cheers');
+  box.classList.add('cool');
+  clearTimeout(coolTimer);
+  coolTimer = setTimeout(() => box.classList.remove('cool'), CHEER_GAP);
+}
+$('cheers').addEventListener('pointerdown', (e) => {
+  const b = e.target.closest('.cheer');
+  if (!b) return;
+  e.preventDefault();
+  b.dataset.pd = '1';
+  sendCheer(b);
+});
+$('cheers').addEventListener('click', (e) => { // 키보드 · pointerdown 없는 환경
+  const b = e.target.closest('.cheer');
+  if (!b) return;
+  if (b.dataset.pd) { delete b.dataset.pd; return; }
+  sendCheer(b);
+});
+
 // ------------------------------------------------------------------ 카운트다운
 let countRaf = 0;
 function showCountdown(endsAt) {
@@ -828,7 +888,7 @@ function startQuestion(q) {
   renderQuestion();
   show('s-q');
   startTimer();
-  vibrate(25);
+  vibrate(q.final || q.x2 ? [40, 60, 40] : 25);
   if (isType(q.kind)) setTimeout(() => { if (S.screen === 's-q' && !S.ans) $('typeInput').focus({ preventScroll: true }); }, 380);
 }
 
@@ -873,6 +933,10 @@ function renderQuestion() {
   paintHead($('qN'), $('qKind'), q);
   $('qSecs').textContent = Math.ceil((q.timeMs || 15000) / 1000);
   $('qScore').innerHTML = S.you && S.you.score ? `<small>내 점수</small>${num(S.you.score)}` : '';
+  const fin = !!(q.final || q.x2);
+  $('qFinal').hidden = !fin;
+  $('qFinalT').textContent = q.x2 ? 'FINAL · 점수 2배' : 'FINAL · 마지막 문제';
+  $('s-q').classList.toggle('is-final', fin);
   $('qAsk').textContent = isType(q.kind) ? '문제를 보고 답을 써요' : q.gtype === 'ox' ? '맞으면 O, 틀리면 X' : '빔 화면의 문제를 보고 골라요';
   const body = document.querySelector('#s-q .q-body');
   body.classList.toggle('typing', isType(q.kind));
@@ -1211,9 +1275,9 @@ function setTeamLine(el, t) { const h = teamLineHtml(t); el.innerHTML = h; el.hi
 const CIRCLED = ['①', '②', '③', '④'];
 
 // 내 점수가 어디서 왔는지 (서버 점수식: 기본 + 빠르기 + 연속, 더블이면 ×2)
-function gainParts(r, dbl) {
+function gainParts(r, dbl, x2 = false) {
   if (!r.ok || !(r.gain > 0)) return [];
-  const raw = dbl ? r.gain / 2 : r.gain;
+  const raw = r.gain / ((dbl ? 2 : 1) * (x2 ? 2 : 1));
   const sb = r.streak >= P.SCORE.streakFrom ? P.SCORE.streakBonus : 0;
   const sp = Math.round(raw - P.SCORE.base - sb);
   const out = [];
@@ -1223,6 +1287,7 @@ function gainParts(r, dbl) {
     if (sb) out.push(`연속 +${num(sb)}`);
   }
   if (dbl) out.push('더블 ×2');
+  if (x2) out.push('마지막 문제 ×2');
   return out;
 }
 
@@ -1256,7 +1321,8 @@ function showResult(r) {
 
   const gainEl = $('resGain');
   gainEl.innerHTML = r.ok ? `<span id="gainN">+${num(r.gain)}</span><small>점</small>` : `<span class="miss">${mine ? '아쉬워요!' : '다음엔 꼭!'}</span>`;
-  const parts = gainParts(r, dbl);
+  const x2 = !!(r.x2 || (q && q.x2));
+  const parts = gainParts(r, dbl, x2);
   if (S.q && S.q.qi === r.qi && (S.q.isTrivia || S.q.kind === 'trivia') && r.ok) parts.push('상식 퀴즈');
   $('resWhy').innerHTML = parts.map((x) => `<span>${esc(x)}</span>`).join('');
   $('resWhy').hidden = !parts.length;
@@ -1284,10 +1350,10 @@ function showResult(r) {
   void sc.offsetWidth;
   sc.classList.add('hit');
   if (r.ok) {
-    vibrate([30, 40, 30]);
+    vibrate(25);                 // 정답: 짧게 톡
     confetti(r.streak >= 3 || dbl ? 60 : 36);
     if (r.gain > 0 && !reduced) countUp($('gainN'), r.gain, '+');
-  } else vibrate(200);
+  } else vibrate([70, 60, 70]); // 오답: 두 번 부르르
   if (r.recharged) {
     const it = ITEM_LOOK[r.recharged];
     setTimeout(() => toast(`3연속 정답! ${it ? it.name + ' ' : ''}아이템 충전`, 'gift', 2800, 'gift'), 700);
@@ -1365,7 +1431,6 @@ function showFinal(f) {
     if (medal || teamWin) { confetti(70); setTimeout(() => confetti(50), 900); vibrate([40, 50, 40, 50, 120]); }
     else vibrate(40);
   }, reduced ? 0 : 1700);
-  if (wakeLock) { try { wakeLock.release(); } catch { /* */ } wakeLock = null; }
   // 다시 접속한 폰: final 안에 unlock 이 들어 있다
   const lu = f.unlock && (Array.isArray(f.unlock) ? f.unlock : f.unlock.items);
   if (Array.isArray(lu) && lu.length && !S.unlockSeen) H.unlock({ items: lu });

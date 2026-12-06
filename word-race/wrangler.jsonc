@@ -10,5 +10,7 @@
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["GameRoom"] }, { "tag": "v2", "new_sqlite_classes": ["Academy"] }],
   // 비공개 지문 묶음 (학평·교과서 원문은 공개 저장소에 올리지 않고 여기에만 둔다)
   "kv_namespaces": [{ "binding": "CONTENT", "id": "7c40a59a09fe41808554ac085bee772e" }],
+  // 매일 03:00 (한국) = 18:00 UTC 학원 전체 백업 → KV CONTENT backup:YYYY-MM-DD (35일 보관)
+  "triggers": { "crons": ["0 18 * * *"] },
   "observability": { "enabled": true }
 }
