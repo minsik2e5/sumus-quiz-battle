@@ -1,32 +1,43 @@
-// 대기실: QR · 방 코드 · 입장 인원 · 팀 배정 · 시작 버튼
-import { $, $$, esc, avatarHtml } from './util.js';
+// 대기실: QR · 방 번호 · 출석판(반 명단 카드가 입장하면 켜짐) · 팀 배정 · 시작 버튼
+import { $, $$, esc, avatarHtml, clamp } from './util.js';
+import { icon } from './ic.js';
 import { modal } from './ui.js';
+
+const NEW_MS = 5000;   // "방금" 표시 시간
 
 export function createLobby(root, ctx) {
   root.innerHTML = `
-    <div class="lobby-join card glass-strong">
-      <div class="lj-title">📱 폰으로 들어와요!</div>
-      <div class="lj-qr" id="lQr"></div>
-      <div class="lj-url" id="lUrl"></div>
-      <div class="lj-code-label">방 코드</div>
-      <div class="lj-code" id="lCode"></div>
-    </div>
-    <div class="lobby-title"><span>말랑</span> <span>워드</span> <span>레이스</span></div>
-    <div class="lobby-count"><span class="lc-ic">👥</span><b id="lCount">0</b><small>명</small></div>
-    <div class="lobby-roster card" id="lRoster"></div>
-    <div class="lobby-bottom">
-      <div class="lobby-sum" id="lSum"></div>
-      <div class="lobby-btns">
-        <button class="btn mid ghost" data-l="setup">⚙️ 설정 바꾸기</button>
-        <button class="btn huge primary start-btn" data-l="start" id="lStart">시작! <span>▶</span></button>
-      </div>
+    <div class="lb">
+      <header class="lb-top">
+        <div class="brand"><span class="mark">${icon('flag')}</span><div><h1 class="display">말랑 워드 레이스</h1><small>대기실</small></div></div>
+        <div class="lb-game" id="lSum"></div>
+        <div class="lb-right"><button class="btn" data-l="setup">${icon('chevron-left')}메뉴판으로</button></div>
+      </header>
+      <main class="lb-main">
+        <div class="lb-left">
+          <section class="card join">
+            <h2>${icon('device-mobile')}폰으로 들어와요</h2>
+            <p class="how">카메라로 QR을 찍거나, 주소에 들어가서 방 번호를 넣어요</p>
+            <div class="lj-qr" id="lQr"></div>
+            <div class="lj-url" id="lUrl"></div>
+            <div class="lj-code-label">방 번호</div>
+            <div class="lj-code" id="lCode"></div>
+          </section>
+          <button class="btn pink start-btn" data-l="start" id="lStart">${icon('player-play')}게임 시작</button>
+        </div>
+        <section class="card roster" id="lRoster"></section>
+      </main>
     </div>`;
 
   let lastCode = '';
   let players = [];
   let dragPid = null;
-  const seen = new Set(); // 이미 보인 친구 (새로 들어온 친구만 팝!)
+  let lastCount = -1;
+  const seen = new Set();          // 이미 보인 친구 (새로 들어온 친구만 팝!)
+  const joinedAt = new Map();      // pid → 들어온 시각 ("방금" 표시)
   let firstRender = true;
+  let lastCfg = null;
+  let newTimer = 0;
 
   function setRoom({ code, joinUrl, qrSvg }) {
     if (code && code !== lastCode) {
@@ -39,41 +50,112 @@ export function createLobby(root, ctx) {
 
   function setSummary(html) { $('#lSum', root).innerHTML = html; }
 
-  function render(list, cfg) {
-    players = list;
-    const on = players.filter(p => p.online !== false);
-    const cnt = $('#lCount', root);
-    if (cnt.textContent !== String(on.length)) {
-      cnt.textContent = on.length;
-      cnt.animate([{ transform: 'scale(1.35)' }, { transform: 'scale(1)' }], { duration: 380, easing: 'cubic-bezier(.3,1.6,.5,1)' });
+  // 카드 칸 나누기: 카드가 가장 크게 보이는 열 수
+  function gridFit(n) {
+    const W = 1190, H = 700, G = 16;
+    let best = { cols: 4, rows: 3, h: 0, score: -1 };
+    for (let cols = 3; cols <= 9; cols++) {
+      const rows = Math.max(cols <= 4 ? 3 : 1, Math.ceil(n / cols));
+      const w = (W - (cols - 1) * G) / cols, h = (H - (rows - 1) * G) / rows;
+      const score = Math.min(w, h * 1.3);
+      if (score > best.score + 0.5) best = { cols, rows, h, w, score };
     }
+    return best;
+  }
+
+  function render(list, cfg) {
+    players = list || [];
+    lastCfg = cfg;
+    const on = players.filter(p => p.online !== false);
     $('#lStart', root).disabled = !on.length;
+    $('#lStart', root).innerHTML = on.length ? `${icon('player-play')}게임 시작` : `${icon('hourglass')}친구들을 기다려요`;
     const team = cfg?.mode === 'team';
+    const classId = cfg?.academy?.classId || '';
+    const roster = classId && ctx.roster ? ctx.roster(classId) : [];
+    const className = cfg?.academy?.className || '';
     const R = $('#lRoster', root);
-    R.classList.toggle('team', team);
+
+    // 새로 들어온 친구
+    const now = Date.now();
     const fresh = new Set(on.filter(p => !seen.has(p.pid)).map(p => p.pid));
     on.forEach(p => seen.add(p.pid));
+    if (!firstRender) fresh.forEach(pid => joinedAt.set(pid, now));
     if (fresh.size && !firstRender) ctx.sfx('pop');
-    firstRender = false;
-    const chip = p => `<div class="pchip ${p.online === false ? 'off' : ''} ${fresh.has(p.pid) ? 'new' : ''}" data-pid="${esc(p.pid)}" draggable="true">${avatarHtml(p, 40)}<span>${esc(p.name)}</span></div>`;
-    if (!team) {
-      R.innerHTML = `<div class="ro-h">입장한 친구들 <small>이름을 누르면 내보낼 수 있어요</small></div>
-        <div class="ro-list">${on.length ? on.map(chip).join('') : '<div class="ro-empty">아직 아무도 없어요…<br>QR을 찍어 들어와요! 🙌</div>'}</div>`;
-    } else {
+    const isNew = pid => now - (joinedAt.get(pid) || 0) < NEW_MS;
+    clearTimeout(newTimer);
+    if ([...joinedAt.values()].some(t => now - t < NEW_MS)) newTimer = setTimeout(() => render(players, lastCfg), NEW_MS + 50);
+
+    const byPid = new Map(players.map(p => [p.pid, p]));
+    const rosterPids = new Set(roster.map(s => 'S' + s.id));
+    const guests = on.filter(p => !rosterPids.has(p.pid));
+    const inCount = roster.filter(s => byPid.get('S' + s.id)?.online !== false && byPid.has('S' + s.id)).length;
+    const waiting = roster.filter(s => !byPid.has('S' + s.id));
+
+    let cnt;
+    if (roster.length) cnt = `<b class="num" id="lCount">${inCount}</b><span class="of">/ ${roster.length}</span>입장${guests.length ? ` · 손님 ${guests.length}` : ''}`;
+    else cnt = `<b class="num" id="lCount">${on.length}</b>명 입장`;
+    const total = roster.length ? inCount + guests.length : on.length;
+
+    const foot = roster.length
+      ? (waiting.length
+        ? `${icon('hourglass')}아직 안 들어온 친구 <b>${waiting.slice(0, 14).map(s => esc(s.name)).join(' · ')}${waiting.length > 14 ? ` 외 ${waiting.length - 14}명` : ''}</b>`
+        : `${icon('circle-check')}<b>모두 들어왔어요!</b>`)
+      : `${icon('qrcode')}QR을 찍으면 여기에 나타나요`;
+
+    if (team) {
       const n = cfg.teamCount || 2;
       const cols = [];
       for (let t = 0; t < n; t++) cols.push({ t, ps: on.filter(p => p.team === t) });
       const none = on.filter(p => p.team == null || p.team >= n);
-      R.style.setProperty('--cols', n);
-      R.innerHTML = `<div class="ro-h">팀 정하기 <small>${cfg.teamPick === 'choose' ? '폰에서 팀을 골라요 · ' : ''}끌어서 옮기거나 눌러서 바꿔요</small>
-          <button class="btn xs sky" data-l="shuffle">🔀 팀 섞기</button></div>
-        <div class="teams-cols">${cols.map(c => `
+      const chip = p => `<div class="pchip ${fresh.has(p.pid) && !firstRender ? 'new' : ''}" data-pid="${esc(p.pid)}" draggable="true">${avatarHtml(p, 44, { teamColor: p.team != null && p.team < n ? ctx.teamColors[p.team] : undefined })}<span>${esc(p.name)}</span></div>`;
+      R.innerHTML = `
+        <div class="rh"><h2>팀 정하기</h2>${className ? `<span class="chip cls-tag">${esc(className)}</span>` : ''}
+          <button class="btn xs shuffle" data-l="shuffle">${icon('arrows-shuffle')}팀 섞기</button>
+          <span class="hint">${cfg.teamPick === 'choose' ? '폰에서 팀을 골라요 · ' : ''}끌어서 옮기거나 눌러서 바꿔요</span>
+          <div class="cnt">${cnt}</div></div>
+        ${roster.length ? `<div class="meter">${roster.map(s => `<i class="${byPid.has('S' + s.id) ? 'on' : ''}"></i>`).join('')}</div>` : ''}
+        <div class="teams-cols" style="--cols:${n}">${cols.map(c => `
           <div class="tcol" data-team="${c.t}" style="--tc:${ctx.teamColors[c.t]}">
             <div class="tcol-h"><b>${esc(ctx.teamNames[c.t])}</b><span>${c.ps.length}명</span></div>
             <div class="tcol-list">${c.ps.map(chip).join('')}</div>
           </div>`).join('')}</div>
-        ${none.length ? `<div class="tnone" data-team="-1"><b>아직 팀 없음</b>${none.map(chip).join('')}</div>` : ''}`;
+        ${none.length ? `<div class="tnone" data-team="-1"><b>아직 팀 없음</b>${none.map(chip).join('')}</div>` : ''}
+        <div class="rfoot">${foot}</div>`;
+    } else {
+      const cards = [];
+      for (const s of roster) {
+        const p = byPid.get('S' + s.id);
+        cards.push(p ? { p, no: `${esc(s.num)}번` } : { wait: s, no: `${esc(s.num)}번` });
+      }
+      guests.forEach(p => cards.push({ p, no: '손님', guest: true }));
+      if (!roster.length) cards.length = 0, on.forEach(p => cards.push({ p, no: '' }));
+      const fit = gridFit(Math.max(cards.length, 1));
+      const scroll = fit.h < 120;
+      const h = scroll ? 150 : fit.h;
+      const av = Math.round(clamp(h - 62, 46, 158));
+      const nm = Math.round(clamp(h * 0.12, 17, 26));
+      const kid = c => {
+        if (c.wait) return `<div class="kid wait"><span class="no">${c.no}</span><span class="slot">${icon('user')}</span><span class="nm">${esc(c.wait.name)}</span></div>`;
+        const p = c.p, off = p.online === false;
+        return `<div class="kid ${off ? 'off' : ''} ${c.guest ? 'guest' : ''} ${fresh.has(p.pid) && !firstRender ? 'pop' : ''}" data-pid="${esc(p.pid)}" title="눌러서 내보내기">
+          ${c.no ? `<span class="no">${c.no}</span>` : ''}${isNew(p.pid) && !off ? '<span class="new">방금</span>' : `<span class="ok">${icon(off ? 'zzz' : 'check', '', 3)}</span>`}
+          ${avatarHtml(p, av)}<span class="nm">${esc(p.name)}</span></div>`;
+      };
+      R.innerHTML = `
+        <div class="rh"><h2>${roster.length ? '출석판' : '입장한 친구들'}</h2>${className ? `<span class="chip cls-tag">${esc(className)}</span>` : ''}
+          <div class="cnt">${cnt}</div></div>
+        ${roster.length ? `<div class="meter">${roster.map(s => `<i class="${byPid.has('S' + s.id) ? 'on' : ''}"></i>`).join('')}</div>` : ''}
+        <div class="kids ${scroll ? 'scroll' : ''}" style="--cols:${fit.cols};--rows:${fit.rows};--av:${av}px;--nm:${nm}px">
+          ${cards.length ? cards.map(kid).join('') : `<div class="ro-empty">${icon('device-mobile')}<span>아직 아무도 없어요<br>QR을 찍어 들어와요!</span></div>`}
+        </div>
+        <div class="rfoot">${foot}<span class="r">${cards.some(c => c.p) ? '카드를 누르면 내보낼 수 있어요' : ''}</span></div>`;
     }
+    if (total !== lastCount) {
+      const c = $('#lCount', root);
+      if (c && lastCount >= 0) c.animate([{ transform: 'scale(1.4)' }, { transform: 'scale(1)' }], { duration: 380, easing: 'cubic-bezier(.3,1.6,.5,1)' });
+      lastCount = total;
+    }
+    firstRender = false;
   }
 
   async function playerMenu(pid) {
@@ -83,8 +165,8 @@ export function createLobby(root, ctx) {
     const team = cfg?.mode === 'team';
     const buttons = [];
     if (team) for (let t = 0; t < (cfg.teamCount || 2); t++) if (t !== p.team) buttons.push({ label: `${ctx.teamNames[t]}으로`, value: 'team' + t, style: `background:${ctx.teamColors[t]};color:#fff` });
-    buttons.push({ label: '내보내기', value: 'kick', cls: 'danger' }, { label: '취소', value: null, cls: 'ghost' });
-    const v = await modal({ title: `${avatarHtml(p, 56)} ${esc(p.name)}`, body: team ? '어느 팀으로 옮길까요?' : '이 친구를 내보낼까요?', buttons });
+    buttons.push({ label: `${icon('logout')}내보내기`, value: 'kick', cls: 'danger' }, { label: '취소', value: null, cls: 'ghost' });
+    const v = await modal({ title: `${avatarHtml(p, 64)} ${esc(p.name)}`, body: team ? '어느 팀으로 옮길까요?' : '이 친구를 내보낼까요?', buttons });
     if (v === 'kick') {
       const ok = await modal({ title: `${esc(p.name)} 내보내기`, body: '정말 내보낼까요? 다시 들어올 수는 있어요.', buttons: [{ label: '내보내기', value: true, cls: 'danger' }, { label: '취소', value: false, cls: 'ghost' }] });
       if (ok) ctx.send({ t: 'kick', pid });
@@ -93,7 +175,7 @@ export function createLobby(root, ctx) {
 
   root.addEventListener('click', e => {
     const b = e.target.closest('[data-l],[data-pid]');
-    if (!b) return;
+    if (!b || b.disabled) return;
     if (b.dataset.pid) return playerMenu(b.dataset.pid);
     const a = b.dataset.l;
     if (a === 'start') ctx.start();
@@ -101,7 +183,7 @@ export function createLobby(root, ctx) {
     else if (a === 'shuffle') { ctx.send({ t: 'shuffleTeams' }); ctx.sfx('whoosh'); }
   });
   root.addEventListener('dragstart', e => {
-    const c = e.target.closest('[data-pid]');
+    const c = e.target.closest('.pchip[data-pid]');
     if (!c) return;
     dragPid = c.dataset.pid;
     e.dataTransfer.effectAllowed = 'move';
@@ -125,5 +207,5 @@ export function createLobby(root, ctx) {
     dragPid = null;
   });
 
-  return { setRoom, render, setSummary };
+  return { setRoom, render, setSummary, refresh: () => render(players, lastCfg) };
 }

@@ -1,6 +1,28 @@
 // 말랑 워드 레이스 — 선생님 명단 · 썸어스 포인트 (/teacher)
 // 토큰은 localStorage['wr.teacher'] (빔 화면 /host 와 같은 열쇠) — 여기서 로그인하면 빔에서도 로그인된 상태.
 
+import { ICONS, icon, hydrateIcons } from '/shared/icons.js';
+import { ITEM_SLOTS, SLOT_NAMES, STATS, ruleLabel, DEFAULT_RULES, FREE_ITEMS } from '/shared/catalog.js';
+
+// 이 화면에서 쓰는데 공용 icons.js 에 아직 없는 Tabler 아이콘 (MIT, outline) — 공용 파일은 건드리지 않고 여기서 보탠다
+const EXTRA_ICONS = {
+  bell: '<path d="M10 5a2 2 0 1 1 4 0a7 7 0 0 1 4 6v3a4 4 0 0 0 2 3h-16a4 4 0 0 0 2 -3v-3a7 7 0 0 1 4 -6" /><path d="M9 17v1a3 3 0 0 0 6 0v-1" />',
+  'bell-off': '<path d="M9.346 5.353c.21 -.129 .428 -.246 .654 -.353a2 2 0 1 1 4 0a7 7 0 0 1 4 6v3m-1 3h-13a4 4 0 0 0 2 -3v-3a6.996 6.996 0 0 1 1.273 -3.707" /><path d="M9 17v1a3 3 0 0 0 6 0v-1" /><path d="M3 3l18 18" />',
+  download: '<path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2 -2v-2" /><path d="M7 11l5 5l5 -5" /><path d="M12 4l0 12" />',
+  trash: '<path d="M4 7l16 0" /><path d="M10 11l0 6" /><path d="M14 11l0 6" /><path d="M5 7l1 12a2 2 0 0 0 2 2h8a2 2 0 0 0 2 -2l1 -12" /><path d="M9 7v-3a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v3" />',
+  logout: '<path d="M14 8v-2a2 2 0 0 0 -2 -2h-7a2 2 0 0 0 -2 2v12a2 2 0 0 0 2 2h7a2 2 0 0 0 2 -2v-2" /><path d="M9 12h12l-3 -3" /><path d="M18 15l3 -3" />',
+  'clipboard-list': '<path d="M9 5h-2a2 2 0 0 0 -2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2 -2v-12a2 2 0 0 0 -2 -2h-2" /><path d="M9 5a2 2 0 0 1 2 -2h2a2 2 0 0 1 2 2a2 2 0 0 1 -2 2h-2a2 2 0 0 1 -2 -2" /><path d="M9 12l.01 0" /><path d="M13 12l2 0" /><path d="M9 16l.01 0" /><path d="M13 16l2 0" />',
+  'device-tv': '<path d="M3 9a2 2 0 0 1 2 -2h14a2 2 0 0 1 2 2v9a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2l0 -9" /><path d="M16 3l-4 4l-4 -4" />',
+  package: '<path d="M12 3l8 4.5l0 9l-8 4.5l-8 -4.5l0 -9l8 -4.5" /><path d="M12 12l8 -4.5" /><path d="M12 12l0 9" /><path d="M12 12l-8 -4.5" /><path d="M16 5.25l-8 4.5" />',
+  'alert-circle': '<path d="M3 12a9 9 0 1 0 18 0a9 9 0 0 0 -18 0" /><path d="M12 8v4" /><path d="M12 16h.01" />',
+  'circle-x': '<path d="M3 12a9 9 0 1 0 18 0a9 9 0 1 0 -18 0" /><path d="M10 10l4 4m0 -4l-4 4" />',
+  ban: '<path d="M3 12a9 9 0 1 0 18 0a9 9 0 1 0 -18 0" /><path d="M5.7 5.7l12.6 12.6" />',
+  sparkles: '<path d="M16 18a2 2 0 0 1 2 2a2 2 0 0 1 2 -2a2 2 0 0 1 -2 -2a2 2 0 0 1 -2 2zm0 -12a2 2 0 0 1 2 2a2 2 0 0 1 2 -2a2 2 0 0 1 -2 -2a2 2 0 0 1 -2 2zm-7 12a6 6 0 0 1 6 -6a6 6 0 0 1 -6 -6a6 6 0 0 1 -6 6a6 6 0 0 1 6 6z" />',
+  'hand-stop': '<path d="M8 13v-7.5a1.5 1.5 0 0 1 3 0v6.5" /><path d="M11 5.5v-2a1.5 1.5 0 1 1 3 0v8.5" /><path d="M14 5.5a1.5 1.5 0 0 1 3 0v6.5" /><path d="M17 7.5a1.5 1.5 0 0 1 3 0v8.5a6 6 0 0 1 -6 6h-2h.208a6 6 0 0 1 -5.012 -2.7a69.74 69.74 0 0 1 -.196 -.3c-.312 -.479 -1.407 -2.388 -3.286 -5.728a1.5 1.5 0 0 1 .536 -2.022a1.867 1.867 0 0 1 2.28 .28l1.47 1.47" />',
+};
+for (const [k, v] of Object.entries(EXTRA_ICONS)) if (!ICONS[k]) ICONS[k] = v;
+hydrateIcons();
+
 const KEY = 'wr.teacher';
 const CLS_KEY = 'wr.teacher.cls';
 const STEP_KEY = 'wr.teacher.step';
@@ -33,6 +55,7 @@ const S = {
   pending: null,            // 기다리는 보상 신청 수 (null = 아직 모름)
   rw: null, rwFilter: 'all',
   tierEdit: null, tierDirty: false, tierDeleted: [],
+  it: null, itSaved: '', itPrev: new Map(), itDirty: false, itMissing: false,
 };
 
 /* ================= 공통 ================= */
@@ -71,7 +94,7 @@ function toast(msg, kind = '') {
   const box = $('#toasts');
   const el = document.createElement('div');
   el.className = 'toast ' + kind;
-  el.textContent = msg;
+  el.innerHTML = icon(kind === 'err' ? 'alert-circle' : kind === 'gift' ? 'gift' : kind === 'ok' ? 'circle-check' : 'point') + `<span>${esc(msg)}</span>`;
   box.appendChild(el);
   while (box.children.length > 3) box.firstChild.remove();
   setTimeout(() => { el.classList.add('out'); setTimeout(() => el.remove(), 320); }, kind === 'err' ? 3600 : 2400);
@@ -106,36 +129,65 @@ function fmtTime(at) {
 }
 const fmtShort = (at) => { const d = new Date(at); return `${d.getMonth() + 1}/${d.getDate()}`; };
 
-/* ---------- 아바타 (캐릭터가 있으면 이모지, 없으면 이름 글자) ---------- */
-const EMOJI = { bear: '🐻', cat: '🐱', dog: '🐶', puppy: '🐶', rabbit: '🐰', bunny: '🐰', fox: '🦊', panda: '🐼', pig: '🐷', frog: '🐸', chick: '🐥', duck: '🦆', penguin: '🐧', tiger: '🐯', lion: '🦁', koala: '🐨', monkey: '🐵', mouse: '🐭', hamster: '🐹', cow: '🐮', owl: '🦉', unicorn: '🦄', sheep: '🐑', raccoon: '🦝', seal: '🦭', dino: '🦖', whale: '🐳', otter: '🦦', hedgehog: '🦔', deer: '🦌', elephant: '🐘', giraffe: '🦒', bird: '🐦', octopus: '🐙', turtle: '🐢', horse: '🐴', wolf: '🐺', squirrel: '🐿️', sloth: '🦥', alpaca: '🦙', shiba: '🐕', ghost: '👻', bee: '🐝', dragon: '🐲', capybara: '🦫', hippo: '🦛' };
+/* ---------- 아바타: 학생 캐릭터를 작은 그림으로 (clay.js 는 처음 필요할 때 불러옴) ---------- */
+// 그림이 나오기 전·실패했을 때는 캐릭터 색 동그라미 + 이름 글자
 const PALETTE = ['#ff9cbb', '#ffb35c', '#ffd85a', '#8edb75', '#5fd3be', '#72b8ff', '#a99bff', '#c69472', '#b8bfcc', '#fff3e0'];
 const SOFT = ['#ff9cbb', '#ffb35c', '#8edb75', '#5fd3be', '#72b8ff', '#a99bff', '#f59bd6', '#7fc8f8'];
 function hash(s) { let h = 0; for (const c of String(s)) h = (h * 31 + c.charCodeAt(0)) | 0; return Math.abs(h); }
+const AV_SIZE = 128;
+const AV = { url: new Map(), spec: new Map(), ids: new Map(), busy: new Set(), clay: null, timer: 0 };
+const avColor = (a) => (typeof a.color === 'string' && /^#[0-9a-f]{6}$/i.test(a.color) ? a.color : PALETTE[Number(a.color) || 0] || PALETTE[0]);
+function avId(a) {
+  const k = JSON.stringify(a);
+  if (!AV.ids.has(k)) { const id = 'a' + AV.ids.size; AV.ids.set(k, id); AV.spec.set(id, a); }
+  return AV.ids.get(k);
+}
 function avatar(st, lg = false) {
-  const a = st.avatar;
-  if (a && a.animal) {
-    const col = typeof a.color === 'number' ? PALETTE[a.color] || PALETTE[0] : PALETTE[0];
-    return `<span class="ava${lg ? ' lg' : ''}" style="--ava:${col}">${EMOJI[a.animal] || '🐾'}</span>`;
-  }
   const nm = String(st.name || '?');
   const t = nm.length >= 3 ? nm.slice(-2) : nm.slice(0, 2);
-  return `<span class="ava init${lg ? ' lg' : ''}" style="--ava:${SOFT[hash(st.id || nm) % SOFT.length]}">${esc(lg ? t : t.slice(0, 1))}</span>`;
+  const txt = `<span class="ava-t">${esc(lg ? t : t.slice(0, 1))}</span>`;
+  const a = st.avatar && typeof st.avatar === 'object' && st.avatar.animal ? st.avatar : null;
+  const cls = 'ava' + (lg ? ' lg' : '');
+  if (!a) return `<span class="${cls} init" style="--ava:${SOFT[hash(st.id || nm) % SOFT.length]}">${txt}</span>`;
+  const id = avId(a), url = AV.url.get(id);
+  if (url) return `<span class="${cls} pic" style="--ava:${avColor(a)}"><img src="${url}" alt=""></span>`;
+  if (url === '') return `<span class="${cls}" style="--ava:${avColor(a)}">${txt}</span>`; // 그리기 실패 → 색 동그라미
+  schedAvatars();
+  return `<span class="${cls}" style="--ava:${avColor(a)}" data-av="${id}">${txt}</span>`;
+}
+function schedAvatars() { if (!AV.timer) AV.timer = setTimeout(() => { AV.timer = 0; hydrateAvatars(); }, 30); }
+async function hydrateAvatars() {
+  const want = [...new Set($$('[data-av]').map((el) => el.dataset.av))].filter((id) => !AV.busy.has(id) && !AV.url.has(id));
+  if (!want.length) return;
+  if (!AV.clay) AV.clay = import('/shared/clay.js').catch((e) => { console.warn('clay.js 못 불러옴', e); return null; });
+  const clay = await AV.clay;
+  for (const id of want) {
+    AV.busy.add(id);
+    let url = '';
+    try { if (clay?.avatarImage) url = (await clay.avatarImage(AV.spec.get(id), AV_SIZE)) || ''; } catch (e) { console.warn('avatarImage', e); }
+    AV.busy.delete(id);
+    AV.url.set(id, url);
+    for (const el of $$(`[data-av="${id}"]`)) {
+      el.removeAttribute('data-av');
+      if (url) { el.classList.add('pic'); el.innerHTML = `<img src="${url}" alt="">`; }
+    }
+  }
 }
 function rankChip(rank, of) {
   return `<span class="rk${rank <= 3 ? ' r' + rank : ''}" title="${of}명 중 ${rank}등">${rank}<small>/${of}</small></span>`;
 }
-const MEDAL = ['', '🥇', '🥈', '🥉'];
+const medal = (rank) => `<span class="medal m${rank}">${rank}</span>`;
 const TEAM = [{ n: '빨강팀', c: '#ff5c6c' }, { n: '파랑팀', c: '#3d8bff' }, { n: '초록팀', c: '#2fbf71' }, { n: '노랑팀', c: '#ffb800' }];
 
 /* ---------- 대화창 ---------- */
-function ask({ title, text = '', fields = [], ok = '확인', danger = false, validate }) {
+function ask({ title, icon: ic = '', text = '', fields = [], ok = '확인', danger = false, validate }) {
   return new Promise((resolve) => {
     const wrap = $('#modal'), form = $('#modalForm');
-    $('#modalTitle').textContent = title;
+    $('#modalTitle').innerHTML = (ic ? `<span class="h-ic${danger ? ' t-pink' : ' t-word'}">${icon(ic)}</span>` : '') + `<span>${esc(title)}</span>`;
     $('#modalText').textContent = text;
     $('#modalErr').textContent = '';
     $('#modalFields').innerHTML = fields.map((f, i) => f.type === 'textarea' ? `<label class="field"><span>${esc(f.label)}</span>
-      <textarea data-i="${i}" rows="${f.rows || 12}" maxlength="${f.max || 20000}" placeholder="${esc(f.placeholder || '')}" style="width:100%;font-size:16px;padding:10px 12px;border-radius:14px;border:2px solid #eadff2;resize:vertical">${esc(f.value ?? '')}</textarea></label>` : `<label class="field"><span>${esc(f.label)}</span>
+      <textarea data-i="${i}" rows="${f.rows || 12}" maxlength="${f.max || 20000}" placeholder="${esc(f.placeholder || '')}">${esc(f.value ?? '')}</textarea></label>` : `<label class="field"><span>${esc(f.label)}</span>
       <input data-i="${i}" type="${f.type || 'text'}" ${f.inputmode ? `inputmode="${f.inputmode}"` : ''} maxlength="${f.max || 40}" value="${esc(f.value ?? '')}" placeholder="${esc(f.placeholder || '')}" autocomplete="${f.type === 'password' ? 'new-password' : 'off'}"></label>`).join('');
     const yes = $('#modalYes');
     yes.textContent = ok;
@@ -162,7 +214,7 @@ function ask({ title, text = '', fields = [], ok = '확인', danger = false, val
 /* ================= 명단 한 번에 가져오기 ([반] + 번호 이름 포인트) ================= */
 async function importAll() {
   const v = await ask({
-    title: '📋 명단 한 번에 가져오기',
+    title: '명단 한 번에 가져오기', icon: 'clipboard-list',
     text: '[반 이름] 줄 아래에 "번호 이름 포인트"를 한 줄씩 써요. 없는 반은 새로 만들고, 같은 번호는 이름·포인트가 바뀌어요.',
     fields: [{ label: '명단', type: 'textarea', placeholder: '[중2]\n1 홍길동 120\n2 김하나 85\n[중3]\n1 이두리 300' }],
     ok: '가져오기',
@@ -172,7 +224,7 @@ async function importAll() {
   try {
     const r = await api('/api/teacher/import', { text: v[0] });
     const msg = (r.classes || []).map((c) => `${c.cls} ${c.added + c.updated}명`).join(' · ');
-    toast(`가져왔어요 ✅ ${msg}`, 'ok');
+    toast(`가져왔어요 · ${msg}`, 'ok');
     const bad = (r.classes || []).flatMap((c) => c.errors || []);
     if (bad.length) toast(`못 읽은 줄 ${bad.length}개: ${bad.slice(0, 2).join(', ')}`, 'err');
     await refresh();
@@ -213,7 +265,7 @@ $('#loginForm').addEventListener('submit', async (e) => {
     const r = await api('/api/teacher/login', { password: p1 });
     S.token = r.token; lsSet(KEY, r.token);
     $('#login').hidden = true;
-    toast(r.created ? '비밀번호를 정했어요! 환영해요 🎉' : '어서 오세요, 선생님! 👋', 'ok');
+    toast(r.created ? '비밀번호를 정했어요! 환영해요' : '어서 오세요, 선생님!', 'ok');
     await boot();
   } catch (ex) {
     if (ex.status === 401 || ex.status === 429 || ex.status === 400) err(ex.message);
@@ -256,12 +308,14 @@ function render() {
   renderTabs();
   renderBadge();
   const c = curClass();
-  const rw = S.page === 'rewards';
-  $('#tabs').hidden = !c && !rw;
-  $('#noClass').hidden = rw || !!c;
-  $('#classView').hidden = rw || !c;
+  const rw = S.page === 'rewards', it = S.page === 'items', other = rw || it;
+  $('#tabs').hidden = !c && !other;
+  $('#noClass').hidden = other || !!c;
+  $('#classView').hidden = other || !c;
   $('#rewardView').hidden = !rw;
+  $('#itemView').hidden = !it;
   if (rw) { renderRewardsView(); return; }
+  if (it) { renderItemsView(); return; }
   if (!c) { setTimeout(() => $('#firstClassName')?.focus(), 30); return; }
   lsSet(CLS_KEY, c.id);
   renderHead();
@@ -274,8 +328,9 @@ function render() {
 
 function renderTabs() {
   $('#tabs').innerHTML = S.classes.map((c) => `<button class="tab${c.id === S.cur && S.page === 'class' ? ' on' : ''}" data-cls="${esc(c.id)}">${esc(c.name)} <small>${classStudents(c.id).length}명</small></button>`).join('')
-    + `<button class="tab add" data-act="newClass">＋ 반 만들기</button>`
-    + `<button class="tab rw-tab${S.page === 'rewards' ? ' on' : ''}" data-act="rewards">🎁 보상${S.pending ? ` <small class="hot">${S.pending} 대기</small>` : ''}</button>`;
+    + `<button class="tab add" data-act="newClass">${icon('plus')}반 만들기</button>`
+    + `<span class="tabs-r"><button class="tab rw-tab t-point${S.page === 'rewards' ? ' on' : ''}" data-act="rewards">${icon('gift')}보상${S.pending ? ` <small class="hot">${S.pending} 대기</small>` : ''}</button>`
+    + `<button class="tab it-tab t-gram${S.page === 'items' ? ' on' : ''}" data-act="items">${icon('shirt')}캐릭터 아이템</button></span>`;
 }
 
 function renderHead() {
@@ -285,10 +340,10 @@ function renderHead() {
   const top = [...list].sort((a, b) => b.points - a.points)[0];
   const pinned = list.filter((s) => s.hasPin).length;
   $('#classStats').innerHTML = `
-    <span class="stat">👩‍🎓 학생 <b>${list.length}</b>명</span>
-    <span class="stat"><span class="coin sm">S</span> 반 전체 <b>${fmt(total)}</b></span>
-    ${top && top.points > 0 ? `<span class="stat">👑 포인트 1등 <b>${esc(top.name)}</b></span>` : ''}
-    ${list.length ? `<span class="stat">🔑 비밀번호 정한 학생 <b>${pinned}</b>/${list.length}</span>` : ''}`;
+    <span class="stat">${icon('users')} 학생 <b>${list.length}</b>명</span>
+    <span class="stat"><span class="coin sm">${icon('point')}</span> 반 전체 <b>${fmt(total)}</b></span>
+    ${top && top.points > 0 ? `<span class="stat">${icon('crown')} 포인트 1등 <b>${esc(top.name)}</b></span>` : ''}
+    ${list.length ? `<span class="stat">${icon('key')} 비밀번호 정한 학생 <b>${pinned}</b>/${list.length}</span>` : ''}`;
 }
 
 function renderRoster() {
@@ -302,20 +357,20 @@ function renderRoster() {
   $('#rosterBody').innerHTML = list.map((s) => `
     <tr data-id="${esc(s.id)}" class="${S.sel.has(s.id) ? 'sel' : ''}">
       <td class="c-ck"><button class="ck${S.sel.has(s.id) ? ' on' : ''}" data-act="ck" aria-label="${esc(s.name)} 선택"></button></td>
-      <td class="c-num"><span class="num">${esc(s.num)}</span></td>
+      <td class="c-num"><span class="nm-n">${esc(s.num)}</span></td>
       <td class="c-name"><button class="who" data-act="open">${avatar(s)}<b>${esc(s.name)}</b></button></td>
       <td class="c-pts"><span class="pts">
-        <button class="qb minus" data-act="quick" data-d="-1" title="${S.step} 빼기" aria-label="${S.step} 빼기">－</button>
-        <span class="pts-n${s.points ? '' : ' zero'}">${fmt(s.points)}</span><span class="coin">S</span>
-        <button class="qb plus" data-act="quick" data-d="1" title="${S.step} 주기" aria-label="${S.step} 주기">＋</button>
+        <button class="qb minus" data-act="quick" data-d="-1" title="${S.step} 빼기" aria-label="${S.step} 빼기">${icon('minus', '', 2.6)}</button>
+        <span class="pts-n${s.points ? '' : ' zero'}">${fmt(s.points)}</span><span class="coin">${icon('point')}</span>
+        <button class="qb plus" data-act="quick" data-d="1" title="${S.step} 주기" aria-label="${S.step} 주기">${icon('plus', '', 2.6)}</button>
       </span></td>
-      <td class="c-pin">${s.hasPin ? '<span class="chip ok">✓ 설정됨</span>' : '<span class="chip no">아직 안 정함</span>'}</td>
+      <td class="c-pin">${s.hasPin ? `<span class="pill ok">${icon('check')}설정됨</span>` : '<span class="pill no">아직 안 정함</span>'}</td>
       <td class="c-games">${s.games ? `<span class="games-n">${s.games}</span><span class="dim">판</span>` : '<span class="dim">—</span>'}</td>
       <td class="c-recent">${(s.recent || []).length ? s.recent.map((r) => rankChip(r.rank, r.of)).join('') : '<span class="dim">—</span>'}</td>
       <td class="c-act"><span class="acts">
-        <button class="ib" data-act="edit" title="이름·번호 고치기">✏️</button>
-        <button class="ib" data-act="pin" title="비밀번호(PIN) 초기화">🔑</button>
-        <button class="ib del" data-act="remove" title="명단에서 빼기">🗑️</button>
+        <button class="ib" data-act="edit" title="이름·번호 고치기" aria-label="이름·번호 고치기">${icon('pencil')}</button>
+        <button class="ib" data-act="pin" title="비밀번호(PIN) 초기화" aria-label="비밀번호 초기화">${icon('key')}</button>
+        <button class="ib del" data-act="remove" title="명단에서 빼기" aria-label="명단에서 빼기">${icon('trash')}</button>
       </span></td>
     </tr>`).join('');
   renderBulk();
@@ -327,7 +382,7 @@ function renderBulk() {
   const all = $('#ckAll');
   all.className = 'ck' + (n && n === list.length ? ' on' : n ? ' part' : '');
   $('#bulk').classList.toggle('on', n > 0);
-  $('#bulkWho').innerHTML = n ? `☑️ 선택한 학생 <b>${n}</b>명에게` : '학생을 체크하면 한꺼번에 줄 수 있어요';
+  $('#bulkWho').innerHTML = n ? `${icon('square-check')} 선택한 학생 <b>${n}</b>명에게` : '학생을 체크하면 한꺼번에 줄 수 있어요';
   const amt = bulkAmt();
   $('#bulkGive').disabled = !n || !amt;
   $('#bulkTake').disabled = !n || !amt;
@@ -390,9 +445,9 @@ function renderPreview() {
 function prizeHtml(p) {
   if (!p) return '<span class="dim">—</span>';
   const parts = [];
-  if (p.first != null) parts.push(`<span class="prz">🥇 ${fmt(p.first)}</span>`);
-  if (p.second != null) parts.push(`<span class="prz">🥈 ${fmt(p.second)}</span>`);
-  if (p.third != null) parts.push(`<span class="prz">🥉 ${fmt(p.third)}</span>`);
+  if (p.first != null) parts.push(`<span class="prz m1"><i>1등</i>${fmt(p.first)}</span>`);
+  if (p.second != null) parts.push(`<span class="prz m2"><i>2등</i>${fmt(p.second)}</span>`);
+  if (p.third != null) parts.push(`<span class="prz m3"><i>3등</i>${fmt(p.third)}</span>`);
   if (p.join) parts.push(`<span class="prz join">참가 +${fmt(p.join)}</span>`);
   return parts.join('') || '<span class="dim">—</span>';
 }
@@ -420,7 +475,7 @@ async function renderGames(force = false) {
       <td class="r"><span class="games-n">${g.players}</span><span class="dim">명</span></td>
       <td class="r"><span class="games-n">${g.questions}</span><span class="dim">문제</span></td>
       <td>${prizeHtml(g.prizes)}</td>
-      <td class="r"><span class="go">결과 보기 ›</span></td>
+      <td class="r"><span class="go">결과 보기${icon('chevron-right')}</span></td>
     </tr>`).join('');
 }
 
@@ -455,40 +510,45 @@ async function openStudent(id) {
   const cor = games.reduce((a, g) => a + (g.correct || 0), 0), tot = games.reduce((a, g) => a + (g.total || 0), 0);
   const rate = tot ? Math.round((cor / tot) * 100) + '%' : '—';
   const amt = bulkAmt() || 10;
+  // 캐릭터 아이템을 푸는 기록 (서버 state 의 stats)
+  const rec = s.stats || byId(id)?.stats || null;
+  const recHtml = rec ? `<h4 class="d-sec">${icon('shirt')} 캐릭터 아이템 기록 <small>아이템은 이 기록으로 풀려요</small></h4>
+    <div class="d-rec">${Object.entries(STATS).map(([k, v]) => `<span><b>${fmt(rec[k] || 0)}</b>${esc(v)}</span>`).join('')}</div>` : '';
   openDrawer(`
-    <div class="d-head">${avatar(s, true)}<div><h3>${esc(s.name)}</h3><p>${esc(cls?.name || '')} · ${esc(s.num)}번 · ${s.hasPin ? '🔑 비밀번호 설정됨' : '🔑 비밀번호 아직 안 정함'}</p></div></div>
+    <div class="d-head">${avatar(s, true)}<div><h3>${esc(s.name)}</h3><p>${esc(cls?.name || '')} · ${esc(s.num)}번 · ${icon('key')} ${s.hasPin ? '비밀번호 설정됨' : '비밀번호 아직 안 정함'}</p></div></div>
     <div class="d-pts">
-      <div class="d-pts-n"><span class="coin xl" style="--s:58px">S</span><div><small>썸어스 포인트</small><b id="dPts">${fmt(s.points)}</b></div></div>
+      <div class="d-pts-n"><span class="coin xl">${icon('point', '', 2.2)}</span><div><small>썸어스 포인트</small><b id="dPts">${fmt(s.points)}</b></div></div>
       <form class="d-give" id="dGive">
         <div class="row">
-          <div class="amt"><button type="button" data-damt="-1">－</button><input id="dAmt" type="number" inputmode="numeric" value="${amt}" min="1" aria-label="포인트"><button type="button" data-damt="1">＋</button></div>
+          <div class="amt"><button type="button" data-damt="-1" aria-label="줄이기">${icon('minus')}</button><input id="dAmt" type="number" inputmode="numeric" value="${amt}" min="1" aria-label="포인트"><button type="button" data-damt="1" aria-label="늘리기">${icon('plus')}</button></div>
           <input id="dReason" class="reason" maxlength="40" placeholder="사유 (예: 발표 칭찬)" list="reasonList" autocomplete="off">
         </div>
-        <div class="row"><button class="btn ghost xs" type="button" data-dgive="-1">－ 빼기</button><button class="btn primary xs" type="submit">＋ 포인트 주기</button></div>
+        <div class="row"><button class="btn ghost xs" type="button" data-dgive="-1">${icon('minus')}빼기</button><button class="btn primary xs" type="submit">${icon('plus')}포인트 주기</button></div>
       </form>
     </div>
     <div class="d-stats">
       <div class="d-stat"><b>${games.length}</b><span>참가한 게임</span></div>
-      <div class="d-stat"><b>${wins ? '🥇 ' + wins : '0'}</b><span>1등</span></div>
+      <div class="d-stat"><b>${wins}</b><span>1등</span></div>
       <div class="d-stat"><b>${avg}</b><span>평균 등수</span></div>
       <div class="d-stat"><b>${rate}</b><span>정답률</span></div>
     </div>
-    <h4 class="d-sec">🏁 게임 기록 <small>${games.length ? `최근 ${games.length}판` : ''}</small></h4>
+    ${recHtml}
+    <h4 class="d-sec">${icon('flag')} 게임 기록 <small>${games.length ? `최근 ${games.length}판` : ''}</small></h4>
     <div class="d-table">${games.length ? `<table><thead><tr><th>날짜</th><th>교재 · 제목</th><th>등수</th><th class="r">정답</th><th class="r">받은 포인트</th></tr></thead><tbody>
       ${games.map((g) => `<tr><td>${fmtDay(g.at)}<br><span class="dim" style="font-size:12px">${fmtTime(g.at)}</span></td>
-        <td><span class="t">${esc(g.title || '워드 레이스')}</span>${g.mode === 'team' && g.team != null ? `<br><span style="font-size:12px;color:var(--sub)"><i class="team-dot" style="background:${TEAM[g.team]?.c}"></i>${TEAM[g.team]?.n || ''}${g.team_rank ? ` ${g.team_rank}등` : ''}</span>` : ''}</td>
-        <td>${rankChip(g.rank, g.of)}${g.rank <= 3 ? MEDAL[g.rank] : ''}</td>
+        <td><span class="t">${esc(g.title || '워드 레이스')}</span>${g.mode === 'team' && g.team != null ? `<br><span class="team-l"><i class="team-dot" style="background:${TEAM[g.team]?.c}"></i>${TEAM[g.team]?.n || ''}${g.team_rank ? ` ${g.team_rank}등` : ''}</span>` : ''}</td>
+        <td>${rankChip(g.rank, g.of)}</td>
         <td class="r">${g.correct}<span class="dim">/${g.total}</span></td>
         <td class="r"><span class="plus-n">${g.points ? '+' + fmt(g.points) : '<span class="dim">0</span>'}</span></td></tr>`).join('')}
       </tbody></table>` : '<div class="d-empty">아직 참가한 게임이 없어요</div>'}</div>
-    <h4 class="d-sec">🪙 포인트 내역</h4>
+    <h4 class="d-sec">${icon('coins')} 포인트 내역</h4>
     <div class="d-table">${log.length ? `<table><tbody>
       ${log.map((l) => `<tr><td style="width:120px">${fmtDay(l.at)} <span class="dim" style="font-size:12px">${fmtTime(l.at)}</span></td><td>${esc(l.reason || '')}</td><td class="r"><span class="${l.delta >= 0 ? 'plus-n' : 'minus-n'}">${sign(l.delta)}</span></td></tr>`).join('')}
       </tbody></table>` : '<div class="d-empty">아직 포인트 내역이 없어요</div>'}</div>
     <div class="d-foot">
-      <button class="btn ghost xs" data-sact="edit">✏️ 이름·번호 고치기</button>
-      <button class="btn ghost xs" data-sact="pin">🔑 비밀번호 초기화</button>
-      <button class="btn ghost xs danger-t" data-sact="remove">🗑️ 명단에서 빼기</button>
+      <button class="btn ghost xs" data-sact="edit">${icon('pencil')}이름·번호 고치기</button>
+      <button class="btn ghost xs" data-sact="pin">${icon('key')}비밀번호 초기화</button>
+      <button class="btn ghost xs danger-t" data-sact="remove">${icon('trash')}명단에서 빼기</button>
     </div>`);
 }
 
@@ -504,7 +564,7 @@ async function openGame(id) {
   const cor = rows.reduce((a, x) => a + (x.correct || 0), 0), tot = rows.reduce((a, x) => a + (x.total || 0), 0);
   const given = rows.reduce((a, x) => a + (x.points || 0), 0);
   openDrawer(`
-    <div class="d-head"><span class="ava lg" style="--ava:#ffd85a">🏁</span><div><h3>${esc(g.title || '워드 레이스')}</h3><p>${fmtDay(g.at)} ${fmtTime(g.at)} · ${team ? '팀전' : '개인전'} · 방 ${esc(g.code || '')}</p></div></div>
+    <div class="d-head"><span class="ava lg sq t-quiz">${icon('flag')}</span><div><h3>${esc(g.title || '워드 레이스')}</h3><p>${fmtDay(g.at)} ${fmtTime(g.at)} · ${team ? '팀전' : '개인전'} · 방 ${esc(g.code || '')}</p></div></div>
     <div class="g-prizes">${prizeHtml(g.prizes)}</div>
     <div class="d-stats">
       <div class="d-stat"><b>${g.players}</b><span>참가 인원</span></div>
@@ -512,13 +572,13 @@ async function openGame(id) {
       <div class="d-stat"><b>${tot ? Math.round((cor / tot) * 100) + '%' : '—'}</b><span>반 정답률</span></div>
       <div class="d-stat"><b>${fmt(given)}</b><span>준 포인트</span></div>
     </div>
-    <h4 class="d-sec">🏆 결과</h4>
-    <div class="d-table">${rows.length ? `<table><thead><tr><th>등수</th><th>번호</th><th>이름</th>${team ? '<th>팀</th>' : ''}<th class="r">점수</th><th class="r">정답</th><th class="r">포인트</th></tr></thead><tbody>
-      ${rows.map((x) => `<tr><td>${x.rank <= 3 ? `<span style="font-size:20px">${MEDAL[x.rank]}</span>` : `<span class="t">${x.rank}등</span>`}</td>
-        <td><span class="num" style="font-size:16px">${esc(x.num ?? '')}</span></td>
+    <h4 class="d-sec">${icon('trophy')} 결과</h4>
+    <div class="d-table">${rows.length ? `<table><thead><tr><th>등수</th><th class="c-hide-m">번호</th><th>이름</th>${team ? '<th>팀</th>' : ''}<th class="r c-hide-m">점수</th><th class="r">정답</th><th class="r">포인트</th></tr></thead><tbody>
+      ${rows.map((x) => `<tr><td>${x.rank <= 3 ? medal(x.rank) : `<span class="t">${x.rank}등</span>`}</td>
+        <td class="c-hide-m"><span class="nm-n">${esc(x.num ?? '')}</span></td>
         <td><span class="t">${x.name ? esc(x.name) : '<span class="dim">(빠진 학생)</span>'}</span></td>
         ${team ? `<td style="white-space:nowrap">${x.team != null ? `<i class="team-dot" style="background:${TEAM[x.team]?.c}"></i>${TEAM[x.team]?.n || ''}${x.team_rank ? ` <span class="dim">${x.team_rank}등</span>` : ''}` : '—'}</td>` : ''}
-        <td class="r">${fmt(x.score)}</td>
+        <td class="r c-hide-m">${fmt(x.score)}</td>
         <td class="r">${x.correct}<span class="dim">/${x.total}</span></td>
         <td class="r"><span class="plus-n">${x.points ? '+' + fmt(x.points) : '<span class="dim">0</span>'}</span></td></tr>`).join('')}
       </tbody></table>` : '<div class="d-empty">기록된 학생이 없어요</div>'}</div>`);
@@ -560,7 +620,7 @@ async function createClass(name) {
     const r = await api('/api/teacher/class', { name });
     S.cur = r.id; S.view = 'roster'; S.sel.clear();
     await load(); render();
-    toast(`"${name}" 반을 만들었어요 🎉`, 'ok');
+    toast(`"${name}" 반을 만들었어요`, 'ok');
     setTimeout(() => $('#addLines')?.focus(), 60);
   } catch (e) { fail(e); }
 }
@@ -569,14 +629,14 @@ async function editStudent(id) {
   const s = byId(id);
   if (!s) return;
   const v = await ask({
-    title: '✏️ 학생 고치기', ok: '저장',
+    title: '학생 고치기', icon: 'pencil', ok: '저장',
     fields: [{ label: '번호', value: s.num, inputmode: 'numeric', max: 12 }, { label: '이름', value: s.name, max: 12 }],
     validate: ([n, nm]) => (!n ? '번호를 써 주세요' : !nm ? '이름을 써 주세요' : classStudents(s.classId).some((x) => x.id !== s.id && String(x.num) === n) ? '이미 있는 번호예요' : ''),
   });
   if (!v) return;
   try {
     await api('/api/teacher/student', { id, num: v[0], name: v[1] });
-    toast('고쳤어요 ✏️', 'ok');
+    toast('고쳤어요', 'ok');
     await refresh();
     if (drawerFor?.id === id) openStudent(id);
   } catch (e) { fail(e); }
@@ -584,7 +644,7 @@ async function editStudent(id) {
 async function resetPin(id) {
   const s = byId(id);
   if (!s) return;
-  const ok = await ask({ title: `🔑 ${s.name} 비밀번호 초기화`, text: '지금 쓰던 비밀번호가 지워져요.\n학생이 다음에 들어올 때 새 비밀번호 4자리를 정해요.', ok: '초기화', danger: true });
+  const ok = await ask({ title: `${s.name} 비밀번호 초기화`, icon: 'key', text: '지금 쓰던 비밀번호가 지워져요.\n학생이 다음에 들어올 때 새 비밀번호 4자리를 정해요.', ok: '초기화', danger: true });
   if (!ok) return;
   try {
     await api('/api/teacher/student', { id, resetPin: true });
@@ -596,7 +656,7 @@ async function resetPin(id) {
 async function removeStudent(id) {
   const s = byId(id);
   if (!s) return;
-  const ok = await ask({ title: `🗑️ ${s.name} 명단에서 빼기`, text: '명단과 포인트 표에서 사라져요.\n같은 번호로 다시 추가하면 포인트·기록이 그대로 돌아와요.', ok: '빼기', danger: true });
+  const ok = await ask({ title: `${s.name} 명단에서 빼기`, icon: 'trash', text: '명단과 포인트 표에서 사라져요.\n같은 번호로 다시 추가하면 포인트·기록이 그대로 돌아와요.', ok: '빼기', danger: true });
   if (!ok) return;
   try {
     await api('/api/teacher/student', { id, remove: true });
@@ -620,13 +680,13 @@ async function exportCsv() {
     a.href = url; a.download = name;
     document.body.appendChild(a); a.click(); a.remove();
     setTimeout(() => URL.revokeObjectURL(url), 2000);
-    toast('CSV 파일을 내려받았어요 ⬇️', 'ok');
+    toast('CSV 파일을 내려받았어요', 'ok');
   } catch (e) { fail(e); }
 }
 
 async function changePassword() {
   const v = await ask({
-    title: '🔒 비밀번호 바꾸기', text: '바꾸면 다른 컴퓨터(빔 화면 포함)는 다시 로그인해야 해요.', ok: '바꾸기',
+    title: '비밀번호 바꾸기', icon: 'lock', text: '바꾸면 다른 컴퓨터(빔 화면 포함)는 다시 로그인해야 해요.', ok: '바꾸기',
     fields: [{ label: '새 비밀번호', type: 'password', placeholder: '4자 이상', max: 64 }, { label: '한 번 더', type: 'password', placeholder: '같은 비밀번호', max: 64 }],
     validate: ([a, b]) => (a.length < 4 ? '비밀번호는 4자 이상이에요' : a !== b ? '두 비밀번호가 달라요' : ''),
   });
@@ -634,12 +694,12 @@ async function changePassword() {
   try {
     const r = await api('/api/teacher/password', { password: v[0] });
     S.token = r.token; lsSet(KEY, r.token);
-    toast('비밀번호를 바꿨어요 🔒', 'ok');
+    toast('비밀번호를 바꿨어요', 'ok');
   } catch (e) { fail(e); }
 }
 
 async function logout() {
-  const ok = await ask({ title: '🚪 로그아웃할까요?', text: '이 컴퓨터의 빔 화면도 함께 로그아웃돼요.', ok: '로그아웃' });
+  const ok = await ask({ title: '로그아웃할까요?', icon: 'logout', text: '이 컴퓨터의 빔 화면도 함께 로그아웃돼요.', ok: '로그아웃' });
   if (!ok) return;
   lsDel(KEY); S.token = '';
   toast('로그아웃했어요');
@@ -662,6 +722,12 @@ function renderBadge() {
   document.title = (n ? `(${n}) ` : '') + '썸어스 명단 · 포인트 — 말랑 워드 레이스';
 }
 
+function openPage(page) {
+  closeDrawer();
+  S.page = page;
+  render();
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
 function openRewards() {
   closeDrawer();
   S.page = 'rewards';
@@ -703,12 +769,12 @@ function renderPending() {
   const n = (S.rw?.requests || []);
   const approved = n.filter((r) => r.status === 'approved');
   $('#rwStats').innerHTML = `
-    <span class="stat">⏳ 대기 <b>${list.length}</b></span>
-    <span class="stat">✅ 승인 <b>${approved.length}</b></span>
-    <span class="stat">📦 아직 안 준 보상 <b>${approved.filter((r) => !r.delivered).length}</b></span>
-    <span class="stat"><span class="coin sm">S</span> 지금까지 쓴 포인트 <b>${fmt(approved.reduce((a, r) => a + (r.deducted || 0), 0))}</b></span>`;
+    <span class="stat">${icon('hourglass')} 대기 <b>${list.length}</b></span>
+    <span class="stat">${icon('circle-check')} 승인 <b>${approved.length}</b></span>
+    <span class="stat">${icon('package')} 아직 안 준 보상 <b>${approved.filter((r) => !r.delivered).length}</b></span>
+    <span class="stat"><span class="coin sm">${icon('point')}</span> 지금까지 쓴 포인트 <b>${fmt(approved.reduce((a, r) => a + (r.deducted || 0), 0))}</b></span>`;
   if (!list.length) {
-    $('#rwPend').innerHTML = `<div class="rq-none card"><span>🎉</span><div><b>기다리는 신청이 없어요</b><small>새 신청이 오면 "띵동" 소리와 함께 여기에 나타나요.</small></div></div>`;
+    $('#rwPend').innerHTML = `<div class="rq-none card"><span class="empty-ic t-pass">${icon('circle-check')}</span><div><b>기다리는 신청이 없어요</b><small>새 신청이 오면 "띵동" 소리와 함께 여기에 나타나요.</small></div></div>`;
     return;
   }
   $('#rwPend').innerHTML = list.map((r) => {
@@ -726,8 +792,8 @@ function renderPending() {
         <label class="rq-ded"><span>차감</span><input type="number" inputmode="numeric" min="0" step="10" value="${r.tierPoints}" data-ded="${pts}" aria-label="차감할 포인트"><i>P</i></label>
       </div>
       <div class="rq-act">
-        <button class="btn ghost xs danger-t" data-ract="reject">반려</button>
-        <button class="btn mint sm" data-ract="approve"${after < 0 ? ' disabled' : ''}>승인 · 포인트 차감</button>
+        <button class="btn xs danger-t" data-ract="reject">${icon('x')}반려</button>
+        <button class="btn mint sm" data-ract="approve"${after < 0 ? ' disabled' : ''}>${icon('check')}승인 · 포인트 차감</button>
       </div>
     </div>`;
   }).join('');
@@ -757,7 +823,7 @@ function renderRwList() {
       <td><div class="rw-what"><b>${esc(r.text)}</b><small><span class="rq-tp sm">${fmt(r.tierPoints)}P</span>${esc(r.tierName)}${r.won ? ` · ${wonTxt(r.won)}` : ''}</small></div></td>
       <td><span class="rst ${cls}">${label}</span>${r.reason ? `<div class="rw-reason" title="${esc(r.reason)}">${esc(r.reason)}</div>` : ''}</td>
       <td class="r">${r.status === 'approved' ? `<span class="minus-n">−${fmt(r.deducted)}</span>` : '<span class="dim">—</span>'}</td>
-      <td>${r.status === 'approved' ? `<button class="dlv${r.delivered ? ' on' : ''}" data-ract="deliver" aria-pressed="${r.delivered}">${r.delivered ? '✓ 받음' : '아직'}</button>` : '<span class="dim">—</span>'}</td>
+      <td>${r.status === 'approved' ? `<button class="dlv${r.delivered ? ' on' : ''}" data-ract="deliver" aria-pressed="${r.delivered}">${r.delivered ? icon('check') + '받음' : '아직'}</button>` : '<span class="dim">—</span>'}</td>
     </tr>`;
   }).join('');
 }
@@ -819,7 +885,7 @@ function renderTiers() {
         <label class="tin pts" title="필요 포인트"><input data-tf="points" type="number" inputmode="numeric" min="1" step="50" value="${t.points || ''}" placeholder="300"><i>P</i></label>
         <input class="tin name" data-tf="name" maxlength="40" value="${esc(t.name)}" placeholder="보상 이름 (예: 마라탕, 엽떡)">
         <button class="sw${t.active ? ' on' : ''}" data-ract="tierToggle" role="switch" aria-checked="${t.active}" title="${t.active ? '학생에게 보여요' : '숨겨져 있어요'}"><i></i></button>
-        <button class="ib del" data-ract="tierDel" title="이 단계 지우기" aria-label="이 단계 지우기">🗑️</button>
+        <button class="ib del" data-ract="tierDel" title="이 단계 지우기" aria-label="이 단계 지우기">${icon('trash')}</button>
       </div>
       <div class="trow-2">
         <label class="tin won" title="금액 상한 (0 = 제한 없음)"><span>상한</span><input data-tf="maxWon" type="number" inputmode="numeric" min="0" step="1000" value="${t.maxWon || 0}"><i>원</i></label>
@@ -872,7 +938,7 @@ async function tierSave() {
     if (S.rw) S.rw.tiers = r.tiers || S.rw.tiers;
     S.tierEdit = null; S.tierDirty = false;
     renderTiers();
-    toast('보상표를 저장했어요 ✅', 'ok');
+    toast('보상표를 저장했어요', 'ok');
   } catch (e) { btn.disabled = false; fail(e); }
 }
 
@@ -909,7 +975,7 @@ async function onNewRequest() {
   if (S.page === 'rewards' && r) renderRewardsView();
   const newest = (r?.requests || []).filter((x) => x.status === 'pending').sort((a, b) => b.created - a.created)[0];
   const who = newest ? `${newest.student?.name || ''} · ${newest.tierName}` : '';
-  toast(`🎁 보상 신청이 들어왔어요${who ? ' · ' + who : ''}`, 'ok');
+  toast(`보상 신청이 들어왔어요${who ? ' · ' + who : ''}`, 'gift');
   bump($('#rwBadge'));
   if ('Notification' in window && Notification.permission === 'granted') {
     try {
@@ -963,7 +1029,7 @@ function renderNotifyBtn() {
   if (!('Notification' in window)) { b.hidden = true; return; }
   const p = Notification.permission;
   b.hidden = p === 'granted';
-  b.textContent = p === 'denied' ? '🔕 알림 막힘' : '🔔 알림 켜기';
+  b.innerHTML = p === 'denied' ? `${icon('bell-off')}<span>알림 막힘</span>` : `${icon('bell')}<span>알림 켜기</span>`;
   b.title = p === 'denied' ? '브라우저 주소창 왼쪽 자물쇠 → 알림 "허용"으로 바꿔 주세요' : '새 보상 신청이 오면 컴퓨터 알림으로 알려 줘요';
 }
 $('#notifyBtn').addEventListener('click', async () => {
@@ -972,10 +1038,193 @@ $('#notifyBtn').addEventListener('click', async () => {
   let p = 'default';
   try { p = await Notification.requestPermission(); } catch { /* */ }
   renderNotifyBtn();
-  if (p === 'granted') { chime(); toast('알림을 켰어요. 새 신청이 오면 "띵동" 알려 드려요 🔔', 'ok'); }
+  if (p === 'granted') { chime(); toast('알림을 켰어요. 새 신청이 오면 "띵동" 알려 드려요', 'ok'); }
   else toast('알림이 꺼져 있어요. 소리와 배지로만 알려 드려요');
 });
 renderNotifyBtn();
+
+/* ================= 캐릭터 아이템 (잠금 해제 규칙) ================= */
+// 아이템은 SUMUS 포인트로 사지 않는다. 무료 / 기록 조건(게임 참여·1등·연속 정답…) / 없음(못 풂)
+const SLOT_ICON = { hat: 'crown', face: 'mood-smile', outfit: 'shirt', hand: 'hand-stop', fx: 'sparkles' };
+const statUnit = (st) => (st === 'days' ? '일' : st === 'correct' ? '개' : '번');
+const THUMB = new Map(); // 'slot:id' → dataURL ('' = 그림 없음 → 이름으로)
+const itemsFrom = (rules, free) => ({
+  rules: new Map((Array.isArray(rules) ? rules : []).filter((r) => r && r.item && STATS[r.stat]).map((r) => [r.item, { stat: r.stat, n: Math.max(1, Math.round(Number(r.n)) || 1) }])),
+  free: new Set(Array.isArray(free) ? free : []),
+});
+const itemsJson = (it) => JSON.stringify({ r: [...it.rules].filter(([k]) => !it.free.has(k)).sort(), f: [...it.free].sort() });
+
+async function loadItems() {
+  S.itMissing = false;
+  try {
+    const r = await api('/api/teacher/item-rules');
+    S.it = itemsFrom(r.rules ?? DEFAULT_RULES, r.free ?? FREE_ITEMS);
+  } catch (e) {
+    if (e.status !== 404 && e.status !== 405 && e.status !== 501) throw e;
+    // 서버 쪽이 아직 준비 중 → 기본값을 미리 보여 주고 저장은 막는다
+    S.itMissing = true;
+    S.it = itemsFrom(DEFAULT_RULES, FREE_ITEMS);
+  }
+  S.itSaved = itemsJson(S.it);
+  S.itPrev = new Map();
+  S.itDirty = false;
+}
+
+async function renderItemsView(force = false) {
+  if (force || !S.it) {
+    if (!S.it) $('#itSlots').innerHTML = `<div class="card">${loadingHtml}</div>`;
+    try { await loadItems(); } catch (e) { $('#itSlots').innerHTML = ''; fail(e); return; }
+    if (force && !S.itMissing) toast('새로 불러왔어요', 'ok');
+  }
+  if (S.page !== 'items') return;
+  renderItems();
+}
+
+const itemMode = (key) => (S.it.free.has(key) ? 'free' : S.it.rules.has(key) ? 'rule' : 'none');
+const slotItems = (slot) => ITEM_SLOTS[slot].filter((i) => i.id !== 'none');
+
+function renderItemsHead() {
+  let nf = 0, nr = 0, nn = 0;
+  for (const slot of Object.keys(ITEM_SLOTS)) for (const i of slotItems(slot)) { const m = itemMode(`${slot}:${i.id}`); m === 'free' ? nf++ : m === 'rule' ? nr++ : nn++; }
+  $('#itStats').innerHTML = `
+    <span class="stat"><i class="lgd free"></i>무료 <b>${nf}</b></span>
+    <span class="stat"><i class="lgd rule"></i>조건 <b>${nr}</b></span>
+    <span class="stat"><i class="lgd none"></i>없음 <b>${nn}</b></span>`;
+  S.itDirty = !!S.it && itemsJson(S.it) !== S.itSaved;
+  $('#itDirty').hidden = !S.itDirty;
+  $('#itSave').disabled = !S.itDirty || S.itMissing;
+  const note = $('#itNote');
+  note.hidden = !S.itMissing;
+  if (S.itMissing) note.innerHTML = `<span class="h-ic t-quiz">${icon('alert-circle')}</span><div><b>아이템 규칙 저장 기능을 서버에 준비하고 있어요</b><small>지금은 기본 규칙을 미리 보여 드려요. 잠시 뒤 다시 불러오면 바꾸고 저장할 수 있어요.</small></div><button class="btn xs" data-act="itRetry">${icon('refresh')}다시 불러오기</button>`;
+}
+
+function itemRow(slot, i) {
+  const key = `${slot}:${i.id}`, m = itemMode(key), r = S.it.rules.get(key);
+  const th = THUMB.get(key);
+  const desc = m === 'free' ? '처음부터 누구나' : m === 'rule' ? `${ruleLabel(r)} 하면 풀려요` : '학생이 풀 수 없어요';
+  return `<div class="it-row m-${m}" data-key="${esc(key)}">
+    <span class="it-th"${th === undefined ? ` data-th="${esc(key)}"` : ''}>${th ? `<img src="${th}" alt="">` : `<span class="it-ph">${esc(i.name)}</span>`}</span>
+    <div class="it-main">
+      <div class="it-nm"><b>${esc(i.name)}</b><small>${m === 'rule' ? icon('lock-open') : m === 'none' ? icon('ban') : icon('check')}${esc(desc)}</small></div>
+      <div class="it-ctl">
+        <div class="seg it-seg" role="radiogroup" aria-label="${esc(i.name)} 푸는 방법">
+          ${[['free', '무료'], ['rule', '조건'], ['none', '없음']].map(([k, t]) => `<button type="button" role="radio" aria-checked="${m === k}" data-imode="${k}" class="${m === k ? 'on' : ''}">${t}</button>`).join('')}
+        </div>
+        ${m === 'rule' ? `<div class="it-rule">
+          <select data-if="stat" aria-label="어떤 기록">${Object.entries(STATS).map(([k, v]) => `<option value="${k}"${k === r.stat ? ' selected' : ''}>${esc(v)}</option>`).join('')}</select>
+          <label class="it-n"><input data-if="n" type="number" inputmode="numeric" min="1" max="9999" value="${r.n}" aria-label="몇 번"><i>${statUnit(r.stat)}</i></label>
+        </div>` : ''}
+      </div>
+    </div>
+  </div>`;
+}
+
+function renderItems() {
+  renderItemsHead();
+  $('#itSlots').innerHTML = Object.keys(ITEM_SLOTS).map((slot) => {
+    const items = slotItems(slot);
+    return `<section class="card it-slot" data-slot="${slot}">
+      <h3 class="it-h"><span class="h-ic t-gram">${icon(SLOT_ICON[slot] || 'star')}</span>${esc(SLOT_NAMES[slot] || slot)}<small>${items.length}개</small></h3>
+      <div class="it-grid">${items.map((i) => itemRow(slot, i)).join('')}</div>
+    </section>`;
+  }).join('');
+  hydrateThumbs();
+}
+function rerenderRow(key) {
+  const el = $(`#itSlots .it-row[data-key="${CSS.escape(key)}"]`);
+  const [slot, id] = key.split(':');
+  const i = ITEM_SLOTS[slot]?.find((x) => x.id === id);
+  if (el && i) el.outerHTML = itemRow(slot, i);
+  renderItemsHead();
+}
+
+// 아이템 썸네일: clay.itemThumb(slot, id, 64) 가 있으면 그림, 없으면 이름만
+async function hydrateThumbs() {
+  const els = $$('#itSlots [data-th]');
+  if (!els.length) return;
+  if (!AV.clay) AV.clay = import('/shared/clay.js').catch((e) => { console.warn('clay.js 못 불러옴', e); return null; });
+  const clay = await AV.clay;
+  for (const el of els) {
+    const key = el.dataset.th;
+    if (THUMB.has(key)) continue;
+    let url = '';
+    if (typeof clay?.itemThumb === 'function') {
+      const [slot, id] = key.split(':');
+      try { url = (await Promise.resolve(clay.itemThumb(slot, id, 64))) || ''; } catch (e) { console.warn('itemThumb', key, e); }
+    }
+    THUMB.set(key, url);
+    for (const x of $$(`#itSlots [data-th="${CSS.escape(key)}"]`)) {
+      x.removeAttribute('data-th');
+      if (url) x.innerHTML = `<img src="${url}" alt="">`;
+    }
+  }
+}
+
+$('#itSlots').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-imode]');
+  if (!b || !S.it) return;
+  const key = b.closest('[data-key]').dataset.key, want = b.dataset.imode, cur = itemMode(key);
+  if (want === cur) return;
+  const it = S.it;
+  if (it.rules.has(key)) S.itPrev.set(key, it.rules.get(key));
+  it.free.delete(key); it.rules.delete(key);
+  if (want === 'free') it.free.add(key);
+  if (want === 'rule') {
+    const def = DEFAULT_RULES.find((r) => r.item === key);
+    it.rules.set(key, { ...(S.itPrev.get(key) || (def ? { stat: def.stat, n: def.n } : { stat: 'games', n: 5 })) });
+  }
+  rerenderRow(key);
+  if (want === 'rule') $(`#itSlots .it-row[data-key="${CSS.escape(key)}"] [data-if="n"]`)?.focus();
+});
+$('#itSlots').addEventListener('change', (e) => {
+  const f = e.target.dataset.if;
+  if (f !== 'stat' || !S.it) return;
+  const key = e.target.closest('[data-key]').dataset.key, r = S.it.rules.get(key);
+  if (!r) return;
+  r.stat = e.target.value;
+  rerenderRow(key);
+});
+$('#itSlots').addEventListener('input', (e) => {
+  if (e.target.dataset.if !== 'n' || !S.it) return;
+  const row = e.target.closest('[data-key]'), r = S.it.rules.get(row.dataset.key);
+  if (!r) return;
+  const v = Math.round(Number(e.target.value));
+  e.target.classList.toggle('bad', !(v >= 1 && v <= 9999));
+  if (!(v >= 1)) return;
+  r.n = Math.min(9999, v);
+  const sm = row.querySelector('.it-nm small');
+  if (sm) sm.innerHTML = `${icon('lock-open')}${esc(ruleLabel(r))} 하면 풀려요`;
+  renderItemsHead();
+});
+
+async function itemsReset() {
+  if (!S.it) return;
+  const ok = await ask({ title: '기본값으로 되돌릴까요?', icon: 'arrow-back-up', text: '무료 아이템과 조건이 처음 정해 둔 값으로 바뀌어요.\n저장을 눌러야 학생들에게 적용돼요.', ok: '되돌리기' });
+  if (!ok) return;
+  S.it = itemsFrom(DEFAULT_RULES, FREE_ITEMS);
+  S.itPrev = new Map();
+  renderItems();
+  toast(S.itDirty ? '기본값으로 바꿨어요. 저장을 눌러 주세요' : '이미 기본값이에요', 'ok');
+}
+
+async function itemsSave() {
+  if (!S.it || S.itMissing) return;
+  const bad = $('#itSlots input.bad');
+  if (bad) { toast('조건 숫자는 1 이상으로 써 주세요', 'err'); bad.focus(); return; }
+  const rules = [...S.it.rules].filter(([k]) => !S.it.free.has(k)).map(([item, r]) => ({ item, stat: r.stat, n: r.n }));
+  const free = [...S.it.free];
+  const btn = $('#itSave'); btn.disabled = true;
+  try {
+    const r = await api('/api/teacher/item-rules', { rules, free });
+    S.it = itemsFrom(r.rules ?? rules, r.free ?? free);
+    S.itSaved = itemsJson(S.it);
+    renderItems();
+    toast('아이템 규칙을 저장했어요', 'ok');
+  } catch (e) {
+    if (e.status === 404 || e.status === 405) { S.itMissing = true; renderItemsHead(); toast('서버에 아직 저장 기능이 없어요. 조금 뒤에 다시 해 주세요', 'err'); return; }
+    btn.disabled = false; fail(e);
+  }
+}
 
 /* ---------- 이벤트 ---------- */
 document.addEventListener('click', async (e) => {
@@ -1031,7 +1280,7 @@ document.addEventListener('click', async (e) => {
     const anchors = ids.map((i) => $(`#rosterBody tr[data-id="${CSS.escape(i)}"] .pts-n`)).filter(Boolean);
     const ok = await givePoints(ids, delta, reason, anchors);
     if (ok) {
-      toast(`${ids.length}명에게 ${sign(delta)} 포인트${delta > 0 ? ' 🎉' : ''}`, 'ok');
+      toast(`${ids.length}명에게 ${sign(delta)} 포인트`, 'ok');
       $('#bulkReason').value = '';
       S.sel.clear(); renderRoster();
     }
@@ -1051,7 +1300,7 @@ document.addEventListener('click', async (e) => {
     case 'newClass': newClass(); break;
     case 'renameClass': {
       const c = curClass(); if (!c) break;
-      const v = await ask({ title: '✏️ 반 이름 바꾸기', fields: [{ label: '반 이름', value: c.name, max: 30 }], ok: '바꾸기', validate: ([n]) => (n ? '' : '반 이름을 써 주세요') });
+      const v = await ask({ title: '반 이름 바꾸기', icon: 'pencil', fields: [{ label: '반 이름', value: c.name, max: 30 }], ok: '바꾸기', validate: ([n]) => (n ? '' : '반 이름을 써 주세요') });
       if (!v || v[0] === c.name) break;
       try { await api('/api/teacher/class', { id: c.id, name: v[0] }); toast('반 이름을 바꿨어요', 'ok'); await refresh(); } catch (err) { fail(err); }
       break;
@@ -1060,7 +1309,7 @@ document.addEventListener('click', async (e) => {
       const c = curClass(); if (!c) break;
       const n = classStudents().length;
       const v = await ask({
-        title: `🗑️ "${c.name}" 반 삭제`, danger: true, ok: '삭제',
+        title: `"${c.name}" 반 삭제`, icon: 'trash', danger: true, ok: '삭제',
         text: `반 목록에서 사라져요${n ? ` (학생 ${n}명 포함)` : ''}.\n학생 포인트와 게임 기록은 지워지지 않고 보관돼요.\n정말 지우려면 반 이름을 똑같이 써 주세요.`,
         fields: [{ label: '반 이름', placeholder: c.name, max: 30 }],
         validate: ([x]) => (x === c.name ? '' : '반 이름이 달라요'),
@@ -1071,6 +1320,10 @@ document.addEventListener('click', async (e) => {
     }
     case 'exportCsv': exportCsv(); break;
     case 'rewards': openRewards(); break;
+    case 'items': openPage('items'); break;
+    case 'itReset': itemsReset(); break;
+    case 'itSave': itemsSave(); break;
+    case 'itRetry': renderItemsView(true); break;
     case 'rwReload': renderRewardsView(true); break;
     case 'tierAdd': tierAdd(); break;
     case 'tierSave': tierSave(); break;
@@ -1112,7 +1365,7 @@ async function drawerGive(dir) {
   const reason = $('#dReason').value.trim();
   const ok = await givePoints([sid], delta, reason, [$('#dPts')]);
   if (ok) {
-    toast(`${byId(sid)?.name || ''} ${sign(delta)} 포인트${delta > 0 ? ' 🎉' : ''}`, 'ok');
+    toast(`${byId(sid)?.name || ''} ${sign(delta)} 포인트`, 'ok');
     openStudent(sid);
   }
 }
@@ -1140,7 +1393,7 @@ $('#addForm').addEventListener('submit', async (e) => {
     if (r.added) parts.push(`새 학생 ${r.added}명`);
     if (r.updated) parts.push(`이름 바꿈 ${r.updated}명`);
     if (r.pointsSet) parts.push(`포인트 맞춤 ${r.pointsSet}명`);
-    toast(parts.length ? `${parts.join(' · ')} 넣었어요 ✅` : '바뀐 게 없어요', 'ok');
+    toast(parts.length ? `${parts.join(' · ')} 넣었어요` : '바뀐 게 없어요', 'ok');
     if (r.errors?.length) toast(`못 읽은 줄 ${r.errors.length}개: ${r.errors.slice(0, 2).join(', ')}`, 'err');
     $('#addLines').value = '';
     await refresh();

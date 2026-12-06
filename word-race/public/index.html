@@ -1,19 +1,49 @@
 <!doctype html>
 <html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#FFF7EC">
 <title>말랑 워드 레이스</title>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jua&family=Noto+Sans+KR:wght@500;700;900&display=swap">
+<link rel="stylesheet" href="/shared/sticker.css">
 <style>
-:root{--ink:#2b2433;--muted:#7a6f85}
-*{box-sizing:border-box}
-body{margin:0;min-height:100vh;display:grid;place-items:center;padding:24px 16px;background:radial-gradient(120% 90% at 30% 10%,#fbeef1,#e6edf9);color:var(--ink);font-family:"Noto Sans KR",system-ui,sans-serif}
-main{width:min(560px,100%);text-align:center}
-h1{font-family:Jua,system-ui;font-size:clamp(44px,11vw,76px);margin:0 0 6px;letter-spacing:-.01em;background:linear-gradient(90deg,#ff5d7d,#ffb21e,#22c27a,#3d9bff);-webkit-background-clip:text;background-clip:text;color:transparent}
-p{color:var(--muted);margin:0 0 28px;font-weight:700}
-a{display:flex;align-items:center;justify-content:center;gap:12px;text-decoration:none;color:var(--ink);font-family:Jua,system-ui;font-size:28px;padding:26px 20px;margin:14px 0;border-radius:28px;background:rgba(255,255,255,.8);border:1px solid #fff;box-shadow:0 10px 34px rgba(80,60,110,.13);transition:transform .15s}
-a:active{transform:scale(.96)}
-a.kid{background:#ff5c8a;color:#fff;border-color:#ff5c8a}
+body{min-height:100%;display:flex;justify-content:center;padding:calc(env(safe-area-inset-top,0px) + 28px) 16px calc(env(safe-area-inset-bottom,0px) + 28px)}
+html,body{height:auto;min-height:100%}
+main{width:100%;max-width:460px;display:flex;flex-direction:column;gap:14px}
+a{text-decoration:none;color:inherit}
+.hero{display:flex;flex-direction:column;align-items:center;text-align:center;gap:10px;margin-bottom:12px}
+.hero .mark{width:84px;height:84px;border-radius:26px;font-size:48px;transform:rotate(-6deg)}
+.hero h1{font-size:40px;line-height:1.05;margin-top:6px}
+.hero h1 span{color:var(--pink)}
+.hero p{font-size:16px;font-weight:700;color:var(--muted)}
+.big{display:flex;align-items:center;gap:14px;min-height:92px;padding:14px 16px;border:var(--bw) solid var(--ink);border-radius:22px;background:#fff;box-shadow:0 var(--lift) 0 var(--ink);transition:transform .08s,box-shadow .08s}
+.big:active{transform:translateY(var(--lift));box-shadow:0 0 0 var(--ink)}
+.big .ib{width:58px;height:58px;flex:none;border-radius:18px;border:var(--bw) solid var(--ink);display:grid;place-items:center;font-size:32px;background:var(--ct,#fff);color:var(--ink)}
+.big b{display:block;font-size:22px;font-weight:800}
+.big small{display:block;font-size:14px;font-weight:600;color:var(--muted);margin-top:2px}
+.big .go{margin-left:auto;font-size:26px;color:var(--ink)}
+.big.kid{background:var(--pink);color:#fff;min-height:108px}
+.big.kid .ib{background:#fff;color:var(--pink)}
+.big.kid small{color:rgba(255,255,255,.88)}
+.big.kid .go{color:#fff}
+.sec{display:flex;align-items:center;gap:8px;margin:14px 2px 0;font-size:15px;font-weight:800;color:var(--muted)}
+.sec::after{content:"";flex:1;height:2px;background:var(--rule);border-radius:2px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.small{display:flex;flex-direction:column;align-items:flex-start;gap:8px;min-height:104px;padding:14px;border:var(--bw) solid var(--ink);border-radius:20px;background:#fff;box-shadow:0 4px 0 var(--ink)}
+.small:active{transform:translateY(4px);box-shadow:none}
+.small .ib{width:44px;height:44px;border-radius:14px;border:var(--bw) solid var(--ink);display:grid;place-items:center;font-size:24px;background:var(--ct)}
+.small b{font-size:17px;font-weight:800}
+.small small{font-size:13px;font-weight:600;color:var(--muted);margin-top:-6px}
 </style></head><body><main>
-<h1>말랑 워드 레이스</h1><p>빔으로 보고, 폰으로 맞히는 단어 퀴즈</p>
-<a class="kid" href="/play">📱 참가하기 (학생)</a>
-<a href="/host">📺 빔 화면 열기 (선생님)</a>
-</main></body></html>
+<div class="hero">
+  <span class="mark"><i data-i="abc"></i></span>
+  <h1 class="display">말랑 <span>워드 레이스</span></h1>
+  <p>빔으로 보고, 폰으로 맞히는 영어 퀴즈</p>
+</div>
+<a class="big kid" href="/play"><span class="ib"><i data-i="device-mobile"></i></span><span><b>학생 입장</b><small>방 번호를 넣고 게임에 참가해요</small></span><i class="go" data-i="chevron-right"></i></a>
+<a class="big t-point" href="/me"><span class="ib"><i data-i="notebook"></i></span><span><b>내 기록</b><small>썸어스 포인트 · 보상 · 내 캐릭터</small></span><i class="go" data-i="chevron-right"></i></a>
+<div class="sec"><i data-i="school"></i>선생님</div>
+<div class="two">
+  <a class="small t-word" href="/host"><span class="ib"><i data-i="layout-grid"></i></span><b>빔 화면</b><small>게임 열기</small></a>
+  <a class="small t-gram" href="/teacher"><span class="ib"><i data-i="users"></i></span><b>선생님 관리</b><small>반 · 포인트 · 아이템</small></a>
+</div>
+</main>
+<script type="module">import { hydrateIcons } from '/shared/icons.js'; hydrateIcons();</script>
+</body></html>

@@ -7,6 +7,8 @@ import { createLobby } from './lobby.js';
 import { createGame } from './game.js';
 import { createBoard } from './board.js';
 import * as P from '/shared/protocol.js';
+import { icon } from './ic.js';
+import { itemName } from '/shared/catalog.js';
 
 /* =========================================================
    1. 1920×1080 화면 맞추기
@@ -17,6 +19,7 @@ function fit() {
   const W = window.innerWidth, H = window.innerHeight;
   const s = Math.min(W / 1920, H / 1080);
   window.__frameScale = s;
+  document.documentElement.style.setProperty('--fscale', s);
   frame.style.transform = `translate(-50%,-50%) scale(${s})`;
   const w = 1920 * s, h = 1080 * s;
   Object.assign(stageLayer.style, { left: (W - w) / 2 + 'px', top: (H - h) / 2 + 'px', width: w + 'px', height: h + 'px' });
@@ -130,19 +133,19 @@ function onStatus(s, info) {
   if (s === 'sleep') showSleep();
   if (s === 'closed' && info && (info.code === P.CLOSE.NO_ROOM || info.code === P.CLOSE.BAD_KEY)) {
     // 방이 사라졌으면 새 방
-    toast('방이 정리되어 새 방을 만들어요 🔄');
+    toast(`${icon('refresh')}방이 정리되어 새 방을 만들어요`);
     ensureRoom(true).then(() => { refreshJoin(); openNet(); });
   }
   if (s === 'closed' && info?.code === P.CLOSE.REPLACED) {
-    showSleep('📺 다른 창에서 빔 화면이 열렸어요', '이 창을 쓰려면 클릭하세요');
+    showSleep('다른 창에서 빔 화면이 열렸어요', '이 창을 쓰려면 클릭하세요', 'device-mobile');
   }
   renderCtrl();
 }
 
-function showSleep(title = '💤 잠자는 중이에요', sub = '화면을 클릭하면 다시 깨어나요') {
+function showSleep(title = '잠자는 중이에요', sub = '화면을 클릭하면 다시 깨어나요', ic = 'zzz') {
   const ov = $('#overlay');
   ov.hidden = false; ov.className = 'overlay sleep';
-  ov.innerHTML = `<div class="sleep-box"><div class="zz">💤</div><h1>${title}</h1><p>${sub}</p></div>`;
+  ov.innerHTML = `<div class="sleep-box"><div class="zz">${icon(ic)}</div><h1>${title}</h1><p>${sub}</p></div>`;
   ov.onclick = () => {
     ov.onclick = null; ov.hidden = true; ov.innerHTML = ''; ov.className = 'overlay';
     if (typeof net?.wake === 'function') net.wake(); else openNet();
@@ -180,12 +183,12 @@ function renderCtrl() {
   ctrl.innerHTML = `
     <span id="connDot" class="dot ${state.status}" title="연결 상태"></span>
     ${inGame ? `
-      <button data-c="pause" ${ph !== 'question' ? 'disabled' : ''}>${state.paused ? '▶️' : '⏸️'}<small>${state.paused ? '계속' : '일시정지'} <kbd>P</kbd></small></button>
-      <button data-c="skip" ${ph !== 'question' ? 'disabled' : ''}>⏱️<small>바로 마감 <kbd>S</kbd></small></button>
-      <button data-c="next" class="hi" ${canNext ? '' : 'disabled'}>⏭️<small>다음 <kbd>Space</kbd></small></button>` : ''}
-    <button data-c="mute">${muted ? '🔇' : '🔊'}<small>${muted ? '소리 켬' : '소리 끔'} <kbd>M</kbd></small></button>
-    <button data-c="fs">⛶<small>전체화면 <kbd>F</kbd></small></button>
-    ${inGame ? '<button data-c="end" class="warn">⏹️<small>끝내기</small></button>' : ''}`;
+      <button data-c="pause" ${ph !== 'question' ? 'disabled' : ''}>${icon(state.paused ? 'player-play' : 'player-pause')}<small>${state.paused ? '계속' : '일시정지'} <kbd>P</kbd></small></button>
+      <button data-c="skip" ${ph !== 'question' ? 'disabled' : ''}>${icon('alarm')}<small>바로 마감 <kbd>S</kbd></small></button>
+      <button data-c="next" class="hi" ${canNext ? '' : 'disabled'}>${icon('player-skip-forward')}<small>다음 <kbd>Space</kbd></small></button>` : ''}
+    <button data-c="mute">${icon(muted ? 'volume-3' : 'volume')}<small>${muted ? '소리 켬' : '소리 끔'} <kbd>M</kbd></small></button>
+    <button data-c="fs">${icon('maximize')}<small>전체화면 <kbd>F</kbd></small></button>
+    ${inGame ? `<button data-c="end" class="warn">${icon('player-stop')}<small>끝내기</small></button>` : ''}`;
 }
 ctrl.addEventListener('click', e => {
   const b = e.target.closest('[data-c]');
@@ -205,10 +208,10 @@ async function command(c) {
   if (c === 'next') next();
   else if (c === 'pause') { if (state.phase === 'question') send({ t: state.paused ? 'resume' : 'pause' }); }
   else if (c === 'skip') { if (state.phase === 'question') send({ t: 'skip' }); }
-  else if (c === 'mute') { try { sfx.setMuted(!sfx.muted); } catch {} toast(sfx.muted ? '🔇 소리 꺼짐' : '🔊 소리 켜짐', { ms: 1200 }); renderCtrl(); }
+  else if (c === 'mute') { try { sfx.setMuted(!sfx.muted); } catch {} toast(sfx.muted ? `${icon('volume-3')}소리 꺼짐` : `${icon('volume')}소리 켜짐`, { ms: 1200 }); renderCtrl(); }
   else if (c === 'fs') toggleFs();
   else if (c === 'end') {
-    const ok = await modal({ title: '게임을 끝낼까요?', body: '지금까지 점수로 바로 시상식을 해요.', buttons: [{ label: '끝내기 🏆', value: true, cls: 'danger' }, { label: '계속하기', value: false, cls: 'ghost' }] });
+    const ok = await modal({ title: '게임을 끝낼까요?', body: '지금까지 점수로 바로 시상식을 해요.', buttons: [{ label: `${icon('trophy')}끝내기`, value: true, cls: 'danger' }, { label: '계속하기', value: false, cls: 'ghost' }] });
     if (ok) send({ t: 'end' });
   }
 }
@@ -265,14 +268,15 @@ const ctx = {
   get stage() { return stage; }, hasStage: () => !!stage,
   teamColors: P.TEAM_COLORS, teamNames: P.TEAM_NAMES, shapes: P.CHOICE_SHAPES, items: P.ITEMS,
   next, start, goSetup: () => show('setup'), restart,
+  roster: id => setup?.rosterOf(id) || [],
 };
 
 function start() {
   if (state.phase !== 'lobby') return;
-  if (!onlineCount()) { toast('아직 입장한 친구가 없어요 🙌'); return; }
+  if (!onlineCount()) { toast(`${icon('users')}아직 입장한 친구가 없어요`); return; }
   const cfg = setup.buildConfig();
   const hasWords = cfg.words.length && cfg.count > 0, hasExtra = cfg.grammar && cfg.grammar.length && (cfg.grammarCount > 0 || cfg.passageCount > 0);
-  if (!hasWords && !hasExtra) { toast('⚠️ 단어·문법·지문 중 하나 이상 골라 주세요'); show('setup'); return; }
+  if (!hasWords && !hasExtra) { toast(`${icon('alert-triangle')}단어·문법·지문 중 하나 이상 골라 주세요`); show('setup'); return; }
   send({ t: 'setup', config: cfg });
   send({ t: 'start' });
   board.resetTeams();
@@ -299,12 +303,13 @@ function setPlayers(list, ev) {
     const p = byPid.get(ev.pid);
     if (p) {
       const t = p.team != null && state.config?.mode === 'team' ? ` <i class="tdot" style="--tc:${P.TEAM_COLORS[p.team]}"></i>` : '';
-      toast(`${avatarHtml(p, 44)}<b>${esc(p.name)}</b> 입장!${t} 👋`, { cls: 'join' });
+      // 대기실에서는 출석판 카드가 반짝이니 토스트는 메뉴판에서만
+      if (state.screen !== 'lobby') toast(`${avatarHtml(p, 48)}<b>${esc(p.name)}</b> 입장!${t}`, { cls: 'jt' });
       playSfx('join');
     }
   } else if (ev?.type === 'join' && state.phase !== 'lobby') {
     const p = byPid.get(ev.pid);
-    if (p) { toast(`${avatarHtml(p, 40)}<b>${esc(p.name)}</b> 들어왔어요!`, { cls: 'join small', ms: 1800 }); playSfx('join'); }
+    if (p) { toast(`${avatarHtml(p, 44)}<b>${esc(p.name)}</b> 들어왔어요!`, { cls: 'join small', ms: 1800 }); playSfx('join'); }
   }
 }
 
@@ -318,14 +323,19 @@ function setConfig(cfg) {
 
 function updateLobbySummary() {
   if (!setup || !lobby) return;
-  const S = setup.settings;
-  const cfg = setup.buildConfig();
-  lobby.setSummary(`
-    <span>📚 ${esc(setup.bookName)}</span>
-    <span>${[cfg.count && cfg.words.length ? `📚 단어 ${cfg.count}` : '', cfg.grammarCount ? `✏️ 문법 ${cfg.grammarCount}` : '', cfg.passageCount ? `📖 지문 ${cfg.passageCount}` : ''].filter(Boolean).join(' · ')}</span>
-    <span>${setup.kindLabels.map(esc).join(' · ')}</span>
-    ${cfg.triviaEvery ? `<span>🌈 상식 ${cfg.triviaEvery}문제마다</span>` : ''}
-    <span>${S.mode === 'team' ? `🤝 팀전 ${S.teamCount}팀` : '🙋 개인전'}</span>`);
+  const c = setup.info();
+  const tag = (a, ic, t) => `<span class="tag t-${a}">${icon(ic)}${t}</span>`;
+  const sep = '<span class="sep"></span>';
+  const bits = [];
+  if (c.w) bits.push(tag('word', 'abc', `단어 ${c.w}`));
+  if (c.g) bits.push(tag('gram', 'text-grammar', `문법 ${c.g}`));
+  if (c.p) bits.push(tag('pass', 'file-text', `지문 ${c.p}`));
+  if (c.t) bits.push(tag('quiz', 'bulb', `상식 ${c.t}`));
+  const words = [];
+  if ((c.w ? 1 : 0) + (c.g ? 1 : 0) + (c.p ? 1 : 0) > 1) words.push(c.mix === 'block' ? '차례로' : '섞기');
+  words.push(c.mode === 'team' ? `팀전 ${c.teamCount}팀` : '개인전');
+  words.push(`약 ${c.mins}분`);
+  lobby.setSummary(bits.join('') + words.map(w => sep + esc(w)).join(''));
 }
 
 function qrSvg(text) {
@@ -349,13 +359,15 @@ function showPointsAwarded(m) {
   let card = document.getElementById('ptsCard');
   if (!card) { card = document.createElement('div'); card.id = 'ptsCard'; card.className = 'pts-card'; document.body.appendChild(card); }
   if (!m.ok) {
-    card.innerHTML = `<b>⚠️ 썸어스 포인트를 못 줬어요</b><small>${esc(m.msg || '')}</small>`;
+    card.innerHTML = `<b>${icon('alert-triangle')}썸어스 포인트를 못 줬어요</b><small>${esc(m.msg || '')}</small>`;
   } else {
     const list = (m.awards || []).filter(a => a.points > 0).sort((a, b) => b.points - a.points);
     const total = list.reduce((n, a) => n + a.points, 0);
-    card.innerHTML = `<b>🪙 썸어스 포인트 지급 완료${m.duplicate ? ' (이미 지급됨)' : ''}</b>
+    const items = (m.awards || []).filter(a => Array.isArray(a.items) && a.items.length);
+    card.innerHTML = `<b>${icon('coins')}썸어스 포인트 지급 완료${m.duplicate ? ' (이미 지급됨)' : ''}</b>
       <small>${list.length}명 · 모두 ${total.toLocaleString('ko-KR')}P</small>
-      <div class="pts-list">${list.slice(0, 12).map(a => `<span>${esc(a.name || '')} <em>+${a.points}</em></span>`).join('')}${list.length > 12 ? `<span>외 ${list.length - 12}명</span>` : ''}</div>`;
+      <div class="pts-list">${list.slice(0, 12).map(a => `<span>${esc(a.name || '')} <em>+${a.points}</em></span>`).join('')}${list.length > 12 ? `<span>외 ${list.length - 12}명</span>` : ''}</div>
+      ${items.length ? `<b class="pts-new">${icon('gift')}새 아이템</b><div class="pts-list">${items.slice(0, 10).map(a => `<span>${esc(a.name || '')} <em>${a.items.map(k => esc(itemName(k))).join(', ')}</em></span>`).join('')}${items.length > 10 ? `<span>외 ${items.length - 10}명</span>` : ''}</div>` : ''}`;
   }
   card.classList.remove('show'); void card.offsetWidth; card.classList.add('show');
 }
@@ -404,11 +416,11 @@ function onMsg(m) {
       board.showFinal(m);
       return renderCtrl();
     case 'academy':
-      if (!m.ok) { toast('🔑 ' + esc(m.msg || '선생님 로그인이 필요해요'), { cls: 'err', ms: 5000 }); if (/로그인/.test(m.msg || '')) setup?.teacherLost?.(); }
+      if (!m.ok) { toast(icon('key') + esc(m.msg || '선생님 로그인이 필요해요'), { cls: 'err', ms: 5000 }); if (/로그인/.test(m.msg || '')) setup?.teacherLost?.(); }
       return;
     case 'pointsAwarded': return showPointsAwarded(m);
     case 'sleep': return showSleep();
-    case 'error': toast('⚠️ ' + esc(m.msg || '문제가 생겼어요'), { cls: 'err' }); return;
+    case 'error': toast(icon('alert-triangle') + esc(m.msg || '문제가 생겼어요'), { cls: 'err' }); return;
   }
 }
 
@@ -439,7 +451,7 @@ function onHello(m) {
     if (m.question) { game.showQuestion(m.question, { restore: true }); if (m.paused) { state.paused = true; game.onPaused(); } }
   } else if (state.phase === 'reveal' || state.phase === 'board') {
     show('board');
-    board.showBoard({ ranking: state.ranking, teams: state.teams }, { title: '📊 지금 순위', sub: '다음 ▶ 을 누르면 계속해요' });
+    board.showBoard({ ranking: state.ranking, teams: state.teams }, { title: '지금 순위', sub: '다음을 누르면 계속해요' });
   } else if (state.phase === 'final') {
     show('final');
     board.showFinal({ ranking: state.ranking, teams: state.teams, podium: m.podium }, { restore: true });
@@ -491,6 +503,8 @@ async function boot() {
       setConfig(cfg);
       if (cfg.words.length || (cfg.grammar && cfg.grammar.length)) send({ t: 'setup', config: cfg });
       show('lobby');
+      // 명단이 바뀌었을 수 있으니 출석판용 명단을 다시 받는다
+      if (setup.classMode) setup.reloadRoster().then(() => lobby.refresh());
     },
   });
   lobby = createLobby(screens.lobby, ctx);
@@ -499,7 +513,7 @@ async function boot() {
   setConfig(setup.buildConfig());
 
   if (!roomOk) {
-    showSleep('😢 방을 만들 수 없어요', '인터넷 연결을 확인하고 화면을 클릭해 주세요');
+    showSleep('방을 만들 수 없어요', '인터넷 연결을 확인하고 화면을 클릭해 주세요', 'wifi');
     $('#overlay').onclick = () => location.reload();
   } else {
     refreshJoin();

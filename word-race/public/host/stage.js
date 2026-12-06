@@ -2,9 +2,10 @@
 import * as THREE from 'three';
 import { RoomEnvironment } from '/vendor/RoomEnvironment.js';
 import { buildAvatar, clayKit, disposeClayCache, lighter } from '../shared/clay.js';
+import { icon } from './ic.js';
 
 const TEAM_COLORS = ['#ff5c6c', '#3d8bff', '#2fbf71', '#ffb800'];
-const ITEM_ICON = { first: '💡', pic: '🖼️', double: '✨' };
+const ITEM_ICON = { first: 'bulb', pic: 'photo', double: 'multiplier-2x' };
 const PAL = [0xff5d7d, 0x3d9bff, 0xffb21e, 0x22c27a, 0xffcf3f, 0xff8fd0, 0xa99bff, 0x5fd3be];
 const SET = { lobby: new THREE.Vector3(0, 0, 0), game: new THREE.Vector3(44, 0, 0), podium: new THREE.Vector3(88, 0, 0) };
 const CAM = {
@@ -13,18 +14,18 @@ const CAM = {
   podium: { el: .24, az: 0, V: 14.5, t: new THREE.Vector3(88, 3.6, 0) },
 };
 const CSS = `
-.wrs-root{position:absolute;inset:0;overflow:hidden;background:radial-gradient(120% 90% at 30% 10%,#fbeef1,#e6edf9)}
+.wrs-root{position:absolute;inset:0;overflow:hidden;background-color:#FFF7EC;background-image:radial-gradient(#EADCC6 1.3px,transparent 1.5px);background-size:24px 24px}
 .wrs-root canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
-.wrs-ov{position:absolute;inset:0;pointer-events:none;overflow:hidden;font-family:Jua,"Noto Sans KR",system-ui,sans-serif;color:#2b2433}
+.wrs-ov{position:absolute;inset:0;pointer-events:none;overflow:hidden;font-family:"Pretendard Variable",Pretendard,system-ui,sans-serif;font-weight:800;color:#2B2433}
 .wrs-a{position:absolute;left:0;top:0;will-change:transform}
-.wrs-tag{position:absolute;left:0;top:4px;transform:translateX(-50%);display:flex;align-items:center;gap:6px;background:rgba(255,255,255,.94);border-radius:999px;padding:3px 12px 3px 8px;font-size:20px;line-height:1.25;white-space:nowrap;box-shadow:0 4px 12px rgba(80,60,110,.18);transition:opacity .3s}
-.wrs-tag i{width:11px;height:11px;border-radius:50%;background:var(--c,#ffcf3f);flex:none}
+.wrs-tag{position:absolute;left:0;top:4px;transform:translateX(-50%);display:flex;align-items:center;gap:6px;background:#fff;border:2px solid #2B2433;border-radius:999px;padding:2px 12px 2px 6px;font-size:19px;line-height:1.25;white-space:nowrap;box-shadow:0 3px 0 #2B2433;transition:opacity .3s}
+.wrs-tag i{width:12px;height:12px;border-radius:50%;background:var(--c,#ffcf3f);border:1.5px solid #2B2433;flex:none}
 .wrs-tag span{max-width:var(--tagw,170px);overflow:hidden;text-overflow:ellipsis}
 .wrs-ov.dense .wrs-tag{font-size:16px;padding:2px 9px 2px 6px}
 .wrs-tag.off{opacity:.5}
 .wrs-tag.big{font-size:28px;padding:5px 16px 5px 10px}
-.wrs-chk{position:absolute;left:14px;top:-50px;width:40px;height:40px;border-radius:50%;background:#25b06d;color:#fff;font-size:24px;display:flex;align-items:center;justify-content:center;box-shadow:0 4px 12px rgba(37,176,109,.4);border:3px solid #fff;animation:wrsPop .35s cubic-bezier(.3,1.8,.5,1)}
-.wrs-ico{position:absolute;left:0;top:-30px;font-size:46px;transform:translateX(-50%);animation:wrsRise 1.6s ease-out forwards}
+.wrs-chk{position:absolute;left:14px;top:-50px;width:40px;height:40px;border-radius:50%;background:#1FA971;color:#fff;font-size:24px;display:flex;align-items:center;justify-content:center;box-shadow:0 3px 0 #2B2433;border:2px solid #2B2433;animation:wrsPop .35s cubic-bezier(.3,1.8,.5,1)}
+.wrs-ico{position:absolute;left:0;top:-30px;width:64px;height:64px;border-radius:50%;display:grid;place-items:center;font-size:38px;background:#F5B400;color:#2B2433;border:2px solid #2B2433;box-shadow:0 3px 0 #2B2433;transform:translateX(-50%);animation:wrsRise 1.6s ease-out forwards}
 .wrs-z{position:absolute;left:18px;top:-30px;font-size:24px;color:#7a6f85;animation:wrsZ 2.2s ease-in-out infinite}
 @keyframes wrsPop{0%{transform:scale(0)}100%{transform:scale(1)}}
 @keyframes wrsRise{0%{opacity:0;transform:translate(-50%,10px) scale(.4)}15%{opacity:1;transform:translate(-50%,-10px) scale(1.2)}100%{opacity:0;transform:translate(-50%,-110px) scale(1)}}
@@ -433,7 +434,7 @@ export async function createStage(container, opts = {}) {
     markAnswered: safe('markAnswered', pid => {
       const p = players.get(pid); if (!p || !p.av || p.answered) return; p.answered = true;
       if (!p.jump) jump(p, p.home || p.pos, { h: .8, d: .38 });
-      const b = document.createElement('div'); b.className = 'wrs-chk'; b.textContent = '✓'; p.head.appendChild(b); p.chk = b;
+      const b = document.createElement('div'); b.className = 'wrs-chk'; b.innerHTML = icon('check', '', 3); p.head.appendChild(b); p.chk = b;
     }),
     clearAnswered: safe('clearAnswered', () => { players.forEach(p => { p.answered = false; if (p.chk) { p.chk.remove(); p.chk = null; } p.mood = 'idle'; p.tempMood = null; p.hops = 0; }); }),
     reveal: safe('reveal', (map = {}) => {
@@ -460,7 +461,7 @@ export async function createStage(container, opts = {}) {
     itemFx: safe('itemFx', (pid, item) => {
       const p = players.get(pid); if (!p || !p.av) return;
       sparkBurst(p.pos.clone().add(new THREE.Vector3(0, .9 * p.scale, 0)), 30, item === 'double' ? [0xffe27a, 0xffffff, 0xffb21e] : item === 'pic' ? [0x9cd3ff, 0xffffff, 0xc7b3ff] : [0xfff3a0, 0xffffff, 0xffd54a], 5);
-      const ic = document.createElement('div'); ic.className = 'wrs-ico'; ic.textContent = ITEM_ICON[item] || '✨'; p.head.appendChild(ic); setTimeout(() => ic.remove(), 1700);
+      const ic = document.createElement('div'); ic.className = 'wrs-ico'; ic.innerHTML = icon(ITEM_ICON[item] || 'sparkles'); p.head.appendChild(ic); setTimeout(() => ic.remove(), 1700);
       p.spin = 1; p.tempMood = 'wow'; p.tempUntil = now + 1.2; p.av.bounce(.3);
     }),
     podium: safe('podium', (pids = []) => {

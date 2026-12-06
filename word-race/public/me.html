@@ -2,29 +2,32 @@
 <html lang="ko"><head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#fbeef1">
+<meta name="theme-color" content="#FFF7EC">
 <title>내 기록 — 말랑 워드 레이스</title>
-<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><circle cx='50' cy='50' r='44' fill='%23ffcf3f' stroke='%23e9a400' stroke-width='8'/><text x='50' y='68' font-size='52' text-anchor='middle' fill='%23a86a00' font-family='sans-serif' font-weight='900'>S</text></svg>">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><circle cx='50' cy='50' r='44' fill='%23E8A317' stroke='%232B2433' stroke-width='6'/><text x='50' y='68' font-size='52' text-anchor='middle' fill='%23fff' font-family='sans-serif' font-weight='900'>P</text></svg>">
+<link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jua&family=Noto+Sans+KR:wght@400;500;700;900&display=swap">
+<link rel="stylesheet" href="/shared/sticker.css">
 <link rel="stylesheet" href="/me/me.css">
+<script type="importmap">{"imports":{"three":"/vendor/three.module.min.js"}}</script>
 </head>
 <body>
-<div id="boot" class="boot"><div class="boot-coin"><span class="coin" style="--s:84px">S</span></div></div>
+<div id="boot" class="boot"><div class="spinner"></div></div>
 
 <!-- ============ 로그인 ============ -->
 <section id="login" class="login" hidden>
-  <header class="l-top">
-    <button class="back" id="back" hidden>‹ 뒤로</button>
-    <a class="back" id="home" href="/">‹ 처음</a>
+  <header class="appbar">
+    <button class="btn ibtn" id="back" type="button" aria-label="뒤로" hidden><i data-i="chevron-left"></i></button>
+    <a class="btn ibtn" id="home" href="/" aria-label="처음으로"><i data-i="home"></i></a>
     <div class="steps" id="steps"><i></i><i></i><i></i></div>
+    <span class="ibtn-ph"></span>
   </header>
 
   <!-- 1. 반 -->
   <div class="step" id="stepClass">
-    <div class="hero-coin"><span class="coin" style="--s:76px">S</span></div>
-    <h1>내 기록 보기</h1>
+    <span class="mark hero-mark"><i data-i="notebook"></i></span>
+    <h1 class="display">내 기록 보기</h1>
     <p class="lead">내 반을 골라 주세요</p>
     <div class="classes" id="classes"></div>
   </div>
@@ -32,8 +35,8 @@
   <!-- 2. 번호 -->
   <div class="step" id="stepNum" hidden>
     <span class="pill" id="numClass"></span>
-    <h1>내 번호는?</h1>
-    <div class="num-show" id="numShow"><b id="numVal"></b><span>번</span></div>
+    <h1 class="display">내 번호는?</h1>
+    <div class="num-show" id="numShow"><b id="numVal" class="num"></b><span>번</span></div>
     <p class="pin-err" id="numErr" role="alert"></p>
     <div class="pad" id="numPad"></div>
   </div>
@@ -41,7 +44,7 @@
   <!-- 3. 비밀번호 -->
   <div class="step" id="stepPin" hidden>
     <span class="pill" id="pinWho"></span>
-    <h1 id="pinTitle">비밀번호 4자리</h1>
+    <h1 class="display" id="pinTitle">비밀번호 4자리</h1>
     <p class="lead" id="pinLead"></p>
     <div class="dots" id="dots"><i></i><i></i><i></i><i></i></div>
     <p class="pin-err" id="pinErr" role="alert"></p>
@@ -51,70 +54,79 @@
 
 <!-- ============ 내 기록 ============ -->
 <main id="me" class="me" hidden>
-  <header class="m-top">
-    <span class="m-brand">말랑 워드 레이스</span>
+  <header class="appbar">
+    <a class="btn ibtn" href="/" aria-label="처음으로"><i data-i="chevron-left"></i></a>
+    <h1>썸어스 포인트</h1>
+    <a class="me-av" id="ava" href="/play?edit=1&amp;from=me" aria-label="내 캐릭터"></a>
   </header>
 
-  <section class="profile">
-    <span id="ava"></span>
-    <div>
-      <h1 id="myName"></h1>
-      <p id="myClass"></p>
-    </div>
-  </section>
+  <div class="who"><b id="myName"></b><span id="myClass"></span><span class="rank-chip" id="myRank" hidden></span></div>
 
-  <section class="bank">
-    <div class="bank-coin"><span class="coin big">S</span></div>
-    <div class="bank-n" id="myPts">0</div>
-    <div class="bank-l">썸어스 포인트</div>
-    <div class="bank-rank" id="myRank"></div>
+  <section class="card bal">
+    <div class="bl">내 포인트<span class="wk" id="myWeek" hidden></span></div>
+    <div class="amt"><span class="coin"><i data-i="point" data-sw="2.4"></i></span><b class="num display" id="myPtsWrap"><span id="myPts">0</span><small>P</small></b></div>
+    <div class="rw-next" id="rwNext"></div>
   </section>
 
   <!-- 썸어스 포인트 보상 -->
   <section class="rw" id="rw" hidden>
-    <div class="rw-top">
-      <h2 class="rw-h">🎁 썸어스 포인트 보상</h2>
-      <div class="rw-bal"><span>쓸 수 있는 포인트</span><div class="rw-avail"><b id="rwAvail">0</b><span class="coin sm">S</span></div></div>
-    </div>
     <p class="rw-res" id="rwRes" hidden></p>
     <div id="rwStatus"></div>
-    <div class="rw-next" id="rwNext"></div>
-    <div class="rw-tiers" id="rwTiers"></div>
+    <div class="sh"><b>보상 고르기</b><span>쓸 수 있는 <b class="num" id="rwAvail">0</b>P</span></div>
+    <div class="tiers" id="rwTiers"></div>
     <div id="rwHistWrap" hidden>
-      <h3 class="rw-sub">신청 기록</h3>
-      <div class="list log" id="rwHist"></div>
+      <div class="sh"><b>신청 기록</b></div>
+      <div class="card list" id="rwHist"></div>
     </div>
   </section>
 
-  <a class="play-btn" href="/play">🎮 게임 참가하기</a>
+  <!-- 내 캐릭터 · 잠금 해제 -->
+  <section class="char" id="char" hidden>
+    <div class="sh"><b>내 캐릭터</b><span id="charCount"></span></div>
+    <div class="card char-card">
+      <div class="char-top">
+        <div class="char-av" id="charAv"></div>
+        <div class="char-mid">
+          <b>아이템 모으기</b>
+          <small id="charSub">게임 기록으로 새 아이템이 열려요</small>
+          <a class="btn pink char-edit" href="/play?edit=1&amp;from=me"><i data-i="paw"></i>캐릭터 꾸미기</a>
+        </div>
+      </div>
+      <div class="char-new" id="charNew" hidden></div>
+      <div class="prog-list" id="charProg"></div>
+      <button class="btn soft more" id="charMore" type="button" hidden>더 보기</button>
+    </div>
+  </section>
+
+  <a class="btn pink play-btn" href="/play"><i data-i="player-play"></i>게임 참가하기</a>
 
   <section class="stats" id="stats"></section>
 
-  <h2 class="sec">🏁 최근 게임</h2>
-  <div class="list" id="games"></div>
+  <div class="sh"><b>최근 게임</b></div>
+  <div class="card list" id="games"></div>
 
-  <h2 class="sec">🪙 포인트 내역</h2>
-  <div class="list log" id="log"></div>
+  <div class="sh"><b>포인트 내역</b></div>
+  <div class="card list log" id="log"></div>
 
-  <button class="logout" id="logout">로그아웃</button>
+  <button class="btn soft logout" id="logout" type="button"><i data-i="logout"></i>로그아웃</button>
 </main>
 
 <div class="sheet-wrap" id="sheet" hidden>
-  <div class="sheet">
+  <div class="sheet card">
     <h3>로그아웃할까요?</h3>
     <p>다시 들어올 때 반 · 번호 · 비밀번호가 필요해요.</p>
-    <button class="s-yes" id="sheetYes">로그아웃</button>
-    <button class="s-no" id="sheetNo">취소</button>
+    <button class="btn pink s-yes" id="sheetYes" type="button">로그아웃</button>
+    <button class="btn soft s-no" id="sheetNo" type="button">취소</button>
   </div>
 </div>
 
 <div class="sheet-wrap" id="rwSheet" hidden>
-  <form class="sheet rw-sheet" id="rwForm" autocomplete="off" novalidate>
+  <form class="sheet card rw-sheet" id="rwForm" autocomplete="off" novalidate>
     <div class="rw-grip" aria-hidden="true"></div>
-    <div class="rw-sh-tier"><span class="rw-sh-p" id="rwShP"></span><h3 id="rwShName"></h3></div>
+    <div class="rw-sh-tier"><span class="rw-sh-p display" id="rwShP"></span><h3 id="rwShName"></h3></div>
     <label class="rw-field">
       <span>원하는 것</span>
-      <input id="rwText" maxlength="80" placeholder="예: 엽떡 로제 + 주먹밥" enterkeyhint="next">
+      <input id="rwText" maxlength="80" placeholder="예: 떡볶이 + 주먹밥" enterkeyhint="next">
     </label>
     <label class="rw-field">
       <span>예상 금액(원) <em id="rwCap"></em></span>
@@ -122,8 +134,8 @@
     </label>
     <p class="rw-err" id="rwErr" role="alert"></p>
     <p class="rw-note">선생님이 확인하면 포인트가 빠져요.</p>
-    <button class="s-go" id="rwSend" type="submit">신청하기</button>
-    <button class="s-no" id="rwNo" type="button">닫기</button>
+    <button class="btn pink s-go" id="rwSend" type="submit">신청하기</button>
+    <button class="btn soft s-no" id="rwNo" type="button">닫기</button>
   </form>
 </div>
 

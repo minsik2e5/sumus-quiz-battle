@@ -7,6 +7,7 @@ import {
   TEAM_COLORS, TEAM_NAMES, KINDS, COUNTDOWN_MS, AUTO_NEXT_MS, ANSWER_GRACE_MS, NAME_MAX, TEXT_MAX, CLOSE,
 } from '../public/shared/protocol.js';
 import { gradeKo, gradeEn, norm, meaningsOverlap, firstMask } from './grade.js';
+import { normAvatar, FREE_ITEMS } from '../public/shared/catalog.js';
 
 export const MAX_PLAYERS = 60;
 export const LOBBY_LEAVE_MS = 45000;   // 로비에서 끊긴 뒤 이 시간 지나면 명단에서 뺌
@@ -337,11 +338,11 @@ export function cleanName(raw) {
   return { name };
 }
 
-function cleanAvatar(a) {
-  const o = a && typeof a === 'object' ? a : {};
-  const id = (v, def) => (typeof v === 'string' && /^[a-z][a-z0-9_-]{0,19}$/.test(v) ? v : def);
-  return { animal: id(o.animal, 'bear'), color: int(o.color, 0, 9, 0), acc: id(o.acc, 'none') };
+// 캐릭터 v2 (catalog.normAvatar). unlocked = 그 학생이 쓸 수 있는 아이템 키 배열 (손님은 FREE_ITEMS)
+function cleanAvatar(a, unlocked) {
+  return normAvatar(a, new Set(Array.isArray(unlocked) ? unlocked : FREE_ITEMS));
 }
+const cleanUnlocked = (u) => (Array.isArray(u) ? u.filter((k) => typeof k === 'string').slice(0, 200) : null);
 
 const PID_RE = /^[A-Za-z0-9_-]{8,48}$/;
 
@@ -589,7 +590,7 @@ export class Game {
 
   _resetScores() {
     for (const p of this.players.values()) {
-      Object.assign(p, { score: 0, streak: 0, items: this.freshItems(), rank: 1, prevRank: null, boardRank: null, boardScore: 0, lastGain: 0, last: null, correct: 0, answered: 0 });
+      Object.assign(p, { score: 0, streak: 0, bestStreak: 0, items: this.freshItems(), rank: 1, prevRank: null, boardRank: null, boardScore: 0, lastGain: 0, last: null, correct: 0, answered: 0 });
     }
     this.teamItems = this.isTeam ? Array.from({ length: this.config.teamCount }, () => this.freshItems()) : [];
     this.teamStats = [];
@@ -714,6 +715,7 @@ export class Game {
       if (a && a.ok) {
         p.correct = (p.correct || 0) + 1;
         p.streak++;
+        if (p.streak > (p.bestStreak || 0)) p.bestStreak = p.streak;
         gain = SCORE.base + SCORE.speed * (Math.min(limitMs, Math.max(0, a.rem)) / limitMs);
         if (p.streak >= SCORE.streakFrom) gain += SCORE.streakBonus;
         if (dbl) gain *= 2;
@@ -891,7 +893,9 @@ export class Game {
           if (n.error) return { error: n.error };
           p.name = this.uniqueName(n.name, p.pid);
         }
-        if (msg.avatar) p.avatar = cleanAvatar(msg.avatar);
+        const un = cleanUnlocked(msg.unlocked);
+        if (un) p.unlocked = un;
+        if (msg.avatar) p.avatar = cleanAvatar(msg.avatar, p.unlocked);
         if (this.isTeam && this.config.teamPick === 'choose' && msg.team != null) this._pick(p, msg.team);
       }
       const wasOnline = p.online;
@@ -906,10 +910,11 @@ export class Game {
       if (n.error) return { error: n.error };
       if (!pid) pid = this.newPid();
       p = {
-        pid, name: this.uniqueName(n.name, pid), avatar: cleanAvatar(msg.avatar), team: null, online: true,
-        score: 0, streak: 0, items: this.freshItems(), rank: 1, prevRank: null, boardRank: null, boardScore: 0, lastGain: 0,
+        pid, name: this.uniqueName(n.name, pid), avatar: null, unlocked: cleanUnlocked(msg.unlocked) || [...FREE_ITEMS], team: null, online: true,
+        score: 0, streak: 0, bestStreak: 0, items: this.freshItems(), rank: 1, prevRank: null, boardRank: null, boardScore: 0, lastGain: 0,
         joinedAt: ++this.joinSeq, last: null, correct: 0, answered: 0, sid: typeof msg.sid === 'string' ? msg.sid : null,
       };
+      p.avatar = cleanAvatar(msg.avatar, p.unlocked);
       this.players.set(pid, p);
       if (this.isTeam) {
         const want = Number(msg.team);

@@ -1,4 +1,10 @@
 // clay.js — 말랑 워드 레이스 클레이 동물 캐릭터 [3D]
+// 캐릭터 스펙 v2: { animal, color: 0..9 | '#hex', hat, face, outfit, hand, fx, vestColor, vestNum } (REDESIGN.md §2)
+// 아이템 3D 는 items.js (clay.js → items.js 한 방향 import, 순환 없음). 목록·정리는 catalog.js.
+import { normAvatar, FREE_ITEMS, SLOTS, ITEM_SLOTS, SLOT_NAMES, VEST_COLORS } from './catalog.js';
+import { addItems, teamScarf } from './items.js';
+
+export { ITEM_SLOTS, SLOT_NAMES, VEST_COLORS, normAvatar };
 export const ANIMALS = [
   { id: 'bear', name: '곰', emoji: '🐻', color: '#c69472' },
   { id: 'bunny', name: '토끼', emoji: '🐰', color: '#fff3e0' },
@@ -15,28 +21,35 @@ export const ANIMALS = [
 ];
 export const COLORS = ['#ff9cbb', '#ffb35c', '#ffd85a', '#8edb75', '#5fd3be', '#72b8ff', '#a99bff', '#c69472', '#b8bfcc', '#fff3e0'];
 export const COLOR_NAMES = ['분홍', '주황', '노랑', '연두', '민트', '하늘', '보라', '갈색', '회색', '크림'];
+// (예전 v1 호환) acc 목록 — v2 에서는 catalog.normAvatar 가 beanie/cap → hat, glasses → face 로 바꾸고 나머지는 버린다
 export const ACCS = [
-  { id: 'none', name: '없음', emoji: '🚫' }, { id: 'beanie', name: '털모자', emoji: '🧶' }, { id: 'bow', name: '리본', emoji: '🎀' },
-  { id: 'cap', name: '야구모자', emoji: '🧢' }, { id: 'crown', name: '티아라', emoji: '👑' }, { id: 'glasses', name: '안경', emoji: '👓' },
-  { id: 'headphones', name: '헤드폰', emoji: '🎧' }, { id: 'sprout', name: '새싹', emoji: '🌱' }, { id: 'flower', name: '꽃', emoji: '🌸' },
-  { id: 'star', name: '별핀', emoji: '⭐' },
+  { id: 'none', name: '없음', emoji: '🚫' }, { id: 'beanie', name: '털모자', emoji: '🧶' },
+  { id: 'cap', name: '야구모자', emoji: '🧢' }, { id: 'glasses', name: '안경', emoji: '👓' },
 ];
-const AIDS = new Set(ANIMALS.map(a => a.id)), CIDS = new Set(ACCS.map(a => a.id));
 const MOODS = new Set(['idle', 'happy', 'sad', 'wow', 'sleep']);
 
+/** v2 로 정리 + color 를 '#hex' 로 (그림용). 색이 없거나 틀리면 그 동물 기본색 */
 export function normSpec(s) {
   s = s || {};
-  const animal = AIDS.has(s.animal) ? s.animal : 'bear';
+  const o = normAvatar(s);
   let color = s.color;
   if (typeof color === 'number') color = COLORS[color] || COLORS[0];
-  if (typeof color !== 'string' || !/^#?[0-9a-f]{6}$/i.test(color)) color = ANIMALS.find(a => a.id === animal).color;
+  if (typeof color !== 'string' || !/^#?[0-9a-f]{6}$/i.test(color)) color = ANIMALS.find(a => a.id === o.animal).color;
   if (color[0] !== '#') color = '#' + color;
-  return { animal, color: color.toLowerCase(), acc: CIDS.has(s.acc) ? s.acc : 'none' };
+  o.color = color.toLowerCase();
+  return o;
 }
-export function randomAvatar() {
-  const a = ANIMALS[Math.floor(Math.random() * ANIMALS.length)];
-  const color = Math.random() < .45 ? a.color : COLORS[Math.floor(Math.random() * COLORS.length)];
-  return { animal: a.id, color, acc: ACCS[Math.floor(Math.random() * ACCS.length)].id };
+/** 무작위 캐릭터 (v2, 무료 아이템만). color 는 COLORS 번호 */
+export function randomAvatar(free = FREE_ITEMS) {
+  const rnd = a => a[Math.floor(Math.random() * a.length)];
+  const a = rnd(ANIMALS), def = COLORS.indexOf(a.color);
+  const o = { animal: a.id, color: Math.random() < .45 && def >= 0 ? def : Math.floor(Math.random() * COLORS.length) };
+  for (const k of SLOTS) {
+    const ids = free.filter(x => x.startsWith(k + ':')).map(x => x.slice(k.length + 1));
+    o[k] = ids.length && Math.random() < (k === 'fx' ? .3 : .5) ? rnd(ids) : 'none';
+  }
+  o.vestColor = rnd(VEST_COLORS); o.vestNum = Math.floor(Math.random() * 100);
+  return o;
 }
 function mix(a, b, t) {
   const x = parseInt(a.slice(1), 16), y = parseInt(b.slice(1), 16);
@@ -251,60 +264,26 @@ export function buildAvatar(T, specIn, { teamColor } = {}) {
     squash.add(mk(k, S, cfg.footM, [s * .27, .06, .3], [.17, .1, .2]));
   });
 
-  // accessory
-  const hat = new T.Group(); hat.position.y = cfg.hatY; hat.scale.setScalar(cfg.hatS); core.add(hat);
-  let accTop = 0;
-  const ACC = {
-    beanie() { const c = k.clay('#ff7aa2'), w = k.clay('#fff4e6');
-      hat.add(mk(k, k.G('dome', () => new T.SphereGeometry(1, 28, 14, 0, Math.PI * 2, 0, Math.PI / 2.4)), c, [0, .12, 0], [A * 1.04, B * 1.06, C * 1.08]));
-      hat.add(mk(k, k.torus(.66, .075), w, [0, .3, 0], [1, 1, .95], [Math.PI / 2, 0, 0])); hat.add(mk(k, S, w, [0, .85, 0], .14)); accTop = .2; },
-    cap() { const c = k.clay('#3d8bff');
-      hat.add(mk(k, k.G('cdome', () => new T.SphereGeometry(1, 28, 12, 0, Math.PI * 2, 0, Math.PI / 2.6)), c, [0, .18, 0], [A * 1.03, B * 1.0, C * 1.05]));
-      hat.add(mk(k, k.cyl(.32, .32, .04, 24), c, [0, .42, .5], [1, 1, .75], [.15, 0, 0])); hat.add(mk(k, S, k.clay('#ffffff'), [0, .84, 0], .05)); accTop = .1; },
-    bow() { const c = k.clay('#ff5c8a');
-      each(s => core.add(mk(k, S, c, [.3 + s * .15, .58, .1], [.15, .1, .07], [0, 0, s * .3]))); core.add(mk(k, S, c, [.3, .58, .13], .06)); },
-    crown() { const g = new T.Group(); g.position.set(-.22, .62, .08); g.rotation.z = .35; core.add(g); const gm = k.gold();
-      g.add(mk(k, k.cyl(.15, .14, .08, 18, true), gm));
-      for (let i = 0; i < 5; i++) { const a = -Math.PI / 2 + (i - 2) * .5; g.add(mk(k, k.cone(.035, .1, 8), gm, [Math.cos(a) * .15, .08, -Math.sin(a) * .15 * -1]));
-        g.add(mk(k, k.sph(8), k.gloss('#ff6f91'), [Math.cos(a) * .15, .14, Math.sin(a) * .15], .025)); } },
-    glasses() { const gm = k.gloss('#3a3340');
-      eyes.forEach(e => { e.eg.add(mk(k, k.torus(.12, .018), gm, [0, 0, .04])); e.eg.add(mk(k, k.G('lensd', () => new T.CircleGeometry(.11, 20)), k.lens(), [0, 0, .045])); });
-      const a = eyes[0].eg.position, b = eyes[1].eg.position; const br = mk(k, k.cyl(.013, .013, b.x - a.x - .2, 6), gm, [(a.x + b.x) / 2, (a.y + b.y) / 2 + .02, (a.z + b.z) / 2 + .06], 1, [0, 0, Math.PI / 2]); core.add(br); },
-    headphones() { const c = k.clay('#a99bff'), p = k.clay('#fff4e6');
-      core.add(mk(k, k.torus(.74, .05, Math.PI), c, [0, .02, 0]));
-      each(s => { core.add(mk(k, k.cyl(.18, .18, .14, 20), c, [s * .72, .02, 0], 1, [0, 0, Math.PI / 2])); core.add(mk(k, k.cyl(.14, .14, .06, 20), p, [s * .64, .02, 0], 1, [0, 0, Math.PI / 2])); }); },
-    sprout() { const g = k.clay('#6cc47e'); hat.add(mk(k, k.cyl(.02, .02, .25, 6), g, [0, .76, 0]));
-      each(s => hat.add(mk(k, S, g, [s * .12, .9, 0], [.13, .055, .08], [0, 0, s * .5]))); accTop = .2; },
-    flower() { const g = new T.Group(); stick(g, -.36, .46, .02); const pm = k.clay('#ffd0e0');
-      for (let i = 0; i < 5; i++) { const a = i * Math.PI * .4; g.add(mk(k, S, pm, [Math.cos(a) * .08, Math.sin(a) * .08, 0], [.065, .065, .03])); }
-      g.add(mk(k, S, k.clay('#ffd54a'), [0, 0, .02], .045)); },
-    star() { const s = mk(k, k.star(1, .45, .3), k.gold(), [.32, .58, .15], .14, [0, 0, -.3]); core.add(s); },
-  };
-  if (ACC[spec.acc]) ACC[spec.acc]();
-  const crownAnchor = new T.Group(); crownAnchor.position.y = B * 2 + accTop * cfg.hatS - .05 + (cfg.hatY || 0); lean.add(crownAnchor);
+  const crownAnchor = new T.Group(); crownAnchor.position.y = B * 2 - .05; lean.add(crownAnchor);
 
   // sweat
   const sweat = new T.Group(); stick(sweat, .5, .3, .04); sweat.add(mk(k, S, k.sweat(), [0, 0, 0], [.05, .065, .035]));
   sweat.add(mk(k, k.cone(.04, .07, 10), k.sweat(), [0, .07, 0], [1, 1, .7])); sweat.visible = false;
 
-  // scarf
+  // 팀색 목도리: 옷 슬롯이 비었을 때만 (api 를 만든 뒤 씌운다)
   let scarf = null;
   const setTeamColor = c => {
-    if (scarf) { core.remove(scarf); scarf = null; }
-    if (!c) return;
-    const m = k.clay(c); scarf = new T.Group(); scarf.position.y = -.3;
-    scarf.add(mk(k, k.torus(.62, .085), m, [0, 0, 0], [1, 1, .93], [Math.PI / 2, 0, 0]));
-    scarf.add(mk(k, k.cap(.07, .14), m, [.26, -.16, .55], [1, 1, .5], [.2, 0, .3]));
-    core.add(scarf);
+    if (scarf) { scarf.removeFromParent(); scarf = null; }
+    if (!c || spec.outfit !== 'none') return;
+    scarf = teamScarf(T, api, c, k);
   };
-  setTeamColor(teamColor);
 
   group.traverse(o => { if (o.isMesh && !o.castShadow) o.castShadow = false; });
   const st = { mood: 'idle', blink: 1 + Math.random() * 3, sq: 0, sv: 0, ph: Math.random() * 10 };
   const api = {
     group, spec, crownAnchor, squash, lean, air: 0, walk: 0,
-    height: B * 2 + cfg.extraTop + accTop,
-    topY: B * 2 + accTop,
+    height: B * 2 + cfg.extraTop,
+    topY: B * 2,
     setTeamColor,
     bounce(a = .3) { st.sq = Math.min(.5, st.sq + a); st.sv = 0; },
     get mood() { return st.mood; },
@@ -338,6 +317,8 @@ export function buildAvatar(T, specIn, { teamColor } = {}) {
   };
   api.setMood('idle');
   api.tick(0, 0);
+  api.itemSet = addItems(T, api, spec, k);   // 모자·얼굴·옷·손·효과 (tick 을 감싸고 topY/height/crownAnchor 를 고친다)
+  setTeamColor(teamColor);
   return api;
 }
 
@@ -351,7 +332,7 @@ function fallbackImg(s, size) {
   g.fillStyle = '#ff9fb3'; [-1, 1].forEach(x => { g.beginPath(); g.arc(size / 2 + x * size * .22, size * .6, size * .04, 0, 7); g.fill(); });
   return c.toDataURL('image/png');
 }
-async function renderImg(s, size, mood) {
+async function ensureR() {
   const T = await import('three');
   if (!R) {
     const { RoomEnvironment } = await import('/vendor/RoomEnvironment.js');
@@ -366,21 +347,53 @@ async function renderImg(s, size, mood) {
     R = { T, renderer, scene, cam, canvas };
   }
   clearTimeout(rTimer);
-  const { renderer, scene, cam } = R;
-  const av = buildAvatar(R.T, s); av.setMood(mood || 'idle'); av.tick(0, 0);
-  av.group.rotation.y = -.35; scene.add(av.group); av.group.updateMatrixWorld(true);
-  const box = new R.T.Box3().setFromObject(av.group), c = box.getCenter(new R.T.Vector3()), sz = box.getSize(new R.T.Vector3());
+  return R;
+}
+// 아바타 하나를 그려 PNG dataURL 로. o: {mood, teamColor, rotY, elev, ghost, minExt}
+// ghost 면 아이템만 화면에 꽉 차게 잡는다 (꾸미기 탭 썸네일). 몸은 ghost:'hide' 면 안 보이게(깊이만 써서 몸 뒤 부분은 가림),
+// ghost:'soft' 거나 아이템이 없으면(none) 옅은 실루엣으로 그린다.
+async function renderImg(s, size, o = {}) {
+  const { T, renderer, scene, cam, canvas } = await ensureR();
+  const av = buildAvatar(T, s, { teamColor: o.teamColor || null }); av.setMood(o.mood || 'idle'); av.tick(0, 0);
+  av.group.rotation.y = o.rotY ?? -.35; scene.add(av.group); av.group.updateMatrixWorld(true);
+  const box = new T.Box3();
+  if (o.ghost) {
+    av.group.traverse(m => { if (m.isMesh && m.userData.item) box.expandByObject(m); });
+    const empty = box.isEmpty();
+    const gm = empty || o.ghost === 'soft' ? (R.ghostM || (R.ghostM = new T.MeshBasicMaterial({ color: 0xf3ede6, toneMapped: false }))) : (R.hideM || (R.hideM = new T.MeshBasicMaterial({ colorWrite: false })));
+    av.group.traverse(m => { if (m.isMesh && !m.userData.item) m.material = gm; });
+    if (empty) box.setFromObject(av.group);
+    const s0 = box.getSize(new T.Vector3()), minE = o.minExt || .5;
+    if (Math.max(s0.x, s0.y) < minE) box.expandByVector(new T.Vector3(minE / 2, minE / 2, 0));
+  } else box.setFromObject(av.group);
+  const c = box.getCenter(new T.Vector3()), sz = box.getSize(new T.Vector3());
   const ext = Math.max(sz.x, sz.y) * .62 + .08, dist = ext / Math.tan(12 * Math.PI / 180);
-  cam.position.set(c.x, c.y + dist * .18, c.z + dist); cam.lookAt(c);
+  cam.position.set(c.x, c.y + dist * (o.elev ?? .18), c.z + dist); cam.lookAt(c);
   renderer.setSize(size, size, false); renderer.render(scene, cam);
-  const url = R.canvas.toDataURL('image/png');
+  const url = canvas.toDataURL('image/png');
   scene.remove(av.group);
   rTimer = setTimeout(() => { try { R.renderer.dispose(); R.renderer.forceContextLoss(); } catch (e) { } R = null; }, 2500);
   return url;
 }
-export function avatarImage(spec, size = 256, opts = {}) {
-  const s = normSpec(spec), key = `${s.animal}|${s.color}|${s.acc}|${size}|${opts.mood || ''}`;
+const queue = (key, job, fb) => {
   if (IMG.has(key)) return IMG.get(key);
-  const p = chain = chain.then(() => renderImg(s, size, opts.mood)).catch(e => { console.warn('avatarImage fallback', e); return fallbackImg(s, size); });
+  const p = chain = chain.then(job).catch(e => { console.warn('avatarImage fallback', e); return fb(); });
   IMG.set(key, p); return p;
+};
+/** 캐릭터 PNG dataURL (Promise). 캐시 키 = 동물·색·아이템 전부 + 크기 + 표정(+팀색). opts: {mood, teamColor} */
+export function avatarImage(spec, size = 256, opts = {}) {
+  const s = normSpec(spec), mood = MOODS.has(opts.mood) ? opts.mood : 'idle', team = opts.teamColor || '';
+  const key = ['av', s.animal, s.color, ...SLOTS.map(k => s[k]), s.vestColor, s.vestNum, size, mood, team].join('|');
+  return queue(key, () => renderImg(s, size, { mood, teamColor: team }), () => fallbackImg(s, size));
+}
+/** 아이템 하나만 보이는 썸네일 dataURL (Promise, 캐시). id 'none' 이면 빈 실루엣. 꾸미기 화면 슬롯 탭용 */
+export function itemThumb(slot, id, size = 96) {
+  const ok = (ITEM_SLOTS[slot] || []).some(i => i.id === id);
+  if (!ok) { slot = 'hat'; id = 'none'; }
+  const s = normSpec({ animal: 'bear', color: '#c69472', [slot]: id, vestColor: VEST_COLORS[4], vestNum: 7 });
+  const o = { ghost: slot === 'hat' || slot === 'hand' ? 'hide' : 'soft', minExt: slot === 'face' ? .55 : slot === 'hand' ? .5 : .7 };
+  if (id === 'none' || slot === 'fx' || (slot === 'hat' && id === 'helmet')) o.minExt = 1.2;
+  if (slot === 'outfit' && id !== 'none') { o.elev = .06; o.minExt = .8; if (id === 'cape') o.rotY = -2.3; }
+  if (slot === 'face') o.minExt = .7;
+  return queue(['th', slot, id, size].join('|'), () => renderImg(s, size, o), () => fallbackImg(s, size));
 }

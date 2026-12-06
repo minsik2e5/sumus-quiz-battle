@@ -41,12 +41,38 @@ export const ANIMAL_EMOJI = {
   sloth: '🦥', alpaca: '🦙', llama: '🦙', capybara: '🦫', beaver: '🦫', shiba: '🐕', quokka: '🐹', axolotl: '🦎',
 };
 
-/** 아바타 동그라미 (이모지 + 아바타 색) */
-export function avatarHtml(p, size = 48) {
+/* ---------- 아바타 그림 (shared/clay.js avatarImage, v2 스펙 그대로 넘김) ----------
+   avatarHtml 은 바로 그릴 수 있게 글자를 돌려주고, 그림이 준비되면 같은 키의 .ava 를 모두 <img> 로 바꾼다. */
+const AV_URL = new Map();       // key → dataURL
+const AV_WAIT = new Set();      // 그리는 중인 key
+let clayP = null;
+const AV_SIZE = 192;            // 한 크기로만 그려서 캐시를 아낀다 (CSS 로 줄임)
+function avKey(a, opts) { return JSON.stringify([a || {}, opts.teamColor || '', opts.mood || '']); }
+function avRequest(key, a, opts) {
+  if (AV_WAIT.has(key)) return;
+  AV_WAIT.add(key);
+  clayP ??= import('/shared/clay.js').catch(e => { console.warn('clay.js', e); return null; });
+  clayP.then(m => m?.avatarImage?.(a || {}, AV_SIZE, { mood: opts.mood || undefined, teamColor: opts.teamColor || undefined }))
+    .then(url => {
+      if (!url) return;
+      AV_URL.set(key, url);
+      for (const n of document.querySelectorAll('.ava[data-avk]')) {
+        if (n.dataset.avk !== key || n.classList.contains('img')) continue;
+        n.classList.add('img'); n.innerHTML = `<img src="${url}" alt="" draggable="false">`;
+      }
+    })
+    .catch(e => console.warn('avatarImage', e))
+    .finally(() => AV_WAIT.delete(key));
+}
+/** 아바타 (클레이 그림). opts: { teamColor, mood } */
+export function avatarHtml(p, size = 48, opts = {}) {
   const a = p?.avatar || {};
-  const em = ANIMAL_EMOJI[a.animal] || '🙂';
-  const col = /^#[0-9a-f]{3,8}$/i.test(a.color || '') ? a.color : '#ffd6e2';
-  return `<span class="ava" style="--ava:${col};width:${size}px;height:${size}px;font-size:${Math.round(size * 0.62)}px">${em}</span>`;
+  const key = avKey(a, opts);
+  const url = AV_URL.get(key);
+  if (!url) avRequest(key, a, opts);
+  const col = /^#[0-9a-f]{3,8}$/i.test(a.color || '') ? a.color : '#ffe3ec';
+  const inner = url ? `<img src="${url}" alt="" draggable="false">` : (ANIMAL_EMOJI[a.animal] || '');
+  return `<span class="ava ${url ? 'img' : ''}" data-avk="${esc(key)}" style="--ava:${col};width:${size}px;height:${size}px;font-size:${Math.round(size * 0.55)}px">${inner}</span>`;
 }
 
 /** 숫자 카운트업 (textContent 만 바꿈) */

@@ -1,5 +1,10 @@
-// 말랑 워드 레이스 — 학생 "내 기록" (/me)
+// 말랑 워드 레이스 — 학생 "내 기록" (/me) · 스티커북 디자인 (시안 6)
 // 로그인 정보는 localStorage['wr.stu'] = {token, classId} (폰 게임 화면 /play 와 같은 열쇠)
+import { icon, hydrateIcons } from '/shared/icons.js';
+import '/play/icons-extra.js';
+import { ITEM_SLOTS, SLOTS, SLOT_NAMES, FREE_ITEMS, DEFAULT_RULES, STATS, itemName, ruleLabel, normAvatar } from '/shared/catalog.js';
+import { fillAvatar, blobHtml } from '/play/avatar.js';
+hydrateIcons();
 
 const KEY = 'wr.stu';
 const $ = (s, r = document) => r.querySelector(s);
@@ -20,7 +25,7 @@ async function api(path, body, token) {
       headers: { ...(body ? { 'content-type': 'application/json' } : {}), ...(token ? { authorization: 'Bearer ' + token } : {}) },
       body: body ? JSON.stringify(body) : undefined, cache: 'no-store',
     });
-  } catch { throw new ApiError('인터넷 연결을 확인해 주세요 📶', 0); }
+  } catch { throw new ApiError('인터넷 연결을 확인해 주세요', 0); }
   let data = {};
   try { data = await res.json(); } catch { /* */ }
   if (!res.ok) throw new ApiError(data.error || (res.status >= 500 ? '서버가 잠깐 아파요. 조금 뒤에 다시 해 주세요' : '잘 안 됐어요. 다시 해 주세요'), res.status);
@@ -54,23 +59,17 @@ function fmtTime(at) {
   return `${h < 12 ? '오전' : '오후'} ${h % 12 || 12}:${String(d.getMinutes()).padStart(2, '0')}`;
 }
 
-const EMOJI = { bear: '🐻', cat: '🐱', dog: '🐶', puppy: '🐶', rabbit: '🐰', bunny: '🐰', fox: '🦊', panda: '🐼', pig: '🐷', frog: '🐸', chick: '🐥', duck: '🦆', penguin: '🐧', tiger: '🐯', lion: '🦁', koala: '🐨', monkey: '🐵', mouse: '🐭', hamster: '🐹', cow: '🐮', owl: '🦉', unicorn: '🦄', sheep: '🐑', raccoon: '🦝', seal: '🦭', dino: '🦖', whale: '🐳', otter: '🦦', hedgehog: '🦔', deer: '🦌', elephant: '🐘', giraffe: '🦒', bird: '🐦', octopus: '🐙', turtle: '🐢', horse: '🐴', wolf: '🐺', squirrel: '🐿️', sloth: '🦥', alpaca: '🦙', shiba: '🐕', ghost: '👻', bee: '🐝', dragon: '🐲', capybara: '🦫', hippo: '🦛' };
-const PALETTE = ['#ff9cbb', '#ffb35c', '#ffd85a', '#8edb75', '#5fd3be', '#72b8ff', '#a99bff', '#c69472', '#b8bfcc', '#fff3e0'];
-const SOFT = ['#ff9cbb', '#ffb35c', '#8edb75', '#5fd3be', '#72b8ff', '#a99bff', '#f59bd6', '#7fc8f8'];
-const hash = (s) => { let h = 0; for (const c of String(s)) h = (h * 31 + c.charCodeAt(0)) | 0; return Math.abs(h); };
-function avatarHtml(st) {
-  const a = st.avatar;
-  if (a && a.animal) return `<span class="ava" style="--ava:${PALETTE[a.color] || PALETTE[0]}">${EMOJI[a.animal] || '🐾'}</span>`;
-  const nm = String(st.name || '?');
-  return `<span class="ava init" style="--ava:${SOFT[hash(st.id || nm) % SOFT.length]}">${esc(nm.length >= 3 ? nm.slice(-2) : nm)}</span>`;
-}
 const TEAM = [{ n: '빨강팀', c: '#ff5c6c' }, { n: '파랑팀', c: '#3d8bff' }, { n: '초록팀', c: '#2fbf71' }, { n: '노랑팀', c: '#ffb800' }];
-const MEDAL = ['', '🥇', '🥈', '🥉'];
+// 캐릭터 그림 (캐시 있으면 바로, 없으면 이 화면에서 그린다 — 게임 화면이 아니라 three.js 를 불러도 된다)
+function paintAvatar(el, avatar, size = 256) {
+  if (!el) return;
+  if (!avatar || !avatar.animal) { el.innerHTML = blobHtml({ color: 0 }); return; }
+  fillAvatar(el, normAvatar(avatar), size, { render: true });
+}
 
 /* ================= 로그인 ================= */
 const L = { classes: [], classId: '', className: '', num: '', name: '', hasPin: true, pin: '', pin1: '', busy: false, step: 'class' };
-const CLS_COLORS = ['#ffe3ec', '#e3efff', '#fff1cc', '#dff6e9', '#efe6ff', '#ffe9d9'];
-const CLS_ICONS = ['🌸', '🐳', '⭐', '🍀', '🫧', '🍊'];
+const CLS_TONES = ['t-pink', 't-word', 't-quiz', 't-pass', 't-gram', 't-point'];
 
 function showStep(step) {
   if (L.step !== step) $('#toasts').textContent = '';
@@ -94,15 +93,15 @@ async function showLogin(prefClassId = '') {
     const r = await api('/api/academy/classes');
     L.classes = r.classes || [];
   } catch (e) {
-    $('#classes').innerHTML = `<div class="none"><b>반 목록을 못 불러왔어요</b>${esc(e.message)}<br><br><button class="pill" id="retry">🔄 다시 해 보기</button></div>`;
+    $('#classes').innerHTML = `<div class="none"><b>반 목록을 못 불러왔어요</b>${esc(e.message)}<br><br><button class="btn soft" id="retry">${icon('refresh')}다시 해 보기</button></div>`;
     $('#retry').onclick = () => showLogin(prefClassId);
     return;
   }
   if (!L.classes.length) {
-    $('#classes').innerHTML = '<div class="none"><b>아직 반이 없어요</b>선생님께 반을 만들어 달라고 해 주세요 🙏</div>';
+    $('#classes').innerHTML = '<div class="none"><b>아직 반이 없어요</b>선생님께 반을 만들어 달라고 해 주세요</div>';
     return;
   }
-  $('#classes').innerHTML = L.classes.map((c, i) => `<button class="cls" data-id="${esc(c.id)}" style="--c:${CLS_COLORS[i % CLS_COLORS.length]}"><span class="cls-ic">${CLS_ICONS[i % CLS_ICONS.length]}</span>${esc(c.name)}<span class="cls-go">›</span></button>`).join('');
+  $('#classes').innerHTML = L.classes.map((c, i) => `<button class="cls ${CLS_TONES[i % CLS_TONES.length]}" data-id="${esc(c.id)}"><span class="cls-ic">${icon('school')}</span><span class="cls-n">${esc(c.name)}</span><span class="cls-go">${icon('chevron-right')}</span></button>`).join('');
   const pref = L.classes.find((c) => c.id === prefClassId);
   if (pref) pickClass(pref);
 }
@@ -110,7 +109,7 @@ async function showLogin(prefClassId = '') {
 function pickClass(c) {
   L.classId = c.id; L.className = c.name; L.num = '';
   $('#numErr').textContent = '';
-  $('#numClass').textContent = '🏫 ' + c.name;
+  $('#numClass').innerHTML = icon('school') + esc(c.name);
   renderNum();
   showStep('num');
 }
@@ -119,8 +118,8 @@ function padHtml(last) {
   const k = (v, cls = '', label = v) => `<button class="key ${cls}" data-k="${v}">${label}</button>`;
   return [1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => k(n)).join('') + last;
 }
-$('#numPad').innerHTML = padHtml(`<button class="key fn" data-k="del" aria-label="지우기">⌫</button><button class="key" data-k="0">0</button><button class="key go" data-k="ok" id="numOk">다음</button>`);
-$('#pinPad').innerHTML = padHtml(`<button class="key small" data-k="who">다른 사람</button><button class="key" data-k="0">0</button><button class="key fn" data-k="del" aria-label="지우기">⌫</button>`);
+$('#numPad').innerHTML = padHtml(`<button class="key fn" data-k="del" aria-label="지우기">${icon('backspace')}</button><button class="key" data-k="0">0</button><button class="key go" data-k="ok" id="numOk">다음</button>`);
+$('#pinPad').innerHTML = padHtml(`<button class="key small" data-k="who">다른 사람</button><button class="key" data-k="0">0</button><button class="key fn" data-k="del" aria-label="지우기">${icon('backspace')}</button>`);
 
 function renderNum() {
   $('#numVal').textContent = L.num;
@@ -135,7 +134,7 @@ async function submitNum() {
     const r = await api('/api/student/check', { classId: L.classId, num: L.num });
     if (!r.exists) {
       shake($('#numShow')); buzz(60);
-      $('#numErr').textContent = `${L.num}번이 없어요. 번호를 확인해 주세요 🙏`;
+      $('#numErr').textContent = `${L.num}번이 없어요. 번호를 확인해 주세요`;
       L.num = ''; renderNum();
       return;
     }
@@ -147,15 +146,15 @@ async function submitNum() {
 }
 
 function renderPinHead() {
-  $('#pinWho').textContent = `${L.num}번 ${L.name}`;
+  $('#pinWho').innerHTML = `${icon('user')}${esc(L.num)}번 ${esc(L.name)}`;
   const lead = $('#pinLead');
   $('#pinErr').textContent = '';
   if (L.hasPin) {
-    $('#pinTitle').textContent = `${L.name} 맞죠? 👋`;
+    $('#pinTitle').textContent = `${L.name} 맞죠?`;
     lead.textContent = '비밀번호 4자리를 눌러 주세요';
     lead.classList.remove('first');
   } else if (!L.pin1) {
-    $('#pinTitle').textContent = '처음이에요! 🎉';
+    $('#pinTitle').textContent = '처음이에요!';
     lead.textContent = '비밀번호 4자리를 정해요';
     lead.classList.add('first');
   } else {
@@ -185,7 +184,7 @@ async function pinFull() {
     const r = await api('/api/student/login', { classId: L.classId, num: L.num, pin: L.pin });
     $('#dots').classList.add('ok');
     saveStu({ token: r.token, classId: L.classId });
-    toast(r.first ? '비밀번호를 정했어요! 꼭 기억해요 🔐' : `반가워요, ${r.student?.name || L.name}! 👋`, 'ok');
+    toast(r.first ? '비밀번호를 정했어요! 꼭 기억해요' : `반가워요, ${r.student?.name || L.name}!`, 'ok');
     setTimeout(() => { $('#dots').classList.remove('ok'); loadMe(); }, 350);
   } catch (e) {
     L.pin = ''; renderDots();
@@ -256,7 +255,7 @@ async function loadMe({ quiet = false } = {}) {
     if (e.status === 401) {
       clearStu();
       await showLogin(stu.classId || '');
-      toast('다시 로그인해 주세요 🙂', 'err');
+      toast('다시 로그인해 주세요', 'err');
       return;
     }
     hideBoot();
@@ -265,56 +264,119 @@ async function loadMe({ quiet = false } = {}) {
     $('#me').hidden = true; $('#login').hidden = false;
     showStep('class');
     $('#home').hidden = false;
-    $('#classes').innerHTML = `<div class="none"><b>내 기록을 못 불러왔어요</b>${esc(e.message)}<br><br><button class="pill" id="retry">🔄 다시 해 보기</button></div>`;
+    $('#classes').innerHTML = `<div class="none"><b>내 기록을 못 불러왔어요</b>${esc(e.message)}<br><br><button class="btn soft" id="retry">${icon('refresh')}다시 해 보기</button></div>`;
     $('#retry').onclick = () => { $('#classes').innerHTML = '<div class="none">불러오는 중…</div>'; loadMe(); };
     return;
   }
   renderMe(r);
   loadRewards();
+  loadChar();
 }
 
+const MEDAL_TONE = ['', 'm1', 'm2', 'm3'];
 function renderMe(r) {
   const s = r.student, games = r.games || [], log = r.log || [];
+  ME.student = s;
   $('#login').hidden = true;
   $('#me').hidden = false;
   hideBoot();
-  $('#ava').outerHTML = `<span id="ava">${avatarHtml(s)}</span>`;
+  paintAvatar($('#ava'), s.avatar, 128);
   $('#myName').textContent = s.name;
   $('#myClass').textContent = `${s.className || ''} · ${s.num}번`;
   countUp($('#myPts'), shownPts, s.points);
   shownPts = s.points;
-  $('#myRank').innerHTML = s.points > 0 && s.pointRank ? `${s.pointRank === 1 ? '👑' : '🏅'} 반에서 <b>${s.pointRank}등</b>` : '';
+  const rk = s.points > 0 && s.pointRank;
+  $('#myRank').hidden = !rk;
+  $('#myRank').innerHTML = rk ? `${icon(s.pointRank === 1 ? 'crown' : 'medal')}반에서 ${s.pointRank}등` : '';
+  // 이번 주에 받은 포인트
+  const weekAgo = Date.now() - 7 * 864e5;
+  const week = log.filter((l) => l.at >= weekAgo && l.delta > 0).reduce((a, l) => a + l.delta, 0);
+  $('#myWeek').hidden = !week;
+  $('#myWeek').textContent = week ? `이번 주 +${fmt(week)}P` : '';
 
   const wins = games.filter((g) => g.rank === 1).length;
   const cor = games.reduce((a, g) => a + (g.correct || 0), 0), tot = games.reduce((a, g) => a + (g.total || 0), 0);
   $('#stats').innerHTML = `
-    <div class="st"><b>${games.length}</b><span>참가한 게임</span></div>
-    <div class="st"><b>${wins}</b><span>🥇 1등</span></div>
-    <div class="st"><b>${tot ? Math.round((cor / tot) * 100) + '<small style="font-size:18px">%</small>' : '—'}</b><span>정답률</span></div>`;
+    <div class="st"><span class="si t-word">${icon('player-play')}</span><b class="num">${games.length}</b><span>참가한 게임</span></div>
+    <div class="st"><span class="si t-quiz">${icon('trophy')}</span><b class="num">${wins}</b><span>1등</span></div>
+    <div class="st"><span class="si t-pass">${icon('circle-check')}</span><b class="num">${tot ? Math.round((cor / tot) * 100) + '<small>%</small>' : '—'}</b><span>정답률</span></div>`;
 
   const SHOW = 10;
   const gameRow = (g) => {
     const medal = g.rank <= 3;
     const team = g.mode === 'team' && g.team != null && TEAM[g.team];
     return `<div class="gm">
-      <div class="rank ${medal ? 'medal r' + g.rank : ''}">${medal ? MEDAL[g.rank] : `<div><b>${g.rank}등</b><small>/ ${g.of}명</small></div>`}</div>
+      <div class="rank ${medal ? 'medal ' + MEDAL_TONE[g.rank] : ''}">${medal ? `${icon('medal')}<small>${g.rank}등</small>` : `<b class="num">${g.rank}<small>등</small></b>`}</div>
       <div class="gm-mid">
         <div class="gm-t">${esc(g.title || '워드 레이스')}</div>
-        <div class="gm-s"><span>${fmtDay(g.at)}</span>${medal ? `<span>${g.of}명 중 ${g.rank}등</span>` : ''}<span>정답 ${g.correct}/${g.total}</span>${team ? `<span class="team"><i style="background:${team.c}"></i>${team.n}${g.team_rank ? ' ' + g.team_rank + '등' : ''}</span>` : ''}</div>
+        <div class="gm-s"><span>${fmtDay(g.at)}</span><span>${g.of}명 중</span><span>정답 ${g.correct}/${g.total}</span>${team ? `<span class="team"><i style="background:${team.c}"></i>${team.n}${g.team_rank ? ' ' + g.team_rank + '등' : ''}</span>` : ''}</div>
       </div>
-      <div class="gm-p${g.points ? '' : ' zero'}">${g.points ? '+' + fmt(g.points) : '0'}<span class="coin sm">S</span></div>
+      <div class="gm-p${g.points ? '' : ' zero'} num">${g.points ? '+' + fmt(g.points) : '0'}<small>P</small></div>
     </div>`;
   };
   $('#games').innerHTML = games.length
-    ? games.slice(0, SHOW).map(gameRow).join('') + (games.length > SHOW ? `<button class="more" id="moreGames">더 보기 (${games.length - SHOW}개) ⌄</button>` : '')
-    : '<div class="empty"><b>아직 게임 기록이 없어요</b>수업 시간에 워드 레이스를 하면 여기에 쌓여요 🏁</div>';
+    ? games.slice(0, SHOW).map(gameRow).join('') + (games.length > SHOW ? `<button class="more-row" id="moreGames">더 보기 (${games.length - SHOW}개)${icon('chevron-down')}</button>` : '')
+    : '<div class="empty"><b>아직 게임 기록이 없어요</b>수업 시간에 워드 레이스를 하면 여기에 쌓여요</div>';
   const more = $('#moreGames');
   if (more) more.onclick = () => { more.remove(); $('#games').insertAdjacentHTML('beforeend', games.slice(SHOW).map(gameRow).join('')); };
 
   $('#log').innerHTML = log.length
-    ? log.slice(0, 30).map((l) => `<div class="lg"><div class="lg-t"><b>${esc(l.reason || (l.delta > 0 ? '선생님 지급' : '선생님 차감'))}</b><small>${fmtDay(l.at)} ${fmtTime(l.at)}</small></div><div class="lg-d${l.delta < 0 ? ' neg' : ''}">${l.delta > 0 ? '+' : '−'}${fmt(Math.abs(l.delta))}</div></div>`).join('')
-    : '<div class="lg"><div class="lg-t" style="text-align:center;color:var(--sub);padding:8px 0">아직 포인트 내역이 없어요</div></div>';
+    ? log.slice(0, 30).map((l) => `<div class="lg"><div class="lg-t"><b>${esc(l.reason || (l.delta > 0 ? '선생님 지급' : '선생님 차감'))}</b><small>${fmtDay(l.at)} ${fmtTime(l.at)}</small></div><div class="lg-d num${l.delta < 0 ? ' neg' : ''}">${l.delta > 0 ? '+' : '−'}${fmt(Math.abs(l.delta))}</div></div>`).join('')
+    : '<div class="empty">아직 포인트 내역이 없어요</div>';
 }
+
+/* ================= 내 캐릭터 (잠금 해제 진행) ================= */
+const ME = { student: null, avState: null, showAll: false };
+const UNIT = (stat) => (stat === 'days' ? '일' : stat === 'correct' ? '개' : '번');
+async function loadChar() {
+  const stu = readStu();
+  if (!stu?.token) return;
+  let st = null;
+  try { st = await api('/api/student/avatar-state', null, stu.token); } catch { st = null; }
+  ME.avState = st && Array.isArray(st.unlocked) ? st : null;
+  renderChar();
+}
+function renderChar() {
+  const st = ME.avState;
+  const sec = $('#char');
+  sec.hidden = false;
+  const avatar = (st && st.avatar) || ME.student?.avatar;
+  paintAvatar($('#charAv'), avatar, 256);
+  if (avatar && avatar.animal) paintAvatar($('#ava'), avatar, 128);
+  const all = SLOTS.flatMap((k) => ITEM_SLOTS[k].filter((i) => i.id !== 'none').map((i) => `${k}:${i.id}`));
+  const unlocked = new Set(st ? st.unlocked : FREE_ITEMS);
+  const have = all.filter((k) => unlocked.has(k)).length;
+  $('#charCount').innerHTML = `<b class="num">${have}</b> / ${all.length}개 가짐`;
+  const rules = (st && st.rules) || DEFAULT_RULES;
+  const stats = (st && st.stats) || null;
+  // 새로 열린 것
+  const newly = (st && Array.isArray(st.newly) ? st.newly : []).filter((k) => all.includes(k));
+  $('#charNew').hidden = !newly.length;
+  $('#charNew').innerHTML = newly.length ? `${icon('sparkles')}<span>새 아이템: <b>${newly.map((k) => esc(itemName(k))).join(', ')}</b></span>` : '';
+  if (!stats) {
+    $('#charSub').textContent = '게임 기록으로 새 아이템이 열려요';
+    $('#charProg').innerHTML = '';
+    $('#charMore').hidden = true;
+    return;
+  }
+  const locked = rules.filter((r) => !unlocked.has(r.item)).map((r) => {
+    const now = Math.min(r.n, Number(stats[r.stat]) || 0);
+    return { ...r, now, p: now / r.n };
+  }).sort((a, b) => b.p - a.p || a.n - b.n);
+  $('#charSub').textContent = locked.length ? `${locked.length}개 남았어요` : '모든 아이템을 모았어요!';
+  const SHOW = 5;
+  const list = ME.showAll ? locked : locked.slice(0, SHOW);
+  $('#charProg').innerHTML = list.map((r) => {
+    const [slot] = r.item.split(':');
+    return `<div class="pg">
+      <div class="pg-t"><span class="pg-slot">${esc(SLOT_NAMES[slot] || '')}</span><b>${esc(itemName(r.item))}</b><span class="pg-n num">${esc(STATS[r.stat] || r.stat)} ${r.now}/${r.n}${UNIT(r.stat)}</span></div>
+      <div class="bar"><i style="width:${Math.max(3, r.p * 100).toFixed(1)}%"></i></div>
+    </div>`;
+  }).join('');
+  $('#charMore').hidden = locked.length <= SHOW;
+  $('#charMore').innerHTML = ME.showAll ? `접기${icon('chevron-down', 'flip')}` : `모두 보기 (${locked.length}개)${icon('chevron-down')}`;
+}
+$('#charMore').addEventListener('click', () => { ME.showAll = !ME.showAll; renderChar(); });
 
 function countUp(el, from, to) {
   if (from === to || matchMedia('(prefers-reduced-motion: reduce)').matches) { el.textContent = fmt(to); return; }
@@ -371,6 +433,7 @@ function schedulePoll() {
   RW.timer = setTimeout(() => { if (!document.hidden && !$('#me').hidden) loadRewards(); else schedulePoll(); }, 20000);
 }
 
+const TIER_IC = ['key', 'tools-kitchen-2', 'bowl-chopsticks', 'shopping-bag', 'gift', 'star'];
 function renderRewards() {
   const d = RW.data;
   if (!d) return;
@@ -384,40 +447,39 @@ function renderRewards() {
 
   // 기다리는 신청
   $('#rwStatus').innerHTML = pending ? `
-    <div class="rw-wait">
-      <div class="rw-wait-ic" aria-hidden="true"><i></i><i></i><i></i></div>
-      <div class="rw-wait-t">
-        <small>선생님 확인 대기</small>
-        <b>${esc(pending.text)}</b>
-        <span>${esc(pending.tierName)} · ${fmt(pending.tierPoints)}P</span>${pending.won ? ` <span>· ${won(pending.won)}</span>` : ''}
-      </div>
-      <button class="rw-cancel" id="rwCancel" data-id="${esc(pending.id)}">취소</button>
-    </div>` : '';
+    <section class="card req">
+      <span class="hg">${icon('hourglass')}</span>
+      <div class="req-t"><span class="st">신청 중</span><b>${esc(pending.text)} · ${fmt(pending.tierPoints)}P</b><small>선생님 확인 대기${pending.won ? ` · ${won(pending.won)}` : ''}</small></div>
+      <button class="btn x rw-cancel" id="rwCancel" data-id="${esc(pending.id)}" type="button">취소</button>
+    </section>` : '';
 
-  // 다음 보상까지
+  // 다음 보상까지 (포인트 카드 안)
   const next = tiers.find((t) => t.points > avail);
   const prev = [...tiers].reverse().find((t) => t.points <= avail);
   if (!tiers.length) $('#rwNext').innerHTML = '';
-  else if (!next) $('#rwNext').innerHTML = `<div class="rw-next-t"><b>모든 보상을 고를 수 있어요!</b></div><div class="bar"><i style="width:100%"></i></div>`;
+  else if (!next) $('#rwNext').innerHTML = `<div class="prog"><i style="width:100%"></i></div><div class="pl"><span></span><span><b>모든 보상을 고를 수 있어요!</b></span><span></span></div>`;
   else {
     const lo = prev ? prev.points : 0;
     const pct = Math.max(3, Math.min(100, ((avail - lo) / (next.points - lo)) * 100));
-    $('#rwNext').innerHTML = `<div class="rw-next-t"><span>다음 보상까지</span><b>${fmt(next.points - avail)}P</b><small>${esc(next.name)}</small></div>
-      <div class="bar"><i style="width:${pct.toFixed(1)}%"></i></div>
-      <div class="bar-l"><span>${fmt(lo)}</span><span>${fmt(next.points)}P</span></div>`;
+    $('#rwNext').innerHTML = `<div class="prog"><i style="width:${pct.toFixed(1)}%"></i></div>
+      <div class="pl"><span class="num">${fmt(lo)}P</span><span>다음 보상까지 <b class="num">${fmt(next.points - avail)}P</b></span><span class="num">${fmt(next.points)}P</span></div>`;
   }
 
   // 보상표
-  $('#rwTiers').innerHTML = tiers.length ? tiers.map((t) => {
+  $('#rwTiers').innerHTML = tiers.length ? tiers.map((t, i) => {
     const lack = t.points - avail;
     const ok = lack <= 0;
+    const mine = pending && pending.tierId === t.id;
     const meta = [t.maxWon > 0 ? `${won(t.maxWon)}까지` : '', t.note || ''].filter(Boolean).map(esc).join(' · ');
-    return `<button class="tier${ok ? '' : ' locked'}${pending ? ' wait' : ''}" data-tier="${esc(t.id)}" ${ok ? '' : 'aria-disabled="true"'}>
-      <span class="tier-p"><b>${fmt(t.points)}</b><small>P</small></span>
-      <span class="tier-mid"><b>${esc(t.name)}</b>${meta ? `<small>${meta}</small>` : ''}</span>
-      ${ok ? '<span class="tier-go">신청 ›</span>' : `<span class="tier-lock">${fmt(lack)}P<br>더 모으면</span>`}
+    const act = mine ? '<span class="chip on">신청 중</span>'
+      : ok ? `<span class="btn go">신청</span>`
+      : `<span class="lk">${icon('lock')}${fmt(lack)}P 더</span>`;
+    return `<button class="tier${ok ? '' : ' off'}${pending ? ' wait' : ''}" data-tier="${esc(t.id)}" type="button" ${ok ? '' : 'aria-disabled="true"'}>
+      <span class="ti">${icon(TIER_IC[Math.min(i, TIER_IC.length - 1)])}</span>
+      <span class="tx"><span class="pp display num">${fmt(t.points)}P</span><span class="nm">${esc(t.name)}${meta ? `<small>${meta}</small>` : ''}</span></span>
+      <span class="act">${act}</span>
     </button>`;
-  }).join('') : '<div class="empty"><b>아직 보상표가 없어요</b>선생님이 곧 만들어 주실 거예요</div>';
+  }).join('') : '<div class="card empty"><b>아직 보상표가 없어요</b>선생님이 곧 만들어 주실 거예요</div>';
 
   // 기록
   const done = reqs.filter((x) => x.status !== 'pending');
@@ -426,9 +488,7 @@ function renderRewards() {
   const histRow = (x) => {
     const [cls, label] = ST[x.status] || ['off', x.status];
     const sub = x.status === 'rejected' && x.reason ? `사유: ${esc(x.reason)}` : `${esc(x.tierName)}${x.won ? ` · ${won(x.won)}` : ''}`;
-    const right = x.status === 'approved'
-      ? `<div class="lg-d neg">−${fmt(x.deducted)}</div>`
-      : '';
+    const right = x.status === 'approved' ? `<div class="lg-d neg num">−${fmt(x.deducted)}</div>` : '';
     return `<div class="lg rw-h-row">
       <span class="rw-st ${cls}">${label}</span>
       <div class="lg-t"><b>${esc(x.text)}${x.status === 'approved' ? (x.delivered ? ' <em class="rw-got">받음</em>' : ' <em class="rw-prep">준비 중</em>') : ''}</b><small>${sub} · ${fmtDay(x.decided || x.created)}</small></div>
@@ -437,7 +497,7 @@ function renderRewards() {
   };
   const HSHOW = 5;
   $('#rwHist').innerHTML = done.slice(0, HSHOW).map(histRow).join('')
-    + (done.length > HSHOW ? `<button class="more" id="rwMore">더 보기 (${done.length - HSHOW}개) ⌄</button>` : '');
+    + (done.length > HSHOW ? `<button class="more-row" id="rwMore">더 보기 (${done.length - HSHOW}개)${icon('chevron-down')}</button>` : '');
   const more = $('#rwMore');
   if (more) more.onclick = () => { more.remove(); $('#rwHist').insertAdjacentHTML('beforeend', done.slice(HSHOW).map(histRow).join('')); };
 }
@@ -535,11 +595,13 @@ $('#sheetYes').addEventListener('click', () => {
   $('#sheet').hidden = true;
   shownPts = 0;
   resetRewards();
-  showLogin().then(() => toast('로그아웃했어요 👋'));
+  showLogin().then(() => toast('로그아웃했어요'));
 });
 
 // 다시 이 화면으로 돌아오면 새로 고침 (게임 끝나고 포인트가 바뀌었을 수 있음)
 document.addEventListener('visibilitychange', () => { if (!document.hidden && !$('#me').hidden) loadMe({ quiet: true }); });
+// 다른 탭(/play?edit)에서 캐릭터를 바꾸면 그림도 다시
+window.addEventListener('pageshow', (e) => { if (e.persisted && !$('#me').hidden) loadMe({ quiet: true }); });
 window.addEventListener('storage', (e) => { if (e.key === KEY) { const s = readStu(); if (s?.token) loadMe(); else showLogin(); } });
 
 loadMe();

@@ -151,7 +151,9 @@ export class GameRoom extends DurableObject {
         this.studentJoin(ws, conn, msg);
         return;
       } else if (msg.t === 'join') {
-        this.doJoin(ws, conn, msg);
+        // 손님: 무료 아이템만 (unlocked/sid 는 서버만 정한다)
+        const { unlocked, sid, ...m } = msg;
+        this.doJoin(ws, conn, m);
       } else if (conn.pid) {
         this.dispatch(this.game.player(conn.pid, msg));
       }
@@ -199,7 +201,9 @@ export class GameRoom extends DurableObject {
       if (!v.ok) { this.sendRaw(ws, JSON.stringify({ t: 'error', msg: v.error || '다시 로그인해 주세요', code: 'login', now: Date.now() })); return; }
       const st = v.student;
       const phase0 = this.game.phase;
-      this.doJoin(ws, conn, { ...msg, pid: 'S' + st.id, sid: st.id, name: st.name, avatar: msg.avatar || st.avatar });
+      // 서버에 저장된 캐릭터를 쓴다 (verify 가 잠긴 아이템을 이미 'none' 으로). 저장한 적 없으면 폰이 보낸 것을 풀린 아이템 안에서만
+      const unlocked = Array.isArray(v.unlocked) ? v.unlocked : undefined;
+      this.doJoin(ws, conn, { ...msg, pid: 'S' + st.id, sid: st.id, name: st.name, avatar: st.avatar || msg.avatar, unlocked });
       this.touch(phase0 !== this.game.phase);
     } catch (err) {
       console.error('student join', err);
@@ -248,7 +252,7 @@ export class GameRoom extends DurableObject {
       const rankPts = place && (g.isTeam ? (teams[p.team]?.score || 0) > 0 : p.score > 0) ? prizeFor(place) : 0; // 0점이면 등수 포인트 없음
       const joinPts = (p.answered || 0) > 0 ? pz.join : 0;
       const reason = rankPts ? `워드 레이스 ${g.isTeam ? '팀 ' : ''}${place}등` : '워드 레이스 참가';
-      results.push({ pid: p.pid, studentId: p.sid, rank: p.rank, of, score: p.score, correct: p.correct || 0, total: g.questions.length, team: p.team, teamRank, points: rankPts + joinPts, rankPts, joinPts, reason });
+      results.push({ pid: p.pid, studentId: p.sid, rank: p.rank, of, score: p.score, correct: p.correct || 0, bestStreak: p.bestStreak || 0, total: g.questions.length, team: p.team, teamRank, points: rankPts + joinPts, rankPts, joinPts, reason });
     }
     if (!results.length) return;
     let res;
@@ -262,15 +266,21 @@ export class GameRoom extends DurableObject {
       this.sendHost({ t: 'pointsAwarded', ok: false, msg: res.error || '포인트 지급 실패' });
       return;
     }
-    const totals = new Map((res.awards || []).map((a) => [a.studentId, a.total]));
+    const byStudent = new Map((res.awards || []).map((a) => [a.studentId, a]));
     const list = [];
     for (const r of results) {
-      const pts = { gained: r.points, rankPts: r.rankPts, joinPts: r.joinPts, total: totals.get(r.studentId) ?? null };
+      const aw = byStudent.get(r.studentId);
+      const pts = { gained: r.points, rankPts: r.rankPts, joinPts: r.joinPts, total: aw?.total ?? null };
+      const items = Array.isArray(aw?.items) ? aw.items : [];   // 이번 게임으로 새로 풀린 캐릭터 아이템
       const p = g.players.get(r.pid);
-      if (p && p.last && p.last.t === 'final') p.last.points = pts;
+      if (p && p.last && p.last.t === 'final') { p.last.points = pts; if (items.length) p.last.unlock = items; }
+      if (p && items.length) p.unlocked = [...new Set([...(p.unlocked || []), ...items])];
       const w = this.byPid.get(r.pid);
-      if (w) this.sendRaw(w, JSON.stringify({ t: 'points', ...pts, now: Date.now() }));
-      list.push({ pid: r.pid, name: p?.name, points: r.points });
+      if (w) {
+        this.sendRaw(w, JSON.stringify({ t: 'points', ...pts, now: Date.now() }));
+        if (items.length) this.sendRaw(w, JSON.stringify({ t: 'unlock', items, now: Date.now() }));
+      }
+      list.push({ pid: r.pid, name: p?.name, points: r.points, items });
     }
     this.sendHost({ t: 'pointsAwarded', ok: true, duplicate: !!res.duplicate, awards: list });
     this.ctx.storage.put('meta', this.meta).catch(() => {});

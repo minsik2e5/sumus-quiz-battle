@@ -3,14 +3,15 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
-<meta name="theme-color" content="#fbeef1">
+<meta name="theme-color" content="#FFF7EC">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="format-detection" content="telephone=no">
 <title>말랑 워드 레이스</title>
+<link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Jua&family=Noto+Sans+KR:wght@400;700;900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/shared/sticker.css">
 <link rel="stylesheet" href="/play/play.css">
 <script type="importmap">{"imports":{"three":"/vendor/three.module.min.js"}}</script>
 </head>
@@ -19,70 +20,87 @@
 
   <!-- 방 코드 입력 -->
   <section class="scr scroll" id="s-code">
-    <div class="code-wrap">
-      <div class="logo"><span class="logo-a">말랑</span><span class="logo-b">워드 레이스</span></div>
-      <div class="card code-card">
+    <div class="center-wrap">
+      <div class="brand"><span class="mark brand-mark"><i data-i="abc"></i></span><span class="brand-t display">말랑 워드 레이스</span></div>
+      <div class="card form-card">
         <label for="codeInput" class="lbl">방 번호 4자리</label>
-        <input id="codeInput" class="code-input" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="go" placeholder="0000">
-        <p class="code-msg" id="codeMsg">빔 화면에 보이는 번호를 넣어요</p>
-        <button class="btn big pink" id="codeGo" type="button">확인</button>
+        <input id="codeInput" class="code-input num" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="go" placeholder="0000">
+        <p class="form-msg" id="codeMsg">빔 화면에 보이는 번호를 넣어요</p>
+        <button class="btn pink big" id="codeGo" type="button">확인<i data-i="arrow-right"></i></button>
+      </div>
+      <div class="sub-links">
+        <a class="btn soft" href="/me"><i data-i="notebook"></i>내 기록</a>
+        <a class="btn soft" href="/play?edit=1"><i data-i="paw"></i>캐릭터 꾸미기</a>
       </div>
     </div>
   </section>
 
   <!-- 반 명단 로그인: 번호 + 비밀번호 -->
   <section class="scr scroll" id="s-login">
-    <div class="code-wrap">
-      <div class="logo"><span class="logo-a">말랑</span><span class="logo-b">워드 레이스</span></div>
-      <div class="card code-card login-card">
-        <div class="login-class" id="loginClass">반</div>
+    <div class="center-wrap">
+      <div class="brand"><span class="mark brand-mark"><i data-i="abc"></i></span><span class="brand-t display">말랑 워드 레이스</span></div>
+      <div class="card form-card login-card">
+        <div class="login-class"><i data-i="school"></i><span id="loginClass">우리 반</span></div>
         <div id="loginStepNum">
           <label for="numInput" class="lbl">내 번호</label>
-          <input id="numInput" class="code-input" type="text" inputmode="numeric" maxlength="6" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="next" placeholder="번호">
+          <input id="numInput" class="code-input num" type="text" inputmode="numeric" maxlength="6" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="next" placeholder="번호">
         </div>
         <div id="loginStepPin" hidden>
           <div class="login-who" id="loginWho"></div>
           <label for="pinInput" class="lbl" id="pinLbl">비밀번호 4자리</label>
-          <input id="pinInput" class="code-input pin" type="password" inputmode="numeric" maxlength="4" autocomplete="off" placeholder="••••">
+          <input id="pinInput" class="code-input pin" type="password" inputmode="numeric" maxlength="4" autocomplete="off" placeholder="····">
           <div id="pin2Wrap" hidden>
             <label for="pin2Input" class="lbl">한 번 더</label>
-            <input id="pin2Input" class="code-input pin" type="password" inputmode="numeric" maxlength="4" autocomplete="off" placeholder="••••">
+            <input id="pin2Input" class="code-input pin" type="password" inputmode="numeric" maxlength="4" autocomplete="off" placeholder="····">
           </div>
         </div>
-        <p class="code-msg" id="loginMsg">선생님이 알려준 내 번호를 넣어요</p>
-        <button class="btn big pink" id="loginGo" type="button">다음</button>
-        <button class="chip ghost login-back" id="loginBack" type="button" hidden>← 번호 다시 쓰기</button>
+        <p class="form-msg" id="loginMsg">선생님이 알려준 내 번호를 넣어요</p>
+        <button class="btn pink big" id="loginGo" type="button">다음</button>
+        <button class="btn soft login-back" id="loginBack" type="button" hidden><i data-i="chevron-left"></i>번호 다시 쓰기</button>
       </div>
     </div>
   </section>
 
-  <!-- 이름 + 캐릭터 만들기 -->
-  <section class="scr scroll" id="s-join">
-    <div class="join-wrap">
-      <div class="join-top">
-        <span class="chip room-chip">방 <b id="joinCode">----</b></span>
-        <button class="chip dice" id="diceBtn" type="button">🎲 랜덤</button>
+  <!-- 캐릭터 꾸미기 (입장 · 혼자 꾸미기 · 게임 뒤 꾸미기) -->
+  <section class="scr ed" id="s-join">
+    <header class="appbar">
+      <button class="btn ibtn" id="edBack" type="button" aria-label="뒤로"><i data-i="chevron-left"></i></button>
+      <h1 id="edTitle">캐릭터 꾸미기</h1>
+      <span class="chip pts num" id="edPts" hidden><i data-i="point"></i><b id="edPtsN">0</b>P</span>
+      <span class="chip room-chip" id="edRoom" hidden>방 <b id="joinCode">----</b></span>
+    </header>
+    <div class="ed-body scroll" id="edBody">
+      <div class="card stage">
+        <span class="floor"></span>
+        <div class="avatar-box stage-av" id="preview"></div>
+        <button class="btn dice" id="diceBtn" type="button" aria-label="랜덤"><i data-i="dice-5"></i></button>
+        <div class="who"><b id="edName"></b><span id="edSub" hidden></span></div>
       </div>
-      <div class="preview-wrap">
-        <div class="preview-glow"></div>
-        <div class="avatar-box big" id="preview"></div>
-      </div>
-      <div class="card join-card">
-        <label class="lbl" for="nameInput">내 이름</label>
-        <div class="name-fixed" id="nameFixed" hidden></div>
+      <div class="card name-row" id="edNameRow">
+        <label for="nameInput"><i data-i="user"></i>내 이름</label>
         <input id="nameInput" class="name-input" type="text" maxlength="8" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="done" placeholder="이름 (8자까지)">
-        <div class="lbl">동물</div>
-        <div class="animal-grid" id="animalGrid"></div>
-        <div class="lbl">색깔</div>
-        <div class="swatches" id="swatches"></div>
-        <div class="lbl">꾸미기</div>
-        <div class="acc-chips" id="accChips"></div>
       </div>
-      <div class="join-spacer"></div>
+      <nav class="etabs" id="edTabs"></nav>
+      <div class="sh"><b id="edSlotName">동물</b><span id="edCount"></span><span class="r" id="edHint"></span></div>
+      <div class="card vest" id="edVest" hidden>
+        <div class="vest-row"><span class="vl">조끼 색</span><div class="vest-colors" id="vestColors"></div></div>
+        <div class="vest-row"><span class="vl">등번호</span>
+          <div class="stepper">
+            <button class="btn sbtn" type="button" data-d="-1" aria-label="번호 빼기"><i data-i="minus"></i></button>
+            <input id="vestNum" class="vest-num num" type="text" inputmode="numeric" maxlength="2" autocomplete="off">
+            <button class="btn sbtn" type="button" data-d="1" aria-label="번호 더하기"><i data-i="plus"></i></button>
+          </div>
+        </div>
+      </div>
+      <div class="egrid" id="edGrid"></div>
+      <div class="ed-pad"></div>
     </div>
-    <div class="join-bottom">
+    <div class="ed-bottom">
       <p class="join-err" id="joinErr"></p>
-      <button class="btn big pink" id="joinGo" type="button">입장하기!</button>
+      <div class="ed-btns">
+        <button class="btn undo" id="edUndo" type="button" aria-label="되돌리기"><i data-i="arrow-back-up"></i></button>
+        <button class="btn pink save" id="joinGo" type="button">입장하기</button>
+      </div>
     </div>
   </section>
 
@@ -90,7 +108,7 @@
   <section class="scr" id="s-team">
     <div class="team-wrap">
       <div class="me-mini"><div class="avatar-box sm" data-me-avatar></div><b data-me-name></b></div>
-      <h1 class="h1">어느 팀으로 갈까요?</h1>
+      <h1 class="h1 display">어느 팀으로 갈까요?</h1>
       <div class="team-grid" id="teamGrid"></div>
     </div>
   </section>
@@ -98,35 +116,39 @@
   <!-- 대기실 / 대기 -->
   <section class="scr" id="s-lobby">
     <div class="lobby-wrap">
-      <div class="team-banner" id="teamBanner"></div>
-      <div class="lobby-stage">
-        <div class="lobby-shadow"></div>
+      <div class="card lobby-stage">
+        <span class="floor"></span>
         <div class="avatar-box huge bounce" data-me-avatar></div>
+        <span class="team-banner" id="teamBanner"></span>
       </div>
-      <div class="lobby-name" data-me-name></div>
+      <div class="lobby-name display" data-me-name></div>
       <div class="card lobby-card">
-        <div class="lobby-title" id="lobbyTitle">선생님이 곧 시작해요!</div>
-        <div class="lobby-sub" id="lobbySub"></div>
+        <span class="lobby-ic"><i data-i="hourglass"></i></span>
+        <div><div class="lobby-title" id="lobbyTitle">선생님이 곧 시작해요!</div>
+        <div class="lobby-sub" id="lobbySub"></div></div>
       </div>
-      <button class="chip ghost" id="changeTeam" type="button" hidden>팀 바꾸기</button>
-      <a class="chip ghost my-rec" href="/me" target="_blank" rel="noopener" data-rec hidden>📒 내 기록 · 썸어스 포인트</a>
+      <div class="lobby-btns">
+        <button class="btn soft" id="changeTeam" type="button" hidden><i data-i="arrows-shuffle"></i>팀 바꾸기</button>
+        <a class="btn soft" href="/me" target="_blank" rel="noopener" data-rec hidden><i data-i="notebook"></i>내 기록 · 포인트</a>
+      </div>
     </div>
   </section>
 
   <!-- 카운트다운 -->
   <section class="scr" id="s-count">
-    <div class="count-ready">준비!</div>
-    <div class="count-num" id="countNum">3</div>
+    <div class="count-ready display">준비!</div>
+    <div class="count-num display" id="countNum">3</div>
   </section>
 
   <!-- 문제 -->
   <section class="scr" id="s-q">
-    <header class="q-head">
-      <span class="pill q-n" id="qN">1/20</span>
-      <span class="pill q-kind" id="qKind">뜻 고르기</span>
-      <span class="q-score" id="qScore"></span>
+    <header class="qhead">
+      <span class="qn num" id="qN">1<small>/20</small></span>
+      <span class="qk t-word" id="qKind"><i data-i="abc"></i>단어</span>
+      <span class="timer"><i id="tbar"></i></span>
+      <span class="secs num" id="qSecs"></span>
     </header>
-    <div class="tbar"><div class="tbar-fill" id="tbar"></div></div>
+    <div class="qsub"><i data-i="eye"></i><span id="qAsk">빔 화면의 문제를 보고 골라요</span><span class="r" id="qScore"></span></div>
     <div class="tstrip" id="tstrip"></div>
     <div class="q-body">
       <div class="hint-slot" id="hintSlot"></div>
@@ -140,62 +162,75 @@
         <div class="slots" id="slots"></div>
         <div class="type-row">
           <input id="typeInput" class="type-input" type="text" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="send" placeholder="정답 입력">
-          <button class="btn send" id="typeGo" type="button">제출</button>
+          <button class="btn pink send" id="typeGo" type="button">제출</button>
         </div>
       </div>
       <div class="sent" id="sent">
-        <div class="sent-ico">🎉</div>
-        <div class="sent-title">제출 완료!</div>
-        <div class="sent-text" id="sentText">다른 친구들을 기다리는 중…</div>
+        <div class="card sent-card">
+          <span class="sent-ico"></span>
+          <div><div class="sent-title">제출 완료!</div>
+          <div class="sent-text" id="sentText">다른 친구들을 기다리는 중…</div></div>
+        </div>
       </div>
     </div>
-    <nav class="items" id="items"></nav>
+    <nav class="itembar" id="items"></nav>
   </section>
 
   <!-- 결과 -->
-  <section class="scr" id="s-result">
-    <div class="burst"></div>
-    <div class="res-wrap">
-      <div class="res-badges" id="resBadges"></div>
-      <div class="res-emoji" id="resEmoji">🎉</div>
-      <div class="res-title" id="resTitle">정답!</div>
-      <div class="res-gain" id="resGain">+720</div>
-      <div class="res-answer" id="resAnswer"></div>
-      <div class="card res-card" id="resCard"></div>
-    </div>
+  <section class="scr scroll" id="s-result">
+    <header class="qhead">
+      <span class="qn num" id="rN"></span>
+      <span class="qk t-word" id="rKind"></span>
+      <span class="wait"><i data-i="hourglass"></i>다음 문제 준비 중</span>
+    </header>
+    <section class="card hero" id="resHero">
+      <span class="ok-pill" id="resPill"></span>
+      <span class="ans" id="resAnswer"></span>
+      <div class="avatar-box hero-av" id="resAv"></div>
+      <div class="gain num display" id="resGain"></div>
+      <div class="why" id="resWhy"></div>
+      <div class="explain" id="resExplain" hidden></div>
+    </section>
+    <section class="card streak" id="resStreak" hidden></section>
+    <section class="card rank" id="resRank"></section>
+    <div class="team-line" id="resTeam" hidden></div>
   </section>
 
   <!-- 중간 순위 -->
   <section class="scr" id="s-board">
     <div class="board-wrap">
-      <div class="board-title">중간 순위</div>
-      <div class="avatar-box md" data-me-avatar></div>
-      <div class="card rank-card">
-        <div class="rank-move" id="rankMove"></div>
-        <div class="rank-big"><span id="boardRank">7</span><small>등</small></div>
-        <div class="rank-of" id="boardOf">/ 25명</div>
-        <div class="rank-score" id="boardScore">0점</div>
+      <div class="title-chip display">중간 순위</div>
+      <div class="card board-card">
+        <div class="avatar-box md" data-me-avatar></div>
+        <div class="rk-line"><span class="big display num"><span id="boardRank">7</span><small>등</small></span><span class="rank-move" id="rankMove"></span></div>
+        <div class="rank-of" id="boardOf">25명 중</div>
+        <div class="rank-score num" id="boardScore">0점</div>
       </div>
-      <div class="card team-rank" id="boardTeam"></div>
-      <div class="board-foot">다음 문제를 기다려요…</div>
+      <div class="team-line" id="boardTeam" hidden></div>
+      <div class="board-foot"><i data-i="hourglass"></i>다음 문제를 기다려요</div>
     </div>
   </section>
 
   <!-- 최종 -->
-  <section class="scr" id="s-final">
+  <section class="scr scroll" id="s-final">
     <div class="final-wrap">
-      <div class="final-title">최종 결과</div>
-      <div class="drum" id="drum">두구두구…</div>
+      <div class="title-chip display">최종 결과</div>
+      <div class="drum display" id="drum">두구두구…</div>
       <div class="final-reveal" id="finalReveal">
-        <div class="medal" id="finalMedal"></div>
-        <div class="avatar-box md" data-me-avatar></div>
-        <div class="final-rank"><span id="finalRank">1</span><small>등</small></div>
-        <div class="final-of" id="finalOf"></div>
-        <div class="final-score" id="finalScore"></div>
-        <div class="card team-rank" id="finalTeam"></div>
+        <div class="card final-card">
+          <span class="medal" id="finalMedal" hidden><i data-i="medal"></i></span>
+          <div class="avatar-box md" id="finalAv"></div>
+          <div class="final-rank display num"><span id="finalRank">1</span><small>등</small></div>
+          <div class="final-of" id="finalOf"></div>
+          <div class="final-score num" id="finalScore"></div>
+        </div>
+        <div class="team-line" id="finalTeam" hidden></div>
         <div class="card points-card" id="finalPoints" hidden></div>
-        <div class="final-thanks">수고했어요! 👏</div>
-        <a class="chip ghost my-rec" href="/me" target="_blank" rel="noopener" data-rec hidden>📒 내 기록 보기</a>
+        <div class="final-thanks">수고했어요!</div>
+        <div class="final-btns">
+          <button class="btn soft" id="finalEdit" type="button"><i data-i="paw"></i>캐릭터 꾸미기</button>
+          <a class="btn soft" href="/me" target="_blank" rel="noopener" data-rec hidden><i data-i="notebook"></i>내 기록 보기</a>
+        </div>
       </div>
     </div>
   </section>
@@ -203,10 +238,10 @@
   <!-- 안내 (강퇴/방 없음) -->
   <section class="scr" id="s-msg">
     <div class="msg-wrap">
-      <div class="msg-emoji" id="msgEmoji">🚪</div>
-      <div class="msg-title" id="msgTitle"></div>
+      <span class="msg-ic" id="msgIcon"></span>
+      <div class="msg-title display" id="msgTitle"></div>
       <div class="msg-text" id="msgText"></div>
-      <button class="btn big pink" id="msgBtn" type="button">처음으로</button>
+      <button class="btn pink big" id="msgBtn" type="button">처음으로</button>
     </div>
   </section>
 
@@ -220,12 +255,22 @@
 
   <!-- 겹쳐 보이는 것들 -->
   <div class="glow-double" id="glowDouble"></div>
-  <div class="overlay" id="ovPause"><div class="ov-card"><div class="ov-emoji">⏸</div><div class="ov-title">잠깐 멈춤</div><div class="ov-text">선생님이 잠깐 멈췄어요</div></div></div>
-  <div class="overlay" id="ovNet"><div class="ov-card"><div class="spinner"></div><div class="ov-title">다시 연결하는 중…</div><div class="ov-text">답은 그대로 남아 있어요</div></div></div>
-  <div class="overlay" id="ovSleep"><button class="ov-card sleep-card" id="sleepBtn" type="button"><div class="ov-emoji">💤</div><div class="ov-title">잠깐 쉬는 중</div><div class="ov-text">눌러서 다시 들어가기</div><span class="btn pink sleep-go">다시 들어가기</span></button></div>
+  <div class="overlay" id="ovPause"><div class="card ov-card"><span class="ov-ic"><i data-i="player-pause"></i></span><div class="ov-title">잠깐 멈춤</div><div class="ov-text">선생님이 잠깐 멈췄어요</div></div></div>
+  <div class="overlay" id="ovNet"><div class="card ov-card"><div class="spinner"></div><div class="ov-title">다시 연결하는 중…</div><div class="ov-text">답은 그대로 남아 있어요</div></div></div>
+  <div class="overlay" id="ovSleep"><button class="card ov-card sleep-card" id="sleepBtn" type="button"><span class="ov-ic"><i data-i="moon"></i></span><div class="ov-title">잠깐 쉬는 중</div><div class="ov-text">눌러서 다시 들어가기</div><span class="btn pink sleep-go">다시 들어가기</span></button></div>
+  <div class="overlay" id="ovUnlock">
+    <div class="card unlock-card">
+      <div class="ul-rays"></div>
+      <span class="ul-tag display"><i data-i="sparkles"></i>새 아이템!</span>
+      <div class="ul-items" id="ulItems"></div>
+      <p class="ul-text" id="ulText">기록을 세워서 새 아이템이 열렸어요</p>
+      <button class="btn pink big" id="ulWear" type="button"><i data-i="shirt"></i>지금 입어 보기</button>
+      <button class="btn soft ul-later" id="ulLater" type="button">나중에</button>
+    </div>
+  </div>
   <div class="toasts" id="toasts"></div>
   <div class="confetti" id="confetti"></div>
-  <button class="vib-toggle" id="vibToggle" type="button" aria-label="진동 켜기/끄기">📳</button>
+  <button class="btn vib-toggle" id="vibToggle" type="button" aria-label="진동 켜기/끄기"><i data-i="device-mobile-vibration"></i></button>
 </div>
 <script type="module" src="/play/play.js"></script>
 </body>

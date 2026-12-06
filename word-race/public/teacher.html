@@ -3,19 +3,18 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>썸어스 명단 · 포인트 — 말랑 워드 레이스</title>
-<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><circle cx='50' cy='50' r='44' fill='%23ffcf3f' stroke='%23e9a400' stroke-width='8'/><text x='50' y='68' font-size='52' text-anchor='middle' fill='%23a86a00' font-family='sans-serif' font-weight='900'>S</text></svg>">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jua&family=Noto+Sans+KR:wght@400;500;700;900&display=swap">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect x='6' y='6' width='88' height='88' rx='26' fill='%23FF4F7B' stroke='%232B2433' stroke-width='7'/><text x='50' y='69' font-size='54' text-anchor='middle' fill='%23fff' font-family='sans-serif' font-weight='900'>S</text></svg>">
+<link rel="stylesheet" href="/shared/sticker.css">
 <link rel="stylesheet" href="/teacher/teacher.css">
+<script type="importmap">{"imports":{"three":"/vendor/three.module.min.js"}}</script>
 </head>
 <body>
 
 <!-- ============ 로그인 ============ -->
 <section id="login" class="login" hidden>
   <form class="login-card card" id="loginForm" autocomplete="on">
-    <div class="login-blob" aria-hidden="true"><span class="coin xl">S</span></div>
-    <h1 class="login-title">썸어스 명단 · 포인트</h1>
+    <span class="mark login-mark" aria-hidden="true"><i data-i="point" data-sw="2.2"></i></span>
+    <h1 class="login-title display">썸어스 명단 · 포인트</h1>
     <p class="login-sub" id="loginSub">선생님 비밀번호를 넣어 주세요</p>
     <input type="text" name="username" value="teacher" autocomplete="username" hidden>
     <label class="field">
@@ -28,7 +27,7 @@
     </label>
     <p class="login-err" id="loginErr" role="alert"></p>
     <button class="btn primary big wide" id="loginBtn" type="submit">들어가기</button>
-    <a class="login-back" href="/">← 첫 화면</a>
+    <a class="login-back" href="/"><i data-i="chevron-left"></i>첫 화면</a>
   </form>
 </section>
 
@@ -36,19 +35,19 @@
 <div id="app" hidden>
   <header class="top">
     <a class="brand" href="/" title="첫 화면">
-      <span class="coin">S</span>
-      <span class="brand-t"><small>말랑 워드 레이스</small><b>썸어스 명단 · 포인트</b></span>
+      <span class="mark"><i data-i="point" data-sw="2.2"></i></span>
+      <span class="brand-t"><b class="display">썸어스 명단 · 포인트</b><small>말랑 워드 레이스 · 선생님</small></span>
     </a>
     <div class="top-r">
-      <button class="btn ghost xs" id="notifyBtn" hidden title="새 보상 신청이 오면 컴퓨터 알림으로 알려 줘요">🔔 알림 켜기</button>
-      <button class="btn sm rw-badge" id="rwBadge" data-act="rewards" title="학생 보상 신청 보기">🎁 보상 신청 <b id="rwBadgeN">0</b></button>
-      <a class="btn sky sm" href="/host" target="_blank" rel="noopener">📺 빔 화면 열기</a>
+      <button class="btn xs ghost" id="notifyBtn" hidden title="새 보상 신청이 오면 컴퓨터 알림으로 알려 줘요"><i data-i="bell"></i><span>알림 켜기</span></button>
+      <button class="btn sm rw-badge" id="rwBadge" data-act="rewards" title="학생 보상 신청 보기"><i data-i="gift"></i><span class="lbl">보상 신청</span> <b id="rwBadgeN">0</b></button>
+      <a class="btn sm sky beam" href="/host" target="_blank" rel="noopener" title="빔 화면 열기"><i data-i="device-tv"></i><span class="lbl">빔 화면 열기</span></a>
       <div class="menu-wrap">
-        <button class="btn ghost sm icon" id="menuBtn" aria-haspopup="true" aria-expanded="false" title="설정">⚙️</button>
+        <button class="btn sm icon" id="menuBtn" aria-haspopup="true" aria-expanded="false" title="설정" aria-label="설정"><i data-i="settings"></i></button>
         <div class="menu card" id="menu" hidden>
-          <button data-act="import">📋 명단 한 번에 가져오기</button>
-          <button data-act="password">🔒 비밀번호 바꾸기</button>
-          <button data-act="logout">🚪 로그아웃</button>
+          <button data-act="import"><i data-i="clipboard-list"></i>명단 한 번에 가져오기</button>
+          <button data-act="password"><i data-i="lock"></i>비밀번호 바꾸기</button>
+          <button data-act="logout"><i data-i="logout"></i>로그아웃</button>
         </div>
       </div>
     </div>
@@ -59,31 +58,31 @@
   <main id="main">
     <!-- 반 없음 -->
     <section id="noClass" class="empty-big card" hidden>
-      <div class="empty-emoji">🏫</div>
+      <span class="empty-ic t-word"><i data-i="school"></i></span>
       <h2>반을 먼저 만들어 주세요</h2>
       <p>반을 만들고 학생 명단을 붙여 넣으면, 게임 결과와 썸어스 포인트가 학생별로 쌓여요.</p>
       <form class="inline-form" id="firstClassForm">
         <input id="firstClassName" maxlength="30" placeholder="예: 중2 A반" autocomplete="off">
-        <button class="btn primary mid" type="submit">＋ 반 만들기</button>
+        <button class="btn primary mid" type="submit"><i data-i="plus"></i>반 만들기</button>
       </form>
     </section>
 
     <section id="classView" hidden>
       <div class="class-head card">
         <div class="ch-l">
-          <h2 id="className"></h2>
+          <h2 id="className" class="display"></h2>
           <div class="ch-stats" id="classStats"></div>
         </div>
         <div class="ch-r">
-          <button class="btn ghost xs" data-act="renameClass">✏️ 반 이름</button>
-          <button class="btn ghost xs" data-act="exportCsv">⬇️ CSV 내보내기</button>
-          <button class="btn ghost xs danger-t" data-act="deleteClass">🗑️ 반 삭제</button>
+          <button class="btn xs" data-act="renameClass"><i data-i="pencil"></i>반 이름</button>
+          <button class="btn xs" data-act="exportCsv"><i data-i="download"></i>CSV 내보내기</button>
+          <button class="btn xs danger-t" data-act="deleteClass"><i data-i="trash"></i>반 삭제</button>
         </div>
       </div>
 
       <div class="subtabs" role="tablist">
-        <button role="tab" data-view="roster" class="on">👩‍🎓 명단 · 포인트</button>
-        <button role="tab" data-view="games">🏁 게임 기록</button>
+        <button role="tab" data-view="roster" class="on"><i data-i="users"></i>명단 · 포인트</button>
+        <button role="tab" data-view="games"><i data-i="flag"></i>게임 기록</button>
       </div>
 
       <!-- 명단 -->
@@ -106,17 +105,19 @@
             <span class="bulk-who" id="bulkWho">학생을 체크하면 한꺼번에 줄 수 있어요</span>
             <div class="bulk-ctl">
               <div class="amt">
-                <button type="button" data-amt="-1" aria-label="줄이기">－</button>
+                <button type="button" data-amt="-1" aria-label="줄이기"><i data-i="minus"></i></button>
                 <input id="bulkAmt" type="number" inputmode="numeric" value="10" min="1" max="100000" aria-label="포인트">
-                <button type="button" data-amt="1" aria-label="늘리기">＋</button>
+                <button type="button" data-amt="1" aria-label="늘리기"><i data-i="plus"></i></button>
               </div>
               <span class="bulk-unit">포인트</span>
               <input id="bulkReason" class="reason" maxlength="40" placeholder="사유 (예: 숙제 완료)" list="reasonList" autocomplete="off">
               <datalist id="reasonList">
                 <option value="숙제 완료"><option value="발표 칭찬"><option value="단어 시험 만점"><option value="수업 태도 칭찬"><option value="출석 개근">
               </datalist>
-              <button class="btn primary xs" id="bulkGive" disabled>＋ 주기</button>
-              <button class="btn ghost xs" id="bulkTake" disabled>－ 빼기</button>
+              <div class="bulk-btns">
+                <button class="btn ghost xs" id="bulkTake" disabled>－ 빼기</button>
+                <button class="btn primary xs" id="bulkGive" disabled>＋ 주기</button>
+              </div>
             </div>
           </div>
 
@@ -135,29 +136,29 @@
               <tbody id="rosterBody"></tbody>
             </table>
             <div class="empty-mini" id="rosterEmpty" hidden>
-              <div class="empty-emoji">📝</div>
+              <span class="empty-ic t-pass"><i data-i="user-plus"></i></span>
               <b>아직 학생이 없어요</b>
-              <span>오른쪽 <em>학생 추가</em> 칸에 명단을 붙여 넣어 주세요.</span>
+              <span><em>학생 추가</em> 칸에 명단을 붙여 넣어 주세요.</span>
             </div>
           </div>
         </div>
 
         <aside class="side">
           <form class="card add-card" id="addForm">
-            <h3>➕ 학생 추가</h3>
+            <h3><span class="h-ic t-pass"><i data-i="user-plus"></i></span>학생 추가</h3>
             <p class="hint">한 줄에 한 명: <b>번호 이름</b> 또는 <b>번호 이름 포인트</b><br>엑셀에서 칸을 복사해 붙여도 돼요. 포인트를 쓰면 그 점수로 맞춰져요(기존 포인트 옮기기).</p>
             <textarea id="addLines" rows="6" placeholder="1 홍길동&#10;2 김하나&#10;3 이두리" spellcheck="false"></textarea>
             <ul class="preview" id="addPreview"></ul>
             <button class="btn primary sm wide" id="addBtn" type="submit" disabled>명단에 넣기</button>
           </form>
           <div class="card help-card">
-            <h3>📱 학생은 이렇게 들어와요</h3>
+            <h3><span class="h-ic t-word"><i data-i="device-mobile"></i></span>학생은 이렇게 들어와요</h3>
             <ol>
               <li>폰에서 <b id="meUrl">/me</b> 또는 게임 참가 화면</li>
               <li>반 고르고 → 번호 → <b>비밀번호 4자리</b></li>
               <li>비밀번호는 처음 들어올 때 스스로 정해요</li>
             </ol>
-            <p class="hint">잊어버렸다면 표에서 🔑 를 눌러 초기화해 주세요.</p>
+            <p class="hint">잊어버렸다면 표에서 <i data-i="key"></i> 를 눌러 초기화해 주세요.</p>
           </div>
         </aside>
       </div>
@@ -172,7 +173,7 @@
             <tbody id="gamesBody"></tbody>
           </table>
           <div class="empty-mini" id="gamesEmpty" hidden>
-            <div class="empty-emoji">🏁</div>
+            <span class="empty-ic t-quiz"><i data-i="flag"></i></span>
             <b>아직 이 반의 게임 기록이 없어요</b>
             <span>빔 화면에서 이 반으로 게임을 하면 여기에 쌓여요.</span>
           </div>
@@ -184,11 +185,11 @@
     <section id="rewardView" hidden>
       <div class="class-head card">
         <div class="ch-l">
-          <h2>🎁 보상 신청</h2>
+          <h2 class="display"><span class="h-ic t-point"><i data-i="gift"></i></span>보상 신청</h2>
           <div class="ch-stats" id="rwStats"></div>
         </div>
         <div class="ch-r">
-          <button class="btn ghost xs" data-act="rwReload">🔄 새로 고침</button>
+          <button class="btn xs" data-act="rwReload"><i data-i="refresh"></i>새로 고침</button>
         </div>
       </div>
 
@@ -213,7 +214,7 @@
                 <tbody id="rwBody"></tbody>
               </table>
               <div class="empty-mini" id="rwEmpty" hidden>
-                <div class="empty-emoji">🎁</div>
+                <span class="empty-ic t-point"><i data-i="gift"></i></span>
                 <b>아직 신청이 없어요</b>
                 <span>학생이 <em>/me</em> 화면에서 보상을 고르면 여기에 와요.</span>
               </div>
@@ -222,16 +223,39 @@
         </div>
 
         <aside class="card tier-card">
-          <h3>📋 보상표 편집</h3>
+          <h3><span class="h-ic t-point"><i data-i="list-numbers"></i></span>보상표 편집</h3>
           <p class="hint">학생 화면에 포인트 낮은 순서로 보여요. 금액 상한 0은 "제한 없음"이에요.</p>
           <div class="tier-list" id="tierRows"></div>
           <div class="tier-foot">
-            <button class="btn ghost xs" data-act="tierAdd">＋ 단계 추가</button>
+            <button class="btn xs" data-act="tierAdd"><i data-i="plus"></i>단계 추가</button>
             <span class="tier-dirty" id="tierDirty" hidden>저장 안 한 변경이 있어요</span>
-            <button class="btn primary xs" data-act="tierSave" id="tierSave">저장</button>
+            <button class="btn primary xs" data-act="tierSave" id="tierSave"><i data-i="device-floppy"></i>저장</button>
           </div>
         </aside>
       </div>
+    </section>
+
+    <!-- 캐릭터 아이템 (잠금 해제 규칙) -->
+    <section id="itemView" hidden>
+      <div class="class-head card">
+        <div class="ch-l">
+          <h2 class="display"><span class="h-ic t-gram"><i data-i="shirt"></i></span>캐릭터 아이템</h2>
+          <p class="it-lead"><i data-i="trophy"></i>아이템은 SUMUS 포인트로 사는 게 아니라, <b>게임 기록</b>(참여 · 1등 · 연속 정답 · 출석…)으로 풀려요.</p>
+          <div class="ch-stats" id="itStats"></div>
+        </div>
+        <div class="ch-r">
+          <button class="btn xs" data-act="itReset"><i data-i="arrow-back-up"></i>기본값으로</button>
+          <span class="tier-dirty" id="itDirty" hidden>저장 안 한 변경이 있어요</span>
+          <button class="btn primary xs" data-act="itSave" id="itSave" disabled><i data-i="device-floppy"></i>저장</button>
+        </div>
+      </div>
+      <div class="it-note card" id="itNote" hidden></div>
+      <div class="it-legend">
+        <span><i class="lgd free"></i><b>무료</b> 처음부터 누구나</span>
+        <span><i class="lgd rule"></i><b>조건</b> 기록을 채우면 풀림</span>
+        <span><i class="lgd none"></i><b>없음</b> 학생이 풀 수 없음</span>
+      </div>
+      <div id="itSlots"></div>
     </section>
   </main>
 </div>
@@ -239,7 +263,7 @@
 <!-- 서랍 (학생 상세 · 게임 결과) -->
 <div class="scrim" id="scrim" hidden></div>
 <aside class="drawer" id="drawer" aria-hidden="true">
-  <button class="drawer-x" id="drawerX" aria-label="닫기">✕</button>
+  <button class="drawer-x" id="drawerX" aria-label="닫기"><i data-i="x"></i></button>
   <div class="drawer-body" id="drawerBody"></div>
 </aside>
 

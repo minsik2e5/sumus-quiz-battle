@@ -3,6 +3,7 @@
 //   학생: 반 + 번호 + PIN(4자리, 처음 들어올 때 직접 정함) → 토큰
 //   게임방(GameRoom): 학생 토큰 확인(/verify), 게임 끝나면 결과 기록 + 포인트 지급(/record)
 import { DurableObject } from 'cloudflare:workers';
+import { normAvatar, unlockedFrom, cleanRules, cleanFree, ruleLabel, DEFAULT_RULES, FREE_ITEMS } from '../public/shared/catalog.js';
 
 const TEACHER_TTL = 30 * 24 * 3600 * 1000;
 const STUDENT_TTL = 365 * 24 * 3600 * 1000;
@@ -28,7 +29,10 @@ const int = (v, lo, hi, def = 0) => { const n = Math.round(Number(v)); return Nu
 const json = (obj, status = 200) => new Response(JSON.stringify(obj), { status, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' } });
 const bad = (msg, status = 400) => json({ error: msg }, status);
 const cleanNum = (v) => str(String(v ?? ''), 12).replace(/\s+/g, '');
-const cleanAvatar = (a) => (a && typeof a === 'object' ? { animal: str(a.animal, 20) || 'bear', color: int(a.color, 0, 30, 0), acc: str(a.acc, 20) || 'none' } : null);
+const parse = (t, def = null) => { if (!t) return def; try { return JSON.parse(t); } catch { return def; } };
+const SET_MAX = 30;              // 저장해 두는 게임 설정 개수
+const SET_BYTES = 20000;         // 게임 설정 하나 크기 (JSON)
+const STAT_KEYS = ['games', 'wins', 'top3', 'streak', 'days', 'correct'];
 
 export class Academy extends DurableObject {
   constructor(ctx, env) {
@@ -55,6 +59,9 @@ export class Academy extends DurableObject {
       CREATE INDEX IF NOT EXISTS reward_student ON reward_requests(student_id, status);
     `);
     try { this.sql.exec('ALTER TABLE reward_tiers ADD COLUMN deleted INTEGER DEFAULT 0'); } catch { /* 이미 있음 */ }
+    try { this.sql.exec('ALTER TABLE results ADD COLUMN best_streak INTEGER DEFAULT 0'); } catch { /* 이미 있음 */ }
+    try { this.sql.exec('ALTER TABLE students ADD COLUMN seen_items TEXT'); } catch { /* 이미 있음 */ }
+    this.sql.exec('CREATE TABLE IF NOT EXISTS game_sets (id TEXT PRIMARY KEY, name TEXT, config TEXT, saved INTEGER)');
   }
 
   rows(q, ...a) { return this.sql.exec(q, ...a).toArray(); }
@@ -75,9 +82,29 @@ export class Academy extends DurableObject {
     return token;
   }
 
-  pubStudent(s) {
-    return { id: s.id, classId: s.class_id, num: s.num, name: s.name, points: s.points, hasPin: !!s.pin_hash, active: !!s.active, avatar: s.avatar ? JSON.parse(s.avatar) : null };
+  pubStudent(s, unlocked = null) {
+    return { id: s.id, classId: s.class_id, num: s.num, name: s.name, points: s.points, hasPin: !!s.pin_hash, active: !!s.active, avatar: this.avatarOf(s.avatar, unlocked) };
   }
+  // 저장된 캐릭터(예전 v1 포함) → v2. 저장한 적 없으면 null. unlocked(Set) 를 주면 잠긴 아이템은 'none'
+  avatarOf(text, unlocked = null) { const a = parse(text); return a && typeof a === 'object' ? normAvatar(a, unlocked) : null; }
+
+  /* ---------- 캐릭터 아이템: 기록 → 잠금 해제 ---------- */
+  itemRules() {
+    return { rules: cleanRules(parse(this.kvGet('item_rules'), DEFAULT_RULES)), free: cleanFree(parse(this.kvGet('item_free'), FREE_ITEMS)) };
+  }
+  // 학생 기록 (results + games 에서 계산). wins/top3 는 0점이면 세지 않는다 (등수 포인트와 같은 규칙)
+  statsOf(sid) {
+    const r = this.one(`SELECT COUNT(*) AS games,
+        COALESCE(SUM(CASE WHEN r.rank = 1 AND r.score > 0 THEN 1 ELSE 0 END), 0) AS wins,
+        COALESCE(SUM(CASE WHEN r.rank <= 3 AND r.score > 0 THEN 1 ELSE 0 END), 0) AS top3,
+        COALESCE(MAX(r.best_streak), 0) AS streak,
+        COUNT(DISTINCT date((g.at + 32400000) / 1000, 'unixepoch')) AS days,
+        COALESCE(SUM(r.correct), 0) AS correct
+      FROM results r LEFT JOIN games g ON g.id = r.game_id WHERE r.student_id = ?`, sid) || {};
+    return Object.fromEntries(STAT_KEYS.map((k) => [k, Number(r[k]) || 0]));
+  }
+  unlockedOf(sid, rules = this.itemRules()) { return unlockedFrom(this.statsOf(sid), rules.rules, rules.free); }
+  withLabels(rules) { return rules.map((r) => ({ ...r, label: ruleLabel(r) })); }
 
   async fetch(request) {
     const url = new URL(request.url);
@@ -98,6 +125,7 @@ export class Academy extends DurableObject {
       if (path === '/api/student/login') return this.studentLogin(body);
       if (path === '/api/student/me') return this.studentMe(auth);
       if (path === '/api/student/avatar') return this.studentAvatar(auth, body);
+      if (path === '/api/student/avatar-state') return this.studentAvatarState(auth);
       if (path === '/api/student/rewards') return this.studentRewards(auth);
       if (path === '/api/student/reward') return this.studentRewardRequest(auth, body);
       if (path === '/api/student/reward/cancel') return this.studentRewardCancel(auth, body);
@@ -122,6 +150,9 @@ export class Academy extends DurableObject {
       if (path === '/api/teacher/reward/decide') return this.rewardDecide(body);
       if (path === '/api/teacher/reward/deliver') return this.rewardDeliver(body);
       if (path === '/api/teacher/tiers') return this.saveTiers(body);
+      if (path === '/api/teacher/item-rules') return request.method === 'POST' ? this.saveItemRules(body) : json(this.itemRulesOut());
+      if (path === '/api/teacher/sets') return request.method === 'POST' ? this.saveSet(body) : json({ sets: this.sets() });
+      if (path === '/api/teacher/sets/delete') return this.deleteSet(body);
       return bad('not found', 404);
     } catch (err) {
       console.error('academy error', err && err.stack || err);
@@ -169,7 +200,7 @@ export class Academy extends DurableObject {
     const recent = this.rows(`SELECT r.student_id, r.rank, r.of, g.at FROM results r JOIN games g ON g.id = r.game_id ORDER BY g.at DESC LIMIT 3000`);
     const byS = new Map();
     for (const r of recent) { const a = byS.get(r.student_id) || []; if (a.length < 3) a.push({ rank: r.rank, of: r.of, at: r.at }); byS.set(r.student_id, a); }
-    for (const s of students) { s.recent = byS.get(s.id) || []; s.games = this.one('SELECT COUNT(*) AS n FROM results WHERE student_id = ?', s.id).n; }
+    for (const s of students) { s.recent = byS.get(s.id) || []; s.stats = this.statsOf(s.id); s.games = s.stats.games; }
     return json({ classes, students, pendingRewards: this.one("SELECT COUNT(*) AS n FROM reward_requests WHERE status = 'pending'").n });
   }
 
@@ -429,7 +460,7 @@ export class Academy extends DurableObject {
     const cls = new Map(this.rows('SELECT id, name FROM classes').map((c) => [c.id, c.name]));
     const rows = this.rows(`SELECT r.*, s.name AS sname, s.num AS snum, s.class_id AS scls, s.points AS spoints, s.avatar AS savatar FROM reward_requests r LEFT JOIN students s ON s.id = r.student_id
       ORDER BY CASE r.status WHEN 'pending' THEN 0 ELSE 1 END, r.created DESC LIMIT 200`);
-    const requests = rows.map((r) => ({ ...this.pubRequest(r), student: { id: r.student_id, name: r.sname, num: r.snum, className: cls.get(r.scls) || '', points: r.spoints, avatar: r.savatar ? JSON.parse(r.savatar) : null } }));
+    const requests = rows.map((r) => ({ ...this.pubRequest(r), student: { id: r.student_id, name: r.sname, num: r.snum, className: cls.get(r.scls) || '', points: r.spoints, avatar: this.avatarOf(r.savatar) } }));
     return json({ tiers: this.tiers(true), requests, pending: requests.filter((r) => r.status === 'pending').length });
   }
 
@@ -489,12 +520,66 @@ export class Academy extends DurableObject {
     return json({ student: { ...this.pubStudent(s), className: cls?.name || '', pointRank: rankInClass }, ...this.historyOf(s.id) });
   }
 
+  // 캐릭터 저장: 잠긴 아이템은 'none' 으로 바꿔 저장
   studentAvatar(token, body) {
     const s = this.studentOf(token);
     if (!s) return bad('다시 로그인해 주세요', 401);
-    const a = cleanAvatar(body.avatar);
-    if (a) this.sql.exec('UPDATE students SET avatar = ? WHERE id = ?', JSON.stringify(a), s.id);
-    return json({ ok: true });
+    if (!body.avatar || typeof body.avatar !== 'object') return bad('캐릭터를 골라 주세요');
+    const avatar = normAvatar(body.avatar, this.unlockedOf(s.id));
+    this.sql.exec('UPDATE students SET avatar = ? WHERE id = ?', JSON.stringify(avatar), s.id);
+    return json({ ok: true, avatar });
+  }
+
+  // 꾸미기 화면: 캐릭터 + 기록 + 풀린 아이템 + 규칙. newly = 지난번 본 뒤로 새로 풀린 것 (한 번만)
+  studentAvatarState(token) {
+    const s = this.studentOf(token);
+    if (!s) return bad('다시 로그인해 주세요', 401);
+    const ir = this.itemRules(), stats = this.statsOf(s.id), un = unlockedFrom(stats, ir.rules, ir.free);
+    const unlocked = [...un], seen = parse(s.seen_items);
+    const newly = Array.isArray(seen) ? unlocked.filter((k) => !seen.includes(k)) : [];
+    if (!Array.isArray(seen) || newly.length || seen.length !== unlocked.length) this.sql.exec('UPDATE students SET seen_items = ? WHERE id = ?', JSON.stringify(unlocked), s.id);
+    return json({ avatar: this.avatarOf(s.avatar, un), stats, unlocked, rules: this.withLabels(ir.rules), newly });
+  }
+
+  /* ================= 선생님: 아이템 규칙 · 게임 설정 저장 ================= */
+  itemRulesOut() { const ir = this.itemRules(); return { rules: this.withLabels(ir.rules), free: ir.free }; }
+  saveItemRules(body) {
+    if (body.rules != null) {
+      if (!Array.isArray(body.rules)) return bad('규칙 목록이 이상해요');
+      this.kvSet('item_rules', JSON.stringify(cleanRules(body.rules)));
+    }
+    if (body.free != null) {
+      if (!Array.isArray(body.free)) return bad('무료 목록이 이상해요');
+      this.kvSet('item_free', JSON.stringify(cleanFree(body.free)));
+    }
+    return json({ ok: true, ...this.itemRulesOut() });
+  }
+
+  sets() {
+    return this.rows('SELECT id, name, config, saved FROM game_sets ORDER BY saved DESC LIMIT ?', SET_MAX)
+      .map((r) => ({ id: r.id, name: r.name, config: parse(r.config, {}), savedAt: r.saved }));
+  }
+  // {name, config, id?} — id 가 있으면 그 설정을 덮어쓴다. config 는 그대로 보관 (빔 담당이 정한 모양)
+  saveSet(body) {
+    const name = str(body.name, 40);
+    if (!name) return bad('설정 이름을 써 주세요');
+    if (!body.config || typeof body.config !== 'object') return bad('저장할 설정이 없어요');
+    const text = JSON.stringify(body.config);
+    if (enc.encode(text).length > SET_BYTES) return bad('설정이 너무 커요');
+    const now = Date.now();
+    const old = body.id ? this.one('SELECT id FROM game_sets WHERE id = ?', str(body.id, 40)) : null;
+    if (old) {
+      this.sql.exec('UPDATE game_sets SET name = ?, config = ?, saved = ? WHERE id = ?', name, text, now, old.id);
+      return json({ ok: true, id: old.id, sets: this.sets() });
+    }
+    if (this.one('SELECT COUNT(*) AS n FROM game_sets').n >= SET_MAX) return bad(`설정은 ${SET_MAX}개까지 저장할 수 있어요. 안 쓰는 것을 지워 주세요`);
+    const id = 'g' + randomId(10);
+    this.sql.exec('INSERT INTO game_sets (id, name, config, saved) VALUES (?, ?, ?, ?)', id, name, text, now);
+    return json({ ok: true, id, sets: this.sets() });
+  }
+  deleteSet(body) {
+    this.sql.exec('DELETE FROM game_sets WHERE id = ?', str(body.id, 40));
+    return json({ ok: true, sets: this.sets() });
   }
 
   /* ================= 게임방 ================= */
@@ -502,7 +587,8 @@ export class Academy extends DurableObject {
     const s = this.studentOf(body.token);
     if (!s) return json({ ok: false, error: '다시 로그인해 주세요' });
     if (body.classId && s.class_id !== body.classId) return json({ ok: false, error: '이 방은 다른 반 방이에요' });
-    return json({ ok: true, student: this.pubStudent(s) });
+    const un = this.unlockedOf(s.id);
+    return json({ ok: true, student: this.pubStudent(s, un), unlocked: [...un] });
   }
 
   // 게임 결과 기록 + 포인트 지급 (같은 gameId 는 한 번만)
@@ -518,18 +604,21 @@ export class Academy extends DurableObject {
     this.sql.exec('INSERT INTO games (id, at, class_id, code, mode, title, players, questions, prizes) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
       gameId, now, str(body.classId, 40), str(body.code, 8), str(body.mode, 8), title, int(body.players, 0, 999), int(body.questions, 0, 999), JSON.stringify(prizes));
     const awards = [];
+    const ir = this.itemRules();
     for (const r of results) {
       const s = this.one('SELECT id, points FROM students WHERE id = ?', str(r.studentId, 40));
       if (!s) continue;
       const pts = int(r.points, 0, 100000, 0);
-      this.sql.exec('INSERT OR IGNORE INTO results (game_id, student_id, rank, of, score, correct, total, team, team_rank, points) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+      const before = this.unlockedOf(s.id, ir);
+      this.sql.exec('INSERT OR IGNORE INTO results (game_id, student_id, rank, of, score, correct, total, team, team_rank, points, best_streak) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
         gameId, s.id, int(r.rank, 1, 999, 1), int(r.of, 1, 999, 1), int(r.score, 0, 1e7, 0), int(r.correct, 0, 999, 0), int(r.total, 0, 999, 0),
-        r.team == null ? null : int(r.team, 0, 3, 0), r.teamRank == null ? null : int(r.teamRank, 1, 4, 1), pts);
+        r.team == null ? null : int(r.team, 0, 3, 0), r.teamRank == null ? null : int(r.teamRank, 1, 4, 1), pts, int(r.bestStreak, 0, 999, 0));
+      const items = [...this.unlockedOf(s.id, ir)].filter((k) => !before.has(k));   // 이번 게임으로 새로 풀린 아이템
       if (pts) {
         this.sql.exec('UPDATE students SET points = points + ? WHERE id = ?', pts, s.id);
         this.sql.exec('INSERT INTO point_log (student_id, delta, reason, game_id, at) VALUES (?, ?, ?, ?, ?)', s.id, pts, str(r.reason, 40) || '워드 레이스', gameId, now);
       }
-      awards.push({ studentId: s.id, points: pts, total: s.points + pts });
+      awards.push({ studentId: s.id, points: pts, total: s.points + pts, items });
     }
     return json({ ok: true, awards });
   }

@@ -1,10 +1,13 @@
 // 게임 진행 화면: 카운트다운 · 문제 · 정답 공개
 import { $, $$, esc, el, sleep, fitText, josa, avatarHtml, countUp, POS_NAME } from './util.js';
 import { feed, banner } from './ui.js';
+import { icon } from './ic.js';
 
 const KIND_LABEL = {
-  mc_en_ko: '영어 → 뜻', mc_ko_en: '뜻 → 영어', type_ko: '뜻 쓰기 ✏️', type_en: '영어 쓰기 ✏️', trivia: '🌈 상식 퀴즈!', grammar: '✏️ 문법',
+  mc_en_ko: ['abc', '영어 → 뜻'], mc_ko_en: ['language', '뜻 → 영어'], type_ko: ['pencil', '뜻 쓰기'], type_en: ['keyboard', '영어 쓰기'], trivia: ['bulb', '상식 퀴즈!'],
 };
+const ITEM_IC = { first: 'bulb', pic: 'photo', double: 'multiplier-2x' };
+const areaOf = (kind, cat) => kind === 'trivia' ? 'quiz' : kind === 'grammar' ? (cat === '지문' ? 'pass' : 'gram') : 'word';
 const GTYPE_LABEL = { choose: '어법 선택', concept: '개념 퀴즈', error: '틀린 곳 찾기', blank: '빈칸 채우기', classify: '분류하기', ox: 'O / X', type: '쓰기' };
 // 문법 문장: [[구간]] → 밑줄 ①~④, ___ → 빈칸
 function grammarHtml(text, gtype) {
@@ -19,7 +22,7 @@ const RING_R = 96, RING_C = 2 * Math.PI * RING_R;
 
 export function createGame(root, ctx) {
   root.innerHTML = `
-    <div class="q-card card" id="gCard">
+    <div class="q-card card t-word" id="gCard">
       <div class="q-head">
         <span class="q-num" id="gNum"></span>
         <span class="q-kind" id="gKind"></span>
@@ -30,18 +33,18 @@ export function createGame(root, ctx) {
     </div>
     <div class="q-side" id="gSide">
       <div class="q-timer" id="gTimer">
-        <svg viewBox="0 0 240 240"><defs><linearGradient id="ringG" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ff8fb1"/><stop offset="1" stop-color="#ff5c8a"/></linearGradient></defs>
+        <svg viewBox="0 0 240 240">
           <circle class="ring-bg" cx="120" cy="120" r="${RING_R}"/>
           <circle class="ring-fg" id="gRing" cx="120" cy="120" r="${RING_R}" stroke-dasharray="${RING_C}" stroke-dashoffset="0" transform="rotate(-90 120 120)"/></svg>
         <b id="gSec">0</b><small>초</small>
       </div>
-      <div class="q-count" id="gCount"><b id="gCountN">0</b><span>/<i id="gCountOf">0</i>명 응답</span></div>
-      <div class="q-stats" id="gStats" hidden></div>
+      <div class="q-count card" id="gCount"><b id="gCountN">0</b><span>/<i id="gCountOf">0</i>명 응답</span></div>
+      <div class="q-stats card" id="gStats" hidden></div>
     </div>
     <div class="q-choices" id="gChoices"></div>
-    <div class="q-typing" id="gTyping" hidden></div>
+    <div class="q-typing card" id="gTyping" hidden></div>
     <div class="q-typed" id="gTyped" hidden></div>
-    <div class="q-paused" id="gPaused" hidden><div>⏸️ 잠깐 멈춤!</div><small>선생님이 다시 시작하면 계속해요</small></div>`;
+    <div class="q-paused" id="gPaused" hidden><div>${icon('player-pause')}잠깐 멈춤!</div><small>선생님이 다시 시작하면 계속해요</small></div>`;
 
   const R = id => $('#' + id, root);
   let q = null;            // 현재 문제
@@ -121,10 +124,13 @@ export function createGame(root, ctx) {
     root.classList.remove('revealed');
     const kind = q.isTrivia ? 'trivia' : q.kind;
     const card = R('gCard');
-    card.className = 'q-card card k-' + kind;
+    const area = areaOf(kind, q.cat);
+    card.className = `q-card card k-${kind} t-${area}`;
+    R('gTimer').className = `q-timer t-${area}`;
     R('gNum').textContent = `${q.n} / ${q.total}`;
-    R('gKind').textContent = kind === 'grammar' ? `${q.cat === '지문' ? '📖 지문' : '✏️ 문법'}${q.part ? ' · ' + q.part : ''}` : (KIND_LABEL[kind] || '');
-    R('gKind').className = 'q-kind' + (kind === 'trivia' ? ' rainbow' : '');
+    const kl = kind === 'grammar' ? [q.cat === '지문' ? 'file-text' : 'text-grammar', `${q.cat === '지문' ? '지문' : '문법'}${q.part ? ' · ' + q.part : ''}`] : (KIND_LABEL[kind] || ['abc', '']);
+    R('gKind').innerHTML = `${icon(kl[0])}${esc(kl[1])}`;
+    R('gKind').className = 'q-kind';
     const pos = kind === 'grammar' ? (GTYPE_LABEL[q.gtype] || '') : !q.isTrivia && q.pos ? (POS_NAME[q.pos] || q.pos) : '';
     R('gPos').textContent = pos; R('gPos').hidden = !pos;
     R('gAnswer').hidden = true;
@@ -163,7 +169,7 @@ export function createGame(root, ctx) {
     } else {
       choices.hidden = true; typing.hidden = false;
       const slots = kind === 'type_en' && q.len ? `<div class="slots">${Array.from({ length: Math.min(q.len, 18) }, (_, i) => `<span style="--d:${i * 50}ms"></span>`).join('')}</div><div class="slots-n">${q.len}글자</div>` : '';
-      typing.innerHTML = `${slots}<div class="type-msg">📱 폰에 정답을 써 주세요 ✏️</div>`;
+      typing.innerHTML = `${slots}<div class="type-msg">${icon('device-mobile')}폰에 정답을 써 주세요</div>`;
     }
 
     // 사이드 (타이머 + 응답 수)
@@ -177,7 +183,7 @@ export function createGame(root, ctx) {
     if (!restore) {
       card.animate([{ transform: 'translateY(-40px) scale(.96)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 450, easing: 'cubic-bezier(.2,.9,.3,1.15)' });
       ctx.sfx('whoosh');
-      if (kind === 'trivia') { banner('🌈 상식 퀴즈 타임! 🌈', { cls: 'rainbow-banner', ms: 1600 }); ctx.sfx('item'); }
+      if (kind === 'trivia') { banner(`<span class="bic">${icon('bulb')}</span>상식 퀴즈 타임!`, { cls: 'rainbow-banner', ms: 1600 }); ctx.sfx('item'); }
     }
     ctx.st('setMode', 'game');
     ctx.st('clearAnswered');
@@ -200,16 +206,16 @@ export function createGame(root, ctx) {
   function onItemUsed(m) {
     if (q && m.qi !== q.qi) return;
     const p = ctx.player(m.pid);
-    const it = ctx.items[m.item] || { icon: '🎁', name: m.item };
+    const it = { ...(ctx.items[m.item] || { name: m.item }), icon: icon(ITEM_IC[m.item] || 'gift') };
     const team = ctx.state.config?.mode === 'team' && p?.team != null;
     const nm = esc(p?.name || '친구');
     const who = josa(nm, '이', '가');
     if (team) {
       const tc = ctx.teamColors[p.team], tn = ctx.teamNames[p.team];
-      feed(`<span class="f-ic">${it.icon}</span><div><small style="color:${tc}">${esc(tn)}</small><b>${who} ${esc(it.name)} 사용!</b><small>팀 전체 공유 🤝</small></div>`, { color: tc });
+      feed(`<span class="f-ic">${it.icon}</span><div><small style="color:${tc}">${esc(tn)}</small><b>${who} ${esc(it.name)} 사용!</b><small>팀 전체 공유</small></div>`, { color: tc });
       for (const mate of ctx.state.players) if (mate.team === p.team) ctx.st('itemFx', mate.pid, m.item);
     } else {
-      feed(`<span class="f-ic">${it.icon}</span><div><b>${who}</b><small>${esc(it.name)} 사용!</small></div>`);
+      feed(`<span class="f-ic">${it.icon}</span><div><b>${who}</b><small>${esc(it.name)} 사용!</small></div>`, { color: 'var(--quiz)' });
       ctx.st('itemFx', m.pid, m.item);
     }
     ctx.sfx('item');
@@ -258,7 +264,7 @@ export function createGame(root, ctx) {
         $('.t-cnt', t).textContent = (dist[i] || 0) + '명';
         $('.t-bar', t).style.setProperty('--w', String((dist[i] || 0) / max));
       });
-      if (tiles[r.answer]) $('.t-num', tiles[r.answer]).textContent = '✓';
+      if (tiles[r.answer]) $('.t-num', tiles[r.answer]).innerHTML = icon('check', '', 3.2);
       if (q.gtype === 'error') { const seg = $(`.gseg[data-i="${r.answer}"]`, R('gPrompt')); if (seg) seg.classList.add('bad'); }
     } else {
       // 쓰기 문제: 정답 크게 + 학생 답 벽
@@ -272,8 +278,8 @@ export function createGame(root, ctx) {
       wall.classList.toggle('dense', typed.length > 20);
       wall.innerHTML = typed.length ? typed.map((x, i) => {
         const p = ctx.player(x.pid);
-        return `<div class="tchip ${x.ok ? 'ok' : 'no'}" style="--d:${Math.min(i, 30) * 45}ms"><i>${x.ok ? '✓' : '✗'}</i><b>${esc(x.text || '…')}</b><small>${esc(p?.name || '')}</small></div>`;
-      }).join('') : '<div class="tchip-empty">아무도 답하지 않았어요 😴</div>';
+        return `<div class="tchip ${x.ok ? 'ok' : 'no'}" style="--d:${Math.min(i, 30) * 45}ms"><i>${icon(x.ok ? 'check' : 'x', '', 3)}</i><b>${esc(x.text || '…')}</b><small>${esc(p?.name || '')}</small></div>`;
+      }).join('') : `<div class="tchip-empty">${icon('zzz')}아무도 답하지 않았어요</div>`;
     }
     // 쓰기 문제가 아니어도 정답 텍스트 보여주기 (상식 X)
     if (Array.isArray(q.choices) && q.choices.length && r.answerText && q.kind !== 'trivia' && !q.isTrivia) {
@@ -285,7 +291,7 @@ export function createGame(root, ctx) {
       ans.hidden = false;
       ans.className = 'q-answer g-explain';
       requestAnimationFrame(() => fitText(R('gPrompt'), parseFloat(R('gPrompt').style.fontSize) || 60, 24, { lines: 4 }));
-      ans.innerHTML = `${q.gtype === 'type' ? `<span>정답</span> <b>${esc(r.answerText || '')}</b> · ` : q.gtype === 'error' ? `<span>고치기</span> <b>${esc(r.answerText || '')}</b> · ` : ''}<span>💡 해설</span> <b>${esc(r.explain || '')}</b>${r.ko ? `<small>${esc(r.ko)}</small>` : ''}`;
+      ans.innerHTML = `${q.gtype === 'type' ? `<span>정답</span> <b>${esc(r.answerText || '')}</b> · ` : q.gtype === 'error' ? `<span>고치기</span> <b>${esc(r.answerText || '')}</b> · ` : ''}<span>${icon('bulb')}해설</span> <b>${esc(r.explain || '')}</b>${r.ko ? `<small>${esc(r.ko)}</small>` : ''}`;
     } else {
       R('gAnswer').className = 'q-answer';
     }
@@ -298,10 +304,10 @@ export function createGame(root, ctx) {
     const pct = total ? Math.round(okN / total * 100) : 0;
     st.innerHTML = `
       <div class="st-big"><b id="gOkN">0</b><span>/${total}명</span></div>
-      <div class="st-lbl">${okN === 0 ? '앗, 다 같이 다시 기억해요! 💪' : pct >= 80 ? '대단해요! 🎉' : pct >= 50 ? '정답! 잘했어요 👏' : '정답!'}</div>
+      <div class="st-lbl">${okN === 0 ? '앗, 다 같이 다시 기억해요!' : pct >= 80 ? '대단해요!' : pct >= 50 ? '정답! 잘했어요' : '정답!'}</div>
       <div class="st-bar"><i style="--w:${pct / 100}"></i></div>
-      ${fast ? `<div class="fast">${avatarHtml(fast, 52)}<div><small>가장 빨리 맞힌 친구 ⚡</small><b>${esc(fast.name)}</b></div></div>` : ''}
-      <button class="btn mid primary next-btn" data-g="next">${r.last ? '최종 결과 🏆' : '다음 ▶'}</button>
+      ${fast ? `<div class="fast">${avatarHtml(fast, 52)}<div><small>${icon('bolt')}가장 빨리 맞힌 친구</small><b>${esc(fast.name)}</b></div></div>` : ''}
+      <button class="btn mid primary next-btn" data-g="next">${r.last ? `${icon('trophy')}최종 결과` : `다음${icon('arrow-right')}`}</button>
       ${ctx.state.config?.auto && !r.last ? '<div class="auto-bar"><i></i><small>자동으로 넘어가요</small></div>' : ''}`;
     countUp($('#gOkN', st), 0, okN, 700);
     st.animate([{ transform: 'translateX(60px)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 380, easing: 'cubic-bezier(.2,.9,.3,1.2)' });
@@ -320,7 +326,7 @@ export function createGame(root, ctx) {
       ctx.st('setLeader', r.leader);
       ctx.sfx('crown');
       const lp = ctx.player(r.leader);
-      if (lp) banner(`<span class="crown">👑</span><div><small>${r.prevLeader ? '새로운 1등!' : '첫 번째 1등!'}</small><b>${esc(lp.name)}</b></div>`, { cls: 'leader-banner', ms: 2400 });
+      if (lp) banner(`<span class="bic">${icon('crown')}</span><div><small>${r.prevLeader ? '새로운 1등!' : '첫 번째 1등!'}</small><b>${esc(lp.name)}</b></div>`, { cls: 'leader-banner', ms: 2400 });
     }
   }
 
@@ -341,7 +347,7 @@ export function createGame(root, ctx) {
       await sleep(t); t = 0;
       if (tok !== revealToken) return;
       ctx.sfx('fanfare'); ctx.confetti();
-      banner('<span class="perfect-ic">🎉</span> 전원 정답!', { cls: 'perfect-banner', ms: 1900 });
+      banner(`<span class="bic">${icon('confetti')}</span>전원 정답!`, { cls: 'perfect-banner', ms: 1900 });
     }
     // 연속 정답 (5, 10, 15 … 연속에 도달한 친구)
     const hot = results.filter(x => x.ok && x.streak >= 5 && x.streak % 5 === 0).sort((a, b) => b.streak - a.streak)[0];
@@ -351,7 +357,7 @@ export function createGame(root, ctx) {
         await sleep(t + 1100); t = 0;
         if (tok !== revealToken) return;
         ctx.sfx('item');
-        banner(`<span class="fire">🔥</span><div><small>${hot.streak}연속 정답!</small><b>${esc(p.name)}</b></div>`, { cls: 'streak-banner', ms: 2100 });
+        banner(`<span class="bic">${icon('flame')}</span><div><small>${hot.streak}연속 정답!</small><b>${esc(p.name)}</b></div>`, { cls: 'streak-banner', ms: 2100 });
       }
     }
   }
@@ -377,12 +383,12 @@ export function createGame(root, ctx) {
       if (!x.ok) continue;
       const delay = Math.random() * 300 | 0;
       if (x.gain) {
-        const d = place(x.pid, 'gain' + (x.double ? ' dbl' : '') + (x.gain >= 900 ? ' big' : ''), `+${x.gain}${x.double ? ' ✨' : ''}`, 0, -40, delay);
+        const d = place(x.pid, 'gain' + (x.double ? ' dbl' : '') + (x.gain >= 900 ? ' big' : ''), `+${x.gain}${x.double ? ' <em>×2</em>' : ''}`, 0, -40, delay);
         if (d && x.gain >= 900) d.style.fontSize = (x.double ? 64 : 54) + 'px';
       }
-      if (x.streak >= 3) place(x.pid, 'streak-tag' + (x.streak >= 5 ? ' hot' : ''), `<span>🔥</span>${x.streak}`, 0, 34, delay + 150);
+      if (x.streak >= 3) place(x.pid, 'streak-tag' + (x.streak >= 5 ? ' hot' : ''), `${icon('flame')}${x.streak}`, 0, 34, delay + 150);
     }
-    if (fastestPid) place(fastestPid, 'fast-tag', '⚡', 46, -30, 250);
+    if (fastestPid) place(fastestPid, 'fast-tag', icon('bolt'), 46, -30, 250);
     layer.append(frag);
     setTimeout(() => { layer.innerHTML = ''; }, 2800);
   }

@@ -4,7 +4,7 @@
 <body><div id="g"></div><script type="module">
 import { avatarImage, ANIMALS, ACCS, COLORS } from '/shared/clay.js';
 const g=document.getElementById('g'); const t0=performance.now();
-const specs=[...ANIMALS.map(a=>({animal:a.id,color:a.color,acc:'none',l:a.name})),...ANIMALS.map((a,i)=>({animal:a.id,color:COLORS[(i*3)%10],acc:ACCS[(i%9)+1].id,l:a.name+' '+ACCS[(i%9)+1].name}))];
+const specs=[...ANIMALS.map(a=>({animal:a.id,color:a.color,acc:'none',l:a.name})),...ANIMALS.map((a,i)=>({animal:a.id,color:COLORS[(i*3)%10],acc:ACCS[(i%(ACCS.length-1))+1].id,l:a.name+' '+ACCS[(i%(ACCS.length-1))+1].name}))];
 for(const s of specs){const f=document.createElement('figure');const im=new Image();im.width=200;im.src=await avatarImage(s,200);f.append(im,document.createTextNode(s.l));g.append(f);}
 window.__ms=performance.now()-t0;window.__ready=true;
 </script></body></html>

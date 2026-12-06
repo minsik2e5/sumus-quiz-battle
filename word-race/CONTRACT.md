@@ -202,6 +202,8 @@ Question(공개용) = { qi /*0부터*/, n /*1부터*/, total, kind, prompt, pos,
 | `result` | `{qi, ok, gain, score, rank, of, streak, answerText, items, recharged?: 'pic', team?: {rank, score}}` |
 | `board` | `{rank, of, score, team?}` |
 | `final` | `{rank, of, score, team?, podium: bool}` |
+| `points` | `{gained, rankPts, joinPts, total}` (학생 모드, 게임 끝) |
+| `unlock` | `{items: ['hat:wizard', ...], now}` (학생 모드, 이번 게임으로 새로 풀린 캐릭터 아이템. 다시 접속하면 `final` 의 `last.unlock`) |
 | `paused` / `resumed` | |
 | `kicked` | |
 | `error` | `{msg}` (예: '방이 없어요', '이미 시작했어요'는 없음 — 진행 중에도 입장 가능, 다음 문제부터 참여) |

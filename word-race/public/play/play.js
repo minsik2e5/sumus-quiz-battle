@@ -1,23 +1,37 @@
-// 말랑 워드 레이스 — 학생 폰 컨트롤러
-import { fillAvatar, cachedAvatar, renderAvatar, loadClay, emojiFor, colorHex } from './avatar.js';
+// 말랑 워드 레이스 — 학생 폰 컨트롤러 (스티커북 디자인)
+import { fillAvatar, cachedAvatar, renderAvatar, loadClay, colorHex, blobHtml, warmMoods, setRenderGate, itemThumb, cachedThumb, norm } from './avatar.js';
+import { initEditor, openEditor, updateUnlocks, getSpec, isDirty } from './editor.js';
 import * as P from '/shared/protocol.js';
+import { FREE_ITEMS, DEFAULT_RULES, ruleLabel, itemName, isItem, SLOT_NAMES } from '/shared/catalog.js';
+import { icon, hydrateIcons } from '/shared/icons.js';
+import './icons-extra.js';
 import { connect } from './link.js';
 
 const ITEMS = P.ITEMS;
 const TEAM_COLORS = P.TEAM_COLORS;
 const TEAM_NAMES = P.TEAM_NAMES;
-const CHOICE_COLORS = P.CHOICE_COLORS;
-const CHOICE_DARK = ['#d93a5d', '#1f78d6', '#d98b00', '#139c5e'];
 const ITEM_ORDER = ['first', 'pic', 'double'];
-const KIND_LABEL = { mc_en_ko: '뜻 고르기', mc_ko_en: '단어 고르기', type_ko: '뜻 쓰기', type_en: '철자 쓰기', trivia: '⭐ 상식 퀴즈!', grammar: '✏️ 문법', grammar_type: '✏️ 문법 쓰기' };
-// 문법 문제에서는 아이템 이름이 바뀐다
-const GRAMMAR_ITEM = { first: { icon: '💡', name: '개념' }, pic: { icon: '✂️', name: '반반' } };
-const itemLook = (k) => (S.q && (S.q.kind === 'grammar' || S.q.kind === 'grammar_type') && GRAMMAR_ITEM[k]) || ITEMS[k];
+// 문제 종류 → 화면 표시 (영역 색 + 아이콘)
+const KIND_LABEL = { mc_en_ko: '뜻 고르기', mc_ko_en: '단어 고르기', type_ko: '뜻 쓰기', type_en: '철자 쓰기', trivia: '상식', grammar: '문법', grammar_type: '문법 쓰기' };
+function kindLook(q) {
+  if (!q) return { cls: 't-word', ic: 'abc', label: '문제' };
+  if (q.isTrivia || q.kind === 'trivia') return { cls: 't-quiz', ic: 'bulb', label: '상식' };
+  if (q.kind === 'grammar' || q.kind === 'grammar_type') {
+    if (q.cat === '지문') return { cls: 't-pass', ic: 'file-text', label: '지문' };
+    return { cls: 't-gram', ic: 'text-grammar', label: KIND_LABEL[q.kind] };
+  }
+  return { cls: 't-word', ic: 'abc', label: KIND_LABEL[q.kind] || '단어' };
+}
+// 아이템 모양 (문법 문제에서는 이름이 바뀐다)
+const ITEM_LOOK = { first: { ic: 'letter-a', name: '첫 글자' }, pic: { ic: 'photo', name: '그림' }, double: { ic: 'multiplier-2x', name: '더블' } };
+const GRAMMAR_ITEM = { first: { ic: 'bulb', name: '개념' }, pic: { ic: 'scissors', name: '반반' } };
+const itemLook = (k) => (S.q && (S.q.kind === 'grammar' || S.q.kind === 'grammar_type') && GRAMMAR_ITEM[k]) || ITEM_LOOK[k];
+const INK = '#2B2433';
 const SHAPES = [
-  '<svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="42" fill="#fff"/></svg>',
-  '<svg viewBox="0 0 100 100"><path d="M50 9 Q55 9 58 15 L94 80 Q97 88 88 89 L12 89 Q3 88 6 80 L42 15 Q45 9 50 9Z" fill="#fff"/></svg>',
-  '<svg viewBox="0 0 100 100"><rect x="11" y="11" width="78" height="78" rx="14" fill="#fff"/></svg>',
-  '<svg viewBox="0 0 100 100"><path d="M50 6 L62 36 L95 38 L69 59 L78 92 L50 74 L22 92 L31 59 L5 38 L38 36Z" fill="#fff" stroke="#fff" stroke-width="6" stroke-linejoin="round"/></svg>',
+  `<svg class="shape" viewBox="0 0 100 100"><circle cx="50" cy="50" r="40" fill="#fff" stroke="${INK}" stroke-width="5"/></svg>`,
+  `<svg class="shape" viewBox="0 0 100 100"><path d="M50 10 L93 86 Q95 90 90 90 L10 90 Q5 90 7 86 Z" fill="#fff" stroke="${INK}" stroke-width="5" stroke-linejoin="round"/></svg>`,
+  `<svg class="shape" viewBox="0 0 100 100"><rect x="12" y="12" width="76" height="76" rx="12" fill="#fff" stroke="${INK}" stroke-width="5"/></svg>`,
+  `<svg class="shape" viewBox="0 0 100 100"><path d="M50 6 L62.5 36 L95 39 L70.5 60.5 L78 92 L50 75.5 L22 92 L29.5 60.5 L5 39 L37.5 36 Z" fill="#fff" stroke="${INK}" stroke-width="5" stroke-linejoin="round"/></svg>`,
 ];
 
 const $ = (id) => document.getElementById(id);
@@ -69,13 +83,13 @@ function show(id) {
   S.screen = id;
   $('vibToggle').classList.toggle('show', id === 's-lobby' || id === 's-team');
   if (id !== 's-q') { $('glowDouble').classList.remove('on'); stopTimer(); }
-  if (id !== 's-result') document.querySelectorAll('.confetti i').forEach((e) => e.remove());
+  if (id !== 's-result' && id !== 's-final') document.querySelectorAll('.confetti i').forEach((e) => e.remove());
 }
 
-function toast(text, cls = '', ms = 2200) {
+function toast(text, cls = '', ms = 2200, ic = '') {
   const t = document.createElement('div');
   t.className = 'toast ' + cls;
-  t.textContent = text;
+  t.innerHTML = (ic ? icon(ic) : '') + `<span>${esc(text)}</span>`;
   const box = $('toasts');
   while (box.children.length > 2) box.firstChild.remove();
   box.appendChild(t);
@@ -87,7 +101,7 @@ function confetti(n = 36) {
   const box = $('confetti');
   const h = app.clientHeight;
   box.style.setProperty('--app-h-px', h + 'px');
-  const cols = ['#ff5d7d', '#3d9bff', '#ffb21e', '#22c27a', '#ffcf3f', '#b18cff', '#fff'];
+  const cols = ['#EF4352', '#2F6FE4', '#F5B400', '#1FA971', '#FF4F7B', '#8B5CF6', '#fff'];
   const frag = document.createDocumentFragment();
   for (let i = 0; i < n; i++) {
     const p = document.createElement('i');
@@ -110,19 +124,18 @@ function mix(hexA, hexB, t) {
   return '#' + a.map((v, i) => Math.round(v + (b[i] - v) * t).toString(16).padStart(2, '0')).join('');
 }
 
+// 팀전: 팀 색으로 배경을 살짝 물들인다
 function setTheme(team) {
   const r = document.documentElement.style;
   if (S.mode === 'team' && team != null && TEAM_COLORS[team]) {
     const c = TEAM_COLORS[team];
     r.setProperty('--accent', c);
-    r.setProperty('--accent-dark', mix(c, '#000000', .2));
-    r.setProperty('--bg1', mix('#fbeef1', c, .2));
-    r.setProperty('--bg2', mix('#e6edf9', c, .16));
-    r.setProperty('--bg3', mix('#ffffff', c, .28));
-    document.querySelector('meta[name=theme-color]').content = mix('#fbeef1', c, .2);
+    r.setProperty('--accent-t', mix('#ffffff', c, .22));
+    r.setProperty('--bg', mix('#FFF7EC', c, .12));
+    document.querySelector('meta[name=theme-color]').content = mix('#FFF7EC', c, .12);
   } else {
-    ['--accent', '--accent-dark', '--bg1', '--bg2', '--bg3'].forEach((k) => r.removeProperty(k));
-    document.querySelector('meta[name=theme-color]').content = '#fbeef1';
+    ['--accent', '--accent-t', '--bg'].forEach((k) => r.removeProperty(k));
+    document.querySelector('meta[name=theme-color]').content = '#FFF7EC';
   }
 }
 
@@ -189,10 +202,15 @@ async function checkRoom(code) {
 function loadSaved() {
   S.name = LS.get('wr.name') || '';
   try { S.avatar = JSON.parse(LS.get('wr.avatar') || 'null'); } catch { S.avatar = null; }
+  if (S.avatar) S.avatar = norm(S.avatar);
 }
 
 async function boot() {
+  hydrateIcons();
+  initEditor({ toast, vibrate, onChange: (sp) => { if (ED.mode === 'join' && !S.stu) $('edName').textContent = $('nameInput').value.trim() || '이름을 써요'; return sp; } });
   loadSaved();
+  const u = new URL(location.href);
+  if (u.searchParams.has('edit')) { openSoloEditor(u.searchParams.get('from'), u.searchParams.get('focus')); return; }
   const code = codeFromUrl();
   if (!code) { showCode(); return; }
   await enterCode(code, true);
@@ -208,11 +226,11 @@ async function enterCode(code, fromUrl) {
   S.pid = LS.get('wr.pid.' + code);
   if (S.room && S.room.classId) {
     // 명단 반 방: 번호 + 비밀번호로 들어온다
-    const stu = loadStu();
+    const stu = await ensureStu(loadStu());
     if (!stu || stu.classId !== S.room.classId) { showLogin(); return; }
     S.stu = stu;
     S.name = stu.student.name;
-    if (stu.student.avatar && !S.avatar) S.avatar = stu.student.avatar;
+    if (stu.student.avatar) S.avatar = norm(stu.student.avatar);
     if (S.pid && S.avatar) { startLink(); return; }
     showJoin();
     return;
@@ -222,12 +240,41 @@ async function enterCode(code, fromUrl) {
   showJoin();
 }
 
-// ------------------------------------------------------------------ 반 명단 로그인 (번호 + 비밀번호 4자리)
+// ------------------------------------------------------------------ 학생 계정 (토큰은 /me 와 같은 wr.stu)
 function loadStu() { try { return JSON.parse(LS.get('wr.stu') || 'null'); } catch { return null; } }
+const authHeaders = () => (S.stu ? { authorization: 'Bearer ' + S.stu.token } : {});
+// /me 에서 로그인하면 wr.stu 에 이름이 없다 → 받아 온다 (fresh 면 포인트도 새로)
+async function ensureStu(stu, fresh = false) {
+  if (!stu || !stu.token) return null;
+  if (!fresh && stu.student && stu.student.name) return stu;
+  try {
+    const r = await fetch('/api/student/me', { headers: { authorization: 'Bearer ' + stu.token }, cache: 'no-store' });
+    if (r.status === 401) { LS.del('wr.stu'); return null; }
+    const j = await r.json();
+    if (!j.student) return stu.student ? stu : null;
+    const out = { token: stu.token, classId: stu.classId || j.student.classId, student: j.student };
+    LS.set('wr.stu', JSON.stringify(out));
+    return out;
+  } catch { return stu.student && stu.student.name ? stu : null; }
+}
+// 캐릭터 잠금 상태: { avatar, stats, unlocked, rules, newly }
+async function loadAvatarState() {
+  if (!S.stu) return null;
+  try {
+    const r = await fetch('/api/student/avatar-state', { headers: authHeaders(), cache: 'no-store' });
+    if (!r.ok) return null;
+    const j = await r.json();
+    if (!j || !Array.isArray(j.unlocked)) return null;
+    S.avState = j;
+    return j;
+  } catch { return null; }
+}
+
+// ------------------------------------------------------------------ 반 명단 로그인 (번호 + 비밀번호 4자리)
 const L = { num: '', who: null };
 function showLogin(err = '') {
   show('s-login');
-  $('loginClass').textContent = `🏫 ${S.room?.className || '우리 반'}`;
+  $('loginClass').textContent = S.room?.className || '우리 반';
   loginStep('num');
   $('numInput').value = L.num || '';
   loginMsg(err || '선생님이 알려준 내 번호를 넣어요', !!err);
@@ -256,12 +303,12 @@ async function loginNext() {
       const j = await postJson('/api/student/check', { classId: S.room.classId, num });
       if (!j.exists) { loginMsg('명단에 없는 번호예요. 선생님께 물어봐요!', true); return; }
       L.num = num; L.who = j;
-      $('loginWho').innerHTML = `${esc(j.name)}<small>${esc(num)}번 · 맞으면 비밀번호를 넣어요</small>`;
+      $('loginWho').innerHTML = `<span class="lw-num num">${esc(num)}</span><span><b>${esc(j.name)}</b><small>맞으면 비밀번호를 넣어요</small></span>`;
       $('pinLbl').textContent = j.hasPin ? '비밀번호 4자리' : '처음이에요! 비밀번호 4자리를 정해요';
       $('pin2Wrap').hidden = j.hasPin;
       $('pinInput').value = ''; $('pin2Input').value = '';
       loginStep('pin');
-      loginMsg(j.hasPin ? '' : '잊지 않게 꼭 기억해요 🔑');
+      loginMsg(j.hasPin ? '' : '잊지 않게 꼭 기억해요');
       setTimeout(() => $('pinInput').focus(), 60);
       return;
     }
@@ -271,11 +318,11 @@ async function loginNext() {
     loginMsg('들어가는 중…');
     const j = await postJson('/api/student/login', { classId: S.room.classId, num: L.num, pin });
     if (!j.token) { loginMsg(j.error || '들어갈 수 없어요', true); $('pinInput').value = ''; return; }
-    S.stu = { token: j.token, classId: S.room.classId, student: j.student };
+    S.stu = { token: j.token, classId: S.room.classId, student: { ...j.student, className: S.room.className || '' } };
     LS.set('wr.stu', JSON.stringify(S.stu));
     S.name = j.student.name;
-    if (j.student.avatar) S.avatar = j.student.avatar;
-    if (j.first) toast('비밀번호를 정했어요! 🔑', 'ok');
+    if (j.student.avatar) S.avatar = norm(j.student.avatar);
+    if (j.first) toast('비밀번호를 정했어요!', 'ok', 2200, 'key');
     showJoin();
   } finally { loginBusy = false; }
 }
@@ -314,116 +361,130 @@ async function submitCode() {
   try { await enterCode(v, false); } finally { codeBusy = false; }
 }
 
-// ------------------------------------------------------------------ 이름 + 캐릭터
-const FALLBACK = {
-  ANIMALS: ['bear', 'cat', 'dog', 'rabbit', 'fox', 'panda', 'pig', 'frog', 'chick', 'penguin', 'tiger', 'koala'].map((id) => ({ id, name: id })),
-  COLORS: ['#ff9cbb', '#ffb35c', '#ffd85a', '#8edb75', '#5fd3be', '#72b8ff', '#a99bff', '#c69472', '#b8bfcc', '#fff3e0'],
-  ACCS: [{ id: 'none', name: '없음' }],
-};
-let CL = FALLBACK;
+// ------------------------------------------------------------------ 캐릭터 꾸미기 (입장 / 혼자 / 게임 뒤)
+// mode: 'join' 입장 전 · 'solo' /play?edit (내 기록에서) · 'after' 게임 끝난 뒤
+const ED = { mode: 'join', from: null, busy: false };
 
-// 색은 서버와 같게 COLORS 인덱스(0~9)로 주고받는다
-const colorIdx = (c) => {
-  if (typeof c === 'number') return c >= 0 && c < CL.COLORS.length ? c : 0;
-  const i = CL.COLORS.findIndex((x) => x.toLowerCase() === String(c).toLowerCase());
-  return i < 0 ? 0 : i;
-};
-function randomSpec() {
-  let r = null;
-  if (CL.randomAvatar) { try { r = CL.randomAvatar(); } catch { /* */ } }
-  if (!r) {
-    const pick = (a) => a[Math.floor(Math.random() * a.length)];
-    r = { animal: pick(CL.ANIMALS).id, color: Math.floor(Math.random() * CL.COLORS.length), acc: pick(CL.ACCS).id };
-  }
-  return { animal: r.animal, color: colorIdx(r.color), acc: r.acc || 'none' };
-}
-
-function validSpec(s) {
-  return s && CL.ANIMALS.some((a) => a.id === s.animal) && Number.isInteger(s.color) && s.color >= 0 && s.color < CL.COLORS.length && CL.ACCS.some((a) => a.id === (s.acc || 'none'));
-}
-
-async function showJoin() {
-  show('s-join');
-  $('joinCode').textContent = S.code;
-  $('nameInput').value = S.name;
-  $('nameInput').hidden = !!S.stu;
-  $('nameFixed').hidden = !S.stu;
-  if (S.stu) $('nameFixed').textContent = S.stu.student.name;
+function editorFrame(mode) {
+  ED.mode = mode;
+  const stu = S.stu && S.stu.student;
+  $('edTitle').textContent = mode === 'join' ? '내 캐릭터 고르기' : '캐릭터 꾸미기';
+  $('joinGo').innerHTML = mode === 'join' ? `입장하기${icon('arrow-right')}` : `${icon('device-floppy')}저장`;
   $('joinErr').textContent = '';
-  if (!validSpec(S.avatar)) S.avatar = S.avatar && S.avatar.animal ? { animal: S.avatar.animal, color: colorIdx(S.avatar.color), acc: S.avatar.acc || 'none' } : randomSpec();
-  if (!validSpec(S.avatar)) S.avatar = randomSpec();
-  drawMaker();
-  const clay = await loadClay();
-  if (clay && clay.ANIMALS) {
-    CL = { ANIMALS: clay.ANIMALS, COLORS: clay.COLORS || FALLBACK.COLORS, ACCS: clay.ACCS || FALLBACK.ACCS, randomAvatar: clay.randomAvatar };
-    if (!validSpec(S.avatar)) S.avatar = randomSpec();
-    drawMaker();
-    // 그리드 그림을 하나씩 (이미 캐시돼 있으면 즉시)
-    for (const [i, a] of CL.ANIMALS.entries()) {
-      if (S.screen !== 's-join') break;
-      const cell = $('animalGrid').children[i];
-      if (cell && !cell.querySelector('img')) {
-        const u = await renderAvatar(gridSpec(a, i), 128);
-        if (u && cell.isConnected) cell.querySelector('.ph').innerHTML = `<img alt="" src="${u}">`;
-      }
-    }
+  $('edNameRow').hidden = !(!stu && mode === 'join');
+  $('nameInput').value = S.name || '';
+  $('edName').textContent = stu ? stu.name : (S.name || (mode === 'join' ? '이름을 써요' : '손님'));
+  const sub = stu ? [S.room?.className || stu.className, stu.num ? `${stu.num}번` : ''].filter(Boolean).join(' · ') : (mode === 'join' ? '' : '손님은 무료 아이템만 써요');
+  $('edSub').textContent = sub;
+  $('edSub').hidden = !sub;
+  const pts = stu && stu.points != null;
+  $('edPts').hidden = !pts;
+  if (pts) $('edPtsN').textContent = num(stu.points);
+  $('edRoom').hidden = pts || mode !== 'join' || !S.code;
+  $('joinCode').textContent = S.code || '';
+}
+
+function openEd(focus) {
+  const st = S.avState;
+  const base = (S.stu && S.stu.student.avatar) || S.avatar;
+  show('s-join');
+  $('edBody').scrollTop = 0;
+  openEditor({ spec: base, unlocked: [...(st ? st.unlocked : FREE_ITEMS), ...(S.extraUnlocked || [])], rules: st?.rules || DEFAULT_RULES, stats: st?.stats || null, focus });
+  if (S.stu) {
+    loadAvatarState().then((j) => {
+      if (!j || S.screen !== 's-join') return;
+      updateUnlocks({ unlocked: [...j.unlocked, ...(S.extraUnlocked || [])], rules: j.rules, stats: j.stats, spec: isDirty() || !j.avatar ? null : j.avatar });
+    });
   }
 }
 
-const gridSpec = (a, i) => ({ animal: a.id, color: a.color ? colorIdx(a.color) : (i * 3) % CL.COLORS.length, acc: 'none' });
-
-function drawMaker() {
-  const av = S.avatar;
-  $('animalGrid').innerHTML = CL.ANIMALS.map((a, i) => {
-    const u = cachedAvatar(gridSpec(a, i), 128);
-    return `<button type="button" class="animal${a.id === av.animal ? ' sel' : ''}" data-a="${esc(a.id)}" aria-label="${esc(a.name)}">
-      <span class="ph">${u ? `<img alt="" src="${u}">` : `<span class="av-ph">${a.emoji || emojiFor(a.id)}</span>`}</span>
-      <span class="nm">${esc(a.name)}</span></button>`;
-  }).join('');
-  $('swatches').innerHTML = CL.COLORS.map((c, i) => `<button type="button" class="sw${i === av.color ? ' sel' : ''}" data-c="${i}" style="background:${esc(c)}" aria-label="색 ${i + 1}"></button>`).join('');
-  $('accChips').innerHTML = CL.ACCS.map((a) => `<button type="button" class="acc${a.id === (av.acc || 'none') ? ' sel' : ''}" data-acc="${esc(a.id)}">${a.emoji && a.id !== 'none' ? a.emoji + ' ' : ''}${esc(a.name)}</button>`).join('');
-  fillAvatar($('preview'), av, 256, { render: true });
+function showJoin() {
+  editorFrame('join');
+  openEd();
 }
 
-function setSpec(patch) {
-  S.avatar = { ...S.avatar, ...patch };
-  document.querySelectorAll('#animalGrid .animal').forEach((b) => b.classList.toggle('sel', b.dataset.a === S.avatar.animal));
-  document.querySelectorAll('#swatches .sw').forEach((b) => b.classList.toggle('sel', +b.dataset.c === S.avatar.color));
-  document.querySelectorAll('#accChips .acc').forEach((b) => b.classList.toggle('sel', b.dataset.acc === (S.avatar.acc || 'none')));
-  fillAvatar($('preview'), S.avatar, 256, { render: true, pop: true });
-  vibrate(8);
+function openAfterEditor(focus) {
+  editorFrame('after');
+  openEd(focus);
 }
-$('animalGrid').addEventListener('click', (e) => { const b = e.target.closest('.animal'); if (b) setSpec({ animal: b.dataset.a }); });
-$('swatches').addEventListener('click', (e) => { const b = e.target.closest('.sw'); if (b) setSpec({ color: +b.dataset.c }); });
-$('accChips').addEventListener('click', (e) => { const b = e.target.closest('.acc'); if (b) setSpec({ acc: b.dataset.acc }); });
-$('diceBtn').addEventListener('click', () => { setSpec(randomSpec()); });
+
+async function openSoloEditor(from, focus) {
+  ED.from = from;
+  $('bootText').textContent = '불러오는 중…';
+  show('s-boot');
+  S.stu = await ensureStu(loadStu(), true);
+  if (S.stu) {
+    S.name = S.stu.student.name;
+    if (S.stu.student.avatar) S.avatar = norm(S.stu.student.avatar);
+    await loadAvatarState();
+  }
+  editorFrame('solo');
+  openEd(focus);
+}
+
 $('nameInput').addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.isComposing) e.target.blur(); });
+$('nameInput').addEventListener('input', (e) => { if (!S.stu) $('edName').textContent = e.target.value.trim() || '이름을 써요'; });
 $('joinGo').addEventListener('click', () => {
   if (document.activeElement === $('nameInput')) $('nameInput').blur();
-  setTimeout(submitJoin, 30); // 한글 조합이 끝난 뒤 값 읽기
+  setTimeout(submitEditor, 30); // 한글 조합이 끝난 뒤 값 읽기
+});
+$('edBack').addEventListener('click', () => {
+  if (ED.mode === 'after') { show('s-final'); return; }
+  if (ED.mode === 'solo') { location.href = ED.from === 'me' ? '/me' : '/play'; return; }
+  showCode(S.code || '');
 });
 
-function submitJoin() {
-  if (S.stu) {
-    LS.set('wr.avatar', JSON.stringify(S.avatar));
-    S.stu.student.avatar = S.avatar;
-    LS.set('wr.stu', JSON.stringify(S.stu));
-    fetch('/api/student/avatar', { method: 'POST', headers: { 'content-type': 'application/json', authorization: 'Bearer ' + S.stu.token }, body: JSON.stringify({ avatar: S.avatar }) }).catch(() => {});
-    renderAvatar(S.avatar, 256);
-    startLink();
-    return;
+async function submitEditor() {
+  if (ED.busy) return;
+  const spec = getSpec();
+  if (ED.mode === 'join' && !S.stu) {
+    const name = $('nameInput').value.trim().replace(/\s+/g, ' ');
+    const len = [...name].length;
+    if (len < 1) { $('joinErr').textContent = '이름을 써 주세요!'; $('nameInput').focus(); vibrate(80); return; }
+    if (len > 8) { $('joinErr').textContent = '이름은 8자까지예요'; vibrate(80); return; }
+    S.name = name;
+    LS.set('wr.name', name);
   }
-  const name = $('nameInput').value.trim().replace(/\s+/g, ' ');
-  const len = [...name].length;
-  if (len < 1) { $('joinErr').textContent = '이름을 써 주세요!'; $('nameInput').focus(); vibrate(80); return; }
-  if (len > 8) { $('joinErr').textContent = '이름은 8자까지예요'; vibrate(80); return; }
-  S.name = name;
-  LS.set('wr.name', name);
-  LS.set('wr.avatar', JSON.stringify(S.avatar));
-  // 미리 보기에 쓰는 이미지가 아직이면 만들어 둔다 (이후 화면은 캐시만 사용)
-  renderAvatar(S.avatar, 256);
-  startLink();
+  ED.busy = true;
+  $('joinGo').disabled = true;
+  $('joinErr').textContent = '';
+  try {
+    const saved = await saveAvatar(spec);
+    S.avatar = saved.avatar || spec;
+    if (!saved.ok) {
+      if (saved.login && ED.mode !== 'join') { toast('다시 로그인해 주세요', 'bad', 2600); setTimeout(() => { location.href = '/me'; }, 900); return; }
+      if (ED.mode !== 'join') { $('joinErr').textContent = saved.msg; vibrate(80); return; }
+      toast(saved.msg, 'bad', 2600);
+    }
+    renderAvatar(S.avatar, 256); // 다음 화면용 그림을 미리
+    if (ED.mode === 'join') { startLink(); return; }
+    toast('저장했어요!', 'ok', 2000, 'check');
+    vibrate([20, 40, 20]);
+    if (ED.mode === 'after') { paintMe(true); setTimeout(() => show('s-final'), 300); }
+    else if (ED.from === 'me') setTimeout(() => { location.href = '/me'; }, 700);
+  } finally { ED.busy = false; $('joinGo').disabled = false; }
 }
+
+async function saveAvatar(spec) {
+  LS.set('wr.avatar', JSON.stringify(spec));
+  if (!S.stu) return { ok: true, avatar: spec };
+  const ctl = new AbortController();
+  const timer = setTimeout(() => ctl.abort(), 6000);
+  try {
+    const r = await fetch('/api/student/avatar', { method: 'POST', headers: { 'content-type': 'application/json', ...authHeaders() }, body: JSON.stringify({ avatar: spec }), signal: ctl.signal });
+    const j = await r.json().catch(() => ({}));
+    if (r.status === 401) return { ok: false, login: true, msg: '다시 로그인해 주세요' };
+    if (!r.ok) return { ok: false, msg: j.error || '저장하지 못했어요' };
+    const av = j.avatar ? norm(j.avatar) : spec;
+    S.stu.student.avatar = av;
+    LS.set('wr.stu', JSON.stringify(S.stu));
+    if (j.avatar && SLOT_KEYS.some((k) => av[k] !== spec[k])) toast('잠긴 아이템은 빼고 저장했어요');
+    return { ok: true, avatar: av };
+  } catch {
+    return { ok: false, msg: '인터넷이 느려서 저장하지 못했어요' };
+  } finally { clearTimeout(timer); }
+}
+const SLOT_KEYS = ['hat', 'face', 'outfit', 'hand', 'fx'];
 
 // ------------------------------------------------------------------ 연결
 function startLink() {
@@ -456,7 +517,7 @@ function onStatus(st) {
   if (st === 'noroom') { H.error({ msg: '방이 없어요' }); return; }
   if (st === 'replaced') {
     $('ovNet').classList.remove('on');
-    showMsg('📱', '다른 곳에서 접속했어요', '같은 이름으로 다른 탭이나 폰에서 들어왔어요.\n이 폰에서 계속하려면 아래 버튼을 눌러요', '여기서 계속하기', () => { S.screen = null; $('bootText').textContent = '다시 들어가는 중…'; show('s-boot'); S.link.wake(); });
+    showMsg('device-mobile', '다른 곳에서 접속했어요', '같은 이름으로 다른 탭이나 폰에서 들어왔어요.\n이 폰에서 계속하려면 아래 버튼을 눌러요', '여기서 계속하기', () => { S.screen = null; $('bootText').textContent = '다시 들어가는 중…'; show('s-boot'); S.link.wake(); });
     return;
   }
   if (!S.joined && S.screen === 's-boot' && st === 'reconnecting') $('bootText').textContent = '연결하는 중… 잠깐만요';
@@ -480,7 +541,11 @@ function onMsg(m) {
 }
 
 const H = {
-  points(m) { S.points = m; showPoints(m); },
+  points(m) {
+    S.points = m;
+    if (S.stu && m.total != null) { S.stu.student.points = m.total; LS.set('wr.stu', JSON.stringify(S.stu)); }
+    showPoints(m);
+  },
   welcome(m) {
     S.joined = true;
     if (m.pid) { S.pid = m.pid; LS.set('wr.pid.' + S.code, m.pid); }
@@ -496,7 +561,7 @@ const H = {
       case 'lobby': showLobby(); break;
       case 'countdown':
         if (m.countdown && m.countdown.endsAt) showCountdown(m.countdown.endsAt);
-        else showWait('곧 시작해요!', '준비하세요 💪');
+        else showWait('곧 시작해요!', '준비하세요!');
         break;
       case 'question':
         if (m.question) {
@@ -506,11 +571,11 @@ const H = {
         break;
       case 'reveal':
         if (m.result) { if (S.screen !== 's-result') showResult(m.result); }
-        else showWait('정답 공개 중!', '빔 화면을 봐요 👀');
+        else showWait('정답 공개 중!', '빔 화면을 봐요');
         break;
       case 'board':
         if (m.board) { if (S.screen !== 's-board') showBoard(m.board); }
-        else showWait('중간 순위 발표!', '빔 화면을 봐요 👀');
+        else showWait('중간 순위 발표!', '빔 화면을 봐요');
         break;
       case 'final':
         if (S.screen !== 's-final') showFinal(m.final || { rank: S.you?.rank, of: S.count, score: S.you?.score });
@@ -529,14 +594,14 @@ const H = {
   accepted(m) {
     if (!S.q || m.qi !== S.q.qi) return;
     S.accQi = m.qi;
-    $('sentText').innerHTML = '<span class="ok">✓ 접수됐어요!</span> 다른 친구들을 기다리는 중…';
+    $('sentText').innerHTML = `<span class="ok">${icon('check', '', 3)}접수됐어요!</span> 다른 친구들을 기다리는 중…`;
   },
   hint(m) {
     if (m.items) S.items = { ...m.items };
     if (!S.q || m.qi !== S.q.qi) { renderItems(); return; }
     if (m.none) { // 이 문제엔 그림이 없음 → 아이템 안 씀
       S.itemQi = -1; S.itemPending = -1; S.hint = null;
-      toast(m.msg ? `${m.msg} (아이템은 그대로!)` : '이 문제는 그림 힌트가 없어요 🤔 (아이템은 그대로!)');
+      toast(m.msg ? `${m.msg} (아이템은 그대로!)` : '이 문제는 그림 힌트가 없어요 (아이템은 그대로!)');
       renderItems();
       return;
     }
@@ -577,9 +642,17 @@ const H = {
     if (S.link) { S.link.close(); S.link = null; }
     $('ovNet').classList.remove('on'); $('ovPause').classList.remove('on');
     setTheme(null);
-    showMsg('👋', '선생님이 내보냈어요', '다시 들어가려면 아래 버튼을 눌러요', '다시 들어가기', () => { location.href = `/play?code=${S.code}`; });
+    showMsg('door-exit', '선생님이 내보냈어요', '다시 들어가려면 아래 버튼을 눌러요', '다시 들어가기', () => { location.href = `/play?code=${S.code}`; });
   },
   sleep() { onStatus('sleep'); },
+  // 게임 끝: 새로 풀린 캐릭터 아이템
+  unlock(m) {
+    const items = (Array.isArray(m.items) ? m.items : []).filter(isItem);
+    if (!items.length) return;
+    S.newItems = [...new Set([...(S.newItems || []), ...items])];
+    if (S.avState) S.avState.unlocked = [...new Set([...S.avState.unlocked, ...items])];
+    queueUnlock();
+  },
   error(m) {
     const msg = String(m.msg || '');
     if (m.code === 'login') {
@@ -611,7 +684,7 @@ function takeRoom(m) {
   if (m.you) {
     S.you = { ...(S.you || {}), ...m.you };
     if (m.you.name) S.name = m.you.name;
-    if (m.you.avatar) S.avatar = m.you.avatar;
+    if (m.you.avatar) S.avatar = norm(m.you.avatar);
   }
   setTheme(S.you ? S.you.team : null);
   paintMe();
@@ -620,11 +693,23 @@ function takeRoom(m) {
 function paintMe() {
   document.querySelectorAll('[data-rec]').forEach((a) => { a.hidden = !S.stu; });
   document.querySelectorAll('[data-me-name]').forEach((e) => { e.textContent = S.name; });
+  if (!S.avatar) return;
   document.querySelectorAll('[data-me-avatar]').forEach((e) => {
-    const size = e.classList.contains('sm') ? 128 : 256;
-    if (e.dataset.sig && e.dataset.sig.includes(`.${S.avatar?.animal}.`) && e.dataset.sig.includes(String(S.avatar?.color).replace('#', ''))) return;
-    fillAvatar(e, S.avatar, size);
+    fillAvatar(e, S.avatar, e.classList.contains('sm') ? 128 : 256);
   });
+}
+// 한가한 화면(대기실·최종)에서만 표정 그림을 미리 만든다 (문제 화면에서는 three.js 를 부르지 않음)
+const idleScreen = () => S.screen !== 's-q' && S.screen !== 's-count' && S.screen !== 's-result';
+setRenderGate(() => S.screen !== 's-q' && S.screen !== 's-count');
+let warmTimer = 0;
+function warmLater() {
+  clearTimeout(warmTimer);
+  warmTimer = setTimeout(() => {
+    if (!S.avatar || !idleScreen()) return;
+    warmMoods(S.avatar, 256);
+    // 그림이 생기면 지금 화면에 바로 반영
+    renderAvatar(S.avatar, 256).then(() => { if (idleScreen()) paintMe(); });
+  }, 700);
 }
 
 // ------------------------------------------------------------------ 대기실 / 팀
@@ -650,6 +735,8 @@ function showLobby() {
   $('lobbySub').innerHTML = sub;
   $('changeTeam').hidden = !(team && S.teamPick === 'choose');
   show('s-lobby');
+  paintMe();
+  warmLater();
 }
 
 function showWait(title, sub) {
@@ -659,6 +746,7 @@ function showWait(title, sub) {
   $('lobbySub').innerHTML = esc(sub) + (S.you && S.you.score != null ? ` · 내 점수 <b>${num(S.you.score)}</b>` : '');
   $('changeTeam').hidden = true;
   show('s-lobby');
+  paintMe();
 }
 
 function showTeamPick() {
@@ -667,7 +755,7 @@ function showTeamPick() {
   g.className = 'team-grid' + (n === 4 ? ' n4' : '');
   g.innerHTML = Array.from({ length: n }, (_, t) =>
     `<button type="button" class="team-btn${S.you && S.you.team === t ? ' mine' : ''}" data-t="${t}" style="--tc:${TEAM_COLORS[t]}">
-      <span class="tn">${TEAM_NAMES[t]}</span><span class="tc">${teamCount(t)}명</span></button>`).join('');
+      <span class="tdot"></span><span class="tn">${TEAM_NAMES[t]}</span><span class="tc">${icon('users')}${teamCount(t)}명</span>${icon('check', 'tchk', 3)}</button>`).join('');
   show('s-team');
 }
 $('teamGrid').addEventListener('click', (e) => {
@@ -694,7 +782,7 @@ $('vibToggle').addEventListener('click', () => {
   S.vib = !S.vib;
   LS.set('wr.vib', S.vib ? '1' : '0');
   $('vibToggle').classList.toggle('off', !S.vib);
-  toast(S.vib ? '진동 켜짐 📳' : '진동 꺼짐');
+  toast(S.vib ? '진동 켜짐' : '진동 꺼짐', '', 1600, 'device-mobile-vibration');
   vibrate(30);
 });
 $('vibToggle').classList.toggle('off', !S.vib);
@@ -712,7 +800,7 @@ function showCountdown(endsAt) {
     if (v !== last) {
       last = v;
       el.textContent = v;
-      el.style.fontSize = v.length > 1 ? '110px' : '';
+      el.classList.toggle('go', v.length > 1);
       el.classList.remove('tick'); void el.offsetWidth; el.classList.add('tick');
       vibrate(v === '시작!' ? 60 : 20);
     }
@@ -758,7 +846,7 @@ function restoreQuestion(m) {
   if (m.myAnswer) {
     markAnswered(localAns || { qi: q.qi }, false);
     S.accQi = q.qi;
-    $('sentText').innerHTML = '<span class="ok">✓ 접수됐어요!</span> 다른 친구들을 기다리는 중…';
+    $('sentText').innerHTML = `<span class="ok">${icon('check', '', 3)}접수됐어요!</span> 다른 친구들을 기다리는 중…`;
   } else if (localAns) {
     // 보냈는데 서버가 못 받았으면 다시 보낸다 (답 상태를 잃지 않음)
     markAnswered(localAns, false);
@@ -768,17 +856,25 @@ function restoreQuestion(m) {
   renderStrip();
 }
 
+// 문제 번호 + 종류 칩 (문제/결과 화면 공통)
+function paintHead(nEl, kEl, q) {
+  nEl.innerHTML = q ? `${q.n || q.qi + 1}<small>/${q.total || '?'}</small>` : '';
+  const k = kindLook(q);
+  kEl.className = 'qk ' + k.cls;
+  kEl.innerHTML = icon(k.ic) + esc(k.label);
+}
+
 function renderQuestion() {
   const q = S.q;
-  $('qN').textContent = `${q.n || q.qi + 1}/${q.total || '?'}`;
-  const kind = $('qKind');
-  kind.textContent = q.isTrivia || q.kind === 'trivia' ? KIND_LABEL.trivia : (KIND_LABEL[q.kind] || '문제');
-  kind.classList.toggle('trivia', !!(q.isTrivia || q.kind === 'trivia'));
-  $('qScore').textContent = S.you && S.you.score ? `${num(S.you.score)}점` : '';
+  paintHead($('qN'), $('qKind'), q);
+  $('qSecs').textContent = Math.ceil((q.timeMs || 15000) / 1000);
+  $('qScore').innerHTML = S.you && S.you.score ? `<small>내 점수</small>${num(S.you.score)}` : '';
+  $('qAsk').textContent = isType(q.kind) ? '문제를 보고 답을 써요' : q.gtype === 'ox' ? '맞으면 O, 틀리면 X' : '빔 화면의 문제를 보고 골라요';
   const body = document.querySelector('#s-q .q-body');
   body.classList.toggle('typing', isType(q.kind));
   body.classList.remove('hurry-on');
-  $('sent').classList.remove('on');
+  $('sent').classList.remove('on', 'late');
+  $('mcGrid').classList.remove('done');
   $('sentText').textContent = '다른 친구들을 기다리는 중…';
   $('hintSlot').classList.remove('on');
   $('hintSlot').innerHTML = '';
@@ -803,10 +899,14 @@ function renderQuestion() {
   } else {
     const nC = Array.isArray(q.choices) && q.choices.length >= 2 ? Math.min(4, q.choices.length) : 4;
     const ox = q.gtype === 'ox';
-    $('mcGrid').className = 'mc-grid' + (nC === 2 ? ' two' : '') + (ox ? ' ox' : '');
-    $('mcGrid').innerHTML = Array.from({ length: nC }, (_, i) => i).map((i) =>
-      `<button type="button" class="mc" data-i="${i}" style="--cc:${CHOICE_COLORS[i]};--cd:${CHOICE_DARK[i]}" aria-label="${ox ? q.choices[i] : (i + 1) + '번'}">
-        ${ox ? `<span class="oxl">${i === 0 ? 'O' : 'X'}</span>` : SHAPES[i]}${ox ? '' : `<span class="num">${i + 1}</span>`}</button>`).join('');
+    $('mcGrid').className = 'mc-grid' + (nC === 2 ? ' two' : nC === 3 ? ' three' : '') + (ox ? ' ox' : '');
+    // OX: O 는 파랑, X 는 빨강 (보기 색 세트 그대로)
+    $('mcGrid').innerHTML = Array.from({ length: nC }, (_, i) => i).map((i) => {
+      const a = ox ? (i === 0 ? 2 : 1) : i + 1;
+      const lbl = ox ? String(q.choices[i] || (i === 0 ? 'O' : 'X')) : `${i + 1}번`;
+      return `<button type="button" class="mc a${a}" data-i="${i}" aria-label="${esc(lbl)}">
+        ${ox ? `<span class="oxl display">${i === 0 ? 'O' : 'X'}</span>` : `${SHAPES[i]}<span class="n display">${i + 1}</span>`}</button>`;
+    }).join('');
   }
   renderItems();
   renderStrip();
@@ -823,7 +923,7 @@ function renderSlots() {
   for (let i = 0; i < q.len; i++) {
     const ch = typed[i];
     if (ch) html += `<span class="slot f${i >= q.len ? ' x' : ''}">${esc(ch)}</span>`;
-    else if (i === 0 && hintFirst) html += `<span class="slot hint">${esc(hintFirst)}</span>`;
+    else if (i === 0 && hintFirst) html += `<span class="slot given">${esc(hintFirst)}</span>`;
     else html += '<span class="slot"></span>';
   }
   if (typed.length > q.len) html += `<span class="slot f x">+${typed.length - q.len}</span>`;
@@ -836,16 +936,20 @@ function startTimer() {
   cancelAnimationFrame(tRaf);
   const bar = $('tbar');
   const body = document.querySelector('#s-q .q-body');
-  let hurry = false;
+  const secs = $('qSecs');
+  let hurry = false, lastSec = -1;
   const loop = () => {
     if (S.screen !== 's-q' || !S.q) return;
     const left = S.paused ? (S.q.endsAt - S.pausedAt) : (S.q.endsAt - serverNow());
     const frac = Math.max(0, Math.min(1, left / S.q.timeMs));
     bar.style.transform = `scaleX(${frac})`;
+    const sec = Math.max(0, Math.ceil(left / 1000));
+    if (sec !== lastSec) { lastSec = sec; secs.textContent = sec; }
     const h = left <= 5000 && left > 0;
     if (h !== hurry) {
       hurry = h;
       bar.classList.toggle('hurry', h);
+      secs.classList.toggle('hurry', h);
       body.classList.toggle('hurry-on', h && !S.ans);
     }
     if (left <= 0 && !S.timeUp && !S.paused) onTimeUp();
@@ -866,7 +970,8 @@ function onTimeUp() {
   $('typeGo').disabled = true;
   $('typeInput').blur();
   const sent = $('sent');
-  sent.querySelector('.sent-ico').textContent = '⏰';
+  sent.querySelector('.sent-ico').innerHTML = icon('alarm');
+  sent.classList.add('late');
   sent.querySelector('.sent-title').textContent = '시간 끝!';
   $('sentText').textContent = '정답 공개를 기다려요…';
   sent.classList.add('on');
@@ -921,7 +1026,8 @@ function markAnswered(a, fresh) {
     inp.blur();
   }
   const sent = $('sent');
-  sent.querySelector('.sent-ico').textContent = '🎉';
+  sent.querySelector('.sent-ico').innerHTML = icon('circle-check');
+  sent.classList.remove('late');
   sent.querySelector('.sent-title').textContent = '제출 완료!';
   if (fresh) { $('sentText').textContent = '다른 친구들을 기다리는 중…'; vibrate(15); }
   sent.classList.add('on');
@@ -982,32 +1088,23 @@ function renderItems() {
   for (const k of ITEM_ORDER) {
     const n = S.items[k] || 0;
     let b = bar.querySelector(`[data-item="${k}"]`);
-    if (n > 0) {
-      if (!b || b.classList.contains('gone')) {
-        if (b) b.remove();
-        b = document.createElement('button');
-        b.type = 'button';
-        b.className = 'item';
-        b.dataset.item = k;
-        b.innerHTML = `<span class="ii">${itemLook(k).icon}</span><span class="il">${itemLook(k).name}</span><span class="cnt"></span>`;
-        // 순서 유지
-        const after = ITEM_ORDER.slice(ITEM_ORDER.indexOf(k) + 1).map((x) => bar.querySelector(`[data-item="${x}"]:not(.gone)`)).find(Boolean);
-        bar.insertBefore(b, after || null);
-      }
-      b.querySelector('.cnt').textContent = n;
-      b.querySelector('.ii').textContent = itemLook(k).icon;
-      b.querySelector('.il').textContent = itemLook(k).name;
-    } else if (b && !b.classList.contains('gone') && !(usedItem === k && false)) {
-      // 다 쓰면 '뿅' 사라짐
-      b.classList.add('gone');
-      setTimeout(() => { if (b.classList.contains('gone')) b.remove(); }, 460);
-      continue;
+    if (!b) {
+      b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'item';
+      b.dataset.item = k;
+      b.innerHTML = '<span class="ii"></span><span class="il"></span><span class="cnt num"></span>';
+      bar.appendChild(b);
     }
-    if (b) {
-      b.classList.toggle('used', usedItem === k);
-      b.setAttribute('aria-disabled', block ? 'true' : 'false');
-      b.toggleAttribute('disabled', !!block && usedItem !== k);
-    }
+    const look = itemLook(k);
+    if (b.dataset.look !== look.ic) { b.dataset.look = look.ic; b.querySelector('.ii').innerHTML = icon(look.ic); b.querySelector('.il').textContent = look.name; }
+    const cnt = b.querySelector('.cnt');
+    if (cnt.textContent !== String(n)) { cnt.textContent = n; if (n < Number(cnt.dataset.n || n)) { b.classList.remove('pop'); void b.offsetWidth; b.classList.add('pop'); } cnt.dataset.n = n; }
+    b.classList.toggle('off', n <= 0 && usedItem !== k);
+    b.classList.toggle('used', usedItem === k);
+    const dis = (!!block && usedItem !== k) || n <= 0;
+    b.setAttribute('aria-disabled', dis ? 'true' : 'false');
+    b.toggleAttribute('disabled', dis);
   }
   bar.dataset.block = block;
 }
@@ -1018,13 +1115,15 @@ $('items').addEventListener('click', (e) => {
   const k = b.dataset.item;
   const block = itemBlock();
   if (block) { toast(block); vibrate(40); return; }
-  if (!(S.items[k] > 0)) return;
+  if (!(S.items[k] > 0)) { toast('이 아이템은 다 썼어요'); return; }
   useItem(k);
 });
 // disabled 버튼은 click 이 안 오므로 바 자체에서 이유 알려주기
 $('items').addEventListener('pointerdown', (e) => {
   const b = e.target.closest('.item');
-  if (b && b.disabled && $('items').dataset.block) { toast($('items').dataset.block); vibrate(40); }
+  if (!b || !b.disabled || b.classList.contains('used')) return;
+  const why = $('items').dataset.block || (!(S.items[b.dataset.item] > 0) ? '이 아이템은 다 썼어요 (3연속 정답이면 충전!)' : '');
+  if (why) { toast(why); vibrate(40); }
 });
 
 function useItem(k) {
@@ -1048,22 +1147,22 @@ function renderHint(fresh) {
   const k = h.item || (h.first || h.concept ? 'first' : h.pic || h.remove ? 'pic' : 'double');
   let by = '';
   if (S.mode === 'team' && h.by && h.by.pid && h.by.pid !== S.pid && h.by.name) {
-    by = `<div class="hint-by">${esc(josa(h.by.name, '이', '가'))} ${itemLook(k).icon} ${esc(itemLook(k).name)}${k === 'double' ? '를' : '를'} 썼어요!</div>`;
+    by = `<div class="hint-by">${icon(itemLook(k).ic)}${esc(josa(h.by.name, '이', '가'))} ${esc(itemLook(k).name)} 아이템을 썼어요!</div>`;
   }
   let card = '';
   if (h.concept) {
-    card = `<div class="hint concept"><span class="hi">💡</span><span class="ctext">${esc(h.concept)}</span></div>`;
+    card = `<div class="hint concept"><span class="hi">${icon('bulb')}</span><span class="ctext">${esc(h.concept)}</span></div>`;
   } else if (Array.isArray(h.remove)) {
     for (const i of h.remove) { const b = document.querySelector(`#mcGrid .mc[data-i="${i}"]`); if (b) { b.classList.add('cut'); b.disabled = true; } }
-    card = `<div class="hint concept"><span class="hi">✂️</span><span class="ctext">오답 2개를 지웠어요!</span></div>`;
+    card = `<div class="hint concept"><span class="hi">${icon('scissors')}</span><span class="ctext">오답 2개를 지웠어요!</span></div>`;
   } else if (k === 'first' && h.first) {
     const parts = String(h.first).trim().split(/\s+/);
     const letters = parts.map((p, i) => `<span class="lt ${i === 0 ? 'on' : 'dim'}">${esc(p)}</span>`).join('');
-    card = `<div class="hint"><span class="hi">💡</span><span class="letters">${letters}</span></div>`;
+    card = `<div class="hint"><span class="hi">${icon('letter-a')}</span><span class="letters">${letters}</span></div>`;
   } else if (k === 'pic' && h.pic) {
-    card = `<div class="hint pic"><span class="emo">${esc(h.pic)}</span></div>`;
+    card = `<div class="hint pic"><span class="hi">${icon('photo')}</span><span class="emo">${esc(h.pic)}</span></div>`;
   } else if (k === 'double') {
-    card = `<div class="hint dbl">✨ 2배 찬스!${S.mode === 'team' ? ' (우리 팀 모두)' : ''}</div>`;
+    card = `<div class="hint dbl"><span class="hi">${icon('multiplier-2x')}</span><span class="ctext">2배 찬스!${S.mode === 'team' ? ' (우리 팀 모두)' : ''}</span></div>`;
     $('glowDouble').classList.add('on');
   } else if (h.first || h.pic) {
     card = `<div class="hint pic"><span class="emo">${esc(h.pic || h.first)}</span></div>`;
@@ -1085,23 +1184,42 @@ function renderStrip() {
   const mates = m.members.map((x) => {
     const me = x.pid === S.pid;
     const url = me ? (cachedAvatar(S.avatar, 128) || cachedAvatar(S.avatar, 256)) : (x.avatar && cachedAvatar(x.avatar, 128));
-    const face = url ? `<img alt="" src="${url}">` : `<span>${emojiFor(x.avatar && x.avatar.animal)}</span>`;
-    return `<span class="mate${me ? ' me' : ''}${x.answered ? ' ok' : ''}${x.online === false ? ' off' : ''}" title="${esc(x.name)}" style="${!url && x.avatar ? `background:${colorHex(x.avatar.color)}` : ''}">${face}</span>`;
+    const face = url ? `<img alt="" src="${url}">` : blobHtml(x.avatar || { color: 0 });
+    return `<span class="mate${me ? ' me' : ''}${x.answered ? ' ok' : ''}${x.online === false ? ' off' : ''}" title="${esc(x.name)}">${face}</span>`;
   }).join('');
-  st.innerHTML = `<span class="tlabel">우리 팀 <b>${answered}/${of}</b> 응답</span><span class="mates">${mates}</span>`;
+  st.innerHTML = `<span class="tlabel"><i class="tdot"></i>우리 팀 <b class="num">${answered}/${of}</b></span><span class="mates">${mates}</span>`;
   st.classList.add('on');
 }
 
 // ------------------------------------------------------------------ 결과
-function teamLine(t) {
+function teamLineHtml(t) {
   if (!t || S.mode !== 'team') return '';
   const ti = S.you ? S.you.team : null;
   const nm = ti != null ? TEAM_NAMES[ti] : '우리 팀';
+  const c = ti != null ? TEAM_COLORS[ti] : 'var(--accent)';
   const bits = [];
   if (t.correct != null && t.of != null) bits.push(`${t.correct}/${t.of}명 정답`);
   if (t.rank != null) bits.push(`팀 ${t.rank}등`);
-  return `<div class="res-row"><span><i class="tdot"></i>${esc(nm)}</span><b>${bits.join(' · ')}</b></div>` +
-    (t.score != null ? `<div class="res-row"><span>팀 평균 점수</span><b>${num(t.score)}${t.gain ? ` <small style="font-size:18px;color:var(--ok)">+${num(t.gain)}</small>` : ''}</b></div>` : '');
+  return `<span class="sw" style="background:${c}"></span><b>${esc(nm)}</b><span>${bits.join(' · ')}</span>` +
+    (t.score != null ? `<span class="r num">${num(t.score)}점${t.gain ? ` <small>+${num(t.gain)}</small>` : ''}</span>` : '');
+}
+function setTeamLine(el, t) { const h = teamLineHtml(t); el.innerHTML = h; el.hidden = !h; }
+const CIRCLED = ['①', '②', '③', '④'];
+
+// 내 점수가 어디서 왔는지 (서버 점수식: 기본 + 빠르기 + 연속, 더블이면 ×2)
+function gainParts(r, dbl) {
+  if (!r.ok || !(r.gain > 0)) return [];
+  const raw = dbl ? r.gain / 2 : r.gain;
+  const sb = r.streak >= P.SCORE.streakFrom ? P.SCORE.streakBonus : 0;
+  const sp = Math.round(raw - P.SCORE.base - sb);
+  const out = [];
+  if (sp >= 0 && sp <= P.SCORE.speed) {
+    out.push(`기본 ${num(P.SCORE.base)}`);
+    if (sp > 0) out.push(`빠르기 +${num(sp)}`);
+    if (sb) out.push(`연속 +${num(sb)}`);
+  }
+  if (dbl) out.push('더블 ×2');
+  return out;
 }
 
 function showResult(r) {
@@ -1113,51 +1231,76 @@ function showResult(r) {
   if (S.you) { S.you.score = r.score; S.you.rank = r.rank; }
   if (r.rank != null) S.rankHist.push(r.rank);
   if (r.items) S.items = { ...r.items };
+  const q = S.q && S.q.qi === r.qi ? S.q : null;
+  paintHead($('rN'), $('rKind'), q || { qi: r.qi, kind: 'mc_en_ko' });
   const dbl = r.double != null ? !!r.double : S.doubleQi === r.qi;
-  const badges = [];
-  if (r.ok && r.streak >= 2) badges.push(`<span class="badge fire">🔥 ${r.streak}연속!</span>`);
-  if (dbl && r.ok) badges.push('<span class="badge gold">✨ 2배!</span>');
-  if (S.q && S.q.qi === r.qi && (S.q.isTrivia || S.q.kind === 'trivia')) badges.push('<span class="badge">⭐ 상식</span>');
-  $('resBadges').innerHTML = badges.join('');
-  $('resEmoji').textContent = r.ok ? (r.streak >= 3 ? '🔥' : '🎉') : (mine ? '😢' : '⏰');
-  $('resTitle').textContent = r.ok ? '정답!' : (mine ? '아쉬워요' : '시간 초과');
-  const gainEl = $('resGain');
-  gainEl.textContent = r.ok ? `+${num(r.gain)}` : '';
-  gainEl.style.display = r.ok ? '' : 'none';
+
+  $('resPill').innerHTML = r.ok ? `${icon('check', '', 3)}정답` : mine ? `${icon('x', '', 3)}오답` : `${icon('alarm')}시간 초과`;
   let ans = '';
-  if (!r.ok && r.answerText) {
-    ans = `정답<b>${esc(r.answerText)}</b>`;
-    if (mine && S.ans && S.ans.qi === r.qi && S.ans.text) ans += `<small style="display:block;margin-top:4px;font-size:15px">내 답: ${esc(S.ans.text)}</small>`;
-  } else if (r.ok && r.answerText && isType(S.q?.kind)) {
-    ans = `<b>${esc(r.answerText)}</b>`;
+  if (r.answerText) {
+    const ci = q && Array.isArray(q.choices) && q.gtype !== 'ox' ? q.choices.indexOf(r.answerText) : -1;
+    const head = q && (q.kind === 'mc_en_ko' || q.kind === 'type_ko' || q.kind === 'mc_ko_en' || q.kind === 'type_en') && q.prompt ? q.prompt : '정답';
+    ans = `<span class="ah">${esc(head)}</span><b>${ci >= 0 ? CIRCLED[ci] + ' ' : ''}${esc(r.answerText)}</b>`;
+    if (!r.ok && mine && S.ans && S.ans.qi === r.qi && S.ans.text) ans += `<small>내 답: ${esc(S.ans.text)}</small>`;
   }
-  if (r.explain) ans += `<small class="res-explain">💡 ${esc(r.explain)}</small>`;
   $('resAnswer').innerHTML = ans;
+  // 캐릭터 표정 (미리 만든 그림만 — 없으면 기본 그림 + 흔들기)
+  const mood = r.ok ? (r.streak >= 3 || dbl ? 'wow' : 'happy') : 'sad';
+  const av = $('resAv');
+  fillAvatar(av, S.avatar, 256, { mood });
+  av.classList.remove('jump', 'droop'); void av.offsetWidth; av.classList.add(r.ok ? 'jump' : 'droop');
+
+  const gainEl = $('resGain');
+  gainEl.innerHTML = r.ok ? `<span id="gainN">+${num(r.gain)}</span><small>점</small>` : `<span class="miss">${mine ? '아쉬워요!' : '다음엔 꼭!'}</span>`;
+  const parts = gainParts(r, dbl);
+  if (S.q && S.q.qi === r.qi && (S.q.isTrivia || S.q.kind === 'trivia') && r.ok) parts.push('상식 퀴즈');
+  $('resWhy').innerHTML = parts.map((x) => `<span>${esc(x)}</span>`).join('');
+  $('resWhy').hidden = !parts.length;
+  $('resExplain').hidden = !r.explain;
+  $('resExplain').innerHTML = r.explain ? `${icon('bulb')}<span>${esc(r.explain)}</span>` : '';
+
+  // 연속 정답
+  const st = $('resStreak');
+  if (r.ok && r.streak >= 2) {
+    const nextRecharge = r.streak % P.RECHARGE_STREAK === P.RECHARGE_STREAK - 1;
+    const sub = nextRecharge ? '하나 더 맞히면 아이템 하나 충전!' : r.streak >= P.SCORE.streakFrom ? `연속 보너스 +${P.SCORE.streakBonus} 받는 중` : `하나 더 맞히면 +${P.SCORE.streakBonus} 보너스`;
+    const dots = Array.from({ length: 5 }, (_, i) => `<i class="${i < Math.min(5, r.streak) ? 'on' : ''}"></i>`).join('');
+    st.innerHTML = `<span class="fl">${icon('flame')}</span><div><b>${r.streak}문제 연속 정답</b><small>${esc(sub)}</small></div><span class="dots">${dots}</span>`;
+    st.hidden = false;
+  } else st.hidden = true;
+
+  // 순위
   const prevRank = S.rankHist.length >= 2 ? S.rankHist[S.rankHist.length - 2] : null;
-  const dRank = prevRank != null && r.rank != null ? prevRank - r.rank : 0;
-  const mvTag = dRank ? ` <small class="rk-move ${dRank > 0 ? 'up' : 'down'}">${dRank > 0 ? '▲' : '▼'}${Math.abs(dRank)}</small>` : '';
-  $('resCard').innerHTML =
-    `<div class="res-row"><span>내 점수</span><b>${num(r.score)}점</b></div>` +
-    `<div class="res-row"><span>현재 순위</span><b>${r.rank ?? '-'}등${mvTag} <small style="font-size:18px;color:var(--sub)">/ ${r.of ?? S.count}명</small></b></div>` +
-    teamLine(r.team);
+  const d = prevRank != null && r.rank != null ? prevRank - r.rank : 0;
+  $('resRank').innerHTML = rankBlock(r.rank, r.of ?? S.count, r.score, d);
+  setTeamLine($('resTeam'), r.team);
   show('s-result');
-  // 전체 화면 번쩍임 + 정답 도장 / 오답 흔들림
+  $('s-result').scrollTop = 0;
   sc.classList.remove('hit');
   void sc.offsetWidth;
   sc.classList.add('hit');
   if (r.ok) {
     vibrate([30, 40, 30]);
     confetti(r.streak >= 3 || dbl ? 60 : 36);
-    if (r.gain > 0 && !reduced) countUp(gainEl, r.gain, '+');
+    if (r.gain > 0 && !reduced) countUp($('gainN'), r.gain, '+');
   } else vibrate(200);
   if (r.recharged) {
-    const it = ITEMS[r.recharged];
-    setTimeout(() => toast(`🎁 3연속 정답! ${it ? it.icon + ' ' + it.name : ''} 충전!`, 'gift', 2800), 700);
+    const it = ITEM_LOOK[r.recharged];
+    setTimeout(() => toast(`3연속 정답! ${it ? it.name + ' ' : ''}아이템 충전`, 'gift', 2800, 'gift'), 700);
   }
   SS.set('wr.hint.' + S.code, null);
 }
 
+function rankBlock(rank, of, score, d) {
+  const mv = d > 0 ? `<span class="move up">${icon('arrow-up', '', 2.5)}${d}계단</span>`
+    : d < 0 ? `<span class="move down">${icon('arrow-down', '', 2.5)}${-d}계단</span>` : '';
+  const url = cachedAvatar(S.avatar, 128) || cachedAvatar(S.avatar, 256);
+  return `<div class="rk"><span class="big display num">${rank ?? '-'}<small>등</small></span><span class="of">${of}명 중 · ${num(score)}점</span>${mv}</div>
+    <div class="lr me"><span class="p display">${rank ?? '-'}</span><span class="lav">${url ? `<img alt="" src="${url}">` : blobHtml(S.avatar)}</span><span class="nm">${esc(S.name)}</span><span class="tagme">나</span><span class="s num">${num(score)}</span></div>`;
+}
+
 function countUp(el, to, prefix = '') {
+  if (!el) return;
   const t0 = performance.now(), dur = 650;
   const step = (t) => {
     const k = Math.min(1, (t - t0) / dur);
@@ -1171,29 +1314,22 @@ function countUp(el, to, prefix = '') {
 function showBoard(b) {
   const prev = S.lastBoardRank ?? S.rankHist[0] ?? null;
   $('boardRank').textContent = b.rank ?? '-';
-  $('boardOf').textContent = `/ ${b.of ?? S.count}명`;
+  $('boardOf').textContent = `${b.of ?? S.count}명 중`;
   $('boardScore').textContent = `${num(b.score)}점`;
   const mv = $('rankMove');
   mv.className = 'rank-move';
   if (prev != null && b.rank != null && prev !== b.rank) {
     const d = prev - b.rank;
     mv.classList.add(d > 0 ? 'up' : 'down');
-    mv.textContent = d > 0 ? `▲ ${d}` : `▼ ${-d}`;
-  } else if (prev != null) { mv.classList.add('same'); mv.textContent = '–'; }
+    mv.innerHTML = `${icon(d > 0 ? 'arrow-up' : 'arrow-down', '', 2.5)}${Math.abs(d)}계단`;
+  } else if (prev != null) { mv.classList.add('same'); mv.textContent = '그대로'; }
   else mv.textContent = '';
   S.lastBoardRank = b.rank;
   if (S.you) { S.you.rank = b.rank; S.you.score = b.score; }
-  $('boardTeam').innerHTML = teamBox(b.team);
+  setTeamLine($('boardTeam'), b.team);
   show('s-board');
   paintMe();
   vibrate(20);
-}
-
-function teamBox(t) {
-  if (!t || S.mode !== 'team') return '';
-  const ti = S.you ? S.you.team : null;
-  return `<span class="tname"><i class="tdot" style="--tc:${ti != null ? TEAM_COLORS[ti] : 'var(--accent)'}"></i>${esc(ti != null ? TEAM_NAMES[ti] : '우리 팀')}</span>` +
-    `<span>${t.rank != null ? `팀 ${t.rank}등` : ''}${t.score != null ? ` · ${num(t.score)}점` : ''}</span>`;
 }
 
 let finalTimer = 0;
@@ -1201,19 +1337,23 @@ function showFinal(f) {
   const w = document.querySelector('.final-wrap');
   w.classList.remove('show', 'top');
   const rank = f.rank;
-  const medal = { 1: '🥇', 2: '🥈', 3: '🥉' }[rank] || '';
-  $('finalMedal').textContent = medal;
+  const medal = rank >= 1 && rank <= 3;
+  $('finalMedal').hidden = !medal;
+  $('finalMedal').className = 'medal m' + rank;
   $('finalRank').textContent = rank ?? '-';
   $('finalOf').textContent = `${f.of ?? S.count}명 중`;
   $('finalScore').textContent = `${num(f.score)}점`;
-  $('finalTeam').innerHTML = teamBox(f.team);
+  setTeamLine($('finalTeam'), f.team);
   $('finalPoints').hidden = true;
   if (f.points) S.points = f.points;
   if (S.points) setTimeout(() => showPoints(S.points), reduced ? 0 : 1900);
   show('s-final');
   paintMe();
+  const fav = $('finalAv');
+  if (S.avatar) fillAvatar(fav, S.avatar, 256, { mood: medal ? 'happy' : '', render: true });
   clearTimeout(finalTimer);
   vibrate([20, 60, 20, 60, 20]);
+  S.finalAt = Date.now() + (reduced ? 0 : 1700);
   finalTimer = setTimeout(() => {
     w.classList.add('show');
     if (medal) w.classList.add('top');
@@ -1222,7 +1362,12 @@ function showFinal(f) {
     else vibrate(40);
   }, reduced ? 0 : 1700);
   if (wakeLock) { try { wakeLock.release(); } catch { /* */ } wakeLock = null; }
+  // 다시 접속한 폰: final 안에 unlock 이 들어 있다
+  const lu = f.unlock && (Array.isArray(f.unlock) ? f.unlock : f.unlock.items);
+  if (Array.isArray(lu) && lu.length && !S.unlockSeen) H.unlock({ items: lu });
+  if (S.newItems && S.newItems.length) queueUnlock();
 }
+$('finalEdit').addEventListener('click', () => openAfterEditor());
 
 // 썸어스 포인트 받은 카드 (최종 화면)
 function showPoints(p) {
@@ -1231,15 +1376,65 @@ function showPoints(p) {
   const parts = [];
   if (p.rankPts) parts.push(`등수 ${p.rankPts}`);
   if (p.joinPts) parts.push(`참가 ${p.joinPts}`);
-  el.innerHTML = p.gained
-    ? `<b>+${num(p.gained)} 썸어스 포인트!</b><span>${parts.join(' + ')}${p.total != null ? ` · 내 포인트 ${num(p.total)}` : ''}</span>`
-    : `<b>썸어스 포인트 0</b><span>다음 판에 도전! 💪</span>`;
+  el.innerHTML = `<span class="coin">${icon('point', '', 2.4)}</span>` + (p.gained
+    ? `<div><span class="pl">썸어스 포인트</span><b class="display num">+${num(p.gained)}<small>P</small></b><span class="ps">${parts.join(' + ')}${p.total != null ? ` · 내 포인트 ${num(p.total)}P` : ''}</span></div>`
+    : `<div><span class="pl">썸어스 포인트</span><b class="display num">0<small>P</small></b><span class="ps">다음 판에 도전!</span></div>`);
   if (S.screen === 's-final') { el.hidden = false; el.style.animation = 'none'; void el.offsetWidth; el.style.animation = ''; if (p.gained) vibrate([30, 40, 30]); }
 }
 
+// ------------------------------------------------------------------ 새 아이템 (게임 끝 unlock)
+const SLOT_IC = { hat: 'crown', face: 'mood-smile', outfit: 'shirt', hand: 'backpack', fx: 'wand' };
+let unlockTimer = 0;
+function queueUnlock() {
+  clearTimeout(unlockTimer);
+  if (!S.newItems || !S.newItems.length) return;
+  if (S.screen === 's-q' || S.screen === 's-count') return;
+  const wait = S.screen === 's-final' ? Math.max(0, (S.finalAt || 0) + 2600 - Date.now()) : 300;
+  unlockTimer = setTimeout(showUnlock, wait);
+}
+function showUnlock() {
+  const items = S.newItems || [];
+  if (!items.length || S.screen === 's-q') return;
+  const rules = (S.avState && S.avState.rules) || DEFAULT_RULES;
+  $('ulItems').className = 'ul-items n' + Math.min(items.length, 3);
+  $('ulItems').innerHTML = items.slice(0, 6).map((k) => {
+    const [slot, id] = k.split(':');
+    const r = rules.find((x) => x.item === k);
+    const th = cachedThumb(slot, id, 128);
+    return `<div class="ul-it" data-k="${esc(k)}"><span class="th">${th ? `<img alt="" src="${th}">` : `<span class="ph">${icon(SLOT_IC[slot] || 'gift')}</span>`}</span>
+      <b>${esc(itemName(k))}</b><small>${r ? esc(r.label || ruleLabel(r)) + ' 달성!' : esc(SLOT_NAMES[slot] || '')}</small></div>`;
+  }).join('');
+  $('ulText').textContent = items.length > 1 ? `아이템 ${items.length}개가 새로 열렸어요!` : '기록을 세워서 새 아이템이 열렸어요!';
+  $('ovUnlock').classList.add('on');
+  confetti(70);
+  vibrate([30, 50, 30, 50, 90]);
+  for (const k of items) {
+    const [slot, id] = k.split(':');
+    if (cachedThumb(slot, id, 128)) continue;
+    itemThumb(slot, id, 128).then((u) => {
+      const el = document.querySelector(`#ulItems [data-k="${k}"] .th`);
+      if (u && el) el.innerHTML = `<img alt="" src="${u}">`;
+    });
+  }
+}
+$('ulWear').addEventListener('click', () => {
+  const first = (S.newItems || [])[0];
+  S.extraUnlocked = [...new Set([...(S.extraUnlocked || []), ...(S.newItems || [])])];
+  S.newItems = [];
+  S.unlockSeen = true;
+  $('ovUnlock').classList.remove('on');
+  openAfterEditor(first);
+});
+$('ulLater').addEventListener('click', () => {
+  S.extraUnlocked = [...new Set([...(S.extraUnlocked || []), ...(S.newItems || [])])];
+  S.newItems = [];
+  S.unlockSeen = true;
+  $('ovUnlock').classList.remove('on');
+});
+
 // ------------------------------------------------------------------ 안내
-function showMsg(emoji, title, text, btn, fn) {
-  $('msgEmoji').textContent = emoji;
+function showMsg(ic, title, text, btn, fn) {
+  $('msgIcon').innerHTML = icon(ic);
   $('msgTitle').textContent = title;
   $('msgText').textContent = text;
   $('msgBtn').textContent = btn;
