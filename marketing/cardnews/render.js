@@ -1,5 +1,5 @@
 // cards.html의 카드를 한 장씩 1080x1350 PNG로 저장한다.
-// 사용법: node render.js [html 파일] [출력 폴더]
+// 사용법: node render.js [html 파일] [출력 폴더] [틀 이름: news|checklist|versus|event]
 const { chromium } = require('playwright');
 const path = require('path');
 const fs = require('fs');
@@ -10,7 +10,9 @@ const fs = require('fs');
   fs.mkdirSync(out, { recursive: true });
   const browser = await chromium.launch();
   const page = await browser.newPage({ viewport: { width: 1080, height: 1350 } });
-  await page.goto('file://' + src);
+  const deck = process.argv[4] || 'news';
+  await page.goto('file://' + src + '?deck=' + deck);
+  await page.waitForSelector('body[data-ready="1"]');
   await page.evaluate(() => document.fonts.ready);
   const cards = await page.$$('.card');
   for (let i = 0; i < cards.length; i++) {

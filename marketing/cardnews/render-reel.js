@@ -1,5 +1,5 @@
 // cards.html 카드뉴스를 인스타 릴스용 세로 영상(1080x1920, 30fps MP4)으로 만든다.
-// 사용법: node render-reel.js [html 파일] [출력 mp4]
+// 사용법: node render-reel.js [html 파일] [출력 mp4] [틀 이름: news|checklist|versus|event]
 // 카드 틀은 그대로 쓰고, 세로 배치와 등장 움직임만 덧씌운다. 음악은 인스타 앱에서 넣는다.
 const { chromium } = require('playwright');
 const { execFileSync } = require('child_process');
@@ -89,7 +89,9 @@ const ANIM_JS = (DUR, TR, W) => {
   const frames = fs.mkdtempSync(path.join(path.dirname(out), 'frames-'));
   const browser = await chromium.launch();
   const page = await browser.newPage({ viewport: { width: W, height: H } });
-  await page.goto('file://' + src);
+  const deck = process.argv[4] || 'news';
+  await page.goto('file://' + src + '?deck=' + deck);
+  await page.waitForSelector('body[data-ready="1"]');
   await page.evaluate(() => document.fonts.ready);
   await page.addStyleTag({ content: REEL_CSS });
   await page.evaluate(`(${ANIM_JS.toString()})(${JSON.stringify(DUR)}, ${TR}, ${W})`);

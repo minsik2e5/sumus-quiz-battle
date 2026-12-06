@@ -53,7 +53,7 @@ h2 { font-size: 80px; line-height: 1.24; font-weight: 900; word-break: keep-all;
 
 /* 표지 장식 */
 .giant { position: absolute; right: -60px; bottom: 60px; font-size: 760px; line-height: .8; font-weight: 900; color: rgba(255,255,255,.09); letter-spacing: -0.06em; z-index: 0; }
-.sticker { position: absolute; right: 96px; top: 250px; background: var(--hl); color: var(--ink); font-size: 34px; font-weight: 900; padding: 18px 30px; border-radius: 999px; transform: rotate(8deg); box-shadow: 0 10px 0 rgba(0,0,0,.12); z-index: 2; }
+.sticker { position: absolute; right: 96px; top: 196px; background: var(--hl); color: var(--ink); font-size: 34px; font-weight: 900; padding: 18px 30px; border-radius: 999px; transform: rotate(8deg); box-shadow: 0 10px 0 rgba(0,0,0,.12); z-index: 2; }
 .swipe { display: inline-flex; align-items: center; gap: 16px; font-size: 34px; font-weight: 900; background: #fff; color: var(--blue); padding: 20px 34px; border-radius: 999px; align-self: flex-start; }
 
 /* 점수 vs 순서 */
@@ -109,85 +109,40 @@ h2 { font-size: 80px; line-height: 1.24; font-weight: 900; word-break: keep-all;
 .pts div { border: 2px solid rgba(255,255,255,.18); border-radius: 28px; padding: 26px 20px; display: grid; gap: 6px; text-align: center; }
 .pts b { font-size: 36px; font-weight: 900; }
 .pts span { font-size: 26px; color: rgba(255,255,255,.7); font-weight: 500; }
+/* 체크리스트·일정 */
+.chk { display: grid; gap: 20px; }
+.chk > div { display: grid; grid-template-columns: 64px 1fr; gap: 28px; align-items: center; background: var(--panel); border-radius: 32px; padding: 32px 38px; box-shadow: 0 18px 40px -26px rgba(20,27,38,.25); }
+.chk i { width: 64px; height: 64px; border-radius: 20px; border: 5px solid var(--blue); background: #fff; }
+.chk b { font-size: 44px; font-weight: 900; line-height: 1.3; display: block; word-break: keep-all; }
+.chk span { font-size: 32px; color: var(--sub); font-weight: 500; display: block; margin-top: 6px; }
+.info { display: grid; gap: 18px; }
+.info > div { display: grid; grid-template-columns: 170px 1fr; gap: 26px; align-items: center; background: var(--panel); border-radius: 30px; padding: 30px 36px; box-shadow: 0 18px 40px -26px rgba(20,27,38,.25); }
+.info .k { font-size: 32px; font-weight: 900; color: var(--blue); background: var(--blue-4); border-radius: 999px; padding: 10px 0; text-align: center; }
+.info b { font-size: 44px; font-weight: 900; line-height: 1.3; word-break: keep-all; }
+.info small { display: block; font-size: 28px; color: var(--muted); font-weight: 500; margin-top: 4px; }
+.cmp .v.sm { font-size: 54px; }
 </style>
 </head>
 <body>
 <div id="deck"></div>
 <script>
-// ===== 여기만 바꾸면 새 카드뉴스 =====
-var SERIES = '예비고1 가이드';
-var SLIDES = [
-  { type: 'cover', html: `
-    <div class="giant">A</div>
-    <div class="sticker">저장 필수</div>
-    <span class="kicker">예비 고1 학부모님께</span>
-    <h1>중학교 A,<br>고등학교에선<br><span class="hl">몇 등급</span>일까요?</h1>
-    <p class="lead">지금 고1부터 적용되는<br>내신 5등급제, 6장이면 끝나요.</p>
-    <span class="swipe">넘겨서 보기 →</span>` },
-  { html: `
-    <span class="kicker">01 · 차이</span>
-    <h2>중학교는 <span class="hl">점수</span>,<br>고등학교는 <span class="hl">순서</span></h2>
-    <div class="compare">
-      <div class="cmp a"><span class="k">중학교</span><span class="v">90점↑<br>= A</span><span class="d">반 친구 절반이<br>90점을 넘으면<br>절반이 A</span></div>
-      <div class="cmp b"><span class="k">고등학교</span><span class="v">상위 10%<br>= 1등급</span><span class="d">점수가 높아도<br>순서가 밀리면<br>2등급</span></div>
-    </div>
-    <p class="lead">그래서 중학교 A는 흔하고,<br>고등학교 1등급은 드물어요.</p>` },
-  { html: `
-    <span class="kicker">02 · 100명이라면</span>
-    <h2>1등급은 <span class="hl">딱 10명</span></h2>
-    <div class="panel">
-      <div class="waffle">${(function () {
-        var s = ''; for (var i = 0; i < 100; i++) s += '<i class="' + (i < 10 ? 'g1' : i < 34 ? 'g2' : i < 66 ? 'g3' : i < 90 ? 'g4' : 'g5') + '"></i>'; return s;
-      })()}</div>
-      <div class="wlegend" style="margin-top:30px">
-        <div><i class="g1"></i><b>10명</b>1등급</div>
-        <div><i class="g2"></i><b>24명</b>2등급</div>
-        <div><i class="g3"></i><b>32명</b>3등급</div>
-        <div><i class="g4"></i><b>24명</b>4등급</div>
-        <div><i class="g5"></i><b>10명</b>5등급</div>
-      </div>
-    </div>` },
-  { html: `
-    <span class="kicker">03 · 예를 들면</span>
-    <h2>A 받던 100명 중<br><span class="hl">1등급은 30명</span></h2>
-    <div class="funnel">
-      <div class="fn a"><span class="k">중학교 A</span><span class="v">100<small>명</small></span><span class="d">300명 중 (예시)</span></div>
-      <div class="arrow">→</div>
-      <div class="fn b"><span class="k">고1 1등급</span><span class="v">30<small>명</small></span><span class="d">300명의 10%</span></div>
-    </div>
-    <div class="note">⚠&nbsp; 나머지 70명은 2등급부터 시작해요</div>` },
-  { html: `
-    <span class="kicker">04 · 그래서</span>
-    <h2>고1 첫 시험 전에<br>할 일 <span class="hl">3가지</span></h2>
-    <div class="list">
-      <div class="li"><span class="n">1</span><div><b>우리 학교 시험부터 알기</b><span>범위 · 출제 경향 · 서술형 비율</span></div></div>
-      <div class="li"><span class="n">2</span><div><b>교과서와 외부지문 반복</b><span>고등 시험은 외부지문 비중이 커요</span></div></div>
-      <div class="li"><span class="n">3</span><div><b>겨울방학에 1학기 범위 미리</b><span>3월에 시작하면 늦어요</span></div></div>
-    </div>
-    <div class="save"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"><path d="M6 3h12v18l-6-4-6 4z"/></svg>저장해 두고 3월 전에 다시 보세요</div>` },
-  { type: 'end', html: `
-    <span class="kicker">안산 선부동 · 썸어스학원</span>
-    <h2>선부고 · 단원고 · 강서고<br><span class="hl">학교별</span> 예비고1반</h2>
-    <div class="ticket">
-      <div class="l"><span class="k">예비고1 설명회</span><span class="v">내신 5등급제,<br>우리 학교는?</span><span class="d">신청은 카카오톡 채널로</span></div>
-      <div class="r"><div><b>12.19</b><span>토요일</span></div></div>
-    </div>
-    <div class="pts">
-      <div><b>학교별 반</b><span>우리 학교 시험만</span></div>
-      <div><b>밤 10시</b><span>자습까지 관리</span></div>
-      <div><b>같은 선생님</b><span>고1부터 쭉</span></div>
-    </div>` }
-];
-// =====================================
-
-var N = SLIDES.length;
-document.getElementById('deck').innerHTML = SLIDES.map(function (s, i) {
-  var prog = ''; for (var k = 0; k < N; k++) prog += '<i class="' + (k <= i ? 'on' : '') + '"></i>';
-  return '<section class="card ' + (s.type || '') + '" style="--n:' + N + '">' +
-    '<div class="top"><div class="prog">' + prog + '</div><div class="bar"><span class="logo"><span class="mark"></span>SUMUS</span><span>' + SERIES + '</span></div></div>' +
-    '<div class="body">' + s.html + '</div>' +
-    '<div class="foot"><span>썸어스학원 · 안산 선부동</span><span>' + (i + 1) + ' / ' + N + '</span></div></section>';
-}).join('');
+// 틀 고르기: cards.html?deck=news | checklist | versus | event  (decks/ 폴더의 파일 이름)
+var name = new URLSearchParams(location.search).get('deck') || 'news';
+var sc = document.createElement('script');
+sc.src = 'decks/' + name + '.js';
+sc.onload = function () {
+  var SERIES = window.DECK.series, SLIDES = window.DECK.slides;
+  var N = SLIDES.length;
+  document.getElementById('deck').innerHTML = SLIDES.map(function (s, i) {
+    var prog = ''; for (var k = 0; k < N; k++) prog += '<i class="' + (k <= i ? 'on' : '') + '"></i>';
+    return '<section class="card ' + (s.type || '') + '" style="--n:' + N + '">' +
+      '<div class="top"><div class="prog">' + prog + '</div><div class="bar"><span class="logo"><span class="mark"></span>SUMUS</span><span>' + SERIES + '</span></div></div>' +
+      '<div class="body">' + s.html + '</div>' +
+      '<div class="foot"><span>썸어스학원 · 안산 선부동</span><span>' + (i + 1) + ' / ' + N + '</span></div></section>';
+  }).join('');
+  document.body.setAttribute('data-ready', '1');
+};
+document.body.appendChild(sc);
 </script>
 </body>
 </html>
