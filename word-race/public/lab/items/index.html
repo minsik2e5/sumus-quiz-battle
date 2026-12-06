@@ -64,10 +64,11 @@ const scene = new T.Scene(); const pm = new T.PMREMGenerator(renderer); scene.en
 scene.add(new T.HemisphereLight(0xfff6f8, 0xb9a6d3, 1.4));
 const sun = new T.DirectionalLight(0xfff0e4, 3.2); sun.position.set(3, 6, 6); scene.add(sun);
 const cam = new T.PerspectiveCamera(24, 1, .1, 50);
-const ghostM = new T.MeshStandardMaterial({ color: 0xeee3d6, roughness: 1, metalness: 0 });
+const ghostM = new T.MeshBasicMaterial({ color: 0xf3ebe1 });
 
 function render(spec, size, o = {}) {
   const av = buildItemAvatar(T, spec);
+  if (o.tex) av.group.traverse(m => { if (m.isMesh && m.material.map && m.material.map.image) { const im = m.material.map.image; im.style.cssText = 'width:600px;border:1px solid #ccc;display:block'; document.getElementById('sheet').append(im); } });
   av.setMood(o.mood || 'idle'); av.tick(0, o.t ?? 0);
   av.group.rotation.y = o.rotY ?? -.35; scene.add(av.group); av.group.updateMatrixWorld(true);
   let box = new T.Box3();
@@ -80,7 +81,7 @@ function render(spec, size, o = {}) {
   } else box.setFromObject(av.group);
   const c = box.getCenter(new T.Vector3()), sz = box.getSize(new T.Vector3());
   const ext = Math.max(sz.x, sz.y) * .62 + .08, dist = ext / Math.tan(12 * Math.PI / 180);
-  cam.position.set(c.x, c.y + dist * .18, c.z + dist); cam.lookAt(c);
+  cam.position.set(c.x, c.y + dist * (o.elev ?? .18), c.z + dist); cam.lookAt(c);
   renderer.setSize(size, size, false); renderer.render(scene, cam);
   const url = canvas.toDataURL('image/png');
   scene.remove(av.group);
@@ -93,7 +94,7 @@ const COLOR_OF = id => AN[id].color;
 
 // 시트별 대표 동물 배정
 const PICK = {
-  hat: { beanie: 'hamster', cap: 'tiger', beret: 'cat', party: 'chick', wizard: 'fox', chef: 'bear', bucket: 'frog', grad: 'bunny', santa: 'panda', pirate: 'penguin', helmet: 'koala', flowercrown: 'pig', bunnyband: 'hamster', tiara: 'bunny' },
+  hat: { beanie: 'hamster', cap: 'tiger', beret: 'cat', party: 'chick', wizard: 'fox', chef: 'bear', bucket: 'koala', grad: 'bunny', santa: 'panda', pirate: 'penguin', helmet: 'frog', flowercrown: 'pig', bunnyband: 'hamster', tiara: 'bunny' },
   face: { sunglasses: 'fox', starglasses: 'cat', heartglasses: 'bunny', monocle: 'hamster', stickers: 'pig', bandage: 'tiger', mustache: 'bear', glasses: 'panda' },
   outfit: { scarf: 'penguin', bowtie: 'cat', necktie: 'bear', cape: 'tiger', apron: 'pig', overalls: 'hamster', collar: 'bunny', vest: 'frog', hanbok: 'koala' },
   hand: { pencil: 'bunny', book: 'koala', balloon: 'chick', flag: 'tiger', mic: 'fox', magnifier: 'hamster', icecream: 'bear', trophy: 'pig' },
@@ -177,6 +178,7 @@ async function thumbSheet() {
           const items = { [slot]: it.id };
           const o = { ghost: true, minExt: slot === 'face' ? .55 : slot === 'hand' ? .5 : .7 };
           if (slot === 'fx' || (slot === 'hat' && ['helmet'].includes(it.id))) o.minExt = 1.2;
+          if (slot === 'outfit') { o.elev = .02; o.minExt = .75; if (it.id === 'cape') o.rotY = -2.2; }
           tile.querySelector('img').src = render({ animal: 'bear', color: '#c69472', items }, 200, o);
         }
         tg.append(tile); status.textContent = slot + ' ' + it.id; await tick();
@@ -195,7 +197,7 @@ async function dbgSheet() {
     for (const an of ans) {
       const items = {}; id.split('+').forEach(p => { const [s, v] = p.includes(':') ? p.split(':') : [slot, p]; items[s] = v; });
       const im = document.createElement('img'); im.style.width = size + 'px'; im.style.background = '#fff'; im.style.borderRadius = '12px';
-      im.src = render({ animal: an, color: COLOR_OF(an), items }, size, { rotY, ghost: Q.has('ghost'), mood: Q.get('mood') || 'idle' }); row.append(im); await tick();
+      im.src = render({ animal: an, color: COLOR_OF(an), items }, size, { rotY, ghost: Q.has('ghost'), mood: Q.get('mood') || 'idle', tex: Q.has('tex') }); row.append(im); await tick();
     }
   }
 }

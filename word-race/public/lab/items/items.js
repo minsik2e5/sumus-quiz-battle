@@ -163,7 +163,7 @@ function kit(T) {
     clay: h => k.clay(h), gloss: h => k.gloss(h), std: (h, r) => k.std(h, r), gold: () => k.gold(),
     clay2: (h, side = T.DoubleSide) => Mt('c2' + h + side, () => new T.MeshPhysicalMaterial({ color: new T.Color(h), roughness: .72, metalness: 0, sheen: .8, sheenRoughness: .5, sheenColor: new T.Color('#ffffff'), envMapIntensity: .5, side })),
     tint: (h, op = .35) => Mt('tint' + h + op, () => new T.MeshPhysicalMaterial({ color: new T.Color(h), roughness: .05, clearcoat: 1, transparent: true, opacity: op, depthWrite: false, envMapIntensity: 1 })),
-    glass: () => Mt('glass', () => new T.MeshPhysicalMaterial({ color: new T.Color('#eaf6ff'), roughness: .04, metalness: 0, clearcoat: 1, clearcoatRoughness: .03, transparent: true, opacity: .2, depthWrite: false, side: T.DoubleSide, envMapIntensity: 1.6 })),
+    glass: () => Mt('glass', () => new T.MeshPhysicalMaterial({ color: new T.Color('#eaf6ff'), roughness: .04, metalness: 0, clearcoat: 1, clearcoatRoughness: .03, transparent: true, opacity: .15, depthWrite: false, side: T.DoubleSide, envMapIntensity: 1.6 })),
     glow: (h, op = .85, ei = .9) => Mt('glow' + h + op + ei, () => new T.MeshStandardMaterial({ color: new T.Color(h), emissive: new T.Color(h), emissiveIntensity: ei, roughness: .6, transparent: true, opacity: op, depthWrite: false })),
     silver: () => Mt('silver', () => new T.MeshPhysicalMaterial({ color: new T.Color('#d3d7e3'), roughness: .3, metalness: .55, clearcoat: .6, envMapIntensity: 1.1 })),
     tex: (key, draw, w, h, opts = {}) => Mt('tx' + key, () => {
@@ -190,7 +190,7 @@ const HATS = {
     g.add(c.mk(c.k.cap(.03, .05), m, [0, .17, 0]));
   },
   party(c, H) {
-    const g = new c.T.Group(); g.position.set(.04, -.07, .04); g.rotation.set(.1, 0, -.22); H.add(g);
+    const g = new c.T.Group(); g.position.set(.04, -.08, .04); g.rotation.set(.1, 0, -.22); g.scale.setScalar(1.22); H.add(g);
     const cone = c.lathe('party', [[0, 0], [.22, 0], [.215, .04], [.15, .25], [.08, .44], [.03, .56], [0, .58]], 40);
     g.add(c.mk(cone, c.M.clay('#8f87ff')));
     const dots = ['#ffd43b', '#ff8fb1', '#5fd3be', '#ffffff'];
@@ -275,7 +275,7 @@ const HATS = {
   helmet(c, H, ctx) {
     // 동물 머리(귀 포함) 크기에 맞춰 유리 돔 크기를 정한다 → core 좌표계에 직접 붙임
     const hb = ctx.headBox, cy = .16, collarY = -.3;
-    const ry = Math.max(.86, hb.top - cy + .22); let rx = .86, rz = .8;
+    const ry = Math.max(.86, hb.top - cy + .26); let rx = .86, rz = .8;
     hb.pts.forEach(([x, y, z]) => { if (y < collarY) return; const k = Math.sqrt(Math.max(.08, 1 - ((y - cy) / ry) ** 2)); rx = Math.min(1.02, Math.max(rx, Math.abs(x) / k + .04)); if (z > -.5) rz = Math.min(.95, Math.max(rz, Math.abs(z) / k + .04)); });
     const ct = (collarY - cy) / ry, th = Math.acos(Math.max(-.99, ct)), ringR = rx * Math.sin(th);
     const g = new c.T.Group(); ctx.core.add(g); ctx.roots.hat.push(g);
@@ -326,7 +326,7 @@ const HATS = {
     });
   },
   tiara(c, H) {
-    const gm = c.M.gold(), g = new c.T.Group(); g.position.set(0, -.11, .02); g.rotation.x = -.2; H.add(g);
+    const gm = c.M.gold(), g = new c.T.Group(); g.position.set(0, -.13, .02); g.rotation.x = -.2; g.scale.setScalar(1.15); H.add(g);
     const R = .38, zs = .92, span = 1.25;
     g.add(c.mk(c.ringGeo(R, .026, span * 2, 10, 48), gm, [0, 0, 0], [1, zs, 1], [PI / 2, 0, PI / 2 - span]));
     const tips = [[-.9, .07], [-.45, .11], [0, .17], [.45, .11], [.9, .07]];
@@ -492,10 +492,10 @@ const OUTFITS = {
     const mat = c.M.tex('tie', (x, w, h) => { x.fillStyle = '#3e5bb0'; x.fillRect(0, 0, w, h); x.strokeStyle = '#ffd43b'; x.lineWidth = 16;
       for (let i = -8; i < 16; i++) { x.beginPath(); x.moveTo(i * 56, h); x.lineTo(i * 56 + h * .5, 0); x.stroke(); } }, 256, 512);
     const yb = -.64, yt = y - .03, h = yt - yb;
-    g.add(c.mk(slabAt(c, 0, (yt + yb) / 2, { w: .2, h, t: .026, edge: .5, segs: 72, liftF: (u, v) => L + .02 + .05 * Math.pow((1 - v) / 2, 2), shape: (u, v) => {
+    g.add(c.mk(slabAt(c, 0, (yt + yb) / 2, { w: .26, h, t: .03, edge: .5, segs: 72, liftF: (u, v) => L + .02 + .07 * Math.pow((1 - v) / 2, 2), shape: (u, v) => {
       const vv = (v + 1) / 2, hw = (.6 + .4 * (1 - vv)) * Math.min(1, (vv + .02) / .2); return Math.max(Math.abs(u) / Math.max(.03, hw), Math.abs(v) > .98 ? 1 : 0); } }), mat));
     const kn = new c.T.Group(); c.stick(kn, 0, y - .03, .045 + L); g.add(kn);
-    kn.add(c.mk(c.lathe('knot', [[0, -.05], [.04, -.045], [.06, .035], [0, .045]], 18), c.M.clay('#3e5bb0'), [0, 0, 0], [1, 1, .6]));
+    kn.add(c.mk(c.lathe('knot', [[0, -.05], [.04, -.045], [.06, .035], [0, .045]], 18), c.M.clay('#3e5bb0'), [0, 0, 0], [1.3, 1.3, .8]));
   },
   cape(c, ctx) {
     const { f } = ctx, N = f.neck, g = new c.T.Group(); ctx.core.add(g); ctx.roots.outfit.push(g);
@@ -508,8 +508,8 @@ const OUTFITS = {
     const opt = { ps: PI / 2 + d, pl: PI - 2 * d, yTop, yBot: -.58, nu: 72, nv: 30 };
     const out = garment(c, Object.assign({ rF }, opt)), inn = garment(c, Object.assign({ rF: (y, t, ph) => rF(y, t, ph) - .014 }, opt));
     g.add(c.mk(out.geo, c.M.clay2('#e8435a', c.T.FrontSide)));
-    g.add(c.mk(inn.geo, c.M.clay2('#ffcf3c', c.T.BackSide)));
-    g.add(hem(c, out.top, .02, c.M.clay('#d63a52')));
+    g.add(c.mk(inn.geo, c.M.clay2('#b92f4b', c.T.BackSide)));
+    g.add(hem(c, out.top, .022, c.M.gold()));
     g.add(c.ring(bodyR(N) + .012, .024, c.M.gold(), N, C / A, PI + .3, -.15));
     const cl = new c.T.Group(); c.stick(cl, 0, N, .035 + f.slabLift * .6); g.add(cl);
     cl.add(c.mk(c.lathe('clasp', [[0, -.02], [.065, -.02], [.07, 0], [.055, .02], [0, .024]], 24), c.M.gold(), [0, 0, 0], 1, [PI / 2, 0, 0]));
@@ -564,16 +564,22 @@ const OUTFITS = {
     const col = items.vestColor, num = String(items.vestNum), yb = -.62, yMax = -.02;
     const yTop = ph => N - .01 + (-.1 - N) * smooth(.3, 1.3, Math.abs(ph)) + .06 * smooth(1.8, PI, Math.abs(ph));
     const sc = 1.035 + f.slabLift * .5, rF = y => bodyR(y) * sc + .008;
-    const ym = (N + yb) / 2, circ = PI * (bodyR(ym) + bodyRz(ym)) * sc, W = 2048, Hh = 512, aspect = (circ / W) / ((yMax - yb) / Hh);
-    const NP = .62, yNum = (yTop(NP) + yb) / 2 + .02, cy = (1 - (yNum - yb) / (yMax - yb)) * Hh;
-    const mat = c.M.tex('vest' + col + num + N, (x, w, h) => {
+    const mat = c.M.tex('vest' + col, (x, w, h) => {
       x.fillStyle = col; x.fillRect(0, 0, w, h);
-      x.fillStyle = 'rgba(255,255,255,.92)'; x.fillRect(0, h * .9, w, h * .05);
-      x.save(); x.translate(w * (.5 + NP / (2 * PI)), cy); x.scale(1 / aspect, 1);
-      x.font = `900 ${h * .56}px "PretendardLab","Pretendard",sans-serif`; x.textAlign = 'center'; x.textBaseline = 'middle';
-      x.lineJoin = 'round'; x.lineWidth = h * .05; x.strokeStyle = darker(col, .35); x.strokeText(num, 0, 0);
-      x.fillStyle = '#ffffff'; x.fillText(num, 0, 0); x.restore();
-    }, W, Hh);
+      x.fillStyle = 'rgba(255,255,255,.92)'; x.fillRect(0, h * .86, w, h * .05);
+      x.fillStyle = darker(col, .08); for (let i = 0; i < 64; i++) x.fillRect(i * w / 64, 0, 3, h * .8);
+    }, 1024, 256);
+    // 등번호: 몸 오른쪽 앞(카메라 쪽) 데칼. 알파 테스트로 숫자만 보임
+    const decal = c.Mt('vnum' + col + num, () => {
+      const cv = document.createElement('canvas'); cv.width = cv.height = 256; const x = cv.getContext('2d');
+      x.font = `800 ${num.length > 1 ? 150 : 200}px "PretendardLab","Pretendard",sans-serif`; x.textAlign = 'center'; x.textBaseline = 'middle';
+      x.lineJoin = 'round'; x.lineWidth = 26; x.strokeStyle = darker(col, .4); x.strokeText(num, 128, 140);
+      x.fillStyle = '#ffffff'; x.fillText(num, 128, 140);
+      const t = new c.T.CanvasTexture(cv); t.colorSpace = c.T.SRGBColorSpace; t.anisotropy = 4;
+      return new c.T.MeshStandardMaterial({ map: t, alphaTest: .5, roughness: .6, envMapIntensity: .5 });
+    });
+    const NP = .78, yNum = Math.min(yTop(NP) - .12, -.3), xNum = bodyR(yNum) * Math.sin(NP);
+    g.add(c.mk(slabAt(c, xNum, yNum, { w: .3, h: .3, rot: -.12, t: 0, lift: .045 + f.slabLift * .5, edge: .01, segs: 24, shape: () => 0 }), decal));
     const { geo, top } = garment(c, { yTop, yBot: yb, yMax, rF, nu: 120, nv: 30 });
     g.add(c.mk(geo, mat));
     g.add(hem(c, top, .026, c.M.clay('#fffaf3'), true));
@@ -775,6 +781,11 @@ export function buildItemAvatar(T, spec = {}, opts = {}) {
   const items = normItems(spec.items);
   const base = normSpec({ animal: spec.animal, color: spec.color, acc: LEGACY_HATS.has(items.hat) ? items.hat : (spec.acc && items.hat === 'none' && items.face === 'none' ? spec.acc : 'none') });
   const av = buildAvatar(T, base, opts);
+  if (base.acc !== 'none' && LEGACY_HATS.has(items.hat)) {
+    // 기존 ACC 모자(clay.js 안에서 만든 것)도 썸네일·높이 계산을 위해 item 태그를 붙인다
+    const ref = buildAvatar(T, Object.assign({}, base, { acc: 'none' })), a = av.lean.children[0].children, b = ref.lean.children[0].children;
+    a.forEach((ch, i) => { if (b[i] && ch.isGroup && ch.children.length && !b[i].children.length) ch.traverse(o => { o.userData.item = 'hat'; }); });
+  }
   av.itemSet = addItems(T, av, items, opts);
   return av;
 }
