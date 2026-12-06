@@ -70,6 +70,22 @@
     <div class="bank-rank" id="myRank"></div>
   </section>
 
+  <!-- 썸어스 포인트 보상 -->
+  <section class="rw" id="rw" hidden>
+    <div class="rw-top">
+      <h2 class="rw-h">🎁 썸어스 포인트 보상</h2>
+      <div class="rw-bal"><span>쓸 수 있는 포인트</span><div class="rw-avail"><b id="rwAvail">0</b><span class="coin sm">S</span></div></div>
+    </div>
+    <p class="rw-res" id="rwRes" hidden></p>
+    <div id="rwStatus"></div>
+    <div class="rw-next" id="rwNext"></div>
+    <div class="rw-tiers" id="rwTiers"></div>
+    <div id="rwHistWrap" hidden>
+      <h3 class="rw-sub">신청 기록</h3>
+      <div class="list log" id="rwHist"></div>
+    </div>
+  </section>
+
   <a class="play-btn" href="/play">🎮 게임 참가하기</a>
 
   <section class="stats" id="stats"></section>
@@ -90,6 +106,25 @@
     <button class="s-yes" id="sheetYes">로그아웃</button>
     <button class="s-no" id="sheetNo">취소</button>
   </div>
+</div>
+
+<div class="sheet-wrap" id="rwSheet" hidden>
+  <form class="sheet rw-sheet" id="rwForm" autocomplete="off" novalidate>
+    <div class="rw-grip" aria-hidden="true"></div>
+    <div class="rw-sh-tier"><span class="rw-sh-p" id="rwShP"></span><h3 id="rwShName"></h3></div>
+    <label class="rw-field">
+      <span>원하는 것</span>
+      <input id="rwText" maxlength="80" placeholder="예: 엽떡 로제 + 주먹밥" enterkeyhint="next">
+    </label>
+    <label class="rw-field">
+      <span>예상 금액(원) <em id="rwCap"></em></span>
+      <div class="rw-won"><input id="rwWon" inputmode="numeric" placeholder="안 써도 돼요" enterkeyhint="done"><i>원</i></div>
+    </label>
+    <p class="rw-err" id="rwErr" role="alert"></p>
+    <p class="rw-note">선생님이 확인하면 포인트가 빠져요.</p>
+    <button class="s-go" id="rwSend" type="submit">신청하기</button>
+    <button class="s-no" id="rwNo" type="button">닫기</button>
+  </form>
 </div>
 
 <div class="toasts" id="toasts" aria-live="polite"></div>

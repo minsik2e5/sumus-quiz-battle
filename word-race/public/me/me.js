@@ -270,6 +270,7 @@ async function loadMe({ quiet = false } = {}) {
     return;
   }
   renderMe(r);
+  loadRewards();
 }
 
 function renderMe(r) {
@@ -328,6 +329,203 @@ function countUp(el, from, to) {
 
 function hideBoot() { const b = $('#boot'); if (b && !b.classList.contains('out')) { b.classList.add('out'); setTimeout(() => b.remove(), 400); } }
 
+
+/* ================= 썸어스 포인트 보상 ================= */
+const RW = { data: null, tier: null, busy: false, timer: 0, cancelArm: 0 };
+const won = (n) => fmt(n) + '원';
+
+function resetRewards() {
+  RW.data = null; RW.tier = null;
+  clearTimeout(RW.timer);
+  $('#rw').hidden = true;
+  $('#rwSheet').hidden = true;
+}
+
+async function loadRewards({ quiet = true } = {}) {
+  const stu = readStu();
+  if (!stu?.token) return;
+  let r;
+  try { r = await api('/api/student/rewards', null, stu.token); }
+  catch (e) { if (!quiet && e.status !== 401) toast(e.message, 'err'); return; }
+  const before = RW.data;
+  RW.data = r;
+  renderRewards();
+  // 기다리던 신청이 처리됐으면 알려 주고 포인트를 새로 받아 온다
+  const was = before?.requests?.find((x) => x.status === 'pending');
+  if (was) {
+    const now = r.requests.find((x) => x.id === was.id);
+    if (now && now.status === 'approved') { toast(`보상이 승인됐어요! −${fmt(now.deducted)}P`, 'ok'); buzz(40); loadMeQuiet(); }
+    else if (now && now.status === 'rejected') toast('선생님이 이번 신청은 반려했어요', 'err');
+  }
+  schedulePoll();
+}
+async function loadMeQuiet() {
+  const stu = readStu();
+  if (!stu?.token) return;
+  try { renderMe(await api('/api/student/me', null, stu.token)); } catch { /* 다음에 다시 */ }
+}
+// 확인을 기다리는 동안에만 20초마다 살펴본다 (화면이 보일 때만)
+function schedulePoll() {
+  clearTimeout(RW.timer);
+  if (!RW.data?.requests?.some((x) => x.status === 'pending')) return;
+  RW.timer = setTimeout(() => { if (!document.hidden && !$('#me').hidden) loadRewards(); else schedulePoll(); }, 20000);
+}
+
+function renderRewards() {
+  const d = RW.data;
+  if (!d) return;
+  $('#rw').hidden = false;
+  const tiers = d.tiers || [], reqs = d.requests || [];
+  const avail = Math.max(0, d.available);
+  const pending = reqs.find((x) => x.status === 'pending');
+  $('#rwAvail').textContent = fmt(avail);
+  $('#rwRes').hidden = !d.reserved;
+  $('#rwRes').innerHTML = d.reserved ? `전체 ${fmt(d.points)}P 중 <b>사용 예정 ${fmt(d.reserved)}P</b>` : '';
+
+  // 기다리는 신청
+  $('#rwStatus').innerHTML = pending ? `
+    <div class="rw-wait">
+      <div class="rw-wait-ic" aria-hidden="true"><i></i><i></i><i></i></div>
+      <div class="rw-wait-t">
+        <small>선생님 확인 대기</small>
+        <b>${esc(pending.text)}</b>
+        <span>${esc(pending.tierName)} · ${fmt(pending.tierPoints)}P</span>${pending.won ? ` <span>· ${won(pending.won)}</span>` : ''}
+      </div>
+      <button class="rw-cancel" id="rwCancel" data-id="${esc(pending.id)}">취소</button>
+    </div>` : '';
+
+  // 다음 보상까지
+  const next = tiers.find((t) => t.points > avail);
+  const prev = [...tiers].reverse().find((t) => t.points <= avail);
+  if (!tiers.length) $('#rwNext').innerHTML = '';
+  else if (!next) $('#rwNext').innerHTML = `<div class="rw-next-t"><b>모든 보상을 고를 수 있어요!</b></div><div class="bar"><i style="width:100%"></i></div>`;
+  else {
+    const lo = prev ? prev.points : 0;
+    const pct = Math.max(3, Math.min(100, ((avail - lo) / (next.points - lo)) * 100));
+    $('#rwNext').innerHTML = `<div class="rw-next-t"><span>다음 보상까지</span><b>${fmt(next.points - avail)}P</b><small>${esc(next.name)}</small></div>
+      <div class="bar"><i style="width:${pct.toFixed(1)}%"></i></div>
+      <div class="bar-l"><span>${fmt(lo)}</span><span>${fmt(next.points)}P</span></div>`;
+  }
+
+  // 보상표
+  $('#rwTiers').innerHTML = tiers.length ? tiers.map((t) => {
+    const lack = t.points - avail;
+    const ok = lack <= 0;
+    const meta = [t.maxWon > 0 ? `${won(t.maxWon)}까지` : '', t.note || ''].filter(Boolean).map(esc).join(' · ');
+    return `<button class="tier${ok ? '' : ' locked'}${pending ? ' wait' : ''}" data-tier="${esc(t.id)}" ${ok ? '' : 'aria-disabled="true"'}>
+      <span class="tier-p"><b>${fmt(t.points)}</b><small>P</small></span>
+      <span class="tier-mid"><b>${esc(t.name)}</b>${meta ? `<small>${meta}</small>` : ''}</span>
+      ${ok ? '<span class="tier-go">신청 ›</span>' : `<span class="tier-lock">${fmt(lack)}P<br>더 모으면</span>`}
+    </button>`;
+  }).join('') : '<div class="empty"><b>아직 보상표가 없어요</b>선생님이 곧 만들어 주실 거예요</div>';
+
+  // 기록
+  const done = reqs.filter((x) => x.status !== 'pending');
+  $('#rwHistWrap').hidden = !done.length;
+  const ST = { approved: ['ok', '승인'], rejected: ['no', '반려'], cancelled: ['off', '취소'] };
+  const histRow = (x) => {
+    const [cls, label] = ST[x.status] || ['off', x.status];
+    const sub = x.status === 'rejected' && x.reason ? `사유: ${esc(x.reason)}` : `${esc(x.tierName)}${x.won ? ` · ${won(x.won)}` : ''}`;
+    const right = x.status === 'approved'
+      ? `<div class="lg-d neg">−${fmt(x.deducted)}</div>`
+      : '';
+    return `<div class="lg rw-h-row">
+      <span class="rw-st ${cls}">${label}</span>
+      <div class="lg-t"><b>${esc(x.text)}${x.status === 'approved' ? (x.delivered ? ' <em class="rw-got">받음</em>' : ' <em class="rw-prep">준비 중</em>') : ''}</b><small>${sub} · ${fmtDay(x.decided || x.created)}</small></div>
+      ${right}
+    </div>`;
+  };
+  const HSHOW = 5;
+  $('#rwHist').innerHTML = done.slice(0, HSHOW).map(histRow).join('')
+    + (done.length > HSHOW ? `<button class="more" id="rwMore">더 보기 (${done.length - HSHOW}개) ⌄</button>` : '');
+  const more = $('#rwMore');
+  if (more) more.onclick = () => { more.remove(); $('#rwHist').insertAdjacentHTML('beforeend', done.slice(HSHOW).map(histRow).join('')); };
+}
+
+function openRwSheet(t) {
+  RW.tier = t;
+  $('#rwShP').textContent = fmt(t.points) + 'P';
+  $('#rwShName').textContent = t.name;
+  $('#rwCap').textContent = t.maxWon > 0 ? `· ${won(t.maxWon)}까지` : '';
+  $('#rwText').value = '';
+  $('#rwWon').value = '';
+  $('#rwErr').textContent = '';
+  $('#rwSend').disabled = false;
+  $('#rwSheet').hidden = false;
+  setTimeout(() => $('#rwText').focus(), 280);
+}
+function closeRwSheet() { $('#rwSheet').hidden = true; RW.tier = null; }
+
+$('#rwTiers').addEventListener('click', (e) => {
+  const b = e.target.closest('.tier');
+  if (!b || !RW.data) return;
+  const t = RW.data.tiers.find((x) => x.id === b.dataset.tier);
+  if (!t) return;
+  buzz();
+  if (RW.data.requests.some((x) => x.status === 'pending')) { toast('먼저 신청한 보상을 선생님이 확인하면 또 고를 수 있어요'); return; }
+  const lack = t.points - Math.max(0, RW.data.available);
+  if (lack > 0) { shake(b); toast(`${fmt(lack)}P 더 모으면 고를 수 있어요`); return; }
+  openRwSheet(t);
+});
+
+$('#rwWon').addEventListener('input', (e) => {
+  const digits = e.target.value.replace(/\D/g, '').replace(/^0+/, '').slice(0, 8);
+  e.target.value = digits ? fmt(Number(digits)) : '';
+  $('#rwErr').textContent = '';
+});
+$('#rwText').addEventListener('input', () => { $('#rwErr').textContent = ''; });
+$('#rwText').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); $('#rwWon').focus(); } });
+$('#rwNo').addEventListener('click', closeRwSheet);
+$('#rwSheet').addEventListener('click', (e) => { if (e.target.id === 'rwSheet') closeRwSheet(); });
+
+$('#rwForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const t = RW.tier;
+  if (!t || RW.busy) return;
+  const text = $('#rwText').value.trim();
+  const amount = Number($('#rwWon').value.replace(/\D/g, '')) || 0;
+  const err = (m, el) => { $('#rwErr').textContent = m; shake(el); buzz(60); el.focus(); };
+  if (!text) return err('원하는 것을 써 주세요', $('#rwText'));
+  if (t.maxWon > 0 && amount > t.maxWon) return err(`이 보상은 ${won(t.maxWon)}까지예요`, $('#rwWon'));
+  const stu = readStu();
+  if (!stu?.token) { closeRwSheet(); loadMe(); return; }
+  RW.busy = true; $('#rwSend').disabled = true;
+  try {
+    await api('/api/student/reward', { tierId: t.id, text, won: amount }, stu.token);
+    closeRwSheet();
+    toast('신청했어요! 선생님이 확인해 주실 거예요', 'ok');
+    await loadRewards({ quiet: false });
+    $('#rw').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  } catch (ex) {
+    $('#rwSend').disabled = false;
+    if (ex.status === 401) { closeRwSheet(); loadMe(); return; }
+    toast(ex.message, 'err');
+    if (ex.status === 404 || /이미|모자라/.test(ex.message)) { closeRwSheet(); loadRewards(); }
+  } finally { RW.busy = false; }
+});
+
+// 취소는 한 번 더 눌러야 (실수 방지)
+$('#rwStatus').addEventListener('click', async (e) => {
+  const b = e.target.closest('#rwCancel');
+  if (!b || RW.busy) return;
+  if (!b.classList.contains('arm')) {
+    b.classList.add('arm'); b.textContent = '정말 취소?'; buzz();
+    clearTimeout(RW.cancelArm);
+    RW.cancelArm = setTimeout(() => { b.classList.remove('arm'); b.textContent = '취소'; }, 3000);
+    return;
+  }
+  const stu = readStu();
+  if (!stu?.token) return;
+  RW.busy = true; b.disabled = true;
+  try {
+    await api('/api/student/reward/cancel', { id: b.dataset.id }, stu.token);
+    toast('신청을 취소했어요');
+  } catch (ex) { toast(ex.message, 'err'); }
+  finally { RW.busy = false; loadRewards(); }
+});
+
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('#rwSheet').hidden) closeRwSheet(); });
+
 /* 로그아웃 */
 $('#logout').addEventListener('click', () => { $('#sheet').hidden = false; });
 $('#sheetNo').addEventListener('click', () => { $('#sheet').hidden = true; });
@@ -336,6 +534,7 @@ $('#sheetYes').addEventListener('click', () => {
   clearStu();
   $('#sheet').hidden = true;
   shownPts = 0;
+  resetRewards();
   showLogin().then(() => toast('로그아웃했어요 👋'));
 });
 

@@ -54,6 +54,7 @@ export class Academy extends DurableObject {
         status TEXT, deducted INTEGER, reason TEXT, created INTEGER, decided INTEGER, delivered INTEGER DEFAULT 0);
       CREATE INDEX IF NOT EXISTS reward_student ON reward_requests(student_id, status);
     `);
+    try { this.sql.exec('ALTER TABLE reward_tiers ADD COLUMN deleted INTEGER DEFAULT 0'); } catch { /* 이미 있음 */ }
   }
 
   rows(q, ...a) { return this.sql.exec(q, ...a).toArray(); }
@@ -188,7 +189,7 @@ export class Academy extends DurableObject {
     return json({ ok: true });
   }
 
-  // "1 김민준" 한 줄에 한 명. 같은 번호면 이름만 바꾼다
+  // "1 홍길동" 한 줄에 한 명. 같은 번호면 이름만 바꾼다
   studentsBulk(body) {
     const c = this.one('SELECT * FROM classes WHERE id = ? AND archived = 0', str(body.classId, 40));
     if (!c) return bad('반을 찾을 수 없어요', 404);
@@ -383,7 +384,7 @@ export class Academy extends DurableObject {
       const base = [[300, '귀여운 키링, 작은 인형', 0, ''], [500, '먹고 싶은 음식', 7000, ''], [1000, '마라탕, 엽떡', 15000, ''], [1500, '사고 싶은 옷, 올리브영', 25000, ''], [15000, '샤넬백', 0, '']];
       base.forEach(([pts, name, won, note], i) => this.sql.exec('INSERT INTO reward_tiers (id, points, name, max_won, note, sort, active) VALUES (?, ?, ?, ?, ?, ?, 1)', 't' + randomId(8), pts, name, won, note, i));
     }
-    return this.rows(`SELECT id, points, name, max_won AS maxWon, note, active FROM reward_tiers ${all ? '' : 'WHERE active = 1'} ORDER BY points, sort`);
+    return this.rows(`SELECT id, points, name, max_won AS maxWon, note, active FROM reward_tiers WHERE COALESCE(deleted, 0) = 0 ${all ? '' : 'AND active = 1'} ORDER BY points, sort`);
   }
   reserved(sid) { return this.one("SELECT COALESCE(SUM(tier_points), 0) AS n FROM reward_requests WHERE student_id = ? AND status = 'pending'", sid).n; }
   pubRequest(r) {
@@ -426,9 +427,9 @@ export class Academy extends DurableObject {
 
   teacherRewards() {
     const cls = new Map(this.rows('SELECT id, name FROM classes').map((c) => [c.id, c.name]));
-    const rows = this.rows(`SELECT r.*, s.name AS sname, s.num AS snum, s.class_id AS scls, s.points AS spoints FROM reward_requests r LEFT JOIN students s ON s.id = r.student_id
+    const rows = this.rows(`SELECT r.*, s.name AS sname, s.num AS snum, s.class_id AS scls, s.points AS spoints, s.avatar AS savatar FROM reward_requests r LEFT JOIN students s ON s.id = r.student_id
       ORDER BY CASE r.status WHEN 'pending' THEN 0 ELSE 1 END, r.created DESC LIMIT 200`);
-    const requests = rows.map((r) => ({ ...this.pubRequest(r), student: { id: r.student_id, name: r.sname, num: r.snum, className: cls.get(r.scls) || '', points: r.spoints } }));
+    const requests = rows.map((r) => ({ ...this.pubRequest(r), student: { id: r.student_id, name: r.sname, num: r.snum, className: cls.get(r.scls) || '', points: r.spoints, avatar: r.savatar ? JSON.parse(r.savatar) : null } }));
     return json({ tiers: this.tiers(true), requests, pending: requests.filter((r) => r.status === 'pending').length });
   }
 
@@ -476,7 +477,7 @@ export class Academy extends DurableObject {
       keep.add(id);
     });
     // 목록에서 빠진 단계는 숨김 (기록 보존)
-    for (const t of this.rows('SELECT id FROM reward_tiers')) if (!keep.has(t.id)) this.sql.exec('UPDATE reward_tiers SET active = 0 WHERE id = ?', t.id);
+    for (const t of this.rows('SELECT id FROM reward_tiers')) if (!keep.has(t.id)) this.sql.exec('UPDATE reward_tiers SET active = 0, deleted = 1 WHERE id = ?', t.id);
     return json({ ok: true, tiers: this.tiers(true) });
   }
 

@@ -40,6 +40,8 @@
       <span class="brand-t"><small>말랑 워드 레이스</small><b>썸어스 명단 · 포인트</b></span>
     </a>
     <div class="top-r">
+      <button class="btn ghost xs" id="notifyBtn" hidden title="새 보상 신청이 오면 컴퓨터 알림으로 알려 줘요">🔔 알림 켜기</button>
+      <button class="btn sm rw-badge" id="rwBadge" data-act="rewards" title="학생 보상 신청 보기">🎁 보상 신청 <b id="rwBadgeN">0</b></button>
       <a class="btn sky sm" href="/host" target="_blank" rel="noopener">📺 빔 화면 열기</a>
       <div class="menu-wrap">
         <button class="btn ghost sm icon" id="menuBtn" aria-haspopup="true" aria-expanded="false" title="설정">⚙️</button>
@@ -144,7 +146,7 @@
           <form class="card add-card" id="addForm">
             <h3>➕ 학생 추가</h3>
             <p class="hint">한 줄에 한 명: <b>번호 이름</b> 또는 <b>번호 이름 포인트</b><br>엑셀에서 칸을 복사해 붙여도 돼요. 포인트를 쓰면 그 점수로 맞춰져요(기존 포인트 옮기기).</p>
-            <textarea id="addLines" rows="6" placeholder="1 김민준&#10;2 이서연&#10;3 박지호" spellcheck="false"></textarea>
+            <textarea id="addLines" rows="6" placeholder="1 홍길동&#10;2 김하나&#10;3 이두리" spellcheck="false"></textarea>
             <ul class="preview" id="addPreview"></ul>
             <button class="btn primary sm wide" id="addBtn" type="submit" disabled>명단에 넣기</button>
           </form>
@@ -175,6 +177,60 @@
             <span>빔 화면에서 이 반으로 게임을 하면 여기에 쌓여요.</span>
           </div>
         </div>
+      </div>
+    </section>
+
+    <!-- 보상 신청 -->
+    <section id="rewardView" hidden>
+      <div class="class-head card">
+        <div class="ch-l">
+          <h2>🎁 보상 신청</h2>
+          <div class="ch-stats" id="rwStats"></div>
+        </div>
+        <div class="ch-r">
+          <button class="btn ghost xs" data-act="rwReload">🔄 새로 고침</button>
+        </div>
+      </div>
+
+      <div class="rw-grid">
+        <div class="rw-main">
+          <h3 class="rw-sec">확인을 기다려요 <span class="rw-cnt" id="rwPendN"></span></h3>
+          <div class="rw-pend" id="rwPend"></div>
+
+          <div class="card rw-list-card">
+            <div class="toolbar">
+              <h3 class="rw-sec in">신청 기록</h3>
+              <div class="seg" id="rwFilter">
+                <button data-rfilter="all" class="on">전체</button>
+                <button data-rfilter="pending">대기</button>
+                <button data-rfilter="approved">승인</button>
+                <button data-rfilter="rejected">반려</button>
+              </div>
+            </div>
+            <div class="table-wrap">
+              <table class="rw-table" id="rwTable">
+                <thead><tr><th>날짜</th><th>학생</th><th>보상</th><th>상태</th><th class="r">차감</th><th>전달</th></tr></thead>
+                <tbody id="rwBody"></tbody>
+              </table>
+              <div class="empty-mini" id="rwEmpty" hidden>
+                <div class="empty-emoji">🎁</div>
+                <b>아직 신청이 없어요</b>
+                <span>학생이 <em>/me</em> 화면에서 보상을 고르면 여기에 와요.</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <aside class="card tier-card">
+          <h3>📋 보상표 편집</h3>
+          <p class="hint">학생 화면에 포인트 낮은 순서로 보여요. 금액 상한 0은 "제한 없음"이에요.</p>
+          <div class="tier-list" id="tierRows"></div>
+          <div class="tier-foot">
+            <button class="btn ghost xs" data-act="tierAdd">＋ 단계 추가</button>
+            <span class="tier-dirty" id="tierDirty" hidden>저장 안 한 변경이 있어요</span>
+            <button class="btn primary xs" data-act="tierSave" id="tierSave">저장</button>
+          </div>
+        </aside>
       </div>
     </section>
   </main>
