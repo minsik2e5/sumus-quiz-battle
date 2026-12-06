@@ -1,0 +1,55 @@
+/* 말랑 워드 레이스 — "스티커북" 디자인 토큰 (모든 화면 공통). 시안: public/lab/mock (저장소 밖) */
+/* 글꼴: Pretendard(본문) · Jua(큰 숫자·제목). 워커 번들이 커지지 않게 CDN 으로 받는다. */
+@import url("https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css");
+@import url("https://fonts.googleapis.com/css2?family=Jua&display=swap");
+
+:root{
+  /* surface */
+  --bg:#FFF7EC; --dot:#EADCC6; --card:#FFFFFF; --paper:#FBF3E7; --rule:#EFE3D2;
+  /* ink */
+  --ink:#2B2433; --muted:#6E6578; --faint:#A79FAF;
+  /* semantic */
+  --word:#3D7BF5;  --word-t:#E3ECFE; --word-d:#2559C9;
+  --gram:#8B5CF6;  --gram-t:#EEE7FE; --gram-d:#6A3FD6;
+  --pass:#1FA971;  --pass-t:#DDF4EA; --pass-d:#14845A;
+  --quiz:#F5B400;  --quiz-t:#FFF1C7; --quiz-d:#B98500;
+  --point:#E8A317; --point-t:#FDF0D3; --point-d:#9A6A06;
+  --pink:#FF4F7B;  --pink-t:#FFE3EA; --pink-d:#D63460;
+  /* answers (Kahoot set) */
+  --a1:#EF4352; --a2:#2F6FE4; --a3:#F5B400; --a4:#1FA971;
+  /* shape */
+  --r:20px; --r-sm:14px; --bw:2px; --lift:5px;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%}
+body{
+  font-family:"Pretendard Variable",Pretendard,system-ui,sans-serif; color:var(--ink);
+  background-color:var(--bg);
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24'%3E%3Ccircle cx='2' cy='2' r='1.3' fill='%23EADCC6'/%3E%3C/svg%3E");
+  -webkit-font-smoothing:antialiased; letter-spacing:-0.01em;
+}
+.display{font-family:Jua,Pretendard,sans-serif;font-weight:400;letter-spacing:0}
+.num{font-variant-numeric:tabular-nums}
+
+/* icons */
+.ic{width:1em;height:1em;flex:none;display:inline-block;vertical-align:-0.14em}
+
+/* chunky surfaces */
+.card{background:var(--card);border:var(--bw) solid var(--ink);border-radius:var(--r);box-shadow:0 var(--lift) 0 var(--ink)}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:10px;font:inherit;font-weight:800;color:var(--ink);
+  background:#fff;border:var(--bw) solid var(--ink);border-radius:18px;box-shadow:0 var(--lift) 0 var(--ink);cursor:pointer;white-space:nowrap}
+.btn.pink{background:var(--pink);color:#fff}
+.btn.pressed{transform:translateY(var(--lift));box-shadow:0 0 0 var(--ink)}
+.chip{display:inline-flex;align-items:center;gap:6px;font-weight:700;border:var(--bw) solid var(--ink);border-radius:999px;background:#fff;box-shadow:0 3px 0 var(--ink);white-space:nowrap}
+.tag{display:inline-flex;align-items:center;gap:5px;font-weight:700;border-radius:999px;white-space:nowrap}
+.kbd{display:inline-flex;align-items:center;justify-content:center;border:var(--bw) solid var(--ink);border-radius:10px;background:#fff;font-weight:800}
+
+.t-word{--c:var(--word);--ct:var(--word-t);--cd:var(--word-d)}
+.t-gram{--c:var(--gram);--ct:var(--gram-t);--cd:var(--gram-d)}
+.t-pass{--c:var(--pass);--ct:var(--pass-t);--cd:var(--pass-d)}
+.t-quiz{--c:var(--quiz);--ct:var(--quiz-t);--cd:var(--quiz-d)}
+.t-point{--c:var(--point);--ct:var(--point-t);--cd:var(--point-d)}
+.t-pink{--c:var(--pink);--ct:var(--pink-t);--cd:var(--pink-d)}
+
+/* brand mark */
+.mark{display:inline-flex;align-items:center;justify-content:center;background:var(--pink);color:#fff;border:var(--bw) solid var(--ink);box-shadow:0 4px 0 var(--ink)}
