@@ -1,0 +1,217 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>아이템 실험실</title>
+<script type="importmap">{"imports":{"three":"/vendor/three.module.min.js"}}</script>
+<style>
+@font-face { font-family: 'PretendardLab'; src: url('./_font/Pretendard-Bold.woff2') format('woff2'), local('Pretendard Bold'), local('Pretendard-Bold'); font-weight: 700; }
+@font-face { font-family: 'PretendardLab'; src: url('./_font/Pretendard-SemiBold.woff2') format('woff2'), local('Pretendard SemiBold'), local('Pretendard-SemiBold'); font-weight: 600; }
+@font-face { font-family: 'PretendardLab'; src: url('./_font/Pretendard-Medium.woff2') format('woff2'), local('Pretendard Medium'), local('Pretendard-Medium'); font-weight: 500; }
+:root { --bg: #FFF7EC; --ink: #4a3f52; --mute: #a5969f; --card: #ffffff; --line: #f1e4d3; --accent: #ff8fb1; }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--ink); font-family: 'PretendardLab', 'Pretendard', system-ui, 'Noto Sans KR', 'WenQuanYi Zen Hei', sans-serif; }
+#sheet { display: inline-block; padding: 30px 34px 34px; background: var(--bg); min-width: 360px; }
+h1 { font-size: 30px; font-weight: 700; margin: 0; letter-spacing: -.5px; }
+.sub { font-size: 15px; color: var(--mute); margin: 6px 0 20px; font-weight: 500; }
+.grid { display: grid; gap: 14px; grid-template-columns: repeat(var(--cols), var(--cell)); }
+.card { background: var(--card); border-radius: 24px; padding: 6px 6px 14px; text-align: center; box-shadow: 0 1px 0 rgba(140, 100, 60, .06), 0 8px 20px rgba(140, 100, 60, .08); }
+.card img { width: 100%; display: block; aspect-ratio: 1; }
+.card .t { font-size: 19px; font-weight: 700; letter-spacing: -.3px; }
+.card .s { font-size: 13px; color: var(--mute); margin-top: 3px; font-weight: 500; }
+.combo .t { font-size: 21px; }
+.combo .s { font-size: 12.5px; line-height: 1.4; padding: 0 6px; }
+.row { display: grid; grid-template-columns: 120px repeat(12, var(--cell)); gap: 6px; align-items: center; margin-bottom: 6px; }
+.row .lab { font-size: 16px; font-weight: 700; text-align: right; padding-right: 8px; }
+.row .lab small { display: block; font-size: 11.5px; color: var(--mute); font-weight: 500; }
+.row img { width: 100%; display: block; background: #fff; border-radius: 14px; }
+.head .an { font-size: 13px; font-weight: 600; text-align: center; color: var(--mute); }
+.sec { margin: 4px 0 10px; font-size: 18px; font-weight: 700; display: flex; align-items: center; gap: 8px; }
+.sec .pill { font-size: 12px; font-weight: 600; color: #fff; background: var(--accent); border-radius: 999px; padding: 3px 10px; }
+.phone { width: 420px; background: #fff; border-radius: 36px; padding: 20px 18px 24px; box-shadow: 0 10px 30px rgba(140, 100, 60, .14); }
+.tabs { display: flex; gap: 6px; margin: 2px 0 14px; }
+.tabs span { flex: 1; text-align: center; font-size: 14px; font-weight: 700; padding: 8px 0; border-radius: 12px; background: #f8efe4; color: #9b8b80; }
+.tabs span.on { background: var(--accent); color: #fff; }
+.tg { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-bottom: 18px; }
+.tile { background: #fbf5ee; border-radius: 18px; padding: 4px 4px 7px; text-align: center; border: 2.5px solid transparent; }
+.tile.on { border-color: var(--accent); background: #fff2f6; }
+.tile img { width: 100%; display: block; aspect-ratio: 1; }
+.tile div { font-size: 12.5px; font-weight: 600; margin-top: 1px; letter-spacing: -.3px; }
+#status { position: fixed; right: 8px; bottom: 8px; font: 12px monospace; color: #999; }
+</style>
+</head>
+<body>
+<div id="sheet"></div>
+<div id="status">loading…</div>
+<script type="module">
+import * as T from 'three';
+import { RoomEnvironment } from '/vendor/RoomEnvironment.js';
+import { ANIMALS } from '/shared/clay.js';
+import { buildItemAvatar, ITEM_SLOTS, itemName } from './items.js';
+
+const Q = new URLSearchParams(location.search), SHEET = Q.get('sheet') || 'hats';
+const $ = (h) => { const d = document.createElement('div'); d.innerHTML = h.trim(); return d.firstChild; };
+const AN = Object.fromEntries(ANIMALS.map(a => [a.id, a]));
+const status = document.getElementById('status');
+
+// ---- renderer (avatarImage와 같은 조명/카메라) ----
+const canvas = document.createElement('canvas');
+const renderer = new T.WebGLRenderer({ canvas, alpha: true, antialias: true, preserveDrawingBuffer: true });
+renderer.setPixelRatio(1); renderer.outputColorSpace = T.SRGBColorSpace; renderer.toneMapping = T.ACESFilmicToneMapping; renderer.toneMappingExposure = .95;
+renderer.setClearColor(0x000000, 0);
+const scene = new T.Scene(); const pm = new T.PMREMGenerator(renderer); scene.environment = pm.fromScene(new RoomEnvironment(), .04).texture; pm.dispose();
+scene.add(new T.HemisphereLight(0xfff6f8, 0xb9a6d3, 1.4));
+const sun = new T.DirectionalLight(0xfff0e4, 3.2); sun.position.set(3, 6, 6); scene.add(sun);
+const cam = new T.PerspectiveCamera(24, 1, .1, 50);
+const ghostM = new T.MeshStandardMaterial({ color: 0xeee3d6, roughness: 1, metalness: 0 });
+
+function render(spec, size, o = {}) {
+  const av = buildItemAvatar(T, spec);
+  av.setMood(o.mood || 'idle'); av.tick(0, o.t ?? 0);
+  av.group.rotation.y = o.rotY ?? -.35; scene.add(av.group); av.group.updateMatrixWorld(true);
+  let box = new T.Box3();
+  if (o.ghost) {
+    av.group.traverse(m => { if (m.isMesh && !m.userData.item) m.material = ghostM; });
+    av.group.traverse(m => { if (m.isMesh && m.userData.item) box.expandByObject(m); });
+    if (box.isEmpty()) box.setFromObject(av.group);
+    const c0 = box.getCenter(new T.Vector3()), s0 = box.getSize(new T.Vector3());
+    const minE = o.minExt || .5; if (Math.max(s0.x, s0.y) < minE) box.expandByVector(new T.Vector3(minE / 2, minE / 2, 0));
+  } else box.setFromObject(av.group);
+  const c = box.getCenter(new T.Vector3()), sz = box.getSize(new T.Vector3());
+  const ext = Math.max(sz.x, sz.y) * .62 + .08, dist = ext / Math.tan(12 * Math.PI / 180);
+  cam.position.set(c.x, c.y + dist * .18, c.z + dist); cam.lookAt(c);
+  renderer.setSize(size, size, false); renderer.render(scene, cam);
+  const url = canvas.toDataURL('image/png');
+  scene.remove(av.group);
+  return url;
+}
+const tick = () => new Promise(r => setTimeout(r, 0));
+
+const SLOT_KO = { hat: '모자', face: '얼굴', outfit: '옷', hand: '손 소품', fx: '효과' };
+const COLOR_OF = id => AN[id].color;
+
+// 시트별 대표 동물 배정
+const PICK = {
+  hat: { beanie: 'hamster', cap: 'tiger', beret: 'cat', party: 'chick', wizard: 'fox', chef: 'bear', bucket: 'frog', grad: 'bunny', santa: 'panda', pirate: 'penguin', helmet: 'koala', flowercrown: 'pig', bunnyband: 'hamster', tiara: 'bunny' },
+  face: { sunglasses: 'fox', starglasses: 'cat', heartglasses: 'bunny', monocle: 'hamster', stickers: 'pig', bandage: 'tiger', mustache: 'bear', glasses: 'panda' },
+  outfit: { scarf: 'penguin', bowtie: 'cat', necktie: 'bear', cape: 'tiger', apron: 'pig', overalls: 'hamster', collar: 'bunny', vest: 'frog', hanbok: 'koala' },
+  hand: { pencil: 'bunny', book: 'koala', balloon: 'chick', flag: 'tiger', mic: 'fox', magnifier: 'hamster', icecream: 'bear', trophy: 'pig' },
+  fx: { sparkle: 'bunny', hearts: 'pig', flame: 'tiger', rainbow: 'chick' },
+};
+const COMBOS = [
+  ['요리사 곰', 'bear', { hat: 'chef', outfit: 'apron', hand: 'icecream' }],
+  ['마법사 고양이', 'cat', { hat: 'wizard', outfit: 'cape', face: 'starglasses' }, '#a99bff'],
+  ['해적 펭귄', 'penguin', { hat: 'pirate', face: 'mustache', outfit: 'scarf', hand: 'flag' }],
+  ['우주인 개구리', 'frog', { hat: 'helmet', outfit: 'vest', vestColor: '#4dabf7', vestNum: 1 }],
+  ['졸업생 토끼', 'bunny', { hat: 'grad', hand: 'book', outfit: 'collar', face: 'glasses' }],
+  ['산타 판다', 'panda', { hat: 'santa', outfit: 'scarf', fx: 'sparkle' }],
+  ['가수 여우', 'fox', { hand: 'mic', face: 'sunglasses', outfit: 'bowtie', fx: 'hearts' }],
+  ['탐정 햄스터', 'hamster', { hand: 'magnifier', face: 'monocle', hat: 'beret', outfit: 'necktie' }, '#c69472'],
+  ['응원단 호랑이', 'tiger', { hand: 'flag', outfit: 'vest', vestColor: '#ff6b6b', vestNum: 7, hat: 'cap' }],
+  ['꽃 코알라', 'koala', { hat: 'flowercrown', outfit: 'hanbok', face: 'stickers' }],
+  ['파티 병아리', 'chick', { hat: 'party', hand: 'balloon', fx: 'sparkle', face: 'heartglasses' }],
+  ['챔피언 돼지', 'pig', { hat: 'tiara', hand: 'trophy', outfit: 'cape', fx: 'flame' }],
+];
+const comboDesc = it => Object.entries(it).filter(([k]) => SLOT_KO[k]).map(([k, v]) => itemName(k, v)).join(' · ');
+
+async function slotSheet(slot) {
+  const list = ITEM_SLOTS[slot].filter(i => i.id !== 'none');
+  const cols = slot === 'fx' ? 4 : slot === 'hand' || slot === 'face' ? 4 : 5;
+  const sheet = document.getElementById('sheet');
+  sheet.append($(`<h1>${SLOT_KO[slot]} 아이템</h1>`));
+  sheet.append($(`<div class="sub">${list.length}종 · ${slot} 슬롯 · 동물마다 하나씩 씌워 본 미리보기</div>`));
+  const grid = $(`<div class="grid" style="--cols:${cols};--cell:220px"></div>`); sheet.append(grid);
+  for (const it of list) {
+    const an = PICK[slot][it.id] || 'bear', items = { [slot]: it.id };
+    if (slot === 'outfit' && it.id === 'vest') { items.vestColor = '#ff6b6b'; items.vestNum = 7; }
+    const card = $(`<div class="card"><img><div class="t">${it.name}</div><div class="s">${it.id} · ${AN[an].name}${it.legacy ? ' · 기존' : ''}</div></div>`);
+    card.querySelector('img').src = render({ animal: an, color: COLOR_OF(an), items }, 440);
+    grid.append(card); status.textContent = it.id; await tick();
+  }
+}
+async function fitSheet(slot) {
+  const list = ITEM_SLOTS[slot].filter(i => i.id !== 'none' && !i.legacy);
+  const sheet = document.getElementById('sheet');
+  sheet.append($(`<h1>${SLOT_KO[slot]} · 12동물 맞춤 확인</h1>`));
+  sheet.append($(`<div class="sub">모든 동물에 같은 아이템을 씌워 끼임·뜸을 점검</div>`));
+  const head = $(`<div class="row head" style="--cell:128px"><div></div>${ANIMALS.map(a => `<div class="an">${a.name}</div>`).join('')}</div>`); sheet.append(head);
+  for (const it of list) {
+    const row = $(`<div class="row" style="--cell:128px"><div class="lab">${it.name}<small>${it.id}</small></div></div>`); sheet.append(row);
+    for (const a of ANIMALS) {
+      const im = document.createElement('img');
+      im.src = render({ animal: a.id, color: a.color, items: { [slot]: it.id } }, 256);
+      row.append(im); status.textContent = it.id + ' ' + a.id; await tick();
+    }
+  }
+}
+async function comboSheet() {
+  const sheet = document.getElementById('sheet');
+  sheet.append($(`<h1>코디 세트 12종</h1>`));
+  sheet.append($(`<div class="sub">모자 · 얼굴 · 옷 · 손 소품 · 효과 슬롯을 함께 썼을 때</div>`));
+  const grid = $(`<div class="grid" style="--cols:4;--cell:260px"></div>`); sheet.append(grid);
+  for (const [name, an, items, col] of COMBOS) {
+    const card = $(`<div class="card combo"><img><div class="t">${name}</div><div class="s">${comboDesc(items)}</div></div>`);
+    card.querySelector('img').src = render({ animal: an, color: col || COLOR_OF(an), items }, 520, { mood: Q.get('mood') || 'idle' });
+    grid.append(card); status.textContent = name; await tick();
+  }
+}
+async function thumbSheet() {
+  const sheet = document.getElementById('sheet');
+  sheet.append($(`<h1>편집 화면 썸네일</h1>`));
+  sheet.append($(`<div class="sub">휴대폰 아이템 그리드 · 아이템만 강조하고 몸은 옅은 실루엣</div>`));
+  const wrap = $(`<div style="display:flex;gap:26px;align-items:flex-start;flex-wrap:wrap"></div>`); sheet.append(wrap);
+  const slots = Object.keys(ITEM_SLOTS);
+  const phones = [slots.slice(0, 2), slots.slice(2, 3), slots.slice(3)];
+  let first = true;
+  for (const group of phones) {
+    const ph = $(`<div class="phone"><div class="tabs">${slots.map(s => `<span class="${group[0] === s ? 'on' : ''}">${SLOT_KO[s]}</span>`).join('')}</div></div>`); wrap.append(ph);
+    for (const slot of group) {
+      ph.append($(`<div class="sec">${SLOT_KO[slot]} <span class="pill">${ITEM_SLOTS[slot].length - 1}</span></div>`));
+      const tg = $(`<div class="tg"></div>`); ph.append(tg);
+      for (const it of ITEM_SLOTS[slot]) {
+        const tile = $(`<div class="tile${it.id !== 'none' && first ? ' on' : ''}"><img><div>${it.name}</div></div>`);
+        if (it.id !== 'none' && first) first = false;
+        if (it.id === 'none') tile.querySelector('img').src = render({ animal: 'bear', color: '#c69472' }, 200, { ghost: true, minExt: 1.2 });
+        else {
+          const items = { [slot]: it.id };
+          const o = { ghost: true, minExt: slot === 'face' ? .55 : slot === 'hand' ? .5 : .7 };
+          if (slot === 'fx' || (slot === 'hat' && ['helmet'].includes(it.id))) o.minExt = 1.2;
+          tile.querySelector('img').src = render({ animal: 'bear', color: '#c69472', items }, 200, o);
+        }
+        tg.append(tile); status.textContent = slot + ' ' + it.id; await tick();
+      }
+    }
+  }
+}
+
+async function dbgSheet() {
+  // ?sheet=dbg&slot=hat&ids=a,b&animals=bear,frog&size=300&rotY=-.35
+  const slot = Q.get('slot') || 'hat', ids = (Q.get('ids') || 'none').split(','), ans = (Q.get('animals') || 'bear,bunny,frog,koala').split(',');
+  const size = +(Q.get('size') || 300), rotY = Q.get('rotY') != null ? +Q.get('rotY') : -.35;
+  const sheet = document.getElementById('sheet');
+  for (const id of ids) {
+    const row = $(`<div class="grid" style="--cols:${ans.length};--cell:${size}px;margin-bottom:8px"></div>`); sheet.append(row);
+    for (const an of ans) {
+      const items = {}; id.split('+').forEach(p => { const [s, v] = p.includes(':') ? p.split(':') : [slot, p]; items[s] = v; });
+      const im = document.createElement('img'); im.style.width = size + 'px'; im.style.background = '#fff'; im.style.borderRadius = '12px';
+      im.src = render({ animal: an, color: COLOR_OF(an), items }, size, { rotY, ghost: Q.has('ghost'), mood: Q.get('mood') || 'idle' }); row.append(im); await tick();
+    }
+  }
+}
+
+(async () => {
+  try {
+    await document.fonts.ready;
+    if (SHEET === 'dbg') await dbgSheet();
+    if (['hats', 'face', 'outfit', 'hand', 'fx'].includes(SHEET)) await slotSheet(SHEET === 'hats' ? 'hat' : SHEET);
+    else if (SHEET.startsWith('fit-')) await fitSheet(SHEET.slice(4));
+    else if (SHEET === 'combos') await comboSheet();
+    else if (SHEET === 'thumbs') await thumbSheet();
+    status.textContent = 'done'; status.remove();
+  } catch (e) { console.error(e); status.textContent = 'ERR ' + e.message; window.__err = String(e.stack || e); }
+  window.__ready = true;
+})();
+</script>
+</body>
+</html>
