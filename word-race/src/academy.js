@@ -125,6 +125,7 @@ export class Academy extends DurableObject {
     const auth = (request.headers.get('authorization') || '').replace(/^Bearer\s+/i, '');
     try {
       await this.applySeed();
+      await this.applyTeacherReset();
       /* ---------- 내부: 게임방 ---------- */
       if (path === '/internal/verify') return this.verify(body);
       if (path === '/internal/record') return this.record(body);
@@ -295,6 +296,21 @@ export class Academy extends DurableObject {
   }
 
   // Cloudflare 비밀값 SEED_ROSTER (공개 저장소에 명단을 올리지 않으려고) — 내용이 바뀌었을 때 한 번만 넣는다
+  // 선생님 비밀번호를 잊었을 때: 시크릿 TEACHER_RESET 에 새 값(아무 글자)을 넣으면 한 번만 비밀번호를 지운다.
+  // 그다음 처음 로그인하는 비밀번호가 새 비밀번호가 된다. 같은 값으로는 다시 지우지 않는다.
+  async applyTeacherReset() {
+    if (this.resetChecked) return;
+    this.resetChecked = true;
+    const v = this.env && this.env.TEACHER_RESET;
+    if (!v) return;
+    const h = await sha('reset:' + v);
+    if (this.kvGet('teacher_reset_hash') === h) return;
+    this.sql.exec("DELETE FROM kv WHERE k IN ('teacher_hash', 'teacher_salt')");
+    this.sql.exec("DELETE FROM sessions WHERE kind = 'teacher'");
+    this.fails.delete('teacher');
+    this.kvSet('teacher_reset_hash', h);
+  }
+
   async applySeed() {
     if (this.seedChecked) return;
     this.seedChecked = true;
