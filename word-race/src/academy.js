@@ -48,6 +48,11 @@ export class Academy extends DurableObject {
       CREATE INDEX IF NOT EXISTS results_student ON results(student_id);
       CREATE TABLE IF NOT EXISTS point_log (id INTEGER PRIMARY KEY AUTOINCREMENT, student_id TEXT, delta INTEGER, reason TEXT, game_id TEXT, at INTEGER);
       CREATE INDEX IF NOT EXISTS point_student ON point_log(student_id);
+      CREATE TABLE IF NOT EXISTS reward_tiers (id TEXT PRIMARY KEY, points INTEGER, name TEXT, max_won INTEGER, note TEXT, sort INTEGER, active INTEGER DEFAULT 1);
+      CREATE TABLE IF NOT EXISTS reward_requests (
+        id TEXT PRIMARY KEY, student_id TEXT, tier_id TEXT, tier_points INTEGER, tier_name TEXT, max_won INTEGER, text TEXT, won INTEGER,
+        status TEXT, deducted INTEGER, reason TEXT, created INTEGER, decided INTEGER, delivered INTEGER DEFAULT 0);
+      CREATE INDEX IF NOT EXISTS reward_student ON reward_requests(student_id, status);
     `);
   }
 
@@ -92,6 +97,9 @@ export class Academy extends DurableObject {
       if (path === '/api/student/login') return this.studentLogin(body);
       if (path === '/api/student/me') return this.studentMe(auth);
       if (path === '/api/student/avatar') return this.studentAvatar(auth, body);
+      if (path === '/api/student/rewards') return this.studentRewards(auth);
+      if (path === '/api/student/reward') return this.studentRewardRequest(auth, body);
+      if (path === '/api/student/reward/cancel') return this.studentRewardCancel(auth, body);
       if (path === '/api/teacher/status') return json({ hasPassword: !!this.kvGet('teacher_hash') });
       if (path === '/api/teacher/login') return this.teacherLogin(body);
 
@@ -109,6 +117,10 @@ export class Academy extends DurableObject {
       if (path === '/api/teacher/games') return this.games(url.searchParams.get('classId'));
       if (path === '/api/teacher/game') return this.gameDetail(url.searchParams.get('id'));
       if (path === '/api/teacher/export') return this.exportCsv(url.searchParams.get('classId'));
+      if (path === '/api/teacher/rewards') return this.teacherRewards();
+      if (path === '/api/teacher/reward/decide') return this.rewardDecide(body);
+      if (path === '/api/teacher/reward/deliver') return this.rewardDeliver(body);
+      if (path === '/api/teacher/tiers') return this.saveTiers(body);
       return bad('not found', 404);
     } catch (err) {
       console.error('academy error', err && err.stack || err);
@@ -157,7 +169,7 @@ export class Academy extends DurableObject {
     const byS = new Map();
     for (const r of recent) { const a = byS.get(r.student_id) || []; if (a.length < 3) a.push({ rank: r.rank, of: r.of, at: r.at }); byS.set(r.student_id, a); }
     for (const s of students) { s.recent = byS.get(s.id) || []; s.games = this.one('SELECT COUNT(*) AS n FROM results WHERE student_id = ?', s.id).n; }
-    return json({ classes, students });
+    return json({ classes, students, pendingRewards: this.one("SELECT COUNT(*) AS n FROM reward_requests WHERE status = 'pending'").n });
   }
 
   classEdit(method, body) {
@@ -362,6 +374,110 @@ export class Academy extends DurableObject {
     const ses = this.session(token, 'student');
     if (!ses) return null;
     return this.one('SELECT * FROM students WHERE id = ? AND active = 1', ses.sid);
+  }
+
+  /* ================= 보상 교환 ================= */
+  tiers(all = false) {
+    if (!this.one('SELECT id FROM reward_tiers LIMIT 1')) {
+      // 기본 보상표 (선생님이 /teacher 에서 바꿀 수 있음)
+      const base = [[300, '귀여운 키링, 작은 인형', 0, ''], [500, '먹고 싶은 음식', 7000, ''], [1000, '마라탕, 엽떡', 15000, ''], [1500, '사고 싶은 옷, 올리브영', 25000, ''], [15000, '샤넬백', 0, '']];
+      base.forEach(([pts, name, won, note], i) => this.sql.exec('INSERT INTO reward_tiers (id, points, name, max_won, note, sort, active) VALUES (?, ?, ?, ?, ?, ?, 1)', 't' + randomId(8), pts, name, won, note, i));
+    }
+    return this.rows(`SELECT id, points, name, max_won AS maxWon, note, active FROM reward_tiers ${all ? '' : 'WHERE active = 1'} ORDER BY points, sort`);
+  }
+  reserved(sid) { return this.one("SELECT COALESCE(SUM(tier_points), 0) AS n FROM reward_requests WHERE student_id = ? AND status = 'pending'", sid).n; }
+  pubRequest(r) {
+    return { id: r.id, tierId: r.tier_id, tierPoints: r.tier_points, tierName: r.tier_name, maxWon: r.max_won, text: r.text, won: r.won, status: r.status, deducted: r.deducted, reason: r.reason, created: r.created, decided: r.decided, delivered: !!r.delivered };
+  }
+
+  studentRewards(token) {
+    const s = this.studentOf(token);
+    if (!s) return bad('다시 로그인해 주세요', 401);
+    const reserved = this.reserved(s.id);
+    const requests = this.rows('SELECT * FROM reward_requests WHERE student_id = ? ORDER BY created DESC LIMIT 30', s.id).map((r) => this.pubRequest(r));
+    return json({ points: s.points, reserved, available: s.points - reserved, tiers: this.tiers(), requests });
+  }
+
+  studentRewardRequest(token, body) {
+    const s = this.studentOf(token);
+    if (!s) return bad('다시 로그인해 주세요', 401);
+    if (this.one("SELECT id FROM reward_requests WHERE student_id = ? AND status = 'pending'", s.id)) return bad('이미 확인을 기다리는 신청이 있어요');
+    const t = this.one('SELECT * FROM reward_tiers WHERE id = ? AND active = 1', str(body.tierId, 40));
+    if (!t) return bad('보상을 다시 골라 주세요', 404);
+    const text = str(body.text, 80);
+    if (!text) return bad('원하는 것을 써 주세요');
+    const won = int(body.won, 0, 10000000, 0);
+    if (t.max_won && won > t.max_won) return bad(`이 단계는 ${t.max_won.toLocaleString('ko-KR')}원까지예요`);
+    if (s.points - this.reserved(s.id) < t.points) return bad('포인트가 모자라요');
+    const id = 'r' + randomId(12);
+    this.sql.exec("INSERT INTO reward_requests (id, student_id, tier_id, tier_points, tier_name, max_won, text, won, status, created) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'pending', ?)",
+      id, s.id, t.id, t.points, t.name, t.max_won, text, won, Date.now());
+    return json({ ok: true, id });
+  }
+
+  studentRewardCancel(token, body) {
+    const s = this.studentOf(token);
+    if (!s) return bad('다시 로그인해 주세요', 401);
+    const r = this.one("SELECT * FROM reward_requests WHERE id = ? AND student_id = ? AND status = 'pending'", str(body.id, 40), s.id);
+    if (!r) return bad('취소할 신청이 없어요', 404);
+    this.sql.exec("UPDATE reward_requests SET status = 'cancelled', decided = ? WHERE id = ?", Date.now(), r.id);
+    return json({ ok: true });
+  }
+
+  teacherRewards() {
+    const cls = new Map(this.rows('SELECT id, name FROM classes').map((c) => [c.id, c.name]));
+    const rows = this.rows(`SELECT r.*, s.name AS sname, s.num AS snum, s.class_id AS scls, s.points AS spoints FROM reward_requests r LEFT JOIN students s ON s.id = r.student_id
+      ORDER BY CASE r.status WHEN 'pending' THEN 0 ELSE 1 END, r.created DESC LIMIT 200`);
+    const requests = rows.map((r) => ({ ...this.pubRequest(r), student: { id: r.student_id, name: r.sname, num: r.snum, className: cls.get(r.scls) || '', points: r.spoints } }));
+    return json({ tiers: this.tiers(true), requests, pending: requests.filter((r) => r.status === 'pending').length });
+  }
+
+  rewardDecide(body) {
+    const r = this.one("SELECT * FROM reward_requests WHERE id = ? AND status = 'pending'", str(body.id, 40));
+    if (!r) return bad('이미 처리된 신청이에요', 404);
+    const now = Date.now();
+    if (body.action === 'reject') {
+      this.sql.exec("UPDATE reward_requests SET status = 'rejected', reason = ?, decided = ? WHERE id = ?", str(body.reason, 80), now, r.id);
+      return json({ ok: true });
+    }
+    if (body.action !== 'approve') return bad('잘못된 요청이에요');
+    const s = this.one('SELECT * FROM students WHERE id = ?', r.student_id);
+    if (!s) return bad('학생을 찾을 수 없어요', 404);
+    const pts = body.points == null ? r.tier_points : int(body.points, 0, 1000000, r.tier_points);
+    if (s.points < pts) return bad(`포인트가 모자라요 (지금 ${s.points}P)`);
+    this.sql.exec('UPDATE students SET points = points - ? WHERE id = ?', pts, s.id);
+    this.sql.exec('INSERT INTO point_log (student_id, delta, reason, game_id, at) VALUES (?, ?, ?, NULL, ?)', s.id, -pts, str(`보상: ${r.text}`, 40), now);
+    this.sql.exec("UPDATE reward_requests SET status = 'approved', deducted = ?, reason = ?, decided = ? WHERE id = ?", pts, str(body.reason, 80), now, r.id);
+    return json({ ok: true, points: s.points - pts });
+  }
+
+  rewardDeliver(body) {
+    const r = this.one("SELECT id FROM reward_requests WHERE id = ? AND status = 'approved'", str(body.id, 40));
+    if (!r) return bad('승인된 신청만 표시할 수 있어요', 404);
+    this.sql.exec('UPDATE reward_requests SET delivered = ? WHERE id = ?', body.delivered === false ? 0 : 1, r.id);
+    return json({ ok: true });
+  }
+
+  // 보상표 통째로 저장: [{id?, points, name, maxWon, note, active}]
+  saveTiers(body) {
+    const list = Array.isArray(body.tiers) ? body.tiers.slice(0, 30) : null;
+    if (!list) return bad('보상표가 비었어요');
+    this.tiers(true); // 기본값이 없으면 먼저 만든다
+    const keep = new Set();
+    list.forEach((t, i) => {
+      const name = str(t.name, 40), pts = int(t.points, 1, 1000000, 0);
+      if (!name || !pts) return;
+      const id = t.id && this.one('SELECT id FROM reward_tiers WHERE id = ?', str(t.id, 40)) ? str(t.id, 40) : 't' + randomId(8);
+      if (this.one('SELECT id FROM reward_tiers WHERE id = ?', id)) {
+        this.sql.exec('UPDATE reward_tiers SET points = ?, name = ?, max_won = ?, note = ?, sort = ?, active = ? WHERE id = ?', pts, name, int(t.maxWon, 0, 100000000, 0), str(t.note, 80), i, t.active === false ? 0 : 1, id);
+      } else {
+        this.sql.exec('INSERT INTO reward_tiers (id, points, name, max_won, note, sort, active) VALUES (?, ?, ?, ?, ?, ?, ?)', id, pts, name, int(t.maxWon, 0, 100000000, 0), str(t.note, 80), i, t.active === false ? 0 : 1);
+      }
+      keep.add(id);
+    });
+    // 목록에서 빠진 단계는 숨김 (기록 보존)
+    for (const t of this.rows('SELECT id FROM reward_tiers')) if (!keep.has(t.id)) this.sql.exec('UPDATE reward_tiers SET active = 0 WHERE id = ?', t.id);
+    return json({ ok: true, tiers: this.tiers(true) });
   }
 
   studentMe(token) {
