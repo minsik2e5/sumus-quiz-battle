@@ -1,0 +1,4 @@
+글꼴 (웹 글꼴로 줄여서 넣음: 한글 2,350자 + 영문·숫자·기호)
+
+- Pretendard — Copyright (c) 2021, Kil Hyung-jin. SIL Open Font License 1.1 (https://github.com/orioncactus/pretendard)
+- 카페24 써라운드 (Cafe24 Ssurround) — 카페24 무료 글꼴. 상업적 사용 가능, 글꼴 파일 자체 판매 금지 (https://fonts.cafe24.com)

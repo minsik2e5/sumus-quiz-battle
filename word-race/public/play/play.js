@@ -1,7 +1,7 @@
 // 말랑 워드 레이스 — 학생 폰 컨트롤러 (스티커북 디자인)
 import { fillAvatar, cachedAvatar, renderAvatar, loadClay, colorHex, blobHtml, warmMoods, setRenderGate, itemThumb, cachedThumb, norm, SLOT_IC, flatPreview } from './avatar.js';
 import { initEditor, openEditor, updateUnlocks, getSpec, isDirty, setEditorName, stopDance } from './editor.js';
-import { plateHtml } from '/shared/plate.js';
+import { plateHtml, titleHtml, titleId } from '/shared/plate.js';
 import * as P from '/shared/protocol.js';
 import { FREE_ITEMS, DEFAULT_RULES, ruleLabel, itemName, isItem, SLOT_NAMES } from '/shared/catalog.js';
 import { icon, hydrateIcons } from '/shared/icons.js';
@@ -26,12 +26,12 @@ function kindLook(q) {
 const ITEM_LOOK = { first: { ic: 'letter-a', name: '첫 글자' }, pic: { ic: 'photo', name: '그림' }, double: { ic: 'multiplier-2x', name: '더블' } };
 const GRAMMAR_ITEM = { first: { ic: 'bulb', name: '개념' }, pic: { ic: 'scissors', name: '반반' } };
 const itemLook = (k) => (S.q && (S.q.kind === 'grammar' || S.q.kind === 'grammar_type') && GRAMMAR_ITEM[k]) || ITEM_LOOK[k];
-const INK = '#2B2433';
+// 보기 모양 (● ▲ ■ ★): 글자색(currentColor)으로 칠한다 — 노랑 보기는 진한 글자색, 나머지는 흰색 (v2: 테두리 없음)
 const SHAPES = [
-  `<svg class="shape" viewBox="0 0 100 100"><circle cx="50" cy="50" r="40" fill="#fff" stroke="${INK}" stroke-width="5"/></svg>`,
-  `<svg class="shape" viewBox="0 0 100 100"><path d="M50 10 L93 86 Q95 90 90 90 L10 90 Q5 90 7 86 Z" fill="#fff" stroke="${INK}" stroke-width="5" stroke-linejoin="round"/></svg>`,
-  `<svg class="shape" viewBox="0 0 100 100"><rect x="12" y="12" width="76" height="76" rx="12" fill="#fff" stroke="${INK}" stroke-width="5"/></svg>`,
-  `<svg class="shape" viewBox="0 0 100 100"><path d="M50 6 L62.5 36 L95 39 L70.5 60.5 L78 92 L50 75.5 L22 92 L29.5 60.5 L5 39 L37.5 36 Z" fill="#fff" stroke="${INK}" stroke-width="5" stroke-linejoin="round"/></svg>`,
+  '<svg class="shape" viewBox="0 0 100 100"><circle cx="50" cy="50" r="42" fill="currentColor"/></svg>',
+  '<svg class="shape" viewBox="0 0 100 100"><path d="M50 8 L94 86 Q96 92 89 92 L11 92 Q4 92 6 86 Z" fill="currentColor" stroke="currentColor" stroke-width="6" stroke-linejoin="round"/></svg>',
+  '<svg class="shape" viewBox="0 0 100 100"><rect x="10" y="10" width="80" height="80" rx="14" fill="currentColor"/></svg>',
+  '<svg class="shape" viewBox="0 0 100 100"><path d="M50 6 L62.5 36 L95 39 L70.5 60.5 L78 92 L50 75.5 L22 92 L29.5 60.5 L5 39 L37.5 36 Z" fill="currentColor" stroke="currentColor" stroke-width="6" stroke-linejoin="round"/></svg>',
 ];
 
 const $ = (id) => document.getElementById(id);
@@ -102,7 +102,7 @@ function confetti(n = 36) {
   const box = $('confetti');
   const h = app.clientHeight;
   box.style.setProperty('--app-h-px', h + 'px');
-  const cols = ['#EF4352', '#2F6FE4', '#F5B400', '#1FA971', '#FF4F7B', '#8B5CF6', '#fff'];
+  const cols = ['#FF7AA8', '#5AA9FF', '#FFC93C', '#2EC4A0', '#A98BFF', '#FF9A6B'];
   const frag = document.createDocumentFragment();
   for (let i = 0; i < n; i++) {
     const p = document.createElement('i');
@@ -132,11 +132,11 @@ function setTheme(team) {
     const c = TEAM_COLORS[team];
     r.setProperty('--accent', c);
     r.setProperty('--accent-t', mix('#ffffff', c, .22));
-    r.setProperty('--bg', mix('#FFF7EC', c, .12));
-    document.querySelector('meta[name=theme-color]').content = mix('#FFF7EC', c, .12);
+    r.setProperty('--bg', mix('#FFF5EA', c, .12));
+    document.querySelector('meta[name=theme-color]').content = mix('#FFF5EA', c, .12);
   } else {
     ['--accent', '--accent-t', '--bg'].forEach((k) => r.removeProperty(k));
-    document.querySelector('meta[name=theme-color]').content = '#FFF7EC';
+    document.querySelector('meta[name=theme-color]').content = '#FFF5EA';
   }
 }
 
@@ -704,7 +704,10 @@ function takeRoom(m) {
 function paintMe() {
   document.querySelectorAll('[data-rec]').forEach((a) => { a.hidden = !S.stu; });
   document.querySelectorAll('[data-me-name]').forEach((e) => {
-    const h = plateHtml(S.name, S.avatar, { size: e.dataset.np || 'md' });
+    // data-tpos="below": 칭호를 이름표 아래 따로 (v2 대기실·순위·최종)
+    const below = e.dataset.tpos === 'below';
+    const t = below ? titleId(S.avatar) : '';
+    const h = plateHtml(S.name, S.avatar, { size: e.dataset.np || 'md', titlePos: below ? 'none' : null }) + (t ? titleHtml(t, { size: 'md' }) : '');
     if (e.dataset.npk !== h) { e.dataset.npk = h; e.innerHTML = h; }
   });
   if (!S.avatar) return;
@@ -720,7 +723,7 @@ function warmLater() {
   clearTimeout(warmTimer);
   warmTimer = setTimeout(() => {
     if (!S.avatar || !idleScreen()) return;
-    warmMoods(S.avatar, 256);
+    warmMoods(S.avatar, 256, ['idle', 'happy', 'sad', 'sleep']);
     // 그림이 생기면 지금 화면에 바로 반영
     renderAvatar(S.avatar, 256).then(() => { if (idleScreen()) paintMe(); });
   }, 700);
@@ -738,6 +741,8 @@ function showLobby() {
   const myTeam = S.you ? S.you.team : null;
   if (team && S.teamPick === 'choose' && (myTeam == null || S.wantTeamPick)) { showTeamPick(); return; }
   S.wantTeamPick = false;
+  resetTally();
+  $('lobbyCode').textContent = S.code || '';
   $('lobbyTitle').textContent = '선생님이 곧 시작해요!';
   let sub = `지금 <b>${S.count || 1}</b>명이 들어왔어요`;
   const banner = $('teamBanner');
@@ -756,6 +761,7 @@ function showLobby() {
 function showWait(title, sub) {
   $('teamBanner').classList.toggle('on', S.mode === 'team' && S.you && S.you.team != null);
   if (S.mode === 'team' && S.you && S.you.team != null) $('teamBanner').textContent = TEAM_NAMES[S.you.team];
+  $('lobbyCode').textContent = S.code || '';
   $('lobbyTitle').textContent = title;
   $('lobbySub').innerHTML = esc(sub) + (S.you && S.you.score != null ? ` · 내 점수 <b>${num(S.you.score)}</b>` : '');
   $('changeTeam').hidden = true;
@@ -854,6 +860,7 @@ $('cheers').addEventListener('click', (e) => { // 키보드 · pointerdown 없�
 // ------------------------------------------------------------------ 카운트다운
 let countRaf = 0;
 function showCountdown(endsAt) {
+  if (S.screen !== 's-count') resetTally(); // 새 판 시작
   show('s-count');
   cancelAnimationFrame(countRaf);
   let last = null;
@@ -973,7 +980,7 @@ function renderQuestion() {
       const a = ox ? (i === 0 ? 2 : 1) : i + 1;
       const lbl = ox ? String(q.choices[i] || (i === 0 ? 'O' : 'X')) : `${i + 1}번`;
       return `<button type="button" class="mc a${a}" data-i="${i}" aria-label="${esc(lbl)}">
-        ${ox ? `<span class="oxl display">${i === 0 ? 'O' : 'X'}</span>` : `${SHAPES[i]}<span class="n display">${i + 1}</span>`}</button>`;
+        ${ox ? `<span class="oxl display">${i === 0 ? 'O' : 'X'}</span>` : `<span class="shp">${SHAPES[i]}</span><span class="n display">${i + 1}</span>`}</button>`;
     }).join('');
   }
   renderItems();
@@ -1291,6 +1298,32 @@ function gainParts(r, dbl, x2 = false) {
   return out;
 }
 
+// 이번 판 기록 (맞힌 문제 · 최고 연속) — 최종 화면 카드용. 새로고침해도 남게 sessionStorage
+function tally() {
+  const t = SS.get('wr.tally.' + S.code);
+  return t && typeof t === 'object' && t.qis ? t : { qis: {}, best: 0 };
+}
+function noteTally(r) {
+  const t = tally();
+  t.qis[r.qi] = r.ok ? 1 : 0;
+  t.best = Math.max(t.best || 0, r.ok ? (r.streak || 1) : 0);
+  SS.set('wr.tally.' + S.code, t);
+}
+function resetTally() { SS.set('wr.tally.' + S.code, null); }
+
+// 내가 낸 답 글자 (보기형이면 보기 글, 입력형이면 쓴 글)
+function myAnswerText(q, qi) {
+  const a = S.ans && S.ans.qi === qi ? S.ans : null;
+  if (!a) return '';
+  if (a.text != null) return a.text;
+  if (a.choice != null && q && Array.isArray(q.choices)) {
+    const c = q.choices[a.choice];
+    if (c == null) return '';
+    return q.gtype === 'ox' ? String(c) : (CIRCLED[a.choice] ? CIRCLED[a.choice] + ' ' : '') + c;
+  }
+  return '';
+}
+
 function showResult(r) {
   const mine = r.answered != null ? !!r.answered : !!(S.ans && S.ans.qi === r.qi);
   const sc = $('s-result');
@@ -1300,27 +1333,39 @@ function showResult(r) {
   if (S.you) { S.you.score = r.score; S.you.rank = r.rank; }
   if (r.rank != null) S.rankHist.push(r.rank);
   if (r.items) S.items = { ...r.items };
+  noteTally(r);
   const q = S.q && S.q.qi === r.qi ? S.q : null;
   paintHead($('rN'), $('rKind'), q || { qi: r.qi, kind: 'mc_en_ko' });
   const dbl = r.double != null ? !!r.double : S.doubleQi === r.qi;
 
-  $('resPill').innerHTML = r.ok ? `${icon('check', '', 3)}정답` : mine ? `${icon('x', '', 3)}오답` : `${icon('alarm')}시간 초과`;
-  let ans = '';
-  if (r.answerText) {
+  // 큰 제목: 정답! / 아깝다! / 시간 끝!
+  $('resTitle').textContent = r.ok ? '정답!' : mine ? '아깝다!' : '앗, 시간 끝!';
+
+  // 내 답 vs 정답
+  $('resPill').innerHTML = r.ok ? icon('check', '', 3) : mine ? icon('x', '', 3) : icon('alarm');
+  const head = q && (q.kind === 'mc_en_ko' || q.kind === 'type_ko' || q.kind === 'mc_ko_en' || q.kind === 'type_en') && q.prompt ? q.prompt : '';
+  const right = r.answerText ? (() => {
     const ci = q && Array.isArray(q.choices) && q.gtype !== 'ox' ? q.choices.indexOf(r.answerText) : -1;
-    const head = q && (q.kind === 'mc_en_ko' || q.kind === 'type_ko' || q.kind === 'mc_ko_en' || q.kind === 'type_en') && q.prompt ? q.prompt : '정답';
-    ans = `<span class="ah">${esc(head)}</span><b>${ci >= 0 ? CIRCLED[ci] + ' ' : ''}${esc(r.answerText)}</b>`;
-    if (!r.ok && mine && S.ans && S.ans.qi === r.qi && S.ans.text) ans += `<small>내 답: ${esc(S.ans.text)}</small>`;
-  }
+    return (ci >= 0 && !String(r.answerText).startsWith(CIRCLED[ci]) ? CIRCLED[ci] + ' ' : '') + r.answerText;
+  })() : '';
+  const myText = myAnswerText(q, r.qi);
+  let ans = head ? `<span class="ah">${esc(head)}</span>` : '';
+  if (r.ok) ans += `<span class="row">내 답<b>${esc(myText || right)}</b></span>`;
+  else if (mine) {
+    ans += `<span class="row">내 답<b>${esc(myText || '?')}</b></span>`;
+    if (right) ans += `<em>정답<b>${esc(right)}</b></em>`;
+  } else if (right) ans += `<span class="row">정답<b>${esc(right)}</b></span>`;
   $('resAnswer').innerHTML = ans;
-  // 캐릭터 표정 (미리 만든 그림만 — 없으면 기본 그림 + 흔들기)
-  const mood = r.ok ? (r.streak >= 3 || dbl ? 'wow' : 'happy') : 'sad';
+  $('resMine').hidden = !ans;
+
+  // 캐릭터 표정: 정답 = 웃음, 오답 = 울음, 안 냄 = 졸음 (미리 만든 그림만 — 없으면 기본 그림 + 움직임)
+  const mood = r.ok ? 'happy' : mine ? 'sad' : 'sleep';
   const av = $('resAv');
   fillAvatar(av, S.avatar, 256, { mood });
-  av.classList.remove('jump', 'droop'); void av.offsetWidth; av.classList.add(r.ok ? 'jump' : 'droop');
+  av.classList.remove('jump', 'droop', 'doze'); void av.offsetWidth; av.classList.add(r.ok ? 'jump' : mine ? 'droop' : 'doze');
 
   const gainEl = $('resGain');
-  gainEl.innerHTML = r.ok ? `<span id="gainN">+${num(r.gain)}</span><small>점</small>` : `<span class="miss">${mine ? '아쉬워요!' : '다음엔 꼭!'}</span>`;
+  gainEl.innerHTML = r.ok ? `<span id="gainN">+${num(r.gain)}</span><small>점</small>` : `0<small>점</small>`;
   const x2 = !!(r.x2 || (q && q.x2));
   const parts = gainParts(r, dbl, x2);
   if (S.q && S.q.qi === r.qi && (S.q.isTrivia || S.q.kind === 'trivia') && r.ok) parts.push('상식 퀴즈');
@@ -1329,20 +1374,30 @@ function showResult(r) {
   $('resExplain').hidden = !r.explain;
   $('resExplain').innerHTML = r.explain ? `${icon('bulb')}<span>${esc(r.explain)}</span>` : '';
 
-  // 연속 정답
+  // 순위 변화
+  const prevRank = S.rankHist.length >= 2 ? S.rankHist[S.rankHist.length - 2] : null;
+  const d = prevRank != null && r.rank != null ? prevRank - r.rank : 0;
+
+  // 배지: 정답이면 연속·순위 오름, 아니면 응원
+  const badges = [];
+  if (r.ok) {
+    if (r.streak >= 2) badges.push(`<span class="bdg fire">${icon('flame')}${r.streak}연속 정답</span>`);
+    if (d > 0) badges.push(`<span class="bdg up">${icon('arrow-up', '', 3)}${prevRank}위${icon('chevron-right', '', 3)}${r.rank}위</span>`);
+  } else if (mine) badges.push(`<span class="bdg cheer2">${icon('heart')}다음엔 맞힐 수 있어!</span>`);
+  else badges.push(`<span class="bdg zzz">${icon('alarm')}다음엔 꼭 눌러 보자!</span>`);
+  $('resBadges').innerHTML = badges.join('');
+
+  // 연속 정답 안내 (다음 보너스·충전까지)
   const st = $('resStreak');
   if (r.ok && r.streak >= 2) {
     const nextRecharge = r.streak % P.RECHARGE_STREAK === P.RECHARGE_STREAK - 1;
     const sub = nextRecharge ? '하나 더 맞히면 아이템 하나 충전!' : r.streak >= P.SCORE.streakFrom ? `연속 보너스 +${P.SCORE.streakBonus} 받는 중` : `하나 더 맞히면 +${P.SCORE.streakBonus} 보너스`;
     const dots = Array.from({ length: 5 }, (_, i) => `<i class="${i < Math.min(5, r.streak) ? 'on' : ''}"></i>`).join('');
-    st.innerHTML = `<span class="fl">${icon('flame')}</span><div><b>${r.streak}문제 연속 정답</b><small>${esc(sub)}</small></div><span class="dots">${dots}</span>`;
+    st.innerHTML = `<span class="fl">${icon('flame')}</span><div><b>${esc(sub)}</b><small>${r.streak}문제 연속으로 맞혔어요</small></div><span class="dots">${dots}</span>`;
     st.hidden = false;
   } else st.hidden = true;
 
-  // 순위
-  const prevRank = S.rankHist.length >= 2 ? S.rankHist[S.rankHist.length - 2] : null;
-  const d = prevRank != null && r.rank != null ? prevRank - r.rank : 0;
-  $('resRank').innerHTML = rankBlock(r.rank, r.of ?? S.count, r.score, d);
+  $('resRank').innerHTML = rankBlock(r.rank, r.of ?? S.count, r.score, r.ok ? 0 : d);
   setTeamLine($('resTeam'), r.team);
   show('s-result');
   $('s-result').scrollTop = 0;
@@ -1361,12 +1416,11 @@ function showResult(r) {
   SS.set('wr.hint.' + S.code, null);
 }
 
+// 지금 내 순위 한 줄 (정답이면 오른 순위는 배지로 이미 보여 줌)
 function rankBlock(rank, of, score, d) {
   const mv = d > 0 ? `<span class="move up">${icon('arrow-up', '', 2.5)}${d}계단</span>`
     : d < 0 ? `<span class="move down">${icon('arrow-down', '', 2.5)}${-d}계단</span>` : '';
-  const url = cachedAvatar(S.avatar, 128) || cachedAvatar(S.avatar, 256);
-  return `<div class="rk"><span class="big display num">${rank ?? '-'}<small>등</small></span><span class="of">${of}명 중 · ${num(score)}점</span>${mv}</div>
-    <div class="lr me"><span class="p display">${rank ?? '-'}</span><span class="lav">${url ? `<img alt="" src="${url}">` : blobHtml(S.avatar)}</span><span class="nm">${esc(S.name)}</span><span class="tagme">나</span><span class="s num">${num(score)}</span></div>`;
+  return `<div class="rk"><span class="big display num">${rank ?? '-'}<small>등</small></span><span class="of">${of}명 중</span>${mv || `<span class="sc num">${num(score)}<small>점</small></span>`}</div>`;
 }
 
 function countUp(el, to, prefix = '') {
@@ -1384,7 +1438,7 @@ function countUp(el, to, prefix = '') {
 function showBoard(b) {
   const prev = S.lastBoardRank ?? S.rankHist[0] ?? null;
   $('boardRank').textContent = b.rank ?? '-';
-  $('boardOf').textContent = `${b.of ?? S.count}명 중`;
+  $('boardOf').textContent = `${b.of ?? S.count}명`;
   $('boardScore').textContent = `${num(b.score)}점`;
   const mv = $('rankMove');
   mv.className = 'rank-move';
@@ -1412,7 +1466,11 @@ function showFinal(f) {
   $('finalMedal').className = 'medal m' + rank;
   $('finalRank').textContent = rank ?? '-';
   $('finalOf').textContent = `${f.of ?? S.count}명 중`;
-  $('finalScore').textContent = `${num(f.score)}점`;
+  $('finalScore').textContent = num(f.score);
+  const t = tally();
+  const nq = Object.keys(t.qis).length;
+  $('finalOk').textContent = nq ? String(Object.values(t.qis).filter(Boolean).length) : '-';
+  $('finalBest').textContent = nq ? String(t.best || 0) : '-';
   setTeamLine($('finalTeam'), f.team);
   $('finalPoints').hidden = true;
   if (f.points) S.points = f.points;

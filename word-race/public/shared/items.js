@@ -575,7 +575,7 @@ const OUTFITS = {
     // 등번호: 몸 오른쪽 앞(카메라 쪽) 데칼. 알파 테스트로 숫자만 보임
     const decal = c.Mt('vnum' + col + num, () => {
       const cv = document.createElement('canvas'); cv.width = cv.height = 256; const x = cv.getContext('2d');
-      x.font = `800 ${num.length > 1 ? 150 : 200}px "Pretendard","Jua",sans-serif`; x.textAlign = 'center'; x.textBaseline = 'middle';
+      x.font = `800 ${num.length > 1 ? 150 : 200}px "Pretendard","Ssurround",sans-serif`; x.textAlign = 'center'; x.textBaseline = 'middle';
       x.lineJoin = 'round'; x.lineWidth = 26; x.strokeStyle = darker(col, .4); x.strokeText(num, 128, 140);
       x.fillStyle = '#ffffff'; x.fillText(num, 128, 140);
       const t = new c.T.CanvasTexture(cv); t.colorSpace = c.T.SRGBColorSpace; t.anisotropy = 4;

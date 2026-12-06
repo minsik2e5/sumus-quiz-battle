@@ -53,10 +53,10 @@ export function createLobby(root, ctx) {
 
   // 카드 칸 나누기: 카드가 가장 크게 보이는 열 수
   function gridFit(n) {
-    const W = 1190, H = 700, G = 16;
+    const W = 1230, H = 740, G = 16;
     let best = { cols: 4, rows: 3, h: 0, score: -1 };
     for (let cols = 3; cols <= 9; cols++) {
-      const rows = Math.max(cols <= 4 ? 3 : 1, Math.ceil(n / cols));
+      const rows = Math.max(cols <= 4 ? 2 : 1, Math.ceil(n / cols));
       const w = (W - (cols - 1) * G) / cols, h = (H - (rows - 1) * G) / rows;
       const score = Math.min(w, h * 1.3);
       if (score > best.score + 0.5) best = { cols, rows, h, w, score };
@@ -108,7 +108,7 @@ export function createLobby(root, ctx) {
       const cols = [];
       for (let t = 0; t < n; t++) cols.push({ t, ps: on.filter(p => p.team === t) });
       const none = on.filter(p => p.team == null || p.team >= n);
-      const chip = p => `<div class="pchip ${fresh.has(p.pid) && !firstRender ? 'new' : ''}" data-pid="${esc(p.pid)}" draggable="true">${avatarHtml(p, 44, { teamColor: p.team != null && p.team < n ? ctx.teamColors[p.team] : undefined })}${plateHtml(p.name, p.avatar, { size: 'sm', titlePos: 'side' })}</div>`;
+      const chip = p => `<div class="pchip ${fresh.has(p.pid) && !firstRender ? 'new' : ''}" data-pid="${esc(p.pid)}" draggable="true">${avatarHtml(p, 44, { teamColor: p.team != null && p.team < n ? ctx.teamColors[p.team] : undefined })}${plateHtml(p.name, p.avatar, { size: 'md' })}</div>`;
       R.innerHTML = `
         <div class="rh"><h2>팀 정하기</h2>${className ? `<span class="chip cls-tag">${esc(className)}</span>` : ''}
           <button class="btn xs shuffle" data-l="shuffle">${icon('arrows-shuffle')}팀 섞기</button>
@@ -133,8 +133,9 @@ export function createLobby(root, ctx) {
       const fit = gridFit(Math.max(cards.length, 1));
       const scroll = fit.h < 120;
       const h = scroll ? 150 : fit.h;
-      const av = Math.round(clamp(h - 62, 46, 158));
       const nm = Math.round(clamp(h * 0.12, 17, 26));
+      // 캐릭터가 주인공: 그림 둘레의 투명 여백만큼 칸 밖으로 넘쳐도 되게 크게 (CSS 에서 위아래 -12% 겹침)
+      const av = Math.round(clamp(Math.min((h - nm * 1.8 - 14) / .66, (fit.w || 200) * 1.15), 46, 340));
       const kid = c => {
         if (c.wait) return `<div class="kid wait"><span class="no">${c.no}</span><span class="slot">${icon('user')}</span><span class="nm">${esc(c.wait.name)}</span></div>`;
         const p = c.p, off = p.online === false;

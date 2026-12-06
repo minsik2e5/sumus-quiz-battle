@@ -1,36 +1,38 @@
 <!doctype html>
 <html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#FFF7EC">
+<meta name="theme-color" content="#FFF5EA">
 <title>말랑 워드 레이스</title>
 <link rel="stylesheet" href="/shared/sticker.css">
 <style>
+/* 디자인 v2 "말랑 캐릭터": 흰 카드 + 은은한 그림자, 검은 테두리 없음 (REDESIGN.md §8) */
 body{min-height:100%;display:flex;justify-content:center;padding:calc(env(safe-area-inset-top,0px) + 28px) 16px calc(env(safe-area-inset-bottom,0px) + 28px)}
 html,body{height:auto;min-height:100%}
 main{width:100%;max-width:460px;display:flex;flex-direction:column;gap:14px}
-a{text-decoration:none;color:inherit}
-.hero{display:flex;flex-direction:column;align-items:center;text-align:center;gap:10px;margin-bottom:12px}
-.hero .mark{width:84px;height:84px;border-radius:26px;font-size:48px;transform:rotate(-6deg)}
-.hero h1{font-size:40px;line-height:1.05;margin-top:6px}
+a{text-decoration:none;color:inherit;-webkit-tap-highlight-color:transparent}
+.hero{display:flex;flex-direction:column;align-items:center;text-align:center;gap:10px;margin-bottom:14px}
+.hero .mark{width:84px;height:84px;border-radius:var(--r-lg);font-size:48px;transform:rotate(-6deg)}
+.hero h1{font-size:38px;line-height:1.1;margin-top:8px}
 .hero h1 span{color:var(--pink)}
-.hero p{font-size:16px;font-weight:700;color:var(--muted)}
-.big{display:flex;align-items:center;gap:14px;min-height:92px;padding:14px 16px;border:var(--bw) solid var(--ink);border-radius:22px;background:#fff;box-shadow:0 var(--lift) 0 var(--ink);transition:transform .08s,box-shadow .08s}
-.big:active{transform:translateY(var(--lift));box-shadow:0 0 0 var(--ink)}
-.big .ib{width:58px;height:58px;flex:none;border-radius:18px;border:var(--bw) solid var(--ink);display:grid;place-items:center;font-size:32px;background:var(--ct,#fff);color:var(--ink)}
-.big b{display:block;font-size:22px;font-weight:800}
-.big small{display:block;font-size:14px;font-weight:600;color:var(--muted);margin-top:2px}
-.big .go{margin-left:auto;font-size:26px;color:var(--ink)}
-.big.kid{background:var(--pink);color:#fff;min-height:108px}
-.big.kid .ib{background:#fff;color:var(--pink)}
-.big.kid small{color:rgba(255,255,255,.88)}
+.hero p{font-size:16px;font-weight:700;color:var(--sub)}
+.big{display:flex;align-items:center;gap:14px;min-height:92px;padding:14px 18px;border-radius:var(--r-lg);background:#fff;box-shadow:0 6px 0 var(--lip-c),var(--sh);transition:transform .08s,box-shadow .08s}
+.big:active{transform:translateY(5px);box-shadow:0 1px 0 var(--lip-c)}
+.big .ib{width:58px;height:58px;flex:none;border-radius:var(--r);display:grid;place-items:center;font-size:30px;background:var(--ct,var(--soft));color:var(--cd,var(--ink))}
+.big b{display:block;font:400 22px var(--f-disp)}
+.big small{display:block;font-size:14px;font-weight:700;color:var(--sub);margin-top:4px}
+.big .go{margin-left:auto;font-size:26px;color:var(--faint)}
+.big.kid{background:var(--pink);color:#fff;min-height:108px;box-shadow:0 6px 0 var(--pink-d),0 18px 34px -16px rgba(224,80,127,.6)}
+.big.kid:active{box-shadow:0 1px 0 var(--pink-d)}
+.big.kid .ib{background:rgba(255,255,255,.28);color:#fff}
+.big.kid small{color:rgba(255,255,255,.9)}
 .big.kid .go{color:#fff}
-.sec{display:flex;align-items:center;gap:8px;margin:14px 2px 0;font-size:15px;font-weight:800;color:var(--muted)}
-.sec::after{content:"";flex:1;height:2px;background:var(--rule);border-radius:2px}
-.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-.small{display:flex;flex-direction:column;align-items:flex-start;gap:8px;min-height:104px;padding:14px;border:var(--bw) solid var(--ink);border-radius:20px;background:#fff;box-shadow:0 4px 0 var(--ink)}
-.small:active{transform:translateY(4px);box-shadow:none}
-.small .ib{width:44px;height:44px;border-radius:14px;border:var(--bw) solid var(--ink);display:grid;place-items:center;font-size:24px;background:var(--ct)}
-.small b{font-size:17px;font-weight:800}
-.small small{font-size:13px;font-weight:600;color:var(--muted);margin-top:-6px}
+.sec{display:flex;align-items:center;gap:8px;margin:14px 2px 0;font-size:15px;font-weight:800;color:var(--sub)}
+.sec::after{content:"";flex:1;height:2px;background:var(--line);border-radius:2px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.small{display:flex;flex-direction:column;align-items:flex-start;gap:8px;min-height:108px;padding:14px;border-radius:var(--r);background:#fff;box-shadow:0 5px 0 var(--lip-c),var(--sh);transition:transform .08s,box-shadow .08s}
+.small:active{transform:translateY(4px);box-shadow:0 1px 0 var(--lip-c)}
+.small .ib{width:44px;height:44px;border-radius:var(--r-sm);display:grid;place-items:center;font-size:24px;background:var(--ct);color:var(--cd)}
+.small b{font:400 18px var(--f-disp)}
+.small small{font-size:13px;font-weight:700;color:var(--sub);margin-top:-4px}
 </style><script type="module" src="/shared/errlog.js"></script></head><body><main>
 <div class="hero">
   <span class="mark"><i data-i="abc"></i></span>

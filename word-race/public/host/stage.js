@@ -1,7 +1,7 @@
 // stage.js — 빔 3D 무대 [3D]
 import * as THREE from 'three';
 import { RoomEnvironment } from '/vendor/RoomEnvironment.js';
-import { buildAvatar, clayKit, disposeClayCache, lighter } from '../shared/clay.js';
+import { buildAvatar, clayKit, clayLook, disposeClayCache, lighter } from '../shared/clay.js';
 import { playEmote } from '../shared/emotes.js';
 import { icon } from './ic.js';
 
@@ -15,24 +15,25 @@ const CAM = {
   podium: { el: .24, az: 0, V: 14.5, t: new THREE.Vector3(88, 3.6, 0) },
 };
 const CSS = `
-.wrs-root{position:absolute;inset:0;overflow:hidden;background-color:#FFF7EC;background-image:radial-gradient(#EADCC6 1.3px,transparent 1.5px);background-size:24px 24px}
+.wrs-root{position:absolute;inset:0;overflow:hidden;background:radial-gradient(900px 700px at -10% -15%,rgba(255,214,229,.55),transparent 65%),radial-gradient(900px 760px at 110% 110%,rgba(213,235,255,.6),transparent 65%),#FFF5EA}
 .wrs-root canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
-.wrs-ov{position:absolute;inset:0;pointer-events:none;overflow:hidden;font-family:"Pretendard Variable",Pretendard,system-ui,sans-serif;font-weight:800;color:#2B2433}
+.wrs-ov{position:absolute;inset:0;pointer-events:none;overflow:hidden;font-family:Pretendard,system-ui,sans-serif;font-weight:800;color:#3A3046}
 .wrs-a{position:absolute;left:0;top:0;will-change:transform}
-.wrs-tag{position:absolute;left:0;top:4px;transform:translateX(-50%);display:flex;align-items:center;gap:6px;background:#fff;border:2px solid #2B2433;border-radius:999px;padding:2px 12px 2px 6px;font-size:19px;line-height:1.25;white-space:nowrap;box-shadow:0 3px 0 #2B2433;transition:opacity .3s}
-.wrs-tag i{width:12px;height:12px;border-radius:50%;background:var(--c,#ffcf3f);border:1.5px solid #2B2433;flex:none}
+.wrs-tag{position:absolute;left:0;top:4px;transform:translateX(-50%);display:flex;align-items:center;gap:6px;background:#fff;border:0;border-radius:999px;padding:4px 14px 2px 9px;font:400 19px/1.25 Ssurround,Pretendard,sans-serif;white-space:nowrap;box-shadow:0 1px 2px rgba(120,80,60,.12),0 6px 14px -4px rgba(150,100,80,.4);transition:opacity .3s}
+.wrs-tag i{width:10px;height:10px;border-radius:50%;background:var(--c,#FF6FA0);border:0;box-shadow:0 0 0 2px rgba(255,255,255,.9);flex:none;margin-top:-2px}
 .wrs-tag span{max-width:var(--tagw,170px);overflow:hidden;text-overflow:ellipsis}
-.wrs-ov.dense .wrs-tag{font-size:16px;padding:2px 9px 2px 6px}
+.wrs-ov.dense .wrs-tag{font-size:16px;padding:3px 11px 1px 8px}
 .wrs-tag.off{opacity:.5}
-.wrs-tag.big{font-size:28px;padding:5px 16px 5px 10px}
-.wrs-chk{position:absolute;left:14px;top:-50px;width:40px;height:40px;border-radius:50%;background:#1FA971;color:#fff;font-size:24px;display:flex;align-items:center;justify-content:center;box-shadow:0 3px 0 #2B2433;border:2px solid #2B2433;animation:wrsPop .35s cubic-bezier(.3,1.8,.5,1)}
-.wrs-ico{position:absolute;left:0;top:-30px;width:64px;height:64px;border-radius:50%;display:grid;place-items:center;font-size:38px;background:#F5B400;color:#2B2433;border:2px solid #2B2433;box-shadow:0 3px 0 #2B2433;transform:translateX(-50%);animation:wrsRise 1.6s ease-out forwards}
-.wrs-z{position:absolute;left:18px;top:-30px;font-size:24px;color:#7a6f85;animation:wrsZ 2.2s ease-in-out infinite}
-.wrs-stk{position:absolute;left:0;top:-64px;font:400 44px/1 Jua,"Pretendard Variable",sans-serif;color:#fff;background:#FF4F7B;border:3px solid #2B2433;border-radius:18px;padding:8px 18px 4px;box-shadow:0 5px 0 #2B2433;white-space:nowrap;-webkit-text-stroke:5px #2B2433;paint-order:stroke fill;animation:wrsStk 2.1s cubic-bezier(.2,1.4,.4,1) forwards}
-.wrs-stk.big{font-size:64px;background:#FFC93C;padding:10px 24px 6px;top:-96px}
-.wrs-stk::before,.wrs-stk::after{content:"";position:absolute;width:22px;height:22px;background:#FFE27A;border:3px solid #2B2433;clip-path:polygon(50% 0,62% 38%,100% 50%,62% 62%,50% 100%,38% 62%,0 50%,38% 38%);animation:wrsTw .5s ease-in-out infinite alternate}
+.wrs-tag.big{font-size:28px;padding:7px 20px 4px 13px}
+.wrs-chk{position:absolute;left:14px;top:-50px;width:42px;height:42px;border-radius:50%;background:#22C39C;color:#fff;font-size:24px;display:flex;align-items:center;justify-content:center;box-shadow:0 4px 0 #12A07E,0 8px 14px -4px rgba(18,160,126,.45);border:0;animation:wrsPop .35s cubic-bezier(.3,1.8,.5,1)}
+.wrs-ico{position:absolute;left:0;top:-30px;width:64px;height:64px;border-radius:50%;display:grid;place-items:center;font-size:36px;background:#FFC23C;color:#5B3B00;border:0;box-shadow:0 5px 0 #E5A00F,0 10px 18px -6px rgba(160,110,20,.45);transform:translateX(-50%);animation:wrsRise 1.6s ease-out forwards}
+.wrs-z{position:absolute;left:18px;top:-30px;font:400 26px Ssurround,sans-serif;color:#A98BFF;-webkit-text-stroke:5px #fff;paint-order:stroke fill;animation:wrsZ 2.2s ease-in-out infinite}
+.wrs-stk{position:absolute;left:0;top:-64px;font:400 44px/1 Ssurround,Pretendard,sans-serif;color:#fff;background:#FF6FA0;border:0;border-radius:20px;padding:10px 20px 6px;box-shadow:0 6px 0 #E0507F,0 16px 28px -8px rgba(224,80,127,.5);white-space:nowrap;text-shadow:0 3px 0 rgba(0,0,0,.12);animation:wrsStk 2.1s cubic-bezier(.2,1.4,.4,1) forwards}
+.wrs-stk.big{font-size:64px;background:#FFC23C;color:#5B3B00;text-shadow:none;box-shadow:0 7px 0 #E5A00F,0 18px 30px -8px rgba(160,110,20,.5);padding:12px 26px 8px;top:-96px}
+.wrs-stk::before,.wrs-stk::after{content:"";position:absolute;width:24px;height:24px;background:#FFC23C;border:0;clip-path:polygon(50% 0,62% 38%,100% 50%,62% 62%,50% 100%,38% 62%,0 50%,38% 38%);animation:wrsTw .5s ease-in-out infinite alternate}
+.wrs-stk.big::before,.wrs-stk.big::after{background:#FF6FA0}
 .wrs-stk::before{left:-20px;top:-16px}.wrs-stk::after{right:-18px;bottom:-12px;animation-delay:.25s}
-.wrs-zs{position:absolute;left:14px;top:-40px;font:400 40px Jua,sans-serif;color:#9C8FD9;-webkit-text-stroke:5px #2B2433;paint-order:stroke fill;pointer-events:none}
+.wrs-zs{position:absolute;left:14px;top:-40px;font:400 40px Ssurround,sans-serif;color:#A98BFF;-webkit-text-stroke:7px #fff;paint-order:stroke fill;filter:drop-shadow(0 3px 4px rgba(134,103,230,.35));pointer-events:none}
 .wrs-zs b{position:absolute;left:0;top:0;font-weight:400;animation:wrsZ 2.4s ease-in-out infinite;opacity:0}
 .wrs-zs b:nth-child(2){animation-delay:.8s;font-size:.8em}.wrs-zs b:nth-child(3){animation-delay:1.6s;font-size:.65em}
 @keyframes wrsStk{0%{opacity:0;transform:translateX(-50%) scale(.2) rotate(-25deg)}14%{opacity:1;transform:translateX(-50%) scale(1.25) rotate(-4deg)}24%{transform:translateX(-50%) scale(1) rotate(-6deg)}80%{opacity:1;transform:translate(-50%,-12px) scale(1) rotate(-6deg)}100%{opacity:0;transform:translate(-50%,-40px) scale(.9) rotate(-6deg)}}
@@ -49,18 +50,17 @@ export async function createStage(container, opts = {}) {
   if (getComputedStyle(container).position === 'static') container.style.position = 'relative';
   const root = document.createElement('div'); root.className = 'wrs-root'; container.appendChild(root);
   const ov = document.createElement('div'); ov.className = 'wrs-ov';
-  try { await Promise.race([document.fonts.load('80px Jua'), new Promise(r => setTimeout(r, 1200))]); } catch (e) { }
+  try { await Promise.race([document.fonts.load('80px Ssurround'), new Promise(r => setTimeout(r, 1200))]); } catch (e) { }
 
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance' });
-  renderer.outputColorSpace = THREE.SRGBColorSpace; renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = .92;
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap; renderer.setClearColor(0, 0);
   root.appendChild(renderer.domElement); root.appendChild(ov);
   const scene = new THREE.Scene();
-  const pm = new THREE.PMREMGenerator(renderer); const envTex = pm.fromScene(new RoomEnvironment(), .04).texture; scene.environment = envTex; pm.dispose();
+  const look = clayLook(THREE, renderer, scene, RoomEnvironment); const envTex = look.env;
   const cam = new THREE.OrthographicCamera(-1, 1, 1, -1, .1, 200); scene.add(cam);
-  scene.add(new THREE.HemisphereLight(0xfff6f8, 0xb9a6d3, 1.35));
-  const sun = new THREE.DirectionalLight(0xfff0e4, 3.4); sun.castShadow = true;
+  const sun = look.sun; sun.intensity = 3; sun.castShadow = true;
   const lowQ = opts.quality === 'low';
+  clayKit(THREE).outline.visible = !lowQ;   // 낮은 화질: 외곽선 없이 (그리기 양 절반)
   sun.shadow.mapSize.set(lowQ ? 1024 : 2048, lowQ ? 1024 : 2048);
   Object.assign(sun.shadow.camera, { left: -17, right: 17, top: 14, bottom: -14, near: 1, far: 70 }); sun.shadow.bias = -.0004; sun.shadow.normalBias = .02;
   scene.add(sun, sun.target);
@@ -74,7 +74,7 @@ export async function createStage(container, opts = {}) {
   // ---------- helpers for props ----------
   function letterTex(ch, fg = '#ffffff') {
     const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d');
-    g.font = '200px Jua, "Noto Sans KR", system-ui, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.font = '200px Ssurround, "Noto Sans KR", system-ui, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
     g.fillStyle = 'rgba(80,40,90,.25)'; g.fillText(ch, 134, 146); g.fillStyle = fg; g.fillText(ch, 128, 138);
     const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; own.push(t); return t;
   }
@@ -358,6 +358,9 @@ export async function createStage(container, opts = {}) {
     return best;
   }
   let gameInfo = { spacing: 2, scale: 1 };
+  let reactBig = false, reactH = 0;
+  let faceFwdUntil = 0;   // 반응 장면 동안은 옆으로 돌지 않고 앞(카메라)을 본다
+  function reactEnd() { clearTimeout(reactH); if (!reactBig) return; reactBig = false; if (mode === 'game') layout(true); }
   function layout(animated = true, modeChanged = false) {
     const list = [...players.values()].filter(p => !p.leaving).sort((a, b) => teamCount ? ((a.data.team ?? 9) - (b.data.team ?? 9)) || a.order - b.order : a.order - b.order);
     const homes = new Map(), scales = new Map();
@@ -365,6 +368,17 @@ export async function createStage(container, opts = {}) {
       list.forEach(p => { homes.set(p, modeChanged || !p.home || Math.abs(p.home.x - SET.lobby.x) > 12 || p.teamDirty ? lobbySpot(p) : p.home); scales.set(p, 1); p.teamDirty = false; });
       sets.lobby.teamMats.clear();
       if (teamCount) for (let i = 0; i < teamCount; i++) { const w = 12 / teamCount, m = new THREE.Mesh(k.cyl(1, 1, .05, 40), k.clay(lighter(TEAM_COLORS[i], .55))); m.scale.set(w / 2 - .15, 1, 4); m.position.set(-6 + w * (i + .5), .05, .6); m.receiveShadow = true; sets.lobby.teamMats.add(m); }
+    } else if (mode === 'game' && reactBig) {
+      // 정답 공개 순간: 캐릭터를 크게, 여러 줄로 (뒷줄은 높고 깊게). 받침대는 잠깐 숨김
+      const n = list.length, rows = n <= 6 ? 1 : n <= 16 ? 2 : 3, cols = Math.ceil(n / rows);
+      const spacing = Math.min(3.9, 25 / Math.max(1, cols)), sc = Math.max(.9, Math.min(2.1, spacing / 1.6));
+      list.forEach((p, i) => {
+        const r = Math.floor(i / cols), c = i % cols, inRow = Math.min(cols, n - r * cols);
+        const x = (c - (inRow - 1) / 2) * spacing + (r % 2 ? spacing * .25 : 0);
+        const back = rows - 1 - r;   // 0 = 맨 앞줄
+        homes.set(p, new THREE.Vector3(SET.game.x + x, .8 + back * 2.5 * Math.min(1.5, sc), 1.6 - back * 1.6)); scales.set(p, sc * (1 - back * .06));
+      });
+      sets.game.peds.clear();
     } else if (mode === 'game') {
       const n = list.length, rows = n > 12 ? 2 : 1, cols = Math.ceil(n / rows);
       let gaps = 0; const gapAt = []; list.forEach((p, i) => { if (i && teamCount && rows === 1 && list[i - 1].data.team !== p.data.team) gaps++; gapAt.push(gaps); });
@@ -437,7 +451,7 @@ export async function createStage(container, opts = {}) {
     try { renderer.render(scene, cam); } catch (e) { console.error('[stage render]', e); }
     try { overlay(); } catch (e) { }
     // adaptive quality
-    if (opts.quality !== 'high') { frames.push(dt); if (frames.length > 120) { const avg = frames.reduce((a, b) => a + b) / frames.length; frames = []; if (avg > 1 / 42 && prFactor > .6) { prFactor -= .15; resize(); } } }
+    if (opts.quality !== 'high') { frames.push(dt); if (frames.length > 120) { const avg = frames.reduce((a, b) => a + b) / frames.length; frames = []; if (avg > 1 / 42) { if (prFactor > .6) { prFactor -= .15; resize(); } else if (k.outline.visible) k.outline.visible = false; /* 그래도 느리면 스티커 외곽선 끄기 */ } } }
     raf = requestAnimationFrame(frame);
   }
   function step(dt) {
@@ -474,7 +488,7 @@ export async function createStage(container, opts = {}) {
           const q = Math.min(1, j.t / j.d);
           if (j.fall) { p.pos.lerpVectors(j.from, j.to, q * q); av.air = .9; }
           else { p.pos.lerpVectors(j.from, j.to, q); p.pos.y += j.h * 4 * q * (1 - q); av.air = Math.abs(1 - 2 * q) * .7 * Math.min(1, j.h); }
-          const dx = j.to.x - j.from.x, dz = j.to.z - j.from.z; if (Math.hypot(dx, dz) > .5 && q < .85) yawT = Math.atan2(dx, dz);
+          const dx = j.to.x - j.from.x, dz = j.to.z - j.from.z; if (Math.hypot(dx, dz) > .5 && q < .85 && now > faceFwdUntil) yawT = Math.atan2(dx, dz);
           if (q >= 1) { p.jump = null; av.air = 0; av.bounce(j.fall ? .45 : Math.min(.4, .12 + j.h * .05)); if (j.fall || j.h > 3) puff(p.pos.clone()); p.dropping = false;
             if (p.hops > 0) { p.hops--; jump(p, p.home, { h: .9, d: .42, delay: .05 }); } }
         }
@@ -499,7 +513,7 @@ export async function createStage(container, opts = {}) {
       if (!(dancer && dancer.pid === p.pid) && (p.slump > .002 || p.sleepy || p._posed)) {
         const e = av.emote, kk = p.slump, sw = p.sleepy ? Math.sin(now * 1.5 + p.order) * .11 : 0;
         e.position.y = -.1 * kk + (p.sleepy ? -.03 - Math.abs(Math.sin(now * 1.5 + p.order)) * .03 : 0);
-        e.rotation.set(.24 * kk + (p.sleepy ? .1 : 0), 0, sw); e.scale.set(1 + .07 * kk, 1 - .1 * kk, 1 + .07 * kk);
+        e.rotation.set(-.1 * kk + (p.sleepy ? .1 : 0), 0, sw); e.scale.set(1 + .07 * kk, 1 - .1 * kk, 1 + .07 * kk);
         p._posed = p.slump > .002 || p.sleepy;
         if (!p._posed) { e.position.set(0, 0, 0); e.rotation.set(0, 0, 0); e.scale.set(1, 1, 1); }
       }
@@ -574,7 +588,7 @@ export async function createStage(container, opts = {}) {
       players.forEach(p => { if (!seen.has(p.pid) && !p.leaving) { p.leaving = true; p.leaveT = 0; sparkBurst(p.pos.clone().add(new THREE.Vector3(0, .8, 0)), 14); puff(p.pos.clone()); if (crown.parent === p.av.crownAnchor) { scene.attach(crown); crown.visible = false; leader = null; } changed = true; } });
       if (changed) layout(true);
     }),
-    setMode: safe('setMode', m => { if (!CAM[m] || m === mode) return; mode = m; if (m !== 'podium') stopDance(); resetPose(); camTo(1, 0, 0, .5); if (m === 'lobby') players.forEach(p => setFlame(p, 0));
+    setMode: safe('setMode', m => { if (!CAM[m] || m === mode) return; clearTimeout(reactH); reactBig = false; mode = m; if (m !== 'podium') stopDance(); resetPose(); camTo(1, 0, 0, .5); if (m === 'lobby') players.forEach(p => setFlame(p, 0));
       layout(true, true); setCamMode(m); if (m !== 'podium') fireT = 0; }),
     setTeams: safe('setTeams', n => { teamCount = n && n >= 2 ? Math.min(4, n) : null; players.forEach(p => { p.av && p.av.setTeamColor(teamColorOf(p)); p.teamDirty = true; updDom(p); }); layout(true); }),
     markAnswered: safe('markAnswered', pid => {
@@ -582,10 +596,12 @@ export async function createStage(container, opts = {}) {
       if (!p.jump) jump(p, p.home || p.pos, { h: .8, d: .38 });
       const b = document.createElement('div'); b.className = 'wrs-chk'; b.innerHTML = icon('check', '', 3); p.head.appendChild(b); p.chk = b;
     }),
-    clearAnswered: safe('clearAnswered', () => { resetPose(); players.forEach(p => { p.answered = false; if (p.chk) { p.chk.remove(); p.chk = null; } p.mood = 'idle'; p.tempMood = null; p.hops = 0; }); }),
+    clearAnswered: safe('clearAnswered', () => { reactEnd(); resetPose(); players.forEach(p => { p.answered = false; if (p.chk) { p.chk.remove(); p.chk = null; } p.mood = 'idle'; p.tempMood = null; p.hops = 0; }); }),
     // map[pid] = { ok, answered?, fast?, streak? } — 맞힘: 점프 + 반짝(가장 빠른 친구는 더 크게) / 틀림: 털썩 / 안 냄: 꾸벅꾸벅
-    reveal: safe('reveal', (map = {}) => {
+    reveal: safe('reveal', (map = {}, o = {}) => {
       resetPose();
+      // 반응 크게 보기: 캐릭터들이 앞으로 크게 뛰어나와 웃고/울고, o.hold(기본 2.8초) 뒤 제자리로
+      if (mode === 'game' && o.big !== false && !calm()) { clearTimeout(reactH); reactBig = true; faceFwdUntil = now + (o.hold || 2800) / 1000 + 1.6; layout(false); reactH = setTimeout(reactEnd, o.hold || 2800); }
       players.forEach(p => {
         if (p.chk) { p.chk.remove(); p.chk = null; } const r = map[p.pid]; if (!r) return;
         const top = p.pos.clone().add(new THREE.Vector3(0, 1.4 * p.scale, 0));
@@ -596,6 +612,7 @@ export async function createStage(container, opts = {}) {
         } else if (r.ok) { p.mood = 'happy'; jump(p, p.home || p.pos, { h: 1.15, d: .45, delay: rnd(.03, .3), hops: 2 }); sparkBurst(top, 14); }
         else if (r.answered === false) { p.mood = 'sleep'; p.sleepy = true; const z = document.createElement('div'); z.className = 'wrs-zs'; z.innerHTML = '<b>Z</b><b>z</b><b>z</b>'; p.head.appendChild(z); p.zs = z; }
         else { p.mood = 'sad'; p.slumpT = 1; p.av && p.av.bounce(.3); setTimeout(() => { if (!disposed && p.av && p.slumpT) puff(p.pos.clone(), 5); }, 260); }
+        if (reactBig && !p.jump && p.av) jump(p, p.home, { h: .9, d: .42, delay: rnd(0, .2) });
         if (typeof r.streak === 'number') setFlame(p, r.streak);
       });
     }),

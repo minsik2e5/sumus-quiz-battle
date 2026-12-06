@@ -1,88 +1,94 @@
 /* 이름표(plate) + 칭호(title) 리본 — /shared/plate.js 의 plateHtml() 이 만든 HTML 용. 그림 파일 없이 CSS 만.
+   디자인 v2 "말랑 캐릭터" (REDESIGN.md §8): 검은 테두리·검은 오프셋 그림자 없음. 흰/색 판 + 은은한 그림자 또는 같은 색 진한 입체, 이름은 Ssurround.
    크기는 모두 em: .np { --np-fs } 하나로 키우고 줄인다 (sm 15 · md 20 · lg 30px). 빔 화면에서도 읽히게 굵고 대비 크게. */
-.np { --np-fs: 20px; --np-bw: max(2px, .1em); font-size: var(--np-fs); position: relative; display: inline-flex; align-items: center; gap: .3em;
+.np { --np-fs: 20px; font-size: var(--np-fs); position: relative; display: inline-flex; align-items: center; gap: .3em;
   max-width: 100%; min-width: 0; vertical-align: middle; line-height: 1; letter-spacing: 0; }
 .np-sm { --np-fs: 15px; } .np-md { --np-fs: 20px; } .np-lg { --np-fs: 30px; }
 
+/* 기본 이름표: 흰 알약 + 분홍 점 + 은은한 그림자 */
 .np-plate { position: relative; display: inline-flex; align-items: center; justify-content: center; gap: .3em; min-width: 0; max-width: 100%;
-  height: 1.8em; padding: 0 .7em; border: var(--np-bw) solid var(--ink, #2B2433); border-radius: 999px; background: #fff;
-  box-shadow: 0 .13em 0 var(--ink, #2B2433); color: var(--ink, #2B2433); white-space: nowrap; flex: 0 1 auto; }
-.np-name { font-family: Jua, "Pretendard Variable", Pretendard, system-ui, sans-serif; font-weight: 400; overflow: hidden; text-overflow: ellipsis;
+  height: 1.8em; padding: 0 .8em 0 .7em; border: 0; border-radius: 999px; background: #fff;
+  box-shadow: 0 .06em .1em rgba(120, 80, 60, .1), 0 .25em .6em -.2em rgba(150, 100, 80, .35); color: var(--ink, #3A3046); white-space: nowrap; flex: 0 1 auto; }
+.np-p-none .np-plate::before { content: ""; flex: none; width: .45em; height: .45em; border-radius: 50%; background: var(--pink, #FF6FA0); }
+.np-name { font-family: var(--f-disp, Ssurround), Ssurround, Pretendard, system-ui, sans-serif; font-weight: 400; overflow: hidden; text-overflow: ellipsis;
   min-width: 0; padding-top: .08em; }
 
 /* 등수 동그라미 (opts.rank) */
-.np-rk { flex: none; display: grid; place-items: center; min-width: 1.25em; height: 1.25em; padding: 0 .2em; margin-left: -.35em; border-radius: 999px;
-  font: 400 .78em/1 Jua, Pretendard, sans-serif; background: #fff; color: #2B2433; border: max(1.5px, .08em) solid #2B2433; }
-.np-rk.m1 { background: #FFD43B; } .np-rk.m2 { background: #DDE3EA; } .np-rk.m3 { background: #F0B27A; }
+.np-rk { flex: none; display: grid; place-items: center; min-width: 1.25em; height: 1.25em; padding: .06em .2em 0; margin-left: -.35em; border-radius: 999px;
+  font: 400 .78em/1 var(--f-disp, Ssurround), Ssurround, Pretendard, sans-serif; background: var(--soft, #F7EFE6); color: var(--ink, #3A3046); }
+.np-p-none .np-rk { margin-left: -.25em; }
+.np-p-none:has(.np-rk) .np-plate::before { display: none; }
+.np-rk.m1 { background: #FFC23C; color: #5B3B00; } .np-rk.m2 { background: #DCE2EA; } .np-rk.m3 { background: #F5B98A; color: #6B3A12; }
 
-/* ---------- 이름표 9종 ---------- */
+/* ---------- 이름표 9종 (같은 색 진한 입체 · 테두리 없음) ---------- */
 /* 나무판: 결 + 못 두 개 */
-.np-p-wood .np-plate { border-radius: .32em; padding: 0 1em; border-color: #5E3B1C; color: #FFF8EC; text-shadow: 0 .07em 0 #5E3B1C;
+.np-p-wood .np-plate { border-radius: .32em; padding: 0 1em; color: #FFF8EC; text-shadow: 0 .07em 0 rgba(94, 59, 28, .7);
   background:
-    radial-gradient(circle at .5em 50%, #5E3B1C .1em, #E9C08C .11em, transparent .16em),
-    radial-gradient(circle at calc(100% - .5em) 50%, #5E3B1C .1em, #E9C08C .11em, transparent .16em),
-    repeating-linear-gradient(176deg, rgba(94, 59, 28, .16) 0 .07em, transparent .07em .38em),
-    linear-gradient(#D69A5C, #B27434);
-  box-shadow: 0 .13em 0 #5E3B1C; }
+    radial-gradient(circle at .5em 50%, #7A4E27 .1em, #E9C08C .11em, transparent .16em),
+    radial-gradient(circle at calc(100% - .5em) 50%, #7A4E27 .1em, #E9C08C .11em, transparent .16em),
+    repeating-linear-gradient(176deg, rgba(94, 59, 28, .14) 0 .07em, transparent .07em .38em),
+    linear-gradient(#D9A066, #B87C3C);
+  box-shadow: 0 .16em 0 #8F5C2A, 0 .35em .6em -.25em rgba(120, 70, 30, .45); }
 /* 칠판: 초록 판 + 나무 테 + 분필 글씨 */
-.np-p-chalk .np-plate { border-radius: .22em; border: max(3px, .16em) solid #B07A45; color: #fff; text-shadow: 0 0 .08em rgba(255, 255, 255, .8);
-  background: radial-gradient(ellipse at 30% 30%, rgba(255, 255, 255, .12), transparent 60%), linear-gradient(#36684F, #28533E);
-  box-shadow: 0 .13em 0 #2B2433, inset 0 0 0 .05em rgba(0, 0, 0, .25); }
+.np-p-chalk .np-plate { border-radius: .26em; color: #fff; text-shadow: 0 0 .08em rgba(255, 255, 255, .8);
+  background: radial-gradient(ellipse at 30% 30%, rgba(255, 255, 255, .12), transparent 60%), linear-gradient(#3B6F55, #2C5A43);
+  box-shadow: inset 0 0 0 .14em #C08A55, 0 .16em 0 #9A6A3A, 0 .35em .6em -.25em rgba(40, 80, 60, .45); }
 /* 네온: 어두운 판 + 분홍 빛 (가운데 글자는 흰색이라 빔에서도 읽힘) */
-.np-p-neon .np-plate { background: #1E1533; border-color: #FF4F7B; color: #fff;
+.np-p-neon .np-plate { background: #251A3D; color: #fff;
   text-shadow: 0 0 .1em #ff9ab6, 0 0 .32em #FF4F7B;
-  box-shadow: 0 0 .32em rgba(255, 79, 123, .75), inset 0 0 .3em rgba(255, 79, 123, .55), 0 .13em 0 #2B2433; }
+  box-shadow: inset 0 0 0 .09em #FF6FA0, 0 0 .4em rgba(255, 79, 123, .65), inset 0 0 .3em rgba(255, 79, 123, .5), 0 .16em 0 #150E26; }
 /* 벚꽃: 연분홍 + 꽃잎 점 */
-.np-p-sakura .np-plate { border-color: #D63460; color: #7A1838;
+.np-p-sakura .np-plate { color: #A0284F;
   background:
     radial-gradient(circle at 14% 28%, #fff .13em, transparent .15em),
     radial-gradient(circle at 88% 72%, #fff .11em, transparent .13em),
     radial-gradient(circle at 74% 20%, #FF9DB8 .12em, transparent .14em),
     radial-gradient(circle at 26% 80%, #FF9DB8 .09em, transparent .11em),
-    linear-gradient(#FFEFF3, #FFC6D5);
-  box-shadow: 0 .13em 0 #D63460; }
-.np-p-sakura .np-plate::before { content: ""; position: absolute; left: -.28em; top: -.3em; width: .62em; height: .62em; border-radius: 0 70% 0 70%;
-  background: #FF8FB0; border: max(1.5px, .07em) solid #D63460; transform: rotate(-20deg); }
-/* 픽셀: 각진 모서리 (테두리를 그림자로 그려 모서리가 계단처럼 빈다) */
-.np-p-pixel .np-plate { border: 0; border-radius: 0; background: #4FB8EA; color: #fff; text-shadow: .08em .08em 0 #173556; margin: .12em;
-  box-shadow: 0 -.12em 0 #173556, 0 .12em 0 #173556, -.12em 0 0 #173556, .12em 0 0 #173556, 0 .26em 0 rgba(23, 53, 86, .45),
-    inset .1em .1em 0 rgba(255, 255, 255, .38), inset -.1em -.1em 0 rgba(0, 0, 0, .14); }
+    linear-gradient(#FFF0F4, #FFCADA);
+  box-shadow: 0 .16em 0 #F59AB6, 0 .35em .6em -.25em rgba(224, 80, 127, .4); }
+.np-p-sakura .np-plate::before { content: ""; position: absolute; left: -.24em; top: -.26em; width: .62em; height: .62em; border-radius: 0 70% 0 70%;
+  background: #FF8FB0; box-shadow: 0 .06em 0 #E0507F; transform: rotate(-20deg); }
+/* 픽셀: 각진 모서리 (입체를 계단처럼) */
+.np-p-pixel .np-plate { border-radius: .12em; background: #4FB8EA; color: #fff; text-shadow: .08em .08em 0 #2A7FB0; margin: .06em;
+  box-shadow: .12em 0 0 #2A7FB0, -.12em 0 0 #2A7FB0, 0 .16em 0 #2A7FB0, .12em .16em 0 #2A7FB0, -.12em .16em 0 #2A7FB0,
+    inset .1em .1em 0 rgba(255, 255, 255, .38), inset -.1em -.1em 0 rgba(0, 0, 0, .1); }
 /* 우주: 남색 + 별 */
-.np-p-space .np-plate { border-color: #9775FA; color: #fff; text-shadow: 0 0 .16em #b9a6ff;
+.np-p-space .np-plate { color: #fff; text-shadow: 0 0 .16em #b9a6ff;
   background:
     radial-gradient(circle at 18% 30%, #fff .045em, transparent .065em),
     radial-gradient(circle at 63% 78%, #fff .04em, transparent .06em),
     radial-gradient(circle at 86% 26%, #FFE58A .055em, transparent .075em),
     radial-gradient(circle at 40% 18%, #fff .03em, transparent .05em),
     radial-gradient(circle at 8% 75%, #FFE58A .035em, transparent .055em),
-    linear-gradient(135deg, #2D1C63, #172452 60%, #3E1F73);
-  box-shadow: 0 .13em 0 #2B2433, 0 0 .25em rgba(151, 117, 250, .45); }
+    linear-gradient(135deg, #3A2A7A, #22306A 60%, #4A2B85);
+  box-shadow: 0 .16em 0 #1A1A48, 0 0 .3em rgba(151, 117, 250, .45); }
 /* 그래피티: 형광 줄무늬 + 외곽선 글씨 */
 .np-p-graffiti .np-plate { border-radius: .45em .9em .5em .85em; transform: rotate(-2deg); color: #fff; font-style: italic;
   background: linear-gradient(100deg, #FFE14D 0 34%, #7DEBB2 34% 66%, #74C7FF 66%);
-  -webkit-text-stroke: .12em #2B2433; paint-order: stroke fill; text-shadow: .07em .08em 0 #FF4F7B; }
-/* 금테: 금빛 판 + 두 겹 테 */
-.np-p-gold .np-plate { border: max(2px, .12em) solid #8A5D00; color: #4E3300; text-shadow: 0 .05em 0 rgba(255, 255, 255, .65);
-  background: linear-gradient(180deg, #FFF3B8 0%, #FFD43B 44%, #E8A317 56%, #FFE27A 100%);
-  box-shadow: inset 0 0 0 .08em #FFF5C6, 0 .13em 0 #8A5D00, 0 0 .3em rgba(255, 196, 0, .45); }
+  -webkit-text-stroke: .1em var(--ink, #3A3046); paint-order: stroke fill; text-shadow: .07em .08em 0 #FF6FA0;
+  box-shadow: 0 .16em 0 #4FA3E0, 0 .35em .6em -.25em rgba(60, 120, 200, .4); }
+/* 금테: 금빛 판 */
+.np-p-gold .np-plate { color: #5A3A00; text-shadow: 0 .05em 0 rgba(255, 255, 255, .65);
+  background: linear-gradient(180deg, #FFF3B8 0%, #FFD43B 44%, #F0AE1E 56%, #FFE27A 100%);
+  box-shadow: inset 0 0 0 .08em #FFF5C6, 0 .16em 0 #C88A0A, 0 0 .35em rgba(255, 196, 0, .5); }
 
-/* ---------- 칭호 리본 ---------- */
-.np-rib { --rib: #FF4F7B; --rib-t: #fff; position: relative; display: inline-flex; align-items: center; height: 1.55em; padding: 0 .95em;
-  font: 800 .56em/1 "Pretendard Variable", Pretendard, system-ui, sans-serif; letter-spacing: -.01em; white-space: nowrap; flex: none;
-  color: var(--rib-t); background: var(--rib); border-block: max(1.5px, .12em) solid #2B2433;
+/* ---------- 칭호 리본 (테두리 없는 색 리본) ---------- */
+.np-rib { --rib: #FF6FA0; --rib-t: #fff; position: relative; display: inline-flex; align-items: center; height: 1.6em; padding: .06em 1em 0;
+  font: 400 .56em/1 var(--f-disp, Ssurround), Ssurround, Pretendard, system-ui, sans-serif; letter-spacing: 0; white-space: nowrap; flex: none;
+  color: var(--rib-t); background: var(--rib);
   clip-path: polygon(0 0, 100% 0, calc(100% - .55em) 50%, 100% 100%, 0 100%, .55em 50%); }
 .np-rib-solo { font-size: calc(var(--np-fs, 20px) * .62); }
 .np-rib-solo.np-sm { --np-fs: 15px; } .np-rib-solo.np-md { --np-fs: 20px; } .np-rib-solo.np-lg { --np-fs: 30px; }
-.np-t-top .np-rib { position: absolute; left: 50%; bottom: calc(100% - .5em); transform: translateX(-50%) rotate(-2.5deg); z-index: 1; }
+.np-t-top .np-rib { position: absolute; left: 50%; bottom: calc(100% - .45em); transform: translateX(-50%) rotate(-2.5deg); z-index: 1; }
 .np-t-side .np-plate { flex: 0 0 auto; }
-.np-t-side .np-rib { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; display: block; line-height: calc(1.55em - 2 * max(1.5px, .12em)); }
+.np-t-side .np-rib { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; display: block; line-height: 1.6em; }
 /* 작은 이름표 옆 칭호는 너무 작아지지 않게 */
 .np-sm.np-t-side .np-rib { font-size: .7em; }
-.r-rookie { --rib: #1FA971; }
-.r-wordhunter { --rib: #3D7BF5; }
-.r-comeback { --rib: #FF4F7B; }
-.r-attend { --rib: #E8A317; }
-.r-streak { --rib: #EF4352; }
-.r-speller { --rib: #8B5CF6; }
-.r-champion { --rib: linear-gradient(#FFE27A, #F5B400); --rib-t: #4E3300; }
-.r-mvp { --rib: #2B2433; --rib-t: #FFD43B; }
+.r-rookie { --rib: #22C39C; }
+.r-wordhunter { --rib: #4FA3FF; }
+.r-comeback { --rib: #FF6FA0; }
+.r-attend { --rib: #F2A516; }
+.r-streak { --rib: #FF6286; }
+.r-speller { --rib: #A98BFF; }
+.r-champion { --rib: linear-gradient(#FFE27A, #F5B400); --rib-t: #5A3A00; }
+.r-mvp { --rib: #3A3046; --rib-t: #FFD43B; }

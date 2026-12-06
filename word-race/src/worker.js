@@ -15,7 +15,7 @@ function serveStatic(path) {
   if (!f) return new Response('찾을 수 없어요', { status: 404, headers: { 'content-type': 'text/plain; charset=utf-8' } });
   let body = f.body;
   if (f.bin) { body = BIN.get(path); if (!body) { body = Uint8Array.from(atob(f.body), (c) => c.charCodeAt(0)); BIN.set(path, body); } }
-  const cache = path.startsWith('/vendor/') || path.startsWith('/sounds/') ? 'public, max-age=86400' : 'no-cache';
+  const cache = path.startsWith('/fonts/') ? 'public, max-age=2592000, immutable' : path.startsWith('/vendor/') || path.startsWith('/sounds/') ? 'public, max-age=86400' : 'no-cache';
   return new Response(body, { headers: { 'content-type': f.type, 'cache-control': cache } });
 }
 

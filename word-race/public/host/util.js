@@ -46,7 +46,7 @@ export const ANIMAL_EMOJI = {
 const AV_URL = new Map();       // key → dataURL
 const AV_WAIT = new Set();      // 그리는 중인 key
 let clayP = null;
-const AV_SIZE = 192;            // 한 크기로만 그려서 캐시를 아낀다 (CSS 로 줄임)
+const AV_SIZE = 320;            // 한 크기로만 그려서 캐시를 아낀다 (CSS 로 줄임)
 function avKey(a, opts) { return JSON.stringify([a || {}, opts.teamColor || '', opts.mood || '']); }
 function avRequest(key, a, opts) {
   if (AV_WAIT.has(key)) return;

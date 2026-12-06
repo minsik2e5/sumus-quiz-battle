@@ -471,7 +471,7 @@ export function createSetup(root, { books, trivia, triviaCats, defaultTime, onCh
   function renderKinds() {
     $('#sKinds', root).innerHTML = KINDS.map(k => `
       <button class="kind ${S.kinds.includes(k.id) ? 'on' : ''}" data-kind="${k.id}" title="${esc(k.ex)}">
-        ${icon(k.icon)}<b>${k.title}</b><small>${k.sub}</small></button>`).join('');
+        ${icon(k.icon)}<b>${k.title.replace(/\s*→\s*/g, ` ${icon('arrow-right', 'arr', 2.6)} `)}</b><small>${k.sub}</small></button>`).join('');
   }
 
   /* ---------------- 위: 단계 표시 ---------------- */

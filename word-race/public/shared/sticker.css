@@ -1,48 +1,91 @@
-/* 말랑 워드 레이스 — "스티커북" 디자인 토큰 (모든 화면 공통). 시안: public/lab/mock (저장소 밖) */
-/* 글꼴: Pretendard(본문) · Jua(큰 숫자·제목). 워커 번들이 커지지 않게 CDN 으로 받는다. */
-@import url("https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css");
-@import url("https://fonts.googleapis.com/css2?family=Jua&display=swap");
+/* 말랑 워드 레이스 — 디자인 토큰 v2 "말랑 캐릭터" (모든 화면 공통). 규칙: REDESIGN.md §8
+   - 검은 테두리·검은 오프셋 그림자 없음. 카드는 흰 바탕 + 은은한 그림자, 버튼은 아래쪽 입체(같은 색 진한 버전).
+   - 글꼴은 우리 서버에서 (/fonts, 한글 2,350자 + 영문·숫자·기호). 제목·숫자·버튼 = Ssurround, 본문 = Pretendard 500/700/800. */
+@font-face{font-family:Pretendard;font-weight:100 549;font-display:swap;src:url(/fonts/Pretendard-Medium.woff2) format("woff2")}
+@font-face{font-family:Pretendard;font-weight:550 749;font-display:swap;src:url(/fonts/Pretendard-Bold.woff2) format("woff2")}
+@font-face{font-family:Pretendard;font-weight:750 1000;font-display:swap;src:url(/fonts/Pretendard-ExtraBold.woff2) format("woff2")}
+/* Ssurround 에 빈 글자(° × ÷ – — 화살표 ①-⑤ ■ ▲ ◆ ●)는 빼서 Pretendard 로 그린다 */
+@font-face{font-family:Ssurround;font-weight:100 1000;font-display:swap;src:url(/fonts/Cafe24Ssurround.woff2) format("woff2");unicode-range:U+0-AF,U+B1-D6,U+D8-F6,U+F8-2012,U+2015-218F,U+2194-245F,U+2465-259F,U+25A1-25B1,U+25B3-25C5,U+25C7-25CE,U+25D0-10FFFF}
 
 :root{
-  /* surface */
-  --bg:#FFF7EC; --dot:#EADCC6; --card:#FFFFFF; --paper:#FBF3E7; --rule:#EFE3D2;
-  /* ink */
-  --ink:#2B2433; --muted:#6E6578; --faint:#A79FAF;
-  /* semantic */
-  --word:#3D7BF5;  --word-t:#E3ECFE; --word-d:#2559C9;
-  --gram:#8B5CF6;  --gram-t:#EEE7FE; --gram-d:#6A3FD6;
-  --pass:#1FA971;  --pass-t:#DDF4EA; --pass-d:#14845A;
-  --quiz:#F5B400;  --quiz-t:#FFF1C7; --quiz-d:#B98500;
-  --point:#E8A317; --point-t:#FDF0D3; --point-d:#9A6A06;
-  --pink:#FF4F7B;  --pink-t:#FFE3EA; --pink-d:#D63460;
-  /* answers (Kahoot set) */
-  --a1:#EF4352; --a2:#2F6FE4; --a3:#F5B400; --a4:#1FA971;
-  /* shape */
-  --r:20px; --r-sm:14px; --bw:2px; --lift:5px;
+  /* 글꼴 */
+  --f-body:Pretendard,"Apple SD Gothic Neo","Malgun Gothic",system-ui,sans-serif;
+  --f-disp:Ssurround,Pretendard,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;
+  /* 바탕 */
+  --bg:#FFF5EA; --card:#FFFFFF; --paper:#FFF8F1; --soft:#F7EFE6; --line:#F1E6DA; --rule:#F1E6DA; --dot:#F1E6DA;
+  /* 글자 */
+  --ink:#3A3046; --sub:#8F849C; --muted:#8F849C; --faint:#BDB3C7;
+  /* 영역 색 (c / 옅은 t / 진한 d = 입체 아랫면·진한 글자) */
+  --word:#4FA3FF;  --word-t:#E3F0FF; --word-d:#2F7FDB;
+  --gram:#A98BFF;  --gram-t:#F0EBFF; --gram-d:#8667E6;
+  --pass:#22C39C;  --pass-t:#DDF7EF; --pass-d:#12A07E;
+  --quiz:#FFC23C;  --quiz-t:#FFF3D1; --quiz-d:#E5A00F;
+  --point:#F2A516; --point-t:#FFF2D6; --point-d:#B57A00;
+  --pink:#FF6FA0;  --pink-t:#FFE6EF; --pink-d:#E0507F;
+  --red:#FF6286;   --red-d:#E0416A;
+  --orange:#FF7A45; --orange-d:#E0562A;
+  /* 보기 4색 (● ▲ ■ ★) — 노랑 위 글자는 --a3-ink */
+  --a1:#FF6286; --a1-d:#E0416A; --a2:#4FA3FF; --a2-d:#2F7FDB; --a3:#FFC23C; --a3-d:#E5A00F; --a3-ink:#5B3B00; --a4:#22C39C; --a4-d:#12A07E;
+  /* 모양 (이 값만 쓴다) */
+  --r-xs:10px; --r-sm:14px; --r:20px; --r-lg:28px; --r-xl:34px;
+  --sh:0 1px 0 rgba(120,80,60,.04),0 10px 28px -12px rgba(160,100,70,.28);
+  --sh-lg:0 2px 0 rgba(120,80,60,.04),0 18px 44px -14px rgba(160,100,70,.32);
+  --lip:6px; --lip-c:#EFE2D4;
+  /* 예전 토큰 호환 (검은 선·검은 그림자 없애기) */
+  --bw:0px; --lift:0px;
 }
 *{box-sizing:border-box;margin:0;padding:0}
 html,body{height:100%}
 body{
-  font-family:"Pretendard Variable",Pretendard,system-ui,sans-serif; color:var(--ink);
-  background-color:var(--bg);
-  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24'%3E%3Ccircle cx='2' cy='2' r='1.3' fill='%23EADCC6'/%3E%3C/svg%3E");
+  font-family:var(--f-body); font-weight:500; color:var(--ink);
+  background:
+    radial-gradient(900px 700px at -10% -15%, rgba(255,214,229,.55), transparent 65%),
+    radial-gradient(900px 760px at 110% 110%, rgba(213,235,255,.6), transparent 65%),
+    var(--bg);
+  background-attachment:fixed;
   -webkit-font-smoothing:antialiased; letter-spacing:-0.01em;
 }
-.display{font-family:Jua,Pretendard,sans-serif;font-weight:400;letter-spacing:0}
+.display{font-family:var(--f-disp);font-weight:400;letter-spacing:0}
 .num{font-variant-numeric:tabular-nums}
+.sub{color:var(--sub)}
 
 /* icons */
 .ic{width:1em;height:1em;flex:none;display:inline-block;vertical-align:-0.14em}
 
-/* chunky surfaces */
-.card{background:var(--card);border:var(--bw) solid var(--ink);border-radius:var(--r);box-shadow:0 var(--lift) 0 var(--ink)}
-.btn{display:inline-flex;align-items:center;justify-content:center;gap:10px;font:inherit;font-weight:800;color:var(--ink);
-  background:#fff;border:var(--bw) solid var(--ink);border-radius:18px;box-shadow:0 var(--lift) 0 var(--ink);cursor:pointer;white-space:nowrap}
-.btn.pink{background:var(--pink);color:#fff}
-.btn.pressed{transform:translateY(var(--lift));box-shadow:0 0 0 var(--ink)}
-.chip{display:inline-flex;align-items:center;gap:6px;font-weight:700;border:var(--bw) solid var(--ink);border-radius:999px;background:#fff;box-shadow:0 3px 0 var(--ink);white-space:nowrap}
-.tag{display:inline-flex;align-items:center;gap:5px;font-weight:700;border-radius:999px;white-space:nowrap}
-.kbd{display:inline-flex;align-items:center;justify-content:center;border:var(--bw) solid var(--ink);border-radius:10px;background:#fff;font-weight:800}
+/* 카드: 흰 바탕 + 은은한 그림자 */
+.card{background:var(--card);border:0;border-radius:var(--r-lg);box-shadow:var(--sh)}
+.card.flat{box-shadow:none;background:var(--paper)}
+
+/* 버튼: 말랑 입체 (색 버튼은 --c / --cd 로) */
+.btn{--c:#fff;--cd:var(--lip-c);--fg:var(--ink);
+  display:inline-flex;align-items:center;justify-content:center;gap:10px;min-height:48px;padding:0 20px;
+  font-family:var(--f-disp);font-weight:400;font-size:18px;color:var(--fg);letter-spacing:0;
+  background:var(--c);border:0;border-radius:var(--r);box-shadow:0 var(--lip) 0 var(--cd);cursor:pointer;white-space:nowrap;
+  transition:transform .08s, box-shadow .08s}
+.btn:active,.btn.pressed{transform:translateY(calc(var(--lip) - 2px));box-shadow:0 2px 0 var(--cd)}
+.btn:disabled,.btn.off{filter:saturate(.3) opacity(.6);cursor:default}
+.btn.pink{--c:var(--pink);--cd:var(--pink-d);--fg:#fff}
+.btn.mint,.btn.green{--c:var(--pass);--cd:var(--pass-d);--fg:#fff}
+.btn.sky,.btn.blue{--c:var(--word);--cd:var(--word-d);--fg:#fff}
+.btn.purple{--c:var(--gram);--cd:var(--gram-d);--fg:#fff}
+.btn.yellow{--c:var(--quiz);--cd:var(--quiz-d);--fg:var(--a3-ink)}
+.btn.red{--c:var(--red);--cd:var(--red-d);--fg:#fff}
+.btn.ghost{--c:var(--soft);--cd:transparent;box-shadow:none;font-family:var(--f-body);font-weight:700}
+
+/* 칩·태그 */
+.chip{display:inline-flex;align-items:center;gap:6px;font-weight:700;border:0;border-radius:999px;background:#fff;box-shadow:var(--sh);white-space:nowrap}
+.tag{display:inline-flex;align-items:center;gap:5px;font-weight:700;border-radius:999px;white-space:nowrap;background:var(--ct,var(--soft));color:var(--cd,var(--ink))}
+.kbd{display:inline-flex;align-items:center;justify-content:center;border:0;border-radius:var(--r-xs);background:#fff;box-shadow:0 3px 0 var(--lip-c);font-weight:800}
+
+/* 세그먼트 (여러 개 중 하나) */
+.seg{display:flex;gap:6px;padding:5px;background:var(--soft);border-radius:var(--r)}
+.seg>*{flex:1;min-height:44px;display:grid;place-items:center;border:0;border-radius:var(--r-sm);background:none;font:700 16px var(--f-body);color:var(--sub);cursor:pointer}
+.seg>.on,.seg>[aria-pressed="true"]{background:#fff;color:var(--ink);font-weight:800;box-shadow:0 2px 6px rgba(120,80,60,.12)}
+
+/* 스위치 */
+.switch{position:relative;width:52px;height:30px;flex:none;border-radius:99px;background:#E6DDD2;transition:background .15s}
+.switch::after{content:"";position:absolute;top:3px;left:3px;width:24px;height:24px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.18);transition:left .15s}
+.switch.on{background:var(--pass)}.switch.on::after{left:25px}
 
 .t-word{--c:var(--word);--ct:var(--word-t);--cd:var(--word-d)}
 .t-gram{--c:var(--gram);--ct:var(--gram-t);--cd:var(--gram-d)}
@@ -51,5 +94,5 @@ body{
 .t-point{--c:var(--point);--ct:var(--point-t);--cd:var(--point-d)}
 .t-pink{--c:var(--pink);--ct:var(--pink-t);--cd:var(--pink-d)}
 
-/* brand mark */
-.mark{display:inline-flex;align-items:center;justify-content:center;background:var(--pink);color:#fff;border:var(--bw) solid var(--ink);box-shadow:0 4px 0 var(--ink)}
+/* brand mark (캐릭터 얼굴이 들어가는 분홍 둥근 칸) */
+.mark{display:inline-flex;align-items:center;justify-content:center;overflow:hidden;background:var(--pink-t);color:var(--pink-d);border:0;border-radius:30%;box-shadow:var(--sh)}

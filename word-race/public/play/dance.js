@@ -14,15 +14,10 @@ async function ensure(T, box) {
     const canvas = document.createElement('canvas');
     canvas.className = 'dance-cv';
     const renderer = new T.WebGLRenderer({ canvas, alpha: true, antialias: true, powerPreference: 'low-power' });
-    renderer.outputColorSpace = T.SRGBColorSpace; renderer.toneMapping = T.ACESFilmicToneMapping; renderer.toneMappingExposure = 0.95;
     renderer.setClearColor(0x000000, 0);
     const scene = new T.Scene();
-    try {
-      const { RoomEnvironment } = await import('/vendor/RoomEnvironment.js');
-      const pm = new T.PMREMGenerator(renderer); scene.environment = pm.fromScene(new RoomEnvironment(), 0.04).texture; pm.dispose();
-    } catch { /* 환경광 없이 */ }
-    scene.add(new T.HemisphereLight(0xfff6f8, 0xb9a6d3, 1.4));
-    const sun = new T.DirectionalLight(0xfff0e4, 3.2); sun.position.set(3, 6, 6); scene.add(sun);
+    const [{ RoomEnvironment }, { clayLook }] = await Promise.all([import('/vendor/RoomEnvironment.js'), import('/shared/clay.js')]);
+    clayLook(T, renderer, scene, RoomEnvironment);   // 빔·이미지와 같은 조명
     const cam = new T.PerspectiveCamera(24, 1, 0.1, 60);
     D.R = { renderer, scene, cam, canvas };
   }

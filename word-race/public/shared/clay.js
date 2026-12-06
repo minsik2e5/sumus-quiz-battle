@@ -60,6 +60,7 @@ export const lighter = (h, t = .5) => mix(h, '#ffffff', t);
 export const darker = (h, t = .2) => mix(h, '#2b1f2e', t);
 
 const A = .70, B = .66, C = .64;
+const EYE = .62, TONE = .3;   // 손그림 점 눈 크기 (1 = 예전 큰 눈)
 let K = null;
 export function clayKit(T) {
   if (K && K.T === T) return K;
@@ -99,6 +100,55 @@ export function clayKit(T) {
       });
     },
   };
+  // ---- 손그림 스티커 느낌: 2단 툰 음영 + 검은 외곽선 ----
+  const grad = new T.DataTexture(new Uint8Array([222, 214, 222, 255, 255, 255, 255, 255]), 2, 1, T.RGBAFormat);
+  grad.magFilter = grad.minFilter = T.NearestFilter; grad.needsUpdate = true;
+  K.grad = grad;
+  K.outline = new T.ShaderMaterial({
+    side: T.BackSide, uniforms: { th: { value: .03 } },
+    vertexShader: 'uniform float th; attribute vec3 onormal; void main(){ vec4 mv = modelViewMatrix * vec4(position,1.0); vec3 n = normalize(normalMatrix * onormal); mv.xyz += n * th; gl_Position = projectionMatrix * mv; }',
+    fragmentShader: 'void main(){ gl_FragColor = vec4(0.17,0.13,0.16,1.0); }',
+  });
+  K.ink = new T.MeshBasicMaterial({ color: 0x2b2129 });
+  const TOON = new WeakMap();
+  // 외곽선용 부드러운 법선: 같은 자리 꼭짓점의 법선을 평균 (모서리가 갈라지지 않게). 지오메트리마다 한 번.
+  K.olGeo = g => {
+    if (g.attributes.onormal) return g;
+    const P = g.attributes.position, N = g.attributes.normal, n = P.count, key = new Array(n), acc = new Map();
+    for (let i = 0; i < n; i++) {
+      const kk = Math.round(P.getX(i) * 1e4) + '|' + Math.round(P.getY(i) * 1e4) + '|' + Math.round(P.getZ(i) * 1e4); key[i] = kk;
+      let a = acc.get(kk); if (!a) acc.set(kk, a = [0, 0, 0]); a[0] += N.getX(i); a[1] += N.getY(i); a[2] += N.getZ(i);
+    }
+    const arr = new Float32Array(n * 3);
+    for (let i = 0; i < n; i++) { const a = acc.get(key[i]), l = Math.hypot(a[0], a[1], a[2]) || 1; arr[i * 3] = a[0] / l; arr[i * 3 + 1] = a[1] / l; arr[i * 3 + 2] = a[2] / l; }
+    g.setAttribute('onormal', new T.BufferAttribute(arr, 3)); return g;
+  };
+  // 물리 재질 → 툰 재질 (색·무늬 그림·투명도 유지). 아주 어두운 색(눈·코·입)은 평평한 먹색.
+  K.toonMat = m => {
+    if (!m || m.isMeshToonMaterial || m.isMeshBasicMaterial || m.isShaderMaterial || !(m.isMeshStandardMaterial)) return m;
+    let t = TOON.get(m); if (t) return t;
+    const c = m.color || new T.Color(1, 1, 1);
+    if (!m.map && !m.transparent && (c.r + c.g + c.b) / 3 < .12) t = K.ink;
+    else if (m.transparent) t = new T.MeshBasicMaterial({ color: c, map: m.map || null, transparent: true, opacity: Math.min(1, (m.opacity ?? 1) + .1), depthWrite: m.depthWrite, side: m.side });
+    else t = new T.MeshToonMaterial({ color: c, map: m.map || null, gradientMap: grad, side: m.side, emissive: m.emissive || new T.Color(0), emissiveIntensity: m.emissiveIntensity ?? 1 });
+    TOON.set(m, t); return t;
+  };
+  // 무리 전체를 툰으로 + 큰 덩어리에 외곽선 (이미 한 것은 건너뜀)
+  K.toonify = (root, { outline = true, min = .1 } = {}) => {
+    const list = []; root.traverse(o => { if (o.isMesh && !o.userData.ol && !o.userData.toon) list.push(o); });
+    const ws = new T.Vector3();
+    for (const m of list) {
+      m.userData.toon = 1;
+      if (Array.isArray(m.material)) continue;
+      m.material = K.toonMat(m.material);
+      if (!outline || m.userData.noOutline || !m.material.isMeshToonMaterial || !m.geometry || !m.geometry.attributes.normal) continue;
+      if (!m.geometry.boundingSphere) m.geometry.computeBoundingSphere();
+      m.getWorldScale(ws); const r = m.geometry.boundingSphere.radius * Math.max(ws.x, ws.y, ws.z) / Math.max(1e-6, root.getWorldScale(new T.Vector3()).x);
+      if (r < min) continue;
+      const o = new T.Mesh(K.olGeo(m.geometry), K.outline); o.userData.ol = 1; o.renderOrder = -1; o.castShadow = false; o.receiveShadow = false; o.raycast = () => {};
+      m.add(o);
+    }
+  };
   return K;
 }
 export function disposeClayCache() {
@@ -115,7 +165,7 @@ function mk(k, geo, mat, p, s, r) {
 }
 
 export function buildAvatar(T, specIn, { teamColor } = {}) {
-  const k = clayKit(T), spec = normSpec(specIn), an = spec.animal, col = spec.color;
+  const k = clayKit(T), spec = normSpec(specIn), an = spec.animal, col = mix(spec.color, '#fff8f0', TONE);   // 손그림 느낌: 고른 색을 살짝 연하게
   const Z = new T.Vector3(0, 0, 1);
   const surf = (x, y, side = 1) => {
     const t = Math.max(0, 1 - x * x / (A * A) - y * y / (B * B)), z = side * C * Math.sqrt(t);
@@ -235,9 +285,23 @@ export function buildAvatar(T, specIn, { teamColor } = {}) {
     const closed = mk(k, k.torus(.06, .018, Math.PI), eyeM, [0, .03, .02], [1, .6, 1], [0, 0, Math.PI]); eg.add(closed);
     const brow = mk(k, k.cap(.017, .1), eyeM, [0, .17, .02], 1, [0, 0, Math.PI / 2 + (s < 0 ? .35 : -.35)]); eg.add(brow);
     const custom = customEye(T, k, spec.eyes, s, cfg.eyeLift || 0); if (custom) eg.add(custom);
-    eyes.push({ eg, open, happy, closed, brow, s, custom });
+    const tear = new T.Group(); tear.visible = false; eg.add(tear);
+    tear.add(mk(k, k.torus(.075, .02, Math.PI), k.sweat(), [0, -.01, .035], [1.05, .9, .6], [0, 0, Math.PI]));
+    const stream = mk(k, k.cap(.028, .13), k.sweat(), [s * .025, -.19, .03], [1, 1, .45], [0, 0, s * .12]); tear.add(stream);
+    const drop = mk(k, S, k.sweat(), [s * .03, -.3, .04], [.034, .044, .028]); tear.add(drop);
+    eyes.push({ eg, open, happy, closed, brow, s, custom, tear, drop });
   });
-  each(s => { const c = mk(k, S, k.std('#ff9fb3', .9), null, [.095, .06, .03]); stick(c, s * cfg.cheekX, cfg.cheekY, 0); });
+  const cheeks = [];
+  const blushM = k.Mt('blush', () => new T.MeshBasicMaterial({ color: 0xffc6d2 })), hatchM = k.Mt('hatch', () => new T.MeshBasicMaterial({ color: 0xf07d99 }));
+  each(s => {
+    const c = mk(k, S, blushM, null, [.1, .062, .03]); stick(c, s * cfg.cheekX, cfg.cheekY, 0); cheeks.push(c);
+    [-1, 0, 1].forEach(i => stick(mk(k, k.cap(.012, .045), hatchM, null, [1, 1, .5]), s * cfg.cheekX + i * .036, cfg.cheekY, .026, -.55));
+  });
+  // 기쁠 때 머리 둘레 반짝이 별
+  const twinkle = new T.Group(); twinkle.visible = false; core.add(twinkle);
+  [[-.8, 1.2, .26, .14], [.84, 1.05, .3, .11], [-.7, .42, .34, .085], [.76, .46, .32, .09]].forEach(([x, y, z, sc], i) => {
+    const st = mk(k, k.star(1, .42, .35), k.gold(), [x, y - B, z], sc, [0, 0, i * .5]); st.userData.base = sc; st.userData.ph = i * 1.7; st.userData.noOutline = 1; twinkle.add(st);
+  });
 
   // mouth
   const mg = new T.Group();
@@ -281,7 +345,7 @@ export function buildAvatar(T, specIn, { teamColor } = {}) {
   const setTeamColor = c => {
     if (scarf) { scarf.removeFromParent(); scarf = null; }
     if (!c || spec.outfit !== 'none') return;
-    scarf = teamScarf(T, api, c, k);
+    scarf = teamScarf(T, api, c, k); if (k.toonify) k.toonify(group);
   };
 
   group.traverse(o => { if (o.isMesh && !o.castShadow) o.castShadow = false; });
@@ -301,7 +365,10 @@ export function buildAvatar(T, specIn, { teamColor } = {}) {
       const cmo = !!mouth.custom && idle; if (mouth.custom) mouth.custom.visible = cmo;
       if (mouth.low) mouth.low.rotation.x = hp || wo ? .55 : cmo ? mouth.beakOpen : 0;
       else { mouth.smile.visible = idle && !cmo; mouth.open.visible = hp; mouth.o.visible = wo || sl; mouth.o.scale.set(sl ? .03 : .045, sl ? .035 : .06, .025); mouth.frown.visible = sd; }
-      sweat.visible = sd;
+      sweat.visible = false;
+      eyes.forEach(e => { e.tear.visible = sd; });
+      twinkle.visible = hp;
+      cheeks.forEach(c => c.scale.set(hp ? .125 : .1, hp ? .075 : .062, .03));
     },
     tick(dt, t) {
       dt = Math.min(dt || 0, .05); const tt = t + st.ph, m = st.mood;
@@ -310,8 +377,13 @@ export function buildAvatar(T, specIn, { teamColor } = {}) {
       st.sv += (-170 * st.sq - 12 * st.sv) * dt; st.sq += st.sv * dt;
       let br = 1 + Math.sin(tt * 2.6) * .022, armT = .32 + Math.sin(tt * 2.6) * .04, armX = 0, lx = 0, lz = 0, bob = 0, es = 1;
       if (m === 'happy') { armT = 2.5 + Math.sin(tt * 13) * .3; lz = Math.sin(tt * 7) * .09; bob = Math.abs(Math.sin(tt * 7)) * .06; }
-      else if (m === 'sad') { armT = .08; armX = -.25; lx = .17; br = 1 + Math.sin(tt * 1.6) * .015; sweat.position.y = .3 - ((tt * .6) % 1) * .18; }
+      else if (m === 'sad') {
+        armT = .08; armX = -.25; lx = -.06; br = 1 + Math.sin(tt * 1.6) * .015; es = 1.1; lz = Math.sin(tt * 9) * .025;
+        eyes.forEach((e, i) => { const q = (tt * 1.5 + i * .5) % 1; e.drop.position.y = -.27 - q * .32; e.drop.scale.setScalar(.04 * (1 - q * .5)); e.drop.scale.y *= 1.3; });
+        if (mouth.frown) mouth.frown.scale.x = mw * (1.15 + Math.sin(tt * 16) * .1);
+      }
       else if (m === 'wow') { armT = 1.25 + Math.sin(tt * 20) * .05; armX = -.35; lx = -.1; es = 1.22; }
+      if (m === 'happy') twinkle.children.forEach(c => { const v = .75 + Math.sin(tt * 6 + c.userData.ph) * .35; c.scale.setScalar(c.userData.base * v); c.rotation.z = tt * 1.5 + c.userData.ph; });
       else if (m === 'sleep') { armT = .12; lz = .13; lx = .06; br = 1 + Math.sin(tt * 1.3) * .04; }
       const sw = Math.sin(tt * 14) * .7 * (api.walk || 0), f = Math.min(1, dt * 10);
       arms.forEach((a, i) => { const s = i ? 1 : -1; a.rotation.z += (s * armT - a.rotation.z) * f; a.rotation.x += (armX + s * sw - a.rotation.x) * f; });
@@ -319,7 +391,7 @@ export function buildAvatar(T, specIn, { teamColor } = {}) {
       const sy = (1 - st.sq) * br * (1 + air * .14), sx = (1 + st.sq * .55) * (1 - air * .06) / Math.sqrt(br);
       squash.scale.set(sx, sy, sx); squash.position.y = bob + (api.lift || 0);
       lean.rotation.x += (lx - lean.rotation.x) * f; lean.rotation.z += (lz - lean.rotation.z) * f;
-      eyes.forEach(e => { e.open.scale.set(es, es * bl, 1); if (e.custom) e.custom.scale.set(1, bl, 1); });
+      eyes.forEach(e => { e.open.scale.set(es * EYE, es * bl * EYE, 1); if (e.custom) e.custom.scale.set(1, bl, 1); });
     },
     // 장면에서 빼고, 이 캐릭터만 쓰던 지오메트리(합친 것·튜브 등, 공용 캐시 제외)를 정리
     dispose() { group.removeFromParent(); group.traverse(o => { if (o.isMesh && o.geometry && !k.cached.has(o.geometry)) o.geometry.dispose(); }); },
@@ -328,7 +400,24 @@ export function buildAvatar(T, specIn, { teamColor } = {}) {
   api.tick(0, 0);
   api.itemSet = addItems(T, api, spec, k);   // 모자·얼굴·옷·손·효과 (tick 을 감싸고 topY/height/crownAnchor 를 고친다)
   setTeamColor(teamColor);
+  k.toonify(group);
   return api;
+}
+
+// ---------- 공통 조명·색감 (빔 무대와 이미지가 같은 느낌) ----------
+// Neutral 톤매핑: 파스텔 색이 탁해지지 않게. 위 큰 빛 + 앞쪽 부드러운 보조광 + 뒤 테두리 빛(림)으로 입체감.
+export function clayLook(T, renderer, scene, RoomEnvironment, { shadow = false, shadowSize = 2048 } = {}) {
+  renderer.outputColorSpace = T.SRGBColorSpace;
+  renderer.toneMapping = T.NeutralToneMapping ?? T.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.0;
+  const pm = new T.PMREMGenerator(renderer); const env = pm.fromScene(new RoomEnvironment(), .04).texture; scene.environment = env; pm.dispose();
+  scene.environmentIntensity = .9;
+  const hemi = new T.HemisphereLight(0xfff8fb, 0xc9b6e0, 1.25);
+  const sun = new T.DirectionalLight(0xfff2e6, 2.6); sun.position.set(3, 7, 6);
+  const fill = new T.DirectionalLight(0xffe9f2, .9); fill.position.set(-5, 2, 4);
+  const rim = new T.DirectionalLight(0xffffff, 2.2); rim.position.set(-2, 4, -6);
+  scene.add(hemi, sun, fill, rim);
+  if (shadow) { sun.castShadow = true; sun.shadow.mapSize.set(shadowSize, shadowSize); }
+  return { hemi, sun, fill, rim, env };
 }
 
 // ---------- avatarImage (phones) ----------
@@ -347,16 +436,29 @@ async function ensureR() {
     const { RoomEnvironment } = await import('/vendor/RoomEnvironment.js');
     const canvas = document.createElement('canvas');
     const renderer = new T.WebGLRenderer({ canvas, alpha: true, antialias: true, preserveDrawingBuffer: true });
-    renderer.setPixelRatio(1); renderer.outputColorSpace = T.SRGBColorSpace; renderer.toneMapping = T.ACESFilmicToneMapping; renderer.toneMappingExposure = .95;
-    renderer.setClearColor(0x000000, 0);
-    const scene = new T.Scene(); const pm = new T.PMREMGenerator(renderer); scene.environment = pm.fromScene(new RoomEnvironment(), .04).texture; pm.dispose();
-    scene.add(new T.HemisphereLight(0xfff6f8, 0xb9a6d3, 1.4));
-    const sun = new T.DirectionalLight(0xfff0e4, 3.2); sun.position.set(3, 6, 6); scene.add(sun);
+    renderer.setPixelRatio(1); renderer.setClearColor(0x000000, 0);
+    const scene = new T.Scene(); clayLook(T, renderer, scene, RoomEnvironment);
     const cam = new T.PerspectiveCamera(24, 1, .1, 50);
     R = { T, renderer, scene, cam, canvas };
   }
   clearTimeout(rTimer);
   return R;
+}
+// 손그림 스티커 테두리: 그림 둘레에 흰 띠 + 먹색 띠 (그림은 테두리 자리만큼 살짝 줄여 가운데)
+function stickerize(src, px) {
+  const out = document.createElement('canvas'); out.width = out.height = px; const g = out.getContext('2d');
+  const pad = Math.round(px * .06), inner = px - pad * 2, wB = Math.max(2, px * .032), wW = Math.max(1.5, px * .022);
+  // 희미한 가장자리 점(반짝이 등)이 털처럼 번지지 않게: 알파를 반 넘으면 1, 아니면 0 인 모양 틀
+  const mask = document.createElement('canvas'); mask.width = mask.height = px; const mg = mask.getContext('2d');
+  mg.drawImage(src, pad, pad, inner, inner);
+  const id = mg.getImageData(0, 0, px, px), d = id.data; for (let i = 3; i < d.length; i += 4) d[i] = d[i] > 110 ? 255 : 0; mg.putImageData(id, 0, 0);
+  const ring = (r, col) => {
+    const t = document.createElement('canvas'); t.width = t.height = px; const tg = t.getContext('2d');
+    const n = 32; for (const rr of [r, r * .55]) for (let i = 0; i < n; i++) { const a = i / n * Math.PI * 2; tg.drawImage(mask, Math.cos(a) * rr, Math.sin(a) * rr); }
+    tg.globalCompositeOperation = 'source-in'; tg.fillStyle = col; tg.fillRect(0, 0, px, px); g.drawImage(t, 0, 0);
+  };
+  ring(wB, '#2b2129'); ring(wW, '#ffffff'); g.drawImage(src, pad, pad, inner, inner);
+  return out.toDataURL('image/png');
 }
 // 아바타 하나를 그려 PNG dataURL 로. o: {mood, teamColor, rotY, elev, ghost, minExt}
 // ghost 면 아이템만 화면에 꽉 차게 잡는다 (꾸미기 탭 썸네일). 몸은 ghost:'hide' 면 안 보이게(깊이만 써서 몸 뒤 부분은 가림),
@@ -386,8 +488,9 @@ async function renderImg(s, size, o = {}) {
   const c = box.getCenter(new T.Vector3()), sz = box.getSize(new T.Vector3());
   const ext = Math.max(sz.x, sz.y) * .62 + .08, dist = ext / Math.tan(12 * Math.PI / 180);
   cam.position.set(c.x, c.y + dist * (o.elev ?? .18), c.z + dist); cam.lookAt(c);
-  renderer.setSize(size, size, false); renderer.render(scene, cam);
-  const url = canvas.toDataURL('image/png');
+  const px = Math.round(size * Math.min(2, Math.max(1, (typeof devicePixelRatio === 'number' ? devicePixelRatio : 1))));
+  renderer.setSize(px, px, false); renderer.render(scene, cam);
+  const url = o.ghost || o.frame || o.noSticker ? canvas.toDataURL('image/png') : stickerize(canvas, px);
   av.dispose();
   rTimer = setTimeout(() => { try { R.renderer.dispose(); R.renderer.forceContextLoss(); } catch (e) { } R = null; }, 2500);
   return url;

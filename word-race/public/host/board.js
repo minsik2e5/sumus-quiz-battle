@@ -92,8 +92,8 @@ export function createBoard(root, finalRoot, ctx) {
           rk.textContent = p.rank;
           r.className = r.className.replace(/\btop\d\b/g, '') + (p.rank <= 3 ? ' top' + p.rank : '');
           const mv = $('.b-move', r);
-          if (p.prevRank != null && p.prevRank > p.rank) { mv.textContent = '▲' + (p.prevRank - p.rank); mv.className = 'b-move up'; moved = true; }
-          else if (p.prevRank != null && p.prevRank < p.rank) { mv.textContent = '▼' + (p.rank - p.prevRank); mv.className = 'b-move down'; }
+          if (p.prevRank != null && p.prevRank > p.rank) { mv.innerHTML = icon('arrow-up', '', 3) + (p.prevRank - p.rank); mv.className = 'b-move up'; moved = true; }
+          else if (p.prevRank != null && p.prevRank < p.rank) { mv.innerHTML = icon('arrow-down', '', 3) + (p.rank - p.prevRank); mv.className = 'b-move down'; }
           else if (p.prevRank == null) { mv.textContent = 'NEW'; mv.className = 'b-move new'; }
         }
       }),

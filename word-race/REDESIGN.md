@@ -92,3 +92,20 @@ API:
 - 백업: 매일 새벽 3시(한국) 크론 → Academy 전체(반·학생·포인트·기록·보상·규칙·세트)를 KV `CONTENT` 의 `backup:YYYY-MM-DD` 에 JSON 저장(35일 뒤 자동 삭제).
   `GET /api/teacher/backups` → `{backups:[{date, size, students, points}]}` / `POST /api/teacher/backup/now` / `POST /api/teacher/backup/restore {date}` (되돌리기 전에 지금 상태를 `backup:before-restore-<시각>` 으로 먼저 저장).
 - 결과 카드: 게임 기록에 문제별 정답률을 저장. `GET /api/teacher/game?id=` 응답에 `missed:[{word, meaning, wrong, of}]` (많이 틀린 순 10개) 추가. `GET /api/teacher/games` 각 게임에 `top3:[{name, avatar, score}]`.
+
+## 8. 디자인 v2 "말랑 캐릭터" (테두리 없는 깔끔한 카드 + 손그림 스티커 캐릭터)
+
+시안 그림(저장소 밖, 이름은 가짜): 빔 `…/scratchpad/design/d/e-host.png`, 폰 `…/scratchpad/design/d/e-phone.png`, 시안 HTML·CSS `…/scratchpad/design/d/gen.mjs` (CSS 값은 여기서 가져다 쓴다).
+
+- **검은 테두리·검은 오프셋 그림자는 모두 없앤다.** `--bw` `--lift` 는 0 으로 바뀌었다(예전 규칙이 자동으로 꺼짐). `border:… var(--ink)` 나 `box-shadow:0 Npx 0 var(--ink)` 를 직접 쓴 곳은 고친다.
+- 카드: 흰 바탕 `border-radius:var(--r-lg)` + `box-shadow:var(--sh)` (큰 판은 `--sh-lg`). 카드 안 구역 나눔은 옅은 선 `var(--line)` 이나 `var(--paper)` 바탕.
+- 버튼: 색 바탕 + 아래쪽 입체 `box-shadow:0 var(--lip) 0 <진한 색>` (`.btn.pink/.mint/.sky/.purple/.yellow/.red`, 흰 버튼은 `--lip-c`). 누르면 내려감. 테두리 없음.
+- 보기 4개: `--a1..a4` 바탕 + `--a1-d..a4-d` 입체, 노랑 위 글자 `--a3-ink`. 모양 아이콘은 흰 반투명 동그라미 안.
+- 글꼴: 제목·큰 숫자·버튼·이름표 = `var(--f-disp)` (Ssurround), 본문 = `var(--f-body)` (Pretendard 500/700/800 만 있음). CDN 금지 — `/fonts` 에 있다.
+- 모서리: `--r-xs 10 / --r-sm 14 / --r 20 / --r-lg 28 / --r-xl 34`, 알약 999px. 이 값만 쓴다.
+- 색: 글자 `--ink`, 보조 글자 `--sub`, 옅은 바탕 `--soft`/`--paper`, 선 `--line`. 영역 색 `--word/--gram/--pass/--quiz/--point/--pink` (각 `-t` 옅은, `-d` 진한).
+- 바탕: body 에 크림색 + 분홍/하늘 번짐(sticker.css 에 있음). 점무늬 없음.
+- 컴포넌트(공통): `.card` `.btn` `.chip` `.tag` `.kbd` `.seg`(여럿 중 하나) `.switch`(켜기/끄기) `.mark`.
+- **캐릭터가 주인공**: 캐릭터 그림은 크게, 그림자 타원 위에 세운다. 캐릭터 그림은 손그림 스티커(흰·검 테두리 포함)로 바뀐다 — 그림을 원·네모 칸에 잘라 넣지 말고 그대로 둔다(테두리가 잘리지 않게 여유를 둔다).
+- 반응: 정답 = 웃는 얼굴(mood happy), 오답 = 우는 얼굴(mood sad), 안 냄 = 졸음. 폰은 정답 "정답!" / 오답 "아깝다!" 화면에 내 캐릭터를 크게.
+- 이모지 금지·버튼 높이 ≥ 48px·390px 폰 가로 스크롤 금지 규칙은 그대로.

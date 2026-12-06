@@ -513,9 +513,9 @@ async function openStudent(id) {
   const s = r.student, games = r.games || [], log = r.log || [];
   const cls = S.classes.find((c) => c.id === s.classId);
   const wins = games.filter((g) => g.rank === 1).length;
-  const avg = games.length ? (games.reduce((a, g) => a + g.rank, 0) / games.length).toFixed(1) : '—';
+  const avg = games.length ? (games.reduce((a, g) => a + g.rank, 0) / games.length).toFixed(1) : '<span class="na">—</span>';
   const cor = games.reduce((a, g) => a + (g.correct || 0), 0), tot = games.reduce((a, g) => a + (g.total || 0), 0);
-  const rate = tot ? Math.round((cor / tot) * 100) + '%' : '—';
+  const rate = tot ? Math.round((cor / tot) * 100) + '%' : '<span class="na">—</span>';
   const amt = bulkAmt() || 10;
   // 캐릭터 아이템을 푸는 기록 (서버 state 의 stats)
   const rec = s.stats || byId(id)?.stats || null;
@@ -577,7 +577,7 @@ async function openGame(id) {
     <div class="d-stats">
       <div class="d-stat"><b>${g.players}</b><span>참가 인원</span></div>
       <div class="d-stat"><b>${g.questions}</b><span>문제 수</span></div>
-      <div class="d-stat"><b>${tot ? Math.round((cor / tot) * 100) + '%' : '—'}</b><span>반 정답률</span></div>
+      <div class="d-stat"><b>${tot ? Math.round((cor / tot) * 100) + '%' : '<span class="na">—</span>'}</b><span>반 정답률</span></div>
       <div class="d-stat"><b>${fmt(given)}</b><span>준 포인트</span></div>
     </div>
     <h4 class="d-sec">${icon('trophy')} 결과</h4>

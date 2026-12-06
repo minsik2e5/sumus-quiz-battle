@@ -20,6 +20,15 @@ function grammarHtml(text, gtype) {
 }
 const segsOf = (text) => [...String(text).matchAll(/\[\[(.+?)\]\]/g)].map(m => m[1]);
 const NUMS = ['①', '②', '③', '④'];
+// '영어 → 뜻' 의 화살표는 제목 글꼴(Ssurround)에 모양이 없어서 아이콘으로 바꿔 그린다
+const arrowed = s => esc(s).replace(/\s*→\s*/g, ` ${icon('arrow-right', 'arr', 2.6)} `);
+// 보기 모양 (● ▲ ■ ★) — 폰과 같은 순서. 흰 반투명 동그라미 안에 그린다
+const SHAPE_SVG = [
+  '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="currentColor"/></svg>',
+  '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.2c.5 0 .9.3 1.2.7l8.3 14.6c.6 1-.1 2.2-1.2 2.2H3.7c-1.1 0-1.8-1.2-1.2-2.2L10.8 3.9c.3-.4.7-.7 1.2-.7z" fill="currentColor"/></svg>',
+  '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="3.5" width="17" height="17" rx="3.5" fill="currentColor"/></svg>',
+  '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5l2.9 6 6.6.9-4.8 4.6 1.2 6.5L12 17.4l-5.9 3.1 1.2-6.5L2.5 9.4l6.6-.9z" fill="currentColor" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/></svg>',
+];
 // 문제 종류가 바뀔 때 띄우는 띠 (다음은 영어 쓰기!)
 const TYPE_NAME = { mc_en_ko: ['abc', '영어 → 뜻'], mc_ko_en: ['language', '뜻 → 영어'], type_ko: ['pencil', '뜻 쓰기'], type_en: ['keyboard', '영어 쓰기'], trivia: ['bulb', '상식 퀴즈'] };
 const WORD_KINDS = new Set(['mc_en_ko', 'mc_ko_en', 'type_ko', 'type_en']);
@@ -34,6 +43,8 @@ export function overtakesOf(ranking = []) {
   return out.sort((a, b) => a.rank - b.rank || b.jump - a.jump);
 }
 const RING_R = 96, RING_C = 2 * Math.PI * RING_R;
+// 정답 공개 첫 순간: 3D 무대가 캐릭터 반응(점프·울음·졸음)을 크게 보여 주는 동안 화면 아래쪽을 비워 둔다
+const REACT_MS = 2600;
 
 export function createGame(root, ctx) {
   root.innerHTML = `
@@ -61,6 +72,7 @@ export function createGame(root, ctx) {
     <div class="q-choices" id="gChoices"></div>
     <div class="q-typing card" id="gTyping" hidden></div>
     <div class="q-typed" id="gTyped" hidden></div>
+    <div class="rv-bar" id="gRv" aria-live="polite"></div>
     <div class="q-paused" id="gPaused" hidden><div>${icon('player-pause')}잠깐 멈춤!</div><small>선생님이 다시 시작하면 계속해요</small></div>`;
 
   const R = id => $('#' + id, root);
@@ -72,6 +84,7 @@ export function createGame(root, ctx) {
   let lastTypeKey = null;  // 직전 문제 종류 (띠 보여주기용)
   let intro = null, introQi = -1;   // 마지막 문제 소개 (FINAL QUESTION)
   let sayWord = '';
+  let reactTimer = 0;
 
   /* ---------------- 타이머 (rAF, 쓰기만 함) ---------------- */
   const ring = R('gRing'), secEl = R('gSec'), timerEl = R('gTimer');
@@ -142,7 +155,8 @@ export function createGame(root, ctx) {
   function showQuestion(nq, { restore = false } = {}) {
     cdToken++; hideOverlay();
     q = nq; revealed = false; frozenLeft = null; lastSec = -1;
-    root.classList.remove('revealed');
+    clearTimeout(reactTimer);
+    root.classList.remove('revealed', 'react');
     const kind = q.isTrivia ? 'trivia' : q.kind;
     const card = R('gCard');
     const area = areaOf(kind, q.cat);
@@ -150,7 +164,7 @@ export function createGame(root, ctx) {
     R('gTimer').className = `q-timer t-${area}`;
     R('gNum').textContent = `${q.n} / ${q.total}`;
     const kl = kind === 'grammar' ? [q.cat === '지문' ? 'file-text' : 'text-grammar', `${q.cat === '지문' ? '지문' : '문법'}${q.part ? ' · ' + q.part : ''}`] : (KIND_LABEL[kind] || ['abc', '']);
-    R('gKind').innerHTML = `${icon(kl[0])}${esc(kl[1])}`;
+    R('gKind').innerHTML = `${icon(kl[0])}${arrowed(kl[1])}`;
     R('gKind').className = 'q-kind';
     const pos = kind === 'grammar' ? (GTYPE_LABEL[q.gtype] || '') : !q.isTrivia && q.pos ? (POS_NAME[q.pos] || q.pos) : '';
     R('gPos').textContent = pos; R('gPos').hidden = !pos;
@@ -194,9 +208,9 @@ export function createGame(root, ctx) {
       choices.classList.toggle('two', q.choices.length === 2);
       choices.innerHTML = q.choices.map((c0, i) => { const c = segs ? (segs[i] || c0) : c0; return `
         <div class="tile c${i}" style="--d:${i * 70}ms">
-          <span class="t-num">${NUMS[i]}</span>
+          <span class="t-num">${SHAPE_SVG[i] || ctx.shapes[i]}</span>
           <span class="t-txt ${kind === 'mc_ko_en' ? 'en' : ''}">${esc(c)}</span>
-          <span class="t-shape">${ctx.shapes[i]}</span>
+          <span class="t-shape">${NUMS[i]}</span>
           <span class="t-bar"></span><span class="t-cnt"></span>
         </div>`; }).join('');
       requestAnimationFrame(() => $$('.t-txt', choices).forEach(t => fitText(t, kind === 'mc_ko_en' ? 58 : 50, 26, { lines: 2 })));
@@ -236,7 +250,7 @@ export function createGame(root, ctx) {
     $$('.type-ribbon').forEach(x => x.remove());
     const t = document.createElement('div');
     t.className = `type-ribbon t-${area}`;
-    t.innerHTML = `<span class="tr-ic">${icon(ic)}</span><small>${lead}</small><b>${esc(name)}!</b>`;
+    t.innerHTML = `<span class="tr-ic">${icon(ic)}</span><small>${lead}</small><b>${arrowed(name)}!</b>`;
     $('#frame').append(t);
     setTimeout(() => t.remove(), 1250);
   }
@@ -326,6 +340,10 @@ export function createGame(root, ctx) {
     revealed = true; cancelAnimationFrame(raf);
     R('gPaused').hidden = true;
     root.classList.add('revealed');
+    // 첫 2.6초: 위쪽 작은 정답 띠만 → 그 뒤 보기별 인원·쓴 답·통계
+    clearTimeout(reactTimer);
+    root.classList.add('react');
+    reactTimer = setTimeout(() => { if (tok === revealToken) root.classList.remove('react'); }, REACT_MS);
     if (!q || q.qi !== r.qi) {
       // 새로고침 직후 등: 문제 정보가 없으면 정답만
       q = { qi: r.qi, kind: r.kind, prompt: '', n: r.qi + 1, total: '?', choices: null };
@@ -334,6 +352,17 @@ export function createGame(root, ctx) {
     const okN = results.filter(x => x.ok).length;
     const total = Math.max(results.length, +R('gCountOf').textContent || 0);
     const map = {}; for (const x of results) map[x.pid] = { ok: !!x.ok, answered: x.answered !== false, fast: x.pid === r.fastest, streak: typeof x.streak === 'number' ? x.streak : undefined };
+
+    // 정답 띠 (보기 문제는 보기 색·모양 그대로, 쓰기 문제는 초록)
+    {
+      const hasCh = Array.isArray(q.choices) && q.choices.length && r.answer != null;
+      const ti = hasCh ? $$('.tile', R('gChoices'))[r.answer] : null;
+      const txt = hasCh ? ($('.t-txt', ti || root)?.textContent || q.choices[r.answer] || '') : (r.answerText || '');
+      const rate = !total ? '' : okN === 0 ? `<span class="rv-rate zero">${icon('users')}아무도 못 맞혔어요</span>`
+        : okN === total && total > 1 ? `<span class="rv-rate">${icon('users')}<b>모두</b> 맞혔어요!</span>`
+        : `<span class="rv-rate">${icon('users')}${total}명 중 <b>${okN}명</b> 맞혔어요</span>`;
+      R('gRv').innerHTML = `<span class="al">정답</span>${txt ? `<span class="rv-ans ${hasCh ? 'c' + r.answer : 'typed'}">${hasCh ? `<span class="shp">${SHAPE_SVG[r.answer] || ''}</span>` : ''}<b>${esc(txt)}</b></span>` : ''}${rate}`;
+    }
 
     ctx.sfx('reveal');
     ctx.st('reveal', map);
@@ -500,7 +529,7 @@ export function createGame(root, ctx) {
     else if (e.target.closest('[data-g="say"]')) ctx.say(sayWord, { force: true });
   });
 
-  function stop() { cancelAnimationFrame(raf); raf = 0; cdToken++; revealToken++; hideOverlay(); closeIntro(true); }
+  function stop() { cancelAnimationFrame(raf); raf = 0; cdToken++; revealToken++; clearTimeout(reactTimer); root.classList.remove('react'); hideOverlay(); closeIntro(true); }
 
   return {
     countdown, showQuestion, onAnswered, onItemUsed, onPaused, onResumed, showReveal, stop, finalIntro, closeIntro,
