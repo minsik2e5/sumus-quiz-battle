@@ -1,26 +1,10 @@
 // 말랑 워드 레이스 — 선생님 명단 · 썸어스 포인트 (/teacher)
 // 토큰은 localStorage['wr.teacher'] (빔 화면 /host 와 같은 열쇠) — 여기서 로그인하면 빔에서도 로그인된 상태.
 
-import { ICONS, icon, hydrateIcons } from '/shared/icons.js';
-import { ITEM_SLOTS, SLOT_NAMES, STATS, ruleLabel, DEFAULT_RULES, FREE_ITEMS } from '/shared/catalog.js';
+import { icon, hydrateIcons } from '/shared/icons.js';
+import { ITEM_SLOTS, SLOT_NAMES, SLOT_GROUPS, SLOTS_3D, STATS, ruleLabel, DEFAULT_RULES, FREE_ITEMS } from '/shared/catalog.js';
+import { plateHtml, titleHtml } from '/shared/plate.js';
 
-// 이 화면에서 쓰는데 공용 icons.js 에 아직 없는 Tabler 아이콘 (MIT, outline) — 공용 파일은 건드리지 않고 여기서 보탠다
-const EXTRA_ICONS = {
-  bell: '<path d="M10 5a2 2 0 1 1 4 0a7 7 0 0 1 4 6v3a4 4 0 0 0 2 3h-16a4 4 0 0 0 2 -3v-3a7 7 0 0 1 4 -6" /><path d="M9 17v1a3 3 0 0 0 6 0v-1" />',
-  'bell-off': '<path d="M9.346 5.353c.21 -.129 .428 -.246 .654 -.353a2 2 0 1 1 4 0a7 7 0 0 1 4 6v3m-1 3h-13a4 4 0 0 0 2 -3v-3a6.996 6.996 0 0 1 1.273 -3.707" /><path d="M9 17v1a3 3 0 0 0 6 0v-1" /><path d="M3 3l18 18" />',
-  download: '<path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2 -2v-2" /><path d="M7 11l5 5l5 -5" /><path d="M12 4l0 12" />',
-  trash: '<path d="M4 7l16 0" /><path d="M10 11l0 6" /><path d="M14 11l0 6" /><path d="M5 7l1 12a2 2 0 0 0 2 2h8a2 2 0 0 0 2 -2l1 -12" /><path d="M9 7v-3a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v3" />',
-  logout: '<path d="M14 8v-2a2 2 0 0 0 -2 -2h-7a2 2 0 0 0 -2 2v12a2 2 0 0 0 2 2h7a2 2 0 0 0 2 -2v-2" /><path d="M9 12h12l-3 -3" /><path d="M18 15l3 -3" />',
-  'clipboard-list': '<path d="M9 5h-2a2 2 0 0 0 -2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2 -2v-12a2 2 0 0 0 -2 -2h-2" /><path d="M9 5a2 2 0 0 1 2 -2h2a2 2 0 0 1 2 2a2 2 0 0 1 -2 2h-2a2 2 0 0 1 -2 -2" /><path d="M9 12l.01 0" /><path d="M13 12l2 0" /><path d="M9 16l.01 0" /><path d="M13 16l2 0" />',
-  'device-tv': '<path d="M3 9a2 2 0 0 1 2 -2h14a2 2 0 0 1 2 2v9a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2l0 -9" /><path d="M16 3l-4 4l-4 -4" />',
-  package: '<path d="M12 3l8 4.5l0 9l-8 4.5l-8 -4.5l0 -9l8 -4.5" /><path d="M12 12l8 -4.5" /><path d="M12 12l0 9" /><path d="M12 12l-8 -4.5" /><path d="M16 5.25l-8 4.5" />',
-  'alert-circle': '<path d="M3 12a9 9 0 1 0 18 0a9 9 0 0 0 -18 0" /><path d="M12 8v4" /><path d="M12 16h.01" />',
-  'circle-x': '<path d="M3 12a9 9 0 1 0 18 0a9 9 0 1 0 -18 0" /><path d="M10 10l4 4m0 -4l-4 4" />',
-  ban: '<path d="M3 12a9 9 0 1 0 18 0a9 9 0 1 0 -18 0" /><path d="M5.7 5.7l12.6 12.6" />',
-  sparkles: '<path d="M16 18a2 2 0 0 1 2 2a2 2 0 0 1 2 -2a2 2 0 0 1 -2 -2a2 2 0 0 1 -2 2zm0 -12a2 2 0 0 1 2 2a2 2 0 0 1 2 -2a2 2 0 0 1 -2 -2a2 2 0 0 1 -2 2zm-7 12a6 6 0 0 1 6 -6a6 6 0 0 1 -6 -6a6 6 0 0 1 -6 6a6 6 0 0 1 6 6z" />',
-  'hand-stop': '<path d="M8 13v-7.5a1.5 1.5 0 0 1 3 0v6.5" /><path d="M11 5.5v-2a1.5 1.5 0 1 1 3 0v8.5" /><path d="M14 5.5a1.5 1.5 0 0 1 3 0v6.5" /><path d="M17 7.5a1.5 1.5 0 0 1 3 0v8.5a6 6 0 0 1 -6 6h-2h.208a6 6 0 0 1 -5.012 -2.7a69.74 69.74 0 0 1 -.196 -.3c-.312 -.479 -1.407 -2.388 -3.286 -5.728a1.5 1.5 0 0 1 .536 -2.022a1.867 1.867 0 0 1 2.28 .28l1.47 1.47" />',
-};
-for (const [k, v] of Object.entries(EXTRA_ICONS)) if (!ICONS[k]) ICONS[k] = v;
 hydrateIcons();
 
 const KEY = 'wr.teacher';
@@ -358,7 +342,7 @@ function renderRoster() {
     <tr data-id="${esc(s.id)}" class="${S.sel.has(s.id) ? 'sel' : ''}">
       <td class="c-ck"><button class="ck${S.sel.has(s.id) ? ' on' : ''}" data-act="ck" aria-label="${esc(s.name)} 선택"></button></td>
       <td class="c-num"><span class="nm-n">${esc(s.num)}</span></td>
-      <td class="c-name"><button class="who" data-act="open">${avatar(s)}<b>${esc(s.name)}</b></button></td>
+      <td class="c-name"><button class="who" data-act="open">${avatar(s)}<b>${plateHtml(s.name, s.avatar, { size: 'sm' })}</b></button></td>
       <td class="c-pts"><span class="pts">
         <button class="qb minus" data-act="quick" data-d="-1" title="${S.step} 빼기" aria-label="${S.step} 빼기">${icon('minus', '', 2.6)}</button>
         <span class="pts-n${s.points ? '' : ' zero'}">${fmt(s.points)}</span><span class="coin">${icon('point')}</span>
@@ -1045,7 +1029,19 @@ renderNotifyBtn();
 
 /* ================= 캐릭터 아이템 (잠금 해제 규칙) ================= */
 // 아이템은 SUMUS 포인트로 사지 않는다. 무료 / 기록 조건(게임 참여·1등·연속 정답…) / 없음(못 풂)
-const SLOT_ICON = { hat: 'crown', face: 'mood-smile', outfit: 'shirt', hand: 'hand-stop', fx: 'sparkles' };
+const SLOT_ICON = {
+  hat: 'crown', face: 'mood-smile', outfit: 'shirt', hand: 'hand-stop', fx: 'sparkles', eyes: 'eye', mouth: 'mood-happy', pattern: 'palette',
+  back: 'backpack', shoes: 'paw', pet: 'paw', plate: 'id', title: 'bookmark', dance: 'confetti',
+};
+const GROUP_ICON = { head: 'mood-smile', body: 'shirt', item: 'backpack', name: 'id', move: 'confetti' };
+const GROUP_NOTE = { name: '빔 화면·폰에서 이름 옆에 보여요', move: '빔 화면 시상대에서 1등이 춰요' };
+const DANCE_ICON = { v: 'star', bow: 'mood-happy', jump: 'arrow-big-up', spin: 'rotate', hearts: 'heart', groove: 'music', flip: 'refresh' };
+// 묶음(얼굴/몸/소품/이름/세리머니) + 묶음에 없는 칸은 '기타'로
+const ITEM_GROUPS = (() => {
+  const seen = new Set(SLOT_GROUPS.flatMap((g) => g.slots));
+  const rest = Object.keys(ITEM_SLOTS).filter((k) => !seen.has(k));
+  return [...SLOT_GROUPS, ...(rest.length ? [{ id: 'etc', name: '기타', slots: rest }] : [])].map((g) => ({ ...g, slots: g.slots.filter((k) => ITEM_SLOTS[k]) }));
+})();
 const statUnit = (st) => (st === 'days' ? '일' : st === 'correct' ? '개' : '번');
 const THUMB = new Map(); // 'slot:id' → dataURL ('' = 그림 없음 → 이름으로)
 const itemsFrom = (rules, free) => ({
@@ -1100,10 +1096,16 @@ function renderItemsHead() {
 
 function itemRow(slot, i) {
   const key = `${slot}:${i.id}`, m = itemMode(key), r = S.it.rules.get(key);
-  const th = THUMB.get(key);
+  const flat = !SLOTS_3D.includes(slot);
+  const th = flat ? null : THUMB.get(key);
+  const thHtml = slot === 'plate' ? `<span class="it-th wide">${plateHtml('홍길동', { plate: i.id }, { size: 'sm', titlePos: 'none' })}</span>`
+    : slot === 'title' ? `<span class="it-th wide">${titleHtml(i.id, { size: 'sm' })}</span>`
+      : slot === 'dance' ? `<span class="it-th"><span class="it-dance">${icon(DANCE_ICON[i.id] || 'confetti')}</span></span>`
+        : flat ? `<span class="it-th"><span class="it-ph">${esc(i.name)}</span></span>`
+          : `<span class="it-th"${th === undefined ? ` data-th="${esc(key)}"` : ''}>${th ? `<img src="${th}" alt="">` : `<span class="it-ph">${esc(i.name)}</span>`}</span>`;
   const desc = m === 'free' ? '처음부터 누구나' : m === 'rule' ? `${ruleLabel(r)} 하면 풀려요` : '학생이 풀 수 없어요';
   return `<div class="it-row m-${m}" data-key="${esc(key)}">
-    <span class="it-th"${th === undefined ? ` data-th="${esc(key)}"` : ''}>${th ? `<img src="${th}" alt="">` : `<span class="it-ph">${esc(i.name)}</span>`}</span>
+    ${thHtml}
     <div class="it-main">
       <div class="it-nm"><b>${esc(i.name)}</b><small>${m === 'rule' ? icon('lock-open') : m === 'none' ? icon('ban') : icon('check')}${esc(desc)}</small></div>
       <div class="it-ctl">
@@ -1121,13 +1123,20 @@ function itemRow(slot, i) {
 
 function renderItems() {
   renderItemsHead();
-  $('#itSlots').innerHTML = Object.keys(ITEM_SLOTS).map((slot) => {
-    const items = slotItems(slot);
-    return `<section class="card it-slot" data-slot="${slot}">
-      <h3 class="it-h"><span class="h-ic t-gram">${icon(SLOT_ICON[slot] || 'star')}</span>${esc(SLOT_NAMES[slot] || slot)}<small>${items.length}개</small></h3>
-      <div class="it-grid">${items.map((i) => itemRow(slot, i)).join('')}</div>
+  $('#itSlots').innerHTML = `<nav class="it-jump">${ITEM_GROUPS.map((g) => `<a href="#itg-${g.id}" class="chip">${icon(GROUP_ICON[g.id] || 'star')}${esc(g.name)}</a>`).join('')}</nav>`
+    + ITEM_GROUPS.map((g) => {
+      const n = g.slots.reduce((a, k) => a + slotItems(k).length, 0);
+      return `<section class="it-group" id="itg-${g.id}">
+      <h2 class="it-gh"><span class="h-ic t-pink">${icon(GROUP_ICON[g.id] || 'star')}</span>${esc(g.name)}<small>${g.slots.map((k) => esc(SLOT_NAMES[k] || k)).join(' · ')} · ${n}개</small>${GROUP_NOTE[g.id] ? `<em>${esc(GROUP_NOTE[g.id])}</em>` : ''}</h2>
+      ${g.slots.map((slot) => {
+        const items = slotItems(slot);
+        return `<section class="card it-slot" data-slot="${slot}">
+        <h3 class="it-h"><span class="h-ic t-gram">${icon(SLOT_ICON[slot] || 'star')}</span>${esc(SLOT_NAMES[slot] || slot)}<small>${items.length}개</small></h3>
+        <div class="it-grid">${items.map((i) => itemRow(slot, i)).join('')}</div>
+      </section>`;
+      }).join('')}
     </section>`;
-  }).join('');
+    }).join('');
   hydrateThumbs();
 }
 function rerenderRow(key) {

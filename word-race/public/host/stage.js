@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { RoomEnvironment } from '/vendor/RoomEnvironment.js';
 import { buildAvatar, clayKit, disposeClayCache, lighter } from '../shared/clay.js';
+import { playEmote } from '../shared/emotes.js';
 import { icon } from './ic.js';
 
 const TEAM_COLORS = ['#ff5c6c', '#3d8bff', '#2fbf71', '#ffb800'];
@@ -200,6 +201,49 @@ export async function createStage(container, opts = {}) {
   }
   let leader = null, crownFly = null;
 
+  // ---------- 1등 세리머니 (시상대) ----------
+  let dancer = null, danceTimer = 0;
+  function stopDance() { clearTimeout(danceTimer); if (dancer) { try { dancer.em.stop(); } catch (e) { } dancer = null; } }
+  function startDance(pid) {
+    if (dancer) { try { dancer.em.stop(); } catch (e) { } dancer = null; }
+    const p = players.get(pid); if (!p || !p.av || p.leaving || mode !== 'podium') return;
+    const id = p.data.avatar && p.data.avatar.dance;
+    dancer = { pid, av: p.av, em: playEmote(THREE, p.av, id && id !== 'none' ? id : 'v') };
+  }
+  // 팀전: 1등 팀(teams 의 rank 1, 같으면 팀 번호 작은 쪽)에서 점수가 가장 높은 학생. 정보가 없으면 무대가 아는 점수로 계산
+  function pickDancer(pids, o = {}) {
+    if (o.dancer && players.has(o.dancer)) return o.dancer;
+    if (!teamCount) return pids[0];
+    let win = null;
+    if (Array.isArray(o.teams) && o.teams.length) win = o.teams.slice().sort((a, b) => (a.rank - b.rank) || (a.team - b.team))[0].team;
+    else {
+      const sum = {}; players.forEach(p => { const t = p.data.team; if (t == null || t < 0) return; (sum[t] = sum[t] || [0, 0])[0] += p.data.score || 0; sum[t][1]++; });
+      const best = Object.entries(sum).map(([t, [a, n]]) => [+t, Math.round(a / n)]).sort((a, b) => b[1] - a[1] || a[0] - b[0])[0]; win = best ? best[0] : null;
+    }
+    if (win == null) return pids[0];
+    const src = Array.isArray(o.ranking) && o.ranking.length ? o.ranking : [...players.values()].map(p => p.data);
+    const top = src.filter(r => r.team === win && players.has(r.pid)).sort((a, b) => (b.score || 0) - (a.score || 0) || (a.rank || 0) - (b.rank || 0))[0];
+    return top ? top.pid : pids[0];
+  }
+
+  // ---------- 펫: 걸으면 살짝 뒤처져 따라오고 통통 ----------
+  const petV = new THREE.Vector3();
+  function followPet(p, av, dt) {
+    const pet = av.pet; if (!pet || !pet.userData.base) return;
+    const base = pet.userData.base;
+    if (!p.pv) { p.pv = new THREE.Vector3(); p.lastPos = p.pos.clone(); }
+    petV.subVectors(p.pos, p.lastPos).divideScalar(Math.max(dt, 1e-3)); petV.y = 0; p.lastPos.copy(p.pos);
+    if (petV.lengthSq() > 900) petV.setLength(30);
+    p.pv.lerp(petV, Math.min(1, dt * 5));
+    const yaw = av.group.rotation.y, c = Math.cos(yaw), sn = Math.sin(yaw), k = -.22 / Math.max(.5, p.scale);
+    let lx = (p.pv.x * c - p.pv.z * sn) * k, lz = (p.pv.x * sn + p.pv.z * c) * k; const L = Math.hypot(lx, lz);
+    if (L > .7) { lx *= .7 / L; lz *= .7 / L; }
+    const sp = Math.min(1, p.pv.length() / 1.2), f = Math.min(1, dt * 6);
+    pet.position.x += (base.x + lx - pet.position.x) * f; pet.position.z += (base.z + lz - pet.position.z) * f;
+    p.petHop = (p.petHop || 0) + dt * 11 * sp;
+    pet.position.y += (base.y + Math.abs(Math.sin(p.petHop)) * .18 * sp - pet.position.y) * f;
+  }
+
   // ---------- players ----------
   const players = new Map(); let order = 0;
   let mode = 'lobby', teamCount = null, podiumPids = [], now = 0;
@@ -339,7 +383,7 @@ export async function createStage(container, opts = {}) {
     const camYaw = camState.az;
     players.forEach(p => {
       if (!p.av) return; const av = p.av;
-      if (p.leaving) { p.leaveT += dt; const q = p.leaveT / .35; av.group.scale.setScalar(p.scale * (q < .3 ? 1 + q : Math.max(0, 1.3 * (1 - (q - .3) / .7)))); if (q >= 1) { av.dispose(); p.foot.remove(); p.head.remove(); players.delete(p.pid); } return; }
+      if (p.leaving) { if (dancer && dancer.pid === p.pid) stopDance(); p.leaveT += dt; const q = p.leaveT / .35; av.group.scale.setScalar(p.scale * (q < .3 ? 1 + q : Math.max(0, 1.3 * (1 - (q - .3) / .7)))); if (q >= 1) { av.dispose(); p.foot.remove(); p.head.remove(); players.delete(p.pid); } return; }
       let yawT = camYaw + (p.yawOff || 0);
       if (p.jump) {
         const j = p.jump; j.t += dt;
@@ -359,7 +403,7 @@ export async function createStage(container, opts = {}) {
         if (!p.walkTo) { av.walk = 0; p.pos.y += (0 - p.pos.y) * Math.min(1, dt * 10); }
       } else {
         av.walk = 0; p.pos.lerp(p.home, Math.min(1, dt * 6));
-        if (mode === 'podium' && Math.random() < dt * .5) jump(p, p.home, { h: .7, d: .4 });
+        if (mode === 'podium' && Math.random() < dt * .5 && !(dancer && dancer.pid === p.pid)) jump(p, p.home, { h: .7, d: .4 });
       }
       if (p.spin > 0) { p.spin -= dt / .6; yawT += (1 - Math.max(0, p.spin)) * Math.PI * 2; }
       let dy = yawT - av.group.rotation.y; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); av.group.rotation.y += dy * Math.min(1, dt * 8);
@@ -367,6 +411,8 @@ export async function createStage(container, opts = {}) {
       av.group.position.copy(p.pos); av.group.scale.setScalar(p.scale);
       if (p.tempMood && p.tempUntil <= now) p.tempMood = null;
       applyMood(p); av.tick(dt, now);
+      if (dancer && dancer.pid === p.pid) { if (dancer.av !== av) startDance(p.pid); if (dancer && !p.jump) dancer.em.update(dt); }
+      followPet(p, av, dt);
     });
     // lobby separation
     if (mode === 'lobby') { const arr = [...players.values()].filter(p => !p.jump && !p.leaving); for (let i = 0; i < arr.length; i++) for (let j = i + 1; j < arr.length; j++) { const a = arr[i].pos, b = arr[j].pos, dx = b.x - a.x, dz = b.z - a.z, d = Math.hypot(dx, dz); if (d < 1.2 && d > 1e-4) { const f = (1.2 - d) * .5 * Math.min(1, dt * 8) / d; a.x -= dx * f; a.z -= dz * f; b.x += dx * f; b.z += dz * f; } } }
@@ -429,7 +475,7 @@ export async function createStage(container, opts = {}) {
       players.forEach(p => { if (!seen.has(p.pid) && !p.leaving) { p.leaving = true; p.leaveT = 0; sparkBurst(p.pos.clone().add(new THREE.Vector3(0, .8, 0)), 14); puff(p.pos.clone()); if (crown.parent === p.av.crownAnchor) { scene.attach(crown); crown.visible = false; leader = null; } changed = true; } });
       if (changed) layout(true);
     }),
-    setMode: safe('setMode', m => { if (!CAM[m] || m === mode) return; mode = m; layout(true, true); setCamMode(m); if (m !== 'podium') fireT = 0; }),
+    setMode: safe('setMode', m => { if (!CAM[m] || m === mode) return; mode = m; if (m !== 'podium') stopDance(); layout(true, true); setCamMode(m); if (m !== 'podium') fireT = 0; }),
     setTeams: safe('setTeams', n => { teamCount = n && n >= 2 ? Math.min(4, n) : null; players.forEach(p => { p.av && p.av.setTeamColor(teamColorOf(p)); p.teamDirty = true; updDom(p); }); layout(true); }),
     markAnswered: safe('markAnswered', pid => {
       const p = players.get(pid); if (!p || !p.av || p.answered) return; p.answered = true;
@@ -464,15 +510,18 @@ export async function createStage(container, opts = {}) {
       const ic = document.createElement('div'); ic.className = 'wrs-ico'; ic.innerHTML = icon(ITEM_ICON[item] || 'sparkles'); p.head.appendChild(ic); setTimeout(() => ic.remove(), 1700);
       p.spin = 1; p.tempMood = 'wow'; p.tempUntil = now + 1.2; p.av.bounce(.3);
     }),
-    podium: safe('podium', (pids = []) => {
+    // podium(pids, opts?) — opts: { dancer: pid } 또는 팀전이면 { ranking, teams } (final 메시지 그대로). 세리머니 할 사람을 고른다
+    podium: safe('podium', (pids = [], o = {}) => {
       podiumPids = (pids || []).filter(Boolean);
       if (mode !== 'podium') { mode = 'podium'; layout(true, true); setCamMode('podium'); } else layout(true, true);
       players.forEach(p => { p.mood = 'happy'; if (p.chk) { p.chk.remove(); p.chk = null; } });
       setTimeout(() => { if (disposed) return; if (podiumPids[0]) api.setLeader(podiumPids[0]); api.confetti(); }, 2600);
+      stopDance(); const dp = podiumPids.length ? pickDancer(podiumPids, o || {}) : null;
+      if (dp) danceTimer = setTimeout(() => { if (!disposed && mode === 'podium') startDance(dp); }, 3500);
     }),
     screenPos: pid => { try { const p = players.get(pid); if (!p || p.sx == null) return null; return { x: p.sx, y: p.sy }; } catch (e) { return null; } },
     dispose: () => {
-      if (disposed) return; disposed = true; cancelAnimationFrame(raf); ro.disconnect(); window.removeEventListener('resize', resize); document.removeEventListener('visibilitychange', onVis);
+      if (disposed) return; disposed = true; stopDance(); cancelAnimationFrame(raf); ro.disconnect(); window.removeEventListener('resize', resize); document.removeEventListener('visibilitychange', onVis);
       clearTimeout(setCamMode.h);
       try {
         const geos = new Set(), mats = new Set();
@@ -483,6 +532,7 @@ export async function createStage(container, opts = {}) {
       root.remove();
     },
     get mode() { return mode; },
+    get dancer() { return dancer ? dancer.pid : null; },
     renderer,
   };
   return api;

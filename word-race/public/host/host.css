@@ -783,3 +783,30 @@ body:not([data-screen="final"]) .pts-card { display: none; }
 /* 메뉴판에서는 뒤 3D 무대를 흐리게 (목업처럼 크림 배경이 보이게) */
 #stageLayer { transition: opacity .5s; }
 body[data-screen="setup"] #stageLayer { opacity: .14; }
+
+/* ---------- 이름표 + 칭호 (shared/plate.js) ---------- */
+/* 출석판 카드: 이름표 크기는 카드 크기(--nm)를 따른다. 칭호 리본은 이름표 위에 겹쳐 떠서 카드 높이가 변하지 않는다 */
+.kid .nmp { flex: none; max-width: 100%; display: flex; justify-content: center; margin-top: 4px; }
+.kid .nmp .np { --np-fs: var(--nm); }
+.kid.off .nmp { opacity: .55; filter: grayscale(.5); }
+.pchip .np { --np-fs: 20px; min-width: 0; }
+.pchip .np-p-none .np-plate { border-color: transparent; background: none; padding: 0 .2em; }
+/* 중간 순위 줄 */
+.b-name { display: flex; align-items: center; gap: 12px; }
+.b-name .np { --np-fs: 36px; }
+.b-name .np-t-side .np-rib { font-size: .5em; }
+/* 시상대 카드: 칭호 리본이 이름표 위에 붙는다 (1등은 더 크게) */
+.pc-np { max-width: 100%; display: flex; justify-content: center; padding-top: 22px; }
+.pc-np .np { --np-fs: 40px; }
+.pcard.p1 .pc-np { padding-top: 30px; }
+.pcard.p1 .pc-np .np { --np-fs: 54px; }
+.pcard.p1 .pc-np .np-rib { font-size: .6em; }
+/* 1등 칭호: 카드가 나온 뒤 리본이 톡 튀어나온다 */
+.pcard.in .pc-np .np-rib { animation: ribIn .7s cubic-bezier(.2, 1.7, .4, 1) .45s both; }
+@keyframes ribIn { from { transform: translateX(-50%) translateY(30%) scale(.2) rotate(-12deg); opacity: 0; } to { transform: translateX(-50%) rotate(-2.5deg); opacity: 1; } }
+.pcard[style*="--tc"] .pc-np .np-plate { outline: 6px solid var(--tc); outline-offset: 2px; }
+/* 전체 순위 */
+.fp-row b { display: flex; align-items: center; gap: 6px; }
+.fp-row .np { --np-fs: 21px; }
+.fp-list.big .fp-row .np { --np-fs: 26px; }
+.fast b .np { --np-fs: 30px; }

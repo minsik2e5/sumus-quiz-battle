@@ -2,6 +2,7 @@
 import { $, $$, esc, el, sleep, fitText, josa, avatarHtml, countUp, POS_NAME } from './util.js';
 import { feed, banner } from './ui.js';
 import { icon } from './ic.js';
+import { plateHtml } from '/shared/plate.js';
 
 const KIND_LABEL = {
   mc_en_ko: ['abc', '영어 → 뜻'], mc_ko_en: ['language', '뜻 → 영어'], type_ko: ['pencil', '뜻 쓰기'], type_en: ['keyboard', '영어 쓰기'], trivia: ['bulb', '상식 퀴즈!'],
@@ -306,7 +307,7 @@ export function createGame(root, ctx) {
       <div class="st-big"><b id="gOkN">0</b><span>/${total}명</span></div>
       <div class="st-lbl">${okN === 0 ? '앗, 다 같이 다시 기억해요!' : pct >= 80 ? '대단해요!' : pct >= 50 ? '정답! 잘했어요' : '정답!'}</div>
       <div class="st-bar"><i style="--w:${pct / 100}"></i></div>
-      ${fast ? `<div class="fast">${avatarHtml(fast, 52)}<div><small>${icon('bolt')}가장 빨리 맞힌 친구</small><b>${esc(fast.name)}</b></div></div>` : ''}
+      ${fast ? `<div class="fast">${avatarHtml(fast, 52)}<div><small>${icon('bolt')}가장 빨리 맞힌 친구</small><b>${plateHtml(fast.name, fast.avatar, { size: 'md', titlePos: 'none' })}</b></div></div>` : ''}
       <button class="btn mid primary next-btn" data-g="next">${r.last ? `${icon('trophy')}최종 결과` : `다음${icon('arrow-right')}`}</button>
       ${ctx.state.config?.auto && !r.last ? '<div class="auto-bar"><i></i><small>자동으로 넘어가요</small></div>' : ''}`;
     countUp($('#gOkN', st), 0, okN, 700);

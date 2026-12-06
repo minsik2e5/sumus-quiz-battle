@@ -12,6 +12,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="/shared/sticker.css">
+<link rel="stylesheet" href="/shared/plate.css">
 <link rel="stylesheet" href="/play/play.css">
 <script type="importmap">{"imports":{"three":"/vendor/three.module.min.js"}}</script>
 </head>
@@ -74,13 +75,14 @@
         <span class="floor"></span>
         <div class="avatar-box stage-av" id="preview"></div>
         <button class="btn dice" id="diceBtn" type="button" aria-label="랜덤"><i data-i="dice-5"></i></button>
-        <div class="who"><b id="edName"></b><span id="edSub" hidden></span></div>
+        <div class="who"><span class="who-np" id="edName"></span><span class="who-sub" id="edSub" hidden></span></div>
       </div>
       <div class="card name-row" id="edNameRow">
         <label for="nameInput"><i data-i="user"></i>내 이름</label>
         <input id="nameInput" class="name-input" type="text" maxlength="8" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="done" placeholder="이름 (8자까지)">
       </div>
-      <nav class="etabs" id="edTabs"></nav>
+      <nav class="etabs" id="edTabs" aria-label="꾸미기 묶음"></nav>
+      <nav class="esubs" id="edSubs" aria-label="꾸미기 칸"></nav>
       <div class="sh"><b id="edSlotName">동물</b><span id="edCount"></span><span class="r" id="edHint"></span></div>
       <div class="card vest" id="edVest" hidden>
         <div class="vest-row"><span class="vl">조끼 색</span><div class="vest-colors" id="vestColors"></div></div>
@@ -107,7 +109,7 @@
   <!-- 팀 고르기 -->
   <section class="scr" id="s-team">
     <div class="team-wrap">
-      <div class="me-mini"><div class="avatar-box sm" data-me-avatar></div><b data-me-name></b></div>
+      <div class="me-mini"><div class="avatar-box sm" data-me-avatar></div><span data-me-name data-np="md"></span></div>
       <h1 class="h1 display">어느 팀으로 갈까요?</h1>
       <div class="team-grid" id="teamGrid"></div>
     </div>
@@ -121,7 +123,7 @@
         <div class="avatar-box huge bounce" data-me-avatar></div>
         <span class="team-banner" id="teamBanner"></span>
       </div>
-      <div class="lobby-name display" data-me-name></div>
+      <div class="lobby-name" data-me-name data-np="lg"></div>
       <div class="card lobby-card">
         <span class="lobby-ic"><i data-i="hourglass"></i></span>
         <div><div class="lobby-title" id="lobbyTitle">선생님이 곧 시작해요!</div>
@@ -202,6 +204,7 @@
       <div class="title-chip display">중간 순위</div>
       <div class="card board-card">
         <div class="avatar-box md" data-me-avatar></div>
+        <div class="me-np" data-me-name data-np="md"></div>
         <div class="rk-line"><span class="big display num"><span id="boardRank">7</span><small>등</small></span><span class="rank-move" id="rankMove"></span></div>
         <div class="rank-of" id="boardOf">25명 중</div>
         <div class="rank-score num" id="boardScore">0점</div>
@@ -220,6 +223,7 @@
         <div class="card final-card">
           <span class="medal" id="finalMedal" hidden><i data-i="medal"></i></span>
           <div class="avatar-box md" id="finalAv"></div>
+          <div class="me-np" data-me-name data-np="md"></div>
           <div class="final-rank display num"><span id="finalRank">1</span><small>등</small></div>
           <div class="final-of" id="finalOf"></div>
           <div class="final-score num" id="finalScore"></div>

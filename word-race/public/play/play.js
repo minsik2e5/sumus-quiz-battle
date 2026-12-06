@@ -1,10 +1,10 @@
 // 말랑 워드 레이스 — 학생 폰 컨트롤러 (스티커북 디자인)
-import { fillAvatar, cachedAvatar, renderAvatar, loadClay, colorHex, blobHtml, warmMoods, setRenderGate, itemThumb, cachedThumb, norm } from './avatar.js';
-import { initEditor, openEditor, updateUnlocks, getSpec, isDirty } from './editor.js';
+import { fillAvatar, cachedAvatar, renderAvatar, loadClay, colorHex, blobHtml, warmMoods, setRenderGate, itemThumb, cachedThumb, norm, SLOT_IC, flatPreview } from './avatar.js';
+import { initEditor, openEditor, updateUnlocks, getSpec, isDirty, setEditorName, stopDance } from './editor.js';
+import { plateHtml } from '/shared/plate.js';
 import * as P from '/shared/protocol.js';
 import { FREE_ITEMS, DEFAULT_RULES, ruleLabel, itemName, isItem, SLOT_NAMES } from '/shared/catalog.js';
 import { icon, hydrateIcons } from '/shared/icons.js';
-import './icons-extra.js';
 import { connect } from './link.js';
 
 const ITEMS = P.ITEMS;
@@ -78,6 +78,7 @@ function vibrate(p) { if (S.vib && navigator.vibrate) { try { navigator.vibrate(
 
 function show(id) {
   if (S.screen === id) return;
+  if (S.screen === 's-join') stopDance();
   document.querySelectorAll('.scr.on').forEach((e) => e.classList.remove('on'));
   $(id).classList.add('on');
   S.screen = id;
@@ -207,7 +208,7 @@ function loadSaved() {
 
 async function boot() {
   hydrateIcons();
-  initEditor({ toast, vibrate, onChange: (sp) => { if (ED.mode === 'join' && !S.stu) $('edName').textContent = $('nameInput').value.trim() || '이름을 써요'; return sp; } });
+  initEditor({ toast, vibrate, onChange: (sp) => sp });
   loadSaved();
   const u = new URL(location.href);
   if (u.searchParams.has('edit')) { openSoloEditor(u.searchParams.get('from'), u.searchParams.get('focus')); return; }
@@ -373,7 +374,7 @@ function editorFrame(mode) {
   $('joinErr').textContent = '';
   $('edNameRow').hidden = !(!stu && mode === 'join');
   $('nameInput').value = S.name || '';
-  $('edName').textContent = stu ? stu.name : (S.name || (mode === 'join' ? '이름을 써요' : '손님'));
+  setEditorName(stu ? stu.name : (S.name || (mode === 'join' ? '' : '손님')));
   const sub = stu ? [S.room?.className || stu.className, stu.num ? `${stu.num}번` : ''].filter(Boolean).join(' · ') : (mode === 'join' ? '' : '손님은 무료 아이템만 써요');
   $('edSub').textContent = sub;
   $('edSub').hidden = !sub;
@@ -423,7 +424,7 @@ async function openSoloEditor(from, focus) {
 }
 
 $('nameInput').addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.isComposing) e.target.blur(); });
-$('nameInput').addEventListener('input', (e) => { if (!S.stu) $('edName').textContent = e.target.value.trim() || '이름을 써요'; });
+$('nameInput').addEventListener('input', (e) => { if (!S.stu) setEditorName(e.target.value.trim()); });
 $('joinGo').addEventListener('click', () => {
   if (document.activeElement === $('nameInput')) $('nameInput').blur();
   setTimeout(submitEditor, 30); // 한글 조합이 끝난 뒤 값 읽기
@@ -692,7 +693,10 @@ function takeRoom(m) {
 
 function paintMe() {
   document.querySelectorAll('[data-rec]').forEach((a) => { a.hidden = !S.stu; });
-  document.querySelectorAll('[data-me-name]').forEach((e) => { e.textContent = S.name; });
+  document.querySelectorAll('[data-me-name]').forEach((e) => {
+    const h = plateHtml(S.name, S.avatar, { size: e.dataset.np || 'md' });
+    if (e.dataset.npk !== h) { e.dataset.npk = h; e.innerHTML = h; }
+  });
   if (!S.avatar) return;
   document.querySelectorAll('[data-me-avatar]').forEach((e) => {
     fillAvatar(e, S.avatar, e.classList.contains('sm') ? 128 : 256);
@@ -1383,7 +1387,6 @@ function showPoints(p) {
 }
 
 // ------------------------------------------------------------------ 새 아이템 (게임 끝 unlock)
-const SLOT_IC = { hat: 'crown', face: 'mood-smile', outfit: 'shirt', hand: 'backpack', fx: 'wand' };
 let unlockTimer = 0;
 function queueUnlock() {
   clearTimeout(unlockTimer);
@@ -1400,9 +1403,10 @@ function showUnlock() {
   $('ulItems').innerHTML = items.slice(0, 6).map((k) => {
     const [slot, id] = k.split(':');
     const r = rules.find((x) => x.item === k);
-    const th = cachedThumb(slot, id, 128);
-    return `<div class="ul-it" data-k="${esc(k)}"><span class="th">${th ? `<img alt="" src="${th}">` : `<span class="ph">${icon(SLOT_IC[slot] || 'gift')}</span>`}</span>
-      <b>${esc(itemName(k))}</b><small>${r ? esc(r.label || ruleLabel(r)) + ' 달성!' : esc(SLOT_NAMES[slot] || '')}</small></div>`;
+    const flat = flatPreview(slot, id, { name: S.name, size: 'md', iconFn: (n) => icon(n) });
+    const th = flat ? null : cachedThumb(slot, id, 128);
+    return `<div class="ul-it${flat ? ' flat' : ''}" data-k="${esc(k)}"><span class="th">${flat || (th ? `<img alt="" src="${th}">` : `<span class="ph">${icon(SLOT_IC[slot] || 'gift')}</span>`)}</span>
+      <b>${esc(slot === 'title' ? '새 칭호' : itemName(k))}</b><small>${r ? esc(r.label || ruleLabel(r)) + ' 달성!' : esc(SLOT_NAMES[slot] || '')}</small></div>`;
   }).join('');
   $('ulText').textContent = items.length > 1 ? `아이템 ${items.length}개가 새로 열렸어요!` : '기록을 세워서 새 아이템이 열렸어요!';
   $('ovUnlock').classList.add('on');
@@ -1410,7 +1414,7 @@ function showUnlock() {
   vibrate([30, 50, 30, 50, 90]);
   for (const k of items) {
     const [slot, id] = k.split(':');
-    if (cachedThumb(slot, id, 128)) continue;
+    if (flatPreview(slot, id, { iconFn: icon }) || cachedThumb(slot, id, 128)) continue;
     itemThumb(slot, id, 128).then((u) => {
       const el = document.querySelector(`#ulItems [data-k="${k}"] .th`);
       if (u && el) el.innerHTML = `<img alt="" src="${u}">`;

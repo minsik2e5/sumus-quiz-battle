@@ -2,6 +2,7 @@
 import { $, $$, esc, avatarHtml, clamp } from './util.js';
 import { icon } from './ic.js';
 import { modal } from './ui.js';
+import { plateHtml } from '/shared/plate.js';
 
 const NEW_MS = 5000;   // "방금" 표시 시간
 
@@ -107,7 +108,7 @@ export function createLobby(root, ctx) {
       const cols = [];
       for (let t = 0; t < n; t++) cols.push({ t, ps: on.filter(p => p.team === t) });
       const none = on.filter(p => p.team == null || p.team >= n);
-      const chip = p => `<div class="pchip ${fresh.has(p.pid) && !firstRender ? 'new' : ''}" data-pid="${esc(p.pid)}" draggable="true">${avatarHtml(p, 44, { teamColor: p.team != null && p.team < n ? ctx.teamColors[p.team] : undefined })}<span>${esc(p.name)}</span></div>`;
+      const chip = p => `<div class="pchip ${fresh.has(p.pid) && !firstRender ? 'new' : ''}" data-pid="${esc(p.pid)}" draggable="true">${avatarHtml(p, 44, { teamColor: p.team != null && p.team < n ? ctx.teamColors[p.team] : undefined })}${plateHtml(p.name, p.avatar, { size: 'sm', titlePos: 'side' })}</div>`;
       R.innerHTML = `
         <div class="rh"><h2>팀 정하기</h2>${className ? `<span class="chip cls-tag">${esc(className)}</span>` : ''}
           <button class="btn xs shuffle" data-l="shuffle">${icon('arrows-shuffle')}팀 섞기</button>
@@ -139,7 +140,7 @@ export function createLobby(root, ctx) {
         const p = c.p, off = p.online === false;
         return `<div class="kid ${off ? 'off' : ''} ${c.guest ? 'guest' : ''} ${fresh.has(p.pid) && !firstRender ? 'pop' : ''}" data-pid="${esc(p.pid)}" title="눌러서 내보내기">
           ${c.no ? `<span class="no">${c.no}</span>` : ''}${isNew(p.pid) && !off ? '<span class="new">방금</span>' : `<span class="ok">${icon(off ? 'zzz' : 'check', '', 3)}</span>`}
-          ${avatarHtml(p, av)}<span class="nm">${esc(p.name)}</span></div>`;
+          ${avatarHtml(p, av)}<span class="nmp">${plateHtml(p.name, p.avatar, { size: 'md' })}</span></div>`;
       };
       R.innerHTML = `
         <div class="rh"><h2>${roster.length ? '출석판' : '입장한 친구들'}</h2>${className ? `<span class="chip cls-tag">${esc(className)}</span>` : ''}

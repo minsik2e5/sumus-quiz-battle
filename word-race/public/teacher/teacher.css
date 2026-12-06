@@ -677,3 +677,20 @@ label.tin span { font-size: 12px; color: var(--muted); font-weight: 800; white-s
   .d-foot .btn { flex: 1 1 auto; }
   .modal-btns .btn { flex: 1; }
 }
+
+/* ---------- 이름표 (shared/plate.js) · 아이템 묶음 ---------- */
+.who b .np { --np-fs: 15px; }
+.who:hover b { text-decoration: none; }
+.who:hover .np-plate { outline: 2px solid var(--pink); outline-offset: 2px; }
+.it-jump { position: sticky; top: 0; z-index: 3; display: flex; flex-wrap: wrap; gap: 8px; padding: 8px 0 12px; background: var(--bg); }
+.it-jump .chip { height: 38px; padding: 0 14px; font-size: 14.5px; text-decoration: none; color: var(--ink); }
+.it-jump .chip:hover { background: var(--pink-t); }
+.it-group { scroll-margin-top: 64px; margin-bottom: 10px; }
+.it-gh { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 12px; font-size: 24px; font-weight: 800; margin: 14px 2px 14px; }
+.it-gh small { font-size: 14px; color: var(--muted); font-weight: 700; }
+.it-gh em { font-style: normal; font-size: 13px; font-weight: 700; color: var(--pink-d); background: var(--pink-t); border-radius: 999px; padding: 3px 10px; }
+.it-th.wide { width: 96px; padding: 0 4px; }
+.it-th.wide .np { --np-fs: 12px; }
+.it-th.wide .np-rib-solo { --np-fs: 15px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+.it-row.m-none .it-th.wide > *, .it-row.m-none .it-dance { opacity: .5; filter: grayscale(.7); }
+.it-dance { width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; font-size: 24px; background: var(--quiz-t); border: 2px solid var(--ink); }

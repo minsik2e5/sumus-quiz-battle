@@ -1,9 +1,9 @@
 // 말랑 워드 레이스 — 학생 "내 기록" (/me) · 스티커북 디자인 (시안 6)
 // 로그인 정보는 localStorage['wr.stu'] = {token, classId} (폰 게임 화면 /play 와 같은 열쇠)
 import { icon, hydrateIcons } from '/shared/icons.js';
-import '/play/icons-extra.js';
 import { ITEM_SLOTS, SLOTS, SLOT_NAMES, FREE_ITEMS, DEFAULT_RULES, STATS, itemName, ruleLabel, normAvatar } from '/shared/catalog.js';
-import { fillAvatar, blobHtml } from '/play/avatar.js';
+import { fillAvatar, blobHtml, cachedThumb, itemThumb, flatPreview, SLOT_IC } from '/play/avatar.js';
+import { plateHtml } from '/shared/plate.js';
 hydrateIcons();
 
 const KEY = 'wr.stu';
@@ -281,7 +281,7 @@ function renderMe(r) {
   $('#me').hidden = false;
   hideBoot();
   paintAvatar($('#ava'), s.avatar, 128);
-  $('#myName').textContent = s.name;
+  paintName(s.avatar);
   $('#myClass').textContent = `${s.className || ''} · ${s.num}번`;
   countUp($('#myPts'), shownPts, s.points);
   shownPts = s.points;
@@ -342,7 +342,7 @@ function renderChar() {
   sec.hidden = false;
   const avatar = (st && st.avatar) || ME.student?.avatar;
   paintAvatar($('#charAv'), avatar, 256);
-  if (avatar && avatar.animal) paintAvatar($('#ava'), avatar, 128);
+  if (avatar && avatar.animal) { paintAvatar($('#ava'), avatar, 128); paintName(avatar); }
   const all = SLOTS.flatMap((k) => ITEM_SLOTS[k].filter((i) => i.id !== 'none').map((i) => `${k}:${i.id}`));
   const unlocked = new Set(st ? st.unlocked : FREE_ITEMS);
   const have = all.filter((k) => unlocked.has(k)).length;
@@ -367,14 +367,34 @@ function renderChar() {
   const SHOW = 5;
   const list = ME.showAll ? locked : locked.slice(0, SHOW);
   $('#charProg').innerHTML = list.map((r) => {
-    const [slot] = r.item.split(':');
+    const [slot, id] = r.item.split(':');
+    // 미리보기: 이름표·칭호·세리머니는 HTML, 3D 아이템은 꾸미기 화면에서 만든 썸네일(없으면 칸 아이콘 → 나중에 그림)
+    const flat = flatPreview(slot, id, { name: ME.student?.name || '이름', size: 'sm', iconFn: (n) => icon(n) });
+    const th = flat ? '' : cachedThumb(slot, id, 96);
     return `<div class="pg">
-      <div class="pg-t"><span class="pg-slot">${esc(SLOT_NAMES[slot] || '')}</span><b>${esc(itemName(r.item))}</b><span class="pg-n num">${esc(STATS[r.stat] || r.stat)} ${r.now}/${r.n}${UNIT(r.stat)}</span></div>
+      <span class="pg-th${flat ? ' flat f-' + slot : ''}"${flat || th ? '' : ` data-th="${esc(r.item)}"`}>${flat || (th ? `<img alt="" src="${th}">` : icon(SLOT_IC[slot] || 'star'))}</span>
+      <div class="pg-body"><div class="pg-t"><span class="pg-slot">${esc(SLOT_NAMES[slot] || '')}</span><b>${esc(itemName(r.item))}</b><span class="pg-n num">${esc(STATS[r.stat] || r.stat)} ${r.now}/${r.n}${UNIT(r.stat)}</span></div>
       <div class="bar"><i style="width:${Math.max(3, r.p * 100).toFixed(1)}%"></i></div>
-    </div>`;
+    </div></div>`;
   }).join('');
+  fillProgThumbs();
   $('#charMore').hidden = locked.length <= SHOW;
   $('#charMore').innerHTML = ME.showAll ? `접기${icon('chevron-down', 'flip')}` : `모두 보기 (${locked.length}개)${icon('chevron-down')}`;
+}
+// 진행 목록 썸네일 (3D 아이템만, 하나씩 천천히 — 화면이 버벅이지 않게)
+async function fillProgThumbs() {
+  for (const el of document.querySelectorAll('#charProg [data-th]')) {
+    const [slot, id] = el.dataset.th.split(':');
+    const u = await itemThumb(slot, id, 96);
+    if (!el.isConnected) return;
+    el.removeAttribute('data-th');
+    if (u) el.innerHTML = `<img alt="" src="${u}">`;
+  }
+}
+function paintName(avatar) {
+  const s = ME.student;
+  if (!s) return;
+  $('#myName').innerHTML = plateHtml(s.name, avatar || s.avatar, { size: 'md' });
 }
 $('#charMore').addEventListener('click', () => { ME.showAll = !ME.showAll; renderChar(); });
 

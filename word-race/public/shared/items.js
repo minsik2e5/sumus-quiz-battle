@@ -1,8 +1,10 @@
-// items.js — 캐릭터 꾸미기 아이템 3D (모자·얼굴·옷·손·효과 5슬롯, 43종)
+// items.js — 캐릭터 꾸미기 아이템 3D (모자·얼굴·옷·손·효과 + 2차: 눈·입·무늬·등·신발·펫)
 // 슬롯/아이템 목록은 catalog.js(순수 데이터)에서 온다. 이 파일은 clay.js 를 import 하지 않는다
 // (clay.js → items.js 한 방향). clay.js 의 buildAvatar 가 clayKit 결과(k)를 넘겨 준다.
 //   addItems(THREE, av, spec, k)      — buildAvatar 결과 av 에 spec(v2)의 아이템을 붙인다
 //   teamScarf(THREE, av, color, k)    — 팀색 목도리 (팀전 + 옷 없음일 때)
+//   customEye / customMouth / patternMaterial — clay.js 가 얼굴·몸을 만들 때 부른다 (눈·입은 평소 표정, 반응 표정이 우선)
+//   펫은 av.group 의 자식 'pet'(av.pet) — 그 안의 'petBody' 가 스스로 통통 뛴다. 무대는 'pet' 위치만 살짝 움직이면 된다
 import { ITEM_SLOTS, SLOTS, VEST_COLORS } from './catalog.js';
 
 export { ITEM_SLOTS, SLOTS };
@@ -727,12 +729,505 @@ const FXS = {
   },
 };
 
+// ======================================================================
+// 2차 확장: 눈 · 입 · 무늬 · 등 · 신발 · 펫
+// ======================================================================
+
+// 같은 재질끼리 메시를 하나로 합친다 (드로우콜 줄이기). userData.keep 이 있는 가지는 건드리지 않는다
+const _keep = o => { for (let p = o; p; p = p.parent) if (p.userData && p.userData.keep) return true; return false; };
+export function mergeStatic(T, root) {
+  root.updateMatrixWorld(true);
+  const inv = new T.Matrix4().copy(root.matrixWorld).invert(), by = new Map();
+  root.traverse(o => { if (o.isMesh && o !== root && o.visible && !_keep(o) && o.geometry.attributes.normal) { const l = by.get(o.material) || []; l.push(o); by.set(o.material, l); } });
+  const m4 = new T.Matrix4(), n3 = new T.Matrix3(), v = new T.Vector3();
+  by.forEach((list, mat) => {
+    if (list.length < 2) return;
+    const pos = [], nor = [], uv = [], idx = []; let base = 0;
+    list.forEach(o => {
+      const g = o.geometry, P = g.attributes.position, N = g.attributes.normal, U = g.attributes.uv;
+      m4.multiplyMatrices(inv, o.matrixWorld); n3.getNormalMatrix(m4);
+      for (let i = 0; i < P.count; i++) {
+        v.fromBufferAttribute(P, i).applyMatrix4(m4); pos.push(v.x, v.y, v.z);
+        v.fromBufferAttribute(N, i).applyMatrix3(n3).normalize(); nor.push(v.x, v.y, v.z);
+        if (U) uv.push(U.getX(i), U.getY(i)); else uv.push(0, 0);
+      }
+      const flip = m4.determinant() < 0, I = g.index;
+      const tri = I ? I.count : P.count;
+      for (let i = 0; i < tri; i += 3) {
+        const a = I ? I.getX(i) : i, b = I ? I.getX(i + 1) : i + 1, c = I ? I.getX(i + 2) : i + 2;
+        flip ? idx.push(base + a, base + c, base + b) : idx.push(base + a, base + b, base + c);
+      }
+      base += P.count; o.removeFromParent();
+    });
+    const g = new T.BufferGeometry(); g.setIndex(idx);
+    g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new T.Float32BufferAttribute(nor, 3)); g.setAttribute('uv', new T.Float32BufferAttribute(uv, 2));
+    const m = new T.Mesh(g, mat); m.castShadow = false; root.add(m);
+  });
+  // 빈 그룹 정리
+  const empty = []; root.traverse(o => { if (o !== root && o.isGroup && !o.children.length && !o.userData.keep && !o.name) empty.push(o); }); empty.forEach(o => o.removeFromParent());
+  return root;
+}
+
+// ---------- 눈 (eye group 로컬: 원점=눈 자리 표면, +z=바깥) ----------
+const EYE_DARK = '#1e1822';
+const EYES = {
+  half(c, s) {
+    const g = new c.T.Group(), geo = c.extr('halfeye', () => {
+      const P = new c.T.Shape(); P.absellipse(0, -.035, .095, .1, 0, PI, false); P.absellipse(0, -.035, .06, .052, PI, 0, true); return P;
+    }, .02, .012);
+    g.add(c.mk(geo, c.M.gloss(EYE_DARK), [0, 0, .012]));
+    return g;
+  },
+  wink(c, s) {
+    const g = new c.T.Group(), d = c.M.gloss(EYE_DARK);
+    if (s < 0) { // 뜬 눈 (기본 눈 모양)
+      g.add(c.mk(c.sph, d, [0, 0, 0], [.085, .105, .05]));
+      g.add(c.mk(c.k.sph(10), c.k.white(), [.028, .04, .045], .027)); g.add(c.mk(c.k.sph(8), c.k.white(), [-.025, -.03, .045], .013));
+    } else { // > 모양 (꼭짓점이 가운데 쪽)
+      [-1, 1].forEach(u => g.add(c.mk(c.k.cap(.02, .085), d, [s * .015, u * .03, .02], 1, [0, 0, u * s * 1.0])));
+    }
+    return g;
+  },
+  heart(c, s) {
+    const g = new c.T.Group();
+    g.add(c.mk(c.heartGeo(), c.M.std('#ff4f7b', .35), [0, 0, .02], [.1, .1, .06], [0, 0, -s * .1]));
+    g.add(c.mk(c.k.sph(10), c.k.white(), [-.035, .045, .045], [.022, .018, .01]));
+    return g;
+  },
+  star(c, s) {
+    const g = new c.T.Group();
+    g.add(c.mk(c.k.star(1, .48, .3), c.M.gloss('#3a2a48'), [0, 0, .008], [.13, .13, .05], [0, 0, s * .1]));
+    g.add(c.mk(c.k.star(1, .48, .3), c.M.std('#ffc53d', .35), [0, 0, .024], [.1, .1, .05], [0, 0, s * .1]));
+    g.add(c.mk(c.k.sph(10), c.k.white(), [-.025, .03, .04], .016));
+    return g;
+  },
+  sleepy(c, s) {
+    const g = new c.T.Group(), d = c.M.gloss(EYE_DARK);
+    g.add(c.mk(c.G('lowhemi', () => new c.T.SphereGeometry(1, 20, 8, 0, PI * 2, PI / 2, PI / 2)), d, [0, .01, 0], [.088, .07, .05]));
+    g.add(c.mk(c.k.cap(.016, .15), d, [0, .01, .03], 1, [0, 0, PI / 2 - s * .14]));
+    g.add(c.mk(c.k.sph(8), c.k.white(), [.02, -.03, .045], .014));
+    return g;
+  },
+  sparkle(c, s) {
+    const g = new c.T.Group();
+    g.add(c.mk(c.sph, c.M.gloss('#241b45'), [0, 0, 0], [.1, .125, .055]));
+    g.add(c.mk(c.sph, c.M.gloss('#7a63e8'), [0, -.05, .034], [.065, .045, .02]));
+    g.add(c.mk(c.k.sph(10), c.k.white(), [.03, .045, .052], .036));
+    g.add(c.mk(c.k.sph(8), c.k.white(), [-.035, -.04, .05], .018));
+    g.add(c.mk(c.extr('spark4', () => c.sparkPath(new c.T.Shape(), 1, .18), .1, .04), c.k.white(), [-.04, .05, .055], .028));
+    return g;
+  },
+  dizzy(c, s) {
+    const g = new c.T.Group(), pts = [];
+    for (let i = 0; i <= 40; i++) { const t = i / 40, a = t * PI * 5 * s, r = .012 + t * .075; pts.push([Math.cos(a) * r, Math.sin(a) * r, .022]); }
+    g.add(c.mk(c.G('dizzy' + s, () => c.tube(pts, .012, 80, 8)), c.M.gloss(EYE_DARK)));
+    return g;
+  },
+  dot(c, s) {
+    const g = new c.T.Group();
+    g.add(c.mk(c.sph, c.M.gloss(EYE_DARK), [0, -.01, 0], [.045, .05, .035]));
+    g.add(c.mk(c.k.sph(8), c.k.white(), [.014, .01, .03], .012));
+    return g;
+  },
+};
+/** 고른 눈 모양 (s = -1 | 1). 없으면 null */
+export function customEye(T, k, id, s, lift = 0) {
+  if (!EYES[id]) return null;
+  const g = EYES[id](kit(T, k), s); g.position.z = lift; g.traverse(o => { o.userData.item = 'eyes'; if (o.isMesh) o.castShadow = false; });
+  return g;
+}
+
+// ---------- 입 (mouth group 로컬, w = 개구리처럼 넓은 입이면 1.8) ----------
+const MOUTH_RED = '#6b2433', TONGUE = '#ff7f98';
+const smileGeo = (c, r = .055) => c.ringGeo(r, .016, PI, 8, 24);
+const MOUTHS = {
+  cat(c, w) {
+    const g = new c.T.Group(), d = c.M.gloss(EYE_DARK);
+    [-1, 1].forEach(s => g.add(c.mk(c.ringGeo(.032, .014, PI, 8, 20), d, [s * .032 * Math.min(w, 1.4), .015, 0], 1, [0, 0, PI])));
+    return g;
+  },
+  tongue(c, w) {
+    const g = new c.T.Group();
+    g.add(c.mk(smileGeo(c), c.M.gloss(EYE_DARK), [0, .02, 0], [w, 1, 1], [0, 0, PI]));
+    const t = new c.T.Group(); t.position.set(.012, -.03, .012); t.rotation.z = -.15; g.add(t);
+    t.add(c.mk(c.sph, c.k.std(TONGUE, .6), [0, 0, 0], [.035, .045, .02]));
+    t.add(c.mk(c.k.cap(.004, .03), c.k.std('#e0607e', .6), [0, -.005, .018]));
+    return g;
+  },
+  grin(c, w) {
+    const g = new c.T.Group();
+    g.add(c.mk(c.G('bowl2', () => new c.T.SphereGeometry(1, 20, 8, 0, PI * 2, PI / 2, PI / 2)), c.k.std(MOUTH_RED, .6), [0, .025, 0], [.095 * w, .07, .03]));
+    g.add(c.mk(c.sph, c.k.white(), [0, .015, .012], [.075 * w, .016, .018]));
+    g.add(c.mk(c.sph, c.k.std(TONGUE, .7), [0, -.03, .014], [.045 * w, .018, .015]));
+    return g;
+  },
+  flat(c, w) {
+    const g = new c.T.Group();
+    g.add(c.mk(c.k.cap(.015, .07 * w), c.M.gloss(EYE_DARK), [0, -.005, .005], 1, [0, 0, PI / 2]));
+    return g;
+  },
+  open(c, w) {
+    const g = new c.T.Group();
+    g.add(c.mk(c.sph, c.k.std(MOUTH_RED, .6), [0, -.015, 0], [.065 * Math.min(w, 1.3), .08, .032]));
+    g.add(c.mk(c.sph, c.k.std(TONGUE, .7), [0, -.06, .016], [.045 * Math.min(w, 1.3), .025, .02]));
+    g.add(c.mk(c.sph, c.k.white(), [0, .05, .014], [.035, .012, .014]));
+    return g;
+  },
+  fang(c, w) {
+    const g = new c.T.Group();
+    g.add(c.mk(smileGeo(c, .06), c.M.gloss(EYE_DARK), [0, .02, 0], [w, 1, 1], [0, 0, PI]));
+    g.add(c.mk(c.k.cone(.017, .045, 10), c.k.white(), [.03 * w, -.04, .01], [1, 1, .6], [0, 0, PI]));
+    return g;
+  },
+  whistle(c, w) {
+    const g = new c.T.Group();
+    g.add(c.mk(c.ringGeo(.024, .013, PI * 2, 8, 20), c.k.std('#ff8fa8', .7), [0, -.01, .006]));
+    g.add(c.mk(c.sph, c.k.std(MOUTH_RED, .6), [0, -.01, 0], [.017, .02, .012]));
+    const n = new c.T.Group(); n.position.set(.13, .05, .03); n.rotation.z = -.2; g.add(n); const nm = c.M.gloss('#7a5cff');
+    n.add(c.mk(c.sph, nm, [0, 0, 0], [.024, .018, .012], [0, 0, .4])); n.add(c.mk(c.k.cyl(.005, .005, .07, 6), nm, [.02, .035, 0]));
+    n.add(c.mk(c.k.cap(.006, .025), nm, [.034, .065, 0], 1, [0, 0, -1.0]));
+    return g;
+  },
+  smirk(c, w) {
+    const g = new c.T.Group();
+    g.add(c.mk(c.G('smirk', () => c.tube([[-.05, .0, 0], [-.01, -.014, 0], [.03, -.008, 0], [.055, .018, 0]], .015, 24, 8)), c.M.gloss(EYE_DARK), [0, 0, .004], [w, 1, 1]));
+    return g;
+  },
+};
+// 부리 동물: 입 모양마다 부리를 벌리는 정도 + 부리 아래 작은 장식
+const BEAK_OPEN = { tongue: .45, open: .7, grin: .45 };
+/** 고른 입 모양. o: {wide, beak}. 돌려줌 {group, beakOpen} 또는 null */
+export function customMouth(T, k, id, o = {}) {
+  if (!MOUTHS[id]) return null;
+  const c = kit(T, k); let g, beakOpen = 0;
+  if (o.beak) {
+    beakOpen = BEAK_OPEN[id] || 0; g = new T.Group();
+    if (id === 'tongue') g.add(c.mk(c.sph, c.k.std(TONGUE, .6), [0, -.07, .1], [.035, .022, .04], [-.3, 0, 0]));
+    else if (id === 'open' || id === 'grin') g.add(c.mk(c.sph, c.k.std(TONGUE, .7), [0, -.045, .075], [.04, .015, .035]));
+    else if (id === 'whistle') { const m = MOUTHS.whistle(c, 1); m.children.slice(0, 2).forEach(x => x.visible = false); m.position.set(.03, .03, .04); g.add(m); }
+    else { const m = MOUTHS[id](c, 1); m.position.set(0, -.095, -.01); m.scale.setScalar(.7); g.add(m); }
+  } else g = MOUTHS[id](c, o.wide ? 1.8 : 1);
+  g.traverse(x => { x.userData.item = 'mouth'; if (x.isMesh) x.castShadow = false; });
+  return { group: g, beakOpen };
+}
+
+// ---------- 무늬: 몸 색에서 자동 배색한 작은 캔버스 텍스처 (몸통 구 UV: u=.25 가 정면, 위=캔버스 위) ----------
+class Tc { constructor(h) { const x = parseInt(h.slice(1), 16); this.r = (x >> 16 & 255) / 255; this.g = (x >> 8 & 255) / 255; this.b = (x & 255) / 255; } }
+function hueShift(hex, deg, sat = 0, lit = 0) {
+  const { r, g, b } = new Tc(hex), mx = Math.max(r, g, b), mn = Math.min(r, g, b); let h = 0, s = 0; const l = (mx + mn) / 2;
+  if (mx !== mn) { const d = mx - mn; s = l > .5 ? d / (2 - mx - mn) : d / (mx + mn); h = mx === r ? (g - b) / d + (g < b ? 6 : 0) : mx === g ? (b - r) / d + 2 : (r - g) / d + 4; h *= 60; }
+  h = (h + deg + 360) % 360; const S = Math.min(1, Math.max(0, s + sat)), L = Math.min(.95, Math.max(.05, l + lit));
+  const f = n => { const k2 = (n + h / 30) % 12, a = S * Math.min(L, 1 - L); return L - a * Math.max(-1, Math.min(k2 - 3, 9 - k2, 1)); };
+  return '#' + [f(0), f(8), f(4)].map(v => Math.round(v * 255).toString(16).padStart(2, '0')).join('');
+}
+// 무늬용 진한 색: 어둡게 + 채도 올림 (탁해지지 않게). 아주 밝은 색(크림·흰색)은 조금 더 진하게
+const deep = h => hueShift(h, -6, .18, lum(h) > .82 ? -.26 : -.2);
+const lum = h => { const { r, g, b } = new Tc(h); return .3 * r + .59 * g + .11 * b; };
+const PATTERNS = {
+  // 위는 몸 색, 아래 절반은 옅은 색 (물결 경계)
+  twotone(x, w, h, col) {
+    x.fillStyle = col; x.fillRect(0, 0, w, h);
+    x.fillStyle = lum(col) > .82 ? hueShift(col, 0, .15, -.18) : mix(col, '#ffffff', .62);
+    x.beginPath(); x.moveTo(0, h); for (let i = 0; i <= 64; i++) { const u = i / 64; x.lineTo(u * w, h * (.6 + .025 * Math.sin(u * PI * 16))); } x.lineTo(w, h); x.closePath(); x.fill();
+  },
+  belly(x, w, h, col) {
+    x.fillStyle = col; x.fillRect(0, 0, w, h);
+    x.fillStyle = lum(col) > .82 ? hueShift(col, 0, .2, -.16) : mix(col, '#fffaf2', .78);
+    x.beginPath(); x.ellipse(w * .25, h * .7, w * .12, h * .22, 0, 0, PI * 2); x.fill();
+  },
+  stripes(x, w, h, col) {
+    x.fillStyle = col; x.fillRect(0, 0, w, h); x.fillStyle = deep(col);
+    for (let k = 0; k < 7; k++) { // 옆·뒤에서 앞으로 가늘어지는 줄 (얼굴 쪽은 비움)
+      const y0 = h * (.2 + k * .1);
+      [[.5, 1], [.0, 1]].forEach(([u0]) => {
+        x.beginPath(); const len = .16, uc = u0 === 0 ? 1.0 : .5;
+        for (let s = -1; s <= 1; s += 2) { /* 양쪽으로 뻗는 쐐기 */
+          x.moveTo(uc * w, y0 - h * .022); x.quadraticCurveTo((uc + s * len * .5) * w, y0 - h * .03, (uc + s * len) * w, y0 + h * .005); x.quadraticCurveTo((uc + s * len * .5) * w, y0 + h * .02, uc * w, y0 + h * .022);
+        }
+        x.fill();
+        if (uc === 1.0) { x.save(); x.translate(-w, 0); x.beginPath(); for (let s = -1; s <= 1; s += 2) { x.moveTo(uc * w, y0 - h * .022); x.quadraticCurveTo((uc + s * len * .5) * w, y0 - h * .03, (uc + s * len) * w, y0 + h * .005); x.quadraticCurveTo((uc + s * len * .5) * w, y0 + h * .02, uc * w, y0 + h * .022); } x.fill(); x.restore(); }
+      });
+    }
+  },
+  spots(x, w, h, col) {
+    x.fillStyle = col; x.fillRect(0, 0, w, h);
+    const dk = deep(col), lt = mix(col, '#ffffff', .7);
+    let seed = 7; const r = () => (seed = (seed * 9301 + 49297) % 233280) / 233280;
+    for (let i = 0; i < 26; i++) {
+      const u = r(), v = .12 + r() * .8;
+      if (Math.abs(((u - .25 + 1.5) % 1) - .5) < .14 && v < .62) continue; // 얼굴 비움
+      x.fillStyle = i % 4 === 3 ? lt : dk; const rr = (8 + r() * 10) * w / 256;
+      [0, -w, w].forEach(o => { x.beginPath(); x.ellipse(u * w + o, v * h, rr, rr * 1.15 / Math.max(.45, Math.sin(v * PI)) * .55, 0, 0, PI * 2); x.fill(); });
+    }
+  },
+  gradient(x, w, h, col) {
+    const gr = x.createLinearGradient(0, 0, 0, h);
+    gr.addColorStop(0, mix(col, '#ffffff', .2)); gr.addColorStop(.3, col); gr.addColorStop(.95, hueShift(col, 70, .25, -.06));
+    x.fillStyle = gr; x.fillRect(0, 0, w, h);
+  },
+  shiny(x, w, h, col) {
+    x.fillStyle = col; x.fillRect(0, 0, w, h);
+    const gr = x.createLinearGradient(0, 0, w, h * .6);
+    [0, 60, 140, 220, 300, 360].forEach((d, i, a) => gr.addColorStop(i / (a.length - 1), hueShift('#ff5fb8', d, .2, 0)));
+    x.globalCompositeOperation = 'overlay'; x.globalAlpha = .55; x.fillStyle = gr; x.fillRect(0, 0, w, h); x.globalCompositeOperation = 'source-over'; x.globalAlpha = 1;
+    let seed = 3; const r = () => (seed = (seed * 9301 + 49297) % 233280) / 233280;
+    for (let i = 0; i < 70; i++) {
+      const u = r() * w, v = (.08 + r() * .86) * h, s = (1.5 + r() * 3.5) * w / 256;
+      x.fillStyle = `rgba(255,255,255,${.55 + r() * .45})`;
+      x.beginPath(); x.moveTo(u, v - s * 2); x.lineTo(u + s * .5, v - s * .5); x.lineTo(u + s * 2, v); x.lineTo(u + s * .5, v + s * .5); x.lineTo(u, v + s * 2); x.lineTo(u - s * .5, v + s * .5); x.lineTo(u - s * 2, v); x.lineTo(u - s * .5, v - s * .5); x.fill();
+    }
+  },
+};
+/** 몸통 재질 (무늬). 없으면 null → 기본 clay 색 */
+export function patternMaterial(T, k, id, col) {
+  if (!PATTERNS[id]) return null;
+  return k.Mt('pat' + id + col, () => {
+    const cv = document.createElement('canvas'); cv.width = 256; cv.height = 128; PATTERNS[id](cv.getContext('2d'), 256, 128, col);
+    const t = new T.CanvasTexture(cv); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 4;
+    const shiny = id === 'shiny';
+    return new T.MeshPhysicalMaterial({ map: t, roughness: shiny ? .3 : .72, metalness: 0, sheen: shiny ? .5 : .8, sheenRoughness: .4, sheenColor: new T.Color(shiny ? '#ffd6f5' : '#ffffff'),
+      clearcoat: shiny ? 1 : 0, clearcoatRoughness: .12, envMapIntensity: shiny ? .8 : .5, emissive: new T.Color(shiny ? '#2a1f30' : '#000000'), emissiveIntensity: shiny ? .2 : 0 });
+  });
+}
+
+// ---------- 등 (core 좌표, 뒤 = -z) ----------
+// 몸 표면을 따라가는 끈: (lon, lat) 점들
+const strapAlong = (c, ll2, r, lift = .03) => c.tube(ll2.map(([lo, la]) => c.sphP(lo, la, lift).p), r, ll2.length * 6, 8);
+const BACKS = {
+  backpack(c, g) {
+    const m = c.M.clay('#ff8a5c'), dk = c.M.clay('#e86f45'), cr = c.M.clay('#fff1d6');
+    const b = new c.T.Group(); b.position.set(0, -.14, -bodyRz(-.14) - .08); b.rotation.x = .12; g.add(b);
+    b.add(c.mk(c.k.rbox(.62, .6, .3, .12), m));
+    b.add(c.mk(c.k.rbox(.64, .24, .32, .1), dk, [0, .2, -.005]));
+    b.add(c.mk(c.k.rbox(.4, .2, .1, .05), dk, [0, -.13, -.16]));
+    b.add(c.mk(c.k.rbox(.3, .03, .03, .012), cr, [0, -.06, -.21]));
+    b.add(c.mk(c.lathe('bpbtn', [[0, -.012], [.03, -.012], [.034, 0], [.026, .012], [0, .014]], 16), c.M.gold(), [0, .1, -.17], 1, [PI / 2, 0, 0]));
+    b.add(c.mk(c.k.torus(.06, .016, PI), dk, [0, .31, 0], 1));
+    [-1, 1].forEach(s => g.add(c.mk(strapAlong(c, [[s * 2.5, .45], [s * 1.95, .2], [s * 1.45, -.12], [s * 1.3, -.5], [s * 1.5, -.9], [s * 2.3, -.75]], .035, .025), dk)));
+  },
+  crossbag(c, g) {
+    const m = c.M.clay('#7cc8ff'), dk = c.M.clay('#4f9be0');
+    g.add(c.mk(strapAlong(c, [[-2.6, .2], [-1.6, -.25], [-1.0, -.62], [-.3, -.82], [.4, -.78], [.95, -.6]], .028, .03), dk));
+    g.add(c.mk(strapAlong(c, [[-2.6, .2], [-3.2, -.4], [-3.9, -.7], [-4.6, -.75], [-5.15, -.62]], .028, .03), dk));
+    const { p, n } = c.sphP(.95, -.62, .07), bag = new c.T.Group(); c.face(bag, p, n); bag.rotateZ(.2); g.add(bag);
+    bag.add(c.mk(c.k.rbox(.26, .2, .1, .05), m, [0, 0, 0], 1, [PI / 2, 0, 0]));
+    bag.add(c.mk(c.k.rbox(.27, .1, .03, .015), dk, [0, .055, .045], 1, [PI / 2, 0, 0]));
+    bag.add(c.mk(c.heartGeo(), c.M.gloss('#ff8fb1'), [0, .02, .065], [.03, .03, .02]));
+  },
+  angel(c, g, ctx) { wings(c, g, ctx, false); },
+  bat(c, g, ctx) { wings(c, g, ctx, true); },
+  rocket(c, g, ctx) {
+    const b = new c.T.Group(); b.position.set(0, -.04, -bodyRz(-.04) - .02); b.scale.setScalar(1.15); g.add(b);
+    b.add(c.mk(c.k.rbox(.62, .42, .1, .04), c.M.silver(), [0, 0, 0]));
+    const flames = [];
+    [-1, 1].forEach(s => {
+      const r = new c.T.Group(); r.position.set(s * .3, .04, -.14); r.rotation.z = -s * .12; b.add(r);
+      r.add(c.mk(c.k.cyl(.12, .12, .46, 20), c.M.clay(s < 0 ? '#ff6b6b' : '#ff6b6b')));
+      r.add(c.mk(c.lathe('rnose', [[0, .32], [.06, .3], [.11, .22], [.12, .16], [0, .16]], 20), c.M.clay('#fff4e6'), [0, .07, 0]));
+      r.add(c.mk(c.k.cyl(.125, .125, .05, 20), c.M.clay('#ffd43b'), [0, .08, 0]));
+      r.add(c.mk(c.lathe('rnoz', [[.06, 0], [.1, -.08], [.11, -.1], [.0, -.1]], 16), c.M.silver(), [0, -.22, 0]));
+      [0, 2.1, 4.2].forEach(a => r.add(c.mk(c.k.rbox(.025, .16, .1, .01), c.M.clay('#4d8bff'), [Math.sin(a) * .13, -.16, Math.cos(a) * .13], 1, [0, a, 0])));
+      const fl = new c.T.Group(); fl.position.set(0, -.33, 0); fl.userData.keep = 1; r.add(fl);
+      fl.add(c.mk(c.lathe('rflame', [[0, .05], [.08, 0], [.07, -.1], [.03, -.22], [0, -.26]], 16), c.M.glow('#ff8a1f', .9, .6)));
+      fl.add(c.mk(c.lathe('rflame2', [[0, .04], [.045, 0], [.035, -.08], [0, -.15]], 12), c.M.glow('#ffe066', .95, .8)));
+      flames.push(fl);
+    });
+    return (dt, t) => flames.forEach((f, i) => { const k = 1 + Math.sin(t * 25 + i * 2) * .12; f.scale.set(1, k, 1); });
+  },
+  guitar(c, g) {
+    g.add(c.mk(strapAlong(c, [[-2.4, .35], [-1.55, -.1], [-.9, -.55], [-.2, -.8], [.5, -.75], [1.1, -.45], [1.9, -.1]], .026, .03), c.M.clay('#8a5640')));
+    const b = new c.T.Group(); b.position.set(.04, -.08, -bodyRz(-.08) - .1); b.rotation.set(-.05, PI, -.8); b.scale.setScalar(1.15); g.add(b);
+    const wood = c.M.clay('#ff9f43'), face = c.M.clay('#ffd9a8'), dk = c.M.clay('#7a4a2e');
+    b.add(c.mk(c.sph, wood, [0, -.18, 0], [.27, .25, .09])); b.add(c.mk(c.sph, wood, [0, .07, 0], [.2, .18, .085]));
+    b.add(c.mk(c.sph, face, [0, -.18, .03], [.24, .22, .065])); b.add(c.mk(c.sph, face, [0, .07, .03], [.17, .15, .06]));
+    b.add(c.mk(c.G('ghole', () => new c.T.CircleGeometry(.07, 24)), c.k.std('#3a2a20', .8), [0, -.07, .093]));
+    b.add(c.mk(c.k.rbox(.12, .035, .03, .012), dk, [0, -.27, .09]));
+    b.add(c.mk(c.k.rbox(.08, .74, .045, .02), dk, [0, .55, .02]));
+    b.add(c.mk(c.k.rbox(.13, .16, .05, .03), wood, [0, .98, .02]));
+    [-1, 1].forEach(s => [.94, 1.02].forEach(y => b.add(c.mk(c.sph, c.M.silver(), [s * .075, y, .03], .018))));
+  },
+  shell(c, g, ctx) {
+    const ps = PI + .42, pl = PI - .84, ts = .62, tl = PI - .98;
+    const mat = c.M.tex('shellhex', (x, w, h) => {
+      x.fillStyle = '#7fcf86'; x.fillRect(0, 0, w, h); x.strokeStyle = '#3f8f55'; x.lineWidth = 7; x.fillStyle = '#9ee09f';
+      const R = 30; for (let j = -1; j < 7; j++) for (let i = -1; i < 10; i++) {
+        const cx = i * R * 1.5, cy = j * R * 1.73 + (i % 2 ? R * .86 : 0); x.beginPath();
+        for (let a = 0; a < 6; a++) { const q = a * PI / 3; a ? x.lineTo(cx + Math.cos(q) * R * .9, cy + Math.sin(q) * R * .9) : x.moveTo(cx + Math.cos(q) * R * .9, cy + Math.sin(q) * R * .9); }
+        x.closePath(); x.fill(); x.stroke();
+      }
+    }, 256, 256);
+    const sx = A * 1.07, sy = B * 1.04, sz = C * 1.3, cy = -.04;
+    g.add(c.mk(c.G('shellG', () => new c.T.SphereGeometry(1, 40, 24, ps, pl, ts, tl)), mat, [0, cy, .02], [sx, sy, sz]));
+    const rim = []; const P = (ph, th) => [-Math.cos(ph) * Math.sin(th) * sx, Math.cos(th) * sy + cy, Math.sin(ph) * Math.sin(th) * sz + .02];
+    for (let i = 0; i <= 24; i++) rim.push(P(ps, ts + tl * i / 24));
+    for (let i = 1; i <= 24; i++) rim.push(P(ps + pl * i / 24, ts + tl));
+    for (let i = 1; i <= 24; i++) rim.push(P(ps + pl, ts + tl * (1 - i / 24)));
+    for (let i = 1; i < 24; i++) rim.push(P(ps + pl * (1 - i / 24), ts));
+    rim.push(rim[0].slice());
+    g.add(c.mk(c.G('shellRim', () => new c.T.TubeGeometry(new c.T.CatmullRomCurve3(rim.slice(0, -1).map(p => c.V(...p)), true), 160, .035, 8, true)), c.M.clay('#4fa860')));
+    ctx.hideTail = true;
+  },
+};
+function wings(c, g, ctx, bat) {
+  const shape = () => {
+    const P = new c.T.Shape();
+    if (!bat) { P.moveTo(0, .05); P.bezierCurveTo(.2, .42, .6, .62, 1.0, .52); P.quadraticCurveTo(1.0, .3, .82, .27); P.quadraticCurveTo(.88, .08, .63, .08);
+      P.quadraticCurveTo(.66, -.12, .42, -.07); P.quadraticCurveTo(.38, -.24, .16, -.13); P.quadraticCurveTo(.02, -.1, 0, .05); }
+    else { P.moveTo(0, .05); P.bezierCurveTo(.2, .3, .6, .52, 1.0, .55); P.quadraticCurveTo(.92, .2, .95, -.05); P.quadraticCurveTo(.8, .02, .7, -.12); P.quadraticCurveTo(.6, -.02, .45, -.15);
+      P.quadraticCurveTo(.36, -.02, .2, -.12); P.quadraticCurveTo(.15, -.02, 0, .05); }
+    return P;
+  };
+  const geo = c.extr(bat ? 'batw' : 'angw', shape, .03, .025);
+  const out = c.M.clay(bat ? '#5b4a7a' : '#fffaf3'), inn = c.M.clay(bat ? '#8a73b8' : '#fff0c9');
+  const flaps = [];
+  [-1, 1].forEach(s => {
+    const piv = new c.T.Group(); piv.position.set(s * .2, -.02, -bodyRz(-.02) + .04); piv.userData.keep = 1; g.add(piv);
+    const w = new c.T.Group(); w.rotation.set(0, s * -.55, 0); w.scale.set(s * .85, .85, .85); piv.add(w);
+    w.add(c.mk(geo, out, [0, 0, 0]));
+    if (bat) [[.25, .2, .95, .5], [.25, .2, .95, -.05], [.25, .2, .7, -.1], [.25, .2, .45, -.13]].forEach(([x0, y0, x1, y1], i) => {
+      const L = Math.hypot(x1 - x0, y1 - y0); w.add(c.mk(c.k.cap(.018, L), c.M.clay('#463860'), [(x0 + x1) / 2, (y0 + y1) / 2, .03], 1, [0, 0, Math.atan2(y1 - y0, x1 - x0) - PI / 2]));
+    });
+    else w.add(c.mk(geo, inn, [.03, .1, .022], [.6, .55, .7]));
+    piv.userData.s = s; flaps.push(piv);
+    mergeStatic(c.T, w);
+  });
+  ctx.backTick = (dt, t) => flaps.forEach(f => { f.rotation.y = f.userData.s * (Math.sin(t * (bat ? 5 : 3)) * .18 - .05); });
+}
+
+// ---------- 신발 (발 자리: squash 로컬 [±.27, .06, .3], 앞 = +z). 몸이 위를 덮으니 장식은 앞코·옆에 ----------
+function shoeBase(c, upper, sole, o = {}) {
+  const g = new c.T.Group(); g.position.z = .05; g.scale.setScalar(1.1);
+  g.add(c.mk(c.sph, upper, [0, .01, -.01], [.185, .11, .225]));
+  g.add(c.mk(c.k.cyl(1, 1, 1, 20), sole, [0, -.055, 0], [.19, .05, .235]));
+  if (o.toe) g.add(c.mk(c.sph, o.toe, [0, -.02, .13], [.13, .065, .1]));
+  return g;
+}
+const SHOES = {
+  sneakers(c, s) {
+    const w = c.M.clay('#fffdf8'), g = shoeBase(c, c.M.clay('#5fa8ff'), w, { toe: w });
+    [0, 1].forEach(i => g.add(c.mk(c.k.cap(.012, .08), w, [0, .08 - i * .022, .1 + i * .04], 1, [PI / 2 - .9, 0, PI / 2])));
+    g.add(c.mk(c.k.cap(.016, .11), c.M.clay('#ff6b8a'), [s * .178, .0, .02], 1, [.9, 0, 0]));
+    return g;
+  },
+  slippers(c, s) {
+    const g = shoeBase(c, c.M.clay('#ffb3c7'), c.M.clay('#ff8fb1'));
+    g.add(c.mk(c.sph, c.M.clay('#fff6f0'), [0, .07, .15], .06));
+    [-1, 1].forEach(u => g.add(c.mk(c.k.cap(.028, .06), c.M.clay('#ffb3c7'), [u * .05, .1, .1], [1, 1, .6], [-.5, 0, -u * .35])));
+    [-1, 1].forEach(u => g.add(c.mk(c.sph, c.M.gloss('#2b2433'), [u * .045, .04, .19], [.014, .018, .01])));
+    return g;
+  },
+  boots(c, s) {
+    const y = c.M.gloss('#ffd43b'), g = shoeBase(c, y, c.M.clay('#5a4a3a'), { toe: c.M.gloss('#ffe27a') });
+    g.add(c.mk(c.k.cyl(.14, .13, .2, 24), y, [0, .12, -.04]));
+    g.add(c.mk(c.k.torus(.14, .025), c.M.gloss('#ffe27a'), [0, .22, -.04], 1, [PI / 2, 0, 0]));
+    g.add(c.mk(c.k.star(1, .45, .3), c.M.clay('#ffffff'), [s * .15, .0, .06], .04, [0, s * 1.2, 0]));
+    return g;
+  },
+  skates(c, s) {
+    const p = c.M.clay('#ff8fb1'), g = shoeBase(c, c.M.clay('#ffffff'), p, { toe: p });
+    g.position.y = .05;
+    [0, 1].forEach(i => g.add(c.mk(c.k.cap(.011, .08), p, [0, .08 - i * .022, .1 + i * .04], 1, [PI / 2 - .9, 0, PI / 2])));
+    g.add(c.mk(c.k.rbox(.08, .025, .3, .01), c.M.silver(), [0, -.09, 0]));
+    [-1, 1].forEach(z => [-1, 1].forEach(x => g.add(c.mk(c.k.cyl(.048, .048, .04, 18), c.M.gloss('#5fd3be'), [x * .07, -.115, z * .11], 1, [0, 0, PI / 2]))));
+    g.add(c.mk(c.sph, c.M.gloss('#ff6f91'), [0, -.07, .2], .03));
+    return g;
+  },
+  flippers(c, s) {
+    const m = c.M.gloss('#3dc1ff'), g = shoeBase(c, m, m);
+    const fin = c.extr('flipper', () => { const P = new c.T.Shape(); P.moveTo(-.12, 0); P.lineTo(-.2, .3); P.quadraticCurveTo(-.15, .36, -.1, .32); P.quadraticCurveTo(-.05, .38, 0, .33); P.quadraticCurveTo(.05, .38, .1, .32); P.quadraticCurveTo(.15, .36, .2, .3); P.lineTo(.12, 0); P.closePath(); return P; }, .02, .012);
+    g.add(c.mk(fin, m, [0, -.07, .05], 1, [PI / 2, 0, 0]));
+    [-.08, 0, .08].forEach(x => g.add(c.mk(c.k.cap(.01, .2), c.M.gloss('#249fd8'), [x, -.06, .22], 1, [PI / 2, 0, 0])));
+    return g;
+  },
+  glow(c, s) {
+    const neon = h => c.Mt('neon' + h, () => new c.T.MeshBasicMaterial({ color: new c.T.Color(h), toneMapped: false }));
+    const cy = neon('#5ffcff'), pk = neon('#ff8ae0'), g = shoeBase(c, c.M.clay('#4b4590'), cy, { toe: c.M.clay('#5b55a8') });
+    g.add(c.mk(c.k.torus(.1, .014), cy, [0, -.02, .135], [1, .62, 1], [PI / 2 - .25, 0, 0]));
+    [0, 1].forEach(i => g.add(c.mk(c.k.cap(.012, .08), pk, [0, .08 - i * .022, .1 + i * .04], 1, [PI / 2 - .9, 0, PI / 2])));
+    g.add(c.mk(c.k.cap(.016, .12), cy, [s * .18, .0, .02], 1, [.9, 0, 0]));
+    return g;
+  },
+};
+
+// ---------- 펫 (avatar.group 에 붙는 'pet' 그룹, 캐릭터 왼쪽 옆, 약 35% 크기) ----------
+const petEyes = (c, g, y, z, dx = .1, r = .045) => [-1, 1].forEach(s => { g.add(c.mk(c.sph, c.M.gloss(EYE_DARK), [s * dx, y, z], [r, r * 1.2, r * .6])); g.add(c.mk(c.k.sph(8), c.k.white(), [s * dx + .015, y + .02, z + r * .5], r * .35)); });
+const petCheeks = (c, g, y, z, dx = .2) => [-1, 1].forEach(s => g.add(c.mk(c.sph, c.k.std('#ff9fb3', .9), [s * dx, y, z], [.05, .03, .02])));
+const PETS = {
+  chick(c, b) {
+    const y = c.M.clay('#ffd85a'), o = c.M.clay('#ffa53d');
+    b.add(c.mk(c.sph, y, [0, .38, 0], [.4, .37, .38]));
+    [-1, 1].forEach(s => { b.add(c.mk(c.sph, y, [s * .38, .36, -.02], [.1, .16, .08], [0, 0, s * .5])); b.add(c.mk(c.sph, o, [s * .14, .02, .1], [.1, .05, .13])); });
+    [-.4, 0, .4].forEach(r => b.add(c.mk(c.sph, y, [Math.sin(r) * .06, .76, 0], [.04, .1, .04], [0, 0, -r])));
+    b.add(c.mk(c.k.cone(.07, .13), o, [0, .37, .38], [1, 1, .6], [PI / 2, 0, 0]));
+    petEyes(c, b, .48, .32, .14); petCheeks(c, b, .33, .3, .25);
+    return (dt, t, bd) => { bd.position.y = Math.abs(Math.sin(t * 4)) * .12; };
+  },
+  slime(c, b) {
+    const m = c.Mt('slimeM', () => new c.T.MeshPhysicalMaterial({ color: new c.T.Color('#74e0c0'), roughness: .12, clearcoat: 1, clearcoatRoughness: .05, transparent: true, opacity: .88, envMapIntensity: 1.1 }));
+    b.add(c.mk(c.lathe('slime', [[0, 0], [.36, .01], [.45, .1], [.44, .24], [.33, .44], [.16, .6], [.05, .7], [0, .72]], 32), m));
+    b.add(c.mk(c.sph, c.M.tint('#ffffff', .8), [-.18, .45, .2], [.05, .08, .03], [0, 0, .5]));
+    petEyes(c, b, .3, .36, .12, .05); b.add(c.mk(c.ringGeo(.04, .012, PI, 8, 16), c.M.gloss(EYE_DARK), [0, .2, .4], 1, [0, 0, PI]));
+    return (dt, t, bd) => { const k = Math.sin(t * 3.5); bd.scale.set(1 + k * .06, 1 - k * .08, 1 + k * .06); };
+  },
+  ghost(c, b) {
+    const m = c.Mt('ghostM', () => new c.T.MeshPhysicalMaterial({ color: new c.T.Color('#fbf8ff'), roughness: .5, sheen: .8, sheenColor: new c.T.Color('#d9ccff'), transparent: true, opacity: .93, envMapIntensity: .6 }));
+    const g = new c.T.Group(); g.position.y = .25; b.add(g);
+    g.add(c.mk(c.lathe('ghost', [[0, 0], [.36, .0], [.38, .2], [.35, .42], [.24, .6], [0, .67]], 32), m));
+    for (let i = 0; i < 7; i++) { const a = i / 7 * PI * 2; g.add(c.mk(c.sph, m, [Math.sin(a) * .3, -.01, Math.cos(a) * .3], [.1, .09, .1])); }
+    [-1, 1].forEach(s => g.add(c.mk(c.sph, m, [s * .38, .28, .05], [.08, .1, .07], [0, 0, s * .6])));
+    petEyes(c, g, .4, .3, .11, .05); petCheeks(c, g, .3, .3, .21);
+    g.add(c.mk(c.sph, c.k.std(MOUTH_RED, .6), [0, .27, .34], [.035, .045, .02]));
+    return (dt, t, bd) => { bd.position.y = Math.sin(t * 2.2) * .08 + .05; bd.rotation.z = Math.sin(t * 1.7) * .08; };
+  },
+  cloud(c, b) {
+    const m = c.M.clay('#ffffff'), g = new c.T.Group(); g.position.y = .35; b.add(g);
+    [[0, .12, 0, .3], [-.27, 0, 0, .22], [.27, 0, 0, .22], [-.13, -.06, .08, .22], [.13, -.06, .08, .22], [0, -.02, -.12, .24]].forEach(([x, y, z, r]) => g.add(c.mk(c.sph, m, [x, y, z], r)));
+    petEyes(c, g, .07, .27, .1, .04); petCheeks(c, g, -.02, .25, .2);
+    g.add(c.mk(c.ringGeo(.035, .011, PI, 8, 16), c.M.gloss(EYE_DARK), [0, -.01, .29], 1, [0, 0, PI]));
+    [-.15, .05, .2].forEach((x, i) => g.add(c.mk(c.lathe('drop', [[0, -1], [.6, -.6], [.7, 0], [.35, .7], [0, 1.4]], 12), c.M.gloss('#8fd0ff'), [x, -.3 - i % 2 * .08, .05], .035)));
+    return (dt, t, bd) => { bd.position.y = Math.sin(t * 1.8) * .06; bd.position.x = Math.sin(t * .9) * .03; };
+  },
+  fish(c, b) {
+    const glass = c.M.glass(), water = c.Mt('waterM', () => new c.T.MeshPhysicalMaterial({ color: new c.T.Color('#7cc8ff'), roughness: .1, transparent: true, opacity: .3, depthWrite: false, envMapIntensity: .8 }));
+    b.add(c.mk(c.G('bowlG', () => new c.T.SphereGeometry(1, 32, 18, 0, PI * 2, .55, PI - .55)), glass, [0, .36, 0], .38));
+    b.add(c.mk(c.G('waterG', () => new c.T.SphereGeometry(1, 28, 14, 0, PI * 2, 1.05, PI - 1.05)), water, [0, .36, 0], .35));
+    b.add(c.mk(c.ringGeo(.32, .025, PI * 2, 8, 40), c.M.tint('#d8f0ff', .6), [0, .68, 0], 1, [PI / 2, 0, 0]));
+    [[-.1, .06, .05, '#ffb3c7'], [.08, .06, -.06, '#fff1a8'], [.02, .05, .12, '#b8e6c0']].forEach(([x, y, z, h]) => b.add(c.mk(c.sph, c.M.clay(h), [x, y, z], [.06, .035, .06])));
+    const f = new c.T.Group(); f.position.y = .36; f.userData.keep = 1; b.add(f);
+    const fi = new c.T.Group(); fi.position.x = .1; fi.scale.setScalar(1.45); f.add(fi);
+    const om = c.M.std('#ff7a1f', .35);
+    fi.add(c.mk(c.sph, om, [0, 0, 0], [.07, .06, .11]));
+    fi.add(c.mk(c.k.cone(.06, .1, 12), om, [0, 0, -.13], [.3, 1, 1], [-PI / 2, 0, 0]));
+    fi.add(c.mk(c.sph, c.M.gloss(EYE_DARK), [.05, .02, .05], .014)); fi.add(c.mk(c.sph, c.M.gloss(EYE_DARK), [-.05, .02, .05], .014));
+    mergeStatic(c.T, fi);
+    return (dt, t) => { f.rotation.y = t * 1.3; fi.position.y = Math.sin(t * 3) * .03; };
+  },
+  drone(c, b) {
+    const g = new c.T.Group(); g.position.y = .45; g.scale.setScalar(1.3); b.add(g);
+    const w = c.M.clay('#f4f1ff'), ac = c.M.clay('#8f87ff');
+    g.add(c.mk(c.k.rbox(.36, .16, .36, .07), w)); g.add(c.mk(c.k.rbox(.24, .06, .24, .03), ac, [0, .09, 0]));
+    g.add(c.mk(c.sph, c.M.gloss('#2c2336'), [0, -.01, .18], [.06, .06, .03])); g.add(c.mk(c.k.sph(8), c.k.white(), [.02, .01, .2], .015));
+    g.add(c.mk(c.sph, c.M.glow('#5fff9a', 1, 1), [.12, .07, .17], .02));
+    const rot = [];
+    [[1, 1], [1, -1], [-1, 1], [-1, -1]].forEach(([x, z]) => {
+      const arm = new c.T.Group(); arm.rotation.y = Math.atan2(x, z); g.add(arm);
+      arm.add(c.mk(c.k.cyl(.022, .022, .26, 8), ac, [0, .03, .17], 1, [PI / 2, 0, 0]));
+      arm.add(c.mk(c.k.cyl(.05, .05, .05, 14), w, [0, .05, .36]));
+      const r = new c.T.Group(); r.position.set(x * .255, .085, z * .255); r.userData.keep = 1; g.add(r);
+      r.add(c.mk(c.k.rbox(.3, .012, .045, .005), c.M.tint('#c9c4e8', .7))); rot.push(r);
+    });
+    return (dt, t, bd) => { bd.position.y = Math.sin(t * 2.4) * .05; bd.rotation.z = Math.sin(t * 1.3) * .06; rot.forEach((r, i) => { r.rotation.y = t * 30 * (i % 2 ? 1 : -1); }); };
+  },
+};
+export const PET_POS = [-1.0, 0, .3];  // 캐릭터 기준 펫 자리 (group 로컬)
+export const PET_SCALE = .58;
+
 // ---------- main ----------
 export function addItems(T, av, itemsIn, k) {
   const items = normItems(itemsIn), c = kit(T, k), an = av.spec.animal, f = fitOf(an);
   const core = av.lean.children[0];
   const arms = core.children.filter(o => o.isGroup && Math.abs(Math.abs(o.position.x) - .6) < 1e-6 && Math.abs(o.position.y + .16) < 1e-6).sort((a, b) => a.position.x - b.position.x);
-  const roots = { hat: [], face: [], outfit: [], hand: [], fx: [] };
+  const roots = { hat: [], face: [], outfit: [], hand: [], fx: [], back: [], shoes: [], pet: [] };
   // head box (core local, without arms) for helmet sizing
   const hb = { ex: A, ez: C, top: B, pts: [] };
   core.updateMatrixWorld(true);
@@ -753,9 +1248,36 @@ export function addItems(T, av, itemsIn, k) {
     holder = new T.Group(); holder.position.set(0, -.3, .02); arm.add(holder); roots.hand.push(holder);
     const inner = new T.Group(); inner.scale.setScalar(HAND_SCALE[items.hand] || 1); inner.rotation.y = .35; inner.position.set(.05, 0, .12); holder.add(inner);
     HANDS[items.hand](c, inner, ctx);
+    mergeStatic(T, inner);
   }
+  // 모자·얼굴·옷은 움직이지 않으니 재질별로 합친다 (캐릭터 15명이면 드로우콜이 크게 준다)
+  [...roots.hat, ...roots.face, ...roots.outfit].forEach(r => mergeStatic(T, r));
   let fxTick = null;
   if (items.fx !== 'none' && FXS[items.fx]) { const g = new T.Group(); av.group.add(g); roots.fx.push(g); fxTick = FXS[items.fx](c, g, ctx); }
+
+  // 등 · 신발 · 펫 (2차)
+  let backTick = null, petTick = null, petBody = null;
+  if (items.back !== 'none' && BACKS[items.back]) {
+    const g = new T.Group(); core.add(g); roots.back.push(g);
+    backTick = BACKS[items.back](c, g, ctx) || ctx.backTick || null;
+    mergeStatic(T, g);
+    if (ctx.hideTail) core.traverse(o => { if (o.userData.tail) o.visible = false; });
+  }
+  if (items.shoes !== 'none' && SHOES[items.shoes] && av.feet) {
+    const pair = new T.Group(); av.feet[0].parent.add(pair); roots.shoes.push(pair);   // 두 짝을 한 그룹에서 합친다
+    av.feet.forEach(foot => {
+      const s = Math.sign(foot.position.x) || 1, w = new T.Group(); w.position.copy(foot.position); pair.add(w);
+      w.add(SHOES[items.shoes](c, s)); foot.visible = false;
+    });
+    mergeStatic(T, pair);
+    if (items.shoes === 'skates') av.lift = .055;
+  }
+  if (items.pet !== 'none' && PETS[items.pet]) {
+    const pg = new T.Group(); pg.name = 'pet'; pg.position.set(...PET_POS); pg.scale.setScalar(PET_SCALE); av.group.add(pg); roots.pet.push(pg);
+    petBody = new T.Group(); petBody.name = 'petBody'; pg.add(petBody);
+    petTick = PETS[items.pet](c, petBody, ctx); mergeStatic(T, petBody);
+    pg.userData.base = pg.position.clone(); av.pet = pg;
+  }
 
   Object.values(roots).forEach((list, i) => list.forEach(r => r.traverse(o => { o.userData.item = Object.keys(roots)[i]; if (o.isMesh) o.castShadow = false; })));
 
@@ -766,8 +1288,9 @@ export function addItems(T, av, itemsIn, k) {
     arm.updateMatrix(); qInv.copy(arm.quaternion).invert(); holder.quaternion.copy(qInv);
   };
   const orig = av.tick.bind(av);
-  av.tick = (dt, t) => { orig(dt, t); syncHand(); if (fxTick) fxTick(dt || 0, t || 0); };
-  syncHand(); if (fxTick) fxTick(0, 0);
+  av.tick = (dt, t) => { orig(dt, t); syncHand(); if (fxTick) fxTick(dt || 0, t || 0); if (backTick) backTick(dt || 0, t || 0); if (petTick) petTick(dt || 0, (t || 0) + petPh, petBody); };
+  const petPh = Math.random() * 6;
+  syncHand(); if (fxTick) fxTick(0, 0); if (backTick) backTick(0, 0); if (petTick) petTick(0, petPh, petBody);
 
   // 모자 높이 반영 (리더 왕관 위치 등)
   if (roots.hat.length) {
@@ -782,6 +1305,7 @@ export function addItems(T, av, itemsIn, k) {
 export function teamScarf(T, av, color, k) {
   const c = kit(T, k), core = av.lean.children[0], roots = { outfit: [] };
   const g = scarfOf(c, { f: fitOf(av.spec.animal), core, roots }, String(color).toLowerCase());
+  mergeStatic(T, g);
   g.traverse(o => { o.userData.item = 'outfit'; if (o.isMesh) o.castShadow = false; });
   return g;
 }

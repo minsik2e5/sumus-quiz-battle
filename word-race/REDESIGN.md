@@ -62,3 +62,14 @@
 - 개발 서버: `cd word-race && node scripts/gen-static.mjs && WRANGLER_SEND_METRICS=false npx wrangler dev --port <자기 포트> --inspector-port <자기 포트+1000>` (선생님 비밀번호 로컬 `test1234`). 담당끼리 데이터가 섞이지 않게 `--persist-to .wrangler/state-<담당>` 을 붙인다. 포트: CORE 8801, HOST 8802, PHONE 8803, TEACHER 8804.
 - `public/shared/catalog.js` 는 이미 만들어 두었다(통합 담당). CORE 는 필요하면 고쳐도 되지만 내보내는 이름은 유지.
 - 화면은 Playwright 로 직접 띄워 스크린샷 확인. 커밋·푸시는 하지 않는다(통합 담당이 한다).
+
+## 6. 꾸미기 2차 확장 (9칸 추가, 총 14칸·107개)
+
+`catalog.js` 에 이미 들어 있음: `eyes, mouth, pattern, back, shoes, pet, plate, title, dance` + `SLOTS_3D`, `SLOTS_2D`, `SLOT_GROUPS`(폰 편집기 묶음 탭), 무료 31개, 규칙 76개.
+
+- 눈·입: `'none'` = 동물 기본 얼굴. 고른 눈·입은 평소(idle) 얼굴. 게임 반응 표정(happy/sad/wow)일 때는 반응 표정이 잠깐 우선.
+- 무늬: 몸 색을 바탕으로 자동 배색(진한/옅은 색). `shiny` 는 희귀(반짝이 재질).
+- 등·신발: 3D 아이템. 펫: 캐릭터 옆에 작게 붙어 통통 뜀(빔 무대에서는 살짝 따라 움직임, 이미지에서는 옆에 함께 그림).
+- 이름표(plate)·칭호(title): 3D 없음. `public/shared/plate.js` 의 `plateHtml(name, spec, opts)` 로 이름표+칭호 HTML, 스타일은 `public/shared/plate.css`. 출석판·순위표·최종·폰 대기실·내 기록에서 이름이 나오는 곳에 쓴다.
+- 세리머니(dance): `public/shared/emotes.js` 의 `playEmote(THREE, avatarGroup, id, opts) → {update(dt), stop()}` (뼈대 없이 위치·회전·크기 트윈, 하트 날리기는 파티클). 빔 최종 시상대에서 1등(팀전이면 1등 팀 대표)이 자기 세리머니를 한다. 폰 편집기 미리보기에서도 재생.
+- 서버: 선생님이 예전에 저장한 규칙에 없는 새 아이템은 기본값(무료/기본 규칙)을 따른다(저장 때 알던 아이템 목록을 함께 저장해서 구분).

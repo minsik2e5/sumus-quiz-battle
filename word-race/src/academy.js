@@ -3,7 +3,7 @@
 //   학생: 반 + 번호 + PIN(4자리, 처음 들어올 때 직접 정함) → 토큰
 //   게임방(GameRoom): 학생 토큰 확인(/verify), 게임 끝나면 결과 기록 + 포인트 지급(/record)
 import { DurableObject } from 'cloudflare:workers';
-import { normAvatar, unlockedFrom, cleanRules, cleanFree, ruleLabel, DEFAULT_RULES, FREE_ITEMS } from '../public/shared/catalog.js';
+import { normAvatar, unlockedFrom, cleanRules, cleanFree, ruleLabel, DEFAULT_RULES, FREE_ITEMS, ALL_ITEMS } from '../public/shared/catalog.js';
 
 const TEACHER_TTL = 30 * 24 * 3600 * 1000;
 const STUDENT_TTL = 365 * 24 * 3600 * 1000;
@@ -33,6 +33,8 @@ const parse = (t, def = null) => { if (!t) return def; try { return JSON.parse(t
 const SET_MAX = 30;              // 저장해 두는 게임 설정 개수
 const SET_BYTES = 20000;         // 게임 설정 하나 크기 (JSON)
 const STAT_KEYS = ['games', 'wins', 'top3', 'streak', 'days', 'correct'];
+// 2차 확장(눈·입·무늬·등·신발·펫·이름표·칭호·세리머니) 전에 있던 아이템. item_known 없이 저장된 규칙은 이것만 알던 것으로 본다
+const LEGACY_ITEMS = ALL_ITEMS.filter((k) => ['hat', 'face', 'outfit', 'hand', 'fx'].includes(k.split(':')[0]));
 
 export class Academy extends DurableObject {
   constructor(ctx, env) {
@@ -89,8 +91,17 @@ export class Academy extends DurableObject {
   avatarOf(text, unlocked = null) { const a = parse(text); return a && typeof a === 'object' ? normAvatar(a, unlocked) : null; }
 
   /* ---------- 캐릭터 아이템: 기록 → 잠금 해제 ---------- */
+  // 선생님이 저장한 규칙/무료 목록 + 저장할 때 알던 아이템 목록(item_known).
+  // 저장 뒤에 새로 생긴 아이템(known 에 없음)은 기본값(DEFAULT_RULES / FREE_ITEMS)을 따른다.
+  // item_known 이 없는 예전 저장분은 1차 아이템(2차 확장 전 43개)만 알던 것으로 본다.
   itemRules() {
-    return { rules: cleanRules(parse(this.kvGet('item_rules'), DEFAULT_RULES)), free: cleanFree(parse(this.kvGet('item_free'), FREE_ITEMS)) };
+    const rawR = parse(this.kvGet('item_rules')), rawF = parse(this.kvGet('item_free')), kn = parse(this.kvGet('item_known'));
+    const known = new Set(Array.isArray(kn) ? kn : LEGACY_ITEMS);
+    const free = Array.isArray(rawF) ? cleanFree(rawF) : cleanFree(FREE_ITEMS);
+    const rules = Array.isArray(rawR) ? cleanRules(rawR) : cleanRules(DEFAULT_RULES);
+    if (Array.isArray(rawF)) for (const k of FREE_ITEMS) if (!known.has(k) && !free.includes(k) && !rules.some((r) => r.item === k)) free.push(k);
+    if (Array.isArray(rawR)) for (const r of cleanRules(DEFAULT_RULES)) if (!known.has(r.item) && !free.includes(r.item) && !rules.some((x) => x.item === r.item)) rules.push(r);
+    return { rules, free };
   }
   // 학생 기록 (results + games 에서 계산). wins/top3 는 0점이면 세지 않는다 (등수 포인트와 같은 규칙)
   statsOf(sid) {
@@ -544,14 +555,13 @@ export class Academy extends DurableObject {
   /* ================= 선생님: 아이템 규칙 · 게임 설정 저장 ================= */
   itemRulesOut() { const ir = this.itemRules(); return { rules: this.withLabels(ir.rules), free: ir.free }; }
   saveItemRules(body) {
-    if (body.rules != null) {
-      if (!Array.isArray(body.rules)) return bad('규칙 목록이 이상해요');
-      this.kvSet('item_rules', JSON.stringify(cleanRules(body.rules)));
-    }
-    if (body.free != null) {
-      if (!Array.isArray(body.free)) return bad('무료 목록이 이상해요');
-      this.kvSet('item_free', JSON.stringify(cleanFree(body.free)));
-    }
+    if (body.rules != null && !Array.isArray(body.rules)) return bad('규칙 목록이 이상해요');
+    if (body.free != null && !Array.isArray(body.free)) return bad('무료 목록이 이상해요');
+    // 한쪽만 보내도 지금 보이는 다른 쪽(기본값 채움 포함)을 같이 저장해서 known 과 어긋나지 않게 한다
+    const cur = this.itemRules();
+    this.kvSet('item_rules', JSON.stringify(body.rules != null ? cleanRules(body.rules) : cur.rules));
+    this.kvSet('item_free', JSON.stringify(body.free != null ? cleanFree(body.free) : cur.free));
+    this.kvSet('item_known', JSON.stringify(ALL_ITEMS));
     return json({ ok: true, ...this.itemRulesOut() });
   }
 

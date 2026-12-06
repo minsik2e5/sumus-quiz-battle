@@ -215,3 +215,18 @@ input { font: inherit; color: inherit; }
 .toast.out { opacity: 0; transform: translateY(-10px); transition: .3s; }
 @keyframes tIn { from { transform: translateY(-14px); opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; } }
+
+/* 이름표 (plate.js) + 아이템 진행 미리보기 */
+.who { align-items: flex-end; }
+.who > span:not(.my-np) { margin-bottom: 9px; }
+.my-np { display: inline-flex; min-width: 0; max-width: 100%; }
+.my-np:has(.np-t-top) { padding-top: 16px; }
+.my-np .np { --np-fs: 22px; }
+.pg { display: flex; align-items: center; gap: 10px; }
+.pg-body { flex: 1; min-width: 0; }
+.pg-th { width: 76px; height: 48px; flex: none; border-radius: 14px; background: var(--paper); border: 2px solid var(--rule); display: grid; place-items: center; overflow: hidden; color: var(--faint); font-size: 22px; }
+.pg-th img { width: 48px; height: 48px; object-fit: contain; }
+.pg-th.flat { padding: 0 4px; background: #fff; }
+.pg-th.flat .np { --np-fs: 11px; }
+.pg-th.flat .np-rib-solo { --np-fs: 13px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+.pg-th .dance-ic { width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; font-size: 20px; background: var(--quiz-t); border: 2px solid var(--ink); color: var(--ink); }

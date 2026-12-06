@@ -2,6 +2,7 @@
 import { $, $$, esc, el, sleep, avatarHtml, countUp, flip } from './util.js';
 import { banner } from './ui.js';
 import { icon } from './ic.js';
+import { plateHtml } from '/shared/plate.js';
 
 export function createBoard(root, finalRoot, ctx) {
   let token = 0;
@@ -17,7 +18,7 @@ export function createBoard(root, finalRoot, ctx) {
     return `<div class="brow ${t != null ? 'has-team' : ''} ${p.rank <= 3 ? 'top' + p.rank : ''}" data-pid="${esc(p.pid)}" ${tcStyle(p)}>
       <span class="b-rank" data-rank="${p.prevRank ?? ''}">${p.prevRank ?? '-'}</span>
       ${avatarHtml(p, 60, avOpt(p))}
-      <span class="b-name">${t != null ? '<i class="tdot"></i>' : ''}${esc(p.name)}</span>
+      <span class="b-name">${t != null ? '<i class="tdot"></i>' : ''}${plateHtml(p.name, p.avatar, { size: 'lg', titlePos: 'side' })}</span>
       <span class="b-move"></span>
       <span class="b-delta">${p.delta ? '+0' : ''}</span>
       <span class="b-score" data-from="${prevScore}" data-to="${p.score || 0}">${prevScore.toLocaleString('ko-KR')}</span>
@@ -119,13 +120,13 @@ export function createBoard(root, finalRoot, ctx) {
       <div class="podium-cards" id="fCards">${[1, 0, 2].map(i => pod[i] ? `
         <div class="pcard p${i + 1}" data-place="${i + 1}" ${tcStyle(pod[i])}>
           <div class="pc-medal">${i + 1}</div>${avatarHtml(pod[i], i === 0 ? 130 : 108, { ...avOpt(pod[i]), mood: 'happy' })}
-          <b>${esc(pod[i].name)}</b><span>${(pod[i].score || 0).toLocaleString('ko-KR')}점</span>
+          <div class="pc-np">${plateHtml(pod[i].name, pod[i].avatar, { size: 'lg' })}</div><span>${(pod[i].score || 0).toLocaleString('ko-KR')}점</span>
         </div>` : '<div class="pcard empty"></div>').join('')}</div>
       ${hasStage ? '' : `<div class="html-podium">${[1, 0, 2].map(i => `<div class="hp hp${i + 1}"><span>${i + 1}</span></div>`).join('')}</div>`}
       <div class="final-panel card" id="fPanel">
         ${team ? `<div class="fp-teams">${ts.map(t => `<div class="fp-team" style="--tc:${t.color || ctx.teamColors[t.team]}"><span>${t.rank}</span><b>${esc(t.name || ctx.teamNames[t.team])}</b><em>${(t.score || 0).toLocaleString('ko-KR')}</em></div>`).join('')}</div>` : ''}
         <h2>전체 순위</h2>
-        <div class="fp-list ${rk.length > 14 ? 'two' : rk.length <= 10 ? 'big' : ''}">${rk.map(p => `<div class="fp-row" ${tcStyle(p)}><span class="fp-rk">${p.rank}</span>${avatarHtml(p, rk.length <= 10 ? 54 : 36, avOpt(p))}<b>${teamOf(p) != null ? '<i class="tdot"></i>' : ''}${esc(p.name)}</b><em>${(p.score || 0).toLocaleString('ko-KR')}</em></div>`).join('')}</div>
+        <div class="fp-list ${rk.length > 14 ? 'two' : rk.length <= 10 ? 'big' : ''}">${rk.map(p => `<div class="fp-row" ${tcStyle(p)}><span class="fp-rk">${p.rank}</span>${avatarHtml(p, rk.length <= 10 ? 54 : 36, avOpt(p))}<b>${teamOf(p) != null ? '<i class="tdot"></i>' : ''}${plateHtml(p.name, p.avatar, { size: rk.length <= 10 ? 'md' : 'sm', titlePos: 'side' })}</b><em>${(p.score || 0).toLocaleString('ko-KR')}</em></div>`).join('')}</div>
       </div>
       <div class="final-btns" id="fBtns">
         <button class="btn mid pink" data-f="again">${icon('rotate')}한 번 더 (같은 친구들)</button>
@@ -137,7 +138,7 @@ export function createBoard(root, finalRoot, ctx) {
     ctx.st('setMode', 'podium');
 
     if (restore) {
-      ctx.st('podium', pod.map(p => p.pid));
+      ctx.st('podium', pod.map(p => p.pid), { ranking: rk, teams: ts });
       cards.forEach(c => c.classList.add('in'));
       panel.classList.add('in'); btns.classList.add('in');
       ctx.bgm('podium');
@@ -152,7 +153,7 @@ export function createBoard(root, finalRoot, ctx) {
     await sleep(2600);
     if (tok !== token) return;
     ov.hidden = true; ov.innerHTML = ''; ov.className = 'overlay';
-    ctx.st('podium', pod.map(p => p.pid));
+    ctx.st('podium', pod.map(p => p.pid), { ranking: rk, teams: ts });
 
     // 2) 3등 → 2등 → 1등
     for (const place of [3, 2, 1]) {

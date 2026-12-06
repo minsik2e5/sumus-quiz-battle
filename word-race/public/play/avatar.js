@@ -1,7 +1,8 @@
 // 폰용 캐릭터 이미지 (스펙 v2: animal/color + hat/face/outfit/hand/fx + vestColor/vestNum, 표정 mood)
 // clay.js(three.js)는 필요할 때만 지연 로드한다. 문제 화면에서는 절대 그리지 않는다(setRenderGate).
 // 만든 그림은 localStorage 에 캐시(전체 v2 스펙 + 표정 + 크기). 다른 화면은 캐시만 쓰고, 없으면 동그라미로 대신한다.
-import { normAvatar } from '/shared/catalog.js';
+import { normAvatar, SLOTS_3D, ITEM_SLOTS } from '/shared/catalog.js';
+import { plateHtml, titleHtml } from '/shared/plate.js';
 
 // clay.COLORS 와 같은 순서 (서버는 색을 인덱스로 저장)
 export const PALETTE = ['#ff9cbb', '#ffb35c', '#ffd85a', '#8edb75', '#5fd3be', '#72b8ff', '#a99bff', '#c69472', '#b8bfcc', '#fff3e0'];
@@ -28,7 +29,8 @@ function lsGet(k) { try { return localStorage.getItem(k); } catch { return null;
 function lsSet(k, v) { try { localStorage.setItem(k, v); return true; } catch { return false; } }
 function lsDel(k) { try { localStorage.removeItem(k); } catch { /* */ } }
 
-const SLOT_KEYS = ['hat', 'face', 'outfit', 'hand', 'fx'];
+// 그림에 영향을 주는 칸 (이름표·칭호·세리머니는 그림과 상관없음 → 캐시 열쇠에 넣지 않는다)
+const SLOT_KEYS = SLOTS_3D;
 /** 캐시 열쇠: 그림에 영향을 주는 값 전부 (조끼 색/번호는 조끼를 입었을 때만) */
 export function sigOf(spec, size, mood = '') {
   const s = normAvatar(spec);
@@ -101,10 +103,31 @@ export function renderAvatar(spec, size = 256, { mood = '' } = {}) {
   return p;
 }
 
+// 칸 아이콘 (그림이 없을 때 자리 표시) · 세리머니 아이콘
+export const SLOT_IC = {
+  hat: 'crown', face: 'mood-smile', outfit: 'shirt', hand: 'backpack', fx: 'wand', eyes: 'eye', mouth: 'mood-happy', pattern: 'palette',
+  back: 'backpack', shoes: 'paw', pet: 'paw', plate: 'id', title: 'bookmark', dance: 'confetti',
+};
+export const DANCE_IC = { none: 'x', v: 'star', bow: 'mood-happy', jump: 'arrow-big-up', spin: 'rotate', hearts: 'heart', groove: 'music', flip: 'refresh' };
+const is3D = (slot) => SLOTS_3D.includes(slot);
+export { is3D };
+/**
+ * 그림(썸네일) 없이 HTML 로 보여 주는 칸(이름표·칭호·세리머니)의 미리보기. 3D 칸이면 null.
+ * name: 이름표에 쓸 이름
+ */
+export function flatPreview(slot, id, { name = '이름', size = 'sm', iconFn = null } = {}) {
+  if (slot === 'plate') return plateHtml(name || '이름', { plate: id }, { size, titlePos: 'none' });
+  if (slot === 'title') return id === 'none' ? null : titleHtml(id, { size });
+  if (slot === 'dance') return iconFn ? `<span class="dance-ic d-${id}">${iconFn(DANCE_IC[id] || 'confetti')}</span>` : null;
+  return null;
+}
+export const itemLabel = (slot, id) => (ITEM_SLOTS[slot] || []).find((x) => x.id === id)?.name || id;
+
 /** 아이템 단독 썸네일 (clay.itemThumb). 없으면 null → 이름 타일로 대신 */
 const thumbMem = new Map();
-export function cachedThumb(slot, id, size) { return thumbMem.get(`${slot}.${id}.${size}`) || lsGet(`wr.th.${slot}.${id}.${size}`); }
+export function cachedThumb(slot, id, size) { return thumbMem.get(`${slot}.${id}.${size}`) || lsGet(`wr.th2.${slot}.${id}.${size}`); }
 export function itemThumb(slot, id, size = 96) {
+  if (!is3D(slot)) return Promise.resolve(null);
   const mk = `${slot}.${id}.${size}`;
   const hit = cachedThumb(slot, id, size);
   if (hit) return Promise.resolve(hit);
@@ -118,7 +141,7 @@ export function itemThumb(slot, id, size = 96) {
       if (!url) return null;
       const small = await compact(url);
       thumbMem.set(mk, small);
-      remember('wr.th.idx', 90, `wr.th.${slot}.${id}.${size}`, small);
+      remember('wr.th2.idx', 90, `wr.th2.${slot}.${id}.${size}`, small);
       return small;
     } catch (e) { console.warn('[play] itemThumb 실패', slot, id, e); return null; }
   })).finally(() => inflight.delete('th:' + mk));
