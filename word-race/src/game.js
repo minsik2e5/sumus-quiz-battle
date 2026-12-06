@@ -23,7 +23,7 @@ const int = (v, lo, hi, def) => {
 
 const DEFAULT_CONFIG = {
   mode: 'solo', teamCount: 2, teamPick: 'auto', kinds: ['mc_en_ko'], order: 'random', count: 20,
-  time: { ...DEFAULT_TIME, grammar: 20 }, words: [], pool: [], trivia: [], triviaEvery: 5, boardEvery: 5, auto: false,
+  time: { ...DEFAULT_TIME, grammar: 20 }, words: [], pool: [], trivia: [], triviaEvery: 5, boardEvery: 5, auto: false, typo: false,
   grammar: [], grammarMode: 'off', grammarEvery: 3, grammarCount: 10, passageCount: 0, mixOrder: 'mix',
 };
 
@@ -118,6 +118,7 @@ export function sanitizeConfig(raw) {
     triviaEvery: int(c.triviaEvery, 0, 100, 5),
     boardEvery: int(c.boardEvery, 0, 100, 5),
     auto: c.auto === true,
+    typo: c.typo === true,
     grammar: cleanGrammar(c.grammar),
     grammarMode: ['only', 'mix', 'counts'].includes(c.grammarMode) ? c.grammarMode : 'off',
     grammarEvery: int(c.grammarEvery, 1, 20, 3),
@@ -1051,7 +1052,7 @@ export class Game {
       const text = Array.from(str(msg.text, 200).replace(/\s+/g, ' ')).slice(0, TEXT_MAX).join('');
       if (!text) return this._err(p, '답을 써 주세요');
       const norm = (x) => String(x).toLowerCase().replace(/[’‘]/g, "'").replace(/[^a-z']/g, '');
-      const ok = q.kind === 'grammar' ? [q.answerText, ...(q.accept || [])].some((x) => norm(x) === norm(text)) : q.kind === 'type_ko' ? gradeKo(text, q.meaning) : gradeEn(text, q.word);
+      const ok = q.kind === 'grammar' ? [q.answerText, ...(q.accept || [])].some((x) => norm(x) === norm(text)) : q.kind === 'type_ko' ? gradeKo(text, q.meaning) : gradeEn(text, q.word, { typo: this.config.typo });
       a = { text, ok };
     }
     a.at = now;

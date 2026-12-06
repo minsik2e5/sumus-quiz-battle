@@ -279,7 +279,7 @@ export function createGame(root, ctx) {
       wall.classList.toggle('dense', typed.length > 20);
       wall.innerHTML = typed.length ? typed.map((x, i) => {
         const p = ctx.player(x.pid);
-        return `<div class="tchip ${x.ok ? 'ok' : 'no'}" style="--d:${Math.min(i, 30) * 45}ms"><i>${icon(x.ok ? 'check' : 'x', '', 3)}</i><b>${esc(x.text || '…')}</b><small>${esc(p?.name || '')}</small></div>`;
+        return `<div class="tchip ${x.ok ? 'ok' : 'bad'}" style="--d:${Math.min(i, 30) * 45}ms"><i>${icon(x.ok ? 'check' : 'x', '', 3)}</i><b>${esc(x.text || '…')}</b><small>${esc(p?.name || '')}</small></div>`;
       }).join('') : `<div class="tchip-empty">${icon('zzz')}아무도 답하지 않았어요</div>`;
     }
     // 쓰기 문제가 아니어도 정답 텍스트 보여주기 (상식 X)

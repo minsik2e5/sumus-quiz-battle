@@ -612,8 +612,8 @@ body[data-screen="setup"] .ctrl, body[data-screen="lobby"] .ctrl { display: none
 .tchip { display: flex; align-items: center; gap: 10px; padding: 6px 20px 6px 6px; border-radius: 999px; font-size: 28px; font-weight: 800; background: #fff; color: var(--muted); border: 2px solid var(--ink); box-shadow: 0 3px 0 var(--ink); animation: chipIn .45s cubic-bezier(.2, 1.5, .4, 1) backwards; animation-delay: var(--d); max-width: 460px; }
 @keyframes chipIn { from { transform: scale(.3); opacity: 0; } }
 .tchip i { font-style: normal; width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; background: var(--faint); color: #fff; flex: none; border: 2px solid var(--ink); font-size: 22px; }
-.tchip b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-decoration: line-through; text-decoration-thickness: 2px; text-decoration-color: rgba(110, 101, 120, .5); }
-.tchip small { font-size: 19px; color: var(--faint); white-space: nowrap; font-weight: 700; }
+.tchip b { min-width: 0; flex: 0 1 auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-decoration: line-through; text-decoration-thickness: 2px; text-decoration-color: rgba(110, 101, 120, .5); }
+.tchip small { flex: none; max-width: 150px; overflow: hidden; text-overflow: ellipsis; font-size: 19px; color: var(--faint); white-space: nowrap; font-weight: 700; }
 .tchip.ok { background: var(--pass-t); color: var(--pass-d); }
 .tchip.ok i { background: var(--pass); }
 .tchip.ok b { text-decoration: none; color: var(--ink); }

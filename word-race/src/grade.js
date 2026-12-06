@@ -3,7 +3,7 @@
 // - 쉼표·세미콜론·슬래시로 나뉜 뜻 중 하나와 맞으면 정답
 // - 머리의 "~을/~를/~에/~에게/~와/~로" 등 제거
 // - 뜻이 "…하다/…다" 일 때 어간만 써도 정답 (2글자 이상, 길이 차 2 이하)
-// - 영어: 대소문자 무시, 5글자 이상은 1글자 오타 허용
+// - 영어: 대소문자 무시. 철자는 정확히 (선생님이 켜면 5글자 이상 1글자 오타 허용 — advise/advice 같은 다른 단어도 통과하므로 기본은 끔)
 
 const TILDE = '[~∼～〜]';
 // "~을 형성하다" 의 앞머리. 긴 것부터 검사.
@@ -114,13 +114,13 @@ function normEn(s) {
 }
 
 /** 영어 철자 채점 */
-export function gradeEn(typed, word) {
+export function gradeEn(typed, word, { typo = false } = {}) {
   const t = normEn(typed);
   if (!t) return false;
   const alts = String(word ?? '').split(/[,;\/]/).map(normEn).filter(Boolean);
   for (const w of alts) {
     if (t === w) return true;
-    if (w.length >= 5 && withinOneEdit(t, w)) return true;
+    if (typo && w.length >= 5 && withinOneEdit(t, w)) return true;
   }
   return false;
 }

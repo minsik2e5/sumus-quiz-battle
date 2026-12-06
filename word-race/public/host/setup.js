@@ -13,7 +13,7 @@ const KINDS = [
 const DEFAULTS = {
   bookId: '', kinds: ['mc_en_ko', 'mc_ko_en'], order: 'random', count: 20,
   time: { mc: 15, type: 25, trivia: 15 }, triviaOn: true, triviaEvery: 5,
-  boardEvery: 5, auto: false, mode: 'solo', teamCount: 2, teamPick: 'auto', randomOn: false, randomN: 20,
+  boardEvery: 5, auto: false, typo: false, mode: 'solo', teamCount: 2, teamPick: 'auto', randomOn: false, randomN: 20,
   classId: '', prizes: { first: 30, second: 20, third: 10, join: 5 },
   gMode: 'off', gParts: [], gTypes: ['choose', 'concept', 'error', 'blank', 'classify', 'ox'], gEvery: 3, gCount: 15,
   // 이번 게임 구성: 단어 / 문법 / 지문 켜기 + 문제 수 + 섞는 순서
@@ -454,6 +454,7 @@ export function createSetup(root, { books, trivia, triviaCats, defaultTime, onCh
       </div>
       <div class="msec">
         <div class="ml">${icon('player-skip-forward')}자동 진행 <small>정답 공개 6초 뒤 다음 문제로</small><span class="r">${tog('auto')}</span></div>
+        <div class="ml">${icon('pencil')}영어 쓰기 오타 봐주기 <small>5글자 이상 단어에서 1글자 틀려도 정답 (advise↔advice 도 통과돼요)</small><span class="r">${tog('typo')}</span></div>
       </div>`;
   }
 
@@ -842,7 +843,7 @@ export function createSetup(root, { books, trivia, triviaCats, defaultTime, onCh
       pool: incBooks().flatMap(b => b.words.map(w => ({ id: `${b.id}:${w.n}`, word: w.word, meaning: w.meaning, pos: w.pos || '' }))),
       trivia: triv,
       triviaEvery: S.triviaOn && triv.length ? S.triviaEvery : 0,
-      boardEvery: S.boardEvery, auto: !!S.auto,
+      boardEvery: S.boardEvery, auto: !!S.auto, typo: !!S.typo,
       grammar: [...(S.gOn ? grammarItems() : []), ...(S.pOn ? passageItems() : [])],
       grammarMode: 'counts', grammarCount: S.gOn ? S.gCount : 0, passageCount: S.pOn ? S.pCount : 0, mixOrder: S.mixOrder,
       academy: tToken && S.classId

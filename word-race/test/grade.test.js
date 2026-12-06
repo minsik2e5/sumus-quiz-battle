@@ -18,7 +18,11 @@ test('한글 뜻: 관대한 채점', () => {
 });
 
 test('영어 철자: 대소문자 무시, 5글자 이상 1글자 오타', () => {
-  for (const [t, w] of [['Accept', 'accept'], ['acept', 'accept'], ['recieve', 'receive'], ['acccept', 'accept'], ['look after', 'look after'], ['lookafter', 'look after'], ['hapy', 'happy']]) assert.equal(gradeEn(t, w), true, t);
+  for (const [t, w] of [['Accept', 'accept'], ['look after', 'look after'], ['lookafter', 'look after']]) assert.equal(gradeEn(t, w), true, t);
+  // 기본은 철자 정확히: 오타·비슷한 다른 단어는 오답
+  for (const [t, w] of [['acept', 'accept'], ['advise', 'advice'], ['tric', 'trick'], ['lose', 'loose'], ['quite', 'quiet']]) assert.equal(gradeEn(t, w), false, t);
+  // 선생님이 오타 봐주기를 켜면 1글자 허용
+  for (const [t, w] of [['acept', 'accept'], ['recieve', 'receive'], ['acccept', 'accept'], ['hapy', 'happy']]) assert.equal(gradeEn(t, w, { typo: true }), true, t);
   for (const [t, w] of [['cap', 'cat'], ['acpet', 'accept'], ['', 'accept'], ['excepts', 'accept'], ['rn', 'run']]) assert.equal(gradeEn(t, w), false, t);
 });
 
