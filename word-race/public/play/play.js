@@ -550,9 +550,12 @@ function send(m) { if (S.link) S.link.send(m); }
 // ------------------------------------------------------------------ 메시지
 function onMsg(m) {
   noteTime(m.now);
+  // 새 단계가 오면 "잠깐 멈춤"은 끝난 것 (일시정지 중에 바로 마감·재시작해도 폰이 멈춰 있지 않게)
+  if (S.paused && UNPAUSE.has(m.t)) { S.paused = false; S.pausedAt = 0; $('ovPause').classList.remove('on'); }
   const h = H[m.t];
   if (h) { try { h(m); } catch (e) { console.error('[play] 처리 실패', m.t, e); } }
 }
+const UNPAUSE = new Set(['question', 'result', 'board', 'final', 'countdown', 'lobby']);
 
 const H = {
   points(m) {

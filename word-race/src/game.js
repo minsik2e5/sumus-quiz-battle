@@ -781,7 +781,7 @@ export class Game {
     this.ensureTeams({ assignAll: true });
     this._resetScores();
     this.rankAll();
-    for (const p of this.players.values()) { p.boardRank = p.rank; p.boardScore = 0; }
+    for (const p of this.players.values()) { p.boardRank = null; p.boardScore = 0; }   // 첫 중간 순위에는 화살표 없음
     this.qi = -1;
     this.phase = 'countdown';
     this.paused = false;
@@ -891,6 +891,7 @@ export class Game {
   _reveal() {
     if (this.phase !== 'question') return;
     this._clearTimer('phase');
+    if (this.paused) this._emit('players', { t: 'resumed', qi: this.qi });   // 멈춘 채로 바로 마감해도 폰 '잠깐 멈춤' 풀기
     const q = this.q;
     const limitMs = q.timeLimit * 1000;
     this.phase = 'reveal';
