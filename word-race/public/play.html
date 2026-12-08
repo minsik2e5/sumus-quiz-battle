@@ -157,6 +157,7 @@
     <span class="timer"><i id="tbar"></i></span>
     <div class="bellbar" id="qBell" hidden></div>
     <div class="racebar" id="qRace" hidden></div>
+    <div class="bossbar" id="qBoss" hidden></div>
     <div class="final-band display" id="qFinal" hidden><i data-i="flame"></i><span id="qFinalT">FINAL · 점수 2배</span><i data-i="flame"></i></div>
     <div class="qsub"><i data-i="eye"></i><span id="qAsk">빔 화면의 문제를 보고 골라요</span><span class="r" id="qScore"></span></div>
     <div class="tstrip" id="tstrip"></div>
@@ -204,12 +205,16 @@
       <div class="ride" id="resRide" hidden><div class="avatar-box ride-av" id="resRideAv"></div><span class="kart" id="resKart"></span></div>
       <span class="zz" aria-hidden="true">Zz</span>
       <span class="bheart" id="resHeart" aria-hidden="true"></span>
+      <div class="bscene" id="resBoss" hidden></div>
     </section>
     <div class="gain num display" id="resGain"></div>
     <div class="badges" id="resBadges"></div>
     <div class="why" id="resWhy"></div>
     <section class="card rboost" id="rBoost" hidden></section>
     <section class="card rgap" id="rGap" hidden></section>
+    <div class="card bmvp" id="rMvp" hidden></div>
+    <section class="card bhp" id="rBossHp" hidden></section>
+    <div class="bate" id="rAte" hidden></div>
     <section class="card mine" id="resMine">
       <span class="ok-pill" id="resPill"></span>
       <span class="ans" id="resAnswer"></span>
@@ -246,6 +251,7 @@
       <div class="drum display" id="drum">두구두구…</div>
       <div class="final-reveal" id="finalReveal">
         <div class="bwin" id="finalBell" hidden></div>
+        <div class="bfin" id="finalBoss" hidden></div>
         <div class="endt"><span id="finalLbl">오늘 결과</span><b class="display num"><span id="finalRank">1</span>등!</b><em id="finalOf"></em></div>
         <div class="podium">
           <span class="halo"></span>
@@ -260,6 +266,7 @@
           <div><b class="num" id="finalScore"></b><span id="finalScoreL">점수</span></div>
         </div>
         <div class="card race-fin" id="finalRace" hidden></div>
+        <div class="card beaten" id="finalEaten" hidden></div>
         <div class="team-line" id="finalTeam" hidden></div>
         <div class="card points-card" id="finalPoints" hidden></div>
         <div class="final-thanks">수고했어요!</div>

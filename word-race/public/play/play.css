@@ -641,7 +641,7 @@ body.kb .itembar { display: none; }
 @keyframes cheerFly { 0% { transform: translate(0, 10px) scale(.4); opacity: 0; } 20% { opacity: 1; transform: translate(var(--fx, 0px), -10px) scale(1.15); } 100% { transform: translate(calc(var(--fx, 0px) * 2), -90px) scale(.9); opacity: 0; } }
 /* 독이 떠 있을 때 화면 아래를 비워 둔다 */
 #app.dock-on .scr:not(.scroll) { padding-bottom: calc(var(--sab) + 84px); }
-#app.dock-on .scr.scroll::after { content: ""; display: block; flex: none; height: 80px; }
+#app.dock-on .scr.scroll::after { content: ""; display: block; flex: none; height: 80px; order: 99; }   /* 카드 순서를 바꾼 화면에서도 맨 아래 */
 
 /* ---------- 마지막 문제 (점수 2배) ---------- */
 .final-band { flex: none; margin-top: 10px; height: 40px; border-radius: var(--r-sm); background: var(--pink); color: #fff;
@@ -923,4 +923,181 @@ body.kb .itembar { display: none; }
 }
 @media (prefers-reduced-motion: reduce) {
   .ride, .ride::before, .ride::after, .ride .ride-av, .rmap .ring, .strip .sk, .rboost .bd, #s-result.r-boost .hero::before { animation-duration: .01s !important; animation-iteration-count: 1 !important; }
+}
+
+/* ---------- 협동 보스전 (S.style === 'boss' 일 때만 보이는 조각 · 원작 보스 "까먹구름" · CSS 애니메이션만) ---------- */
+.boss-svg { display: block; width: 100%; height: auto; overflow: visible; }
+.boss-svg .bl-abc { font-family: var(--f-disp); }
+/* 체력 막대 (줄어드는 부분은 연분홍으로 잠깐 남았다가 따라 줄어듦) */
+.hpbar { display: block; position: relative; height: 18px; margin-top: 8px; border-radius: 999px; background: #EFE6F7; overflow: hidden; }
+.hpbar i { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 999px; }
+.hpbar .hdm { background: #FFC9D8; transition: width .6s ease-out; }
+.hpbar .hfl { background: linear-gradient(90deg, #FF6286, #FF9CC0); transition: width .9s cubic-bezier(.3, .7, .3, 1); }
+.hpbar.sm { height: 10px; margin-top: 5px; }
+
+/* 문제: 작은 까먹구름 + 체력 + 콤보 */
+#s-q.boss { background: linear-gradient(#F1EBFF, rgba(255, 245, 234, 0) 38%); }
+.bossbar { flex: none; display: flex; align-items: center; gap: 10px; margin-top: 8px; padding: 6px 12px 7px 8px; border-radius: var(--r); background: #fff; box-shadow: var(--sh); min-width: 0; }
+.bmini { width: 50px; height: 36px; flex: none; display: block; }
+.bmini .boss-svg { width: 100%; height: 100%; animation: bBob 2.8s ease-in-out infinite; }
+.binfo { flex: 1; min-width: 0; }
+.bl1 { display: flex; align-items: baseline; justify-content: space-between; gap: 6px; min-width: 0; }
+.bl1 .bn { font-size: 16px; line-height: 1.2; color: var(--gram-d); white-space: nowrap; }
+.bl1 .bv { font-size: 12px; font-weight: 700; color: var(--sub); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.bl1 .bv b { font-size: 15px; font-weight: 800; color: var(--ink); }
+.bcombo { flex: none; display: flex; align-items: center; height: 30px; padding: 1px 11px 0; border-radius: 999px; background: var(--quiz); color: #5B3B00; font-size: 15px; white-space: nowrap; box-shadow: 0 3px 0 var(--quiz-d); animation: pop .45s var(--spring); }
+@media (max-width: 380px) { .bossbar.cb .mx { display: none; } }
+@keyframes bBob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-4px); } }
+@media (max-height: 620px) {
+  .bossbar { margin-top: 6px; padding: 4px 10px 5px 6px; }
+  .bmini { width: 42px; height: 30px; }
+  #s-q.boss .qsub { margin-top: 6px; }
+}
+
+/* 카운트다운 안내 */
+.btag.boss { background: var(--gram-t); color: var(--gram-d); padding-left: 5px; }
+.btag.boss .boss-svg { width: 36px; height: 26px; }
+
+/* 결과: 왼쪽 아래 내 캐릭터 → 오른쪽 위 까먹구름에 별 던지기 */
+#s-result.boss { background: linear-gradient(#EFE8FF, #FFF4E6 34%, rgba(255, 245, 234, 0) 64%); }
+#s-result.k-ko { background: radial-gradient(circle at 50% 22%, #E6DBFF, #F6F0FF 40%, rgba(255, 245, 234, 0) 72%); }
+#s-result.k-ko .res-title { color: var(--gram-d); text-shadow: 0 4px 0 #DCD0FF; font-size: 54px; }
+#s-result.boss .res-sub b { color: var(--ink); }
+#s-result.boss .res-sub b.cd { color: var(--red-d); }
+#s-result.boss .hero { height: 232px; align-items: flex-start; }
+#s-result.boss .hero-av { width: 176px; height: 176px; margin: 0 0 -6px 0; }
+#s-result.boss .hero .halo { left: 88px; width: 210px; height: 210px; margin: -105px 0 0 -105px; top: 58%; }
+#s-result.boss .hero .floor { left: 88px; width: 140px; margin-left: -70px; }
+#s-result.boss .zz { right: auto; left: 150px; top: 30%; }
+.bscene { position: absolute; right: -6px; top: 0; width: 58%; max-width: 230px; height: 200px; z-index: 2; pointer-events: none; }
+.bscene .bwrap { position: absolute; right: 0; top: 0; width: 100%; }
+.bscene .boss-svg { animation: bBob 3s ease-in-out infinite; filter: drop-shadow(0 10px 10px rgba(90, 60, 140, .2)); }
+.bscene.mine .bwrap, .bscene.friends .bwrap { animation: bShake .5s .62s ease-out both; }
+@keyframes bShake { 0%, 100% { transform: none; } 20% { transform: translateX(10px) rotate(4deg); } 45% { transform: translateX(-8px) rotate(-3deg); } 70% { transform: translateX(4px); } }
+/* 별: 내 별 하나 / 친구들 별 셋 */
+.bstar { position: absolute; left: 30%; top: 30%; width: 42px; height: 42px; z-index: 3; opacity: 0; }
+.bstar-svg { display: block; width: 100%; height: 100%; filter: drop-shadow(0 3px 3px rgba(229, 160, 15, .35)); }
+.bstar.me { animation: starThrow .7s cubic-bezier(.4, .1, .6, 1) forwards; }
+@keyframes starThrow {
+  0% { opacity: 0; transform: translate(-130px, 120px) scale(.5) rotate(0); }
+  12% { opacity: 1; }
+  55% { transform: translate(-60px, -10px) scale(.95) rotate(220deg); }
+  100% { opacity: 1; transform: translate(0, 0) scale(1.1) rotate(420deg); }
+}
+.bstar.fr { width: 30px; height: 30px; animation: starIn .6s cubic-bezier(.4, .1, .6, 1) forwards; }
+.bstar.f1 { left: 20%; top: 24%; }
+.bstar.f2 { left: 52%; top: 12%; animation-delay: .12s; }
+.bstar.f3 { left: 66%; top: 46%; animation-delay: .24s; }
+@keyframes starIn { 0% { opacity: 0; transform: translate(-90px, -50px) scale(.5) rotate(0); } 15% { opacity: 1; } 100% { opacity: 1; transform: none; } }
+.bpow { position: absolute; left: 22%; top: 18%; width: 90px; height: 90px; z-index: 2; border-radius: 50%; opacity: 0;
+  background: radial-gradient(circle, #fff 0 18%, rgba(255, 226, 122, .85) 30%, rgba(255, 226, 122, 0) 66%); animation: pow .7s .6s ease-out forwards; }
+@keyframes pow { 0% { opacity: 0; transform: scale(.3); } 30% { opacity: 1; } 100% { opacity: 0; transform: scale(1.5); } }
+.bdmgf { position: absolute; right: 2%; top: -6px; z-index: 4; font-size: 34px; line-height: 1; color: #fff; -webkit-text-stroke: 6px var(--red-d); paint-order: stroke fill; white-space: nowrap; opacity: 0;
+  animation: dmgUp .8s .66s var(--spring) forwards; }
+.bscene.friends .bdmgf { top: 26px; font-size: 28px; -webkit-text-stroke-width: 5px; }
+@keyframes dmgUp { 0% { opacity: 0; transform: translateY(18px) scale(.6); } 100% { opacity: 1; transform: none; } }
+/* 아무도 못 맞힘 + 먹힘: 단어가 입으로 쏙 */
+.bword { position: absolute; left: 50%; top: 66%; z-index: 3; padding: 4px 10px; border-radius: 999px; background: #fff; box-shadow: var(--sh); font: 400 15px var(--f-disp); white-space: nowrap; opacity: 0;
+  animation: wordEat 1.3s .3s ease-in forwards; }
+@keyframes wordEat { 0% { opacity: 0; transform: translate(-150px, 30px) scale(1); } 20% { opacity: 1; } 70% { opacity: 1; transform: translate(-40px, 0) scale(.8); } 100% { opacity: 0; transform: translate(-12px, -6px) scale(.1); } }
+/* 퇴치! */
+.bscene.ko .boss-svg { animation: koFall .8s .2s ease-out both; }
+@keyframes koFall { 0% { transform: none; filter: none; } 100% { transform: translateY(8px) rotate(-14deg); filter: grayscale(.35); } }
+.kos { position: absolute; right: -2px; top: -10px; z-index: 4; font-size: 48px; line-height: 1; color: #fff; -webkit-text-stroke: 8px var(--gram-d); paint-order: stroke fill; transform: rotate(16deg);
+  animation: koStamp .5s .7s var(--spring) both; }
+.bscene .kos { right: auto; left: -4%; top: 46%; font-size: 42px; -webkit-text-stroke-width: 7px; }
+@keyframes koStamp { 0% { opacity: 0; transform: scale(2.2) rotate(16deg); } 100% { opacity: 1; transform: rotate(16deg); } }
+
+/* 공격 +320 */
+#s-result.boss .gain { color: var(--pink); margin-top: 12px; }
+#s-result.boss .gain small.gl { font-size: 34px; margin: 0 10px 0 0; color: var(--ink); vertical-align: .08em; }
+.bdg.combo { background: var(--quiz); color: #5B3B00; box-shadow: 0 4px 0 var(--quiz-d); }
+.bdg.combo .ic { color: var(--orange-d); }
+/* MVP */
+.bmvp { margin-top: 12px; display: flex; align-items: center; gap: 10px; padding: 10px 14px; border-radius: var(--r); font-size: 15px; font-weight: 700; color: var(--sub); line-height: 1.35; word-break: keep-all;
+  background: linear-gradient(100deg, var(--quiz-t), #fff 75%); box-shadow: inset 0 0 0 3px var(--quiz), var(--sh); animation: pop .5s .3s var(--spring) both; }
+.bmvp b { color: var(--pink-d); font-weight: 800; }
+.bmvp .ms { width: 34px; height: 34px; flex: none; animation: mvpStar 1.2s .4s ease-out both; }
+@keyframes mvpStar { 0% { transform: scale(0) rotate(-120deg); } 60% { transform: scale(1.2) rotate(10deg); } 100% { transform: none; } }
+/* 체력 카드 */
+.bhp { margin-top: 14px; padding: 13px 16px 12px; border-radius: var(--r); }
+.bhp .bl { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.bhp .bn { font-size: 18px; color: var(--gram-d); white-space: nowrap; }
+.bhp .bv { font-size: 13px; font-weight: 700; color: var(--sub); white-space: nowrap; }
+.bhp .bv b { font: 400 20px var(--f-disp); color: var(--ink); margin-right: 2px; }
+.bhp .bv b.ko { color: var(--gram-d); }
+.bhp .bfoot { margin-top: 8px; font-size: 14px; font-weight: 700; color: var(--sub); word-break: keep-all; line-height: 1.35; }
+.bhp .bfoot b { color: var(--ink); font-weight: 800; }
+.bhp .bfoot b:first-child { color: var(--red-d); }
+/* 내가 준 피해 · 우리 반 몇 등 */
+.rk.bk { gap: 10px; }
+.rk.bk .lb { font-size: 15px; font-weight: 800; color: var(--sub); white-space: nowrap; }
+.rk.bk .big { font-size: 32px; color: var(--pink); }
+.rk .rkc { margin-left: auto; display: flex; align-items: center; height: 30px; padding: 0 12px; border-radius: 999px; background: var(--quiz-t); color: #9A6A00; font-size: 14px; font-weight: 800; white-space: nowrap; }
+/* 까먹구름이 먹은 단어 */
+.bate { margin-top: 12px; display: flex; align-items: center; gap: 10px; padding: 10px 14px; border-radius: var(--r); background: var(--gram-t); color: var(--gram-d); font-size: 14px; font-weight: 800; line-height: 1.35; word-break: keep-all; overflow-wrap: anywhere; }
+.bate .bai, .beaten .bai { width: 46px; height: 34px; flex: none; }
+.bate b { color: var(--ink); }
+.bate small { display: block; font-size: 12px; font-weight: 700; color: var(--sub); }
+/* 카드 순서: 체력 → 내가 준 피해 → 먹은 단어 → 내 답 */
+#s-result.boss #rBossHp { order: 1; }
+#s-result.boss #resRank { order: 2; }
+#s-result.boss #rAte { order: 3; }
+#s-result.boss #resMine { order: 4; }
+#s-result.boss #resExplain { order: 5; }
+#s-result.boss #resTeam { order: 6; }
+#s-result.boss::after { order: 9; } /* 응원 독 자리(빈칸)는 맨 아래로 */
+
+/* 최종: 보스 퇴치! / 아쉽다! */
+#s-final.bko { background: radial-gradient(circle at 50% 26%, #E9DFFF, #F6F0FF 45%, #FFF5EA 80%); }
+.final-wrap.boss .endt, .final-wrap.boss .podium, .final-wrap.boss .me-np { display: none; }
+.bfin { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 4px; }
+.bfin .bt { font-size: 54px; line-height: 1.1; color: var(--gram-d); text-shadow: 0 4px 0 #DCD0FF; animation: stamp .5s var(--spring); }
+.bfin.lose .bt { color: #5B8FE0; text-shadow: 0 4px 0 #D6E4FA; font-size: 48px; }
+.bfin .bs { font-size: 16px; font-weight: 800; line-height: 1.45; word-break: keep-all; color: var(--ink); }
+.bfin.lose .bs { color: var(--sub); }
+.bfin.lose .bs b { color: var(--ink); }
+.bstage { position: relative; width: 100%; max-width: 340px; height: 206px; margin-top: 2px; }
+.bstage .fav { position: absolute; left: 0; bottom: 0; width: 150px; height: 150px; z-index: 2; }
+.bstage .bwrap { position: absolute; right: 0; top: 8px; width: 62%; }
+.bfin.win .boss-svg { transform: translateY(10px) rotate(-14deg); filter: grayscale(.35); }
+.bfin.win .kos { font-size: 54px; right: 4px; top: -8px; }
+.bfin.win .fav { animation: jump .8s .5s var(--spring) both; }
+.bfin.lose .bwrap { animation: bFlee 1.6s .3s ease-out both; }
+.bfin.lose .boss-svg { animation: bBob 2.6s 1.9s ease-in-out infinite; }
+@keyframes bFlee { 0% { transform: translate(-50px, 26px); } 100% { transform: translate(14px, -12px) scale(.78) rotate(6deg); } }
+.bfin.lose .bwrap::after { content: '💨'; position: absolute; left: -14px; bottom: 26px; font-size: 30px; transform: scaleX(-1); }
+.bfin .bhp { width: 100%; text-align: left; margin-top: 6px; }
+/* 먹힌 단어 칩 */
+.beaten { padding: 14px 16px; border-radius: var(--r); }
+.beaten .et { display: flex; align-items: center; gap: 8px; font-size: 15px; font-weight: 800; }
+.beaten .bai.sh { width: 34px; font-size: 24px; display: grid; place-items: center; }
+.beaten .ew { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0 6px; }
+.beaten .ew span { background: var(--gram-t); color: var(--gram-d); border-radius: 999px; padding: 5px 12px 4px; font: 400 16px var(--f-disp); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.beaten .es { display: block; font-size: 13px; font-weight: 700; color: var(--sub); margin-top: 4px; }
+.points-card.all { background: linear-gradient(120deg, #EFE8FF, #fff 75%); }
+.points-card.all .pl { color: var(--gram-d); font-size: 14px; }
+@media (max-height: 740px) {
+  #s-result.boss .hero { height: 204px; }
+  #s-result.boss .hero-av { width: 156px; height: 156px; }
+  #s-result.boss .hero .halo { left: 78px; }
+  #s-result.boss .hero .floor { left: 78px; }
+  .bscene { height: 180px; width: 54%; }
+  .bstage { height: 186px; }
+  .bstage .fav { width: 132px; height: 132px; }
+}
+@media (max-height: 620px) {
+  #s-result.boss .res-title { font-size: 46px; }
+  #s-result.boss .hero { height: 176px; }
+  #s-result.boss .hero-av { width: 136px; height: 136px; }
+  #s-result.boss .hero .halo { left: 68px; width: 170px; height: 170px; margin: -85px 0 0 -85px; }
+  #s-result.boss .hero .floor { left: 68px; width: 110px; margin-left: -55px; }
+  .bscene { height: 160px; width: 50%; }
+  #s-result.boss .gain { font-size: 50px; }
+  #s-result.boss .gain small.gl { font-size: 28px; }
+  .bfin .bt { font-size: 46px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .bscene *, .bscene .bwrap, .bmini .boss-svg, .bmvp, .bmvp .ms, .bfin *, .bcombo { animation-duration: .01s !important; animation-iteration-count: 1 !important; animation-delay: 0s !important; }
+  .hpbar i { transition: none; }
 }
