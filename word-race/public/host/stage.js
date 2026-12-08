@@ -699,15 +699,17 @@ export async function createStage(container, opts = {}) {
     clearTimeout(warmH);
     warmH = setTimeout(() => {
       if (disposed) return;
+      let fw = [];
       try {
         const vis = Object.values(sets).map(g => g.visible); Object.values(sets).forEach(g => { g.visible = true; });
         const vv = sets.game.veil.visible; sets.game.veil.visible = true;
         const sv = (sets.podium.stepObjs || []).map(o => o.visible); (sets.podium.stepObjs || []).forEach(o => { o.visible = true; });
+        fw = flameMat.filter(Boolean).map(m => { const sp = new THREE.Sprite(m); sp.position.set(0, -50, 0); scene.add(sp); return sp; });   // 연속 정답 불꽃도 미리 (처음 불꽃이 붙을 때 셰이더 컴파일로 멈칫하지 않게)
         let pr = null; try { pr = renderer.compileAsync ? renderer.compileAsync(scene, cam) : (renderer.compile(scene, cam), null); } finally { Object.values(sets).forEach((g, i) => { g.visible = vis[i]; }); sets.game.veil.visible = vv; (sets.podium.stepObjs || []).forEach((o, i) => { o.visible = sv[i]; }); }
         if (pr && pr.catch) pr.catch(() => {});
         const seen = new Set(); scene.traverse(o => { const ms = o.material ? (Array.isArray(o.material) ? o.material : [o.material]) : [];
           ms.forEach(m => ['map', 'matcap', 'gradientMap', 'alphaMap', 'emissiveMap'].forEach(k => { const t = m[k]; if (t && t.isTexture && !seen.has(t)) { seen.add(t); try { renderer.initTexture(t); } catch (e) { } } })); });
-      } catch (e) { console.warn('[stage.warm]', e); }
+      } catch (e) { console.warn('[stage.warm]', e); } finally { fw.forEach(sp => sp.removeFromParent()); }
     }, delay);
   }
   warm(1500);

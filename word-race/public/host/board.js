@@ -5,6 +5,7 @@ import { icon } from './ic.js';
 import { plateHtml } from '/shared/plate.js';
 import { overtakesOf } from './game.js';
 import { HEART_SVG, bellSvg, namesHtml } from './bell.js';
+import { bossSvg } from '/play/boss.js';
 
 export function createBoard(root, finalRoot, ctx) {
   let token = 0;
@@ -209,8 +210,119 @@ export function createBoard(root, finalRoot, ctx) {
     panel.classList.add('in'); btns.classList.add('in');
   }
 
+  /* ---------------- 협동 보스전 결과: 1-2-3 시상대 대신 반 전체의 승리(또는 아쉬운 도망) ---------------- */
+  let bossFinal = null;   // { win, pids } — 무대가 늦게 준비되면 다시 신나게
+  function cheerAll(pids) { const map = {}; for (const id of pids) map[id] = { ok: true }; ctx.st('reveal', map, { big: false }); }
+  // 먹힌 단어 칩: rows 줄까지만 보이고 나머지는 "외 N개"
+function fitChips(ew, rows, total) {
+  if (!ew) return;
+  const chips = [...ew.children];
+  if (!chips.length) return;
+  const top0 = chips[0].offsetTop, rowH = chips[0].offsetHeight + 8, lim = top0 + rowH * (rows - 1) + 2;
+  let shown = chips.length;
+  const over = () => chips.findIndex(c => c.style.display !== 'none' && c.offsetTop > lim);
+  let k = over();
+  if (k < 0 && total <= chips.length) return;
+  if (k >= 0) { chips.slice(k).forEach(c => { c.style.display = 'none'; }); shown = k; }
+  const more = document.createElement('span'); more.className = 'more'; ew.append(more);
+  const upd = () => { more.textContent = `외 ${total - shown}개`; };
+  upd();
+  while (shown > 1 && more.offsetTop > lim) { chips[--shown].style.display = 'none'; upd(); }
+}
+async function showBossFinal({ ranking = [], boss: fb }, { restore = false } = {}) {
+    const tok = ++token;
+    const win = !!fb.win;
+    const rk = ranking.slice().sort((a, b) => (b.score || 0) - (a.score || 0) || (a.rank || 0) - (b.rank || 0));
+    const pids = rk.map(p => p.pid);
+    const top = rk.filter(p => (p.score || 0) > 0).slice(0, 5);
+    const topMax = Math.max(1, ...top.map(p => p.score || 0));
+    const classDmg = Math.max(0, (fb.max || 0) - (fb.hp || 0));
+    const eaten = Array.isArray(fb.eaten) ? fb.eaten : [];
+    const qn = fb.played | 0;
+    const fmt = n => Math.round(n || 0).toLocaleString('ko-KR');
+    const medal = i => ['gold', 'silver', 'bronze'][i] || '';
+    finalRoot.innerHTML = `
+      <div class="boss-final ${win ? 'win' : 'lose'}">
+        ${win ? '<div class="bb-rays"></div>' : ''}
+        <div class="bb-top" id="bbTop">
+          ${win ? `<h1 class="bb-title"><span>보스 퇴치!</span></h1>
+            <p class="bb-sub"><b>${icon('confetti')}우리 반 모두 포인트!</b><span>${qn ? `${qn}문제 만에 ` : ''}다 같이 까먹구름을 쓰러뜨렸어요</span></p>`
+          : `<h1 class="bb-title lose"><span>아쉽다!</span></h1>
+            <p class="bb-sub"><b>까먹구름이 도망갔어요…</b><span>다음에 다시 도전!</span></p>`}
+        </div>
+        ${win ? '' : `<div class="bb-hp card" id="bbHp"><span class="bb-hn">까먹구름 남은 체력</span>
+          <span class="bb-bar"><i style="width:${(Math.max(0, Math.min(1, (fb.hp || 0) / Math.max(1, fb.max || 1))) * 100).toFixed(1)}%"></i></span>
+          <span class="bb-hv"><b>${fmt(fb.hp)}</b><small>/${fmt(fb.max)}</small></span>
+          <small class="bb-hs">우리 반이 ${fmt(classDmg)}만큼 때렸어요!</small></div>`}
+        <div class="bb-eaten card${eaten.length ? '' : ' none'}" id="bbEaten">
+          ${eaten.length ? `<div class="bb-et"><span class="bb-ei">${bossSvg('munch', { letters: false })}</span><b>까먹구름이 먹은 단어</b><em>${eaten.length}개</em></div>
+            <div class="bb-ew${eaten.length > 10 ? ' many' : ''}">${eaten.slice(0, 40).map(e => `<span title="${esc(e.meaning || '')}">${esc(e.word)}</span>`).join('')}</div>
+            <small class="bb-es">${icon('rotate')}다음 시간 첫 판에 다시 나와요</small>`
+          : `<p class="bb-none">${icon('mood-happy')}먹힌 단어 없음! 👏 <small>모두 잘 기억했어요</small></p>`}
+        </div>
+      </div>
+      <div class="final-panel card bb-panel" id="fPanel">
+        <h2>${icon('flame')}가장 많이 공격한 친구</h2>
+        <div class="bb-list">${top.length ? top.map((p, i) => `<div class="bb-row ${medal(i)}">
+          <span class="bb-rk">${i + 1}</span>${avatarHtml(p, 60, avOpt(p))}
+          <span class="bb-nm">${plateHtml(p.name, p.avatar, { size: 'md', titlePos: 'none' })}<i class="bb-db"><i style="--w:${((p.score || 0) / topMax).toFixed(3)}"></i></i></span>
+          <em>${fmt(p.score)}</em></div>`).join('') : `<p class="bb-none">${icon('zzz')}이번엔 공격한 친구가 없어요</p>`}</div>
+        <div class="bb-total"><span>${icon('users')}우리 반 전체 공격</span><b>${fmt(classDmg)}</b></div>
+      </div>
+      <div class="final-btns bb-fbtns" id="fBtns">
+        <button class="btn mid pink" data-f="again">${icon('rotate')}한 번 더 (같은 친구들)</button>
+        <button class="btn mid" data-f="setup">${icon('settings')}새 게임 설정</button>
+      </div>`;
+    const wrap = $('.boss-final', finalRoot), topEl = $('#bbTop', finalRoot), panel = $('#fPanel', finalRoot), eat = $('#bbEaten', finalRoot), hpc = $('#bbHp', finalRoot), btns = $('#fBtns', finalRoot);
+    bossFinal = { win, pids };
+    ctx.bgm(null);
+    ctx.st('setMode', 'game');
+    ctx.st('clearAnswered');
+    ctx.boss?.final(fb, { restore });
+    fitChips($('.bb-ew', finalRoot), win ? 5 : 3, eaten.length);
+    const all = [wrap, topEl, panel, eat, hpc, btns].filter(Boolean);
+    if (restore) {
+      all.forEach(x => x.classList.add('in'));
+      if (win) { cheerAll(pids); ctx.bgm('podium'); } else ctx.bgm('lobby');
+      return;
+    }
+    wrap.classList.add('in');
+    if (win) {
+      await sleep(500); if (tok !== token) return;
+      topEl.classList.add('in');
+      const fl = el('<div class="final-flash"></div>'); finalRoot.append(fl); setTimeout(() => fl.remove(), 1000);
+      ctx.sfx('fanfare'); ctx.confetti(); cheerAll(pids);
+      await sleep(900); if (tok !== token) return;
+      ctx.bgm('podium');
+      await sleep(700); if (tok !== token) return;
+      panel.classList.add('in'); btns.classList.add('in'); ctx.sfx('whoosh');
+      await sleep(600); if (tok !== token) return;
+      eat.classList.add('in');
+      for (let i = 0; i < 5; i++) {
+        await sleep(2800); if (tok !== token) return;
+        ctx.confetti(); cheerAll(pids);
+      }
+    } else {
+      await sleep(700); if (tok !== token) return;
+      topEl.classList.add('in'); ctx.sfx('reveal');
+      await sleep(1100); if (tok !== token) return;
+      hpc?.classList.add('in');
+      await sleep(600); if (tok !== token) return;
+      eat.classList.add('in'); panel.classList.add('in'); btns.classList.add('in'); ctx.sfx('whoosh');
+      ctx.bgm('lobby');
+    }
+  }
+  // 새로고침 뒤 무대가 늦게 준비됐을 때: 보스전 결과 화면이면 캐릭터를 다시 신나게
+  function stageReady() {
+    if (!bossFinal || ctx.state.screen !== 'final') return;
+    ctx.st('setMode', 'game');
+    if (bossFinal.win) setTimeout(() => cheerAll(bossFinal.pids), 900);
+  }
+
   /* ---------------- 최종 ---------------- */
   async function showFinal(m, opt = {}) {
+    bossFinal = null;
+    if (ctx.isBoss?.() && m.boss) return showBossFinal(m, opt);
     if (ctx.isBell?.() && m.bell?.winners?.length) return showBellFinal(m, opt);
     return showClassicFinal(m, opt);
   }
@@ -315,7 +427,7 @@ export function createBoard(root, finalRoot, ctx) {
   });
 
   return {
-    showBoard, showFinal, onRevive,
+    showBoard, showFinal, onRevive, stageReady,
     stop() { token++; },
     resetTeams() { prevTeamRank = null; },
     rememberTeams(teams) { if (teams?.length) prevTeamRank = Object.fromEntries(teams.map(t => [t.team, t.rank])); },

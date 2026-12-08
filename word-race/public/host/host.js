@@ -6,6 +6,7 @@ import { createSetup } from './setup.js';
 import { createLobby } from './lobby.js';
 import { createGame } from './game.js';
 import { createBoard } from './board.js';
+import { createBoss } from './boss.js';
 import * as P from '/shared/protocol.js';
 import { icon } from './ic.js';
 import { itemName } from '/shared/catalog.js';
@@ -37,9 +38,11 @@ const state = {
   status: 'connecting', offset: 0, paused: false, qi: -1, total: 0,
   bell: null,   // 골든벨 게임 중: { max, alive, start, reviveNext, over, levels:Set } (기본 게임은 null)
   race: null,   // 카트 레이스 게임 중: { lapLen, laps } (기본·골든벨은 null)
+  boss: null,   // 협동 보스전 게임 중: { hp, max, combo, ko, eaten } (다른 방식은 null)
 };
 const isBell = () => !!state.bell;
 const isRace = () => !!state.race;
+const isBoss = () => !!state.boss;
 let offset = 0;
 const now = () => Date.now() + offset;
 
@@ -237,6 +240,8 @@ function willNextBeFinal() {
   const total = state.total | 0, qi = state.qi | 0;
   // 골든벨이 끝났으면(남은 친구 1명 이하) 다음은 마지막 문제가 아니라 바로 결과
   if (state.bell?.over && !state.bell.reviveNext) return false;
+  // 보스를 쓰러뜨렸으면 다음은 바로 결과
+  if (state.boss?.ko) return false;
   if (total < 2 || qi !== total - 2) return false;
   if (state.phase === 'board') return true;
   if (state.phase === 'reveal') { const be = state.config?.boardEvery | 0; return !(be > 0 && (qi + 1) % be === 0); }
@@ -403,7 +408,7 @@ window.addEventListener('keydown', unlock, { capture: true });
 /* =========================================================
    7. 게임 흐름
    ========================================================= */
-let setup = null, lobby = null, game = null, board = null;
+let setup = null, lobby = null, game = null, board = null, bossFx = null;
 const ctx = {
   state, send, now, st, sfx: playSfx, bgm, confetti, player, onlineCount,
   get stage() { return stage; }, hasStage: () => !!stage,
@@ -414,6 +419,7 @@ const ctx = {
   isMuted: () => !!sfx.muted,
   isBell, bellSeats, syncBell,
   isRace, get race() { return state.race && race ? race : null; },
+  isBoss, get boss() { return state.boss ? bossFx : null; },
   // 패자부활전 열기/취소 → 서버 답 {t:'revive', on, out} 이 오면 버튼이 바뀐다
   revive: on => send(on === false ? { t: 'revive', on: false } : { t: 'revive' }),
   // 발음: 설정이 켜져 있고 소리가 켜져 있을 때만 (다시 듣기 버튼은 force)
@@ -452,6 +458,16 @@ function onRevive(m) {
   game.onRevive(m); board.onRevive?.(m);
   playSfx(m.on ? 'item' : 'pop');
 }
+
+/* ---------- 협동 보스전 ----------
+   까먹구름은 DOM/SVG (boss.js). 상태는 서버 값(hp, max, combo, ko, eaten)을 그대로 들고 있는다 */
+function setBossState(info) {
+  if (!info) { if (state.boss) { state.boss = null; bossFx?.hide(); } return; }
+  const prev = state.boss || {};
+  state.boss = { hp: info.hp ?? prev.hp ?? 0, max: info.max ?? prev.max ?? 1, combo: info.combo ?? 0, ko: !!info.ko, eaten: info.eaten || prev.eaten || [] };
+}
+// 끝난 판에서 보스가 먹은 단어 → 다음 시간 메뉴판에서 먼저 복습 (반 이름별로, 없으면 공통)
+function saveEaten(list) { try { setup?.saveEaten(Array.isArray(list) ? list : []); } catch (e) { console.warn('eaten', e); } }
 
 /* ---------- 카트 레이스 ----------
    문제·공개 동안 무대 대신 3D 트랙(race.js). 대기실에서 카트 레이스로 설정돼 있으면 친구들 카트를 미리 만들어 둔다
@@ -527,6 +543,7 @@ async function restart(toSetup) {
   state.leader = null;
   state.bell = null; st('setBell', null);
   state.race = null; dropRace();
+  setBossState(null);
   $('#scrFinal').innerHTML = '';
   show(toSetup ? 'setup' : 'lobby');
   const cfg = setup.buildConfig();
@@ -579,7 +596,7 @@ function updateLobbySummary() {
   if (c.t) bits.push(tag('quiz', 'bulb', `상식 ${c.t}`));
   const words = [];
   if ((c.w ? 1 : 0) + (c.g ? 1 : 0) + (c.p ? 1 : 0) > 1) words.push(c.mix === 'block' ? '차례로' : '섞기');
-  words.push(c.style === 'bell' ? `골든벨 · 목숨 ${c.lives}개` : c.style === 'race' ? '카트 레이스' : c.mode === 'team' ? `팀전 ${c.teamCount}팀` : '개인전');
+  words.push(c.style === 'bell' ? `골든벨 · 목숨 ${c.lives}개` : c.style === 'race' ? '카트 레이스' : c.style === 'boss' ? '협동 보스전' : c.mode === 'team' ? `팀전 ${c.teamCount}팀` : '개인전');
   words.push(`약 ${c.mins}분`);
   lobby.setSummary(bits.join('') + words.map(w => sep + esc(w)).join(''));
 }
@@ -636,6 +653,8 @@ function onMsg(m) {
       } else if (state.bell) { state.bell = null; st('setBell', null); }
       if (m.style === 'race') state.race = { lapLen: 40, laps: 3, ...(m.race || {}) };
       else if (state.race || race) { state.race = null; dropRace(); }
+      if (m.style === 'boss') { state.boss = null; setBossState({ ...(m.boss || {}), eaten: [] }); bossFx.show(state.boss); bossFx.question({ restore: true }); }
+      else setBossState(null);
       show('game');
       st('setMode', 'game');
       game.countdown(m.endsAt, { race: !!state.race });
@@ -665,6 +684,7 @@ function onMsg(m) {
       state.leader = m.leader || state.leader;
       state.qi = m.qi ?? state.qi;
       game.revealedLast = !!m.last;
+      if (m.boss && state.boss) setBossState({ ...m.boss, eaten: m.boss.ate ? [...state.boss.eaten.filter(e => e.word !== m.boss.ate.word), m.boss.ate] : state.boss.eaten });
       if (m.bell && state.bell) {
         setBellState({ alive: m.bell.alive, start: m.bell.start || state.bell.start, over: !!m.bell.over, reviveNext: false, out: (m.results || []).filter(x => x.out).length });
         applyBellResults(m.results);
@@ -687,6 +707,8 @@ function onMsg(m) {
       state.ranking = m.ranking || state.ranking; state.teams = m.teams || state.teams;
       game.stop();
       if (race || raceP) dropRace();   // 시상식은 무대가 맡는다 (state.race 는 점수 단위 m 때문에 남겨 둠)
+      if (m.boss) { setBossState({ ...m.boss, ko: !!m.boss.win }); saveEaten(m.boss.eaten); }
+      else setBossState(null);
       show('final');
       board.showFinal(m);
       return renderCtrl();
@@ -713,6 +735,7 @@ function onHello(m) {
   // 설정: lobby 면 내 설정을 서버로, 아니면 서버 것 사용
   if (state.phase === 'lobby') {
     if (state.race || race) { state.race = null; dropRace(); }
+    setBossState(null);
     const cfg = setup.buildConfig();
     setConfig({ ...cfg });
     if (cfg.words.length || (cfg.grammar && cfg.grammar.length)) send({ t: 'setup', config: cfg });
@@ -729,18 +752,25 @@ function onHello(m) {
   // 카트 레이스: 새로고침해도 점수(거리)로 트랙 자리를 다시 맞춘다
   if (m.config?.style === 'race') state.race = { lapLen: 40, laps: 3, ...(m.race || {}) };
   else if (state.race || race) { state.race = null; dropRace(); }
+  // 보스전: 새로고침해도 체력 막대·보스 상태(쓰러짐)를 다시 맞춘다
+  if (m.boss && m.config?.style === 'boss') { state.boss = null; setBossState(m.boss); bossFx.show(state.boss); }
+  else setBossState(null);
   if (m.config) { auto.on = !!m.config.auto; auto.sec = +m.config.autoSec || auto.sec; }
   if (m.question) { state.qi = m.question.qi ?? state.qi; state.total = m.question.total || state.total; }
   if (m.total) state.total = m.total;
   if (m.qi != null) state.qi = m.qi;
   if (m.reveal && m.reveal.qi != null) state.qi = m.reveal.qi;
   const leader = state.ranking.find(p => p.rank === 1);
-  if (leader && state.ranking.some(p => p.score > 0) && !state.bell) st('setLeader', leader.pid);
+  if (leader && state.ranking.some(p => p.score > 0) && !state.bell && !state.boss) st('setLeader', leader.pid);
   if (state.phase === 'question' || state.phase === 'countdown') {
     show('game');
     if (m.question) { game.showQuestion(m.question, { restore: true }); if (m.paused) { state.paused = true; game.onPaused(); } }
     else if (state.phase === 'countdown' && m.countdown?.endsAt) game.countdown(m.countdown.endsAt, { race: !!state.race });
     if (state.race) showRace();
+  } else if ((state.phase === 'reveal' || state.phase === 'board') && state.boss && m.reveal) {
+    show('game');
+    game.showReveal(m.reveal, { restore: true });
+    setAutoEnds(m.autoEndsAt || 0);
   } else if ((state.phase === 'reveal' || state.phase === 'board') && state.race) {
     show('game');
     if (m.reveal) game.showReveal(m.reveal, { restore: true });
@@ -753,7 +783,9 @@ function onHello(m) {
   } else if (state.phase === 'final') {
     if (race || raceP) dropRace();
     show('final');
-    board.showFinal({ ranking: state.ranking, teams: state.teams, podium: m.podium, bell: m.bell?.winners ? { winners: m.bell.winners, start: m.bell.start } : undefined }, { restore: true });
+    const fb = state.boss ? { ...m.boss, win: !!m.boss?.ko, eaten: m.boss?.eaten || [] } : undefined;
+    if (fb) saveEaten(fb.eaten);
+    board.showFinal({ ranking: state.ranking, teams: state.teams, podium: m.podium, bell: m.bell?.winners ? { winners: m.bell.winners, start: m.bell.start } : undefined, boss: fb }, { restore: true });
   }
   renderCtrl();
 }
@@ -809,6 +841,7 @@ async function boot() {
   lobby = createLobby(screens.lobby, ctx);
   game = createGame(screens.game, ctx);
   board = createBoard(screens.board, screens.final, ctx);
+  bossFx = createBoss(frame, ctx);
   setConfig(setup.buildConfig());
 
   if (!roomOk) {
@@ -826,8 +859,9 @@ async function boot() {
   if (stage) {
     st('setPlayers', state.players);
     st('setTeams', state.config?.mode === 'team' ? (state.config.teamCount || 2) : null);
-    st('setMode', state.screen === 'final' ? 'podium' : (state.screen === 'setup' || state.screen === 'lobby') ? 'lobby' : 'game');
-    if (state.leader && !state.bell) st('setLeader', state.leader);
+    st('setMode', state.screen === 'final' ? (state.boss ? 'game' : 'podium') : (state.screen === 'setup' || state.screen === 'lobby') ? 'lobby' : 'game');
+    if (state.leader && !state.bell && !state.boss) st('setLeader', state.leader);
+    board.stageReady?.();
     if (state.bell && state.phase !== 'lobby') syncBell();
     if (race?.active) st('pause', true);
   }

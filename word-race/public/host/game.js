@@ -171,6 +171,10 @@ export function createGame(root, ctx) {
     root.classList.remove('revealed', 'react', 'rv-only', 'cdown');
     const race = !!ctx.isRace?.();
     root.classList.toggle('race', race);
+    // 협동 보스전: 오른쪽 칸에 까먹구름 + 체력 (기본·골든벨·카트는 그대로)
+    const bossOn = !!ctx.isBoss?.();
+    root.classList.toggle('boss', bossOn);
+    if (bossOn) ctx.boss?.question({ restore });
     const kind = q.isTrivia ? 'trivia' : q.kind;
     const card = R('gCard');
     const area = areaOf(kind, q.cat);
@@ -246,7 +250,7 @@ export function createGame(root, ctx) {
     R('gTimer').hidden = false; R('gCount').hidden = false; R('gStats').hidden = true;
     R('gCountTx').innerHTML = `/<i id="gCountOf">0</i>명 ${bell && q.revive ? '도전' : '응답'}`;
     R('gCountN').textContent = q.answered || 0;
-    R('gCountOf').textContent = q.of ?? ctx.onlineCount();
+    R('gCountOf').textContent = Math.max(+(q.of ?? ctx.onlineCount()) || 0, q.answered || 0);   // 서버 재시작 직후 of=0 이어도 "18/0명" 이 안 되게
     R('gPaused').hidden = true;
     $('#itemFeed').innerHTML = '';
     $('#floatLayer').innerHTML = '';
@@ -383,7 +387,7 @@ export function createGame(root, ctx) {
     if (!q || m.qi !== q.qi) return;
     const n = R('gCountN');
     n.textContent = m.count;
-    if (m.of) R('gCountOf').textContent = m.of;
+    { const of = R('gCountOf'); const v = Math.max(m.of ? +m.of : +of.textContent || 0, +m.count || 0); if (String(v) !== of.textContent) of.textContent = v; }   // 응답 수가 전체보다 크게 보이지 않게
     R('gCount').animate([{ transform: 'scale(1.18)' }, { transform: 'scale(1)' }], { duration: 300, easing: 'cubic-bezier(.3,1.6,.5,1)' });
     ctx.st('markAnswered', m.pid);
     ctx.race?.markAnswered(m.pid);
@@ -435,12 +439,15 @@ export function createGame(root, ctx) {
     root.classList.remove('cdown');
     const race = !!ctx.isRace?.();
     root.classList.toggle('race', race);
+    // 협동 보스전: 문제 카드 대신 가운데 까먹구름 공격 장면 (위 띠 + 오른쪽 정답률 카드는 바로)
+    const bossR = ctx.isBoss?.() && r.boss ? r.boss : null;
+    root.classList.toggle('boss', !!bossR);
     // 첫 2.6초: 위쪽 작은 정답 띠만 → 그 뒤 보기별 인원·쓴 답·통계
     // (카트 레이스는 카트가 다 달릴 때까지 띠만, 새로고침이면 바로 결과)
     clearTimeout(reactTimer);
-    if (!restore) root.classList.add('react');
+    if (!restore && !bossR) root.classList.add('react');
     else root.classList.remove('react');
-    if (!race && !restore) reactTimer = setTimeout(() => { if (tok === revealToken) root.classList.remove('react'); }, REACT_MS);
+    if (!race && !restore && !bossR) reactTimer = setTimeout(() => { if (tok === revealToken) root.classList.remove('react'); }, REACT_MS);
     root.classList.toggle('rv-only', !q || q.qi !== r.qi);
     if (!q || q.qi !== r.qi) {
       // 새로고침 직후 등: 문제 정보가 없으면 정답만
@@ -464,11 +471,18 @@ export function createGame(root, ctx) {
       const rate = !total ? '' : okN === 0 ? `<span class="rv-rate zero">${icon('users')}아무도 못 맞혔어요</span>`
         : okN === total && total > 1 ? `<span class="rv-rate">${icon('users')}<b>모두</b> 맞혔어요!</span>`
         : `<span class="rv-rate">${icon('users')}${total}명 중 <b>${okN}명</b> 맞혔어요</span>`;
-      R('gRv').innerHTML = `<span class="al">정답</span>${txt ? `<span class="rv-ans ${hasCh ? 'c' + r.answer : 'typed'}">${hasCh ? `<span class="shp">${SHAPE_SVG[r.answer] || ''}</span>` : ''}<b>${esc(txt)}</b></span>` : ''}${rate}`;
+      const ansHtml = txt ? `<span class="rv-ans ${hasCh ? 'c' + r.answer : 'typed'}">${hasCh ? `<span class="shp">${SHAPE_SVG[r.answer] || ''}</span>` : ''}<b>${esc(txt)}</b></span>` : '';
+      if (bossR) {
+        // 보스전 위 띠: 7 / 15 · 문제 단어 → 정답 (목업)
+        const pr = String(q.prompt || '');
+        const showPr = pr && q.kind !== 'grammar' && !q.isTrivia && pr.length <= 28;
+        R('gRv').innerHTML = `<span class="q-num">${esc(String(q.n ?? r.qi + 1))} / ${esc(String(q.total && q.total !== '?' ? q.total : (ctx.state.total || '?')))}</span>${showPr ? `<b class="bv-pr ${/[가-힣]/.test(pr) ? 'ko' : 'en'}">${esc(pr)}</b>${icon('arrow-right', 'bv-arr', 2.6)}` : '<span class="al">정답</span>'}${ansHtml}`;
+      } else R('gRv').innerHTML = `<span class="al">정답</span>${ansHtml}${rate}`;
     }
 
     if (!restore) ctx.sfx('reveal');
     if (race) { /* 무대는 쉬는 중: 트랙이 대신 보여 준다 (아래) */ }
+    else if (bossR) ctx.st('reveal', map, { big: false });   // 보스전: 캐릭터는 아래 한 줄 그대로 (맞힌 친구만 깡충 → 별 던지기)
     else if (bellR) ctx.st('reveal', map, { big: !bellR.revive && part.length > 0 && part.length <= 8 });
     else ctx.st('reveal', map);
     if (!race) ctx.st('camFocus', 'reveal');
@@ -525,7 +539,8 @@ export function createGame(root, ctx) {
     st.hidden = false;
     const fast = r.fastest ? ctx.player(r.fastest) : null;
     const pct = total ? Math.round(okN / total * 100) : 0;
-    st.innerHTML = `
+    if (bossR) st.innerHTML = bossStatsHtml(r, bossR, okN, total);
+    else st.innerHTML = `
       <div class="st-big"><b id="gOkN">0</b><span>/${total}명</span></div>
       <div class="st-lbl">${okN === 0 ? '앗, 다 같이 다시 기억해요!' : pct >= 80 ? '대단해요!' : pct >= 50 ? '정답! 잘했어요' : '정답!'}</div>
       <div class="st-bar"><i style="--w:${pct / 100}"></i></div>
@@ -534,10 +549,21 @@ export function createGame(root, ctx) {
       <button class="btn mid primary next-btn ${bellR?.over && !r.last ? 'bell-go' : ''}" data-g="next">${bellR ? nextLabel(r) : r.last ? `${icon('trophy')}최종 결과` : `다음${icon('arrow-right')}`}<i class="nring"></i></button>
       ${bellR ? bellCtrlHtml(r) : ''}
       ${r.last ? '' : ctx.autoBoxHtml()}`;
-    if (restore) $('#gOkN', st).textContent = okN;
+    const okTo = bossR ? (bossR.acc | 0) : okN;
+    if (restore) $('#gOkN', st).textContent = okTo;
     else {
-      countUp($('#gOkN', st), 0, okN, 700);
+      countUp($('#gOkN', st), 0, okTo, 700);
       st.animate([{ transform: 'translateX(60px)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 380, easing: 'cubic-bezier(.2,.9,.3,1.2)' });
+    }
+
+    // 보스전: 별 던지기 → 피해 → 체력 줄기 (→ 단어 먹기 · KO). 역전·왕관·점수 띄우기는 없음 (반 전체가 한 팀)
+    if (bossR) {
+      ctx.boss?.reveal(r, { restore });
+      if (restore) return;
+      await sleep(380);
+      if (tok !== revealToken) return;
+      ctx.sfx(okN ? 'correct' : 'wrong');
+      return;
     }
 
     // 카트 레이스: 트랙에서 달리기·주인공 카메라 → 끝나면 자세한 결과 + 순위판은 결과 카드 밑으로
@@ -587,6 +613,22 @@ export function createGame(root, ctx) {
       ctx.sfx('crown');
       if (lp) banner(`<span class="bic">${icon('crown')}</span><div><small>${r.prevLeader ? '1등 역전!' : '첫 번째 1등!'}</small><b>${esc(lp.name)}</b></div>`, { cls: 'leader-banner', ms: 2400 });
     }
+  }
+
+  // 보스전 오른쪽 카드: 반 정답률 · 콤보 · 이번 공격 · 다음 (퇴치하면 '결과 보기')
+  function bossStatsHtml(r, b, okN, total) {
+    const combo = b.combo >= 2 ? `<span class="bs-ctag">${icon('flame')}콤보 x${b.combo}!<small>공격 ×${(+b.mul || 1).toFixed(1)}</small></span>`
+      : b.combo === 1 ? `<span class="bs-ctag soft">${icon('flame')}콤보 시작!</span>`
+        : `<span class="bs-ctag off">70% 넘으면 콤보!</span>`;
+    const label = b.ko ? `${icon('trophy')}결과 보기` : r.last ? `${icon('trophy')}최종 결과` : `다음${icon('arrow-right')}`;
+    return `
+      <div class="bs-al">반 정답률</div>
+      <div class="st-big bs-acc"><b id="gOkN">0</b><span>%</span></div>
+      ${combo}
+      <div class="st-bar"><i style="--w:${Math.max(0, Math.min(1, (b.acc | 0) / 100))}"></i></div>
+      <div class="bs-sum"><span>${okN}/${total}명 맞힘</span><span>공격 <b>${(b.dmg || 0).toLocaleString('ko-KR')}</b></span></div>
+      <button class="btn mid primary next-btn ${b.ko ? 'boss-go' : ''}" data-g="next">${label}<i class="nring"></i></button>
+      ${r.last || b.ko ? '' : ctx.autoBoxHtml()}`;
   }
 
   // 결과 카드(오른쪽) 아래 끝 (1920×1080 기준 px) — 카트 순위판 자리
@@ -676,7 +718,7 @@ export function createGame(root, ctx) {
     else if (e.target.closest('[data-g="say"]')) ctx.say(sayWord, { force: true });
   });
 
-  function stop() { cancelAnimationFrame(raf); raf = 0; cdToken++; revealToken++; bellTok++; clearTimeout(reactTimer); root.classList.remove('react', 'race', 'rv-only', 'cdown'); hideOverlay(); closeIntro(true); }
+  function stop() { cancelAnimationFrame(raf); raf = 0; cdToken++; revealToken++; bellTok++; clearTimeout(reactTimer); root.classList.remove('react', 'race', 'rv-only', 'cdown', 'boss'); hideOverlay(); closeIntro(true); }
 
   return {
     countdown, showQuestion, onAnswered, onItemUsed, onPaused, onResumed, showReveal, stop, finalIntro, closeIntro, onRevive, syncRace,
