@@ -6,6 +6,7 @@ import { CLOSE } from '../public/shared/protocol.js';
 const ROOM_TTL_MS = 3 * 60 * 60 * 1000;      // 3시간 활동 없으면 방 정리
 const IDLE_SLEEP_MS = 30 * 60 * 1000;         // 로비/정답공개/순위/최종에서 30분 조용하면 잠자기
 const PAUSED_SLEEP_MS = 20 * 60 * 1000;       // 일시정지 20분이면 잠자기
+const DEAD_PLAYER_MS = 35 * 1000;            // 학생 소켓에서 35초 동안 아무것도 안 오면 끊긴 것으로 본다
 const IDLE_CHECK_MS = 60 * 1000;
 const HOST_MSG_MAX = 1_000_000;
 const PLAYER_MSG_MAX = 2000;
@@ -112,7 +113,7 @@ export class GameRoom extends DurableObject {
     if (!this.alive() || !this.game) return fail(CLOSE.NO_ROOM, '방이 없어요');
     if (role === 'host' && !sameKey(url.searchParams.get('key') || '', this.meta.hostKey)) return fail(CLOSE.BAD_KEY, '방 열쇠가 맞지 않아요');
 
-    const conn = { role, pid: null, tokens: 20, at: Date.now() };
+    const conn = { role, pid: null, tokens: 20, at: Date.now(), rx: Date.now() };
     this.conns.set(ws, conn);
     ws.addEventListener('message', (ev) => this.onMessage(ws, conn, ev.data));
     const gone = () => this.onClose(ws, conn);
@@ -128,10 +129,27 @@ export class GameRoom extends DurableObject {
     }
     this.touch(false);
     this.armIdle();
+    this.armSweep();
     return new Response(null, { status: 101, webSocket: client });
   }
 
+  // 반쯤 죽은 학생 소켓 정리: 폰은 10초마다 ping 을 보낸다. 35초 넘게 아무것도 안 오면(아이폰 화면 꺼짐 등)
+  // 끊긴 것으로 보고 빔 화면에 '끊김'(회색·졸음)으로 표시한다. 폰이 돌아오면 새로 연결해서 다시 '접속'이 된다.
+  armSweep() {
+    if (this.sweepTimer) return;
+    this.sweepTimer = setInterval(() => {
+      if (!this.conns.size) { clearInterval(this.sweepTimer); this.sweepTimer = null; return; }
+      const now = Date.now();
+      for (const [ws, conn] of [...this.conns]) {
+        if (conn.role !== 'player' || now - (conn.rx || 0) < DEAD_PLAYER_MS) continue;
+        this.closeWs(ws, 1001, 'no ping');
+        this.onClose(ws, conn);
+      }
+    }, 5000);
+  }
+
   onMessage(ws, conn, data) {
+    conn.rx = Date.now();
     if (typeof data !== 'string') return;
     const max = conn.role === 'host' ? HOST_MSG_MAX : PLAYER_MSG_MAX;
     if (data.length > max) return;

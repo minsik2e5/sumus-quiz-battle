@@ -152,7 +152,11 @@ export function itemThumb(slot, id, size = 96) {
 /** 표정 그림 미리 만들어 두기 (대기실 등 한가할 때) */
 export function warmMoods(spec, size = 256, moods = ['idle', 'happy', 'sad', 'wow']) {
   if (!spec || !spec.animal) return;
-  for (const m of moods) if (!cachedAvatar(spec, size, m === 'idle' ? '' : m)) renderAvatar(spec, size, { mood: m === 'idle' ? '' : m });
+  // 한꺼번에 그리면 오래된 폰이 잠깐씩 멈춰서, 1.2초 간격으로 하나씩 (화면이 숨겨져 있으면 미룸)
+  moods.forEach((m, i) => setTimeout(function go() {
+    if (document.hidden) return setTimeout(go, 1500);
+    const md = m === 'idle' ? '' : m; if (!cachedAvatar(spec, size, md)) renderAvatar(spec, size, { mood: md });
+  }, i * 1200));
 }
 
 /** el 안에 캐릭터를 그린다. render=true 면 캐시가 없을 때 만들어서 바꿔 끼운다. */
