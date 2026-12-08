@@ -776,3 +776,151 @@ body.kb .itembar { display: none; }
 @media (prefers-reduced-motion: reduce) {
   .bheart, .bheart *, .hrt, .hrt path, .bwin .bw-bell, .rev-banner, .rev-banner .rb-ic { animation-duration: .01s !important; animation-iteration-count: 1 !important; }
 }
+
+/* ---------- 카트 레이스 (S.style === 'race' 일 때만 보이는 조각 · CSS 애니메이션만) ---------- */
+/* 문제: 작은 타원 미니맵 + 바퀴 */
+.racebar { flex: none; display: flex; align-items: center; gap: 10px; margin-top: 8px; padding: 5px 12px 5px 6px; border-radius: var(--r); background: #fff; box-shadow: var(--sh); min-width: 0; }
+.rmap { width: 112px; height: 56px; flex: none; display: block; overflow: visible; }
+.rmap .dt { stroke: #fff; stroke-width: 5; }
+.rmap .rd.me .dt { fill: #FF6FA0; }
+.rmap .rd.me.top .dt { stroke: #FFC23C; stroke-width: 7; }
+.rmap .rd.me .ring { fill: #FF6FA0; opacity: 0; animation: rdRing 1.8s ease-out infinite; }
+.rmap .rd.ld .dt { fill: #FF9F5A; }
+.rmap .rd.gh .dt { fill: #B9AECB; stroke: #F3EEF8; }
+@keyframes rdRing { 0% { opacity: .45; } 100% { opacity: 0; } }
+.rinfo { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.rl1 { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
+.rlap { font-size: 20px; line-height: 1.15; color: #9A6A00; white-space: nowrap; }
+.rdist { font-size: 15px; font-weight: 800; color: var(--ink); white-space: nowrap; }
+.rsub { font-size: 13px; font-weight: 800; color: var(--pink-d); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rleg { display: flex; gap: 9px; font-size: 11px; font-weight: 700; color: var(--sub); white-space: nowrap; overflow: hidden; }
+.rleg i { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 3px; }
+.rleg i.me { background: #FF6FA0; } .rleg i.ld { background: #FF9F5A; } .rleg i.gh { background: #B9AECB; }
+@media (max-height: 620px) {
+  .racebar { margin-top: 6px; padding: 3px 10px 3px 4px; }
+  .rmap { width: 92px; height: 46px; }
+  .rleg { display: none; }
+  #s-q.race .qsub { margin-top: 6px; }
+}
+
+/* 카운트다운 안내 */
+.btag.race { background: var(--pink-t); color: var(--pink-d); padding-left: 6px; }
+.btag .kart-mini { width: 30px; height: 19px; }
+.kart-mini { display: block; width: 100%; height: 100%; }
+
+/* 결과: 카트 탄 캐릭터 */
+#s-result.race .hero-av { display: none; }
+#s-result.race .hero { height: 226px; }
+#s-result.r-ok .hero .halo { --halo: #FFE9C2; }
+#s-result.r-boost .hero .halo { --halo: #FFD2B0; }
+#s-result.r-spin { background: linear-gradient(#FFE6EC, rgba(255, 245, 234, 0) 62%); }
+#s-result.r-spin .res-title { color: var(--red); text-shadow: 0 4px 0 #FFD6E0; font-size: 60px; }
+#s-result.r-spin .hero .halo { --halo: #FFE0E8; }
+.res-title .tz { font-size: .55em; color: var(--gram); vertical-align: .15em; }
+#s-result.race .res-sub b { color: var(--ink); }
+.ride { position: relative; width: 232px; height: 216px; z-index: 1; margin-bottom: -4px; }
+.ride-av { position: absolute; left: 50%; top: 0; width: 178px; height: 178px; margin-left: -89px; }
+.ride .kart { position: absolute; left: 0; right: 0; bottom: 0; height: 118px; z-index: 2; }
+.kart-svg { display: block; width: 100%; height: 100%; }
+.kart-svg text { font-family: var(--f-disp); font-weight: 400; }
+.ride.go { animation: rideGo .8s var(--spring); }
+.ride.boost, .ride.pad { animation: rideGo .9s cubic-bezier(.2, 1.3, .4, 1); }
+@keyframes rideGo { 0% { transform: translateX(-60px) scale(.92); opacity: 0; } 60% { transform: translateX(8px); opacity: 1; } 100% { transform: none; } }
+/* 부스트: 양옆 배기 불꽃 + 속도선 */
+.ride.boost::before, .ride.boost::after { content: ''; position: absolute; bottom: 30px; width: 46px; height: 30px; z-index: 1; border-radius: 50% 0 0 50%;
+  background: radial-gradient(circle at 85% 50%, #FFF3B0 0 22%, #FFB35C 40%, #FF6A3D 70%, rgba(255, 106, 61, 0) 72%); animation: flame .18s ease-in-out infinite alternate; }
+.ride.boost::before { left: -30px; }
+.ride.boost::after { right: -30px; transform: scaleX(-1); animation-name: flameR; }
+@keyframes flame { from { opacity: .75; transform: scaleX(.85); } to { opacity: 1; transform: scaleX(1.12); } }
+@keyframes flameR { from { opacity: .75; transform: scaleX(-.85); } to { opacity: 1; transform: scaleX(-1.12); } }
+#s-result.r-boost .hero::before { content: ''; position: absolute; inset: 20px -16px 40px; z-index: 0; pointer-events: none;
+  background: repeating-linear-gradient(180deg, transparent 0 18px, rgba(255, 140, 80, .28) 18px 21px, transparent 21px 34px); animation: speed .5s linear infinite;
+  -webkit-mask: linear-gradient(90deg, #000, transparent 35%, transparent 65%, #000); mask: linear-gradient(90deg, #000, transparent 35%, transparent 65%, #000); }
+@keyframes speed { from { background-position: 0 0; } to { background-position: 0 34px; } }
+#s-result.r-boost .gain { color: var(--orange-d); }
+/* 따라잡기 발판: 초록 화살표 */
+.ride.pad::before { content: ''; position: absolute; left: -6px; right: -6px; bottom: 2px; height: 24px; z-index: 1; border-radius: 13px; transform: skewX(-18deg);
+  background: repeating-linear-gradient(90deg, var(--pass) 0 14px, #7FE3C7 14px 22px); box-shadow: 0 0 0 3px #fff, 0 3px 0 4px var(--pass-d); animation: padGo .5s linear infinite; }
+@keyframes padGo { from { background-position: 0 0; } to { background-position: 22px 0; } }
+/* 빙글: 한 바퀴 반 돌고 기우뚱 */
+.ride.spin { animation: rideSpin 1.3s cubic-bezier(.2, .75, .3, 1) both; }
+@keyframes rideSpin { 0% { transform: rotate(0); } 70% { transform: rotate(-380deg); } 85% { transform: rotate(-352deg); } 100% { transform: rotate(-372deg); } }
+.ride.spin::after { content: '💫'; position: absolute; right: 34px; top: 34px; font-size: 34px; z-index: 3; animation: swirl 1.6s .9s ease-in-out infinite both; }
+@keyframes swirl { 0% { opacity: 0; transform: scale(.6) rotate(0); } 30% { opacity: 1; } 100% { opacity: 0; transform: scale(1.1) rotate(160deg); } }
+.ride.doze .ride-av { animation: doze 2.6s ease-in-out infinite; transform-origin: 50% 70%; }
+#s-result.race .zz { z-index: 3; }
+
+.bdg.pad { background: var(--pass); box-shadow: 0 4px 0 var(--pass-d); }
+
+/* 부스트 게이지 */
+.rboost { margin-top: 14px; padding: 12px 16px; display: flex; align-items: center; gap: 8px; border-radius: var(--r); }
+.rboost .bt { font-size: 18px; margin-right: 2px; white-space: nowrap; flex: none; }
+.rboost .bds { display: flex; gap: 6px; flex: none; }
+.rboost .bd { width: 24px; height: 24px; border-radius: 50%; background: #F1E6DA; }
+.rboost .bd.on { background: linear-gradient(#FFB35C, #FF6A3D); box-shadow: 0 3px 0 #E0502A; animation: pop .45s var(--spring) both; }
+.rboost .bd.on:nth-child(2) { animation-delay: .12s; }
+.rboost .bd.on:nth-child(3) { animation-delay: .24s; }
+.rboost .bs { margin-left: auto; font-size: 14px; font-weight: 800; color: #E0502A; white-space: nowrap; }
+.rboost.fired { background: linear-gradient(100deg, #FFEBD6, #fff 75%); box-shadow: inset 0 0 0 3px #FFB35C, var(--sh); }
+
+/* 앞 친구까지 + 띠 */
+.rgap { margin-top: 12px; padding: 14px 16px 12px; border-radius: var(--r); }
+.rgap .vt { font-size: 16px; font-weight: 800; line-height: 1.35; word-break: keep-all; }
+.rgap .vt b { color: var(--pink); }
+.strip { position: relative; height: 50px; margin: 26px 4px 8px; border-radius: 999px; background: linear-gradient(90deg, #F3ECF9, #E4DAF0); }
+.strip .sl { position: absolute; left: 14px; right: 14px; top: 50%; height: 3px; margin-top: -1.5px; background: repeating-linear-gradient(90deg, #fff 0 10px, transparent 10px 20px); }
+.strip .sk { position: absolute; bottom: 3px; transform: translateX(-50%); }
+.strip .sk .avatar-box { width: 56px; height: 56px; }
+.strip .sk.me { z-index: 3; animation: skIn .9s .15s var(--spring) both; }
+.strip .sk.gh { z-index: 1; opacity: .4; filter: grayscale(.7); }
+.strip .sk.fr { z-index: 2; bottom: 8px; display: flex; flex-direction: column; align-items: center; }
+.strip .sk.fr b { width: 34px; height: 34px; border-radius: 50%; background: #FF9F5A; color: #fff; display: grid; place-items: center; font: 400 17px var(--f-disp); border: 3px solid #fff; box-shadow: 0 3px 0 #E07A35; }
+.strip .sk.fr em { position: absolute; bottom: 100%; margin-bottom: 4px; font-style: normal; font-size: 11px; font-weight: 800; color: var(--sub); white-space: nowrap; background: #fff; padding: 1px 7px; border-radius: 999px; box-shadow: var(--sh); max-width: 96px; overflow: hidden; text-overflow: ellipsis; }
+.strip .sflag { position: absolute; right: 8px; bottom: 12px; width: 22px; height: 26px; }
+.rflag { display: block; width: 100%; height: 100%; }
+@keyframes skIn { from { transform: translateX(-160%); opacity: 0; } to { transform: translateX(-50%); opacity: 1; } }
+.rgap .rfoot { display: flex; justify-content: space-between; gap: 4px 10px; flex-wrap: wrap; font-size: 13px; font-weight: 700; color: var(--sub); }
+.rgap .rfoot span { white-space: nowrap; }
+.rgap .rfoot b { color: var(--ink); font-weight: 800; }
+.rgap .rfoot b.up { color: var(--pass-d); }
+.rgap .rfoot b.dn { color: var(--sub); }
+
+/* 결과 카드 순서: 순위 → 내 답 */
+#s-result.race #resRank { order: 1; }
+#s-result.race #resMine { order: 2; }
+#s-result.race #resExplain { order: 3; }
+#s-result.race #resTeam { order: 4; }
+
+/* 최종: 총 거리 · 바퀴 · 지난번보다 */
+.race-fin { display: flex; align-items: center; gap: 14px; padding: 14px 16px; border-radius: var(--r); }
+.race-fin .rf-ic { width: 58px; height: 38px; flex: none; }
+.race-fin .rf-t { min-width: 0; }
+.race-fin b.display { display: block; font-size: 21px; line-height: 1.2; }
+.race-fin .rf-gh, .race-fin .rf-s { display: block; font-size: 14px; font-weight: 800; margin-top: 3px; word-break: keep-all; }
+.race-fin .rf-gh { color: var(--pass-d); }
+.race-fin .rf-gh b { font-size: 16px; }
+.race-fin .rf-s { color: var(--sub); }
+.race-fin.beat { background: linear-gradient(110deg, #E2F8EF, #fff 75%); box-shadow: inset 0 0 0 3px var(--pass), var(--sh); animation: pop .5s var(--spring); }
+@media (max-height: 740px) {
+  #s-result.race .hero { height: 196px; }
+  .ride { width: 206px; height: 192px; }
+  .ride-av { width: 158px; height: 158px; margin-left: -79px; }
+  .ride .kart { height: 105px; }
+}
+@media (max-height: 620px) {
+  #s-result.race .res-title { font-size: 46px; }
+  #s-result.race .hero { height: 166px; }
+  .ride { width: 180px; height: 162px; }
+  .ride-av { width: 132px; height: 132px; margin-left: -66px; }
+  .ride .kart { height: 92px; }
+  #s-result.race .gain { font-size: 52px; margin-top: 12px; }
+}
+@media (max-width: 350px) {
+  .rboost { padding: 10px 12px; gap: 6px; }
+  .rboost .bd { width: 20px; height: 20px; }
+  .rboost .bds { gap: 4px; }
+  .rboost .bs { font-size: 13px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ride, .ride::before, .ride::after, .ride .ride-av, .rmap .ring, .strip .sk, .rboost .bd, #s-result.r-boost .hero::before { animation-duration: .01s !important; animation-iteration-count: 1 !important; }
+}

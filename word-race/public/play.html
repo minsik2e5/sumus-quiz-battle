@@ -156,6 +156,7 @@
     </header>
     <span class="timer"><i id="tbar"></i></span>
     <div class="bellbar" id="qBell" hidden></div>
+    <div class="racebar" id="qRace" hidden></div>
     <div class="final-band display" id="qFinal" hidden><i data-i="flame"></i><span id="qFinalT">FINAL · 점수 2배</span><i data-i="flame"></i></div>
     <div class="qsub"><i data-i="eye"></i><span id="qAsk">빔 화면의 문제를 보고 골라요</span><span class="r" id="qScore"></span></div>
     <div class="tstrip" id="tstrip"></div>
@@ -200,12 +201,15 @@
       <span class="halo"></span>
       <span class="floor"></span>
       <div class="avatar-box hero-av" id="resAv"></div>
+      <div class="ride" id="resRide" hidden><div class="avatar-box ride-av" id="resRideAv"></div><span class="kart" id="resKart"></span></div>
       <span class="zz" aria-hidden="true">Zz</span>
       <span class="bheart" id="resHeart" aria-hidden="true"></span>
     </section>
     <div class="gain num display" id="resGain"></div>
     <div class="badges" id="resBadges"></div>
     <div class="why" id="resWhy"></div>
+    <section class="card rboost" id="rBoost" hidden></section>
+    <section class="card rgap" id="rGap" hidden></section>
     <section class="card mine" id="resMine">
       <span class="ok-pill" id="resPill"></span>
       <span class="ans" id="resAnswer"></span>
@@ -253,8 +257,9 @@
         <div class="card stats3">
           <div><b class="num" id="finalOk">-</b><span>맞힌 문제</span></div>
           <div><b class="num" id="finalBest">-</b><span id="finalBestL">최고 연속</span></div>
-          <div><b class="num" id="finalScore"></b><span>점수</span></div>
+          <div><b class="num" id="finalScore"></b><span id="finalScoreL">점수</span></div>
         </div>
+        <div class="card race-fin" id="finalRace" hidden></div>
         <div class="team-line" id="finalTeam" hidden></div>
         <div class="card points-card" id="finalPoints" hidden></div>
         <div class="final-thanks">수고했어요!</div>

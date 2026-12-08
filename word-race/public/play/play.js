@@ -6,6 +6,7 @@ import * as P from '/shared/protocol.js';
 import { FREE_ITEMS, DEFAULT_RULES, ruleLabel, itemName, isItem, SLOT_NAMES } from '/shared/catalog.js';
 import { icon, hydrateIcons } from '/shared/icons.js';
 import { connect } from './link.js';
+import { miniMap, kartSvg, lapOf, ghostStart, ghostNote, ghostAt, ghostFinish, KART_MINI, FLAG_SVG } from './race.js';
 
 const ITEMS = P.ITEMS;
 const TEAM_COLORS = P.TEAM_COLORS;
@@ -63,6 +64,7 @@ const S = {
   rankHist: [], lastBoardRank: null,
   wantTeamPick: false,
   style: 'classic', bell: null, // 골든벨: { max, lives, out, alive, start, reviveNext, revMe }
+  race: null, // 카트 레이스: { lapLen, laps, dist, leader, toBoost, qi }
   vib: LS.get('wr.vib') !== '0',
 };
 
@@ -569,9 +571,11 @@ const H = {
     paintDock();
     if (m.teamState && typeof m.teamState === 'object') S.mate = m.teamState;
     takeStyle(m.style, m.bell, m.you);
+    takeRace(m.race);
     switch (m.phase) {
       case 'lobby': showLobby(); break;
       case 'countdown':
+        if (S.style === 'race' && S.screen !== 's-count') { takeRace(m.race, true); ghostStart(S.code, raceWho()); }
         if (m.countdown && m.countdown.endsAt) showCountdown(m.countdown.endsAt);
         else showWait('곧 시작해요!', '준비하세요!');
         break;
@@ -605,6 +609,7 @@ const H = {
   countdown(m) {
     S.phase = 'countdown';
     takeStyle(m.style, { max: m.lives, alive: m.alive, start: m.alive }, { lives: m.lives, out: false });
+    if (S.style === 'race' && S.screen !== 's-count') { takeRace(m.race, true); ghostStart(S.code, raceWho()); }
     showCountdown(m.endsAt);
   },
   question(m) { S.phase = 'question'; startQuestion(m); },
@@ -877,8 +882,9 @@ let countRaf = 0;
 function showCountdown(endsAt) {
   if (S.screen !== 's-count') resetTally(); // 새 판 시작
   const cb = $('countBell');
-  cb.hidden = !S.bell;
-  if (S.bell) cb.innerHTML = `<div class="bellbar">${bellTag('gold')}${heartsHtml(S.bell.max, S.bell.max)}</div><p>틀리면 목숨이 하나씩 줄어요<br><b>끝까지 살아남아요!</b></p>`;
+  cb.hidden = !S.bell && S.style !== 'race';
+  if (S.style === 'race') cb.innerHTML = `<div class="bellbar"><span class="btag race">${KART_MINI}카트 레이스</span></div><p>빨리 맞힐수록 멀리 가요<br><b>3연속 정답이면 부스트 🔥</b></p>`;
+  else if (S.bell) cb.innerHTML = `<div class="bellbar">${bellTag('gold')}${heartsHtml(S.bell.max, S.bell.max)}</div><p>틀리면 목숨이 하나씩 줄어요<br><b>끝까지 살아남아요!</b></p>`;
   show('s-count');
   cancelAnimationFrame(countRaf);
   let last = null;
@@ -904,11 +910,12 @@ const isType = (k) => k === 'type_ko' || k === 'type_en' || k === 'grammar_type'
 function startQuestion(q) {
   if (q && q.kind === 'grammar' && q.gtype === 'type') q.kind = 'grammar_type'; // 문법 쓰기 = 입력칸
   const same = S.q && S.q.qi === q.qi && S.phase === 'question' && S.screen === 's-q';
-  S.style = q.style === 'bell' ? 'bell' : 'classic';
+  S.style = q.style === 'bell' ? 'bell' : q.style === 'race' ? 'race' : 'classic';
   if (S.style === 'bell') {
     if (!S.bell) takeStyle('bell', null, S.you);
     S.bell.reviveNext = false; S.bell.revMe = false;
   } else S.bell = null;
+  if (S.style === 'race') { if (!S.race) takeRace(null); } else S.race = null;
   S.q = { ...q };
   if (q.timeLimit && q.timeLimit < 1000) S.q.timeMs = q.timeLimit * 1000; else S.q.timeMs = q.timeLimit || 15000;
   if (same) return; // 중복 수신
@@ -1007,6 +1014,7 @@ function renderQuestion() {
     }).join('');
   }
   paintBellQ();
+  paintRaceQ();
   renderItems();
   renderStrip();
 }
@@ -1298,7 +1306,8 @@ const BELL_SVG = '<svg class="bell-ic" viewBox="0 0 64 64" aria-hidden="true"><c
 const BELL_RES_CLS = ['b-rev', 'b-sit', 'b-aud', 'b-prac', 'b-elim', 'b-lost', 'b-safe', 'b-ok', 'bh'];
 
 function takeStyle(style, bell, you) {
-  S.style = style === 'bell' ? 'bell' : 'classic';
+  S.style = style === 'bell' ? 'bell' : style === 'race' ? 'race' : 'classic';
+  if (S.style !== 'race') S.race = null;
   if (S.style !== 'bell') { S.bell = null; return; }
   const prev = S.bell || {};
   const max = Number(bell && bell.max) || prev.max || 2;
@@ -1492,6 +1501,195 @@ function paintBellFinal(f, fb) {
   } else $('finalBestL').textContent = '최고 연속';
 }
 
+// ------------------------------------------------------------------ 카트 레이스 (S.style === 'race' 일 때만 — 클래식·골든벨은 그대로)
+// 점수 = 달린 거리(m). 문제 중: 작은 타원 미니맵 + 바퀴. 결과: 카트 탄 캐릭터 · 부스트 게이지 · 앞 친구까지 · 고스트(지난번의 나)
+const RACE_RES_CLS = ['race', 'r-ok', 'r-spin', 'r-idle', 'r-boost', 'r-pad'];
+// 고스트 기록 주인: 반 명단 로그인이면 학생 번호, 아니면 이름 (같은 폰을 다른 친구가 써도 섞이지 않게)
+function raceWho() {
+  const st = S.stu && S.stu.student;
+  return st && st.id != null ? `id:${st.id}` : `nm:${S.name || ''}`;
+}
+// info = welcome/countdown 의 race {lapLen, laps, dist}. fresh = 새 레이스 시작
+function takeRace(info, fresh = false) {
+  if (S.style !== 'race') { S.race = null; return; }
+  const prev = fresh ? {} : (S.race || SS.get('wr.race.' + S.code) || {});
+  const i = info && typeof info === 'object' ? info : {};
+  S.race = {
+    lapLen: i.lapLen || prev.lapLen || 20,
+    laps: i.laps || prev.laps || 3,
+    dist: typeof i.dist === 'number' ? i.dist : (prev.dist || 0),
+    leader: fresh ? 0 : (typeof prev.leader === 'number' ? prev.leader : null), // 새로고침하면 welcome 에 1등 거리가 없어서 마지막 결과 값을 쓴다
+    toBoost: fresh ? 3 : (prev.toBoost || 3),
+    qi: fresh ? -1 : (prev.qi ?? -1),
+    rank: fresh ? null : (prev.rank ?? null),
+    prevRank: fresh ? null : (prev.prevRank ?? null),
+  };
+  if (S.race.leader != null && S.race.leader < S.race.dist) S.race.leader = S.race.dist;
+  if (fresh) SS.set('wr.race.' + S.code, null);
+}
+function takeRaceResult(r, rr) {
+  if (S.style !== 'race' || !S.race) { S.style = 'race'; S.bell = null; takeRace(rr); }
+  const R = S.race;
+  if (R.qi !== r.qi) R.prevRank = R.rank; // 같은 결과를 다시 받으면(새로고침) 순위 변화 그대로
+  Object.assign(R, {
+    lapLen: rr.lapLen || R.lapLen, laps: rr.laps || R.laps,
+    dist: typeof rr.dist === 'number' ? rr.dist : (r.score ?? R.dist),
+    leader: typeof rr.leader === 'number' ? rr.leader : R.leader,
+    toBoost: rr.toBoost || 3, qi: r.qi, rank: r.rank ?? R.rank,
+  });
+  SS.set('wr.race.' + S.code, R);
+  ghostNote(S.code, raceWho(), r.qi, R.dist, R.lapLen);
+}
+
+function paintRaceQ() {
+  const el = $('qRace');
+  const on = S.style === 'race' && !!S.race && !!S.q;
+  $('s-q').classList.toggle('race', on);
+  if (!on) { el.hidden = true; el.innerHTML = ''; return; }
+  const R = S.race;
+  const me = R.dist || 0;
+  const lead = R.leader;
+  const gh = ghostAt(raceWho(), S.q.qi - 1); // 지난 레이스에서 같은 문제 전까지 간 거리
+  const behind = lead != null && lead > me;
+  const sub = behind ? `1등까지 ${num(lead - me)}m` : me > 0 ? '내가 1등! 🏁' : '출발!';
+  const leg = ['<span><i class="me"></i>나</span>'];
+  if (behind) leg.push('<span><i class="ld"></i>1등</span>');
+  if (gh != null) leg.push('<span><i class="gh"></i>지난번의 나</span>');
+  el.innerHTML = miniMap({ lapLen: R.lapLen, me, leader: lead, ghost: gh })
+    + `<div class="rinfo"><div class="rl1"><b class="rlap display">${lapOf(me, R.lapLen)}바퀴째</b><span class="rdist num">${num(me)}m</span></div>`
+    + `<div class="rsub">${sub}</div><div class="rleg">${leg.join('')}</div></div>`;
+  el.hidden = false;
+  $('qScore').innerHTML = '';
+}
+
+function clearRaceResult() {
+  const sc = $('s-result');
+  RACE_RES_CLS.forEach((c) => sc.classList.remove(c));
+  $('rBoost').hidden = true;
+  $('rGap').hidden = true;
+  $('resRide').hidden = true;
+  return null;
+}
+
+function paintRaceResult(r, rr, mine, dbl) {
+  const sc = $('s-result');
+  const R = S.race;
+  clearRaceResult();
+  const kind = r.ok ? 'ok' : rr.spin ? 'spin' : rr.idle ? 'idle' : 'off'; // off = 끊겨 있었음
+  sc.classList.add('race', 'r-' + (kind === 'off' ? 'idle' : kind));
+  if (kind === 'ok' && rr.boost) sc.classList.add('r-boost');
+  if (kind === 'ok' && rr.pad) sc.classList.add('r-pad');
+  const dist = R.dist || 0;
+  const who = raceWho();
+
+  // 큰 제목 + 한 줄
+  if (kind === 'ok') $('resTitle').textContent = '정답!';
+  else if (kind === 'spin') $('resTitle').textContent = '빙글~';
+  else $('resTitle').innerHTML = '앗, 시간 끝! <small class="tz">Zz</small>';
+  const right = r.answerText ? String(r.answerText) : '';
+  const sub = kind === 'spin' ? (right ? `아깝다! 정답은 <b>${esc(right)}</b>` : '아깝다!')
+    : kind === 'idle' ? '괜찮아요! 다음 문제는 같이 달려요 🙂'
+      : kind === 'off' ? '다음 문제부터 다시 달려요!' : '';
+  $('resSub').innerHTML = sub;
+  $('resSub').hidden = !sub;
+
+  // 카트 탄 캐릭터 (정답 = 웃음 · 빙글 = 울상 · 시간 끝 = 졸음)
+  const ride = $('resRide');
+  $('resKart').innerHTML = kartSvg(r.rank ?? '');
+  fillAvatar($('resRideAv'), S.avatar, 256, { mood: kind === 'ok' ? 'happy' : kind === 'spin' ? 'sad' : 'sleep' });
+  ride.className = 'ride';
+  void ride.offsetWidth;
+  ride.classList.add(kind === 'ok' ? (rr.boost ? 'boost' : rr.pad ? 'pad' : 'go') : kind === 'spin' ? 'spin' : 'doze');
+  ride.hidden = false;
+
+  // +14m
+  const gainEl = $('resGain');
+  gainEl.hidden = kind !== 'ok';
+  if (kind === 'ok') gainEl.innerHTML = `<span id="gainN">+${num(rr.d ?? r.gain)}</span><small>m</small>`;
+  const badges = [];
+  if (kind === 'ok') {
+    if (rr.boost) badges.push(`<span class="bdg fire">🔥 ${r.streak || 3}연속 부스트! ×1.5</span>`);
+    if (rr.pad) badges.push(`<span class="bdg pad">${icon('trending-up', '', 2.6)}따라잡기 부스트! ×1.2</span>`);
+    if (dbl) badges.push(`<span class="bdg up">${icon('multiplier-2x')}더블 ×2</span>`);
+  }
+  $('resBadges').innerHTML = badges.join('');
+  $('resWhy').hidden = true;
+  $('resStreak').hidden = true;
+
+  // 부스트 게이지: 3칸 중 3 - toBoost 칸
+  const tb = Math.min(3, Math.max(1, rr.toBoost || 3));
+  const fired = kind === 'ok' && !!rr.boost;
+  const filled = fired ? 3 : 3 - tb;
+  const bl = fired ? '부스트 발동! 다시 모아요' : tb === 3 ? '3번 연속 맞히면 🔥' : `${tb}번 더 맞히면 🔥`;
+  const bx = $('rBoost');
+  bx.className = 'card rboost' + (fired ? ' fired' : '');
+  bx.innerHTML = `<span class="bt display">부스트</span><span class="bds">${[0, 1, 2].map((i) => `<i class="bd${i < filled ? ' on' : ''}"></i>`).join('')}</span><span class="bs">${bl}</span>`;
+  bx.hidden = false;
+
+  // 앞 친구까지 + 작은 띠 (나 · 지난번의 나 · 앞 친구)
+  const ah = rr.ahead && typeof rr.ahead === 'object' && rr.ahead.gap > 0 ? rr.ahead : null;
+  const gh = ghostAt(who, r.qi);
+  const gapTxt = ah ? `앞 친구까지 <b>${num(ah.gap)}m</b>` : '';
+  let head;
+  if (kind === 'spin') head = '뒤로는 안 가요 🙂 <b>다음 문제</b>로 만회!';
+  else if (!ah) head = '1등으로 달리는 중! 🏁';
+  else head = `${gapTxt} — ${ah.gap <= 14 ? '1문제면 추월!' : '조금만 더!'}`;
+  const gd = gh != null ? dist - gh : null;
+  const ghTxt = gd == null ? '' : gd === 0 ? '👻 지난번 나랑 똑같아요' : `👻 지난번 나보다 <b class="${gd > 0 ? 'up' : 'dn'}">${gd > 0 ? '+' : ''}${num(gd)}m</b>`;
+  const lapTxt = `${lapOf(dist, R.lapLen)}바퀴째 · <b>${num(dist)}m</b>`;
+  const foot = (kind === 'spin' ? [gapTxt || '<b>아직 1등!</b>', ghTxt || lapTxt] : [ghTxt, lapTxt]).filter(Boolean);
+  const pts = [{ k: 'me', v: dist }];
+  if (gh != null) pts.push({ k: 'gh', v: gh });
+  if (ah) pts.push({ k: 'fr', v: dist + ah.gap });
+  const vs = pts.map((p) => p.v);
+  const span = Math.max(Math.max(...vs) - Math.min(...vs), 24);
+  const lo = (Math.max(...vs) + Math.min(...vs)) / 2 - span / 2;
+  const xp = (v) => (10 + ((v - lo) / span) * 74).toFixed(1);
+  let strip = '<span class="sl"></span>';
+  if (gh != null) strip += `<span class="sk gh" style="left:${xp(gh)}%"><span class="avatar-box" data-av="gh"></span></span>`;
+  if (ah) strip += `<span class="sk fr" style="left:${xp(dist + ah.gap)}%"><b>${esc([...String(ah.name || '?')][0])}</b><em>${esc(ah.name)}</em></span>`;
+  strip += `<span class="sk me" style="left:${xp(dist)}%"><span class="avatar-box" data-av="me"></span></span>`;
+  if (!ah) strip += `<span class="sflag">${FLAG_SVG}</span>`;
+  const gp = $('rGap');
+  gp.innerHTML = `<div class="vt">${head}</div><div class="strip">${strip}</div><div class="rfoot">${foot.map((x) => `<span>${x}</span>`).join('')}</div>`;
+  gp.hidden = false;
+  fillAvatar(gp.querySelector('[data-av="me"]'), S.avatar, 256, { mood: kind === 'ok' ? 'happy' : kind === 'spin' ? 'sad' : '' });
+  const ga = gp.querySelector('[data-av="gh"]');
+  if (ga) fillAvatar(ga, S.avatar, 256);
+
+  // 순위 (지난 결과보다 ▲/▼)
+  const pr = R.prevRank;
+  const d = pr != null && r.rank != null ? pr - r.rank : 0;
+  const mv = d > 0 ? `<span class="move up">▲ ${d}칸 올라왔어요</span>` : d < 0 ? `<span class="move down">▼ ${-d}칸</span>` : `<span class="sc num">${num(dist)}<small>m</small></span>`;
+  $('resRank').innerHTML = `<div class="rk"><span class="big display num">${r.rank ?? '-'}<small>등</small></span><span class="of">${r.of ?? S.count}명 중</span>${mv}</div>`;
+  return { kind, boost: fired };
+}
+
+function raceFeedback({ kind }) {
+  if (kind === 'spin') { vibrate([60, 40, 60, 40, 60]); return; }
+  vibrate(30);
+}
+
+function paintRaceFinal(f) {
+  const fr = f.race && typeof f.race === 'object' ? f.race : null;
+  $('finalScoreL').textContent = fr ? '달린 거리' : '점수';
+  const box = $('finalRace');
+  if (!fr) { box.hidden = true; box.innerHTML = ''; return; }
+  const dist = typeof fr.dist === 'number' ? fr.dist : (f.score || 0);
+  const lapLen = fr.lapLen || (S.race && S.race.lapLen) || 20;
+  const laps = fr.laps || 3;
+  $('finalScore').innerHTML = `${num(dist)}<small>m</small>`;
+  $('finalLbl').textContent = '레이스 결과';
+  const nLap = Math.round((dist / lapLen) * 10) / 10;
+  const prev = ghostFinish(S.code, raceWho(), dist, lapLen); // 지난 레이스 최종 거리 (없으면 null)
+  const beat = prev != null && dist > prev;
+  const line = beat ? `<span class="rf-gh">지난번보다 <b>+${num(dist - prev)}m</b> 더 달렸어요! 🎉</span>`
+    : `<span class="rf-s">${dist >= lapLen * laps ? `${laps}바퀴 완주! 🏁` : '끝까지 잘 달렸어요!'}</span>`;
+  box.innerHTML = `<span class="rf-ic">${KART_MINI}</span><div class="rf-t"><b class="display">총 ${num(dist)}m · ${nLap}바퀴</b>${line}</div>`;
+  box.classList.toggle('beat', beat);
+  box.hidden = false;
+}
+
 // ------------------------------------------------------------------ 결과
 function teamLineHtml(t) {
   if (!t || S.mode !== 'team') return '';
@@ -1557,8 +1755,10 @@ function showResult(r) {
   sc.classList.remove('ok', 'bad', 'late', ...BELL_RES_CLS);
   sc.classList.add(state);
   const b = r.bell && typeof r.bell === 'object' ? r.bell : null;
+  const rr = r.race && typeof r.race === 'object' ? r.race : null;
   if (b) takeBellResult(b);
-  else if (S.style === 'bell' && !r.bell) S.style = 'classic';
+  else if (rr) takeRaceResult(r, rr);
+  else if (S.style === 'bell' || S.style === 'race') { S.style = 'classic'; S.race = null; }
   if (S.you) { S.you.score = r.score; S.you.rank = r.rank; }
   if (r.rank != null) S.rankHist.push(r.rank);
   if (r.items) S.items = { ...r.items };
@@ -1629,14 +1829,17 @@ function showResult(r) {
   $('resRank').innerHTML = rankBlock(r.rank, r.of ?? S.count, r.score, r.ok ? 0 : d);
   setTeamLine($('resTeam'), r.team);
   const bx = b ? paintBellResult(r, b, mine) : clearBellResult();
+  const rx = rr ? paintRaceResult(r, rr, mine, dbl) : clearRaceResult();
   show('s-result');
   $('s-result').scrollTop = 0;
   sc.classList.remove('hit');
   void sc.offsetWidth;
   sc.classList.add('hit');
   if (bx && bx.kind !== 'ok') bellFeedback(bx);
+  else if (rx && rx.kind !== 'ok') raceFeedback(rx);
   else if (r.ok) {
     vibrate(25);                 // 정답: 짧게 톡
+    if (rx && rx.boost) vibrate([30, 40, 30, 40, 80]);
     confetti(r.streak >= 3 || dbl ? 60 : 36);
     if (r.gain > 0 && !reduced) countUp($('gainN'), r.gain, '+');
   } else vibrate([70, 60, 70]); // 오답: 두 번 부르르
@@ -1706,6 +1909,7 @@ function showFinal(f) {
   const fb = f.bell && typeof f.bell === 'object' ? f.bell : null;
   const win = !!(fb && fb.win);
   paintBellFinal(f, fb);
+  paintRaceFinal(f);
   $('finalPoints').hidden = true;
   if (f.points) S.points = f.points;
   if (S.points) setTimeout(() => showPoints(S.points), reduced ? 0 : 1900);
