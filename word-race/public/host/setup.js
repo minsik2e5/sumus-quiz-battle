@@ -18,7 +18,7 @@ const DEFAULTS = {
   gMode: 'off', gParts: [], gTypes: ['choose', 'concept', 'error', 'blank', 'classify', 'ox'], gEvery: 3, gCount: 15,
   // 이번 게임 구성: 단어 / 문법 / 지문 켜기 + 문제 수 + 섞는 순서
   useWords: true, gOn: false, pOn: false, pCount: 10, pParts: [], pTypes: ['choose', 'ox', 'blank', 'concept'], mixOrder: 'mix', leftTab: 'words',
-  // 게임 방식: classic(기본) | bell(골든벨: 목숨 lives 개, 개인전만, 중간 순위·상식 없음)
+  // 게임 방식: classic(기본) | bell(골든벨: 목숨 lives 개, 개인전만, 중간 순위·상식 없음) | race(카트 레이스: 개인전만, 중간 순위·마지막 2배 없음)
   style: 'classic', lives: 2,
 };
 // 골든벨 추천 문제 유형: 객관식 → 뜻 쓰기 → 철자 (서버가 쉬운 것부터 차례로 낸다)
@@ -362,17 +362,17 @@ export function createSetup(root, { books, trivia, triviaCats, defaultTime, onCh
   function info() {
     const c = composition();
     const total = c.w + c.g + c.p;
-    const bell = S.style === 'bell';
+    const bell = S.style === 'bell', race = S.style === 'race';
     const t = !bell && S.triviaOn && triviaSel.size ? Math.min(triviaSel.size, Math.floor(total / Math.max(1, S.triviaEvery))) : 0;
     const avgT = S.kinds.reduce((a, k) => a + (k.startsWith('type') ? S.time.type : S.time.mc), 0) / S.kinds.length;
     const mins = Math.max(1, Math.round((c.w * (avgT * 0.7 + 9) + (c.g + c.p) * (S.time.grammar * 0.7 + 11) + t * (S.time.trivia * 0.7 + 9)) / 60));
-    return { ...c, t, total, mins, mix: S.mixOrder, mode: bell ? 'solo' : S.mode, teamCount: S.teamCount, className: className(), style: bell ? 'bell' : 'classic', lives: S.lives };
+    return { ...c, t, total, mins, mix: S.mixOrder, mode: bell || race ? 'solo' : S.mode, teamCount: S.teamCount, className: className(), style: bell ? 'bell' : race ? 'race' : 'classic', lives: S.lives };
   }
 
   /* ---------------- 오른쪽: 2 이번 게임 ---------------- */
   function renderSum() {
     const nwAll = usableWords().length, gN = grammarItems().length, pN = passageItems().length;
-    const bell = S.style === 'bell';
+    const bell = S.style === 'bell', race = S.style === 'race', solo1 = bell || race;
     const row = (key, area, name, on, cnt, stepKey, of, canOn) => `
       <div class="row t-${area} ${on ? 'on' : 'off'}">
         <button class="sq" data-mix="${key}" title="${on ? '빼기' : '넣기'}" ${!on && !canOn ? 'disabled' : ''}>${icon(on ? AREA_IC[area] : 'plus', '', on ? 2 : 2.6)}</button>
@@ -387,18 +387,20 @@ export function createSetup(root, { books, trivia, triviaCats, defaultTime, onCh
       ${row('useWords', 'word', '단어', S.useWords, S.count, 'count', nwAll ? `고른 ${nwAll}개에서` : '<em>왼쪽에서 단어를 골라요</em>', true)}
       ${row('gOn', 'gram', '문법', S.gOn, S.gCount, 'gCount', gOf, gParts.length > 0)}
       ${row('pOn', 'pass', '지문', S.pOn, S.pCount, 'pCount', pOf, packs.length > 0)}
-      <div class="style-opts ${bell ? 'bell' : ''}">
+      <div class="style-opts ${bell ? 'bell' : race ? 'race' : ''}">
         <span class="sl2">게임 방식</span>
-        ${seg('style', [['classic', '기본', 'flag'], ['bell', '골든벨', 'bell']])}
+        ${seg('style', [['classic', '기본', 'flag'], ['bell', '골든벨', 'bell'], ['race', '카트 레이스', 'kart']])}
+        ${race ? `<div class="race-help"><span class="bh-t">${icon('kart')}맞힐수록 멀리! 3연속 부스트, 틀리면 빙글 (뒤로는 안 가요)</span>
+          <small class="bh-s">개인전만 · 다 맞히면 3바퀴쯤 · 중간 순위·마지막 문제 2배 없음 (트랙이 곧 순위판)</small></div>` : ''}
         ${bell ? `<div class="bell-help"><span class="bh-t">${icon('bell')}틀리면 목숨이 줄어요. 끝까지 살아남으면 골든벨!</span>
           <span class="lives-pick"><small>목숨</small>${[1, 2, 3].map(n => `<button class="${S.lives === n ? 'on' : ''}" data-set="lives" data-v="${n}" title="목숨 ${n}개">${HEART_SVG.repeat(n)}<b>${n}</b></button>`).join('')}</span>
           <small class="bh-s">개인전만 · 쉬운 문제부터 · 중간 순위·상식 퀴즈 없음 · 탈락해도 관객석에서 계속 풀어요</small></div>` : ''}
       </div>
       <div class="opts">
         ${seg('mixOrder', [['mix', '섞기', 'arrows-shuffle'], ['block', '차례로', 'list-numbers']])}
-        ${bell ? `<div class="seg solo-only" title="골든벨은 개인전만 해요"><button class="on" disabled>${icon('user')}개인전만</button></div>` : seg('mode', [['solo', '개인전', 'user'], ['team', '팀전', 'users']])}
+        ${solo1 ? `<div class="seg solo-only" title="${bell ? '골든벨' : '카트 레이스'}는 개인전만 해요"><button class="on" disabled>${icon('user')}개인전만</button></div>` : seg('mode', [['solo', '개인전', 'user'], ['team', '팀전', 'users']])}
       </div>
-      ${S.mode === 'team' && !bell ? `<div class="opts team-opts">
+      ${S.mode === 'team' && !solo1 ? `<div class="opts team-opts">
         ${seg('teamCount', [[2, '2팀'], [3, '3팀'], [4, '4팀']])}
         ${seg('teamPick', [['auto', '자동 배정'], ['choose', '학생이 고르기']])}
       </div>` : ''}
@@ -433,7 +435,7 @@ export function createSetup(root, { books, trivia, triviaCats, defaultTime, onCh
         <button class="chip cc ghost ${S.classId ? '' : 'on'}" data-cls="">명단 없이</button>
       </div>
       ${S.classId ? `<div class="prize">${pz('first', '1등')}${pz('second', '2등')}${pz('third', '3등')}${pz('join', '참가')}</div>
-        <p class="note small">${S.mode === 'team' && S.style !== 'bell' ? '팀전은 <b>팀 등수</b>대로 팀원 모두에게 줘요. ' : ''}참가 포인트는 1문제 이상 답한 학생만 받아요.</p>`
+        <p class="note small">${S.mode === 'team' && S.style === 'classic' ? '팀전은 <b>팀 등수</b>대로 팀원 모두에게 줘요. ' : ''}참가 포인트는 1문제 이상 답한 학생만 받아요.</p>`
       : '<p class="note small">명단 없이 하면 아무나 이름을 써서 들어오고, 기록·포인트는 남지 않아요.</p>'}`;
   }
 
@@ -441,8 +443,8 @@ export function createSetup(root, { books, trivia, triviaCats, defaultTime, onCh
   function renderMore() {
     const nTriv = triviaSel.size;
     const tPerCat = triviaCats.map(c => ({ ...c, on: trivia.filter(t => t.cat === c.id && triviaSel.has(t.id)).length }));
-    const bell = S.style === 'bell';
-    const parts = [`문제당 ${S.time.mc}초`, bell ? '골든벨: 상식·중간 순위 없음' : S.triviaOn && nTriv ? `상식 ${S.triviaEvery}문제마다` : '상식 끔', ...(bell ? [] : [S.boardEvery ? `순위 ${S.boardEvery}문제마다` : '중간 순위 안 봄']), `발음 ${S.speak !== false ? '켬' : '끔'}`];
+    const bell = S.style === 'bell', race = S.style === 'race', noBoard = bell || race;
+    const parts = [`문제당 ${S.time.mc}초`, bell ? '골든벨: 상식·중간 순위 없음' : S.triviaOn && nTriv ? `상식 ${S.triviaEvery}문제마다` : '상식 끔', ...(noBoard ? (race ? ['카트: 중간 순위 없음'] : []) : [S.boardEvery ? `순위 ${S.boardEvery}문제마다` : '중간 순위 안 봄']), `발음 ${S.speak !== false ? '켬' : '끔'}`];
     $('#sMoreBtn', root).innerHTML = `${icon('adjustments-horizontal')}더보기<span class="dim">${parts.join(' · ')}</span>${icon('chevron-down', 'ch')}`;
     $('#sMoreBtn', root).classList.toggle('open', moreOpen);
     const panel = $('#sMore', root);
@@ -452,7 +454,7 @@ export function createSetup(root, { books, trivia, triviaCats, defaultTime, onCh
       <div class="mh"><h3>${icon('adjustments-horizontal')}더보기</h3><button class="btn xs ghost" data-act="more">${icon('x')}닫기</button></div>
       <div class="mgrid">
         <div class="opt"><label>단어 문제 순서</label>${seg('order', [['random', '랜덤', 'arrows-shuffle'], ['sequential', '번호순', 'list-numbers']])}</div>
-        <div class="opt ${bell ? 'bell-off' : ''}"><label>${icon('chart-bar')}중간 순위${bell ? ' <small>골든벨은 안 봐요</small>' : ''}</label>${step('boardEvery', { min: 0, max: 20, suf: '문제마다', zero: '안 보기' })}</div>
+        <div class="opt ${noBoard ? 'bell-off' : ''}"><label>${icon('chart-bar')}중간 순위${bell ? ' <small>골든벨은 안 봐요</small>' : race ? ' <small>카트는 트랙이 순위판이에요</small>' : ''}</label>${step('boardEvery', { min: 0, max: 20, suf: '문제마다', zero: '안 보기' })}</div>
       </div>
       <div class="msec">
         <div class="ml">${icon('clock')}제한 시간</div>
@@ -473,7 +475,7 @@ export function createSetup(root, { books, trivia, triviaCats, defaultTime, onCh
       </div>
       <div class="msec">
         <div class="ml">${icon('language')}단어 발음 <small>정답 공개 뒤 영어 단어를 읽어 줘요</small><span class="r">${tog('speak')}</span></div>
-        <div class="ml ${bell ? 'bell-off' : ''}">${icon('flag')}마지막 문제 2배 <small>${bell ? '골든벨은 점수 대신 목숨으로 겨뤄요' : 'FINAL 소개 + 점수 2배'}</small><span class="r">${tog('finalBoost')}</span></div>
+        <div class="ml ${noBoard ? 'bell-off' : ''}">${icon('flag')}마지막 문제 2배 <small>${bell ? '골든벨은 점수 대신 목숨으로 겨뤄요' : race ? '카트는 거리로 겨뤄요 (2배 없음)' : 'FINAL 소개 + 점수 2배'}</small><span class="r">${tog('finalBoost')}</span></div>
         <div class="ml">${icon('pencil')}영어 쓰기 오타 봐주기 <small>5글자 이상 단어에서 1글자 틀려도 정답 (advise↔advice 도 통과돼요)</small><span class="r">${tog('typo')}</span></div>
       </div>
       <div class="msec keys">
@@ -485,13 +487,19 @@ export function createSetup(root, { books, trivia, triviaCats, defaultTime, onCh
   /* ---------------- 게임 방식: 기본 ↔ 골든벨 ---------------- */
   // 골든벨로 바꾸면 추천 유형(객관식 + 뜻 쓰기 + 철자)을 켜 두고, 기본으로 돌아오면 전에 고른 유형을 되살린다 (선생님이 언제든 바꿀 수 있음)
   function setStyle(v) {
-    const to = v === 'bell' ? 'bell' : 'classic';
+    const to = v === 'bell' ? 'bell' : v === 'race' ? 'race' : 'classic';
     if (S.style === to) return;
-    if (to === 'bell') {
+    if (to === 'race') {
+      // 카트: 유형은 그대로. 골든벨에서 왔으면 전에 고른 유형을 되살린다
+      if (S.style === 'bell' && Array.isArray(S.kindsClassic) && S.kindsClassic.length) {
+        S.kinds = S.kindsClassic.filter(k => KINDS.some(x => x.id === k));
+        if (!S.kinds.length) S.kinds = ['mc_en_ko'];
+      }
+    } else if (to === 'bell') {
       S.kindsClassic = [...S.kinds];
       S.kinds = [...BELL_KINDS];
       onToast?.('골든벨 추천 유형: 객관식 → 뜻 쓰기 → 철자');
-    } else if (Array.isArray(S.kindsClassic) && S.kindsClassic.length) {
+    } else if (S.style === 'bell' && Array.isArray(S.kindsClassic) && S.kindsClassic.length) {
       S.kinds = S.kindsClassic.filter(k => KINDS.some(x => x.id === k));
       if (!S.kinds.length) S.kinds = ['mc_en_ko'];
     }
@@ -633,6 +641,7 @@ export function createSetup(root, { books, trivia, triviaCats, defaultTime, onCh
     if (sm.w) a.push(`단어 ${sm.w}`); if (sm.g) a.push(`문법 ${sm.g}`); if (sm.p) a.push(`지문 ${sm.p}`); if (sm.t) a.push(`상식 ${sm.t}`);
     if (sm.mix === 'block' && a.length > 1) a.push('차례로');
     if (sm.style === 'bell') a.unshift(`골든벨 목숨 ${sm.lives || 2}`);
+    else if (sm.style === 'race') a.unshift('카트 레이스');
     else if (sm.mode === 'team') a.push(`${sm.team || 2}팀`);
     return a.join(' · ') || '빈 구성';
   };
@@ -880,11 +889,11 @@ export function createSetup(root, { books, trivia, triviaCats, defaultTime, onCh
   function buildConfig() {
     const words = usableWords();
     const toW = w => ({ id: `${w._b}:${w.n}`, word: w.word, meaning: w.meaning, pos: w.pos || '', pic: w.pic || '' });
-    const bell = S.style === 'bell';
+    const bell = S.style === 'bell', race = S.style === 'race', solo1 = bell || race;
     const triv = S.triviaOn && !bell ? trivia.filter(t => triviaSel.has(t.id)).map(t => ({ id: t.id, q: t.q, choices: t.choices, answer: t.answer, pic: t.pic || '' })) : [];
     return {
-      style: bell ? 'bell' : 'classic', lives: [1, 2, 3].includes(+S.lives) ? +S.lives : 2,
-      mode: bell ? 'solo' : S.mode, teamCount: S.teamCount, teamPick: S.teamPick,
+      style: bell ? 'bell' : race ? 'race' : 'classic', lives: [1, 2, 3].includes(+S.lives) ? +S.lives : 2,
+      mode: solo1 ? 'solo' : S.mode, teamCount: S.teamCount, teamPick: S.teamPick,
       kinds: [...S.kinds], order: S.order,
       count: S.useWords ? Math.max(1, Math.min(S.count, words.length || 1)) : 0,
       time: { ...S.time },
@@ -892,7 +901,7 @@ export function createSetup(root, { books, trivia, triviaCats, defaultTime, onCh
       pool: incBooks().flatMap(b => b.words.map(w => ({ id: `${b.id}:${w.n}`, word: w.word, meaning: w.meaning, pos: w.pos || '' }))),
       trivia: triv,
       triviaEvery: S.triviaOn && triv.length ? S.triviaEvery : 0,
-      boardEvery: bell ? 0 : S.boardEvery, auto: !!S.auto, autoSec: [3, 6, 10].includes(+S.autoSec) ? +S.autoSec : 6, finalBoost: !bell && S.finalBoost !== false, typo: !!S.typo,
+      boardEvery: solo1 ? 0 : S.boardEvery, auto: !!S.auto, autoSec: [3, 6, 10].includes(+S.autoSec) ? +S.autoSec : 6, finalBoost: !solo1 && S.finalBoost !== false, typo: !!S.typo,
       grammar: [...(S.gOn ? grammarItems() : []), ...(S.pOn ? passageItems() : [])],
       grammarMode: 'counts', grammarCount: S.gOn ? S.gCount : 0, passageCount: S.pOn ? S.pCount : 0, mixOrder: S.mixOrder,
       academy: tToken && S.classId

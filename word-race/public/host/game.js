@@ -124,24 +124,30 @@ export function createGame(root, ctx) {
 
   /* ---------------- 카운트다운 ---------------- */
   let cdToken = 0;
-  async function countdown(endsAt) {
+  async function countdown(endsAt, { race = false } = {}) {
     const tok = ++cdToken;
     lastTypeKey = null; introQi = -1; closeIntro(true);
     const ov = $('#overlay');
     ov.hidden = false;
-    ov.className = 'overlay cd';
-    ov.innerHTML = `<div class="cd-ready">준비~</div><div class="cd-num" id="cdNum"></div>`;
+    // 카트 레이스: 흐림 없이 출발 신호등 (트랙의 출발선이 보이게)
+    ov.className = 'overlay cd' + (race ? ' race' : '');
+    root.classList.toggle('race', race);
+    root.classList.toggle('cdown', race);
+    ov.innerHTML = race
+      ? `<div class="cd-lights" id="cdLights"><i></i><i></i><i></i></div><div class="cd-num" id="cdNum"></div>`
+      : `<div class="cd-ready">준비~</div><div class="cd-num" id="cdNum"></div>`;
     ctx.bgm(null);
-    const num = $('#cdNum', ov);
+    const num = $('#cdNum', ov), lights = race ? $$('#cdLights i', ov) : [];
     let shown = null;
     while (tok === cdToken) {
       const left = endsAt - ctx.now();
       const s = Math.ceil(left / 1000);
-      const label = s > 0 ? String(Math.min(3, s)) : '시작!';
+      const label = s > 0 ? String(Math.min(3, s)) : race ? '출발!' : '시작!';
       if (label !== shown) {
         shown = label;
         num.textContent = label;
         num.className = 'cd-num' + (s > 0 ? '' : ' go');
+        if (race) { const lit = s > 0 ? 4 - Math.min(3, s) : 3; lights.forEach((l, i) => { l.className = s > 0 ? (i < lit ? 'on' : '') : 'go'; }); }
         num.animate([{ transform: 'scale(2.4) rotate(-8deg)', opacity: 0 }, { transform: 'scale(.9) rotate(2deg)', opacity: 1, offset: .55 }, { transform: 'scale(1)', opacity: 1 }], { duration: 520, easing: 'cubic-bezier(.2,.9,.3,1.2)' });
         ctx.sfx(s > 0 ? 'count' : 'go');
         if (s > 0) ctx.st('shake', 0.25);
@@ -149,7 +155,7 @@ export function createGame(root, ctx) {
       if (left < -700) break;
       await sleep(50);
     }
-    if (tok === cdToken) hideOverlay();
+    if (tok === cdToken) { hideOverlay(); root.classList.remove('cdown'); }
   }
   function hideOverlay() {
     const ov = $('#overlay');
@@ -162,7 +168,9 @@ export function createGame(root, ctx) {
     cdToken++; hideOverlay();
     q = nq; revealed = false; frozenLeft = null; lastSec = -1;
     clearTimeout(reactTimer);
-    root.classList.remove('revealed', 'react');
+    root.classList.remove('revealed', 'react', 'rv-only', 'cdown');
+    const race = !!ctx.isRace?.();
+    root.classList.toggle('race', race);
     const kind = q.isTrivia ? 'trivia' : q.kind;
     const card = R('gCard');
     const area = areaOf(kind, q.cat);
@@ -255,6 +263,7 @@ export function createGame(root, ctx) {
     ctx.st('setMode', 'game');
     ctx.st('clearAnswered');
     ctx.st('camFocus', 'question', { sec: q.timeLimit || 15 });
+    ctx.race?.question({ restore });
     ctx.bgm('question');
     startLoop();
   }
@@ -377,6 +386,7 @@ export function createGame(root, ctx) {
     if (m.of) R('gCountOf').textContent = m.of;
     R('gCount').animate([{ transform: 'scale(1.18)' }, { transform: 'scale(1)' }], { duration: 300, easing: 'cubic-bezier(.3,1.6,.5,1)' });
     ctx.st('markAnswered', m.pid);
+    ctx.race?.markAnswered(m.pid);
     const t = performance.now();
     if (t - lastPop > 70) { lastPop = t; ctx.sfx('pop'); }
   }
@@ -396,6 +406,7 @@ export function createGame(root, ctx) {
       feed(`<span class="f-ic">${it.icon}</span><div><b>${who}</b><small>${esc(it.name)} 사용!</small></div>`, { color: 'var(--quiz)' });
       ctx.st('itemFx', m.pid, m.item);
     }
+    ctx.race?.itemFx(m.pid, m.item);
     ctx.sfx('item');
   }
 
@@ -416,15 +427,21 @@ export function createGame(root, ctx) {
 
   /* ---------------- 정답 공개 ---------------- */
   let revealToken = 0;
-  async function showReveal(r) {
+  async function showReveal(r, { restore = false } = {}) {
     const tok = ++revealToken;
     revealed = true; cancelAnimationFrame(raf);
     R('gPaused').hidden = true;
     root.classList.add('revealed');
+    root.classList.remove('cdown');
+    const race = !!ctx.isRace?.();
+    root.classList.toggle('race', race);
     // 첫 2.6초: 위쪽 작은 정답 띠만 → 그 뒤 보기별 인원·쓴 답·통계
+    // (카트 레이스는 카트가 다 달릴 때까지 띠만, 새로고침이면 바로 결과)
     clearTimeout(reactTimer);
-    root.classList.add('react');
-    reactTimer = setTimeout(() => { if (tok === revealToken) root.classList.remove('react'); }, REACT_MS);
+    if (!restore) root.classList.add('react');
+    else root.classList.remove('react');
+    if (!race && !restore) reactTimer = setTimeout(() => { if (tok === revealToken) root.classList.remove('react'); }, REACT_MS);
+    root.classList.toggle('rv-only', !q || q.qi !== r.qi);
     if (!q || q.qi !== r.qi) {
       // 새로고침 직후 등: 문제 정보가 없으면 정답만
       q = { qi: r.qi, kind: r.kind, prompt: '', n: r.qi + 1, total: '?', choices: null };
@@ -450,15 +467,16 @@ export function createGame(root, ctx) {
       R('gRv').innerHTML = `<span class="al">정답</span>${txt ? `<span class="rv-ans ${hasCh ? 'c' + r.answer : 'typed'}">${hasCh ? `<span class="shp">${SHAPE_SVG[r.answer] || ''}</span>` : ''}<b>${esc(txt)}</b></span>` : ''}${rate}`;
     }
 
-    ctx.sfx('reveal');
-    if (bellR) ctx.st('reveal', map, { big: !bellR.revive && part.length > 0 && part.length <= 8 });
+    if (!restore) ctx.sfx('reveal');
+    if (race) { /* 무대는 쉬는 중: 트랙이 대신 보여 준다 (아래) */ }
+    else if (bellR) ctx.st('reveal', map, { big: !bellR.revive && part.length > 0 && part.length <= 8 });
     else ctx.st('reveal', map);
-    ctx.st('camFocus', 'reveal');
+    if (!race) ctx.st('camFocus', 'reveal');
     // 발음: 단어 문제만 (문법·지문·상식 X), 정답 소리 뒤에 한 번
     const qKind = q.isTrivia ? 'trivia' : (q.kind || r.kind);
     sayWord = WORD_KINDS.has(qKind) && r.word ? String(r.word) : '';
     R('gSay').innerHTML = sayWord ? `<button class="q-say" data-g="say" title="발음 다시 듣기 (R)">${icon('volume')}<b>${esc(sayWord)}</b></button>` : '';
-    if (sayWord) setTimeout(() => { if (tok === revealToken) ctx.say(sayWord); }, 1150);
+    if (sayWord && !restore) setTimeout(() => { if (tok === revealToken) ctx.say(sayWord); }, 1150);
 
     if (Array.isArray(q.choices) && q.choices.length && r.answer != null) {
       const tiles = $$('.tile', R('gChoices'));
@@ -516,8 +534,28 @@ export function createGame(root, ctx) {
       <button class="btn mid primary next-btn ${bellR?.over && !r.last ? 'bell-go' : ''}" data-g="next">${bellR ? nextLabel(r) : r.last ? `${icon('trophy')}최종 결과` : `다음${icon('arrow-right')}`}<i class="nring"></i></button>
       ${bellR ? bellCtrlHtml(r) : ''}
       ${r.last ? '' : ctx.autoBoxHtml()}`;
-    countUp($('#gOkN', st), 0, okN, 700);
-    st.animate([{ transform: 'translateX(60px)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 380, easing: 'cubic-bezier(.2,.9,.3,1.2)' });
+    if (restore) $('#gOkN', st).textContent = okN;
+    else {
+      countUp($('#gOkN', st), 0, okN, 700);
+      st.animate([{ transform: 'translateX(60px)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 380, easing: 'cubic-bezier(.2,.9,.3,1.2)' });
+    }
+
+    // 카트 레이스: 트랙에서 달리기·주인공 카메라 → 끝나면 자세한 결과 + 순위판은 결과 카드 밑으로
+    if (race) {
+      if (restore) { requestAnimationFrame(() => { if (tok === revealToken) ctx.race?.after(statsBottom()); }); return; }
+      const rr = ctx.race ? ctx.race.reveal(r) : { ms: REACT_MS, done: sleep(REACT_MS) };
+      Promise.race([rr.done, sleep(rr.ms + 2500)]).then(() => {
+        if (tok !== revealToken) return;
+        root.classList.remove('react');
+        requestAnimationFrame(() => { if (tok === revealToken) ctx.race?.after(statsBottom()); });
+      });
+      await sleep(380);
+      if (tok !== revealToken) return;
+      ctx.sfx(okN ? 'correct' : 'wrong');
+      if (okN) { ctx.confetti(); flash(); }
+      return;
+    }
+    if (restore) return;
 
     await sleep(380);
     if (tok !== revealToken) return;
@@ -551,9 +589,22 @@ export function createGame(root, ctx) {
     }
   }
 
-  // 정답 순간 연출: 번쩍, 쿵, 전원 정답, 연속 정답 불꽃
-  async function celebrate(results, okN, total, tok) {
-    if (!okN) return;
+  // 결과 카드(오른쪽) 아래 끝 (1920×1080 기준 px) — 카트 순위판 자리
+  function statsBottom() {
+    // (전환 애니메이션 중이라 화면 위치 대신 배치 값으로: 오른쪽 칸 top + 카드 아래 끝)
+    const st = R('gStats'), side = R('gSide');
+    if (!st || st.hidden) return 476;
+    return Math.round(side.offsetTop + st.offsetTop + st.offsetHeight) + 18;
+  }
+  // 트랙 위치 맞추기 (트랙이 늦게 준비됐을 때 host 가 부른다)
+  function syncRace() {
+    const rc = ctx.race; if (!rc) return;
+    const ph = ctx.state.phase;
+    if (ph === 'countdown') rc.countdown();
+    else if (ph === 'question') rc.question({ restore: true });
+    else if (ph === 'reveal' || ph === 'board') { rc.question({ restore: true }); rc.after(statsBottom()); }
+  }
+  function flash() {
     const frame = $('#frame');
     if (frame) {
       const f = document.createElement('div'); f.className = 'flash';
@@ -561,6 +612,11 @@ export function createGame(root, ctx) {
       frame.classList.remove('bump'); void frame.offsetWidth; frame.classList.add('bump');
       setTimeout(() => frame.classList.remove('bump'), 500);
     }
+  }
+  // 정답 순간 연출: 번쩍, 쿵, 전원 정답, 연속 정답 불꽃
+  async function celebrate(results, okN, total, tok) {
+    if (!okN) return;
+    flash();
     ctx.st('shake', Math.min(.55, .2 + okN / Math.max(1, total) * .35));
     setTimeout(() => ctx.st('shake', 0), 380);
     let t = 700;
@@ -620,10 +676,10 @@ export function createGame(root, ctx) {
     else if (e.target.closest('[data-g="say"]')) ctx.say(sayWord, { force: true });
   });
 
-  function stop() { cancelAnimationFrame(raf); raf = 0; cdToken++; revealToken++; bellTok++; clearTimeout(reactTimer); root.classList.remove('react'); hideOverlay(); closeIntro(true); }
+  function stop() { cancelAnimationFrame(raf); raf = 0; cdToken++; revealToken++; bellTok++; clearTimeout(reactTimer); root.classList.remove('react', 'race', 'rv-only', 'cdown'); hideOverlay(); closeIntro(true); }
 
   return {
-    countdown, showQuestion, onAnswered, onItemUsed, onPaused, onResumed, showReveal, stop, finalIntro, closeIntro, onRevive,
+    countdown, showQuestion, onAnswered, onItemUsed, onPaused, onResumed, showReveal, stop, finalIntro, closeIntro, onRevive, syncRace,
     introFor: qi => introQi === qi, get introOpen() { return !!intro; },
     replaySay: () => { if (sayWord && revealed) ctx.say(sayWord, { force: true }); },
     get q() { return q; }, get revealed() { return revealed; },

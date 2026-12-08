@@ -10,6 +10,7 @@ export function createBoard(root, finalRoot, ctx) {
   let token = 0;
   let prevTeamRank = null; // team → rank (직전 화면)
 
+  const unit = () => (ctx.state.race || ctx.state.config?.style === 'race' ? 'm' : '점');   // 카트 레이스는 달린 거리
   const teamOf = p => (ctx.state.config?.mode === 'team' && p.team != null) ? p.team : null;
   const tcStyle = p => { const t = teamOf(p); return t != null ? `style="--tc:${ctx.teamColors[t]}"` : ''; };
   const avOpt = p => { const t = teamOf(p); return t != null ? { teamColor: ctx.teamColors[t] } : {}; };
@@ -226,13 +227,13 @@ export function createBoard(root, finalRoot, ctx) {
       <div class="podium-cards" id="fCards">${[1, 0, 2].map(i => pod[i] ? `
         <div class="pcard p${i + 1}" data-place="${i + 1}" ${tcStyle(pod[i])}>
           <div class="pc-medal">${i + 1}</div>${avatarHtml(pod[i], i === 0 ? 130 : 108, hasStage ? avOpt(pod[i]) : { ...avOpt(pod[i]), mood: 'happy' })}
-          <div class="pc-np">${plateHtml(pod[i].name, pod[i].avatar, { size: 'lg' })}</div><span>${(pod[i].score || 0).toLocaleString('ko-KR')}점</span>
+          <div class="pc-np">${plateHtml(pod[i].name, pod[i].avatar, { size: 'lg' })}</div><span>${(pod[i].score || 0).toLocaleString('ko-KR')}${unit()}</span>
         </div>` : '<div class="pcard empty"></div>').join('')}</div>
       ${hasStage ? '' : `<div class="html-podium">${[1, 0, 2].map(i => `<div class="hp hp${i + 1}"><span>${i + 1}</span></div>`).join('')}</div>`}
       <div class="final-panel card" id="fPanel">
         ${team ? `<div class="fp-teams">${ts.map(t => `<div class="fp-team" style="--tc:${t.color || ctx.teamColors[t.team]}"><span>${t.rank}</span><b>${esc(t.name || ctx.teamNames[t.team])}</b><em>${(t.score || 0).toLocaleString('ko-KR')}</em></div>`).join('')}</div>` : ''}
         <h2>전체 순위</h2>
-        <div class="fp-list ${rk.length > 14 ? 'two' : rk.length <= 10 ? 'big' : ''}">${rk.map(p => `<div class="fp-row" ${tcStyle(p)}><span class="fp-rk">${p.rank}</span>${avatarHtml(p, rk.length <= 10 ? 54 : 36, avOpt(p))}<b>${teamOf(p) != null ? '<i class="tdot"></i>' : ''}${plateHtml(p.name, p.avatar, { size: rk.length <= 10 ? 'md' : 'sm', titlePos: 'side' })}</b><em>${(p.score || 0).toLocaleString('ko-KR')}</em></div>`).join('')}</div>
+        <div class="fp-list ${rk.length > 14 ? 'two' : rk.length <= 10 ? 'big' : ''}">${rk.map(p => `<div class="fp-row" ${tcStyle(p)}><span class="fp-rk">${p.rank}</span>${avatarHtml(p, rk.length <= 10 ? 54 : 36, avOpt(p))}<b>${teamOf(p) != null ? '<i class="tdot"></i>' : ''}${plateHtml(p.name, p.avatar, { size: rk.length <= 10 ? 'md' : 'sm', titlePos: 'side' })}</b><em>${(p.score || 0).toLocaleString('ko-KR')}${unit() === 'm' ? '<small>m</small>' : ''}</em></div>`).join('')}</div>
       </div>
       <div class="final-btns" id="fBtns">
         <button class="btn mid pink" data-f="again">${icon('rotate')}한 번 더 (같은 친구들)</button>
@@ -268,7 +269,7 @@ export function createBoard(root, finalRoot, ctx) {
       await sleep(place === 1 ? 1500 : 1100);
       if (tok !== token) return;
       c.classList.add('in');
-      { const sc = c.querySelector(':scope > span:last-child'), to = pod[place - 1]?.score || 0; if (sc) countUp(sc, 0, to, 1100, v => Math.round(v).toLocaleString('ko-KR') + '점'); }
+      { const sc = c.querySelector(':scope > span:last-child'), to = pod[place - 1]?.score || 0; if (sc) countUp(sc, 0, to, 1100, v => Math.round(v).toLocaleString('ko-KR') + unit()); }
       if (place === 1) {
         const fl = el('<div class="final-flash"></div>'); finalRoot.append(fl); setTimeout(() => fl.remove(), 1000);
         ctx.sfx('fanfare'); ctx.confetti(); ctx.bgm('podium');

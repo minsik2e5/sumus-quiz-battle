@@ -566,7 +566,7 @@ export async function createStage(container, opts = {}) {
   function project(x, y, z) { v3.set(x, y, z).project(cam); return [(v3.x + 1) / 2 * cw, (1 - v3.y) / 2 * ch]; }
   let fireT = 0, raf = 0, last = performance.now(), frames = [], prFactor = 1;
   function frame() {
-    raf = 0; if (document.hidden || disposed) return;
+    raf = 0; if (document.hidden || disposed || paused) return;
     const tnow = performance.now(); let dt = (tnow - last) / 1000; last = tnow; dt = Math.min(dt, opts.maxDt || .05); now += dt;
     try { step(dt); } catch (e) { console.error('[stage]', e); }
     try { renderer.render(scene, cam); } catch (e) { console.error('[stage render]', e); }
@@ -688,9 +688,9 @@ export async function createStage(container, opts = {}) {
     renderer.setPixelRatio(pr); renderer.setSize(cw, ch, false); applyCam();
   }
   const ro = new ResizeObserver(resize); ro.observe(container); window.addEventListener('resize', resize);
-  const onVis = () => { if (!document.hidden && !raf && !disposed) { last = performance.now(); raf = requestAnimationFrame(frame); } };
+  const onVis = () => { if (!document.hidden && !raf && !disposed && !paused) { last = performance.now(); raf = requestAnimationFrame(frame); } };
   document.addEventListener('visibilitychange', onVis);
-  let disposed = false;
+  let disposed = false, paused = false;   // paused: 카트 레이스 트랙이 보이는 동안 무대는 그리지 않는다
   resize(); setCamMode('lobby', true); raf = requestAnimationFrame(frame);
   // 셰이더·그림을 미리 준비: 처음 보는 무대(게임·시상식)가 나올 때 멈칫하지 않게.
   // 모든 무대를 잠깐 보이게 한 채로 compileAsync (여러 셰이더를 동시에, 화면을 막지 않고) + 그림(텍스처) 미리 올리기
@@ -849,6 +849,13 @@ export async function createStage(container, opts = {}) {
       stopDance(); const dp = podiumPids.length ? pickDancer(podiumPids, o || {}) : null;
       if (dp) danceTimer = setTimeout(() => { if (!disposed && mode === 'podium') startDance(dp); }, 3500);
     }),
+    // 카트 레이스 동안 멈춤 (그리기·캔버스 숨김). 풀면 바로 다시 그린다
+    pause: safe('pause', on => {
+      on = !!on; if (on === paused || disposed) return; paused = on;
+      root.style.visibility = on ? 'hidden' : '';
+      if (on) { cancelAnimationFrame(raf); raf = 0; } else if (!raf && !document.hidden) { last = performance.now(); raf = requestAnimationFrame(frame); }
+    }),
+    get paused() { return paused; },
     screenPos: pid => { try { const p = players.get(pid); if (!p || p.sx == null) return null; return { x: p.sx, y: p.sy }; } catch (e) { return null; } },
     dispose: () => {
       if (disposed) return; disposed = true; stopDance(); cancelAnimationFrame(raf); ro.disconnect(); window.removeEventListener('resize', resize); document.removeEventListener('visibilitychange', onVis);

@@ -36,8 +36,10 @@ const state = {
   config: null, players: [], ranking: [], teams: [], leader: null,
   status: 'connecting', offset: 0, paused: false, qi: -1, total: 0,
   bell: null,   // 골든벨 게임 중: { max, alive, start, reviveNext, over, levels:Set } (기본 게임은 null)
+  race: null,   // 카트 레이스 게임 중: { lapLen, laps } (기본·골든벨은 null)
 };
 const isBell = () => !!state.bell;
+const isRace = () => !!state.race;
 let offset = 0;
 const now = () => Date.now() + offset;
 
@@ -58,7 +60,7 @@ function st(name, ...a) {
 }
 const confettiFx = createConfetti($('#fxCanvas'));
 function confetti() {
-  if (stage && typeof stage.confetti === 'function') st('confetti');
+  if (stage && typeof stage.confetti === 'function' && !race?.active) st('confetti');
   else confettiFx.burst(160);
 }
 
@@ -335,7 +337,7 @@ function cheerPos(pid) {
     return { x: (r.left + r.width / 2 - fr.left) / s, y: (r.top + r.height * .25 - fr.top) / s };
   }
   if (state.screen === 'setup') return null;
-  const p = stage?.screenPos?.(pid);
+  const p = race?.active ? race.screenPos(pid) : stage?.screenPos?.(pid);
   if (p && isFinite(p.x) && isFinite(p.y)) return { x: p.x / s, y: p.y / s };
   return null;
 }
@@ -411,6 +413,7 @@ const ctx = {
   autoBoxHtml, willNextBeFinal,
   isMuted: () => !!sfx.muted,
   isBell, bellSeats, syncBell,
+  isRace, get race() { return state.race && race ? race : null; },
   // 패자부활전 열기/취소 → 서버 답 {t:'revive', on, out} 이 오면 버튼이 바뀐다
   revive: on => send(on === false ? { t: 'revive', on: false } : { t: 'revive' }),
   // 발음: 설정이 켜져 있고 소리가 켜져 있을 때만 (다시 듣기 버튼은 force)
@@ -450,6 +453,63 @@ function onRevive(m) {
   playSfx(m.on ? 'item' : 'pop');
 }
 
+/* ---------- 카트 레이스 ----------
+   문제·공개 동안 무대 대신 3D 트랙(race.js). 대기실에서 카트 레이스로 설정돼 있으면 친구들 카트를 미리 만들어 둔다
+   (셰이더를 미리 컴파일 → 출발 순간 멈칫하지 않게). 시상식·대기실로 가면 트랙을 정리하고 무대를 다시 그린다. */
+let race = null, raceP = null, raceGen = 0;
+const raceQs = new URLSearchParams(location.search);
+const raceQuality = raceQs.get('q') === 'high' ? 'high' : 'auto', raceDbg = raceQs.has('dbg');   // ?q=high: 화질 자동 낮춤 끄기 (점검용)
+function ensureRace() {
+  if (race) return Promise.resolve(race);
+  if (raceP) return raceP;
+  const gen = raceGen;
+  raceP = import('/host/race.js')
+    .then(m => m.createRace(stageLayer, { sfx: playSfx, quality: raceQuality }))
+    .then(r => {
+      if (gen !== raceGen) { r.dispose(); return null; }
+      race = r; raceP = null;
+      if (raceDbg) window.__dbgRace = r;
+      r.setPlayers(state.players);
+      return r;
+    })
+    .catch(e => { console.warn('카트 트랙 없이 진행해요', e); raceP = null; return null; });
+  return raceP;
+}
+function dropRace() {
+  raceGen++; raceP = null; clearTimeout(prepRace.h);
+  if (race) { try { race.dispose(); } catch (e) { console.warn(e); } race = null; }
+  document.body.classList.remove('race-on');
+  st('pause', false);
+}
+// 게임 화면에서 트랙 보이기 (무대는 멈춤). 트랙이 늦게 준비되면 지금 단계에 맞춰 game 이 이어 준다
+function showRace() {
+  const gen = raceGen;
+  ensureRace().then(r => {
+    if (!r || gen !== raceGen || !state.race || !['countdown', 'question', 'reveal', 'board'].includes(state.phase)) return;
+    r.setInfo(state.race);
+    if (!r.active) {
+      r.setPlayers(state.players);
+      if (state.ranking.length) r.restore(state.ranking);
+      game.syncRace();
+      r.show();
+    }
+    st('pause', true);
+    document.body.classList.add('race-on');
+  });
+}
+// 대기실: 카트 레이스로 정해져 있으면 1.5초 조용할 때 미리 만들기
+function prepRace() {
+  clearTimeout(prepRace.h);
+  const want = state.phase === 'lobby' && state.config?.style === 'race';
+  if (!want) { if (race || raceP) { if (state.phase === 'lobby') dropRace(); } return; }
+  if (!state.players.length) return;
+  prepRace.h = setTimeout(() => {
+    if (state.phase !== 'lobby' || state.config?.style !== 'race') return;
+    const gen = raceGen;
+    ensureRace().then(r => { if (r && gen === raceGen) { r.setPlayers(state.players); r.prepare(); } });
+  }, 1500);
+}
+
 function start() {
   if (state.phase !== 'lobby') return;
   if (!onlineCount()) { toast(`${icon('users')}아직 입장한 친구가 없어요`); return; }
@@ -466,6 +526,7 @@ async function restart(toSetup) {
   board.stop(); game.stop();
   state.leader = null;
   state.bell = null; st('setBell', null);
+  state.race = null; dropRace();
   $('#scrFinal').innerHTML = '';
   show(toSetup ? 'setup' : 'lobby');
   const cfg = setup.buildConfig();
@@ -478,6 +539,8 @@ function setPlayers(list, ev) {
   for (const p of state.players) byPid.set(p.pid, p);
   st('setPlayers', state.players);
   if (state.bell && state.phase !== 'lobby' && state.phase !== 'reveal') syncBell();
+  if (race && state.race && state.phase !== 'lobby') race.setPlayers(state.players);
+  if (state.phase === 'lobby') prepRace();
   lobby.render(state.players, state.config);
   setup.setRoom({ count: onlineCount() });
   if (ev?.type === 'join' && state.phase === 'lobby') {
@@ -501,6 +564,7 @@ function setConfig(cfg) {
   st('setTeams', cfg.mode === 'team' ? (cfg.teamCount || 2) : null);
   lobby?.render(state.players, cfg);
   updateLobbySummary();
+  if (state.phase === 'lobby') prepRace();
 }
 
 function updateLobbySummary() {
@@ -515,7 +579,7 @@ function updateLobbySummary() {
   if (c.t) bits.push(tag('quiz', 'bulb', `상식 ${c.t}`));
   const words = [];
   if ((c.w ? 1 : 0) + (c.g ? 1 : 0) + (c.p ? 1 : 0) > 1) words.push(c.mix === 'block' ? '차례로' : '섞기');
-  words.push(c.style === 'bell' ? `골든벨 · 목숨 ${c.lives}개` : c.mode === 'team' ? `팀전 ${c.teamCount}팀` : '개인전');
+  words.push(c.style === 'bell' ? `골든벨 · 목숨 ${c.lives}개` : c.style === 'race' ? '카트 레이스' : c.mode === 'team' ? `팀전 ${c.teamCount}팀` : '개인전');
   words.push(`약 ${c.mins}분`);
   lobby.setSummary(bits.join('') + words.map(w => sep + esc(w)).join(''));
 }
@@ -570,9 +634,12 @@ function onMsg(m) {
         if (m.players) setPlayers(m.players);
         syncBell();
       } else if (state.bell) { state.bell = null; st('setBell', null); }
+      if (m.style === 'race') state.race = { lapLen: 40, laps: 3, ...(m.race || {}) };
+      else if (state.race || race) { state.race = null; dropRace(); }
       show('game');
       st('setMode', 'game');
-      game.countdown(m.endsAt);
+      game.countdown(m.endsAt, { race: !!state.race });
+      if (state.race) showRace();
       return renderCtrl();
     case 'question':
       state.phase = 'question'; state.paused = false;
@@ -619,6 +686,7 @@ function onMsg(m) {
       state.phase = 'final'; setAutoEnds(0);
       state.ranking = m.ranking || state.ranking; state.teams = m.teams || state.teams;
       game.stop();
+      if (race || raceP) dropRace();   // 시상식은 무대가 맡는다 (state.race 는 점수 단위 m 때문에 남겨 둠)
       show('final');
       board.showFinal(m);
       return renderCtrl();
@@ -644,6 +712,7 @@ function onHello(m) {
   setPlayers(m.players || []);
   // 설정: lobby 면 내 설정을 서버로, 아니면 서버 것 사용
   if (state.phase === 'lobby') {
+    if (state.race || race) { state.race = null; dropRace(); }
     const cfg = setup.buildConfig();
     setConfig({ ...cfg });
     if (cfg.words.length || (cfg.grammar && cfg.grammar.length)) send({ t: 'setup', config: cfg });
@@ -657,6 +726,9 @@ function onHello(m) {
     setBellState({ max: m.bell.max, alive: m.bell.alive, start: m.bell.start, reviveNext: !!m.bell.reviveNext, over: !!m.reveal?.bell?.over, out: (m.players || []).filter(p => p.out).length });
     syncBell();
   } else if (state.bell) { state.bell = null; st('setBell', null); }
+  // 카트 레이스: 새로고침해도 점수(거리)로 트랙 자리를 다시 맞춘다
+  if (m.config?.style === 'race') state.race = { lapLen: 40, laps: 3, ...(m.race || {}) };
+  else if (state.race || race) { state.race = null; dropRace(); }
   if (m.config) { auto.on = !!m.config.auto; auto.sec = +m.config.autoSec || auto.sec; }
   if (m.question) { state.qi = m.question.qi ?? state.qi; state.total = m.question.total || state.total; }
   if (m.total) state.total = m.total;
@@ -667,11 +739,19 @@ function onHello(m) {
   if (state.phase === 'question' || state.phase === 'countdown') {
     show('game');
     if (m.question) { game.showQuestion(m.question, { restore: true }); if (m.paused) { state.paused = true; game.onPaused(); } }
+    else if (state.phase === 'countdown' && m.countdown?.endsAt) game.countdown(m.countdown.endsAt, { race: !!state.race });
+    if (state.race) showRace();
+  } else if ((state.phase === 'reveal' || state.phase === 'board') && state.race) {
+    show('game');
+    if (m.reveal) game.showReveal(m.reveal, { restore: true });
+    setAutoEnds(m.autoEndsAt || 0);
+    showRace();
   } else if (state.phase === 'reveal' || state.phase === 'board') {
     show('board');
     board.showBoard({ ranking: state.ranking, teams: state.teams }, { title: '지금 순위', sub: '다음을 누르면 계속해요' });
     setAutoEnds(m.autoEndsAt || 0);
   } else if (state.phase === 'final') {
+    if (race || raceP) dropRace();
     show('final');
     board.showFinal({ ranking: state.ranking, teams: state.teams, podium: m.podium, bell: m.bell?.winners ? { winners: m.bell.winners, start: m.bell.start } : undefined }, { restore: true });
   }
@@ -749,6 +829,7 @@ async function boot() {
     st('setMode', state.screen === 'final' ? 'podium' : (state.screen === 'setup' || state.screen === 'lobby') ? 'lobby' : 'game');
     if (state.leader && !state.bell) st('setLeader', state.leader);
     if (state.bell && state.phase !== 'lobby') syncBell();
+    if (race?.active) st('pause', true);
   }
 }
 

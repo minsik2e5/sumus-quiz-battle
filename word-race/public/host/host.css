@@ -1140,3 +1140,33 @@ body.has-stage .final-title h1 { font-size: 64px; }
 .bf-hp i svg { width: 100%; height: 100%; display: block; }
 .fp-out { font: 700 16px var(--f-body); color: var(--aud-d); background: var(--aud-t); padding: 3px 10px; border-radius: 999px; }
 @media (prefers-reduced-motion: reduce) { .bf-rays, .q-bell .qb-ic, .q-revive, .next-btn.bell-go .nb-bell { animation: none !important; } }
+
+/* ---------- 카트 레이스 ---------- */
+:root { --kart: #FF7A3D; --kart-d: #E2551A; --kart-t: #FFEDE3; }
+.style-opts .seg button[data-v='"race"'] .ic { color: var(--kart-d); }
+.style-opts .seg button[data-v='"race"'].on { background: var(--kart); color: #fff; box-shadow: 0 3px 0 var(--kart-d); }
+.style-opts .seg button[data-v='"race"'].on .ic { color: #fff; animation: kartHop .9s ease-in-out infinite; }
+@keyframes kartHop { 0%, 100% { transform: none; } 50% { transform: translate(2px, -2px) rotate(-6deg); } }
+.race-help { grid-column: 1 / -1; display: grid; grid-template-columns: 1fr auto; gap: 6px 10px; align-items: center; padding: 10px 12px 10px 14px; border-radius: var(--r-sm); background: var(--kart-t); animation: bellHelpIn .35s cubic-bezier(.2, 1.4, .4, 1); }
+.race-help .bh-t { display: flex; align-items: center; gap: 6px; font: 400 17px/1.25 var(--f-disp); color: #6A2A0A; word-break: keep-all; }
+.race-help .bh-t .ic { color: var(--kart-d); font-size: 20px; flex: none; }
+.race-help .bh-s { grid-column: 1 / -1; font-size: 13px; font-weight: 700; color: var(--kart-d); line-height: 1.35; word-break: keep-all; }
+
+/* 출발 신호등 (흐림 없이: 출발선이 보이게) */
+.overlay.cd.race { background: none; backdrop-filter: none; place-content: start center; padding-top: 70px; }
+.cd-lights { display: flex; gap: 26px; padding: 22px 34px; border-radius: 999px; background: #3B3347; box-shadow: 0 10px 0 #251F2E, var(--sh-lg); }
+.cd-lights i { width: 92px; height: 92px; border-radius: 50%; background: #5A5068; box-shadow: inset 0 -8px 0 rgba(0, 0, 0, .25); transition: background .15s, box-shadow .15s; }
+.cd-lights i.on { background: #FF4D5E; box-shadow: inset 0 -8px 0 rgba(0, 0, 0, .18), 0 0 40px 8px rgba(255, 77, 94, .55); }
+.cd-lights i.go { background: #3DDC84; box-shadow: inset 0 -8px 0 rgba(0, 0, 0, .15), 0 0 46px 10px rgba(61, 220, 132, .6); }
+.overlay.cd.race .cd-num { font-size: 300px; margin-top: 8px; -webkit-text-stroke: 10px #fff; paint-order: stroke fill; }
+.overlay.cd.race .cd-num.go { font-size: 230px; color: #22B867; text-shadow: 0 14px 0 #158A4B, 0 40px 60px rgba(20, 90, 50, .3); }
+#scrGame.cdown > * { visibility: hidden; }
+
+/* 문제·공개 화면: 트랙이 아래·오른쪽에 보이게 */
+#scrGame.race .rv-bar { right: 400px; }
+body.race-hero #scrGame .rv-bar { opacity: 0; transform: translateY(-30px) scale(.96); }
+#scrGame.race .fast { display: none; }
+#scrGame.race .q-typed { height: 260px; }
+/* 새로고침 직후 (문제 정보 없음): 정답 띠 + 결과 카드만 */
+#scrGame.rv-only .rv-bar { opacity: 1; transform: none; }
+#scrGame.rv-only .q-card, #scrGame.rv-only .q-choices, #scrGame.rv-only .q-typed, #scrGame.rv-only .q-typing { display: none; }
