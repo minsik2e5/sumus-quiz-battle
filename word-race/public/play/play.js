@@ -13,8 +13,9 @@ const ITEMS = P.ITEMS;
 const TEAM_COLORS = P.TEAM_COLORS;
 const TEAM_NAMES = P.TEAM_NAMES;
 const ITEM_ORDER = ['first', 'pic', 'double'];
-// 문제 종류 → 화면 표시 (영역 색 + 아이콘)
-const KIND_LABEL = { mc_en_ko: '뜻 고르기', mc_ko_en: '단어 고르기', type_ko: '뜻 쓰기', type_en: '철자 쓰기', trivia: '상식', grammar: '문법', grammar_type: '문법 쓰기' };
+// 문제 종류 → 화면 표시 (영역 색 + 아이콘). 이름·아이콘은 빔 화면(host/setup.js KINDS)과 같게
+const KIND_LABEL = { mc_en_ko: '영어 → 뜻', mc_ko_en: '뜻 → 영어', type_ko: '뜻 쓰기', type_en: '영어 쓰기', trivia: '상식', grammar: '문법', grammar_type: '문법 쓰기' };
+const KIND_IC = { mc_en_ko: 'abc', mc_ko_en: 'language', type_ko: 'pencil', type_en: 'keyboard' };
 function kindLook(q) {
   if (!q) return { cls: 't-word', ic: 'abc', label: '문제' };
   if (q.isTrivia || q.kind === 'trivia') return { cls: 't-quiz', ic: 'bulb', label: '상식' };
@@ -22,7 +23,7 @@ function kindLook(q) {
     if (q.cat === '지문') return { cls: 't-pass', ic: 'file-text', label: '지문' };
     return { cls: 't-gram', ic: 'text-grammar', label: KIND_LABEL[q.kind] };
   }
-  return { cls: 't-word', ic: 'abc', label: KIND_LABEL[q.kind] || '단어' };
+  return { cls: 't-word', ic: KIND_IC[q.kind] || 'abc', label: KIND_LABEL[q.kind] || '단어' };
 }
 // 아이템 모양 (문법 문제에서는 이름이 바뀐다)
 const ITEM_LOOK = { first: { ic: 'letter-a', name: '첫 글자' }, pic: { ic: 'photo', name: '그림' }, double: { ic: 'multiplier-2x', name: '더블' } };
@@ -1035,7 +1036,7 @@ function renderSlots() {
   if (!q || q.kind !== 'type_en' || !q.len) { box.innerHTML = ''; return; }
   const typed = [...$('typeInput').value.replace(/\s/g, '')];
   const hintFirst = S.hint && S.hint.first ? String(S.hint.first).trim()[0] : '';
-  box.className = 'slots' + (q.len > 9 ? ' many' : '');
+  box.className = 'slots' + (q.len > 9 ? ' many' : '') + (q.len > 14 ? ' lots' : '');
   let html = '';
   for (let i = 0; i < q.len; i++) {
     const ch = typed[i];
@@ -1497,7 +1498,17 @@ function paintBellFinal(f, fb) {
   $('s-final').classList.remove('bw');
   const box = $('finalBell');
   box.hidden = !win;
-  $('finalLbl').textContent = fb && !win ? '다음엔 골든벨 울려봐요!' : '오늘 결과';
+  // 탈락한 친구: 등수 대신 "N문제 버텼어요!" 가 주인공 (등수는 3등 안일 때만 작게)
+  const out = !!(fb && !win && fb.lasted != null);
+  w.classList.toggle('bell-out', out);
+  $('finalLast').hidden = !out;
+  $('finalRankB').hidden = out;
+  $('finalLbl').textContent = out ? '골든벨 결과' : '오늘 결과';
+  if (out) {
+    $('finalLast').textContent = fb.lasted > 0 ? `${fb.lasted}문제 버텼어요!` : '관객석에서 끝까지 함께했어요!';
+    const rk = f.rank >= 1 && f.rank <= 3 ? `${f.of ?? S.count}명 중 ${f.rank}등 · ` : '';
+    $('finalOf').textContent = `${rk}다음엔 골든벨을 울려 봐요!`;
+  }
   if (!fb) { $('finalBestL').textContent = '최고 연속'; return; }
   if (win) {
     $('finalMedal').hidden = true;
@@ -1506,10 +1517,7 @@ function paintBellFinal(f, fb) {
     const max = (S.bell && S.bell.max) || Math.max(1, fb.lives || 1);
     $('finalBestL').textContent = '남은 목숨';
     $('finalBest').innerHTML = heartsHtml(fb.lives || 0, Math.max(max, fb.lives || 0));
-  } else if (fb.lasted != null) {
-    $('finalBestL').textContent = '버틴 문제';
-    $('finalBest').textContent = `${fb.lasted}문제`;
-  } else $('finalBestL').textContent = '최고 연속';
+  } else $('finalBestL').textContent = '최고 연속'; // 탈락: 버틴 문제는 위 제목에 크게 나온다
 }
 
 // ------------------------------------------------------------------ 카트 레이스 (S.style === 'race' 일 때만 — 클래식·골든벨은 그대로)

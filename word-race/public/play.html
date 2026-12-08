@@ -19,7 +19,7 @@
   <!-- 방 코드 입력 -->
   <section class="scr scroll" id="s-code">
     <div class="center-wrap">
-      <div class="brand"><span class="mark brand-mark"><i data-i="abc"></i></span><span class="brand-t display">말랑 워드 레이스</span></div>
+      <div class="brand"><span class="mark brand-mark"><i data-i="flag"></i></span><span class="brand-t display">말랑 워드 레이스</span></div>
       <div class="card form-card">
         <label for="codeInput" class="lbl">방 번호 4자리</label>
         <input id="codeInput" class="code-input num" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="go" placeholder="0000">
@@ -36,7 +36,7 @@
   <!-- 반 명단 로그인: 번호 + 비밀번호 -->
   <section class="scr scroll" id="s-login">
     <div class="center-wrap">
-      <div class="brand"><span class="mark brand-mark"><i data-i="abc"></i></span><span class="brand-t display">말랑 워드 레이스</span></div>
+      <div class="brand"><span class="mark brand-mark"><i data-i="flag"></i></span><span class="brand-t display">말랑 워드 레이스</span></div>
       <div class="card form-card login-card">
         <div class="login-class"><i data-i="school"></i><span id="loginClass">우리 반</span></div>
         <div id="loginStepNum">
@@ -210,6 +210,8 @@
     <div class="gain num display" id="resGain"></div>
     <div class="badges" id="resBadges"></div>
     <div class="why" id="resWhy"></div>
+    <!-- 순위·점수는 늘 첫 화면 안에 (응원 독 위) — 그래서 큰 숫자 바로 아래 -->
+    <section class="card rank" id="resRank"></section>
     <section class="card rboost" id="rBoost" hidden></section>
     <section class="card rgap" id="rGap" hidden></section>
     <div class="card bmvp" id="rMvp" hidden></div>
@@ -221,7 +223,6 @@
     </section>
     <div class="explain" id="resExplain" hidden></div>
     <section class="card streak" id="resStreak" hidden></section>
-    <section class="card rank" id="resRank"></section>
     <div class="team-line" id="resTeam" hidden></div>
   </section>
 
@@ -252,7 +253,7 @@
       <div class="final-reveal" id="finalReveal">
         <div class="bwin" id="finalBell" hidden></div>
         <div class="bfin" id="finalBoss" hidden></div>
-        <div class="endt"><span id="finalLbl">오늘 결과</span><b class="display num"><span id="finalRank">1</span>등!</b><em id="finalOf"></em></div>
+        <div class="endt"><span id="finalLbl">오늘 결과</span><b class="display num" id="finalRankB"><span id="finalRank">1</span>등!</b><b class="display lasted" id="finalLast" hidden></b><em id="finalOf"></em></div>
         <div class="podium">
           <span class="halo"></span>
           <span class="medal" id="finalMedal" hidden><i data-i="medal"></i></span>
