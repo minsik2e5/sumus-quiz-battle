@@ -706,6 +706,7 @@ export class Game {
     if (this.phase === 'final') msg.podium = this.podium;
     if (this.isRace && this.phase !== 'lobby') msg.race = this.raceInfo();
     if (this.isBoss && this.phase !== 'lobby') msg.boss = { ...this.bossInfo(), eaten: this.eaten };
+    if (this.isBoss && this.phase === 'final') Object.assign(msg.boss, { win: this.bossKo, played: this.qi + 1 });
     if (this.isBell && this.phase !== 'lobby') {
       msg.bell = { max: this.config.lives, alive: this.aliveCount(), start: this.bellStart, reviveNext: this.reviveNext };
       if (this.phase === 'final') msg.bell.winners = this.sorted().filter((p) => !p.out).map((p) => p.pid);
@@ -1012,7 +1013,7 @@ export class Game {
     const top = ranking[0];
     this.leader = top && top.score > 0 ? top.pid : null;
     const reveal = {
-      qi: q.qi, kind: q.kind, answer: q.answer ?? null, answerText: q.answerText, results, ranking, teams,
+      qi: q.qi, kind: q.kind, prompt: q.prompt, answer: q.answer ?? null, answerText: q.answerText, results, ranking, teams,
       leader: this.leader, prevLeader, fastest, last,
     };
     if (dist) reveal.dist = dist;
