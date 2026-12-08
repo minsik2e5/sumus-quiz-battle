@@ -105,12 +105,13 @@ export function sanitizeConfig(raw) {
   const c = raw && typeof raw === 'object' ? raw : {};
   const kinds = Array.isArray(c.kinds) ? [...new Set(c.kinds.filter((k) => KINDS.includes(k)))] : [];
   const t = c.time && typeof c.time === 'object' ? c.time : {};
-  const style = c.style === 'bell' ? 'bell' : 'classic';
+  const style = ['bell', 'race'].includes(c.style) ? c.style : 'classic';
   const bell = style === 'bell';
+  const solo1 = style !== 'classic';   // 골든벨·카트는 개인전만
   return {
     style,
     lives: int(c.lives, 1, 3, 2),
-    mode: c.mode === 'team' && !bell ? 'team' : 'solo',   // 골든벨은 개인전만
+    mode: c.mode === 'team' && !solo1 ? 'team' : 'solo',
     teamCount: int(c.teamCount, 2, 4, 2),
     teamPick: c.teamPick === 'choose' ? 'choose' : 'auto',
     kinds: kinds.length ? kinds : ['mc_en_ko'],
@@ -121,10 +122,10 @@ export function sanitizeConfig(raw) {
     pool: cleanList(c.pool, 5000),
     trivia: cleanTrivia(c.trivia),
     triviaEvery: bell ? 0 : int(c.triviaEvery, 0, 100, 5),
-    boardEvery: bell ? 0 : int(c.boardEvery, 0, 100, 5),
+    boardEvery: solo1 ? 0 : int(c.boardEvery, 0, 100, 5),   // 카트는 트랙이 곧 순위판
     auto: c.auto === true,
     autoSec: int(c.autoSec, AUTO_SEC.min, AUTO_SEC.max, AUTO_SEC.def),
-    finalBoost: c.finalBoost !== false,
+    finalBoost: style === 'classic' && c.finalBoost !== false,
     typo: c.typo === true,
     grammar: cleanGrammar(c.grammar),
     grammarMode: ['only', 'mix', 'counts'].includes(c.grammarMode) ? c.grammarMode : 'off',
@@ -322,6 +323,10 @@ function grammarQuestion(g, config, random) {
 }
 
 /** 설정 → 문제 순서 (단어 + N문제마다 상식) */
+// 카트 레이스: 정답 = 기본 10m + 빠르기 0~4m. 3연속마다 부스트 ×1.5, 하위 1/3 따라잡기 ×1.2, 더블 ×2. 오답은 빙글(0m), 뒤로는 안 감
+export const RACE = { base: 10, speed: 4, boostEvery: 3, boostMul: 1.5, catchMul: 1.2, laps: 3, perQ: 14 };
+export const raceLap = (n) => Math.max(20, Math.round((n * RACE.perQ) / RACE.laps));   // 다 맞히면 3바퀴쯤
+
 // 골든벨: 쉬운 문제 → 어려운 문제 (객관식 → 뜻 쓰기 → 철자)
 const BELL_LEVEL = { mc_en_ko: 0, mc_ko_en: 1, trivia: 1, grammar: 2, type_ko: 3, type_en: 4 };
 function bellLevel(q) { return q.kind === 'grammar' ? (q.choices ? 2 : 4) : BELL_LEVEL[q.kind] ?? 2; }
@@ -420,6 +425,7 @@ function publicQuestion(q, total, config) {
   if (q.parts) pq.parts = q.parts;
   if (q.isTrivia && q.pic) pq.pic = q.pic;
   if (q.kind === 'grammar') { pq.gtype = q.gtype; pq.ask = q.ask; pq.part = q.part; pq.cat = q.cat; }
+  if (config && config.style === 'race') pq.style = 'race';
   if (config && config.style === 'bell') { pq.style = 'bell'; pq.level = bellLevel(q); if (q.revive) pq.revive = true; }
   return pq;
 }
@@ -538,6 +544,8 @@ export class Game {
 
   get isTeam() { return this.config.mode === 'team'; }
   get isBell() { return this.config.style === 'bell'; }
+  get isRace() { return this.config.style === 'race'; }
+  raceInfo() { return { lapLen: raceLap(this.questions.length), laps: RACE.laps }; }
   get q() { return this.questions[this.qi]; }
 
   // ── 공개 객체 ──
@@ -688,6 +696,7 @@ export class Game {
     if (this.phase !== 'lobby') { msg.ranking = this.ranking(this.phase === 'board' ? 'board' : 'question'); msg.teams = this.teams(); }
     if (this.phase === 'reveal' && this.lastReveal) msg.reveal = this.lastReveal;
     if (this.phase === 'final') msg.podium = this.podium;
+    if (this.isRace && this.phase !== 'lobby') msg.race = this.raceInfo();
     if (this.isBell && this.phase !== 'lobby') {
       msg.bell = { max: this.config.lives, alive: this.aliveCount(), start: this.bellStart, reviveNext: this.reviveNext };
       if (this.phase === 'final') msg.bell.winners = this.sorted().filter((p) => !p.out).map((p) => p.pid);
@@ -770,6 +779,7 @@ export class Game {
     if (this.isTeam) this._emit('host', { t: 'players', players: this.playersList(), event: { type: 'team', pid: null } });
     const cd = { t: 'countdown', endsAt: this.countdownEndsAt, total: this.questions.length, style: this.config.style };
     if (this.isBell) { cd.lives = this.config.lives; cd.alive = this.aliveCount(); }
+    if (this.isRace) cd.race = this.raceInfo();
     this._emit('host', { ...cd, players: this.isBell ? this.playersList() : undefined });
     this._emit('players', cd);
     if (this.isTeam) for (const p of this.players.values()) if (p.online) this._emit(p.pid, { t: 'team', ...this.teamState(p.team) });
@@ -893,10 +903,15 @@ export class Game {
       safe = !anyOk;
     }
     const bLost = [], bOut = [], bRevived = [];
+    // 카트: 문제 전 순위가 하위 1/3 이면 따라잡기 부스트
+    const race = this.isRace;
+    const nPl = this.players.size;
+    const catchFrom = nPl >= 3 ? Math.ceil((nPl * 2) / 3) : Infinity;
     for (const p of this.players.values()) {
       const a = this.answers.get(p.pid);
       const key = this.useKey(p);
       const wasOut = !!p.out;
+      let rBoost = false, rPad = false;
       const scoring = !bell || (!wasOut && !revive);   // 골든벨 탈락자 연습 · 패자부활전은 점수 없음
       const dbl = this.used.get(key)?.item === 'double';
       let gain = 0;
@@ -907,10 +922,20 @@ export class Game {
         p.correct = (p.correct || 0) + 1;
         p.streak++;
         if (p.streak > (p.bestStreak || 0)) p.bestStreak = p.streak;
-        gain = SCORE.base + SCORE.speed * (Math.min(limitMs, Math.max(0, a.rem)) / limitMs);
-        if (p.streak >= SCORE.streakFrom) gain += SCORE.streakBonus;
-        if (dbl) gain *= 2;
-        gain = Math.round(gain * boost);
+        if (race) {
+          let d = RACE.base + RACE.speed * (Math.min(limitMs, Math.max(0, a.rem)) / limitMs);
+          rBoost = p.streak % RACE.boostEvery === 0;
+          rPad = p.rank > catchFrom;
+          if (rBoost) d *= RACE.boostMul;
+          if (rPad) d *= RACE.catchMul;
+          if (dbl) d *= 2;
+          gain = Math.round(d);
+        } else {
+          gain = SCORE.base + SCORE.speed * (Math.min(limitMs, Math.max(0, a.rem)) / limitMs);
+          if (p.streak >= SCORE.streakFrom) gain += SCORE.streakBonus;
+          if (dbl) gain *= 2;
+          gain = Math.round(gain * boost);
+        }
         if (a.at < fastestAt) { fastestAt = a.at; fastest = p.pid; }
         if (p.streak % RECHARGE_STREAK === 0) {
           const bag = this.itemsOf(p);
@@ -941,6 +966,7 @@ export class Game {
         }
         Object.assign(r, { lives: p.lives, out: !!p.out, lost, revived, practice: wasOut && !revive, sitOut: revive && !wasOut });
       }
+      if (race) r.race = { d: gain, boost: rBoost, pad: rPad, spin: !!(a && !a.ok), idle: !a && p.online };
       results.push(r);
     }
     this.rankAll();
@@ -967,6 +993,7 @@ export class Game {
     if (typed) reveal.typed = typed;
     if (q.pic && !q.isTrivia) reveal.pic = q.pic;
     if (q.kind !== 'trivia') { reveal.word = q.word; reveal.meaning = q.meaning; }
+    if (race) reveal.race = { ...this.raceInfo(), leader: ranking[0] ? ranking[0].score : 0 };
     if (bell) {
       reveal.bell = {
         alive: this.aliveCount(), start: this.bellStart, lives: this.config.lives, lost: bLost, out: bOut, revived: bRevived,
@@ -988,6 +1015,12 @@ export class Game {
         items: { ...this.itemsOf(p) }, answered: r.answered, double: r.double, last,
       };
       if (q.kind === 'grammar') res.explain = q.explain;
+      if (race) {
+        // 바로 앞 친구(나보다 멀리 간 가장 가까운 친구)와 거리
+        let ahead = null;
+        for (const o of ranking) if (o.score > p.score && (!ahead || o.score < ahead.score)) ahead = o;
+        res.race = { ...r.race, dist: p.score, ...this.raceInfo(), leader: reveal.race.leader, toBoost: RACE.boostEvery - (p.streak % RACE.boostEvery), ahead: ahead ? { name: ahead.name, gap: ahead.score - p.score } : null };
+      }
       if (bell) res.bell = { lives: r.lives, max: this.config.lives, out: r.out, lost: r.lost, revived: r.revived, practice: r.practice, sitOut: r.sitOut, safe, revive, alive: reveal.bell.alive, over: reveal.bell.over };
       const rc = recharged.get(this.useKey(p));
       if (rc) res.recharged = rc;
@@ -1033,10 +1066,12 @@ export class Game {
     const hf = { t: 'final', ranking, teams, podium: this.podium };
     const winners = this.isBell ? sorted.filter((p) => !p.out).map((p) => p.pid) : null;
     if (winners) hf.bell = { winners, start: this.bellStart };
+    if (this.isRace) hf.race = this.raceInfo();
     this._emit('host', hf);
     const of = this.players.size;
     for (const p of this.players.values()) {
       const m = { t: 'final', rank: p.rank, of, score: p.score, podium: this.podium.includes(p.pid) };
+      if (this.isRace) m.race = { ...this.raceInfo(), dist: p.score };
       if (winners) m.bell = { win: !p.out, winners: winners.length, lives: p.lives ?? 0, lasted: p.out ? Math.max(0, p.outAt ?? 0) : this.qi + 1, total: this.qi + 1 };   // lasted: 버틴 문제 수
       const tb = this.teamBlock(p, teams);
       if (tb) m.team = tb;
@@ -1184,6 +1219,7 @@ export class Game {
       you: this.publicPlayer(p), items: { ...this.itemsOf(p) }, paused: this.paused, total: this.questions.length,
       style: this.config.style,
     };
+    if (this.isRace && this.phase !== 'lobby') m.race = { ...this.raceInfo(), dist: p.score };
     if (this.isBell) { m.bell = { max: this.config.lives, alive: this.aliveCount(), start: this.bellStart, reviveNext: this.reviveNext }; }
     if (this.paused && this.phase === 'question') m.remaining = this.pausedRemaining;
     if (this.isTeam) {

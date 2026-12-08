@@ -307,3 +307,38 @@ test('골든벨: 1명 남으면 끝 + 우승자, 늦게 온 친구는 관객석,
   assert.equal(bf.bell.win, false);
   assert.equal(bf.bell.lasted, 0);
 });
+
+// ───────── 카트 레이스 ─────────
+test('카트: 정답 거리·3연속 부스트·따라잡기·빙글·앞 친구 거리', () => {
+  const r = rig();
+  const { g } = r;
+  for (const k of ['host', 'player']) { const f = g[k].bind(g); g[k] = (...x) => { const o = f(...x); if (Array.isArray(o)) r.sent.push(...o); return o; }; }
+  const c = sanitizeConfig({ style: 'race', mode: 'team', boardEvery: 5, finalBoost: true });
+  assert.equal(c.mode, 'solo'); assert.equal(c.boardEvery, 0); assert.equal(c.finalBoost, false);
+  const W = Array.from({ length: 6 }, (_, i) => ({ id: `r${i}`, word: `word${i}`, meaning: `뜻${i}`, pos: '명', pic: '' }));
+  g.host({ t: 'setup', config: { style: 'race', kinds: ['mc_en_ko'], words: W, count: 6, order: 'sequential' } });
+  const [a, b, d] = ['홍길동', '김하나', '이두리'].map((name) => g.join({ name }).pid);
+  g.host({ t: 'start' });
+  r.advance(3000);
+  const ans = (pid, ok) => g.player(pid, { t: 'answer', qi: g.qi, choice: ok ? g.q.answer : (g.q.answer + 1) % 4 });
+  // Q1: a 바로 정답(빠름) → 10 + 4 ≈ 14m, b 오답(빙글), d 안 냄 → 시간 끝
+  ans(a, true); ans(b, false); r.advance(60_000);
+  assert.equal(g.phase, 'reveal');
+  const ra = g.lastReveal.results.find((x) => x.pid === a).race;
+  assert.equal(ra.d, 14); assert.equal(ra.boost, false);
+  assert.equal(g.lastReveal.results.find((x) => x.pid === b).race.spin, true);
+  assert.equal(g.lastReveal.results.find((x) => x.pid === d).race.idle, true);
+  assert.equal(g.players.get(b).score, 0);
+  const resB = r.sent.filter((o) => o.to === b && o.msg.t === 'result').at(-1).msg;
+  assert.equal(resB.race.ahead.gap, 14);
+  assert.equal(resB.race.lapLen, Math.round(6 * 14 / 3));
+  // Q2, Q3: a 계속 정답 → Q3 에서 3연속 부스트 ×1.5 = 21m. d 는 하위권 → 따라잡기 ×1.2
+  g.host({ t: 'next' }); ans(a, true); ans(b, true); ans(d, false);
+  g.host({ t: 'next' }); ans(a, true); ans(b, false); ans(d, true);
+  const r3 = g.lastReveal.results;
+  assert.equal(r3.find((x) => x.pid === a).race.boost, true);
+  assert.equal(r3.find((x) => x.pid === a).race.d, 21);
+  assert.equal(r3.find((x) => x.pid === d).race.pad, true);
+  assert.equal(r3.find((x) => x.pid === d).race.d, Math.round(14 * 1.2));
+  assert.ok(g.lastReveal.race.lapLen > 0);
+});
