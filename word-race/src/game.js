@@ -25,7 +25,7 @@ const int = (v, lo, hi, def) => {
 const DEFAULT_CONFIG = {
   mode: 'solo', teamCount: 2, teamPick: 'auto', kinds: ['mc_en_ko'], order: 'random', count: 20,
   time: { ...DEFAULT_TIME, grammar: 20 }, words: [], pool: [], trivia: [], triviaEvery: 5, boardEvery: 5, auto: false, autoSec: AUTO_SEC.def, finalBoost: true, typo: false,
-  grammar: [], grammarMode: 'off', grammarEvery: 3, grammarCount: 10, passageCount: 0, mixOrder: 'mix',
+  grammar: [], grammarMode: 'off', grammarEvery: 3, grammarCount: 10, passageCount: 0, mixOrder: 'mix', style: 'classic', lives: 2,
 };
 
 // 문법 문제 (public/data/grammar.js 의 item + 파트 정보)
@@ -105,8 +105,12 @@ export function sanitizeConfig(raw) {
   const c = raw && typeof raw === 'object' ? raw : {};
   const kinds = Array.isArray(c.kinds) ? [...new Set(c.kinds.filter((k) => KINDS.includes(k)))] : [];
   const t = c.time && typeof c.time === 'object' ? c.time : {};
+  const style = c.style === 'bell' ? 'bell' : 'classic';
+  const bell = style === 'bell';
   return {
-    mode: c.mode === 'team' ? 'team' : 'solo',
+    style,
+    lives: int(c.lives, 1, 3, 2),
+    mode: c.mode === 'team' && !bell ? 'team' : 'solo',   // 골든벨은 개인전만
     teamCount: int(c.teamCount, 2, 4, 2),
     teamPick: c.teamPick === 'choose' ? 'choose' : 'auto',
     kinds: kinds.length ? kinds : ['mc_en_ko'],
@@ -116,8 +120,8 @@ export function sanitizeConfig(raw) {
     words: cleanList(c.words, 2000),
     pool: cleanList(c.pool, 5000),
     trivia: cleanTrivia(c.trivia),
-    triviaEvery: int(c.triviaEvery, 0, 100, 5),
-    boardEvery: int(c.boardEvery, 0, 100, 5),
+    triviaEvery: bell ? 0 : int(c.triviaEvery, 0, 100, 5),
+    boardEvery: bell ? 0 : int(c.boardEvery, 0, 100, 5),
     auto: c.auto === true,
     autoSec: int(c.autoSec, AUTO_SEC.min, AUTO_SEC.max, AUTO_SEC.def),
     finalBoost: c.finalBoost !== false,
@@ -318,7 +322,17 @@ function grammarQuestion(g, config, random) {
 }
 
 /** 설정 → 문제 순서 (단어 + N문제마다 상식) */
+// 골든벨: 쉬운 문제 → 어려운 문제 (객관식 → 뜻 쓰기 → 철자)
+const BELL_LEVEL = { mc_en_ko: 0, mc_ko_en: 1, trivia: 1, grammar: 2, type_ko: 3, type_en: 4 };
+function bellLevel(q) { return q.kind === 'grammar' ? (q.choices ? 2 : 4) : BELL_LEVEL[q.kind] ?? 2; }
 export function buildQuestions(config, random = Math.random) {
+  const out = buildQuestionsRaw(config, random);
+  if (config.style !== 'bell') return out;
+  const sorted = out.map((q, i) => [q, i]).sort((x, y) => bellLevel(x[0]) - bellLevel(y[0]) || x[1] - y[1]).map((x) => x[0]);
+  sorted.forEach((q, i) => { q.qi = i; });
+  return sorted;
+}
+function buildQuestionsRaw(config, random) {
   if (config.grammarMode === 'counts') return buildMixed(config, random);
   const gm = config.grammarMode || 'off';
   let gList = config.grammar && config.grammar.length && gm !== 'off' ? (config.order === 'random' ? shuffle(config.grammar, random) : config.grammar.slice()) : [];
@@ -406,6 +420,7 @@ function publicQuestion(q, total, config) {
   if (q.parts) pq.parts = q.parts;
   if (q.isTrivia && q.pic) pq.pic = q.pic;
   if (q.kind === 'grammar') { pq.gtype = q.gtype; pq.ask = q.ask; pq.part = q.part; pq.cat = q.cat; }
+  if (config && config.style === 'bell') { pq.style = 'bell'; pq.level = bellLevel(q); if (q.revive) pq.revive = true; }
   return pq;
 }
 
@@ -459,6 +474,8 @@ export class Game {
     this._out = null;
     this._cheerAt = new Map();     // pid → 마지막 응원 시각 (저장 안 함)
     this.autoEndsAt = 0;           // 자동 다음 예정 시각 (0 = 없음)
+    this.reviveNext = false;       // 골든벨: 다음 문제를 패자부활전으로
+    this.bellStart = 0;            // 골든벨: 시작할 때 인원
   }
 
   // ── 출력/타이머 헬퍼 ──
@@ -520,11 +537,24 @@ export class Game {
   }
 
   get isTeam() { return this.config.mode === 'team'; }
+  get isBell() { return this.config.style === 'bell'; }
   get q() { return this.questions[this.qi]; }
 
   // ── 공개 객체 ──
   publicPlayer(p) {
-    return { pid: p.pid, name: p.name, avatar: p.avatar, team: p.team, online: p.online, score: p.score, rank: p.rank };
+    const o = { pid: p.pid, name: p.name, avatar: p.avatar, team: p.team, online: p.online, score: p.score, rank: p.rank };
+    if (this.isBell && this.phase !== 'lobby') { o.lives = p.lives ?? 0; o.out = !!p.out; }
+    return o;
+  }
+  aliveCount() { let n = 0; for (const p of this.players.values()) if (!p.out) n++; return n; }
+  outCount() { let n = 0; for (const p of this.players.values()) if (p.out) n++; return n; }
+  /** 골든벨 판: 살아남은 사람 → 늦게 탈락한 사람 → 점수 */
+  _cmp(a, b) {
+    if (this.isBell && this.phase !== 'lobby') {
+      const d = (a.out ? 1 : 0) - (b.out ? 1 : 0) || (b.out ? b.outAt ?? -1 : 0) - (a.out ? a.outAt ?? -1 : 0);
+      if (d) return d;
+    }
+    return b.score - a.score;
   }
   playersList() { return [...this.players.values()].map((p) => this.publicPlayer(p)); }
   onlineCount() { let n = 0; for (const p of this.players.values()) if (p.online) n++; return n; }
@@ -539,18 +569,19 @@ export class Game {
 
   /** 점수 내림차순, 동점 같은 등수 */
   sorted() {
-    return [...this.players.values()].sort((a, b) => b.score - a.score || a.joinedAt - b.joinedAt);
+    return [...this.players.values()].sort((a, b) => this._cmp(a, b) || a.joinedAt - b.joinedAt);
   }
   rankAll() {
     let rank = 0, prev = null;
     this.sorted().forEach((p, i) => {
-      if (p.score !== prev) { rank = i + 1; prev = p.score; }
+      if (!prev || this._cmp(prev, p) !== 0) rank = i + 1;
+      prev = p;
       p.rank = rank;
     });
   }
   ranking(mode = 'question') {
     return this.sorted().map((p) => ({
-      pid: p.pid, name: p.name, avatar: p.avatar, team: p.team, online: p.online, score: p.score, rank: p.rank,
+      ...this.publicPlayer(p),
       delta: mode === 'board' ? p.score - (p.boardScore ?? 0) : p.lastGain || 0,
       prevRank: mode === 'board' ? p.boardRank ?? null : p.prevRank ?? null,
     }));
@@ -651,12 +682,16 @@ export class Game {
     if (this.paused && this.phase === 'question') msg.remaining = this.pausedRemaining;
     if (this.phase === 'countdown') msg.countdown = { endsAt: this.countdownEndsAt };
     if (this.phase === 'question' && this.q) {
-      msg.question = { ...publicQuestion(this.q, this.questions.length, this.config), answered: this.answers.size, of: this.onlineCount() };
+      msg.question = { ...publicQuestion(this.q, this.questions.length, this.config), answered: this.isBell ? this.answeredCount() : this.answers.size, of: this.isBell ? this.needCount() : this.onlineCount() };
       msg.answeredPids = [...this.answers.keys()];
     }
     if (this.phase !== 'lobby') { msg.ranking = this.ranking(this.phase === 'board' ? 'board' : 'question'); msg.teams = this.teams(); }
     if (this.phase === 'reveal' && this.lastReveal) msg.reveal = this.lastReveal;
     if (this.phase === 'final') msg.podium = this.podium;
+    if (this.isBell && this.phase !== 'lobby') {
+      msg.bell = { max: this.config.lives, alive: this.aliveCount(), start: this.bellStart, reviveNext: this.reviveNext };
+      if (this.phase === 'final') msg.bell.winners = this.sorted().filter((p) => !p.out).map((p) => p.pid);
+    }
     if (this.autoEndsAt && (this.phase === 'reveal' || this.phase === 'board')) msg.autoEndsAt = this.autoEndsAt;
     this._emit('host', msg);
   }
@@ -681,6 +716,7 @@ export class Game {
         case 'restart': return this._restart();
         case 'hello': return this._hello();
         case 'setAuto': return this._setAuto(msg);
+        case 'revive': return this._revive(msg);
         default: return;
       }
     });
@@ -705,7 +741,10 @@ export class Game {
   _resetScores() {
     for (const p of this.players.values()) {
       Object.assign(p, { score: 0, streak: 0, bestStreak: 0, items: this.freshItems(), rank: 1, prevRank: null, boardRank: null, boardScore: 0, lastGain: 0, last: null, correct: 0, answered: 0 });
+      Object.assign(p, { lives: this.config.lives, out: false, outAt: null, revived: 0 });
     }
+    this.reviveNext = false;
+    this.bellStart = this.players.size;
     this.teamItems = this.isTeam ? Array.from({ length: this.config.teamCount }, () => this.freshItems()) : [];
     this.teamStats = [];
     this.leader = null;
@@ -729,8 +768,10 @@ export class Game {
     this.version++;
     this.countdownEndsAt = this.now() + COUNTDOWN_MS;
     if (this.isTeam) this._emit('host', { t: 'players', players: this.playersList(), event: { type: 'team', pid: null } });
-    this._emit('host', { t: 'countdown', endsAt: this.countdownEndsAt, total: this.questions.length });
-    this._emit('players', { t: 'countdown', endsAt: this.countdownEndsAt, total: this.questions.length });
+    const cd = { t: 'countdown', endsAt: this.countdownEndsAt, total: this.questions.length, style: this.config.style };
+    if (this.isBell) { cd.lives = this.config.lives; cd.alive = this.aliveCount(); }
+    this._emit('host', { ...cd, players: this.isBell ? this.playersList() : undefined });
+    this._emit('players', cd);
     if (this.isTeam) for (const p of this.players.values()) if (p.online) this._emit(p.pid, { t: 'team', ...this.teamState(p.team) });
     this._setTimer('phase', COUNTDOWN_MS, () => this._beginQuestion(0));
   }
@@ -738,6 +779,7 @@ export class Game {
   _beginQuestion(qi) {
     const q = this.questions[qi];
     if (!q) return this._final();
+    if (this.isBell) { q.revive = this.reviveNext && this.outCount() > 0; this.reviveNext = false; }
     this.qi = qi;
     this.phase = 'question';
     this.paused = false;
@@ -748,7 +790,7 @@ export class Game {
     q.endsAt = this.now() + q.timeLimit * 1000;
     this.version++;
     const pq = publicQuestion(q, this.questions.length, this.config);
-    this._emit('host', { t: 'question', ...pq, answered: 0, of: this.onlineCount() });
+    this._emit('host', { t: 'question', ...pq, answered: 0, of: this.isBell ? this.needCount() : this.onlineCount() });
     this._emit('players', { t: 'question', ...pq });
     this._sendAllTeams();
     this._setTimer('phase', q.endsAt - this.now() + ANSWER_GRACE_MS, () => this._reveal());
@@ -759,6 +801,7 @@ export class Game {
     if (this.phase === 'reveal') {
       const last = this.qi >= this.questions.length - 1;
       if (last) return this._final();
+      if (this.isBell && this.bellOver() && !this.reviveNext) return this._final();
       const be = this.config.boardEvery;
       if (be > 0 && (this.qi + 1) % be === 0) return this._board();
       return this._beginQuestion(this.qi + 1);
@@ -767,6 +810,23 @@ export class Game {
       if (this.qi >= this.questions.length - 1) return this._final();
       return this._beginQuestion(this.qi + 1);
     }
+  }
+
+  /** 골든벨: 남은 사람이 1명 이하면 끝 (2명 이상으로 시작했을 때) */
+  bellOver() {
+    const alive = this.aliveCount();
+    return alive === 0 || (this.bellStart >= 2 && alive <= 1);
+  }
+
+  /** 골든벨: 다음 문제를 패자부활전으로 (탈락한 친구만, 맞히면 목숨 1개로 돌아옴) */
+  _revive(msg) {
+    if (!this.isBell || !['reveal', 'board'].includes(this.phase)) return this._hostError('문제와 문제 사이에만 열 수 있어요');
+    if (this.qi >= this.questions.length - 1) return this._hostError('남은 문제가 없어요');
+    if (!this.outCount()) return this._hostError('탈락한 친구가 없어요');
+    this.reviveNext = msg.on !== false;
+    this.version++;
+    this._emit('host', { t: 'revive', on: this.reviveNext, out: this.outCount() });
+    for (const p of this.players.values()) if (p.online) this._emit(p.pid, { t: 'revive', on: this.reviveNext, you: !!p.out });
   }
 
   _pause() {
@@ -823,15 +883,27 @@ export class Game {
     const last = this.qi >= this.questions.length - 1;
     const boost = last && this.config.finalBoost ? FINAL_BOOST : 1;   // 마지막 문제 점수 ×2
     let nOk = 0, nOf = 0;
+    // 골든벨: 살아있는 친구가 모두 틀리면 아무도 목숨을 잃지 않음
+    const bell = this.isBell;
+    const revive = bell && !!q.revive;
+    let safe = false;
+    if (bell && !revive) {
+      let anyOk = false;
+      for (const p of this.players.values()) if (!p.out && this.answers.get(p.pid)?.ok) anyOk = true;
+      safe = !anyOk;
+    }
+    const bLost = [], bOut = [], bRevived = [];
     for (const p of this.players.values()) {
       const a = this.answers.get(p.pid);
       const key = this.useKey(p);
+      const wasOut = !!p.out;
+      const scoring = !bell || (!wasOut && !revive);   // 골든벨 탈락자 연습 · 패자부활전은 점수 없음
       const dbl = this.used.get(key)?.item === 'double';
       let gain = 0;
       if (a && dist && a.choice >= 0 && a.choice < 4) dist[a.choice]++;
       if (a && typed) typed.push({ pid: p.pid, text: a.text, ok: a.ok });
       if (a) p.answered = (p.answered || 0) + 1;
-      if (a && a.ok) {
+      if (a && a.ok && scoring) {
         p.correct = (p.correct || 0) + 1;
         p.streak++;
         if (p.streak > (p.bestStreak || 0)) p.bestStreak = p.streak;
@@ -849,13 +921,27 @@ export class Game {
             if (!recharged.has(key)) recharged.set(key, pick);
           }
         }
-      } else {
+      } else if (scoring) {
         p.streak = 0;
       }
       p.score += gain;
       p.lastGain = gain;
       if (a || p.online) { nOf++; if (a && a.ok) nOk++; }
-      results.push({ pid: p.pid, ok: !!(a && a.ok), gain, streak: p.streak, double: dbl, answered: !!a });
+      const r = { pid: p.pid, ok: !!(a && a.ok), gain, streak: p.streak, double: dbl, answered: !!a };
+      if (bell) {
+        let lost = false, revived = false;
+        if (revive) {
+          if (wasOut && a && a.ok) { p.out = false; p.lives = 1; p.outAt = null; p.revived = (p.revived || 0) + 1; revived = true; bRevived.push(p.pid); }
+        } else if (!wasOut && !safe && !(a && a.ok) && (a || p.online)) {
+          // 틀리거나 안 낸 사람 목숨 -1 (끊긴 사람은 봐줌)
+          p.lives = Math.max(0, (p.lives ?? 1) - 1);
+          lost = true;
+          bLost.push(p.pid);
+          if (p.lives === 0) { p.out = true; p.outAt = q.qi; bOut.push(p.pid); }
+        }
+        Object.assign(r, { lives: p.lives, out: !!p.out, lost, revived, practice: wasOut && !revive, sitOut: revive && !wasOut });
+      }
+      results.push(r);
     }
     this.rankAll();
     const ranking = this.ranking('question');
@@ -881,6 +967,12 @@ export class Game {
     if (typed) reveal.typed = typed;
     if (q.pic && !q.isTrivia) reveal.pic = q.pic;
     if (q.kind !== 'trivia') { reveal.word = q.word; reveal.meaning = q.meaning; }
+    if (bell) {
+      reveal.bell = {
+        alive: this.aliveCount(), start: this.bellStart, lives: this.config.lives, lost: bLost, out: bOut, revived: bRevived,
+        safe, revive, over: last || this.bellOver(),
+      };
+    }
     this.lastReveal = reveal;
     this.version++;
     this._armAuto();
@@ -896,6 +988,7 @@ export class Game {
         items: { ...this.itemsOf(p) }, answered: r.answered, double: r.double, last,
       };
       if (q.kind === 'grammar') res.explain = q.explain;
+      if (bell) res.bell = { lives: r.lives, max: this.config.lives, out: r.out, lost: r.lost, revived: r.revived, practice: r.practice, sitOut: r.sitOut, safe, revive, alive: reveal.bell.alive, over: reveal.bell.over };
       const rc = recharged.get(this.useKey(p));
       if (rc) res.recharged = rc;
       const tb = this.teamBlock(p, teams);
@@ -937,10 +1030,14 @@ export class Game {
     const ranking = this.ranking('question');
     const teams = this.teams();
     this.version++;
-    this._emit('host', { t: 'final', ranking, teams, podium: this.podium });
+    const hf = { t: 'final', ranking, teams, podium: this.podium };
+    const winners = this.isBell ? sorted.filter((p) => !p.out).map((p) => p.pid) : null;
+    if (winners) hf.bell = { winners, start: this.bellStart };
+    this._emit('host', hf);
     const of = this.players.size;
     for (const p of this.players.values()) {
       const m = { t: 'final', rank: p.rank, of, score: p.score, podium: this.podium.includes(p.pid) };
+      if (winners) m.bell = { win: !p.out, winners: winners.length, lives: p.lives ?? 0 };
       const tb = this.teamBlock(p, teams);
       if (tb) m.team = tb;
       p.last = m;
@@ -1051,6 +1148,7 @@ export class Game {
         if (this.phase === 'lobby') this.ensureTeams();
       }
       if (this.phase !== 'lobby') {
+        if (this.isBell) Object.assign(p, { lives: 0, out: true, outAt: -1, revived: 0 });   // 늦게 온 친구는 관객석부터
         this.rankAll();
         if (p.boardRank == null) p.boardRank = p.rank;
       }
@@ -1084,7 +1182,9 @@ export class Game {
     const m = {
       t: 'welcome', pid: p.pid, code: this.code, phase: this.phase, mode: this.config.mode, teamPick: this.config.teamPick, teamCount: this.config.teamCount,
       you: this.publicPlayer(p), items: { ...this.itemsOf(p) }, paused: this.paused, total: this.questions.length,
+      style: this.config.style,
     };
+    if (this.isBell) { m.bell = { max: this.config.lives, alive: this.aliveCount(), start: this.bellStart, reviveNext: this.reviveNext }; }
     if (this.paused && this.phase === 'question') m.remaining = this.pausedRemaining;
     if (this.isTeam) {
       m.team = p.team;
@@ -1197,16 +1297,24 @@ export class Game {
     this.answers.set(p.pid, a);
     this.version++;
     this._emit(p.pid, { t: 'accepted', qi });
-    this._emit('host', { t: 'answered', qi, pid: p.pid, count: this.answers.size, of: this.onlineCount() });
+    this._emit('host', { t: 'answered', qi, pid: p.pid, count: this.isBell ? this.answeredCount() : this.answers.size, of: this.isBell ? this.needCount() : this.onlineCount() });
     this._sendTeam(p.team);
     this._checkAllAnswered();
   }
+
+  /** 이번 문제에 꼭 답해야 하는 사람 (골든벨: 살아있는 친구 / 패자부활전: 탈락한 친구) */
+  needs(p) {
+    if (!this.isBell) return true;
+    return this.q && this.q.revive ? !!p.out : !p.out;
+  }
+  needCount() { let n = 0; for (const p of this.players.values()) if (p.online && this.needs(p)) n++; return n; }
+  answeredCount() { let n = 0; for (const pid of this.answers.keys()) { const p = this.players.get(pid); if (p && this.needs(p)) n++; } return n; }
 
   _checkAllAnswered() {
     if (this.phase !== 'question') return;
     let online = 0;
     for (const p of this.players.values()) {
-      if (!p.online) continue;
+      if (!p.online || !this.needs(p)) continue;
       online++;
       if (!this.answers.has(p.pid)) return;
     }
@@ -1292,7 +1400,7 @@ export class Game {
       hints: this.phase === 'question' ? [...this.hints] : [],
       players: [...this.players.values()].map((p) => ({ ...p, online: false, last: p.last })),
       kicked: [...this.kicked], teamItems: this.teamItems, teamStats: this.teamStats, leader: this.leader, podium: this.podium,
-      lastReveal: this.lastReveal, joinSeq: this.joinSeq,
+      lastReveal: this.lastReveal, joinSeq: this.joinSeq, reviveNext: this.reviveNext, bellStart: this.bellStart,
     };
   }
 
@@ -1311,6 +1419,8 @@ export class Game {
     g.podium = snap.podium || [];
     g.lastReveal = snap.lastReveal || null;
     g.joinSeq = snap.joinSeq || 0;
+    g.reviveNext = !!snap.reviveNext;
+    g.bellStart = snap.bellStart || 0;
     for (const p of snap.players || []) g.players.set(p.pid, { ...p, online: false });
     g.phase = snap.phase;
     if (snap.phase === 'countdown') {

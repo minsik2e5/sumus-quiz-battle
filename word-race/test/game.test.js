@@ -187,3 +187,120 @@ test('문제별 정답 수 기록 (q.stat)', () => {
   g.host({ t: 'skip' });
   assert.deepEqual(g.questions[1].stat, { ok: 0, of: 2 });
 });
+
+// ───────── 골든벨 ─────────
+function bellGame(r, n = 3, extra = {}) {
+  const { g } = r;
+  // 호출 결과(출력)도 r.sent 에 모으기
+  for (const k of ['host', 'player', 'join']) { const f = g[k].bind(g); g[k] = (...x) => { const o = f(...x); if (Array.isArray(o)) r.sent.push(...o); return o; }; }
+  const W = Array.from({ length: 8 }, (_, i) => ({ id: `b${i}`, word: `word${i}`, meaning: `뜻${i}`, pos: '명', pic: '' }));
+  g.host({ t: 'setup', config: { style: 'bell', lives: 2, kinds: ['mc_en_ko', 'type_en'], words: W, count: 8, order: 'sequential', ...extra } });
+  const names = ['홍길동', '김하나', '이두리', '박세찬'];
+  const pids = names.slice(0, n).map((name) => g.join({ name }).pid);
+  g.host({ t: 'start' });
+  r.advance(3000);
+  return pids;
+}
+const answerQ = (g, pid, ok) => {
+  const q = g.q;
+  if (q.choices) g.player(pid, { t: 'answer', qi: q.qi, choice: ok ? q.answer : (q.answer + 1) % 4 });
+  else g.player(pid, { t: 'answer', qi: q.qi, text: ok ? q.word : 'zzz' });
+};
+
+test('골든벨: 설정 (개인전 고정, 판/상식 없음, 쉬운 문제 먼저)', () => {
+  const c = sanitizeConfig({ style: 'bell', mode: 'team', boardEvery: 3, triviaEvery: 2, lives: 9 });
+  assert.equal(c.mode, 'solo');
+  assert.equal(c.boardEvery, 0);
+  assert.equal(c.triviaEvery, 0);
+  assert.equal(c.lives, 3);
+  assert.equal(sanitizeConfig({}).style, 'classic');
+  const r = rig();
+  bellGame(r);
+  const kinds = r.g.questions.map((q) => q.kind);
+  assert.deepEqual(kinds, [...kinds].sort((a, b) => (a === 'type_en') - (b === 'type_en')));
+});
+
+test('골든벨: 틀리면 목숨 -1, 0이면 탈락, 모두 틀리면 봐줌', () => {
+  const r = rig();
+  const { g } = r;
+  const [a, b, c] = bellGame(r);
+  // Q1: a 정답, b·c 오답 → b,c 목숨 1
+  answerQ(g, a, true); answerQ(g, b, false); answerQ(g, c, false);
+  assert.equal(g.phase, 'reveal');
+  assert.deepEqual([a, b, c].map((p) => g.players.get(p).lives), [2, 1, 1]);
+  assert.equal(g.lastReveal.bell.lost.length, 2);
+  g.host({ t: 'next' });
+  // Q2: 모두 틀림 → 아무도 안 잃음
+  answerQ(g, a, false); answerQ(g, b, false); answerQ(g, c, false);
+  assert.equal(g.lastReveal.bell.safe, true);
+  assert.deepEqual([a, b, c].map((p) => g.players.get(p).lives), [2, 1, 1]);
+  g.host({ t: 'next' });
+  // Q3: a,b 정답, c 안 냄(온라인) → c 탈락
+  answerQ(g, a, true); answerQ(g, b, true);
+  r.advance(60_000);
+  assert.equal(g.phase, 'reveal');
+  assert.equal(g.players.get(c).out, true);
+  assert.deepEqual(g.lastReveal.bell.out, [c]);
+  assert.equal(g.lastReveal.bell.alive, 2);
+  // 순위: 탈락자가 꼴찌
+  assert.equal(g.lastReveal.ranking.at(-1).pid, c);
+  assert.equal(g.lastReveal.ranking.at(-1).out, true);
+  g.host({ t: 'next' });
+  // Q4: 탈락자는 연습 — 안 내도 기다리지 않음, 점수 없음
+  const before = g.players.get(c).score;
+  answerQ(g, a, true); answerQ(g, b, true);
+  assert.equal(g.phase, 'reveal');
+  g.host({ t: 'next' });
+  answerQ(g, c, true); answerQ(g, a, true); answerQ(g, b, true);
+  assert.equal(g.players.get(c).score, before);
+  const res = r.sent.filter((o) => o.to === c && o.msg.t === 'result').at(-1).msg;
+  assert.equal(res.bell.practice, true);
+  assert.equal(res.ok, true);
+});
+
+test('골든벨: 패자부활전 — 탈락자만, 맞히면 목숨 1개로 돌아옴', () => {
+  const r = rig();
+  const { g } = r;
+  const [a, b, c] = bellGame(r, 3, { lives: 1 });
+  answerQ(g, a, true); answerQ(g, b, false); answerQ(g, c, true);
+  assert.equal(g.players.get(b).out, true);
+  g.host({ t: 'revive' });
+  assert.equal(g.reviveNext, true);
+  g.host({ t: 'next' });
+  assert.equal(g.q.revive, true);
+  const pq = r.sent.filter((o) => o.to === 'players' && o.msg.t === 'question').at(-1).msg;
+  assert.equal(pq.revive, true);
+  // 살아있는 친구는 안 기다림: 탈락자 b 만 내면 바로 공개
+  const sa = g.players.get(a).score;
+  answerQ(g, b, true);
+  assert.equal(g.phase, 'reveal');
+  assert.equal(g.players.get(b).out, false);
+  assert.equal(g.players.get(b).lives, 1);
+  assert.deepEqual(g.lastReveal.bell.revived, [b]);
+  assert.equal(g.players.get(a).lives, 1);   // 살아있는 친구는 안 잃음
+  assert.equal(g.players.get(a).score, sa);
+  // 다음은 보통 문제
+  g.host({ t: 'next' });
+  assert.ok(!g.q.revive);
+});
+
+test('골든벨: 1명 남으면 끝 + 우승자, 늦게 온 친구는 관객석, 스냅샷 복구', () => {
+  const r = rig();
+  const { g } = r;
+  const [a, b] = bellGame(r, 2, { lives: 1 });
+  const late = g.join({ name: '강바다' }).pid;
+  assert.equal(g.players.get(late).out, true);
+  answerQ(g, a, true); answerQ(g, b, false);
+  assert.equal(g.lastReveal.bell.over, true);
+  const snap = JSON.parse(JSON.stringify(g.snapshot()));
+  const g2 = Game.restore(snap, {});
+  assert.equal(g2.players.get(b).out, true);
+  assert.equal(g2.bellStart, 3 - 1);
+  g.host({ t: 'next' });
+  assert.equal(g.phase, 'final');
+  const f = r.hostMsgs(r.sent, 'final').at(-1);
+  assert.deepEqual(f.bell.winners, [a]);
+  assert.equal(f.podium[0], a);
+  const pf = r.sent.filter((o) => o.to === a && o.msg.t === 'final').at(-1).msg;
+  assert.equal(pf.bell.win, true);
+});
