@@ -342,3 +342,62 @@ test('카트: 정답 거리·3연속 부스트·따라잡기·빙글·앞 친구
   assert.equal(r3.find((x) => x.pid === d).race.d, Math.round(14 * 1.2));
   assert.ok(g.lastReveal.race.lapLen > 0);
 });
+
+// ───────── 반 전체 협동 보스전 ─────────
+function bossGame(r, n = 3, count = 4) {
+  const { g } = r;
+  for (const k of ['host', 'player']) { const f = g[k].bind(g); g[k] = (...x) => { const o = f(...x); if (Array.isArray(o)) r.sent.push(...o); return o; }; }
+  const W = Array.from({ length: 8 }, (_, i) => ({ id: `s${i}`, word: `word${i}`, meaning: `뜻${i}`, pos: '명', pic: '' }));
+  g.host({ t: 'setup', config: { style: 'boss', kinds: ['mc_en_ko'], words: W, count, order: 'sequential', mode: 'team' } });
+  const pids = ['홍길동', '김하나', '이두리', '박세찬'].slice(0, n).map((name) => g.join({ name }).pid);
+  g.host({ t: 'start' });
+  r.advance(3000);
+  return pids;
+}
+const ansB = (g, pid, ok) => g.player(pid, { t: 'answer', qi: g.qi, choice: ok ? g.q.answer : (g.q.answer + 1) % 4 });
+
+test('보스전: 체력·공격·콤보·먹은 단어·실패', () => {
+  const r = rig();
+  const { g } = r;
+  const [a, b, c] = bossGame(r);
+  assert.equal(g.config.mode, 'solo');
+  assert.equal(g.bossMax, Math.max(1000, Math.ceil(4 * 3 * 150 * 0.6 / 100) * 100));
+  // Q1: 3명 다 정답(빠름) → 정답률 100% 콤보 1 → 200×1.1 = 220씩
+  ansB(g, a, true); ansB(g, b, true); ansB(g, c, true);
+  assert.equal(g.lastReveal.boss.combo, 1);
+  assert.equal(g.lastReveal.boss.dmg, 660);
+  assert.equal(g.bossHp, g.bossMax - 660);
+  const res = r.sent.filter((o) => o.to === a && o.msg.t === 'result').at(-1).msg;
+  assert.equal(res.boss.dmg, 220);
+  assert.equal(res.total, 4);
+  g.host({ t: 'next' });
+  // Q2: 1명만 정답 → 정답률 33% → 콤보 끊김 + 보스가 단어를 먹음
+  ansB(g, a, true); ansB(g, b, false); ansB(g, c, false);
+  assert.equal(g.lastReveal.boss.combo, 0);
+  assert.equal(g.lastReveal.boss.ate.word, g.questions[1].word);
+  // 나머지도 다 틀려서 실패
+  g.host({ t: 'next' }); for (const p of [a, b, c]) ansB(g, p, false);
+  g.host({ t: 'next' }); for (const p of [a, b, c]) ansB(g, p, false);
+  assert.equal(g.lastReveal.boss.over, true);
+  g.host({ t: 'next' });
+  const f = r.hostMsgs(r.sent, 'final').at(-1);
+  assert.equal(f.boss.win, false);
+  assert.equal(f.boss.eaten.length, 3);
+});
+
+test('보스전: 체력 0 → 퇴치하면 바로 끝 + 스냅샷', () => {
+  const r = rig();
+  const { g } = r;
+  const [a, b] = bossGame(r, 2, 8);
+  let n = 0;
+  while (!g.bossKo && n++ < 8) { ansB(g, a, true); ansB(g, b, true); if (!g.bossKo) g.host({ t: 'next' }); }
+  assert.equal(g.bossKo, true);
+  assert.equal(g.lastReveal.boss.newKo, true);
+  assert.ok(g.qi < 7);   // 마지막 문제 전에 쓰러뜨림
+  const g2 = Game.restore(JSON.parse(JSON.stringify(g.snapshot())), {});
+  assert.equal(g2.bossKo, true);
+  assert.equal(g2.bossHp, 0);
+  g.host({ t: 'next' });
+  assert.equal(g.phase, 'final');
+  assert.equal(r.hostMsgs(r.sent, 'final').at(-1).boss.win, true);
+});

@@ -301,9 +301,11 @@ export class GameRoom extends DurableObject {
       if (!p.sid) continue;
       const teamRank = g.isTeam && p.team != null && teams[p.team] ? teams[p.team].rank : null;
       const place = g.isTeam ? teamRank : p.rank;
-      const rankPts = place && (g.isTeam ? (teams[p.team]?.score || 0) > 0 : p.score > 0) ? prizeFor(place) : 0; // 0점이면 등수 포인트 없음
-      const joinPts = (p.answered || 0) > 0 ? pz.join : 0;
-      const reason = rankPts ? `워드 레이스 ${g.isTeam ? '팀 ' : ''}${place}등` : '워드 레이스 참가';
+      const joined = (p.answered || 0) > 0;
+      // 보스전: 순위 없이 반 전체가 함께 — 퇴치하면 참가한 모두 2등 포인트
+      const rankPts = g.isBoss ? (g.bossKo && joined ? pz.second : 0) : place && (g.isTeam ? (teams[p.team]?.score || 0) > 0 : p.score > 0) ? prizeFor(place) : 0; // 0점이면 등수 포인트 없음
+      const joinPts = joined ? pz.join : 0;
+      const reason = g.isBoss ? (rankPts ? '워드 레이스 보스 퇴치' : '워드 레이스 보스전 참가') : rankPts ? `워드 레이스 ${g.isTeam ? '팀 ' : ''}${place}등` : '워드 레이스 참가';
       results.push({ pid: p.pid, studentId: p.sid, rank: p.rank, of, score: p.score, correct: p.correct || 0, bestStreak: p.bestStreak || 0, total: g.questions.length, team: p.team, teamRank, points: rankPts + joinPts, rankPts, joinPts, reason });
     }
     if (!results.length) return;

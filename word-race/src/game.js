@@ -105,9 +105,9 @@ export function sanitizeConfig(raw) {
   const c = raw && typeof raw === 'object' ? raw : {};
   const kinds = Array.isArray(c.kinds) ? [...new Set(c.kinds.filter((k) => KINDS.includes(k)))] : [];
   const t = c.time && typeof c.time === 'object' ? c.time : {};
-  const style = ['bell', 'race'].includes(c.style) ? c.style : 'classic';
+  const style = ['bell', 'race', 'boss'].includes(c.style) ? c.style : 'classic';
   const bell = style === 'bell';
-  const solo1 = style !== 'classic';   // 골든벨·카트는 개인전만
+  const solo1 = style !== 'classic';   // 골든벨·카트·보스전은 개인전(보스전은 반 전체 협동)
   return {
     style,
     lives: int(c.lives, 1, 3, 2),
@@ -327,6 +327,11 @@ function grammarQuestion(g, config, random) {
 export const RACE = { base: 10, speed: 4, boostEvery: 3, boostMul: 1.5, catchMul: 1.2, laps: 3, perQ: 14 };
 export const raceLap = (n) => Math.max(20, Math.round((n * RACE.perQ) / RACE.laps));   // 다 맞히면 3바퀴쯤
 
+// 반 전체 협동 보스전: 정답 = 공격 100 + 빠르기 0~100. 반 정답률 70% 이상이면 콤보 +1 (공격 ×(1+0.1×콤보), 최대 ×1.5)
+// 보스 체력 = 문제수 × 인원 × 150 × 0.6 → 반이 60% 정도 맞히면 쓰러뜨림. 정답률 60% 미만 단어는 보스가 "먹음" (다음 시간 복습)
+export const BOSS = { base: 100, speed: 100, comboAcc: .7, comboStep: .1, comboMaxMul: 1.5, hpRate: .6, eatAcc: .6 };
+export const bossHpFor = (nQ, nP) => Math.max(1000, Math.ceil((nQ * Math.max(1, nP) * 150 * BOSS.hpRate) / 100) * 100);
+
 // 골든벨: 쉬운 문제 → 어려운 문제 (객관식 → 뜻 쓰기 → 철자)
 const BELL_LEVEL = { mc_en_ko: 0, mc_ko_en: 1, trivia: 1, grammar: 2, type_ko: 3, type_en: 4 };
 function bellLevel(q) { return q.kind === 'grammar' ? (q.choices ? 2 : 4) : BELL_LEVEL[q.kind] ?? 2; }
@@ -425,7 +430,7 @@ function publicQuestion(q, total, config) {
   if (q.parts) pq.parts = q.parts;
   if (q.isTrivia && q.pic) pq.pic = q.pic;
   if (q.kind === 'grammar') { pq.gtype = q.gtype; pq.ask = q.ask; pq.part = q.part; pq.cat = q.cat; }
-  if (config && config.style === 'race') pq.style = 'race';
+  if (config && (config.style === 'race' || config.style === 'boss')) pq.style = config.style;
   if (config && config.style === 'bell') { pq.style = 'bell'; pq.level = bellLevel(q); if (q.revive) pq.revive = true; }
   return pq;
 }
@@ -482,6 +487,7 @@ export class Game {
     this.autoEndsAt = 0;           // 자동 다음 예정 시각 (0 = 없음)
     this.reviveNext = false;       // 골든벨: 다음 문제를 패자부활전으로
     this.bellStart = 0;            // 골든벨: 시작할 때 인원
+    this.bossHp = 0; this.bossMax = 0; this.combo = 0; this.bossKo = false; this.eaten = [];   // 보스전
   }
 
   // ── 출력/타이머 헬퍼 ──
@@ -545,6 +551,8 @@ export class Game {
   get isTeam() { return this.config.mode === 'team'; }
   get isBell() { return this.config.style === 'bell'; }
   get isRace() { return this.config.style === 'race'; }
+  get isBoss() { return this.config.style === 'boss'; }
+  bossInfo() { return { hp: this.bossHp, max: this.bossMax, combo: this.combo, ko: this.bossKo }; }
   raceInfo() { return { lapLen: raceLap(this.questions.length), laps: RACE.laps }; }
   get q() { return this.questions[this.qi]; }
 
@@ -697,6 +705,7 @@ export class Game {
     if (this.phase === 'reveal' && this.lastReveal) msg.reveal = this.lastReveal;
     if (this.phase === 'final') msg.podium = this.podium;
     if (this.isRace && this.phase !== 'lobby') msg.race = this.raceInfo();
+    if (this.isBoss && this.phase !== 'lobby') msg.boss = { ...this.bossInfo(), eaten: this.eaten };
     if (this.isBell && this.phase !== 'lobby') {
       msg.bell = { max: this.config.lives, alive: this.aliveCount(), start: this.bellStart, reviveNext: this.reviveNext };
       if (this.phase === 'final') msg.bell.winners = this.sorted().filter((p) => !p.out).map((p) => p.pid);
@@ -754,6 +763,8 @@ export class Game {
     }
     this.reviveNext = false;
     this.bellStart = this.players.size;
+    this.bossMax = this.bossHp = this.isBoss ? bossHpFor(this.questions.length, this.players.size) : 0;
+    this.combo = 0; this.bossKo = false; this.eaten = [];
     this.teamItems = this.isTeam ? Array.from({ length: this.config.teamCount }, () => this.freshItems()) : [];
     this.teamStats = [];
     this.leader = null;
@@ -780,6 +791,7 @@ export class Game {
     const cd = { t: 'countdown', endsAt: this.countdownEndsAt, total: this.questions.length, style: this.config.style };
     if (this.isBell) { cd.lives = this.config.lives; cd.alive = this.aliveCount(); }
     if (this.isRace) cd.race = this.raceInfo();
+    if (this.isBoss) cd.boss = this.bossInfo();
     this._emit('host', { ...cd, players: this.isBell ? this.playersList() : undefined });
     this._emit('players', cd);
     if (this.isTeam) for (const p of this.players.values()) if (p.online) this._emit(p.pid, { t: 'team', ...this.teamState(p.team) });
@@ -812,6 +824,7 @@ export class Game {
       const last = this.qi >= this.questions.length - 1;
       if (last) return this._final();
       if (this.isBell && this.bellOver() && !this.reviveNext) return this._final();
+      if (this.isBoss && this.bossKo) return this._final();   // 보스 퇴치 → 바로 끝
       const be = this.config.boardEvery;
       if (be > 0 && (this.qi + 1) % be === 0) return this._board();
       return this._beginQuestion(this.qi + 1);
@@ -903,6 +916,16 @@ export class Game {
       safe = !anyOk;
     }
     const bLost = [], bOut = [], bRevived = [];
+    // 보스전: 이번 문제 반 정답률 → 콤보
+    const boss = this.isBoss;
+    let bossMul = 1, bossAcc = 0;
+    if (boss) {
+      let of = 0, ok = 0;
+      for (const p of this.players.values()) { const a = this.answers.get(p.pid); if (a || p.online) { of++; if (a && a.ok) ok++; } }
+      bossAcc = of ? ok / of : 0;
+      this.combo = bossAcc >= BOSS.comboAcc ? this.combo + 1 : 0;
+      bossMul = Math.min(BOSS.comboMaxMul, 1 + BOSS.comboStep * this.combo);
+    }
     // 카트: 문제 전 순위가 하위 1/3 이면 따라잡기 부스트
     const race = this.isRace;
     const nPl = this.players.size;
@@ -922,7 +945,11 @@ export class Game {
         p.correct = (p.correct || 0) + 1;
         p.streak++;
         if (p.streak > (p.bestStreak || 0)) p.bestStreak = p.streak;
-        if (race) {
+        if (boss) {
+          let d = (BOSS.base + BOSS.speed * (Math.min(limitMs, Math.max(0, a.rem)) / limitMs)) * bossMul;
+          if (dbl) d *= 2;
+          gain = Math.round(d);
+        } else if (race) {
           let d = RACE.base + RACE.speed * (Math.min(limitMs, Math.max(0, a.rem)) / limitMs);
           rBoost = p.streak % RACE.boostEvery === 0;
           rPad = p.rank > catchFrom;
@@ -994,6 +1021,19 @@ export class Game {
     if (q.pic && !q.isTrivia) reveal.pic = q.pic;
     if (q.kind !== 'trivia') { reveal.word = q.word; reveal.meaning = q.meaning; }
     if (race) reveal.race = { ...this.raceInfo(), leader: ranking[0] ? ranking[0].score : 0 };
+    if (boss) {
+      const dmg = results.reduce((t, r) => t + r.gain, 0);
+      const wasKo = this.bossKo;
+      this.bossHp = Math.max(0, this.bossHp - dmg);
+      if (this.bossHp === 0) this.bossKo = true;
+      let ate = null;
+      if (bossAcc < BOSS.eatAcc && q.kind !== 'trivia' && q.word && !this.eaten.some((e) => e.word === q.word)) {
+        ate = { id: q.wordId || null, word: q.word, meaning: q.meaning };
+        this.eaten.push(ate);
+      }
+      const hits = results.filter((r) => r.gain > 0).map((r) => ({ pid: r.pid, dmg: r.gain }));
+      reveal.boss = { ...this.bossInfo(), dmg, acc: Math.round(bossAcc * 100), mul: bossMul, hits, mvp: fastest, ate, newKo: this.bossKo && !wasKo, over: this.bossKo || last };
+    }
     if (bell) {
       reveal.bell = {
         alive: this.aliveCount(), start: this.bellStart, lives: this.config.lives, lost: bLost, out: bOut, revived: bRevived,
@@ -1011,10 +1051,14 @@ export class Game {
     for (const p of this.players.values()) {
       const r = results[ri++];
       const res = {
-        t: 'result', qi: q.qi, ok: r.ok, gain: r.gain, score: p.score, rank: p.rank, of, streak: p.streak, answerText: q.answerText,
+        t: 'result', qi: q.qi, total: this.questions.length, ok: r.ok, gain: r.gain, score: p.score, rank: p.rank, of, streak: p.streak, answerText: q.answerText,
         items: { ...this.itemsOf(p) }, answered: r.answered, double: r.double, last,
       };
       if (q.kind === 'grammar') res.explain = q.explain;
+      if (boss) {
+        const b = reveal.boss;
+        res.boss = { dmg: r.gain, total: p.score, hp: b.hp, max: b.max, combo: b.combo, mul: b.mul, acc: b.acc, ko: b.ko, newKo: b.newKo, mvp: b.mvp === p.pid, ate: b.ate, over: b.over, classDmg: b.dmg };
+      }
       if (race) {
         // 바로 앞 친구(나보다 멀리 간 가장 가까운 친구)와 거리
         let ahead = null;
@@ -1067,11 +1111,14 @@ export class Game {
     const winners = this.isBell ? sorted.filter((p) => !p.out).map((p) => p.pid) : null;
     if (winners) hf.bell = { winners, start: this.bellStart };
     if (this.isRace) hf.race = this.raceInfo();
+    const bossEnd = this.isBoss ? { ...this.bossInfo(), win: this.bossKo, eaten: this.eaten, played: this.qi + 1 } : null;
+    if (bossEnd) hf.boss = bossEnd;
     this._emit('host', hf);
     const of = this.players.size;
     for (const p of this.players.values()) {
       const m = { t: 'final', rank: p.rank, of, score: p.score, podium: this.podium.includes(p.pid) };
       if (this.isRace) m.race = { ...this.raceInfo(), dist: p.score };
+      if (bossEnd) m.boss = { win: bossEnd.win, hp: bossEnd.hp, max: bossEnd.max, dmg: p.score, eaten: bossEnd.eaten };
       if (winners) m.bell = { win: !p.out, winners: winners.length, lives: p.lives ?? 0, lasted: p.out ? Math.max(0, p.outAt ?? 0) : this.qi + 1, total: this.qi + 1 };   // lasted: 버틴 문제 수
       const tb = this.teamBlock(p, teams);
       if (tb) m.team = tb;
@@ -1219,7 +1266,11 @@ export class Game {
       you: this.publicPlayer(p), items: { ...this.itemsOf(p) }, paused: this.paused, total: this.questions.length,
       style: this.config.style,
     };
-    if (this.isRace && this.phase !== 'lobby') m.race = { ...this.raceInfo(), dist: p.score };
+    if (this.isRace && this.phase !== 'lobby') {
+      let leader = 0; for (const o of this.players.values()) leader = Math.max(leader, o.score);
+      m.race = { ...this.raceInfo(), dist: p.score, leader, rank: p.rank, toBoost: RACE.boostEvery - (p.streak % RACE.boostEvery) };
+    }
+    if (this.isBoss && this.phase !== 'lobby') m.boss = { ...this.bossInfo(), dmg: p.score };
     if (this.isBell) { m.bell = { max: this.config.lives, alive: this.aliveCount(), start: this.bellStart, reviveNext: this.reviveNext }; }
     if (this.paused && this.phase === 'question') m.remaining = this.pausedRemaining;
     if (this.isTeam) {
@@ -1438,6 +1489,7 @@ export class Game {
       players: [...this.players.values()].map((p) => ({ ...p, online: false, last: p.last })),
       kicked: [...this.kicked], teamItems: this.teamItems, teamStats: this.teamStats, leader: this.leader, podium: this.podium,
       lastReveal: this.lastReveal, joinSeq: this.joinSeq, reviveNext: this.reviveNext, bellStart: this.bellStart,
+      bossHp: this.bossHp, bossMax: this.bossMax, combo: this.combo, bossKo: this.bossKo, eaten: this.eaten,
     };
   }
 
@@ -1458,6 +1510,7 @@ export class Game {
     g.joinSeq = snap.joinSeq || 0;
     g.reviveNext = !!snap.reviveNext;
     g.bellStart = snap.bellStart || 0;
+    Object.assign(g, { bossHp: snap.bossHp || 0, bossMax: snap.bossMax || 0, combo: snap.combo || 0, bossKo: !!snap.bossKo, eaten: snap.eaten || [] });
     for (const p of snap.players || []) g.players.set(p.pid, { ...p, online: false });
     g.phase = snap.phase;
     if (snap.phase === 'countdown') {
