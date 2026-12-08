@@ -13,21 +13,32 @@ import { itemName } from '/shared/catalog.js';
 import { say as speakWord, hush } from './speak.js';
 
 /* =========================================================
-   1. 1920×1080 화면 맞추기
+   1. 화면 맞추기: 16:9 → 1920×1080 설계, 4:3 쪽(가로/세로 < 1.6) → 1440×1080 설계
+   (교실 프로젝터 1024×768·1440×1080 에서 빈 띠 없이 글자를 크게. 카드들은 body.r43 CSS 로 다시 배치)
+   카트 레이스·보스전 게임 화면은 1920 배치를 그대로 쓴다 (트랙·보스 자리가 1920 기준)
    ========================================================= */
 const frame = $('#frame');
 const stageLayer = $('#stageLayer');
+let wideLock = false;   // true: 4:3 화면이어도 1920 배치 (레이스·보스전 진행 중)
 function fit() {
   const W = window.innerWidth, H = window.innerHeight;
-  const s = Math.min(W / 1920, H / 1080);
-  window.__frameScale = s;
+  const narrow = W / H < 1.6 && !wideLock;
+  const FW = narrow ? 1440 : 1920, FH = 1080;
+  const s = Math.min(W / FW, H / FH);
+  window.__frameScale = s; window.__frameW = FW;
   document.documentElement.style.setProperty('--fscale', s);
+  document.documentElement.style.setProperty('--fw', FW + 'px');
+  if (document.body.classList.contains('r43') !== narrow) document.body.classList.toggle('r43', narrow);
+  frame.style.width = FW + 'px';
   frame.style.transform = `translate(-50%,-50%) scale(${s})`;
-  const w = 1920 * s, h = 1080 * s;
+  const w = FW * s, h = FH * s;
   Object.assign(stageLayer.style, { left: (W - w) / 2 + 'px', top: (H - h) / 2 + 'px', width: w + 'px', height: h + 'px' });
+  // 설계 폭이 바뀌면 칸 수를 계산해 그리는 대기실을 다시 그린다
+  if (fit.fw !== FW) { const first = fit.fw == null; fit.fw = FW; if (!first) queueMicrotask(() => { try { lobby?.refresh(); } catch {} }); }
 }
 fit();
 window.addEventListener('resize', fit);
+function setWideLock(on) { on = !!on; if (on === wideLock) return; wideLock = on; fit(); }
 
 /* =========================================================
    2. 상태 + 모듈 (없으면 대체)
@@ -164,8 +175,11 @@ function showSleep(title = '잠자는 중이에요', sub = '화면을 클릭하�
    4. 화면 전환
    ========================================================= */
 const screens = { setup: $('#scrSetup'), lobby: $('#scrLobby'), game: $('#scrGame'), board: $('#scrBoard'), final: $('#scrFinal') };
+// 레이스·보스전 게임 동안은 1920 배치 (시상식·대기실은 다시 화면 비율대로)
+const syncWide = () => setWideLock(!!state.boss || (!!state.race && state.phase !== 'final' && state.phase !== 'lobby'));
 function show(name) {
   state.screen = name;
+  syncWide();
   if (name === 'setup' || name === 'lobby') ssSet('wr.host.screen', name);
   for (const [k, n] of Object.entries(screens)) {
     const on = k === name;
@@ -636,6 +650,9 @@ function showPointsAwarded(m) {
 }
 
 function onMsg(m) {
+  try { onMsg0(m); } finally { syncWide(); }
+}
+function onMsg0(m) {
   if (typeof m.now === 'number') offset = m.now - Date.now();
   switch (m.t) {
     case 'hello': return onHello(m);
@@ -643,6 +660,7 @@ function onMsg(m) {
     case 'countdown':
       document.getElementById('ptsCard')?.classList.remove('show');
       state.phase = 'countdown'; state.paused = false; state.qi = -1;
+      confettiFx.clear(); st('clearConfetti');
       if (m.total) state.total = m.total;
       setAutoEnds(0);
       if (m.style === 'bell') {
@@ -664,6 +682,7 @@ function onMsg(m) {
       state.phase = 'question'; state.paused = false;
       state.qi = m.qi ?? state.qi; if (m.total) state.total = m.total;
       setAutoEnds(0); hush();
+      confettiFx.clear(); st('clearConfetti');
       if (state.bell) { state.bell.reviveNext = false; if (m.level != null) state.bell.levels.add(m.level); }
       show('game');
       game.showQuestion(m);
@@ -783,7 +802,9 @@ function onHello(m) {
   } else if (state.phase === 'final') {
     if (race || raceP) dropRace();
     show('final');
-    const fb = state.boss ? { ...m.boss, win: !!m.boss?.ko, eaten: m.boss?.eaten || [] } : undefined;
+    // 서버가 결과 화면 새로고침용으로 win(퇴치) · played(푼 문제 수)를 준다 (예전 서버면 ko 로)
+    const fb = state.boss ? { ...m.boss, win: !!(m.boss?.win ?? m.boss?.ko), played: m.boss?.played ?? ((state.qi | 0) + 1), eaten: m.boss?.eaten || [] } : undefined;
+    if (fb && state.boss) state.boss.ko = fb.win;
     if (fb) saveEaten(fb.eaten);
     board.showFinal({ ranking: state.ranking, teams: state.teams, podium: m.podium, bell: m.bell?.winners ? { winners: m.bell.winners, start: m.bell.start } : undefined, boss: fb }, { restore: true });
   }

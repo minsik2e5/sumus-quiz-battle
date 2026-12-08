@@ -53,7 +53,8 @@ export function createLobby(root, ctx) {
 
   // 카드 칸 나누기: 카드가 가장 크게 보이는 열 수
   function gridFit(n) {
-    const W = 1230, H = 740, G = 16;
+    // 출석판 칸 크기 (빔 설계 폭: 16:9 = 1920, 4:3 = 1440 → 왼쪽 QR 칸이 좁아짐)
+    const W = (window.__frameW || 1920) < 1900 ? 852 : 1230, H = 740, G = 16;
     let best = { cols: 4, rows: 3, h: 0, score: -1 };
     for (let cols = 3; cols <= 9; cols++) {
       const rows = Math.max(cols <= 4 ? 2 : 1, Math.ceil(n / cols));
@@ -140,7 +141,7 @@ export function createLobby(root, ctx) {
         if (c.wait) return `<div class="kid wait"><span class="no">${c.no}</span><span class="slot">${icon('user')}</span><span class="nm">${esc(c.wait.name)}</span></div>`;
         const p = c.p, off = p.online === false;
         return `<div class="kid ${off ? 'off' : ''} ${c.guest ? 'guest' : ''} ${fresh.has(p.pid) && !firstRender ? 'pop' : ''}" data-pid="${esc(p.pid)}" title="눌러서 내보내기">
-          ${c.no ? `<span class="no">${c.no}</span>` : ''}${isNew(p.pid) && !off ? '<span class="new">방금</span>' : `<span class="ok">${icon(off ? 'zzz' : 'check', '', 3)}</span>`}
+          ${c.no ? `<span class="no">${c.no}</span>` : ''}<span class="ok${isNew(p.pid) && !off ? ' fresh' : ''}">${icon(off ? 'zzz' : 'check', '', 3)}</span>
           ${avatarHtml(p, av)}<span class="nmp">${plateHtml(p.name, p.avatar, { size: 'md' })}</span></div>`;
       };
       R.innerHTML = `

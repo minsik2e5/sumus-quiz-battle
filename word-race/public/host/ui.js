@@ -18,12 +18,35 @@ export function feed(html, { color = '', ms = 4200 } = {}) {
   setTimeout(() => { t.classList.add('out'); setTimeout(() => t.remove(), 420); }, ms);
 }
 
-/** 큰 배너 (새로운 1등!, 상식 퀴즈! 등) */
+/** 큰 배너 (새로운 1등!, 상식 퀴즈! 등). 한 번에 하나씩: 앞 배너가 끝나면 다음 배너 (겹치지 않게).
+ *  너무 오래 기다린 배너(4초+)는 건너뛴다. 새 문제가 오면 clearBanners() 로 줄을 비운다 */
+const bq = [];
+let bCur = null, bTimer = 0;
+const BANNER_STALE = 4000;
 export function banner(html, { cls = '', ms = 2200 } = {}) {
   const t = el(`<div class="banner ${cls}">${html}</div>`);
-  $('#frame').append(t);
-  setTimeout(() => { t.classList.add('out'); setTimeout(() => t.remove(), 500); }, ms);
+  bq.push({ t, ms, at: performance.now() });
+  if (!bCur) nextBanner();
   return t;
+}
+function nextBanner() {
+  clearTimeout(bTimer); bCur = null;
+  let it;
+  while ((it = bq.shift()) && performance.now() - it.at > BANNER_STALE) { /* 늦은 배너는 버림 */ }
+  if (!it) return;
+  bCur = it;
+  $('#frame').append(it.t);
+  bTimer = setTimeout(() => {
+    it.t.classList.add('out');
+    setTimeout(() => it.t.remove(), 450);
+    // 다음 배너는 앞 배너가 사라지기 시작하고 조금 뒤에
+    bTimer = setTimeout(nextBanner, 260);
+  }, it.ms);
+}
+export function clearBanners() {
+  bq.length = 0; clearTimeout(bTimer);
+  if (bCur) { const t = bCur.t; t.classList.add('out'); setTimeout(() => t.remove(), 450); }
+  bCur = null;
 }
 
 let modalResolve = null;

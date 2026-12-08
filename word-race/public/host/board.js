@@ -4,7 +4,7 @@ import { banner } from './ui.js';
 import { icon } from './ic.js';
 import { plateHtml } from '/shared/plate.js';
 import { overtakesOf } from './game.js';
-import { HEART_SVG, bellSvg, namesHtml } from './bell.js';
+import { HEART_SVG, bellSvg } from './bell.js';
 import { bossSvg } from '/play/boss.js';
 
 export function createBoard(root, finalRoot, ctx) {
@@ -48,7 +48,7 @@ export function createBoard(root, finalRoot, ctx) {
     root.innerHTML = `
       <div class="board-title"><h1>${icon('chart-bar')}${title}</h1>${sub ? `<small>${sub}</small>` : ''}</div>
       ${team ? `<div class="board-teams card"><h2>${icon('users')}팀 순위</h2><div class="trows" id="bTeams"></div><small class="foot">팀 점수 = 팀원 점수 평균</small></div>` : ''}
-      <div class="board-list card"><h2>${team ? `${icon('user')}개인 순위` : ''}</h2><div class="brows" id="bRows">${byPrev.map(rowHtml).join('')}</div></div>
+      <div class="board-list card"><h2>${team ? `${icon('user')}개인 순위` : ''}</h2><div class="brows" id="bRows">${byPrev.map(rowHtml).join('')}</div>${ranking.length > top.length ? `<div class="b-more">${icon('users')}외 ${ranking.length - top.length}명</div>` : ''}</div>
       <div class="board-next-box">${ctx.autoBoxHtml()}${reviveBtnHtml()}<button class="btn mid pink board-next next-btn" data-b="next">${boardNextLabel()}<i class="nring"></i></button></div>`;
     ctx.st('setMode', 'game');
 
@@ -164,7 +164,7 @@ export function createBoard(root, finalRoot, ctx) {
         <div class="bf-rays"></div>
         <div class="bf-top" id="bfTop">${bellSvg('bf-bell')}<h1 class="bf-title"><span>골든벨!</span></h1></div>
         ${hasStage ? '' : `<div class="bf-avas">${winners.map(p => `<div class="bf-ava">${avatarHtml(p, n > 3 ? 150 : 220, { mood: 'happy' })}${plateHtml(p.name, p.avatar, { size: 'lg' })}</div>`).join('')}</div>`}
-        <div class="bf-sub" id="bfSub">${n === 1 ? `<b>${esc(winners[0].name)}</b><span>${qn}문제 끝까지 살아남았어요!</span>` : `<b>${n}명</b><span>${qn}문제 끝까지 살아남았어요! · ${namesHtml(winners, 6)}</span>`}</div>
+        <div class="bf-sub ${n > 1 ? 'many' : ''} ${n > 8 ? 'lots' : ''}" id="bfSub">${n === 1 ? `<b>${esc(winners[0].name)}</b><span>${qn}문제 끝까지 살아남았어요!</span>` : `<b>${n}명</b><span><em>${qn}문제 끝까지 살아남았어요!</em><i class="bf-names">${winners.map(p => `<u>${esc(p.name || '')}</u>`).join('')}</i></span>`}</div>
       </div>
       <div class="final-panel card bf-panel" id="fPanel">
         <h2>${bellSvg('bf-mini')}골든벨 결과</h2>
@@ -179,6 +179,7 @@ export function createBoard(root, finalRoot, ctx) {
       </div>`;
     const top = $('#bfTop', finalRoot), sub = $('#bfSub', finalRoot), panel = $('#fPanel', finalRoot), btns = $('#fBtns', finalRoot), wrap = $('.bell-final', finalRoot);
     ctx.bgm(null);
+    podiumView();
     ctx.st('setMode', 'podium');
     const pids = [...bell.winners, ...rk.map(p => p.pid).filter(id => !bell.winners.includes(id))];
     if (restore) {
@@ -319,9 +320,54 @@ async function showBossFinal({ ranking = [], boss: fb }, { restore = false } = {
     if (bossFinal.win) setTimeout(() => cheerAll(bossFinal.pids), 900);
   }
 
+  /* ---------------- 시상식 자리 맞추기 ----------------
+     오른쪽 순위판을 피해 왼쪽 빈 곳 가운데에 3D 시상대가 오게 카메라를 밀고(podiumView),
+     이름 카드는 3D 시상대 바로 위 가로 자리에 하나씩 (podiumSpots: 카메라가 다 온 뒤 기준 화면 좌표) */
+  function freeCenter() {
+    const fw = finalRoot.offsetWidth || window.__frameW || 1920;
+    const panel = $('#fPanel', finalRoot);
+    const right = panel ? panel.offsetLeft - 20 : fw;
+    return { fw, cx: Math.max(.3, Math.min(.5, right / 2 / fw)) };
+  }
+  function podiumView() {
+    const { cx } = freeCenter();
+    finalRoot.style.setProperty('--fcx', (cx * 100).toFixed(2) + '%');
+    ctx.st('podiumView', { cx });
+  }
+  function placeCards(cards) {
+    const box = $('#fCards', finalRoot);
+    if (!box || !ctx.hasStage()) return;
+    let r = null;
+    try { r = ctx.stage?.podiumSpots?.(); } catch {}
+    if (!r || !r.spots || !r.cw) return;
+    const k = (finalRoot.offsetWidth || 1920) / r.cw;   // 무대 px → 설계 px
+    const xs = r.spots.map(p => p.x * k);
+    const gap = Math.min(xs[0] - xs[1], xs[2] - xs[0]);
+    const ph = Math.max(0, ...cards.map(c => c.offsetHeight || 0));
+    if (ph) box.style.setProperty('--ph', ph + 'px');
+    box.classList.add('placed');
+    box.style.setProperty('--cw', Math.round(Math.max(150, Math.min(300, gap - 14))) + 'px');
+    for (const c of cards) {
+      const place = +c.dataset.place; if (!place) continue;
+      c.style.left = xs[place - 1].toFixed(1) + 'px';
+    }
+    requestAnimationFrame(() => cards.forEach(c => { const np = c.querySelector('.pc-np'); if (np) shrinkTo(np); }));
+  }
+  // 카드 폭에 이름이 안 들어가면 이름표 글자를 줄인다
+  function shrinkTo(np) {
+    const plate = np.firstElementChild; if (!plate) return;
+    let fs = parseFloat(getComputedStyle(plate).getPropertyValue('--np-fs')) || 40;
+    let guard = 12;
+    // 이름표의 원래 폭(줄이지 않은 폭)을 재서 칸보다 크면 줄인다 (소수점만 넘쳐도 '…'가 붙으므로 2px 여유)
+    const box = np.parentElement, cs = getComputedStyle(box), avail = box.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);   // 카드 안쪽 폭 (.pc-np 는 글자 폭만큼만 넓어서 기준이 못 됨)
+    const over = () => { plate.style.maxWidth = 'none'; plate.style.flex = 'none'; const w = plate.offsetWidth; plate.style.maxWidth = plate.style.flex = ''; return w > avail - 2; };
+    while (guard-- > 0 && over() && fs > 22) { fs -= 3; plate.style.setProperty('--np-fs', fs + 'px'); }
+  }
+
   /* ---------------- 최종 ---------------- */
   async function showFinal(m, opt = {}) {
     bossFinal = null;
+    finalRoot.style.removeProperty('--fcx');
     if (ctx.isBoss?.() && m.boss) return showBossFinal(m, opt);
     if (ctx.isBell?.() && m.bell?.winners?.length) return showBellFinal(m, opt);
     return showClassicFinal(m, opt);
@@ -333,12 +379,15 @@ async function showBossFinal({ ranking = [], boss: fb }, { restore = false } = {
     const pod = (podium && podium.length ? podium : rk.slice(0, 3).map(p => p.pid)).map(pid => rk.find(p => p.pid === pid) || ctx.player(pid)).filter(Boolean);
     const ts = (teams || []).slice().sort((a, b) => a.rank - b.rank);
     const hasStage = ctx.hasStage();
+    // 공동 순위: 메달·시상대 숫자는 자리 번호(i+1)가 아니라 실제 순위 (1·2·2 등)
+    const medalOf = (p, i) => Math.max(1, Math.min(3, +p?.rank || i + 1));
+    const ranks = [0, 1, 2].map(i => (pod[i] ? medalOf(pod[i], i) : i + 1));
 
     finalRoot.innerHTML = `
       <div class="final-title" id="fTitle"><h1>${icon('trophy')}최종 결과</h1></div>
       <div class="podium-cards" id="fCards">${[1, 0, 2].map(i => pod[i] ? `
-        <div class="pcard p${i + 1}" data-place="${i + 1}" ${tcStyle(pod[i])}>
-          <div class="pc-medal">${i + 1}</div>${avatarHtml(pod[i], i === 0 ? 130 : 108, hasStage ? avOpt(pod[i]) : { ...avOpt(pod[i]), mood: 'happy' })}
+        <div class="pcard p${i + 1}" data-place="${i + 1}" data-rank="${medalOf(pod[i], i)}" ${tcStyle(pod[i])}>
+          <div class="pc-medal">${medalOf(pod[i], i)}</div>${avatarHtml(pod[i], i === 0 ? 130 : 108, hasStage ? avOpt(pod[i]) : { ...avOpt(pod[i]), mood: 'happy' })}
           <div class="pc-np">${plateHtml(pod[i].name, pod[i].avatar, { size: 'lg' })}</div><span>${(pod[i].score || 0).toLocaleString('ko-KR')}${unit()}</span>
         </div>` : '<div class="pcard empty"></div>').join('')}</div>
       ${hasStage ? '' : `<div class="html-podium">${[1, 0, 2].map(i => `<div class="hp hp${i + 1}"><span>${i + 1}</span></div>`).join('')}</div>`}
@@ -354,11 +403,14 @@ async function showBossFinal({ ranking = [], boss: fb }, { restore = false } = {
     const cards = $$('.pcard', finalRoot);
     const panel = $('#fPanel', finalRoot), btns = $('#fBtns', finalRoot);
     ctx.bgm(null);
+    podiumView();
     ctx.st('setMode', 'podium');
+    placeCards(cards);
 
     if (restore) {
-      ctx.st('podium', pod.map(p => p.pid), { ranking: rk, teams: ts });
+      ctx.st('podium', pod.map(p => p.pid), { ranking: rk, teams: ts, ranks });
       cards.forEach(c => c.classList.add('in'));
+      requestAnimationFrame(() => cards.forEach(c => { const np = c.querySelector('.pc-np'); if (np) shrinkTo(np); }));
       panel.classList.add('in'); btns.classList.add('in');
       ctx.bgm('podium');
       return;
@@ -372,7 +424,7 @@ async function showBossFinal({ ranking = [], boss: fb }, { restore = false } = {
     await sleep(2600);
     if (tok !== token) return;
     ov.hidden = true; ov.innerHTML = ''; ov.className = 'overlay';
-    ctx.st('podium', pod.map(p => p.pid), { ranking: rk, teams: ts });
+    ctx.st('podium', pod.map(p => p.pid), { ranking: rk, teams: ts, ranks });
 
     // 2) 3등 → 2등 → 1등
     for (const place of [3, 2, 1]) {
@@ -381,6 +433,7 @@ async function showBossFinal({ ranking = [], boss: fb }, { restore = false } = {
       await sleep(place === 1 ? 1500 : 1100);
       if (tok !== token) return;
       c.classList.add('in');
+      { const np = c.querySelector('.pc-np'); if (np) { shrinkTo(np); setTimeout(() => shrinkTo(np), 800); } }   // 화면이 보인 뒤(글꼴까지) 다시 재서 이름이 잘리지 않게
       { const sc = c.querySelector(':scope > span:last-child'), to = pod[place - 1]?.score || 0; if (sc) countUp(sc, 0, to, 1100, v => Math.round(v).toLocaleString('ko-KR') + unit()); }
       if (place === 1) {
         const fl = el('<div class="final-flash"></div>'); finalRoot.append(fl); setTimeout(() => fl.remove(), 1000);

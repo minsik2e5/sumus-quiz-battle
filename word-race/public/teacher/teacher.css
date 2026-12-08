@@ -56,7 +56,7 @@ a { color: inherit; }
 
 /* ---------- 입력 ---------- */
 .field { display: block; text-align: left; margin: 0 0 12px; }
-.field > span { display: block; font-size: 14px; font-weight: 800; color: var(--sub); margin: 0 0 6px 4px; }
+.field > span { display: block; font-size: 15px; font-weight: 800; color: var(--sub); margin: 0 0 6px 4px; }
 .field input, .field textarea, .inline-form input, .reason, .amt, textarea, .tin, .rq-ded input, .it-rule select, .it-n {
   width: 100%; border: 2px solid var(--line2); background: #fff; border-radius: var(--r-sm); outline: none;
   transition: border-color .15s, box-shadow .15s;
@@ -241,7 +241,7 @@ th.r, td.r { text-align: right; }
 .pill.ok { background: var(--pass-t); color: var(--pass-d); }
 .pill.no { background: var(--paper); color: var(--faint); }
 .rk { display: inline-flex; align-items: baseline; gap: 1px; padding: 2px 8px 1px; border-radius: var(--r-xs); font: 400 15px var(--f-disp); background: var(--paper); color: var(--sub); margin-right: 4px; }
-.rk small { font-size: 11px; opacity: .7; }
+.rk small { font-size: 12.5px; opacity: .75; }
 .rk.r1 { background: var(--quiz-t); color: var(--quiz-d); }
 .rk.r2 { background: #EEF0F5; color: #5A6378; }
 .rk.r3 { background: #FBE6D6; color: #9A5523; }

@@ -8,6 +8,8 @@ import { icon } from './ic.js';
 const TEAM_COLORS = ['#ff5c6c', '#3d8bff', '#2fbf71', '#ffb800'];
 const ITEM_ICON = { first: 'bulb', pic: 'photo', double: 'multiplier-2x' };
 const PAL = [0xff5d7d, 0x3d9bff, 0xffb21e, 0x22c27a, 0xffcf3f, 0xff8fd0, 0xa99bff, 0x5fd3be];
+const AUD_Y = -.72, AUD_Z = 5.0;   // 골든벨 관객석 띠 (무대 앞 아래)
+const PODX = 3.15;   // 시상대 2·3등 자리 (가운데에서)
 const SET = { lobby: new THREE.Vector3(0, 0, 0), game: new THREE.Vector3(44, 0, 0), podium: new THREE.Vector3(88, 0, 0) };
 const CAM = {
   lobby: { el: .52, az: .2, V: 15.5, t: new THREE.Vector3(0, 1.1, .4) },
@@ -23,6 +25,9 @@ const CSS = `
 .wrs-tag i{width:10px;height:10px;border-radius:50%;background:var(--c,#FF6FA0);border:0;box-shadow:0 0 0 2px rgba(255,255,255,.9);flex:none;margin-top:-2px}
 .wrs-tag span{max-width:var(--tagw,170px);overflow:hidden;text-overflow:ellipsis}
 .wrs-ov.dense .wrs-tag{font-size:16px;padding:3px 11px 1px 8px}
+.wrs-ov.crowd .wrs-chk{display:none}
+.wrs-ov.crowd .wrs-tag.ans{background:#DDF7EE;color:#0E7F63;box-shadow:0 0 0 3px #22C39C,0 6px 14px -4px rgba(18,160,126,.4)}
+.wrs-ov.crowd .wrs-tag.ans i{background:#22C39C}
 .wrs-tag.off{opacity:.5}
 .wrs-tag.big{font-size:28px;padding:7px 20px 4px 13px}
 .wrs-chk{position:absolute;left:14px;top:-50px;width:42px;height:42px;border-radius:50%;background:#22C39C;color:#fff;font-size:24px;display:flex;align-items:center;justify-content:center;box-shadow:0 4px 0 #12A07E,0 8px 14px -4px rgba(18,160,126,.45);border:0;animation:wrsPop .35s cubic-bezier(.3,1.8,.5,1)}
@@ -173,21 +178,27 @@ export async function createStage(container, opts = {}) {
     vgr.addColorStop(0, 'rgba(255,255,255,0)'); vgr.addColorStop(.3, 'rgba(255,255,255,1)'); vgr.addColorStop(1, 'rgba(255,255,255,1)'); vg.fillStyle = vgr; vg.fillRect(0, 0, 4, 64);
     const vtex = new THREE.CanvasTexture(vc); own.push(vtex);
     const vm = new THREE.MeshBasicMaterial({ color: '#EEE9F7', map: vtex, transparent: true, opacity: 0, depthWrite: false, toneMapped: false }); own.push(vm);
-    const veil = new THREE.Mesh(new THREE.PlaneGeometry(40, 4.6), vm); own.push(veil.geometry);
-    veil.position.set(0, 2.3, .14); veil.renderOrder = 2; veil.visible = false; g.add(veil);
+    const veil = new THREE.Mesh(new THREE.PlaneGeometry(40, 1.5), vm); own.push(veil.geometry);
+    veil.position.set(0, AUD_Y + .55, AUD_Z + .75); veil.renderOrder = 2; veil.visible = false; g.add(veil);
     sets.game.veil = veil;
+    // 골든벨 관객석 바닥: 무대 앞 낮은 띠 (탈락한 친구들이 작게 서서 응원). 처음부터 만들어 두고 보이기만 바꾼다
+    const pit = mesh(k.rbox(38, .12, 2.2, .05), M('#efe6fb'), 0, AUD_Y - .06, AUD_Z - .3, g); pit.castShadow = false; pit.visible = false;
+    sets.game.pit = pit;
   }
   // ---------- PODIUM set ----------
   {
     const g = sets.podium = new THREE.Group(); g.position.copy(SET.podium); scene.add(g);
     mesh(k.rbox(40, .7, 9, .25), M('#f6cbd9'), 0, -.35, -1, g); mesh(k.rbox(39.6, .08, 8.6, .04), M('#fff4ec'), 0, 0, -1, g);
-    const steps = [[0, 2.2, '#ffd75e', '1'], [-2.7, 1.45, '#d9def0', '2'], [2.7, .9, '#f6b993', '3']];
+    // 시상대 간격: 위에 뜨는 이름 카드(HTML)가 시상대마다 하나씩 겹치지 않게 조금 벌려 둔다
+    const steps = [[0, 2.2, '#ffd75e', '1'], [-PODX, 1.45, '#d9def0', '2'], [PODX, .9, '#f6b993', '3']];
     sets.podium.stepObjs = [];
+    // 숫자판 재질 1·2·3 (공동 순위면 시상대 숫자를 바꿔 끼운다: 1·2·2 등. 같은 종류 재질이라 셰이더가 새로 생기지 않음)
+    sets.podium.numMats = ['1', '2', '3'].map(n => { const lm = new THREE.MeshBasicMaterial({ map: letterTex(n), transparent: true, toneMapped: false }); own.push(lm); return lm; });
+    sets.podium.numPlanes = [];
     sets.podium.tops = steps.map(([x, h, c, n]) => {
       const st = mesh(k.rbox(2.6, h, 2.4, .18), M(c), x, h / 2, 0, g);
-      const lm = new THREE.MeshBasicMaterial({ map: letterTex(n), transparent: true, toneMapped: false }); own.push(lm);
-      const p = new THREE.Mesh(k.G('nplane', () => new THREE.PlaneGeometry(1.1, 1.1)), lm); p.position.set(x, h / 2, 1.22); g.add(p);
-      sets.podium.stepObjs.push(st, p);
+      const p = new THREE.Mesh(k.G('nplane', () => new THREE.PlaneGeometry(1.1, 1.1)), sets.podium.numMats[+n - 1]); p.position.set(x, h / 2, 1.22); g.add(p);
+      sets.podium.stepObjs.push(st, p); sets.podium.numPlanes.push(p);
       return new THREE.Vector3(x, h, 0);
     });
     [[-9, .5, -1.5], [9, .5, -1.5], [-9.5, 1.0, -3.6], [9.5, 1.0, -3.6]].forEach(([x, h, z]) => mesh(k.rbox(9, h, 2.2, .15), M(h > .6 ? '#e3dcf6' : '#efe6fb'), x, h / 2, z, g));
@@ -197,7 +208,7 @@ export async function createStage(container, opts = {}) {
     // spot beams
     const bt = document.createElement('canvas'); bt.width = 4; bt.height = 128; const bg = bt.getContext('2d'); const gr = bg.createLinearGradient(0, 0, 0, 128); gr.addColorStop(0, 'rgba(255,255,255,0)'); gr.addColorStop(1, 'rgba(255,255,255,1)'); bg.fillStyle = gr; bg.fillRect(0, 0, 4, 128);
     const btex = new THREE.CanvasTexture(bt); own.push(btex);
-    [[-2.7, '#ffe9a8'], [0, '#ffffff'], [2.7, '#ffd0e4']].forEach(([x, c], i) => {
+    [[-PODX, '#ffe9a8'], [0, '#ffffff'], [PODX, '#ffd0e4']].forEach(([x, c], i) => {
       const bm = new THREE.MeshBasicMaterial({ color: c, map: btex, transparent: true, opacity: .07, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, toneMapped: false }); own.push(bm);
       const b = new THREE.Mesh(k.cyl(.25, 1.8, 12, 24, true), bm); b.position.set(x, 6, -.2); g.add(b);
       anim.push(t => { b.rotation.z = Math.sin(t * .8 + i * 2) * .12; });
@@ -212,6 +223,7 @@ export async function createStage(container, opts = {}) {
     for (let i = 0; i < n; i++) { d.scale.setScalar(0); d.updateMatrix(); im.setMatrixAt(i, d.matrix); im.setColorAt(i, new THREE.Color(1, 1, 1)); }
     return {
       im, spawn(f) { const q = P[head]; head = (head + 1) % n; f(q); im.setColorAt(P.indexOf(q), q.c); im.instanceColor.needsUpdate = true; },
+      clear() { for (let i = 0; i < n; i++) { P[i].life = 0; d.scale.setScalar(0); d.updateMatrix(); im.setMatrixAt(i, d.matrix); } im.instanceMatrix.needsUpdate = true; this.dirty = false; },
       tick(dt, g, drag, shrink) {
         let any = false;
         for (let i = 0; i < n; i++) {
@@ -420,17 +432,13 @@ export async function createStage(container, opts = {}) {
     p.head.appendChild(d); setTimeout(() => d.remove(), 1800);
     p.tempMood = 'sad'; p.tempUntil = now + 1.6; p.av.bounce(.3);
   }
-  // 골든벨 무대 배치: 살아있는 친구 = 앞 받침대 한 줄(big 이면 크게), 탈락한 친구 = 뒤 계단(관객석) 작게
+  // 골든벨 무대 배치: 살아있는 친구 = 앞 받침대 한 줄(big 이면 크게), 탈락한 친구 = 무대 앞 아래 관객석 띠(작게·흐리게)
+  // (관객이 살아있는 줄 사이·뒤에 섞이지 않게 따로 낮은 띠. 관객이 있으면 카메라가 살짝 내려가 띠 자리를 만든다)
   function bellLayout(list, homes, scales, big) {
     const alive = list.filter(p => !seatOut(p)), aud = list.filter(p => seatOut(p));
     const n = alive.length, an = aud.length;
-    // 크게 보여 줄 때도 관객석 자리(양옆)는 비워 둔다: 관객이 있으면 큰 줄의 폭을 줄이고, 너무 좁아지면 크게 하지 않는다
-    let bigSp = Math.min(3.9, 25 / Math.max(1, n));
-    if (big && an && n > 1) { const hMax = 12.5 - .7 - (Math.ceil(an / 4) - 1) * 1.4 - 1.05; bigSp = Math.min(bigSp, hMax / ((n - 1) / 2 + .75)); if (bigSp < 2.2) big = false; }
-    let bigHalf = -1;
     if (big && n && n <= 8) {
-      const spacing = bigSp, sc = Math.max(.9, Math.min(2.1, spacing / 1.6));
-      bigHalf = (n - 1) * spacing / 2 + 1.2 * sc;
+      const spacing = Math.min(3.9, 25 / Math.max(1, n)), sc = Math.max(.9, Math.min(2.1, spacing / 1.6));
       alive.forEach((p, i) => { homes.set(p, new THREE.Vector3(SET.game.x + (i - (n - 1) / 2) * spacing, .8, 1.6)); scales.set(p, sc); });
       sets.game.peds.clear();
     } else {
@@ -441,29 +449,22 @@ export async function createStage(container, opts = {}) {
       const peds = sets.game.peds; peds.clear();
       alive.forEach(p => { const h = homes.get(p); const m = new THREE.Mesh(k.cyl(.62, .66, .14, 28), k.clay('#ffe3ec')); m.position.set(h.x - SET.game.x, h.y + .07, h.z); m.scale.setScalar(scales.get(p)); m.receiveShadow = true; peds.add(m); });
     }
-    // 관객석(뒤 계단): 살아있는 친구 줄의 양옆 빈자리부터 (가운데 앞줄 머리에 가리지 않게), 모자라면 가운데 두 줄
-    const nsp = Math.min(2.4, 25.5 / Math.max(1, n)), nsc = Math.max(.62, Math.min(1.25, nsp / 1.75));
-    const half = bigHalf > 0 ? bigHalf : n ? (n - 1) * nsp / 2 + 1.2 * nsc : -1, asp = 1.4, asc = .74, edge = 12.3, start = half + 1.05;
-    const slots = [];
-    if (start <= edge) for (const [row, z, off] of [[0, -.7, 0], [1, -1.85, asp / 2]]) for (let j = 0; start + j * asp + off <= edge + .2; j++) for (const sg of [-1, 1]) slots.push({ x: sg * (start + j * asp + off), z, row, j });
-    let aspU = asp, ascU = asc;
-    if (an <= slots.length) {
-      slots.sort((a, b) => a.row - b.row || a.j - b.j);
-      aud.forEach((p, i) => { const sl = slots[i]; homes.set(p, new THREE.Vector3(SET.game.x + sl.x, 2.04, sl.z)); scales.set(p, asc); });
-    } else {
-      const rows = an > 16 ? 2 : 1, cols = Math.ceil(an / rows);
-      aspU = Math.min(1.5, 22 / Math.max(1, cols)); ascU = Math.max(.5, Math.min(.78, aspU / 1.7));
-      aud.forEach((p, i) => {
-        const r = rows === 2 ? i % 2 : 0, c = rows === 2 ? Math.floor(i / 2) : i;
-        homes.set(p, new THREE.Vector3(SET.game.x + (c - (cols - 1) / 2) * aspU + (r ? aspU / 2 : 0), 2.04, r ? -1.85 : -.7)); scales.set(p, ascU);
-      });
-    }
-    let minX = Infinity; aud.forEach(p => { minX = Math.min(minX, homes.get(p).x); });
-    veilT = an ? .62 : 0;
-    // '관객석 · 응원 중' 이름표: 맨 왼쪽 관객 머리 위
-    audAnchor = an ? new THREE.Vector3(Math.max(SET.game.x - 12.9, minX - .5), 2.04 + 1.85 * ascU, -.7) : null;
-    // 앞줄 발이 화면 아래쪽에 오게 (기본 게임과 같은 계산)
-    const el = CAM.game.el, V = CAM.game.V; const ty = (V / 2 - 1.15 - 1.6 * Math.sin(el)) / Math.cos(el);
+    // 관객석 띠: 무대 앞 바닥(낮은 곳)에 작게 한두 줄. 막(veil)을 띠 앞에 내려 흐리게
+    const rows = an > 20 ? 2 : 1, cols = Math.ceil(an / rows);
+    const asp = Math.min(2.1, 24 / Math.max(1, cols)), asc = Math.max(.42, Math.min(.56, asp / 2.1));
+    let minX = Infinity;
+    aud.forEach((p, i) => {
+      const r = rows === 2 ? i % 2 : 0, c = rows === 2 ? Math.floor(i / 2) : i;
+      const x = SET.game.x + (c - (cols - 1) / 2) * asp + (r ? asp / 2 : 0);
+      homes.set(p, new THREE.Vector3(x, AUD_Y, r ? AUD_Z - .7 : AUD_Z)); scales.set(p, r ? asc * .94 : asc);
+      minX = Math.min(minX, x);
+    });
+    sets.game.pit.visible = an > 0;
+    veilT = an ? .55 : 0;
+    // '관객석 · 응원 중' 이름표: 띠 맨 왼쪽
+    audAnchor = an ? new THREE.Vector3(Math.max(SET.game.x - 12.6, minX - .55 - 3.2), AUD_Y + .5, AUD_Z) : null;
+    // 앞줄 발이 화면 아래쪽에 오게. 관객이 있으면 띠 자리만큼 위로 (기본 게임과 같은 계산)
+    const el = CAM.game.el, V = CAM.game.V; const ty = (V / 2 - (an ? 2.8 : 1.15) - 1.6 * Math.sin(el)) / Math.cos(el);
     CAM.game.t = new THREE.Vector3(SET.game.x, ty, 0);
   }
   let reactBig = false, reactH = 0;
@@ -493,14 +494,17 @@ export async function createStage(container, opts = {}) {
       const n = list.length, rows = n > 12 ? 2 : 1, cols = Math.ceil(n / rows);
       let gaps = 0; const gapAt = []; list.forEach((p, i) => { if (i && teamCount && rows === 1 && list[i - 1].data.team !== p.data.team) gaps++; gapAt.push(gaps); });
       const colTeamGap = []; if (rows === 2) { let g = 0; for (let c = 0; c < cols; c++) { const a = list[c * 2], b = list[c * 2 - 2]; if (c && teamCount && a && b && a.data.team !== b.data.team) g++; colTeamGap.push(g); } gaps = g; }
-      const usable = 25.5, GAP = .9, spacing = Math.min(2.4, (usable - gaps * GAP) / Math.max(1, cols)), sc = Math.max(.7, Math.min(1.25, spacing / 1.75));
-      const width = (cols - 1) * spacing + gaps * GAP;
+      const usable = 25.5, GAP = .9, spacing = Math.min(2.4, (usable - gaps * GAP) / Math.max(1, cols));
+      // 두 줄(13명+)이면 뒷줄 머리가 보기 카드에 닿지 않게 조금 작게, 15명+는 더 작게. 뒷줄은 반 칸 엇갈려 앞줄 사이로 보이게
+      const sc = Math.max(.7, Math.min(rows === 2 ? (n >= 15 ? .95 : 1.05) : 1.25, spacing / 1.75));
+      const width = (cols - 1) * spacing + gaps * GAP + (rows === 2 ? spacing / 2 : 0);
       gameInfo = { spacing, scale: sc, width, rows };
       list.forEach((p, i) => {
         let c, r; if (rows === 2) { c = Math.floor(i / 2); r = i % 2; } else { c = i; r = 0; }
         const gx = rows === 2 ? colTeamGap[c] : gapAt[i];
-        const x = -width / 2 + c * spacing + gx * GAP;
-        homes.set(p, new THREE.Vector3(SET.game.x + x, r === 1 || rows === 1 ? 0 : 2.04, r === 1 || rows === 1 ? 1.6 : -1.3)); scales.set(p, sc);
+        const back = rows === 2 && r === 0;
+        const x = -width / 2 + c * spacing + gx * GAP + (back ? spacing / 2 : 0);
+        homes.set(p, new THREE.Vector3(SET.game.x + x, back ? 2.04 : 0, back ? -1.3 : 1.6)); scales.set(p, back ? sc * .92 : sc);
       });
       ov.classList.toggle('dense', spacing < 1.9); ov.style.setProperty('--tagw', Math.max(60, spacing * 66 - 40) + 'px');
       // pedestals
@@ -521,10 +525,12 @@ export async function createStage(container, opts = {}) {
       const top = podiumPids.map(id => players.get(id)).filter(Boolean);
       const rest = list.filter(p => !top.includes(p));
       top.forEach((p, i) => { if (i < 3) { homes.set(p, sets.podium.tops[i].clone().add(SET.podium)); scales.set(p, 1.3); } });
-      const spots = []; [[.5, -1.5], [1.0, -3.6], [0, .9]].forEach(([y, z]) => { for (let j = 0; j < 6; j++) [-1, 1].forEach(s => spots.push(new THREE.Vector3(SET.podium.x + s * (5.4 + j * 1.3), y, z))); });
+      const spots = []; [[.5, -1.5], [1.0, -3.6], [0, .9]].forEach(([y, z]) => { for (let j = 0; j < 6; j++) [-1, 1].forEach(s => spots.push(new THREE.Vector3(SET.podium.x + s * (5.9 + j * 1.3), y, z))); });
       rest.forEach((p, i) => { const s = spots[i % spots.length].clone(); if (i >= spots.length) s.x += .5; homes.set(p, s); scales.set(p, .9); });
     }
-    if (!(mode === 'game' && bell)) { veilT = 0; audAnchor = null; }
+    if (!(mode === 'game' && bell)) { veilT = 0; audAnchor = null; sets.game.pit.visible = false; }
+    // 친구가 많으면(15명+) 응답 체크 배지 대신 이름표만 초록으로 (머리 위 배지가 보기 카드를 가리지 않게)
+    ov.classList.toggle('crowd', mode === 'game' && list.length >= 15);
     if (sets.podium.stepObjs) sets.podium.stepObjs.forEach(o => { o.visible = !(mode === 'podium' && podiumBell); });
     list.forEach((p, i) => {
       const h = homes.get(p); p.scaleT = scales.get(p) || 1; const prev = p.home; p.home = h;
@@ -547,7 +553,7 @@ export async function createStage(container, opts = {}) {
     clearTimeout(setCamMode.h); setCamMode.h = setTimeout(() => Object.entries(sets).forEach(([n, g]) => { g.visible = n === mode; }), instant ? 0 : 1500);
   }
   function applyCam() {
-    const aspect = cw / ch, Vd = camState.V, V = Math.max(Vd, Vd * 16 / 9 / aspect);
+    const aspect = cw / ch, Vd = camState.V, V = mode === 'podium' ? Vd : Math.max(Vd, Vd * 16 / 9 / aspect);   // 시상식: 4:3 빔에서도 옆으로 넓히지 않고 같은 크기로 (받침대·이름 카드가 작아지지 않게)
     const off = mode === 'game' ? (V - Vd) / 2 : 0;
     cam.left = -V * aspect / 2; cam.right = V * aspect / 2; cam.top = V / 2 + off; cam.bottom = -V / 2 + off;
     const zf = camFx.z, zoom = zf * (1 - shakeAmp * .02); cam.zoom = zoom; cam.updateProjectionMatrix();
@@ -702,10 +708,10 @@ export async function createStage(container, opts = {}) {
       let fw = [];
       try {
         const vis = Object.values(sets).map(g => g.visible); Object.values(sets).forEach(g => { g.visible = true; });
-        const vv = sets.game.veil.visible; sets.game.veil.visible = true;
+        const vv = sets.game.veil.visible, pv = sets.game.pit.visible; sets.game.veil.visible = true; sets.game.pit.visible = true;
         const sv = (sets.podium.stepObjs || []).map(o => o.visible); (sets.podium.stepObjs || []).forEach(o => { o.visible = true; });
         fw = flameMat.filter(Boolean).map(m => { const sp = new THREE.Sprite(m); sp.position.set(0, -50, 0); scene.add(sp); return sp; });   // 연속 정답 불꽃도 미리 (처음 불꽃이 붙을 때 셰이더 컴파일로 멈칫하지 않게)
-        let pr = null; try { pr = renderer.compileAsync ? renderer.compileAsync(scene, cam) : (renderer.compile(scene, cam), null); } finally { Object.values(sets).forEach((g, i) => { g.visible = vis[i]; }); sets.game.veil.visible = vv; (sets.podium.stepObjs || []).forEach((o, i) => { o.visible = sv[i]; }); }
+        let pr = null; try { pr = renderer.compileAsync ? renderer.compileAsync(scene, cam) : (renderer.compile(scene, cam), null); } finally { Object.values(sets).forEach((g, i) => { g.visible = vis[i]; }); sets.game.veil.visible = vv; sets.game.pit.visible = pv; (sets.podium.stepObjs || []).forEach((o, i) => { o.visible = sv[i]; }); }
         if (pr && pr.catch) pr.catch(() => {});
         const seen = new Set(); scene.traverse(o => { const ms = o.material ? (Array.isArray(o.material) ? o.material : [o.material]) : [];
           ms.forEach(m => ['map', 'matcap', 'gradientMap', 'alphaMap', 'emissiveMap'].forEach(k => { const t = m[k]; if (t && t.isTexture && !seen.has(t)) { seen.add(t); try { renderer.initTexture(t); } catch (e) { } } })); });
@@ -743,9 +749,9 @@ export async function createStage(container, opts = {}) {
     markAnswered: safe('markAnswered', pid => {
       const p = players.get(pid); if (!p || !p.av || p.answered) return; p.answered = true;
       if (!p.jump) jump(p, p.home || p.pos, { h: .8, d: .38 });
-      const b = document.createElement('div'); b.className = 'wrs-chk'; b.innerHTML = icon('check', '', 3); p.head.appendChild(b); p.chk = b;
+      const b = document.createElement('div'); b.className = 'wrs-chk'; b.innerHTML = icon('check', '', 3); p.head.appendChild(b); p.chk = b; p.tag.classList.add('ans');
     }),
-    clearAnswered: safe('clearAnswered', () => { reactEnd(); resetPose(); players.forEach(p => { p.answered = false; if (p.chk) { p.chk.remove(); p.chk = null; } p.mood = 'idle'; p.tempMood = null; p.hops = 0; }); }),
+    clearAnswered: safe('clearAnswered', () => { reactEnd(); resetPose(); players.forEach(p => { p.answered = false; p.tag.classList.remove('ans'); if (p.chk) { p.chk.remove(); p.chk = null; } p.mood = 'idle'; p.tempMood = null; p.hops = 0; }); }),
     // 골든벨: setBell(null) = 끔 / setBell({ max, seats: { pid: { lives, out } } }, { lost, out, revived })
     // lost: 하트가 깨지는 연출, out: 관객석으로 (부드러운 스티커), revived: 부활! (큰 스티커 + 반짝). 자리 이동은 반응 장면이 끝난 뒤
     setBell: safe('setBell', (o, a = {}) => {
@@ -765,7 +771,7 @@ export async function createStage(container, opts = {}) {
       // 반응 크게 보기: 캐릭터들이 앞으로 크게 뛰어나와 웃고/울고, o.hold(기본 2.8초) 뒤 제자리로
       if (mode === 'game' && o.big !== false && !calm()) { clearTimeout(reactH); reactBig = true; faceFwdUntil = now + (o.hold || 2800) / 1000 + 1.6; layout(false); reactH = setTimeout(reactEnd, o.hold || 2800); }
       players.forEach(p => {
-        if (p.chk) { p.chk.remove(); p.chk = null; } const r = map[p.pid]; if (!r) return;
+        if (p.chk) { p.chk.remove(); p.chk = null; } p.tag.classList.remove('ans'); const r = map[p.pid]; if (!r) return;
         const top = p.pos.clone().add(new THREE.Vector3(0, 1.4 * p.scale, 0));
         if (r.ok && r.fast) {
           p.mood = 'happy'; p.spin = 1; jump(p, p.home || p.pos, { h: 2.6, d: .72, hops: 3 });
@@ -825,6 +831,8 @@ export async function createStage(container, opts = {}) {
       const V = camState.V, W = V * cw / ch;
       for (let i = 0; i < 300; i++) confettiP.spawn(q => { const s = i % 2 ? 1 : -1; q.p.set(s * W * .5, -V * .5, -1 - Math.random()); q.v.set(-s * rnd(2, W * .45), rnd(V * .9, V * 1.45), 0); q.r.set(Math.random() * 6, Math.random() * 6, Math.random() * 6); q.w.set(rnd(-9, 9), rnd(-9, 9), rnd(-6, 6)); q.s = rnd(.8, 1.3) * V / 15; q.life = q.max = rnd(2.6, 3.8); q.c = new THREE.Color(PAL[i % PAL.length]); });
     }),
+    // 새 문제: 공중에 남은 색종이 치우기
+    clearConfetti: safe('clearConfetti', () => confettiP.clear()),
     shake: safe('shake', (level = .5) => { const l = Math.max(0, Math.min(1, +level || 0)); shakeAmp = Math.max(shakeAmp, calm() ? l * .2 : l); players.forEach(p => p.av && p.av.bounce(.12 * l)); }),
     itemFx: safe('itemFx', (pid, item) => {
       const p = players.get(pid); if (!p || !p.av) return;
@@ -836,6 +844,8 @@ export async function createStage(container, opts = {}) {
     // o.bell = { winners: [pid] } → 골든벨 시상 (우승자 가운데 크게, 왕관 대신 우승자 모두 신나게)
     podium: safe('podium', (pids = [], o = {}) => {
       podiumPids = (pids || []).filter(Boolean);
+      // 공동 순위: 시상대 숫자판도 같은 숫자 (o.ranks = [1등 자리, 2등 자리, 3등 자리]의 실제 순위)
+      sets.podium.numPlanes.forEach((pl, i) => { const r = Math.max(1, Math.min(3, (o && o.ranks && +o.ranks[i]) || i + 1)); pl.material = sets.podium.numMats[r - 1]; });
       podiumBell = o && o.bell && Array.isArray(o.bell.winners) && o.bell.winners.length ? o.bell.winners.filter(id => players.has(id)) : null;
       if (podiumBell && !podiumBell.length) podiumBell = null;
       if (mode !== 'podium') { mode = 'podium'; layout(true, true); setCamMode('podium'); } else layout(true, true);
@@ -851,6 +861,24 @@ export async function createStage(container, opts = {}) {
       stopDance(); const dp = podiumPids.length ? pickDancer(podiumPids, o || {}) : null;
       if (dp) danceTimer = setTimeout(() => { if (!disposed && mode === 'podium') startDance(dp); }, 3500);
     }),
+    // 시상식 화면에서 시상대가 올 가로 자리 (0..1, 오른쪽 순위판을 피해 왼쪽 빈 곳 가운데). 카메라만 옆으로 민다
+    podiumView: safe('podiumView', (o = {}) => {
+      const cx = Math.max(.3, Math.min(.5, +o.cx || .5)), Vd = CAM.podium.V, aspect = cw / ch;
+      const worldW = Vd * aspect;
+      CAM.podium.t.set(SET.podium.x + (.5 - cx) * worldW, 3.6, 0);
+    }),
+    // 시상대 1·2·3 자리 윗면 앞쪽의 화면 좌표 (카메라가 시상식 자리에 다 온 뒤 기준, 컨테이너 px). 이름 카드를 시상대 위에 맞출 때
+    podiumSpots: () => {
+      try {
+        const sv = { t: camState.t.clone(), el: camState.el, az: camState.az, V: camState.V }, z = camFx.z, sh = shakeAmp, md = mode, c = CAM.podium;
+        camState.t.copy(c.t); camState.el = c.el; camState.az = c.az; camState.V = c.V; camFx.z = 1; shakeAmp = 0; mode = 'podium';
+        applyCam(); cam.updateMatrixWorld(true);
+        const out = sets.podium.tops.map(t => { const w = t.clone().add(SET.podium); const [x, y] = project(w.x, w.y, w.z + 1.2); const [x2] = project(w.x + 1.3, w.y, w.z + 1.2); return { x, y, w: Math.abs(x2 - x) * 2 }; });
+        camState.t.copy(sv.t); camState.el = sv.el; camState.az = sv.az; camState.V = sv.V; camFx.z = z; shakeAmp = sh; mode = md;
+        applyCam(); cam.updateMatrixWorld(true);
+        return { spots: out, cw, ch };
+      } catch (e) { return null; }
+    },
     // 카트 레이스 동안 멈춤 (그리기·캔버스 숨김). 풀면 바로 다시 그린다
     pause: safe('pause', on => {
       on = !!on; if (on === paused || disposed) return; paused = on;

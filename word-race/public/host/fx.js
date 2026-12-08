@@ -49,7 +49,10 @@ export function createConfetti(canvas) {
     else { running = false; ctx.clearRect(0, 0, w, h); }
   }
 
-  return { burst };
+  // 새 문제가 시작되면 남은 색종이를 바로 치운다
+  function clear() { parts = []; ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, canvas.width, canvas.height); }
+
+  return { burst, clear };
 }
 
 // 마지막 문제 긴장감: 낮은 심장 박동 (WebAudio 합성, shared/sfx.js 에 없는 소리라 빔에서 따로 만든다)

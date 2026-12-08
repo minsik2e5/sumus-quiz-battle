@@ -1376,3 +1376,186 @@ body:not([data-screen="game"]):not([data-screen="final"]) .bs-layer { display: n
 @media (prefers-reduced-motion: reduce) {
   .bs-bob, .bs-dizzy i, .bs-layer[data-mode="fw"] .bs-pos::before { animation: none; }
 }
+
+/* ===================================================================
+   빔 화면 다듬기 (2026-12): 배너 줄 세우기 · 4:3(1440) 설계 · 붐빌 때 · 시상대
+   =================================================================== */
+/* 배너: 한 번에 하나, 화면 아래쪽(문제·정답 줄을 가리지 않게), 조금 작게 */
+.banner:is(.leader-banner, .perfect-banner, .streak-banner, .revive-banner, .safe-banner, .out-banner, .revived-banner, .rainbow-banner) { top: 63%; font-size: 80px; padding: 18px 52px 18px 22px; }
+.banner:is(.leader-banner, .streak-banner, .revive-banner, .safe-banner, .out-banner, .revived-banner, .rainbow-banner) b { font-size: 82px; }
+.banner:is(.leader-banner, .perfect-banner, .streak-banner, .revive-banner, .safe-banner, .out-banner, .revived-banner, .rainbow-banner) .bic { width: 108px; height: 108px; font-size: 70px; }
+.banner:is(.leader-banner, .streak-banner, .revive-banner, .safe-banner, .out-banner, .revived-banner) small { font-size: 34px; }
+.banner.perfect-banner { font-size: 96px; padding: 20px 60px 20px 24px; }
+.banner.out-banner b { font-size: 68px; }
+.banner.revive-banner .rb-sub { font-size: 28px; }
+.banner.team-win { top: 60%; padding: 28px 76px; }
+.banner.team-win b { font-size: 124px; }
+
+/* 카운트다운(준비~) 동안: 지난 문제의 0초 · 0명 응답 · 빈 카드가 비치지 않게 */
+#scrGame.cdsoft .q-side, #scrGame.cdsoft .q-choices, #scrGame.cdsoft .q-typing, #scrGame.cdsoft .q-typed { opacity: 0; transition: none; }
+#scrGame.cdsoft .q-card > * { visibility: hidden; }
+
+/* 틀린 보기: 흐린 반투명 대신 또렷한 회색 (빔에서 무대 캐릭터가 비쳐 지저분하지 않게) */
+.tile.wrong { opacity: 1; filter: none; --c: #E6E0EA; --cd: #CFC6D8; --fg: #8F849C; transform: scale(.97); }
+.tile.wrong .t-num { background: rgba(255, 255, 255, .55); color: #8F849C; }
+.tile.wrong .t-bar { background: rgba(143, 132, 156, .14); }
+
+/* 정답 줄: 긴 답도 한 줄 (글자 크기는 game.js fitAnswer) */
+.q-answer:not(.g-explain) { flex-wrap: nowrap; }
+.q-answer:not(.g-explain) b { white-space: nowrap; min-width: 0; }
+/* 새로고침 뒤 정답 막대: "유명한 → famous" */
+.rv-bar .bv-pr { font: 400 46px var(--f-disp); color: var(--ink); flex: 0 1 auto; min-width: 0; max-width: 40%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rv-bar .bv-arr { flex: none; width: 40px; height: 40px; color: var(--sub); }
+
+/* 주관식 정답 공개: 한 줄 요약 (정답 N명 · 서로 다른 오답 · +N) */
+.q-typed.sum { height: auto; max-height: 290px; gap: 12px 14px; padding-top: 10px; }
+.tchip em { font-style: normal; flex: none; font: 400 24px var(--f-disp); color: var(--sub); background: rgba(0, 0, 0, .05); padding: 3px 12px 1px; border-radius: 999px; }
+.tchip.tc-sum { padding-right: 10px; }
+.tchip.tc-sum b { font: 400 30px var(--f-disp); color: var(--pass-d); text-decoration: none; }
+.tchip.tc-sum em { color: #fff; background: var(--pass); font-size: 30px; padding: 4px 16px 2px; }
+.tchip.bad b { max-width: 340px; }
+.tmore { align-self: center; flex: none; font: 400 28px var(--f-disp); color: var(--sub); background: rgba(255, 255, 255, .85); padding: 8px 20px 5px; border-radius: 999px; box-shadow: var(--sh); }
+
+/* 순위판: 목록 밖 인원 */
+.b-more { display: flex; align-items: center; justify-content: center; gap: 8px; margin-top: 10px; font: 400 26px var(--f-disp); color: var(--sub); }
+.b-more .ic { font-size: 28px; }
+
+/* 시상대: 카드를 3D 받침대 위치에 맞춤 (board.js placeCards) */
+#scrFinal .podium-cards.placed { display: block; left: 0; width: 100%; height: var(--ph, 260px); }
+.podium-cards.placed .pcard { position: absolute; bottom: 0; width: var(--cw, 240px); translate: -50% 0; }
+.podium-cards.placed .pcard.p1 { width: calc(var(--cw, 240px) + 24px); }
+/* 공동 등수: 메달 색은 등수(data-rank)로 */
+.pcard[data-rank="1"] .pc-medal { background: var(--gold); color: var(--a3-ink); box-shadow: 0 6px 0 var(--gold-d), 0 12px 24px -6px rgba(0, 0, 0, .2); }
+.pcard[data-rank="2"] .pc-medal { background: var(--silver); color: var(--ink); box-shadow: 0 5px 0 var(--silver-d), 0 10px 20px -6px rgba(0, 0, 0, .2); }
+.pcard[data-rank="3"] .pc-medal { background: var(--bronze); color: #6B3A12; box-shadow: 0 5px 0 var(--bronze-d), 0 10px 20px -6px rgba(0, 0, 0, .2); }
+/* 최종 화면: 제목·버튼·골든벨 글씨를 오른쪽 순위 패널을 뺀 빈자리 가운데에 */
+#scrFinal[style*="--fcx"] .final-title { left: 0; right: auto; width: calc(var(--fcx) * 2); }
+#scrFinal[style*="--fcx"] .final-btns { left: calc(var(--fcx) - 570px); width: 1140px; }
+#scrFinal[style*="--fcx"] .bf-top { left: 0; right: auto; width: calc(var(--fcx) * 2); }
+#scrFinal[style*="--fcx"] .bf-sub { left: var(--fcx); }
+#scrFinal[style*="--fcx"] .bf-rays { left: var(--fcx); }
+/* 골든벨 우승자 여러 명: 이름을 모두 (줄바꿈) */
+.bf-sub.many { border-radius: 40px; white-space: normal; max-width: min(1040px, calc(var(--fcx, 50%) * 2 - 60px)); padding: 12px 30px 12px 12px; }
+.bf-sub.many > b { flex: none; }
+.bf-sub.many > span { display: flex; flex-direction: column; gap: 6px; overflow: visible; }
+.bf-sub.many > span em { font-style: normal; font-size: 28px; color: var(--sub); }
+.bf-names { display: flex; flex-wrap: wrap; gap: 6px 8px; font-style: normal; }
+.bf-names u { text-decoration: none; font: 400 32px/1 var(--f-disp); color: var(--ink); background: var(--quiz-t); padding: 7px 14px 4px; border-radius: 999px; white-space: nowrap; }
+.bf-sub.lots .bf-names u { font-size: 26px; padding: 5px 11px 3px; }
+.bf-sub.lots > span em { font-size: 26px; }
+
+/* 진행 버튼 막대: 작게 · 반투명 (이름표를 덜 가리게), 마우스를 올리면 글자 */
+.ctrl.show { opacity: .55; }
+.ctrl.show:hover, .ctrl.show:focus-within { opacity: 1; }
+.ctrl:not(:hover):not(:focus-within) button small { display: none; }
+.ctrl:not(:hover):not(:focus-within) button { padding: 6px 8px; }
+.ctrl button small { font-size: 12px; }
+
+/* 대기실: 3D 무대는 은은하게 (출석판 위로 캐릭터·이름표가 튀어나오지 않게) */
+body[data-screen="lobby"] #stageLayer { opacity: .45; }
+body[data-screen="lobby"] #stageLayer .wrs-ov { display: none; }
+.kid .ok.fresh { animation: hiPop .5s cubic-bezier(.2, 1.8, .4, 1); box-shadow: 0 3px 0 var(--pass-d), 0 0 0 6px rgba(34, 195, 156, .25); }
+/* 캐릭터 그림을 불러오는 동안: 납작한 이모지 대신 부드러운 동그라미 */
+.kid .ava:not(.img) { color: transparent !important; font-size: 0 !important; max-width: calc(var(--av) * .56); max-height: calc(var(--av) * .5); margin-bottom: calc(var(--av) * .1); border-radius: 50% 50% 46% 46%; background: color-mix(in srgb, var(--ava, #E9DDF3) 20%, #F4EEF8); box-shadow: inset 0 -6px 0 rgba(90, 60, 110, .06); animation: avaWait 1.1s ease-in-out infinite alternate; }
+@keyframes avaWait { from { opacity: .55; } to { opacity: 1; } }
+
+/* 메뉴판 오른쪽 칸: 아래로 더 있음을 살짝 표시 */
+.side-scroll { mask-image: linear-gradient(#000 calc(100% - 26px), transparent); -webkit-mask-image: linear-gradient(#000 calc(100% - 26px), transparent); }
+
+/* ---------- 4:3 빔 (설계 1440×1080, body.r43) ---------- */
+/* 게임 */
+body.r43 .q-card, body.r43 .q-paused { left: 40px; width: 1040px; padding: 20px 30px 16px; }
+body.r43 .q-side { left: 1100px; width: 300px; }
+body.r43 .q-timer { width: 270px; height: 270px; }
+body.r43 .q-timer b { font-size: 112px; }
+body.r43 .q-timer small { bottom: 56px; }
+body.r43 .q-count { width: 270px; }
+body.r43 .q-choices, body.r43 .q-typing, body.r43 .q-typed { left: 40px; width: 1040px; }
+body.r43 .q-choices { gap: 20px; }
+body.r43 .tile { padding: 0 22px 0 16px; gap: 14px; }
+body.r43 .t-num { width: 60px; height: 60px; }
+body.r43 .rv-bar { left: 40px; right: 40px; }
+body.r43 .rv-bar .bv-pr { max-width: 34%; }
+body.r43 .item-feed { right: 24px; width: 300px; }
+body.r43 .q-kind { font-size: 24px; }
+/* 순위판 */
+body.r43 .board-list { left: 140px; width: 1160px; }
+body.r43 .board.team .board-teams { left: 30px; width: 600px; }
+body.r43 .board.team .board-list { left: 650px; width: 760px; }
+/* 최종 */
+body.r43 .final-panel { right: 24px; width: 390px; padding: 20px 18px; }
+body.r43 .final-title h1 { font-size: 64px; padding: 14px 44px 10px 34px; }
+body.r43 .final-btns { width: 1000px; }
+body.r43 #scrFinal[style*="--fcx"] .final-btns { left: calc(var(--fcx) - 500px); width: 1000px; }
+body.r43 .bf-title { font-size: 120px; }
+body.r43 .bf-sub > b { font-size: 40px; }
+/* 대기실 */
+body.r43 .lb { padding: 22px 30px 26px; }
+body.r43 .lb-top .brand, body.r43 .lb-right { width: 330px; }
+body.r43 .lb-game { font-size: 18px; }
+body.r43 .lb-main { grid-template-columns: 430px minmax(0, 1fr); gap: 22px; }
+body.r43 .join { padding: 28px 24px 24px; }
+body.r43 .lj-qr { width: 290px; height: 290px; padding: 22px; }
+body.r43 .lj-code span { font-size: 108px; }
+body.r43 .start-btn { height: 96px; font-size: 36px; }
+/* 메뉴판 */
+body.r43 .su { padding: 22px 30px 26px; }
+body.r43 .su-top { gap: 14px; }
+body.r43 .su-top .brand { width: 290px; }
+body.r43 .brand h1 { font-size: 32px; }
+body.r43 .su-who { width: 290px; }
+body.r43 .step { font-size: 22px; }
+body.r43 .step .sub { display: none; }
+body.r43 .joint { width: 22px; }
+body.r43 .su-main { grid-template-columns: minmax(0, 1fr) 500px; gap: 22px; }
+body.r43 .pick { padding: 20px 22px 18px; }
+body.r43 .ph p { display: none; }
+body.r43 .books { grid-auto-columns: calc((100% - 32px) / 3); }
+body.r43 .wgrid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+body.r43 .w, body.r43 .wunit { font-size: 18px; }
+body.r43 .w .i { font-size: 15px; }
+body.r43 .w .ko { font-size: 16px; }
+body.r43 .sl, body.r43 .kinds-row .kl, body.r43 .gfoot { font-size: 17px; }
+body.r43 .kinds-row .kh, body.r43 .book .lv, body.r43 .rc small, body.r43 .cc small, body.r43 .room-chip .rt small, body.r43 .room-chip .rn small { font-size: 16px; }
+body.r43 .kind small, body.r43 .bar .empty, body.r43 .lives-pick small, body.r43 .bell-help .bh-s { font-size: 16px; }
+body.r43 .kinds-row { flex-wrap: wrap; row-gap: 8px; }
+body.r43 .kinds-row .kh { margin-left: 0; }
+body.r43 .book .bm, body.r43 .set .mm, body.r43 .row .of, body.r43 .row .off-t, body.r43 .gpart small { font-size: 17px; }
+body.r43 .sets .lbl { width: auto; }
+body.r43 .note { font-size: 18px; }
+body.r43 .note.small { font-size: 17px; }
+body.r43 .pz .k { font-size: 16px; }
+/* 정답 공개: 'N명' 배지 자리 비우기 */
+.tile.cnt { padding-right: 150px; }
+.tile.cnt .t-shape { display: none; }
+/* 4:3 메뉴판 오른쪽 칸: 로그인 칸까지 보이게 조금 촘촘히 */
+body.r43 .side { gap: 12px; }
+body.r43 .side-scroll { gap: 12px; }
+body.r43 .sum, body.r43 .cls { padding: 14px 18px 16px; }
+body.r43 .row { height: 48px; }
+body.r43 .opts { margin-top: 10px; gap: 10px; }
+body.r43 .go-btn { height: 80px; font-size: 34px; }
+body.r43 .more { height: 52px; }
+body.r43 .more-panel { bottom: 160px; }
+/* 최종 순위 패널: 두 줄 목록에서 이름이 한 글자로 잘리던 문제 */
+.fp-list.two .fp-row { gap: 4px; padding: 3px 8px 3px 4px; }
+.fp-list.two .fp-rk { width: 26px; font-size: 21px; }
+.fp-list.two .fp-row .np { --np-fs: 17px; }
+.fp-list.two .fp-row .np-plate { padding: 0 .55em 0 .45em; }
+.fp-list.two .fp-row em { font-size: 19px; flex: none; }
+.fp-list.two .fp-row em small { font-size: .7em; }
+/* 18명까지는 한 줄 목록이 들어감 → 이름이 잘리지 않게 한 줄로 */
+.fp-list.two:not(:has(> .fp-row:nth-child(19))) { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+.fp-list.two:not(:has(> .fp-row:nth-child(19))) .fp-row { height: 44px; padding: 2px 14px 2px 6px; gap: 8px; }
+.fp-list.two:not(:has(> .fp-row:nth-child(19))) .fp-row .np { --np-fs: 20px; }
+.fp-list.two:not(:has(> .fp-row:nth-child(19))) .fp-row em { font-size: 21px; }
+/* 문제 머리 줄: 번호가 두 줄로 꺾이지 않게, 4:3에서는 지금 단계만 */
+.q-num { white-space: nowrap; flex: none; }
+body.r43 .q-head { gap: 8px; }
+body.r43 .q-steps .qs:not(.on), body.r43 .q-steps .qs-arr { display: none; }
+body.r43 .q-say b { max-width: 260px; }
+/* 골든벨 여러 명 우승: 이름은 아래 띠에 모두 있으니 3D 이름표는 숨김 (띠 뒤로 삐져나오지 않게) */
+body[data-screen="final"]:has(#scrFinal .bell-final.multi) #stageLayer .wrs-ov { opacity: 0; }
+/* 4:3 최종 순위 패널(10명 이하): 캐릭터 그림을 빼고 이름 칸을 넓게 */
+body.r43 .fp-list.big .fp-row .ava { display: none; }
+body.r43 .fp-list.big .fp-row { height: 66px; }

@@ -1,6 +1,6 @@
 // 게임 진행 화면: 카운트다운 · 문제 · 정답 공개
 import { $, $$, esc, el, sleep, fitText, josa, avatarHtml, countUp, POS_NAME } from './util.js';
-import { feed, banner } from './ui.js';
+import { feed, banner, clearBanners } from './ui.js';
 import { icon } from './ic.js';
 import { plateHtml } from '/shared/plate.js';
 import { heartbeat } from './fx.js';
@@ -133,6 +133,8 @@ export function createGame(root, ctx) {
     ov.className = 'overlay cd' + (race ? ' race' : '');
     root.classList.toggle('race', race);
     root.classList.toggle('cdown', race);
+    // 기본·골든벨: 준비~ 동안 지난 문제의 '0초 · 0명 응답'·빈 카드 글자가 비치지 않게
+    root.classList.toggle('cdsoft', !race);
     ov.innerHTML = race
       ? `<div class="cd-lights" id="cdLights"><i></i><i></i><i></i></div><div class="cd-num" id="cdNum"></div>`
       : `<div class="cd-ready">준비~</div><div class="cd-num" id="cdNum"></div>`;
@@ -155,7 +157,7 @@ export function createGame(root, ctx) {
       if (left < -700) break;
       await sleep(50);
     }
-    if (tok === cdToken) { hideOverlay(); root.classList.remove('cdown'); }
+    if (tok === cdToken) { hideOverlay(); root.classList.remove('cdown', 'cdsoft'); }
   }
   function hideOverlay() {
     const ov = $('#overlay');
@@ -165,10 +167,10 @@ export function createGame(root, ctx) {
 
   /* ---------------- 문제 ---------------- */
   function showQuestion(nq, { restore = false } = {}) {
-    cdToken++; hideOverlay();
+    cdToken++; hideOverlay(); clearBanners();
     q = nq; revealed = false; frozenLeft = null; lastSec = -1;
     clearTimeout(reactTimer);
-    root.classList.remove('revealed', 'react', 'rv-only', 'cdown');
+    root.classList.remove('revealed', 'react', 'rv-only', 'cdown', 'cdsoft');
     const race = !!ctx.isRace?.();
     root.classList.toggle('race', race);
     // 협동 보스전: 오른쪽 칸에 까먹구름 + 체력 (기본·골든벨·카트는 그대로)
@@ -430,13 +432,33 @@ export function createGame(root, ctx) {
   }
 
   /* ---------------- 정답 공개 ---------------- */
+  // 쓰기 문제 답 요약: 한 줄에 들어가는 만큼만, 나머지는 '+N'
+  function oneRow(wall) {
+    const chips = [...wall.querySelectorAll('.tchip.bad')], more = wall.querySelector('.tmore');
+    if (!chips.length || !more) return;
+    chips.forEach(c => { c.style.display = ''; }); more.hidden = true;
+    const top0 = wall.firstElementChild.offsetTop, fits = () => chips.every(c => c.style.display === 'none' || c.offsetTop <= top0 + 4) && (more.hidden || more.offsetTop <= top0 + 4);
+    let shown = chips.length;
+    while (shown > 0 && !fits()) {
+      chips[--shown].style.display = 'none';
+      more.hidden = false; more.textContent = `+${chips.length - shown}`;
+    }
+  }
+  // 정답 줄: 긴 답은 글자를 줄여서 한 줄에 (잘리지 않게)
+  function fitAnswer(ans) {
+    const b = ans.querySelector('b'), lab = ans.querySelector('span');
+    if (!b) return;
+    let size = 64; b.style.fontSize = size + 'px';
+    const maxW = ans.clientWidth - (lab ? lab.offsetWidth + 24 : 0);
+    while (size > 30 && b.scrollWidth > maxW) { size -= 4; b.style.fontSize = size + 'px'; }
+  }
   let revealToken = 0;
   async function showReveal(r, { restore = false } = {}) {
     const tok = ++revealToken;
     revealed = true; cancelAnimationFrame(raf);
     R('gPaused').hidden = true;
     root.classList.add('revealed');
-    root.classList.remove('cdown');
+    root.classList.remove('cdown', 'cdsoft');
     const race = !!ctx.isRace?.();
     root.classList.toggle('race', race);
     // 협동 보스전: 문제 카드 대신 가운데 까먹구름 공격 장면 (위 띠 + 오른쪽 정답률 카드는 바로)
@@ -451,7 +473,7 @@ export function createGame(root, ctx) {
     root.classList.toggle('rv-only', !q || q.qi !== r.qi);
     if (!q || q.qi !== r.qi) {
       // 새로고침 직후 등: 문제 정보가 없으면 정답만
-      q = { qi: r.qi, kind: r.kind, prompt: '', n: r.qi + 1, total: '?', choices: null };
+      q = { qi: r.qi, kind: r.kind, prompt: r.prompt || '', n: r.qi + 1, total: '?', choices: null };
     }
     const results = r.results || [];
     // 골든벨: 이번 문제에 진짜로 답해야 했던 친구만 센다 (탈락자 연습·패자부활전에 쉬는 친구 빼고)
@@ -472,19 +494,24 @@ export function createGame(root, ctx) {
         : okN === total && total > 1 ? `<span class="rv-rate">${icon('users')}<b>모두</b> 맞혔어요!</span>`
         : `<span class="rv-rate">${icon('users')}${total}명 중 <b>${okN}명</b> 맞혔어요</span>`;
       const ansHtml = txt ? `<span class="rv-ans ${hasCh ? 'c' + r.answer : 'typed'}">${hasCh ? `<span class="shp">${SHAPE_SVG[r.answer] || ''}</span>` : ''}<b>${esc(txt)}</b></span>` : '';
-      if (bossR) {
-        // 보스전 위 띠: 7 / 15 · 문제 단어 → 정답 (목업)
+      if (bossR || race) {
+        // 보스전·카트 레이스 위 띠: 7 / 15 · 문제 단어 → 정답 (목업). 레이스는 이 얇은 띠만 남기고 트랙에 화면을 준다 (race.css)
         const pr = String(q.prompt || '');
         const showPr = pr && q.kind !== 'grammar' && !q.isTrivia && pr.length <= 28;
         R('gRv').innerHTML = `<span class="q-num">${esc(String(q.n ?? r.qi + 1))} / ${esc(String(q.total && q.total !== '?' ? q.total : (ctx.state.total || '?')))}</span>${showPr ? `<b class="bv-pr ${/[가-힣]/.test(pr) ? 'ko' : 'en'}">${esc(pr)}</b>${icon('arrow-right', 'bv-arr', 2.6)}` : '<span class="al">정답</span>'}${ansHtml}`;
-      } else R('gRv').innerHTML = `<span class="al">정답</span>${ansHtml}${rate}`;
+      } else {
+        // 새로고침 직후(문제 카드 없음): 띠에 '문제 → 정답' (서버가 reveal.prompt 를 같이 준다)
+        const pr = root.classList.contains('rv-only') ? String(q.prompt || '') : '';
+        const showPr = pr && q.kind !== 'grammar' && !q.isTrivia && pr.length <= 28;
+        R('gRv').innerHTML = `${showPr ? `<b class="bv-pr ${/[가-힣]/.test(pr) ? 'ko' : 'en'}">${esc(pr)}</b>${icon('arrow-right', 'bv-arr', 2.6)}` : '<span class="al">정답</span>'}${ansHtml}${rate}`;
+      }
     }
 
     if (!restore) ctx.sfx('reveal');
     if (race) { /* 무대는 쉬는 중: 트랙이 대신 보여 준다 (아래) */ }
     else if (bossR) ctx.st('reveal', map, { big: false });   // 보스전: 캐릭터는 아래 한 줄 그대로 (맞힌 친구만 깡충 → 별 던지기)
     else if (bellR) ctx.st('reveal', map, { big: !bellR.revive && part.length > 0 && part.length <= 8 });
-    else ctx.st('reveal', map);
+    else ctx.st('reveal', map, { hold: REACT_MS - 300 });   // 카드가 돌아오기 전에 캐릭터도 제자리로 (겹쳐 보이지 않게)
     if (!race) ctx.st('camFocus', 'reveal');
     // 발음: 단어 문제만 (문법·지문·상식 X), 정답 소리 뒤에 한 번
     const qKind = q.isTrivia ? 'trivia' : (q.kind || r.kind);
@@ -500,23 +527,42 @@ export function createGame(root, ctx) {
         t.classList.add(i === r.answer ? 'right' : 'wrong');
         $('.t-cnt', t).textContent = (dist[i] || 0) + '명';
         $('.t-bar', t).style.setProperty('--w', String((dist[i] || 0) / max));
+        t.classList.add('cnt');   // 'N명' 배지 자리만큼 글자 칸을 줄이고 다시 맞춤 (배지가 보기 글자를 덮지 않게)
       });
+      requestAnimationFrame(() => { if (tok === revealToken) tiles.forEach(t => {
+        const x = $('.t-txt', t); if (!x) return;
+        let fs = parseFloat(x.style.fontSize) || 50, g = 20;
+        while (g-- > 0 && fs > 24 && (x.scrollWidth > x.clientWidth + 1 || x.scrollHeight > x.clientHeight + 1)) { fs = Math.max(24, Math.round(fs * .92)); x.style.fontSize = fs + 'px'; }
+      }); });
       if (tiles[r.answer]) $('.t-num', tiles[r.answer]).innerHTML = icon('check', '', 3.2);
       if (q.gtype === 'error') { const seg = $(`.gseg[data-i="${r.answer}"]`, R('gPrompt')); if (seg) seg.classList.add('bad'); }
     } else {
-      // 쓰기 문제: 정답 크게 + 학생 답 벽
+      // 쓰기 문제: 정답 크게 + 한 줄 요약 (정답 ✓ N명 · 틀린 답들(이름 없이, 많이 나온 순) · +N)
       const ans = R('gAnswer');
       ans.hidden = false;
       ans.innerHTML = `<span>정답</span> <b>${esc(r.answerText || '')}</b>`;
+      requestAnimationFrame(() => fitAnswer(ans));
       R('gTyping').hidden = true;
       const wall = R('gTyped');
-      const typed = (r.typed || []).slice().sort((a, b) => (b.ok - a.ok));
+      const typed = r.typed || [];
+      const okCnt = typed.filter(x => x.ok).length;
+      const wrong = new Map();
+      for (const x of typed) {
+        if (x.ok) continue;
+        const t = String(x.text || '').trim(); if (!t) continue;
+        const k = t.toLowerCase();
+        const w = wrong.get(k) || { t, n: 0 }; w.n++; wrong.set(k, w);
+      }
+      const wl = [...wrong.values()].sort((a, b) => b.n - a.n);
       wall.hidden = false;
-      wall.classList.toggle('dense', typed.length > 20);
-      wall.innerHTML = typed.length ? typed.map((x, i) => {
-        const p = ctx.player(x.pid);
-        return `<div class="tchip ${x.ok ? 'ok' : 'bad'}" style="--d:${Math.min(i, 30) * 45}ms"><i>${icon(x.ok ? 'check' : 'x', '', 3)}</i><b>${esc(x.text || '…')}</b><small>${esc(p?.name || '')}</small></div>`;
-      }).join('') : `<div class="tchip-empty">${icon('zzz')}아무도 답하지 않았어요</div>`;
+      wall.classList.remove('dense');
+      wall.classList.add('sum');
+      wall.innerHTML = typed.length
+        ? `<div class="tchip ok tc-sum" style="--d:0ms"><i>${icon('check', '', 3)}</i><b>정답</b><em>${okCnt}명</em></div>`
+          + wl.map((w, i) => `<div class="tchip bad" style="--d:${Math.min(i + 1, 12) * 45}ms"><i>${icon('x', '', 3)}</i><b>${esc(w.t)}</b>${w.n > 1 ? `<em>×${w.n}</em>` : ''}</div>`).join('')
+          + `<span class="tmore" hidden></span>`
+        : `<div class="tchip-empty">${icon('zzz')}아무도 답하지 않았어요</div>`;
+      requestAnimationFrame(() => oneRow(wall));
     }
     // 쓰기 문제가 아니어도 정답 텍스트 보여주기 (상식 X)
     if (Array.isArray(q.choices) && q.choices.length && r.answerText && q.kind !== 'trivia' && !q.isTrivia) {
@@ -531,6 +577,13 @@ export function createGame(root, ctx) {
       ans.innerHTML = `${q.gtype === 'type' ? `<span>정답</span> <b>${esc(r.answerText || '')}</b> · ` : q.gtype === 'error' ? `<span>고치기</span> <b>${esc(r.answerText || '')}</b> · ` : ''}<span>${icon('bulb')}해설</span> <b>${esc(r.explain || '')}</b>${r.ko ? `<small>${esc(r.ko)}</small>` : ''}`;
     } else {
       R('gAnswer').className = 'q-answer';
+      // 정답 줄이 생기며 문제 칸이 줄어든다 → 큰 단어가 아래로 잘리지 않게 글자를 줄임
+      requestAnimationFrame(() => {
+        if (tok !== revealToken) return;
+        const p = R('gPrompt'), box = p?.parentElement; if (!p || !box || !box.clientHeight) return;
+        let fs = parseFloat(p.style.fontSize) || 0, g = 24;
+        while (g-- > 0 && fs > 36 && p.offsetHeight > box.clientHeight + 1) { fs = Math.round(fs * .93); p.style.fontSize = fs + 'px'; }
+      });
     }
 
     // 사이드 통계
@@ -611,7 +664,7 @@ export function createGame(root, ctx) {
       }
       ctx.st('setLeader', r.leader);
       ctx.sfx('crown');
-      if (lp) banner(`<span class="bic">${icon('crown')}</span><div><small>${r.prevLeader ? '1등 역전!' : '첫 번째 1등!'}</small><b>${esc(lp.name)}</b></div>`, { cls: 'leader-banner', ms: 2400 });
+      if (lp) banner(`<span class="bic">${icon('crown')}</span><div><small>${r.prevLeader ? '1등 역전!' : '1등 등장!'}</small><b>${esc(lp.name)}</b></div>`, { cls: 'leader-banner', ms: 2400 });
     }
   }
 
@@ -718,7 +771,7 @@ export function createGame(root, ctx) {
     else if (e.target.closest('[data-g="say"]')) ctx.say(sayWord, { force: true });
   });
 
-  function stop() { cancelAnimationFrame(raf); raf = 0; cdToken++; revealToken++; bellTok++; clearTimeout(reactTimer); root.classList.remove('react', 'race', 'rv-only', 'cdown', 'boss'); hideOverlay(); closeIntro(true); }
+  function stop() { clearBanners(); cancelAnimationFrame(raf); raf = 0; cdToken++; revealToken++; bellTok++; clearTimeout(reactTimer); root.classList.remove('react', 'race', 'rv-only', 'cdown', 'cdsoft', 'boss'); hideOverlay(); closeIntro(true); }
 
   return {
     countdown, showQuestion, onAnswered, onItemUsed, onPaused, onResumed, showReveal, stop, finalIntro, closeIntro, onRevive, syncRace,
