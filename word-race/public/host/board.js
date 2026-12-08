@@ -141,7 +141,7 @@ export function createBoard(root, finalRoot, ctx) {
       <div class="final-title" id="fTitle"><h1>${icon('trophy')}최종 결과</h1></div>
       <div class="podium-cards" id="fCards">${[1, 0, 2].map(i => pod[i] ? `
         <div class="pcard p${i + 1}" data-place="${i + 1}" ${tcStyle(pod[i])}>
-          <div class="pc-medal">${i + 1}</div>${avatarHtml(pod[i], i === 0 ? 130 : 108, { ...avOpt(pod[i]), mood: 'happy' })}
+          <div class="pc-medal">${i + 1}</div>${avatarHtml(pod[i], i === 0 ? 130 : 108, hasStage ? avOpt(pod[i]) : { ...avOpt(pod[i]), mood: 'happy' })}
           <div class="pc-np">${plateHtml(pod[i].name, pod[i].avatar, { size: 'lg' })}</div><span>${(pod[i].score || 0).toLocaleString('ko-KR')}점</span>
         </div>` : '<div class="pcard empty"></div>').join('')}</div>
       ${hasStage ? '' : `<div class="html-podium">${[1, 0, 2].map(i => `<div class="hp hp${i + 1}"><span>${i + 1}</span></div>`).join('')}</div>`}

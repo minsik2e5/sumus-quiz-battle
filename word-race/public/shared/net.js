@@ -15,7 +15,7 @@ export function serverNow() { return Date.now() + globalOffset; }
 
 const STOP_CODES = new Set([CLOSE.BAD_KEY, CLOSE.REPLACED, CLOSE.KICKED, CLOSE.NO_ROOM]);
 const HIDDEN_CLOSE_MS = 10 * 60 * 1000;
-const DEAD_MS = 50000;      // 이 시간 동안 아무것도 못 받으면 죽은 연결로 보고 다시 연결
+const DEAD_MS = 25000;      // 이 시간 동안 아무것도 못 받으면 죽은 연결로 보고 다시 연결
 
 export function connect({ url, onMessage = () => {}, onStatus = () => {} }) {
   const full = (() => {
@@ -76,7 +76,22 @@ export function connect({ url, onMessage = () => {}, onStatus = () => {} }) {
     if (ws && ws.readyState === 1) {
       try { ws.send(JSON.stringify({ t: 'ping', c: Date.now() })); } catch { /* */ }
     }
-    if (lastRx && Date.now() - lastRx > DEAD_MS && ws) { try { ws.close(); } catch { /* */ } }
+    if (lastRx && Date.now() - lastRx > DEAD_MS && ws) dropDead();
+  };
+  // 반쯤 죽은 소켓(아이폰 화면 꺼졌다 켜짐 등)은 close 가 한참 뒤에야 끝나서 기다리지 않는다:
+  // 옛 소켓은 버리고(onclose 무시됨) 바로 새로 연결 → 서버가 같은 친구로 다시 받아 지금 화면을 보내 준다
+  const dropDead = () => {
+    const dead = ws; ws = null; clearTimers();
+    try { dead && dead.close(); } catch { /* */ }
+    if (stopped || sleeping || hiddenClosed) return;
+    delay = 500; open();
+  };
+  // 살아있는지 확인: ping 보내고 2.5초 안에 아무것도 안 오면 새로 연결
+  const probe = () => {
+    if (!ws || ws.readyState > 1) { delay = 500; open(); return; }
+    if (ws.readyState === 0) return;
+    const sock = ws, t0 = Date.now(); ping();
+    setTimeout(() => { if (ws === sock && lastRx < t0) dropDead(); }, 2500);
   };
 
   const clearTimers = () => {
@@ -155,14 +170,11 @@ export function connect({ url, onMessage = () => {}, onStatus = () => {} }) {
     clearTimeout(hiddenTimer);
     if (sleeping || stopped) return;
     if (hiddenClosed) { hiddenClosed = false; delay = 500; open(); return; }
-    if (!ws || ws.readyState > 1) { delay = 500; open(); return; }
-    ping(); // 살아있는지 확인 (폰 화면 꺼졌다 켜짐)
-    setTimeout(() => { if (ws && Date.now() - lastRx > 5000) { try { ws.close(); } catch { /* */ } } }, 4000);
+    probe(); // 살아있는지 확인 (폰 화면 꺼졌다 켜짐)
   };
   const onOnline = () => {
     if (sleeping || stopped || hiddenClosed) return;
-    if (!ws || ws.readyState > 1) { delay = 500; open(); }
-    else ping();
+    probe();
   };
   document.addEventListener('visibilitychange', onVisible);
   window.addEventListener('online', onOnline);

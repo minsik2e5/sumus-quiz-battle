@@ -34,7 +34,7 @@ export const CHEER_GAP_MS = 1000;      // 한 사람 응원 간격 (넘치면 �
 export const ANSWER_GRACE_MS = 500;    // 마감 직후 도착한 답(네트워크 지연) 허용
 export const NAME_MAX = 8;
 export const TEXT_MAX = 40;            // 입력 답 최대 글자
-export const PING_MS = 20000;
+export const PING_MS = 10000;
 
 // WebSocket close 코드 — 이 코드들로 닫히면 net.js 는 자동 재연결하지 않는다
 export const CLOSE = {

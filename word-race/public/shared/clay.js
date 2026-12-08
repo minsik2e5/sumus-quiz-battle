@@ -446,18 +446,30 @@ async function ensureR() {
 }
 // 손그림 스티커 테두리: 그림 둘레에 흰 띠 + 먹색 띠 (그림은 테두리 자리만큼 살짝 줄여 가운데)
 function stickerize(src, px) {
-  const out = document.createElement('canvas'); out.width = out.height = px; const g = out.getContext('2d');
+  // 빠른 버전: 그림을 한 번만 읽어 거리(테두리까지 몇 px)를 계산해서 흰 띠·먹색 띠를 칠한다 (예전: 캔버스 128번 겹쳐 그리기)
+  const out = document.createElement('canvas'); out.width = out.height = px; const g = out.getContext('2d', { willReadFrequently: true });
   const pad = Math.round(px * .06), inner = px - pad * 2, wB = Math.max(2, px * .032), wW = Math.max(1.5, px * .022);
-  // 희미한 가장자리 점(반짝이 등)이 털처럼 번지지 않게: 알파를 반 넘으면 1, 아니면 0 인 모양 틀
-  const mask = document.createElement('canvas'); mask.width = mask.height = px; const mg = mask.getContext('2d');
-  mg.drawImage(src, pad, pad, inner, inner);
-  const id = mg.getImageData(0, 0, px, px), d = id.data; for (let i = 3; i < d.length; i += 4) d[i] = d[i] > 110 ? 255 : 0; mg.putImageData(id, 0, 0);
-  const ring = (r, col) => {
-    const t = document.createElement('canvas'); t.width = t.height = px; const tg = t.getContext('2d');
-    const n = 32; for (const rr of [r, r * .55]) for (let i = 0; i < n; i++) { const a = i / n * Math.PI * 2; tg.drawImage(mask, Math.cos(a) * rr, Math.sin(a) * rr); }
-    tg.globalCompositeOperation = 'source-in'; tg.fillStyle = col; tg.fillRect(0, 0, px, px); g.drawImage(t, 0, 0);
-  };
-  ring(wB, '#2b2129'); ring(wW, '#ffffff'); g.drawImage(src, pad, pad, inner, inner);
+  g.drawImage(src, pad, pad, inner, inner);
+  const id = g.getImageData(0, 0, px, px), d = id.data, n = px * px, INF = 1e9, D = new Float32Array(n);
+  for (let i = 0; i < n; i++) D[i] = d[i * 4 + 3] > 110 ? 0 : INF;   // 반 넘게 불투명한 곳 = 그림 (희미한 점은 털처럼 번지지 않게 뺀다)
+  // 2번 훑는 거리 근사 (가로·세로 1, 대각선 1.414)
+  const R2 = Math.SQRT2;
+  for (let y = 0; y < px; y++) for (let x = 0; x < px; x++) { const i = y * px + x; let v = D[i]; if (!v) continue;
+    if (x) v = Math.min(v, D[i - 1] + 1); if (y) { v = Math.min(v, D[i - px] + 1); if (x) v = Math.min(v, D[i - px - 1] + R2); if (x < px - 1) v = Math.min(v, D[i - px + 1] + R2); } D[i] = v; }
+  for (let y = px - 1; y >= 0; y--) for (let x = px - 1; x >= 0; x--) { const i = y * px + x; let v = D[i]; if (!v) continue;
+    if (x < px - 1) v = Math.min(v, D[i + 1] + 1); if (y < px - 1) { v = Math.min(v, D[i + px] + 1); if (x < px - 1) v = Math.min(v, D[i + px + 1] + R2); if (x) v = Math.min(v, D[i + px - 1] + R2); } D[i] = v; }
+  const cl = v => v < 0 ? 0 : v > 1 ? 1 : v;
+  for (let i = 0; i < n; i++) {
+    const dd = D[i]; if (dd > wB + 1) continue;
+    const j = i * 4, aB = cl(wB + .5 - dd), aW = cl(wW + .5 - dd);
+    // 띠 색: 흰 띠(안쪽) 위에 먹색 띠(바깥) → 띠 알파 aB, 흰 비율 aW/aB
+    const k = aB ? aW / aB : 0, rr = 43 + (255 - 43) * k, gg = 33 + (255 - 33) * k, bb = 41 + (255 - 41) * k;
+    // 원래 그림(src)을 띠 위에 얹기
+    const sa = d[j + 3] / 255, oa = sa + aB * (1 - sa);
+    if (oa <= 0) { d[j + 3] = 0; continue; }
+    d[j] = (d[j] * sa + rr * aB * (1 - sa)) / oa; d[j + 1] = (d[j + 1] * sa + gg * aB * (1 - sa)) / oa; d[j + 2] = (d[j + 2] * sa + bb * aB * (1 - sa)) / oa; d[j + 3] = oa * 255;
+  }
+  g.putImageData(id, 0, 0);
   return out.toDataURL('image/png');
 }
 // 아바타 하나를 그려 PNG dataURL 로. o: {mood, teamColor, rotY, elev, ghost, minExt}
@@ -492,7 +504,8 @@ async function renderImg(s, size, o = {}) {
   renderer.setSize(px, px, false); renderer.render(scene, cam);
   const url = o.ghost || o.frame || o.noSticker ? canvas.toDataURL('image/png') : stickerize(canvas, px);
   av.dispose();
-  rTimer = setTimeout(() => { try { R.renderer.dispose(); R.renderer.forceContextLoss(); } catch (e) { } R = null; }, 2500);
+  // 그림 도구(WebGL)는 90초 동안 살려 둔다: 친구가 들어올 때마다 새로 만들면 셰이더를 다시 만드느라 화면이 멈칫한다
+  rTimer = setTimeout(() => { try { R.renderer.dispose(); R.renderer.forceContextLoss(); } catch (e) { } R = null; }, 90000);
   return url;
 }
 const queue = (key, job, fb) => {

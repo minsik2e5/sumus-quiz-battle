@@ -566,6 +566,23 @@ export async function createStage(container, opts = {}) {
   document.addEventListener('visibilitychange', onVis);
   let disposed = false;
   resize(); setCamMode('lobby', true); raf = requestAnimationFrame(frame);
+  // 셰이더·그림을 미리 준비: 처음 보는 무대(게임·시상식)가 나올 때 멈칫하지 않게.
+  // 모든 무대를 잠깐 보이게 한 채로 compileAsync (여러 셰이더를 동시에, 화면을 막지 않고) + 그림(텍스처) 미리 올리기
+  let warmH = 0;
+  function warm(delay = 800) {
+    clearTimeout(warmH);
+    warmH = setTimeout(() => {
+      if (disposed) return;
+      try {
+        const vis = Object.values(sets).map(g => g.visible); Object.values(sets).forEach(g => { g.visible = true; });
+        let pr = null; try { pr = renderer.compileAsync ? renderer.compileAsync(scene, cam) : (renderer.compile(scene, cam), null); } finally { Object.values(sets).forEach((g, i) => { g.visible = vis[i]; }); }
+        if (pr && pr.catch) pr.catch(() => {});
+        const seen = new Set(); scene.traverse(o => { const ms = o.material ? (Array.isArray(o.material) ? o.material : [o.material]) : [];
+          ms.forEach(m => ['map', 'matcap', 'gradientMap', 'alphaMap', 'emissiveMap'].forEach(k => { const t = m[k]; if (t && t.isTexture && !seen.has(t)) { seen.add(t); try { renderer.initTexture(t); } catch (e) { } } })); });
+      } catch (e) { console.warn('[stage.warm]', e); }
+    }, delay);
+  }
+  warm(1500);
 
   const safe = (name, f) => (...a) => { try { return f(...a); } catch (e) { console.error('[stage.' + name + ']', e); } };
   const api = {
@@ -586,7 +603,7 @@ export async function createStage(container, opts = {}) {
         updDom(p);
       });
       players.forEach(p => { if (!seen.has(p.pid) && !p.leaving) { p.leaving = true; p.leaveT = 0; sparkBurst(p.pos.clone().add(new THREE.Vector3(0, .8, 0)), 14); puff(p.pos.clone()); if (crown.parent === p.av.crownAnchor) { scene.attach(crown); crown.visible = false; leader = null; } changed = true; } });
-      if (changed) layout(true);
+      if (changed) { layout(true); warm(); }
     }),
     setMode: safe('setMode', m => { if (!CAM[m] || m === mode) return; clearTimeout(reactH); reactBig = false; mode = m; if (m !== 'podium') stopDance(); resetPose(); camTo(1, 0, 0, .5); if (m === 'lobby') players.forEach(p => setFlame(p, 0));
       layout(true, true); setCamMode(m); if (m !== 'podium') fireT = 0; }),
