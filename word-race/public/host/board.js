@@ -4,6 +4,7 @@ import { banner } from './ui.js';
 import { icon } from './ic.js';
 import { plateHtml } from '/shared/plate.js';
 import { overtakesOf } from './game.js';
+import { HEART_SVG, bellSvg, namesHtml } from './bell.js';
 
 export function createBoard(root, finalRoot, ctx) {
   let token = 0;
@@ -46,7 +47,7 @@ export function createBoard(root, finalRoot, ctx) {
       <div class="board-title"><h1>${icon('chart-bar')}${title}</h1>${sub ? `<small>${sub}</small>` : ''}</div>
       ${team ? `<div class="board-teams card"><h2>${icon('users')}팀 순위</h2><div class="trows" id="bTeams"></div><small class="foot">팀 점수 = 팀원 점수 평균</small></div>` : ''}
       <div class="board-list card"><h2>${team ? `${icon('user')}개인 순위` : ''}</h2><div class="brows" id="bRows">${byPrev.map(rowHtml).join('')}</div></div>
-      <div class="board-next-box">${ctx.autoBoxHtml()}<button class="btn mid pink board-next next-btn" data-b="next">${ctx.willNextBeFinal?.() ? `${icon('flag')}마지막 문제` : `다음 문제${icon('arrow-right')}`}<i class="nring"></i></button></div>`;
+      <div class="board-next-box">${ctx.autoBoxHtml()}${reviveBtnHtml()}<button class="btn mid pink board-next next-btn" data-b="next">${boardNextLabel()}<i class="nring"></i></button></div>`;
     ctx.st('setMode', 'game');
 
     // 팀 막대
@@ -128,8 +129,91 @@ export function createBoard(root, finalRoot, ctx) {
     }
   }
 
+  /* ---------------- 골든벨: 판 화면의 패자부활전 버튼 (새로고침 뒤 복구 화면에서) ---------------- */
+  function reviveBtnHtml() {
+    const b = ctx.state.bell; if (!b) return '';
+    const outN = ctx.state.players.filter(p => p.out).length;
+    if (!outN || (ctx.state.total && ctx.state.qi >= ctx.state.total - 1)) return '';
+    return `<button class="btn mid revive-btn ${b.reviveNext ? 'on' : ''}" data-b="revive">${HEART_SVG}<span>${b.reviveNext ? '패자부활전 취소' : '패자부활전 열기'}<small>${b.reviveNext ? `다음 문제는 탈락한 ${outN}명만 도전` : `탈락한 친구 ${outN}명`}</small></span></button>`;
+  }
+  function boardNextLabel() {
+    const b = ctx.state.bell;
+    if (b?.reviveNext) return `패자부활전 시작${icon('arrow-right')}`;
+    if (b?.over) return `골든벨 보기${bellSvg('nb-bell')}`;
+    return ctx.willNextBeFinal?.() ? `${icon('flag')}마지막 문제` : `다음 문제${icon('arrow-right')}`;
+  }
+  function onRevive() {
+    const box = $('.board-next-box', root); if (!box || root.hidden) return;
+    const old = $('.revive-btn', box); if (old) old.outerHTML = reviveBtnHtml();
+    const nb = $('[data-b="next"]', box); if (nb) { const ring = $('.nring', nb); nb.innerHTML = boardNextLabel(); if (ring) nb.append(ring); }
+  }
+
+  /* ---------------- 골든벨 시상: 끝까지 살아남은 친구(1명 또는 여러 명)를 가운데 크게 ---------------- */
+  async function showBellFinal({ ranking = [], podium = [], bell }, { restore = false } = {}) {
+    const tok = ++token;
+    const rk = ranking.slice().sort((a, b) => a.rank - b.rank);
+    const P = pid => rk.find(p => p.pid === pid) || ctx.player(pid);
+    const winners = (bell.winners || []).map(P).filter(Boolean);
+    const n = winners.length, qn = Math.max(1, (ctx.state.qi | 0) + 1);
+    const hasStage = ctx.hasStage();
+    const heartsOf = p => { const max = ctx.state.bell?.max || 2, l = Math.max(0, Math.min(max, p.lives | 0)); return `<span class="bf-hp">${Array.from({ length: max }, (_, i) => `<i class="${i < l ? 'on' : ''}">${HEART_SVG}</i>`).join('')}</span>`; };
+    finalRoot.innerHTML = `
+      <div class="bell-final ${n > 1 ? 'multi' : ''} ${hasStage ? '' : 'flat'}">
+        <div class="bf-rays"></div>
+        <div class="bf-top" id="bfTop">${bellSvg('bf-bell')}<h1 class="bf-title"><span>골든벨!</span></h1></div>
+        ${hasStage ? '' : `<div class="bf-avas">${winners.map(p => `<div class="bf-ava">${avatarHtml(p, n > 3 ? 150 : 220, { mood: 'happy' })}${plateHtml(p.name, p.avatar, { size: 'lg' })}</div>`).join('')}</div>`}
+        <div class="bf-sub" id="bfSub">${n === 1 ? `<b>${esc(winners[0].name)}</b><span>${qn}문제 끝까지 살아남았어요!</span>` : `<b>${n}명</b><span>${qn}문제 끝까지 살아남았어요! · ${namesHtml(winners, 6)}</span>`}</div>
+      </div>
+      <div class="final-panel card bf-panel" id="fPanel">
+        <h2>${bellSvg('bf-mini')}골든벨 결과</h2>
+        <div class="fp-list ${rk.length > 14 ? 'two' : rk.length <= 10 ? 'big' : ''}">${rk.map(p => {
+          const win = bell.winners.includes(p.pid);
+          return `<div class="fp-row ${win ? 'win' : 'lost'}"><span class="fp-rk">${win ? bellSvg('fp-bell') : p.rank}</span>${avatarHtml(p, rk.length <= 10 ? 54 : 36)}<b>${plateHtml(p.name, p.avatar, { size: rk.length <= 10 ? 'md' : 'sm', titlePos: 'side' })}</b><em>${win ? heartsOf(p) : '<small class="fp-out">관객석</small>'}</em></div>`;
+        }).join('')}</div>
+      </div>
+      <div class="final-btns" id="fBtns">
+        <button class="btn mid pink" data-f="again">${icon('rotate')}한 번 더 (같은 친구들)</button>
+        <button class="btn mid" data-f="setup">${icon('settings')}새 게임 설정</button>
+      </div>`;
+    const top = $('#bfTop', finalRoot), sub = $('#bfSub', finalRoot), panel = $('#fPanel', finalRoot), btns = $('#fBtns', finalRoot), wrap = $('.bell-final', finalRoot);
+    ctx.bgm(null);
+    ctx.st('setMode', 'podium');
+    const pids = [...bell.winners, ...rk.map(p => p.pid).filter(id => !bell.winners.includes(id))];
+    if (restore) {
+      ctx.st('podium', pids, { bell: { winners: bell.winners } });
+      [wrap, top, sub, panel, btns].forEach(x => x.classList.add('in'));
+      ctx.bgm('podium');
+      return;
+    }
+    // 1) 두구두구
+    const ov = $('#overlay');
+    ov.hidden = false; ov.className = 'overlay drum';
+    ov.innerHTML = `<div class="drum-txt">${icon('music')}두구두구두구…</div><small>끝까지 살아남은 친구는?</small>`;
+    ctx.sfx('drum');
+    await sleep(2600);
+    if (tok !== token) return;
+    ov.hidden = true; ov.innerHTML = ''; ov.className = 'overlay';
+    // 2) 종이 내려와 울리고, 우승한 친구들이 가운데로
+    ctx.st('podium', pids, { bell: { winners: bell.winners } });
+    wrap.classList.add('in');
+    await sleep(900); if (tok !== token) return;
+    top.classList.add('in'); ctx.sfx('crown');
+    await sleep(1800); if (tok !== token) return;
+    const fl = el('<div class="final-flash"></div>'); finalRoot.append(fl); setTimeout(() => fl.remove(), 1000);
+    top.classList.add('ring'); ctx.sfx('fanfare'); ctx.confetti(); ctx.bgm('podium');
+    await sleep(700); if (tok !== token) return;
+    sub.classList.add('in');
+    confettiLoop(tok);
+    await sleep(2600); if (tok !== token) return;
+    panel.classList.add('in'); btns.classList.add('in');
+  }
+
   /* ---------------- 최종 ---------------- */
-  async function showFinal({ ranking = [], teams = [], podium = [] }, { restore = false } = {}) {
+  async function showFinal(m, opt = {}) {
+    if (ctx.isBell?.() && m.bell?.winners?.length) return showBellFinal(m, opt);
+    return showClassicFinal(m, opt);
+  }
+  async function showClassicFinal({ ranking = [], teams = [], podium = [] }, { restore = false } = {}) {
     const tok = ++token;
     const team = ctx.state.config?.mode === 'team' && teams?.length;
     const rk = ranking.slice().sort((a, b) => a.rank - b.rank);
@@ -218,7 +302,10 @@ export function createBoard(root, finalRoot, ctx) {
     }
   }
 
-  root.addEventListener('click', e => { if (e.target.closest('[data-b="next"]')) ctx.next(); });
+  root.addEventListener('click', e => {
+    if (e.target.closest('[data-b="next"]')) ctx.next();
+    else if (e.target.closest('[data-b="revive"]')) ctx.revive(!ctx.state.bell?.reviveNext);
+  });
   finalRoot.addEventListener('click', e => {
     const b = e.target.closest('[data-f]');
     if (!b) return;
@@ -227,7 +314,7 @@ export function createBoard(root, finalRoot, ctx) {
   });
 
   return {
-    showBoard, showFinal,
+    showBoard, showFinal, onRevive,
     stop() { token++; },
     resetTeams() { prevTeamRank = null; },
     rememberTeams(teams) { if (teams?.length) prevTeamRank = Object.fromEntries(teams.map(t => [t.team, t.rank])); },

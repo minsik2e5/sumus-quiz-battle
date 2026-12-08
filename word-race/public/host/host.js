@@ -35,7 +35,9 @@ const state = {
   code: '', hostKey: '', joinUrl: '', phase: 'lobby', screen: 'setup',
   config: null, players: [], ranking: [], teams: [], leader: null,
   status: 'connecting', offset: 0, paused: false, qi: -1, total: 0,
+  bell: null,   // 골든벨 게임 중: { max, alive, start, reviveNext, over, levels:Set } (기본 게임은 null)
 };
+const isBell = () => !!state.bell;
 let offset = 0;
 const now = () => Date.now() + offset;
 
@@ -231,6 +233,8 @@ let nextLock = 0, introBusy = false;
 // 다음 문제가 마지막 문제인가? (서버 _next 와 같은 규칙: 정답 공개 뒤 중간 순위가 끼면 그 다음)
 function willNextBeFinal() {
   const total = state.total | 0, qi = state.qi | 0;
+  // 골든벨이 끝났으면(남은 친구 1명 이하) 다음은 마지막 문제가 아니라 바로 결과
+  if (state.bell?.over && !state.bell.reviveNext) return false;
   if (total < 2 || qi !== total - 2) return false;
   if (state.phase === 'board') return true;
   if (state.phase === 'reveal') { const be = state.config?.boardEvery | 0; return !(be > 0 && (qi + 1) % be === 0); }
@@ -406,10 +410,45 @@ const ctx = {
   roster: id => setup?.rosterOf(id) || [],
   autoBoxHtml, willNextBeFinal,
   isMuted: () => !!sfx.muted,
+  isBell, bellSeats, syncBell,
+  // 패자부활전 열기/취소 → 서버 답 {t:'revive', on, out} 이 오면 버튼이 바뀐다
+  revive: on => send(on === false ? { t: 'revive', on: false } : { t: 'revive' }),
   // 발음: 설정이 켜져 있고 소리가 켜져 있을 때만 (다시 듣기 버튼은 force)
   say: (word, { force = false } = {}) => { if (!force && (!speakOn() || sfx.muted || !unlocked)) return; speakWord(word); },
 };
 function speakOn() { return setup?.settings?.speak !== false; }
+
+/* ---------- 골든벨 ---------- */
+// 무대에 넘길 자리 정보: { max, seats: { pid: { lives, out } } } (over: 이번 공개 결과 등으로 덮어쓰기)
+function bellSeats(over = null) {
+  const seats = {};
+  for (const p of state.players) seats[p.pid] = { lives: p.lives ?? 0, out: !!p.out };
+  if (over) for (const [pid, v] of Object.entries(over)) seats[pid] = { ...(seats[pid] || {}), ...v };
+  return { max: state.bell?.max || 2, seats };
+}
+function syncBell(anim) { if (state.bell) st('setBell', bellSeats(), anim); else st('setBell', null); }
+function setBellState(info, extra = {}) {
+  if (!info) { state.bell = null; return; }
+  const b = state.bell || { levels: new Set() };
+  state.bell = { ...b, ...info, ...extra, levels: b.levels || new Set() };
+}
+// 공개 결과로 학생들 목숨/탈락 갱신 (players 메시지가 따로 오지 않으므로)
+function applyBellResults(results = []) {
+  for (const x of results) {
+    const p = byPid.get(x.pid);
+    if (p) { p.lives = x.lives ?? p.lives; p.out = !!x.out; }
+    const r = state.ranking.find(q => q.pid === x.pid);
+    if (r) { r.lives = x.lives ?? r.lives; r.out = !!x.out; }
+  }
+}
+function onRevive(m) {
+  if (!state.bell) return;
+  state.bell.reviveNext = !!m.on;
+  if (m.out != null) state.bell.out = m.out;
+  toast(m.on ? `<span class="t-heart">♥</span>패자부활전을 열었어요 · 다음 문제는 탈락한 친구만 도전!` : '패자부활전을 취소했어요', { cls: m.on ? 'revive-toast' : '', ms: 2600 });
+  game.onRevive(m); board.onRevive?.(m);
+  playSfx(m.on ? 'item' : 'pop');
+}
 
 function start() {
   if (state.phase !== 'lobby') return;
@@ -426,6 +465,7 @@ async function restart(toSetup) {
   send({ t: 'restart' });
   board.stop(); game.stop();
   state.leader = null;
+  state.bell = null; st('setBell', null);
   $('#scrFinal').innerHTML = '';
   show(toSetup ? 'setup' : 'lobby');
   const cfg = setup.buildConfig();
@@ -437,6 +477,7 @@ function setPlayers(list, ev) {
   byPid.clear();
   for (const p of state.players) byPid.set(p.pid, p);
   st('setPlayers', state.players);
+  if (state.bell && state.phase !== 'lobby' && state.phase !== 'reveal') syncBell();
   lobby.render(state.players, state.config);
   setup.setRoom({ count: onlineCount() });
   if (ev?.type === 'join' && state.phase === 'lobby') {
@@ -474,7 +515,7 @@ function updateLobbySummary() {
   if (c.t) bits.push(tag('quiz', 'bulb', `상식 ${c.t}`));
   const words = [];
   if ((c.w ? 1 : 0) + (c.g ? 1 : 0) + (c.p ? 1 : 0) > 1) words.push(c.mix === 'block' ? '차례로' : '섞기');
-  words.push(c.mode === 'team' ? `팀전 ${c.teamCount}팀` : '개인전');
+  words.push(c.style === 'bell' ? `골든벨 · 목숨 ${c.lives}개` : c.mode === 'team' ? `팀전 ${c.teamCount}팀` : '개인전');
   words.push(`약 ${c.mins}분`);
   lobby.setSummary(bits.join('') + words.map(w => sep + esc(w)).join(''));
 }
@@ -523,6 +564,12 @@ function onMsg(m) {
       state.phase = 'countdown'; state.paused = false; state.qi = -1;
       if (m.total) state.total = m.total;
       setAutoEnds(0);
+      if (m.style === 'bell') {
+        state.bell = null;
+        setBellState({ max: m.lives || 2, alive: m.alive ?? 0, start: m.alive ?? 0, reviveNext: false, over: false, out: 0 });
+        if (m.players) setPlayers(m.players);
+        syncBell();
+      } else if (state.bell) { state.bell = null; st('setBell', null); }
       show('game');
       st('setMode', 'game');
       game.countdown(m.endsAt);
@@ -531,6 +578,7 @@ function onMsg(m) {
       state.phase = 'question'; state.paused = false;
       state.qi = m.qi ?? state.qi; if (m.total) state.total = m.total;
       setAutoEnds(0); hush();
+      if (state.bell) { state.bell.reviveNext = false; if (m.level != null) state.bell.levels.add(m.level); }
       show('game');
       game.showQuestion(m);
       return renderCtrl();
@@ -550,6 +598,10 @@ function onMsg(m) {
       state.leader = m.leader || state.leader;
       state.qi = m.qi ?? state.qi;
       game.revealedLast = !!m.last;
+      if (m.bell && state.bell) {
+        setBellState({ alive: m.bell.alive, start: m.bell.start || state.bell.start, over: !!m.bell.over, reviveNext: false, out: (m.results || []).filter(x => x.out).length });
+        applyBellResults(m.results);
+      }
       show('game');
       game.showReveal(m);
       setAutoEnds(m.last ? 0 : (m.autoEndsAt ?? (auto.on ? now() + auto.sec * 1000 : 0)));
@@ -574,6 +626,7 @@ function onMsg(m) {
       if (!m.ok) { toast(icon('key') + esc(m.msg || '선생님 로그인이 필요해요'), { cls: 'err', ms: 5000 }); if (/로그인/.test(m.msg || '')) setup?.teacherLost?.(); }
       return;
     case 'pointsAwarded': return showPointsAwarded(m);
+    case 'revive': return onRevive(m);
     case 'sleep': return showSleep();
     case 'error': toast(icon('alert-triangle') + esc(m.msg || '문제가 생겼어요'), { cls: 'err' }); return;
   }
@@ -599,13 +652,18 @@ function onHello(m) {
     return;
   }
   setConfig(m.config || setup.buildConfig());
+  if (m.bell && m.config?.style === 'bell') {
+    state.bell = null;
+    setBellState({ max: m.bell.max, alive: m.bell.alive, start: m.bell.start, reviveNext: !!m.bell.reviveNext, over: !!m.reveal?.bell?.over, out: (m.players || []).filter(p => p.out).length });
+    syncBell();
+  } else if (state.bell) { state.bell = null; st('setBell', null); }
   if (m.config) { auto.on = !!m.config.auto; auto.sec = +m.config.autoSec || auto.sec; }
   if (m.question) { state.qi = m.question.qi ?? state.qi; state.total = m.question.total || state.total; }
   if (m.total) state.total = m.total;
   if (m.qi != null) state.qi = m.qi;
   if (m.reveal && m.reveal.qi != null) state.qi = m.reveal.qi;
   const leader = state.ranking.find(p => p.rank === 1);
-  if (leader && state.ranking.some(p => p.score > 0)) st('setLeader', leader.pid);
+  if (leader && state.ranking.some(p => p.score > 0) && !state.bell) st('setLeader', leader.pid);
   if (state.phase === 'question' || state.phase === 'countdown') {
     show('game');
     if (m.question) { game.showQuestion(m.question, { restore: true }); if (m.paused) { state.paused = true; game.onPaused(); } }
@@ -615,7 +673,7 @@ function onHello(m) {
     setAutoEnds(m.autoEndsAt || 0);
   } else if (state.phase === 'final') {
     show('final');
-    board.showFinal({ ranking: state.ranking, teams: state.teams, podium: m.podium }, { restore: true });
+    board.showFinal({ ranking: state.ranking, teams: state.teams, podium: m.podium, bell: m.bell?.winners ? { winners: m.bell.winners, start: m.bell.start } : undefined }, { restore: true });
   }
   renderCtrl();
 }
@@ -689,7 +747,8 @@ async function boot() {
     st('setPlayers', state.players);
     st('setTeams', state.config?.mode === 'team' ? (state.config.teamCount || 2) : null);
     st('setMode', state.screen === 'final' ? 'podium' : (state.screen === 'setup' || state.screen === 'lobby') ? 'lobby' : 'game');
-    if (state.leader) st('setLeader', state.leader);
+    if (state.leader && !state.bell) st('setLeader', state.leader);
+    if (state.bell && state.phase !== 'lobby') syncBell();
   }
 }
 

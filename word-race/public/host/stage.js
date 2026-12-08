@@ -36,12 +36,38 @@ const CSS = `
 .wrs-zs{position:absolute;left:14px;top:-40px;font:400 40px Ssurround,sans-serif;color:#A98BFF;-webkit-text-stroke:7px #fff;paint-order:stroke fill;filter:drop-shadow(0 3px 4px rgba(134,103,230,.35));pointer-events:none}
 .wrs-zs b{position:absolute;left:0;top:0;font-weight:400;animation:wrsZ 2.4s ease-in-out infinite;opacity:0}
 .wrs-zs b:nth-child(2){animation-delay:.8s;font-size:.8em}.wrs-zs b:nth-child(3){animation-delay:1.6s;font-size:.65em}
+.wrs-stk.soft{background:#A99BFF;box-shadow:0 6px 0 #8667E6,0 16px 28px -8px rgba(134,103,230,.45);font-size:38px}
+.wrs-stk.soft::before,.wrs-stk.soft::after{background:#fff}
+.wrs-hp{display:inline-flex;gap:1px;margin-left:2px;font-style:normal}
+.wrs-hp b{display:block;width:17px;height:17px;color:#E9DDE3;transition:color .3s}
+.wrs-hp b.on{color:#FF5C8A}
+.wrs-hp b svg{display:block;width:100%;height:100%}
+.wrs-hp b.brk{animation:wrsHpBrk .7s ease both}
+.wrs-ov.dense .wrs-hp b{width:14px;height:14px}
+.wrs-tag.big .wrs-hp b{width:24px;height:24px}
+.wrs-ov .wrs-tag.aud{font-size:14px;padding:2px 9px 0 7px;color:#8F849C;background:#F4F1F8;opacity:.92}
+.wrs-ov .wrs-tag.aud i{background:#C9BFE0}
+.wrs-hb{position:absolute;left:0;top:-70px;width:84px;height:76px;transform:translateX(-50%);pointer-events:none;animation:wrsHbIn 1.7s ease forwards}
+.wrs-hb i{position:absolute;inset:0;color:#FF5C8A;filter:drop-shadow(0 4px 0 #E0416A) drop-shadow(0 10px 12px rgba(224,65,106,.3))}
+.wrs-hb i svg{width:100%;height:100%;display:block}
+.wrs-hb i.l{clip-path:polygon(0 0,52% 0,40% 30%,56% 52%,42% 74%,50% 100%,0 100%);animation:wrsHbL 1.7s ease forwards}
+.wrs-hb i.r{clip-path:polygon(52% 0,100% 0,100% 100%,50% 100%,42% 74%,56% 52%,40% 30%);animation:wrsHbR 1.7s ease forwards}
+.wrs-hb em{position:absolute;left:62px;top:-20px;font:400 32px/1 Ssurround,sans-serif;font-style:normal;color:#fff;background:#FF5C8A;border-radius:14px;padding:6px 12px 3px;box-shadow:0 4px 0 #E0416A;animation:wrsHbM 1.7s ease forwards}
+.wrs-aud{position:absolute;left:0;top:0;transform:translate(0,-50%);display:flex;align-items:center;gap:8px;font:400 22px/1 Ssurround,Pretendard,sans-serif;color:#8667E6;background:rgba(255,255,255,.85);border-radius:999px;padding:8px 16px 5px 12px;box-shadow:0 4px 12px -4px rgba(134,103,230,.4);white-space:nowrap;opacity:0;transition:opacity .4s}
+.wrs-aud.on{opacity:1}
+.wrs-aud svg{width:22px;height:22px;color:#FF5C8A}
+@keyframes wrsHbIn{0%{opacity:0;transform:translateX(-50%) scale(.2)}14%{opacity:1;transform:translateX(-50%) scale(1.2)}24%{transform:translateX(-50%) scale(1)}80%{opacity:1}100%{opacity:0;transform:translate(-50%,10px) scale(1)}}
+@keyframes wrsHbL{0%,34%{transform:none}100%{transform:translate(-26px,46px) rotate(-38deg)}}
+@keyframes wrsHbR{0%,34%{transform:none}100%{transform:translate(26px,46px) rotate(38deg)}}
+@keyframes wrsHbM{0%,20%{opacity:0;transform:scale(.3)}32%{opacity:1;transform:scale(1.15)}40%{transform:scale(1)}85%{opacity:1}100%{opacity:0;transform:translateY(-24px)}}
+@keyframes wrsHpBrk{0%{transform:none;color:#FF5C8A}30%{transform:scale(1.5) rotate(-12deg);color:#FF5C8A}60%{transform:scale(.8) rotate(10deg)}100%{transform:none}}
 @keyframes wrsStk{0%{opacity:0;transform:translateX(-50%) scale(.2) rotate(-25deg)}14%{opacity:1;transform:translateX(-50%) scale(1.25) rotate(-4deg)}24%{transform:translateX(-50%) scale(1) rotate(-6deg)}80%{opacity:1;transform:translate(-50%,-12px) scale(1) rotate(-6deg)}100%{opacity:0;transform:translate(-50%,-40px) scale(.9) rotate(-6deg)}}
 @keyframes wrsTw{to{transform:scale(1.35) rotate(30deg)}}
 @keyframes wrsPop{0%{transform:scale(0)}100%{transform:scale(1)}}
 @keyframes wrsRise{0%{opacity:0;transform:translate(-50%,10px) scale(.4)}15%{opacity:1;transform:translate(-50%,-10px) scale(1.2)}100%{opacity:0;transform:translate(-50%,-110px) scale(1)}}
 @keyframes wrsZ{0%{opacity:0;transform:translate(0,0) scale(.6)}30%{opacity:1}100%{opacity:0;transform:translate(16px,-36px) scale(1.2)}}
 `;
+const HEART = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.4s-7.6-4.6-9.2-9.4C1.6 7.4 3.7 4.2 7.1 4.2c2 0 3.6 1.1 4.9 2.9 1.3-1.8 2.9-2.9 4.9-2.9 3.4 0 5.5 3.2 4.3 6.8-1.6 4.8-9.2 9.4-9.2 9.4z" fill="currentColor"/></svg>';
 const ease = p => p < .5 ? 2 * p * p : 1 - Math.pow(-2 * p + 2, 2) / 2;
 const rnd = (a, b) => a + Math.random() * (b - a);
 
@@ -141,16 +167,27 @@ export async function createStage(container, opts = {}) {
     bulbs(60, i => new THREE.Vector3(-18 + i * .61, -.35, 4.05), g);
     rainbow(0, 1.5, -9, 12, g);
     sets.game.peds = new THREE.Group(); g.add(sets.game.peds);
+    // 골든벨 관객석 막: 뒤 계단(관객석) 앞에 세운 반투명 연보라 판. 처음부터 만들어 두고(셰이더 미리 준비) 투명도만 바꾼다.
+    // 앞줄 캐릭터는 이 판보다 앞(카메라 쪽)이라 가려지지 않고, 계단 위 탈락한 친구들만 흐리게 보인다.
+    const vc = document.createElement('canvas'); vc.width = 4; vc.height = 64; const vg = vc.getContext('2d'); const vgr = vg.createLinearGradient(0, 0, 0, 64);
+    vgr.addColorStop(0, 'rgba(255,255,255,0)'); vgr.addColorStop(.3, 'rgba(255,255,255,1)'); vgr.addColorStop(1, 'rgba(255,255,255,1)'); vg.fillStyle = vgr; vg.fillRect(0, 0, 4, 64);
+    const vtex = new THREE.CanvasTexture(vc); own.push(vtex);
+    const vm = new THREE.MeshBasicMaterial({ color: '#EEE9F7', map: vtex, transparent: true, opacity: 0, depthWrite: false, toneMapped: false }); own.push(vm);
+    const veil = new THREE.Mesh(new THREE.PlaneGeometry(40, 4.6), vm); own.push(veil.geometry);
+    veil.position.set(0, 2.3, .14); veil.renderOrder = 2; veil.visible = false; g.add(veil);
+    sets.game.veil = veil;
   }
   // ---------- PODIUM set ----------
   {
     const g = sets.podium = new THREE.Group(); g.position.copy(SET.podium); scene.add(g);
     mesh(k.rbox(40, .7, 9, .25), M('#f6cbd9'), 0, -.35, -1, g); mesh(k.rbox(39.6, .08, 8.6, .04), M('#fff4ec'), 0, 0, -1, g);
     const steps = [[0, 2.2, '#ffd75e', '1'], [-2.7, 1.45, '#d9def0', '2'], [2.7, .9, '#f6b993', '3']];
+    sets.podium.stepObjs = [];
     sets.podium.tops = steps.map(([x, h, c, n]) => {
-      mesh(k.rbox(2.6, h, 2.4, .18), M(c), x, h / 2, 0, g);
+      const st = mesh(k.rbox(2.6, h, 2.4, .18), M(c), x, h / 2, 0, g);
       const lm = new THREE.MeshBasicMaterial({ map: letterTex(n), transparent: true, toneMapped: false }); own.push(lm);
       const p = new THREE.Mesh(k.G('nplane', () => new THREE.PlaneGeometry(1.1, 1.1)), lm); p.position.set(x, h / 2, 1.22); g.add(p);
+      sets.podium.stepObjs.push(st, p);
       return new THREE.Vector3(x, h, 0);
     });
     [[-9, .5, -1.5], [9, .5, -1.5], [-9.5, 1.0, -3.6], [9.5, 1.0, -3.6]].forEach(([x, h, z]) => mesh(k.rbox(9, h, 2.2, .15), M(h > .6 ? '#e3dcf6' : '#efe6fb'), x, h / 2, z, g));
@@ -334,6 +371,7 @@ export async function createStage(container, opts = {}) {
     let z = p.head.querySelector('.wrs-z');
     if (p.data.online === false && !z) { z = document.createElement('div'); z.className = 'wrs-z'; z.textContent = 'z'; p.head.appendChild(z); }
     if (p.data.online !== false && z) z.remove();
+    updHearts(p);
   }
   function applyMood(p) {
     if (!p.av) return;
@@ -358,6 +396,76 @@ export async function createStage(container, opts = {}) {
     return best;
   }
   let gameInfo = { spacing: 2, scale: 1 };
+  // ---------- 골든벨: 목숨(하트) · 관객석 ----------
+  // bell = { max, seats: { pid: { lives, out } } } (null = 기본 게임). out 인 친구는 뒤 계단(관객석)에 작게, 막 뒤로 흐리게
+  let bell = null, podiumBell = null, veilT = 0, audAnchor = null;
+  const seatOf = p => (bell && bell.seats[p.pid]) || null;
+  const seatOut = p => !!(seatOf(p) && seatOf(p).out);
+  const audLbl = document.createElement('div'); audLbl.className = 'wrs-aud'; audLbl.innerHTML = HEART + '<span>관객석 · 응원 중</span>'; ov.appendChild(audLbl);
+  function updHearts(p) {
+    if (!p.tag) return;
+    const s = mode !== 'lobby' ? seatOf(p) : null;
+    let hp = p.tag.querySelector('.wrs-hp');
+    p.tag.classList.toggle('aud', !!(s && s.out));
+    if (!s || s.out) { if (hp) hp.remove(); return; }
+    if (!hp) { hp = document.createElement('em'); hp.className = 'wrs-hp'; p.tag.appendChild(hp); }
+    const max = Math.max(1, Math.min(5, bell.max || 1)), lives = Math.max(0, Math.min(max, s.lives | 0)), key = lives + '/' + max;
+    if (hp._k === key) return;
+    const prevN = hp._n; hp._k = key; hp._n = lives;
+    hp.innerHTML = Array.from({ length: max }, (_, i) => `<b class="${i < lives ? 'on' : ''}${prevN != null && i >= lives && i < prevN ? ' brk' : ''}">${HEART}</b>`).join('');
+  }
+  function heartBreak(p) {
+    if (!p || !p.head || !p.av) return;
+    const d = document.createElement('div'); d.className = 'wrs-hb'; d.innerHTML = `<i class="l">${HEART}</i><i class="r">${HEART}</i><em>-1</em>`;
+    p.head.appendChild(d); setTimeout(() => d.remove(), 1800);
+    p.tempMood = 'sad'; p.tempUntil = now + 1.6; p.av.bounce(.3);
+  }
+  // 골든벨 무대 배치: 살아있는 친구 = 앞 받침대 한 줄(big 이면 크게), 탈락한 친구 = 뒤 계단(관객석) 작게
+  function bellLayout(list, homes, scales, big) {
+    const alive = list.filter(p => !seatOut(p)), aud = list.filter(p => seatOut(p));
+    const n = alive.length, an = aud.length;
+    // 크게 보여 줄 때도 관객석 자리(양옆)는 비워 둔다: 관객이 있으면 큰 줄의 폭을 줄이고, 너무 좁아지면 크게 하지 않는다
+    let bigSp = Math.min(3.9, 25 / Math.max(1, n));
+    if (big && an && n > 1) { const hMax = 12.5 - .7 - (Math.ceil(an / 4) - 1) * 1.4 - 1.05; bigSp = Math.min(bigSp, hMax / ((n - 1) / 2 + .75)); if (bigSp < 2.2) big = false; }
+    let bigHalf = -1;
+    if (big && n && n <= 8) {
+      const spacing = bigSp, sc = Math.max(.9, Math.min(2.1, spacing / 1.6));
+      bigHalf = (n - 1) * spacing / 2 + 1.2 * sc;
+      alive.forEach((p, i) => { homes.set(p, new THREE.Vector3(SET.game.x + (i - (n - 1) / 2) * spacing, .8, 1.6)); scales.set(p, sc); });
+      sets.game.peds.clear();
+    } else {
+      const spacing = Math.min(2.4, 25.5 / Math.max(1, n)), sc = Math.max(.62, Math.min(1.25, spacing / 1.75)), width = (n - 1) * spacing;
+      gameInfo = { spacing, scale: sc, width, rows: 1 };
+      alive.forEach((p, i) => { homes.set(p, new THREE.Vector3(SET.game.x - width / 2 + i * spacing, 0, 1.6)); scales.set(p, sc); });
+      ov.classList.toggle('dense', spacing < 1.9); ov.style.setProperty('--tagw', Math.max(60, spacing * 66 - 40) + 'px');
+      const peds = sets.game.peds; peds.clear();
+      alive.forEach(p => { const h = homes.get(p); const m = new THREE.Mesh(k.cyl(.62, .66, .14, 28), k.clay('#ffe3ec')); m.position.set(h.x - SET.game.x, h.y + .07, h.z); m.scale.setScalar(scales.get(p)); m.receiveShadow = true; peds.add(m); });
+    }
+    // 관객석(뒤 계단): 살아있는 친구 줄의 양옆 빈자리부터 (가운데 앞줄 머리에 가리지 않게), 모자라면 가운데 두 줄
+    const nsp = Math.min(2.4, 25.5 / Math.max(1, n)), nsc = Math.max(.62, Math.min(1.25, nsp / 1.75));
+    const half = bigHalf > 0 ? bigHalf : n ? (n - 1) * nsp / 2 + 1.2 * nsc : -1, asp = 1.4, asc = .74, edge = 12.3, start = half + 1.05;
+    const slots = [];
+    if (start <= edge) for (const [row, z, off] of [[0, -.7, 0], [1, -1.85, asp / 2]]) for (let j = 0; start + j * asp + off <= edge + .2; j++) for (const sg of [-1, 1]) slots.push({ x: sg * (start + j * asp + off), z, row, j });
+    let aspU = asp, ascU = asc;
+    if (an <= slots.length) {
+      slots.sort((a, b) => a.row - b.row || a.j - b.j);
+      aud.forEach((p, i) => { const sl = slots[i]; homes.set(p, new THREE.Vector3(SET.game.x + sl.x, 2.04, sl.z)); scales.set(p, asc); });
+    } else {
+      const rows = an > 16 ? 2 : 1, cols = Math.ceil(an / rows);
+      aspU = Math.min(1.5, 22 / Math.max(1, cols)); ascU = Math.max(.5, Math.min(.78, aspU / 1.7));
+      aud.forEach((p, i) => {
+        const r = rows === 2 ? i % 2 : 0, c = rows === 2 ? Math.floor(i / 2) : i;
+        homes.set(p, new THREE.Vector3(SET.game.x + (c - (cols - 1) / 2) * aspU + (r ? aspU / 2 : 0), 2.04, r ? -1.85 : -.7)); scales.set(p, ascU);
+      });
+    }
+    let minX = Infinity; aud.forEach(p => { minX = Math.min(minX, homes.get(p).x); });
+    veilT = an ? .62 : 0;
+    // '관객석 · 응원 중' 이름표: 맨 왼쪽 관객 머리 위
+    audAnchor = an ? new THREE.Vector3(Math.max(SET.game.x - 12.9, minX - .5), 2.04 + 1.85 * ascU, -.7) : null;
+    // 앞줄 발이 화면 아래쪽에 오게 (기본 게임과 같은 계산)
+    const el = CAM.game.el, V = CAM.game.V; const ty = (V / 2 - 1.15 - 1.6 * Math.sin(el)) / Math.cos(el);
+    CAM.game.t = new THREE.Vector3(SET.game.x, ty, 0);
+  }
   let reactBig = false, reactH = 0;
   let faceFwdUntil = 0;   // 반응 장면 동안은 옆으로 돌지 않고 앞(카메라)을 본다
   function reactEnd() { clearTimeout(reactH); if (!reactBig) return; reactBig = false; if (mode === 'game') layout(true); }
@@ -368,6 +476,8 @@ export async function createStage(container, opts = {}) {
       list.forEach(p => { homes.set(p, modeChanged || !p.home || Math.abs(p.home.x - SET.lobby.x) > 12 || p.teamDirty ? lobbySpot(p) : p.home); scales.set(p, 1); p.teamDirty = false; });
       sets.lobby.teamMats.clear();
       if (teamCount) for (let i = 0; i < teamCount; i++) { const w = 12 / teamCount, m = new THREE.Mesh(k.cyl(1, 1, .05, 40), k.clay(lighter(TEAM_COLORS[i], .55))); m.scale.set(w / 2 - .15, 1, 4); m.position.set(-6 + w * (i + .5), .05, .6); m.receiveShadow = true; sets.lobby.teamMats.add(m); }
+    } else if (mode === 'game' && bell) {
+      bellLayout(list, homes, scales, reactBig);
     } else if (mode === 'game' && reactBig) {
       // 정답 공개 순간: 캐릭터를 크게, 여러 줄로 (뒷줄은 높고 깊게). 받침대는 잠깐 숨김
       const n = list.length, rows = n <= 6 ? 1 : n <= 16 ? 2 : 3, cols = Math.ceil(n / rows);
@@ -399,6 +509,14 @@ export async function createStage(container, opts = {}) {
       // camera framing: front row feet near bottom
       const el = CAM.game.el, V = CAM.game.V; const ty = (V / 2 - 1.15 - 1.6 * Math.sin(el)) / Math.cos(el);
       CAM.game.t = new THREE.Vector3(SET.game.x, ty, 0);
+    } else if (podiumBell) {
+      // 골든벨 시상: 우승한 친구(1명이든 여러 명이든)를 가운데 크게, 나머지는 양옆 관중석에 작게. 계단 시상대는 숨김
+      const win = podiumBell.map(id => players.get(id)).filter(p => p && !p.leaving);
+      const rest = list.filter(p => !win.includes(p));
+      const n = win.length, spacing = Math.min(3.4, 13 / Math.max(1, n)), sc = n === 1 ? 2 : Math.max(.95, Math.min(1.6, spacing / 1.75));
+      win.forEach((p, i) => { homes.set(p, new THREE.Vector3(SET.podium.x + (i - (n - 1) / 2) * spacing, 0, .4)); scales.set(p, sc); });
+      const spots = []; [[.5, -1.5], [1.0, -3.6], [0, .9]].forEach(([y, z]) => { for (let j = 0; j < 6; j++) [-1, 1].forEach(s => spots.push(new THREE.Vector3(SET.podium.x + s * (Math.max(5.4, n * spacing / 2 + 1.6) + j * 1.3), y, z))); });
+      rest.forEach((p, i) => { const s = spots[i % spots.length].clone(); if (i >= spots.length) s.x += .5; homes.set(p, s); scales.set(p, .8); });
     } else {
       const top = podiumPids.map(id => players.get(id)).filter(Boolean);
       const rest = list.filter(p => !top.includes(p));
@@ -406,15 +524,18 @@ export async function createStage(container, opts = {}) {
       const spots = []; [[.5, -1.5], [1.0, -3.6], [0, .9]].forEach(([y, z]) => { for (let j = 0; j < 6; j++) [-1, 1].forEach(s => spots.push(new THREE.Vector3(SET.podium.x + s * (5.4 + j * 1.3), y, z))); });
       rest.forEach((p, i) => { const s = spots[i % spots.length].clone(); if (i >= spots.length) s.x += .5; homes.set(p, s); scales.set(p, .9); });
     }
+    if (!(mode === 'game' && bell)) { veilT = 0; audAnchor = null; }
+    if (sets.podium.stepObjs) sets.podium.stepObjs.forEach(o => { o.visible = !(mode === 'podium' && podiumBell); });
     list.forEach((p, i) => {
       const h = homes.get(p); p.scaleT = scales.get(p) || 1; const prev = p.home; p.home = h;
       if (!p.av) { p.pos.copy(h); return; }
       if (!animated) return;
       if (p.dropping) { p.jump.to.copy(h); return; }
       if (modeChanged) { const d = p.pos.distanceTo(h); let delay = i * .025 + Math.random() * .2;
-        if (mode === 'podium') { const ti = podiumPids.indexOf(p.pid); if (ti >= 0 && ti < 3) delay = [2.0, 1.4, .8][ti]; }
+        if (mode === 'podium' && podiumBell) { if (podiumBell.includes(p.pid)) delay = 1.6 + podiumBell.indexOf(p.pid) * .2; }
+        else if (mode === 'podium') { const ti = podiumPids.indexOf(p.pid); if (ti >= 0 && ti < 3) delay = [2.0, 1.4, .8][ti]; }
         jump(p, h, { h: Math.min(9, 2 + d * .18), d: .9 + Math.min(.6, d * .01), delay }); p.walkTo = null; }
-      else if (mode !== 'lobby' && (!prev || prev.distanceTo(h) > .05)) jump(p, h, { h: .8, d: .45, delay: Math.random() * .15 });
+      else if (mode !== 'lobby' && (!prev || prev.distanceTo(h) > .05)) { const far = prev && Math.abs(prev.y - h.y) > 1; jump(p, h, { h: far ? 2.2 : .8, d: far ? .75 : .45, delay: Math.random() * .15 }); }
     });
   }
 
@@ -462,6 +583,7 @@ export async function createStage(container, opts = {}) {
     if (camFx.tw) { const w = camFx.tw; w.t += dt; const q = Math.min(1, w.t / w.d), e = .5 - Math.cos(q * Math.PI) / 2;
       camFx.z = w.from.z + (w.to.z - w.from.z) * e; camFx.ax = w.from.ax + (w.to.ax - w.from.ax) * e; camFx.ay = w.from.ay + (w.to.ay - w.from.ay) * e; if (q >= 1) camFx.tw = null; }
     shakeAmp *= Math.exp(-dt * 5); applyCam();
+    { const vl = sets.game.veil, vm = vl.material; if (Math.abs(vm.opacity - veilT) > .002) vm.opacity += (veilT - vm.opacity) * Math.min(1, dt * 4); else vm.opacity = veilT; vl.visible = vm.opacity > .003; }
     anim.forEach(f => f(now));
     const camYaw = camState.az;
     players.forEach(p => {
@@ -544,13 +666,17 @@ export async function createStage(container, opts = {}) {
       const ft = `translate3d(${fx.toFixed(1)}px,${fy.toFixed(1)}px,0)`, ht = `translate3d(${hx.toFixed(1)}px,${hy.toFixed(1)}px,0)`;
       if (ft !== p._ft) { p.foot.style.transform = ft; p._ft = ft; } if (ht !== p._ht) { p.head.style.transform = ht; p._ht = ht; }
       p.sx = hx; p.sy = hy;
-      const big = mode === 'podium' && podiumPids.slice(0, 3).includes(p.pid); if (big !== p._big) { p.tag.classList.toggle('big', big); p._big = big; }
+      const big = mode === 'podium' && (podiumBell ? podiumBell.includes(p.pid) : podiumPids.slice(0, 3).includes(p.pid)); if (big !== p._big) { p.tag.classList.toggle('big', big); p._big = big; }
+      const hideTag = !!(mode === 'podium' && podiumBell && podiumBell.length <= 6 && big); if (hideTag !== !!p._tagHid) { p.tag.style.visibility = hideTag ? 'hidden' : ''; p._tagHid = hideTag; }   // 골든벨 우승 이름은 아래 큰 띠에 나오니 발밑 이름표는 숨김
     });
+    const showAud = !!(audAnchor && mode === 'game' && !reactBig);
+    if (showAud !== audLbl._on) { audLbl.classList.toggle('on', showAud); audLbl._on = showAud; }
+    if (showAud) { const [ax, ay] = project(audAnchor.x, audAnchor.y, audAnchor.z); const t = `translate3d(${Math.max(16, ax).toFixed(1)}px,${ay.toFixed(1)}px,0) translateY(-50%)`; if (t !== audLbl._t) { audLbl.style.transform = t; audLbl._t = t; } }
   }
 
   function resetPose() { players.forEach(p => { p.slumpT = 0; p.sleepy = false; if (p.zs) { p.zs.remove(); p.zs = null; } }); }
-  function sticker(p, text, big) {
-    if (!p || !p.head) return; const d = document.createElement('div'); d.className = 'wrs-stk' + (big ? ' big' : ''); d.textContent = text;
+  function sticker(p, text, big, cls) {
+    if (!p || !p.head) return; const d = document.createElement('div'); d.className = 'wrs-stk' + (big ? ' big' : '') + (cls ? ' ' + cls : ''); d.textContent = text;
     p.head.appendChild(d); setTimeout(() => d.remove(), 2200);
   }
 
@@ -575,7 +701,9 @@ export async function createStage(container, opts = {}) {
       if (disposed) return;
       try {
         const vis = Object.values(sets).map(g => g.visible); Object.values(sets).forEach(g => { g.visible = true; });
-        let pr = null; try { pr = renderer.compileAsync ? renderer.compileAsync(scene, cam) : (renderer.compile(scene, cam), null); } finally { Object.values(sets).forEach((g, i) => { g.visible = vis[i]; }); }
+        const vv = sets.game.veil.visible; sets.game.veil.visible = true;
+        const sv = (sets.podium.stepObjs || []).map(o => o.visible); (sets.podium.stepObjs || []).forEach(o => { o.visible = true; });
+        let pr = null; try { pr = renderer.compileAsync ? renderer.compileAsync(scene, cam) : (renderer.compile(scene, cam), null); } finally { Object.values(sets).forEach((g, i) => { g.visible = vis[i]; }); sets.game.veil.visible = vv; (sets.podium.stepObjs || []).forEach((o, i) => { o.visible = sv[i]; }); }
         if (pr && pr.catch) pr.catch(() => {});
         const seen = new Set(); scene.traverse(o => { const ms = o.material ? (Array.isArray(o.material) ? o.material : [o.material]) : [];
           ms.forEach(m => ['map', 'matcap', 'gradientMap', 'alphaMap', 'emissiveMap'].forEach(k => { const t = m[k]; if (t && t.isTexture && !seen.has(t)) { seen.add(t); try { renderer.initTexture(t); } catch (e) { } } })); });
@@ -606,6 +734,8 @@ export async function createStage(container, opts = {}) {
       if (changed) { layout(true); warm(); }
     }),
     setMode: safe('setMode', m => { if (!CAM[m] || m === mode) return; clearTimeout(reactH); reactBig = false; mode = m; if (m !== 'podium') stopDance(); resetPose(); camTo(1, 0, 0, .5); if (m === 'lobby') players.forEach(p => setFlame(p, 0));
+      if (m !== 'podium') podiumBell = null;
+      players.forEach(updHearts);
       layout(true, true); setCamMode(m); if (m !== 'podium') fireT = 0; }),
     setTeams: safe('setTeams', n => { teamCount = n && n >= 2 ? Math.min(4, n) : null; players.forEach(p => { p.av && p.av.setTeamColor(teamColorOf(p)); p.teamDirty = true; updDom(p); }); layout(true); }),
     markAnswered: safe('markAnswered', pid => {
@@ -614,6 +744,19 @@ export async function createStage(container, opts = {}) {
       const b = document.createElement('div'); b.className = 'wrs-chk'; b.innerHTML = icon('check', '', 3); p.head.appendChild(b); p.chk = b;
     }),
     clearAnswered: safe('clearAnswered', () => { reactEnd(); resetPose(); players.forEach(p => { p.answered = false; if (p.chk) { p.chk.remove(); p.chk = null; } p.mood = 'idle'; p.tempMood = null; p.hops = 0; }); }),
+    // 골든벨: setBell(null) = 끔 / setBell({ max, seats: { pid: { lives, out } } }, { lost, out, revived })
+    // lost: 하트가 깨지는 연출, out: 관객석으로 (부드러운 스티커), revived: 부활! (큰 스티커 + 반짝). 자리 이동은 반응 장면이 끝난 뒤
+    setBell: safe('setBell', (o, a = {}) => {
+      if (!o) { if (!bell) return; bell = null; players.forEach(updHearts); if (mode === 'game' && !reactBig) layout(true); return; }
+      const prev = bell; bell = { max: +o.max || 2, seats: o.seats || {} };
+      let moved = !prev;
+      players.forEach(p => { const a0 = prev && prev.seats[p.pid], b0 = bell.seats[p.pid]; if (!!(a0 && a0.out) !== !!(b0 && b0.out)) moved = true; updHearts(p); });
+      (a.lost || []).forEach(pid => heartBreak(players.get(pid)));
+      if (moved && mode === 'game' && !reactBig) layout(true);
+      (a.out || []).forEach((pid, i) => { const p = players.get(pid); if (!p) return; p.tempMood = 'sad'; p.tempUntil = now + 1.8; setTimeout(() => { if (!disposed) sticker(p, a.outText || '관객석으로', false, 'soft'); }, 350 + i * 120); });
+      (a.revived || []).forEach((pid, i) => { const p = players.get(pid); if (!p || !p.av) return; p.mood = 'happy'; p.tempMood = 'wow'; p.tempUntil = now + 2.4; if (p.home && mode === 'game') jump(p, p.home, { h: 3.4, d: .85, delay: i * .1 });
+        setTimeout(() => { if (disposed || !p.av) return; sticker(p, a.revivedText || '부활!', true); sparkBurst(p.pos.clone().add(new THREE.Vector3(0, 1.4 * p.scale, 0)), 44, [0xffe27a, 0xffffff, 0xff9cc0], 6.5); p.spin = 1; }, 700 + i * 150); });
+    }),
     // map[pid] = { ok, answered?, fast?, streak? } — 맞힘: 점프 + 반짝(가장 빠른 친구는 더 크게) / 틀림: 털썩 / 안 냄: 꾸벅꾸벅
     reveal: safe('reveal', (map = {}, o = {}) => {
       resetPose();
@@ -688,10 +831,20 @@ export async function createStage(container, opts = {}) {
       p.spin = 1; p.tempMood = 'wow'; p.tempUntil = now + 1.2; p.av.bounce(.3);
     }),
     // podium(pids, opts?) — opts: { dancer: pid } 또는 팀전이면 { ranking, teams } (final 메시지 그대로). 세리머니 할 사람을 고른다
+    // o.bell = { winners: [pid] } → 골든벨 시상 (우승자 가운데 크게, 왕관 대신 우승자 모두 신나게)
     podium: safe('podium', (pids = [], o = {}) => {
       podiumPids = (pids || []).filter(Boolean);
+      podiumBell = o && o.bell && Array.isArray(o.bell.winners) && o.bell.winners.length ? o.bell.winners.filter(id => players.has(id)) : null;
+      if (podiumBell && !podiumBell.length) podiumBell = null;
       if (mode !== 'podium') { mode = 'podium'; layout(true, true); setCamMode('podium'); } else layout(true, true);
-      players.forEach(p => { p.mood = 'happy'; if (p.chk) { p.chk.remove(); p.chk = null; } });
+      players.forEach(p => { p.mood = podiumBell && !podiumBell.includes(p.pid) ? 'idle' : 'happy'; if (p.chk) { p.chk.remove(); p.chk = null; } });
+      if (podiumBell) {
+        const win = podiumBell.slice();
+        if (crown.visible) api.setLeader(null);
+        setTimeout(() => { if (disposed || mode !== 'podium') return; api.confetti(); win.forEach((id, i) => { const p = players.get(id); if (p && p.av) { jump(p, p.home, { h: 2.4, d: .7, delay: i * .12, hops: 2 }); sparkBurst(p.pos.clone().add(new THREE.Vector3(0, 1.6 * p.scale, 0)), 40, [0xffe27a, 0xffffff, 0xffb21e], 6); } }); }, 2700);
+        stopDance(); if (win.length === 1) { const dp = win[0]; danceTimer = setTimeout(() => { if (!disposed && mode === 'podium') startDance(dp); }, 3800); }
+        return;
+      }
       setTimeout(() => { if (disposed) return; if (podiumPids[0]) api.setLeader(podiumPids[0]); api.confetti(); }, 2600);
       stopDance(); const dp = podiumPids.length ? pickDancer(podiumPids, o || {}) : null;
       if (dp) danceTimer = setTimeout(() => { if (!disposed && mode === 'podium') startDance(dp); }, 3500);

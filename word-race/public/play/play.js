@@ -62,6 +62,7 @@ const S = {
   offsets: [], timeUp: false,
   rankHist: [], lastBoardRank: null,
   wantTeamPick: false,
+  style: 'classic', bell: null, // 골든벨: { max, lives, out, alive, start, reviveNext, revMe }
   vib: LS.get('wr.vib') !== '0',
 };
 
@@ -567,6 +568,7 @@ const H = {
     keepAwake();
     paintDock();
     if (m.teamState && typeof m.teamState === 'object') S.mate = m.teamState;
+    takeStyle(m.style, m.bell, m.you);
     switch (m.phase) {
       case 'lobby': showLobby(); break;
       case 'countdown':
@@ -592,6 +594,7 @@ const H = {
         break;
       default: showLobby();
     }
+    if (S.bell && S.phase === 'reveal') paintRevBanner(false);
   },
   lobby(m) {
     takeRoom(m);
@@ -599,7 +602,11 @@ const H = {
     if (m.teamState && typeof m.teamState === 'object') S.mate = m.teamState;
     if (S.phase === 'lobby' || !S.phase) { S.phase = 'lobby'; showLobby(); }
   },
-  countdown(m) { S.phase = 'countdown'; showCountdown(m.endsAt); },
+  countdown(m) {
+    S.phase = 'countdown';
+    takeStyle(m.style, { max: m.lives, alive: m.alive, start: m.alive }, { lives: m.lives, out: false });
+    showCountdown(m.endsAt);
+  },
   question(m) { S.phase = 'question'; startQuestion(m); },
   accepted(m) {
     if (!S.q || m.qi !== S.q.qi) return;
@@ -631,6 +638,14 @@ const H = {
     renderItems();
   },
   result(m) { S.phase = 'reveal'; showResult(m); },
+  // 골든벨: 선생님이 패자부활전을 열거나 닫음 (you = 내가 탈락한 친구)
+  revive(m) {
+    if (!S.bell) return;
+    S.bell.reviveNext = !!m.on;
+    S.bell.revMe = !!(m.on && m.you);
+    paintRevBanner(true);
+    if (m.on) vibrate(m.you ? [30, 50, 30, 50, 90] : 20);
+  },
   board(m) { S.phase = 'board'; showBoard(m); },
   final(m) { S.phase = 'final'; showFinal(m); },
   paused(m) {
@@ -861,6 +876,9 @@ $('cheers').addEventListener('click', (e) => { // 키보드 · pointerdown 없�
 let countRaf = 0;
 function showCountdown(endsAt) {
   if (S.screen !== 's-count') resetTally(); // 새 판 시작
+  const cb = $('countBell');
+  cb.hidden = !S.bell;
+  if (S.bell) cb.innerHTML = `<div class="bellbar">${bellTag('gold')}${heartsHtml(S.bell.max, S.bell.max)}</div><p>틀리면 목숨이 하나씩 줄어요<br><b>끝까지 살아남아요!</b></p>`;
   show('s-count');
   cancelAnimationFrame(countRaf);
   let last = null;
@@ -886,6 +904,11 @@ const isType = (k) => k === 'type_ko' || k === 'type_en' || k === 'grammar_type'
 function startQuestion(q) {
   if (q && q.kind === 'grammar' && q.gtype === 'type') q.kind = 'grammar_type'; // 문법 쓰기 = 입력칸
   const same = S.q && S.q.qi === q.qi && S.phase === 'question' && S.screen === 's-q';
+  S.style = q.style === 'bell' ? 'bell' : 'classic';
+  if (S.style === 'bell') {
+    if (!S.bell) takeStyle('bell', null, S.you);
+    S.bell.reviveNext = false; S.bell.revMe = false;
+  } else S.bell = null;
   S.q = { ...q };
   if (q.timeLimit && q.timeLimit < 1000) S.q.timeMs = q.timeLimit * 1000; else S.q.timeMs = q.timeLimit || 15000;
   if (same) return; // 중복 수신
@@ -983,6 +1006,7 @@ function renderQuestion() {
         ${ox ? `<span class="oxl display">${i === 0 ? 'O' : 'X'}</span>` : `<span class="shp">${SHAPES[i]}</span><span class="n display">${i + 1}</span>`}</button>`;
     }).join('');
   }
+  paintBellQ();
   renderItems();
   renderStrip();
 }
@@ -1266,6 +1290,208 @@ function renderStrip() {
   st.classList.add('on');
 }
 
+// ------------------------------------------------------------------ 골든벨 (목숨 · 탈락 → 관객석 연습 · 패자부활전)
+// 클래식 판에서는 아무것도 바꾸지 않는다 (S.style === 'bell' 일 때만)
+const HEART_D = 'M12 21s-7.5-4.6-9.6-9.3C.9 8.3 3 4.5 6.6 4.5c2.1 0 3.6 1.2 5.4 3.1 1.8-1.9 3.3-3.1 5.4-3.1 3.6 0 5.7 3.8 4.2 7.2C19.5 16.4 12 21 12 21z';
+const heartSvg = (cls = '') => `<svg class="hrt ${cls}" viewBox="0 0 24 24" aria-hidden="true"><path d="${HEART_D}"/></svg>`;
+const BELL_SVG = '<svg class="bell-ic" viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="8" r="4" fill="#E5A00F"/><path d="M32 10c-11 0-17 8.5-17 20v9l-5 7h44l-5-7v-9c0-11.5-6-20-17-20z" fill="#FFC23C" stroke="#3A3046" stroke-width="2.6" stroke-linejoin="round"/><path d="M22 26c1-5 4-8 8-9" stroke="#fff" stroke-width="3" stroke-linecap="round" fill="none" opacity=".85"/><circle cx="32" cy="51" r="5.5" fill="#E5A00F" stroke="#3A3046" stroke-width="2.6"/></svg>';
+const BELL_RES_CLS = ['b-rev', 'b-sit', 'b-aud', 'b-prac', 'b-elim', 'b-lost', 'b-safe', 'b-ok', 'bh'];
+
+function takeStyle(style, bell, you) {
+  S.style = style === 'bell' ? 'bell' : 'classic';
+  if (S.style !== 'bell') { S.bell = null; return; }
+  const prev = S.bell || {};
+  const max = Number(bell && bell.max) || prev.max || 2;
+  const lives = you && typeof you.lives === 'number' ? you.lives : (you && you.out ? 0 : max);
+  const rn = !!(bell && bell.reviveNext);
+  S.bell = {
+    max, lives, out: !!(you && you.out),
+    alive: bell && typeof bell.alive === 'number' ? bell.alive : (prev.alive ?? 0),
+    start: (bell && bell.start) || prev.start || 0,
+    reviveNext: rn, revMe: rn && !!(you && you.out),
+  };
+}
+function takeBellResult(b) {
+  S.style = 'bell';
+  if (!S.bell) takeStyle('bell', { max: b.max }, { lives: b.lives, out: b.out });
+  Object.assign(S.bell, { lives: b.lives ?? S.bell.lives, out: !!b.out, alive: b.alive ?? S.bell.alive });
+  if (b.max) S.bell.max = b.max;
+}
+
+// ♥♥ (꽉 찬 = 남은 목숨, 빈 = 잃은 목숨). fx: 'lost' 방금 잃은 하트 / 'rev' 방금 살아난 하트
+function heartsHtml(lives, max, fx = '') {
+  let h = '';
+  for (let i = 0; i < max; i++) {
+    let c = i < lives ? 'on' : 'off';
+    if (fx === 'lost' && i === lives) c = 'off lost';
+    if (fx === 'rev' && i === 0 && lives > 0) c = 'on rev';
+    h += heartSvg(c);
+  }
+  return `<span class="hearts" aria-label="목숨 ${lives}개">${h}</span>`;
+}
+function bellTag(kind) {
+  if (kind === 'aud') return `<span class="btag aud">${icon('eye')}관객석 · 연습 중</span>`;
+  if (kind === 'rev') return `<span class="btag rev">${heartSvg('on')}부활 찬스!</span>`;
+  if (kind === 'sit') return `<span class="btag sit">${icon('zzz')}쉬는 문제 · 점수 없음</span>`;
+  return `<span class="btag gold">${icon('bell')}골든벨</span>`;
+}
+// 이번 문제에서 내 처지: alive(살아있음) · aud(관객석 연습) · rev(탈락자 부활 찬스) · sit(패자부활전이라 쉼)
+function bellMode() {
+  if (!S.bell) return '';
+  const revQ = !!(S.q && S.q.revive);
+  if (S.bell.out) return revQ ? 'rev' : 'aud';
+  return revQ ? 'sit' : 'alive';
+}
+function paintBellBar(el, mode, fx = '') {
+  const B = S.bell;
+  const tag = bellTag(mode === 'alive' ? 'gold' : mode);
+  const left = `<span class="bleft">남은 친구 <b class="num">${B.alive}</b></span>`;
+  el.innerHTML = tag + heartsHtml(B.lives, B.max, fx) + left;
+  el.hidden = false;
+}
+
+function paintBellQ() {
+  const sc = $('s-q');
+  const m = S.style === 'bell' && S.q && S.q.style === 'bell' ? bellMode() : '';
+  sc.classList.toggle('bell-aud', m === 'aud');
+  sc.classList.toggle('bell-rev', m === 'rev');
+  sc.classList.toggle('bell-sit', m === 'sit');
+  $('items').hidden = m === 'aud' || m === 'sit'; // 점수·목숨에 영향 없는 문제에서는 아이템을 아낀다
+  $('qFinal').classList.toggle('rev', m === 'rev');
+  if (!m) { $('qBell').hidden = true; return; }
+  paintBellBar($('qBell'), m);
+  if (m === 'aud') {
+    $('qAsk').textContent = '연습이에요 · 같이 풀어 봐요';
+    $('qScore').innerHTML = '<span class="prac">연습</span>';
+  } else if (m === 'sit') {
+    $('qAsk').textContent = '패자부활전 중 · 이번 문제는 쉬어요';
+    $('qScore').innerHTML = '<span class="prac">점수 없음</span>';
+  } else if (m === 'rev') {
+    $('qAsk').textContent = '맞히면 목숨 1개로 부활!';
+    $('qScore').innerHTML = '';
+  }
+  // 패자부활전: 탈락한 친구에게는 '부활 찬스!' 띠, 쉬는 친구·관객석에는 FINAL 띠를 숨김
+  const band = $('qFinal');
+  if (m === 'rev') { band.hidden = false; $('qFinalT').textContent = '부활 찬스! 맞히면 다시 무대로'; sc.classList.remove('is-final'); }
+  else if (m === 'aud' || m === 'sit') { band.hidden = true; sc.classList.remove('is-final'); }
+}
+
+// 패자부활전 안내 (정답 공개 화면 위쪽)
+function paintRevBanner(fresh) {
+  const el = $('revBanner');
+  const B = S.bell;
+  if (!B || !B.reviveNext) { el.hidden = true; return; }
+  el.className = 'card rev-banner' + (B.revMe ? '' : ' sit');
+  el.innerHTML = B.revMe
+    ? `<span class="rb-ic">${heartSvg('on')}</span><div><b>패자부활전이 열렸어요!</b><small>다음 문제 맞히면 부활!</small></div>`
+    : `<span class="rb-ic">${icon('zzz')}</span><div><b>패자부활전이 열렸어요</b><small>다음 문제는 쉬어요 (목숨 그대로)</small></div>`;
+  el.hidden = false;
+  if (fresh) { el.style.animation = 'none'; void el.offsetWidth; el.style.animation = ''; if (S.screen === 's-result') $('s-result').scrollTop = 0; }
+}
+
+function clearBellResult() {
+  $('rBell').hidden = true;
+  $('revBanner').hidden = true;
+  $('resSub').hidden = true;
+  $('resHeart').className = 'bheart';
+  $('resHeart').innerHTML = '';
+  $('resGain').hidden = false;
+  return null;
+}
+
+// 골든벨 결과: 큰 제목·한 줄·하트 그림·남은 친구 카드를 바꾼다 (나머지는 클래식 결과 그대로)
+function paintBellResult(r, b, mine) {
+  const sc = $('s-result');
+  let kind;
+  if (b.revived) kind = 'rev';
+  else if (b.sitOut) kind = 'sit';
+  else if (b.revive && b.out) kind = 'revfail';
+  else if (b.practice) kind = 'prac';
+  else if (b.lost && b.out) kind = 'elim';
+  else if (b.lost) kind = 'lost';
+  else if (r.ok) kind = 'ok';
+  else if (b.safe) kind = 'safe';
+  else kind = 'spared'; // 끊겨 있어서 목숨을 안 잃음
+  const lv = b.lives ?? 0;
+  const L = {
+    rev: { t: '부활!', sub: `${heartSvg('on')}다시 도전! 목숨 1개로 돌아왔어요`, cls: 'b-rev bh', heart: 'rev', mood: 'happy', anim: 'jump' },
+    sit: { t: '쉬었어요', sub: '패자부활전이라 쉬었어요 · 목숨 그대로', cls: 'b-sit', mood: 'sleep', anim: 'doze' },
+    revfail: { t: '아깝다!', sub: '부활은 다음 기회에! 계속 연습해요', cls: 'b-aud', mood: mine ? 'sad' : 'sleep', anim: 'droop' },
+    prac: { t: r.ok ? '연습: 정답!' : mine ? '연습: 오답' : '연습: 시간 끝', sub: '관객석 · 점수 없이 연습 중', cls: 'b-aud b-prac', mood: r.ok ? 'happy' : '', anim: r.ok ? 'jump' : '' },
+    elim: { t: '탈락…', sub: '하지만 계속 연습할 수 있어요!<br>패자부활전을 기다려요', cls: 'b-aud b-elim bh', heart: 'brk out', mood: 'sad', anim: 'droop' },
+    lost: { t: mine ? '아깝다!' : '앗, 시간 끝!', sub: `목숨 <b>${lv}개</b> 남았어요`, cls: 'b-lost bh', heart: 'brk', mood: mine ? 'sad' : 'sleep', anim: mine ? 'droop' : 'doze' },
+    safe: { t: '모두 틀렸어요!', sub: '이번엔 봐줄게요 😮‍💨', cls: 'b-safe bh', heart: 'safe', mood: '', anim: 'jump' },
+    ok: { t: '정답!', sub: '', cls: 'b-ok' },
+    spared: { t: mine ? '아깝다!' : '앗, 시간 끝!', sub: '이번엔 목숨 그대로예요', cls: '' },
+  }[kind];
+  BELL_RES_CLS.forEach((c) => sc.classList.remove(c));
+  if (L.cls) sc.classList.add(...L.cls.split(' '));
+  $('resTitle').textContent = L.t;
+  $('resSub').innerHTML = L.sub;
+  $('resSub').hidden = !L.sub;
+  const hEl = $('resHeart');
+  hEl.className = 'bheart' + (L.heart ? ' ' + L.heart : '');
+  hEl.innerHTML = !L.heart ? ''
+    : L.heart.startsWith('brk') ? `<span class="hh l">${heartSvg('on')}</span><span class="hh r">${heartSvg('on')}</span>`
+      : heartSvg('on') + (L.heart === 'rev' ? '<i class="ring"></i>' : '');
+  if (L.mood !== undefined) {
+    const av = $('resAv');
+    fillAvatar(av, S.avatar, 256, { mood: L.mood });
+    av.classList.remove('jump', 'droop', 'doze'); void av.offsetWidth;
+    if (L.anim) av.classList.add(L.anim);
+  }
+  paintBellBar($('rBell'), S.bell.out ? 'aud' : 'alive', kind === 'lost' || kind === 'elim' ? 'lost' : kind === 'rev' ? 'rev' : '');
+  paintRevBanner(false);
+  // 점수: 점수가 생긴 정답일 때만 (나머지는 하트가 주인공)
+  const scored = kind === 'ok' && r.gain > 0;
+  $('resGain').hidden = !scored;
+  if (!scored) { $('resWhy').hidden = true; $('resStreak').hidden = true; }
+  if (kind === 'safe') $('resBadges').innerHTML = `<span class="bdg safe">${heartSvg('on')}목숨 그대로!</span>`;
+  else if (kind === 'lost' && lv === 1) $('resBadges').innerHTML = `<span class="bdg cheer2">${icon('heart')}마지막 목숨! 집중!</span>`;
+  else if (kind !== 'ok' && kind !== 'lost' && kind !== 'spared') $('resBadges').innerHTML = '';
+  // 남은 친구 카드
+  const msg = {
+    ok: b.over ? (b.alive <= 1 ? '마지막까지 남았어요!' : '끝까지 살아남았어요!') : '이대로 끝까지!',
+    lost: '다음 문제부터 조심!', safe: '다 같이 다음 문제로!', rev: '다시 무대로!', spared: '다음 문제도 힘내요!',
+    sit: '부활하는 친구를 기다려요',
+  }[kind] || '관객석에서 응원해요';
+  const right = S.bell.out ? '<span class="sc prac">연습</span>' : `<span class="sc num">${num(r.score)}<small>점</small></span>`;
+  $('resRank').innerHTML = `<div class="rk bl"><span class="big display num">${b.alive ?? '-'}<small>명</small></span><span class="of">남았어요<b>${esc(msg)}</b></span>${right}</div>`;
+  return { kind, r };
+}
+
+function bellFeedback({ kind, r }) {
+  if (kind === 'rev') { vibrate([40, 50, 40, 50, 120]); confetti(70); setTimeout(() => confetti(40), 700); return; }
+  if (kind === 'elim') { vibrate([90, 80, 90]); return; }
+  if (kind === 'lost') { vibrate([70, 60, 70]); return; }
+  if (kind === 'safe') { vibrate([20, 40, 20]); return; }
+  if (kind === 'prac' && r.ok) { vibrate(20); confetti(16); return; }
+  vibrate(30);
+}
+
+function paintBellFinal(f, fb) {
+  const w = document.querySelector('.final-wrap');
+  const win = !!(fb && fb.win);
+  w.classList.toggle('bell', !!fb);
+  w.classList.toggle('bell-win', win);
+  $('s-final').classList.remove('bw');
+  const box = $('finalBell');
+  box.hidden = !win;
+  $('finalLbl').textContent = fb && !win ? '다음엔 골든벨 울려봐요!' : '오늘 결과';
+  if (!fb) { $('finalBestL').textContent = '최고 연속'; return; }
+  if (win) {
+    $('finalMedal').hidden = true;
+    const others = Math.max(0, (fb.winners || 1) - 1);
+    box.innerHTML = `<span class="bw-bell">${BELL_SVG}</span><b class="display">골든벨!</b><span>끝까지 살아남았어요${others ? ` · 친구 ${others}명과 함께` : ''}</span>`;
+    const max = (S.bell && S.bell.max) || Math.max(1, fb.lives || 1);
+    $('finalBestL').textContent = '남은 목숨';
+    $('finalBest').innerHTML = heartsHtml(fb.lives || 0, Math.max(max, fb.lives || 0));
+  } else if (fb.lasted != null) {
+    $('finalBestL').textContent = '버틴 문제';
+    $('finalBest').textContent = `${fb.lasted}문제`;
+  } else $('finalBestL').textContent = '최고 연속';
+}
+
 // ------------------------------------------------------------------ 결과
 function teamLineHtml(t) {
   if (!t || S.mode !== 'team') return '';
@@ -1328,12 +1554,15 @@ function showResult(r) {
   const mine = r.answered != null ? !!r.answered : !!(S.ans && S.ans.qi === r.qi);
   const sc = $('s-result');
   const state = r.ok ? 'ok' : (mine ? 'bad' : 'late');
-  sc.classList.remove('ok', 'bad', 'late');
+  sc.classList.remove('ok', 'bad', 'late', ...BELL_RES_CLS);
   sc.classList.add(state);
+  const b = r.bell && typeof r.bell === 'object' ? r.bell : null;
+  if (b) takeBellResult(b);
+  else if (S.style === 'bell' && !r.bell) S.style = 'classic';
   if (S.you) { S.you.score = r.score; S.you.rank = r.rank; }
   if (r.rank != null) S.rankHist.push(r.rank);
   if (r.items) S.items = { ...r.items };
-  noteTally(r);
+  if (!b || (!b.practice && !b.sitOut && !b.revive)) noteTally(r); // 골든벨 연습·패자부활전은 기록에 안 넣음
   const q = S.q && S.q.qi === r.qi ? S.q : null;
   paintHead($('rN'), $('rKind'), q || { qi: r.qi, kind: 'mc_en_ko' });
   const dbl = r.double != null ? !!r.double : S.doubleQi === r.qi;
@@ -1399,12 +1628,14 @@ function showResult(r) {
 
   $('resRank').innerHTML = rankBlock(r.rank, r.of ?? S.count, r.score, r.ok ? 0 : d);
   setTeamLine($('resTeam'), r.team);
+  const bx = b ? paintBellResult(r, b, mine) : clearBellResult();
   show('s-result');
   $('s-result').scrollTop = 0;
   sc.classList.remove('hit');
   void sc.offsetWidth;
   sc.classList.add('hit');
-  if (r.ok) {
+  if (bx && bx.kind !== 'ok') bellFeedback(bx);
+  else if (r.ok) {
     vibrate(25);                 // 정답: 짧게 톡
     confetti(r.streak >= 3 || dbl ? 60 : 36);
     if (r.gain > 0 && !reduced) countUp($('gainN'), r.gain, '+');
@@ -1472,21 +1703,25 @@ function showFinal(f) {
   $('finalOk').textContent = nq ? String(Object.values(t.qis).filter(Boolean).length) : '-';
   $('finalBest').textContent = nq ? String(t.best || 0) : '-';
   setTeamLine($('finalTeam'), f.team);
+  const fb = f.bell && typeof f.bell === 'object' ? f.bell : null;
+  const win = !!(fb && fb.win);
+  paintBellFinal(f, fb);
   $('finalPoints').hidden = true;
   if (f.points) S.points = f.points;
   if (S.points) setTimeout(() => showPoints(S.points), reduced ? 0 : 1900);
   show('s-final');
   paintMe();
   const fav = $('finalAv');
-  if (S.avatar) fillAvatar(fav, S.avatar, 256, { mood: medal ? 'happy' : '', render: true });
+  if (S.avatar) fillAvatar(fav, S.avatar, 256, { mood: medal || win ? 'happy' : '', render: true });
   clearTimeout(finalTimer);
   vibrate([20, 60, 20, 60, 20]);
   S.finalAt = Date.now() + (reduced ? 0 : 1700);
   finalTimer = setTimeout(() => {
     w.classList.add('show');
-    if (medal) w.classList.add('top');
+    if (medal || win) w.classList.add('top');
+    if (win) $('s-final').classList.add('bw');
     const teamWin = S.mode === 'team' && f.team && f.team.rank === 1;
-    if (medal || teamWin) { confetti(70); setTimeout(() => confetti(50), 900); vibrate([40, 50, 40, 50, 120]); }
+    if (medal || teamWin || win) { confetti(70); setTimeout(() => confetti(50), 900); vibrate([40, 50, 40, 50, 120]); }
     else vibrate(40);
   }, reduced ? 0 : 1700);
   // 다시 접속한 폰: final 안에 unlock 이 들어 있다

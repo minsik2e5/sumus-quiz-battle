@@ -303,4 +303,7 @@ test('골든벨: 1명 남으면 끝 + 우승자, 늦게 온 친구는 관객석,
   assert.equal(f.podium[0], a);
   const pf = r.sent.filter((o) => o.to === a && o.msg.t === 'final').at(-1).msg;
   assert.equal(pf.bell.win, true);
+  const bf = r.sent.filter((o) => o.to === b && o.msg.t === 'final').at(-1).msg;
+  assert.equal(bf.bell.win, false);
+  assert.equal(bf.bell.lasted, 0);
 });

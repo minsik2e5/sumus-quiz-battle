@@ -141,6 +141,7 @@
   <section class="scr" id="s-count">
     <div class="count-ready display">준비!</div>
     <div class="count-num display" id="countNum">3</div>
+    <div class="count-bell" id="countBell" hidden></div>
   </section>
 
   <!-- 문제 -->
@@ -154,6 +155,7 @@
       <span class="secs num" id="qSecs"></span>
     </header>
     <span class="timer"><i id="tbar"></i></span>
+    <div class="bellbar" id="qBell" hidden></div>
     <div class="final-band display" id="qFinal" hidden><i data-i="flame"></i><span id="qFinalT">FINAL · 점수 2배</span><i data-i="flame"></i></div>
     <div class="qsub"><i data-i="eye"></i><span id="qAsk">빔 화면의 문제를 보고 골라요</span><span class="r" id="qScore"></span></div>
     <div class="tstrip" id="tstrip"></div>
@@ -190,12 +192,16 @@
       <span class="qk t-word" id="rKind"></span>
       <span class="wait"><i data-i="hourglass"></i>다음 문제 준비 중</span>
     </header>
+    <div class="bellbar" id="rBell" hidden></div>
+    <div class="card rev-banner" id="revBanner" hidden></div>
     <div class="res-title display" id="resTitle">정답!</div>
+    <div class="res-sub" id="resSub" hidden></div>
     <section class="hero" id="resHero">
       <span class="halo"></span>
       <span class="floor"></span>
       <div class="avatar-box hero-av" id="resAv"></div>
       <span class="zz" aria-hidden="true">Zz</span>
+      <span class="bheart" id="resHeart" aria-hidden="true"></span>
     </section>
     <div class="gain num display" id="resGain"></div>
     <div class="badges" id="resBadges"></div>
@@ -235,7 +241,8 @@
     <div class="final-wrap">
       <div class="drum display" id="drum">두구두구…</div>
       <div class="final-reveal" id="finalReveal">
-        <div class="endt"><span>오늘 결과</span><b class="display num"><span id="finalRank">1</span>등!</b><em id="finalOf"></em></div>
+        <div class="bwin" id="finalBell" hidden></div>
+        <div class="endt"><span id="finalLbl">오늘 결과</span><b class="display num"><span id="finalRank">1</span>등!</b><em id="finalOf"></em></div>
         <div class="podium">
           <span class="halo"></span>
           <span class="medal" id="finalMedal" hidden><i data-i="medal"></i></span>
@@ -245,7 +252,7 @@
         <div class="me-np" data-me-name data-np="md" data-tpos="below"></div>
         <div class="card stats3">
           <div><b class="num" id="finalOk">-</b><span>맞힌 문제</span></div>
-          <div><b class="num" id="finalBest">-</b><span>최고 연속</span></div>
+          <div><b class="num" id="finalBest">-</b><span id="finalBestL">최고 연속</span></div>
           <div><b class="num" id="finalScore"></b><span>점수</span></div>
         </div>
         <div class="team-line" id="finalTeam" hidden></div>

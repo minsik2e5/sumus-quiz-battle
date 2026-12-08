@@ -18,7 +18,12 @@ const DEFAULTS = {
   gMode: 'off', gParts: [], gTypes: ['choose', 'concept', 'error', 'blank', 'classify', 'ox'], gEvery: 3, gCount: 15,
   // 이번 게임 구성: 단어 / 문법 / 지문 켜기 + 문제 수 + 섞는 순서
   useWords: true, gOn: false, pOn: false, pCount: 10, pParts: [], pTypes: ['choose', 'ox', 'blank', 'concept'], mixOrder: 'mix', leftTab: 'words',
+  // 게임 방식: classic(기본) | bell(골든벨: 목숨 lives 개, 개인전만, 중간 순위·상식 없음)
+  style: 'classic', lives: 2,
 };
+// 골든벨 추천 문제 유형: 객관식 → 뜻 쓰기 → 철자 (서버가 쉬운 것부터 차례로 낸다)
+const BELL_KINDS = ['mc_en_ko', 'type_ko', 'type_en'];
+const HEART_SVG = '<svg class="hp-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.4s-7.6-4.6-9.2-9.4C1.6 7.4 3.7 4.2 7.1 4.2c2 0 3.6 1.1 4.9 2.9 1.3-1.8 2.9-2.9 4.9-2.9 3.4 0 5.5 3.2 4.3 6.8-1.6 4.8-9.2 9.4-9.2 9.4z" fill="currentColor"/></svg>';
 const PTYPES = [{ id: 'choose', name: '어법 선택' }, { id: 'ox', name: '내용 O/X' }, { id: 'blank', name: '어휘 빈칸' }, { id: 'concept', name: '동의어' }];
 const GTYPES = [
   { id: 'choose', name: 'A 어법 선택' }, { id: 'concept', name: 'B 개념 퀴즈' }, { id: 'error', name: 'C 틀린 곳 찾기' },
@@ -154,7 +159,7 @@ export function createSetup(root, { books, trivia, triviaCats, defaultTime, onCh
             </div>
           </div>
           <div class="wgrid" id="sGrid"></div>
-          <div class="kinds-row"><span class="kl">문제 유형</span><div class="kinds" id="sKinds"></div><small class="kh">2개 이상 고르면 섞여요</small></div>
+          <div class="kinds-row"><span class="kl">문제 유형</span><div class="kinds" id="sKinds"></div><small class="kh" id="sKindsHint">2개 이상 고르면 섞여요</small></div>
           <div class="gfoot">
             <button class="btn xs" data-act="all">${icon('square-check')}전체 선택</button>
             <button class="btn xs ghost" data-act="none">전체 해제</button>
@@ -357,15 +362,17 @@ export function createSetup(root, { books, trivia, triviaCats, defaultTime, onCh
   function info() {
     const c = composition();
     const total = c.w + c.g + c.p;
-    const t = S.triviaOn && triviaSel.size ? Math.min(triviaSel.size, Math.floor(total / Math.max(1, S.triviaEvery))) : 0;
+    const bell = S.style === 'bell';
+    const t = !bell && S.triviaOn && triviaSel.size ? Math.min(triviaSel.size, Math.floor(total / Math.max(1, S.triviaEvery))) : 0;
     const avgT = S.kinds.reduce((a, k) => a + (k.startsWith('type') ? S.time.type : S.time.mc), 0) / S.kinds.length;
     const mins = Math.max(1, Math.round((c.w * (avgT * 0.7 + 9) + (c.g + c.p) * (S.time.grammar * 0.7 + 11) + t * (S.time.trivia * 0.7 + 9)) / 60));
-    return { ...c, t, total, mins, mix: S.mixOrder, mode: S.mode, teamCount: S.teamCount, className: className() };
+    return { ...c, t, total, mins, mix: S.mixOrder, mode: bell ? 'solo' : S.mode, teamCount: S.teamCount, className: className(), style: bell ? 'bell' : 'classic', lives: S.lives };
   }
 
   /* ---------------- 오른쪽: 2 이번 게임 ---------------- */
   function renderSum() {
     const nwAll = usableWords().length, gN = grammarItems().length, pN = passageItems().length;
+    const bell = S.style === 'bell';
     const row = (key, area, name, on, cnt, stepKey, of, canOn) => `
       <div class="row t-${area} ${on ? 'on' : 'off'}">
         <button class="sq" data-mix="${key}" title="${on ? '빼기' : '넣기'}" ${!on && !canOn ? 'disabled' : ''}>${icon(on ? AREA_IC[area] : 'plus', '', on ? 2 : 2.6)}</button>
@@ -380,11 +387,18 @@ export function createSetup(root, { books, trivia, triviaCats, defaultTime, onCh
       ${row('useWords', 'word', '단어', S.useWords, S.count, 'count', nwAll ? `고른 ${nwAll}개에서` : '<em>왼쪽에서 단어를 골라요</em>', true)}
       ${row('gOn', 'gram', '문법', S.gOn, S.gCount, 'gCount', gOf, gParts.length > 0)}
       ${row('pOn', 'pass', '지문', S.pOn, S.pCount, 'pCount', pOf, packs.length > 0)}
+      <div class="style-opts ${bell ? 'bell' : ''}">
+        <span class="sl2">게임 방식</span>
+        ${seg('style', [['classic', '기본', 'flag'], ['bell', '골든벨', 'bell']])}
+        ${bell ? `<div class="bell-help"><span class="bh-t">${icon('bell')}틀리면 목숨이 줄어요. 끝까지 살아남으면 골든벨!</span>
+          <span class="lives-pick"><small>목숨</small>${[1, 2, 3].map(n => `<button class="${S.lives === n ? 'on' : ''}" data-set="lives" data-v="${n}" title="목숨 ${n}개">${HEART_SVG.repeat(n)}<b>${n}</b></button>`).join('')}</span>
+          <small class="bh-s">개인전만 · 쉬운 문제부터 · 중간 순위·상식 퀴즈 없음 · 탈락해도 관객석에서 계속 풀어요</small></div>` : ''}
+      </div>
       <div class="opts">
         ${seg('mixOrder', [['mix', '섞기', 'arrows-shuffle'], ['block', '차례로', 'list-numbers']])}
-        ${seg('mode', [['solo', '개인전', 'user'], ['team', '팀전', 'users']])}
+        ${bell ? `<div class="seg solo-only" title="골든벨은 개인전만 해요"><button class="on" disabled>${icon('user')}개인전만</button></div>` : seg('mode', [['solo', '개인전', 'user'], ['team', '팀전', 'users']])}
       </div>
-      ${S.mode === 'team' ? `<div class="opts team-opts">
+      ${S.mode === 'team' && !bell ? `<div class="opts team-opts">
         ${seg('teamCount', [[2, '2팀'], [3, '3팀'], [4, '4팀']])}
         ${seg('teamPick', [['auto', '자동 배정'], ['choose', '학생이 고르기']])}
       </div>` : ''}
@@ -419,7 +433,7 @@ export function createSetup(root, { books, trivia, triviaCats, defaultTime, onCh
         <button class="chip cc ghost ${S.classId ? '' : 'on'}" data-cls="">명단 없이</button>
       </div>
       ${S.classId ? `<div class="prize">${pz('first', '1등')}${pz('second', '2등')}${pz('third', '3등')}${pz('join', '참가')}</div>
-        <p class="note small">${S.mode === 'team' ? '팀전은 <b>팀 등수</b>대로 팀원 모두에게 줘요. ' : ''}참가 포인트는 1문제 이상 답한 학생만 받아요.</p>`
+        <p class="note small">${S.mode === 'team' && S.style !== 'bell' ? '팀전은 <b>팀 등수</b>대로 팀원 모두에게 줘요. ' : ''}참가 포인트는 1문제 이상 답한 학생만 받아요.</p>`
       : '<p class="note small">명단 없이 하면 아무나 이름을 써서 들어오고, 기록·포인트는 남지 않아요.</p>'}`;
   }
 
@@ -427,7 +441,8 @@ export function createSetup(root, { books, trivia, triviaCats, defaultTime, onCh
   function renderMore() {
     const nTriv = triviaSel.size;
     const tPerCat = triviaCats.map(c => ({ ...c, on: trivia.filter(t => t.cat === c.id && triviaSel.has(t.id)).length }));
-    const parts = [`문제당 ${S.time.mc}초`, S.triviaOn && nTriv ? `상식 ${S.triviaEvery}문제마다` : '상식 끔', S.boardEvery ? `순위 ${S.boardEvery}문제마다` : '중간 순위 안 봄', `발음 ${S.speak !== false ? '켬' : '끔'}`];
+    const bell = S.style === 'bell';
+    const parts = [`문제당 ${S.time.mc}초`, bell ? '골든벨: 상식·중간 순위 없음' : S.triviaOn && nTriv ? `상식 ${S.triviaEvery}문제마다` : '상식 끔', ...(bell ? [] : [S.boardEvery ? `순위 ${S.boardEvery}문제마다` : '중간 순위 안 봄']), `발음 ${S.speak !== false ? '켬' : '끔'}`];
     $('#sMoreBtn', root).innerHTML = `${icon('adjustments-horizontal')}더보기<span class="dim">${parts.join(' · ')}</span>${icon('chevron-down', 'ch')}`;
     $('#sMoreBtn', root).classList.toggle('open', moreOpen);
     const panel = $('#sMore', root);
@@ -437,7 +452,7 @@ export function createSetup(root, { books, trivia, triviaCats, defaultTime, onCh
       <div class="mh"><h3>${icon('adjustments-horizontal')}더보기</h3><button class="btn xs ghost" data-act="more">${icon('x')}닫기</button></div>
       <div class="mgrid">
         <div class="opt"><label>단어 문제 순서</label>${seg('order', [['random', '랜덤', 'arrows-shuffle'], ['sequential', '번호순', 'list-numbers']])}</div>
-        <div class="opt"><label>${icon('chart-bar')}중간 순위</label>${step('boardEvery', { min: 0, max: 20, suf: '문제마다', zero: '안 보기' })}</div>
+        <div class="opt ${bell ? 'bell-off' : ''}"><label>${icon('chart-bar')}중간 순위${bell ? ' <small>골든벨은 안 봐요</small>' : ''}</label>${step('boardEvery', { min: 0, max: 20, suf: '문제마다', zero: '안 보기' })}</div>
       </div>
       <div class="msec">
         <div class="ml">${icon('clock')}제한 시간</div>
@@ -448,8 +463,8 @@ export function createSetup(root, { books, trivia, triviaCats, defaultTime, onCh
           <div class="opt"><label>문법·지문</label>${step('time.grammar', { min: 10, max: 60, st: 5, suf: '초' })}</div>
         </div>
       </div>
-      <div class="msec t-quiz ${S.triviaOn ? '' : 'off'}">
-        <div class="ml">${icon('bulb')}상식 퀴즈 <span class="r">${tog('triviaOn')}</span></div>
+      <div class="msec t-quiz ${S.triviaOn && !bell ? '' : 'off'} ${bell ? 'bell-off' : ''}">
+        <div class="ml">${icon('bulb')}상식 퀴즈 ${bell ? '<small>골든벨에서는 안 나와요</small>' : ''}<span class="r">${tog('triviaOn')}</span></div>
         <div class="mgrid">
           <div class="opt dim-off"><label>몇 문제마다 1문제?</label>${step('triviaEvery', { min: 2, max: 20, suf: '문제마다' })}</div>
           <div class="opt dim-off"><label>고른 상식 문제</label><button class="btn sm wide" data-act="triviaPick">${icon('list-check')}${nTriv}문제 고르기</button></div>
@@ -458,7 +473,7 @@ export function createSetup(root, { books, trivia, triviaCats, defaultTime, onCh
       </div>
       <div class="msec">
         <div class="ml">${icon('language')}단어 발음 <small>정답 공개 뒤 영어 단어를 읽어 줘요</small><span class="r">${tog('speak')}</span></div>
-        <div class="ml">${icon('flag')}마지막 문제 2배 <small>FINAL 소개 + 점수 2배</small><span class="r">${tog('finalBoost')}</span></div>
+        <div class="ml ${bell ? 'bell-off' : ''}">${icon('flag')}마지막 문제 2배 <small>${bell ? '골든벨은 점수 대신 목숨으로 겨뤄요' : 'FINAL 소개 + 점수 2배'}</small><span class="r">${tog('finalBoost')}</span></div>
         <div class="ml">${icon('pencil')}영어 쓰기 오타 봐주기 <small>5글자 이상 단어에서 1글자 틀려도 정답 (advise↔advice 도 통과돼요)</small><span class="r">${tog('typo')}</span></div>
       </div>
       <div class="msec keys">
@@ -467,11 +482,32 @@ export function createSetup(root, { books, trivia, triviaCats, defaultTime, onCh
       </div>`;
   }
 
+  /* ---------------- 게임 방식: 기본 ↔ 골든벨 ---------------- */
+  // 골든벨로 바꾸면 추천 유형(객관식 + 뜻 쓰기 + 철자)을 켜 두고, 기본으로 돌아오면 전에 고른 유형을 되살린다 (선생님이 언제든 바꿀 수 있음)
+  function setStyle(v) {
+    const to = v === 'bell' ? 'bell' : 'classic';
+    if (S.style === to) return;
+    if (to === 'bell') {
+      S.kindsClassic = [...S.kinds];
+      S.kinds = [...BELL_KINDS];
+      onToast?.('골든벨 추천 유형: 객관식 → 뜻 쓰기 → 철자');
+    } else if (Array.isArray(S.kindsClassic) && S.kindsClassic.length) {
+      S.kinds = S.kindsClassic.filter(k => KINDS.some(x => x.id === k));
+      if (!S.kinds.length) S.kinds = ['mc_en_ko'];
+    }
+    S.style = to;
+    if (![1, 2, 3].includes(+S.lives)) S.lives = 2;
+    renderOpts(); changed();
+  }
+
   /* ---------------- 단어 문제 유형 ---------------- */
   function renderKinds() {
     $('#sKinds', root).innerHTML = KINDS.map(k => `
       <button class="kind ${S.kinds.includes(k.id) ? 'on' : ''}" data-kind="${k.id}" title="${esc(k.ex)}">
         ${icon(k.icon)}<b>${k.title.replace(/\s*→\s*/g, ` ${icon('arrow-right', 'arr', 2.6)} `)}</b><small>${k.sub}</small></button>`).join('');
+    const kh = $('#sKindsHint', root);
+    if (kh) kh.innerHTML = S.style === 'bell' ? `${icon('bell')}골든벨: 객관식 → 뜻 쓰기 → 철자 순서` : '2개 이상 고르면 섞여요';
+    kh?.classList.toggle('bell', S.style === 'bell');
   }
 
   /* ---------------- 위: 단계 표시 ---------------- */
@@ -596,7 +632,8 @@ export function createSetup(root, { books, trivia, triviaCats, defaultTime, onCh
     const a = [];
     if (sm.w) a.push(`단어 ${sm.w}`); if (sm.g) a.push(`문법 ${sm.g}`); if (sm.p) a.push(`지문 ${sm.p}`); if (sm.t) a.push(`상식 ${sm.t}`);
     if (sm.mix === 'block' && a.length > 1) a.push('차례로');
-    if (sm.mode === 'team') a.push(`${sm.team || 2}팀`);
+    if (sm.style === 'bell') a.unshift(`골든벨 목숨 ${sm.lives || 2}`);
+    else if (sm.mode === 'team') a.push(`${sm.team || 2}팀`);
     return a.join(' · ') || '빈 구성';
   };
   function renderSets() {
@@ -621,7 +658,7 @@ export function createSetup(root, { books, trivia, triviaCats, defaultTime, onCh
     return {
       v: 1, S: structuredClone(rest), sel: selMap, sample: S.randomOn ? sample : null,
       trivia: triviaSel.size === trivia.length ? null : [...triviaSel],
-      summary: { w: c.w, g: c.g, p: c.p, t: c.t, mix: S.mixOrder, mode: S.mode, team: S.teamCount, cls: c.className },
+      summary: { w: c.w, g: c.g, p: c.p, t: c.t, mix: S.mixOrder, mode: c.mode, team: S.teamCount, cls: c.className, style: c.style, lives: S.lives },
     };
   }
   function applySet(s) {
@@ -652,12 +689,12 @@ export function createSetup(root, { books, trivia, triviaCats, defaultTime, onCh
   const sv = $('#sSave', root);
   function openSave() {
     const c = info();
-    const guess = [c.className, setMeta({ w: c.w, g: c.g, p: c.p })].filter(Boolean).join(' ').slice(0, 30);
+    const guess = [c.className, setMeta({ w: c.w, g: c.g, p: c.p, style: c.style, lives: S.lives })].filter(Boolean).join(' ').slice(0, 30);
     sv.hidden = false;
     sv.innerHTML = `
       <div class="card save-box">
         <h2>${icon('device-floppy')}지금 구성 저장</h2>
-        <p>${esc(setMeta({ w: c.w, g: c.g, p: c.p, t: c.t, mix: S.mixOrder, mode: S.mode, team: S.teamCount }))}${c.className ? ` · ${esc(c.className)}` : ''}</p>
+        <p>${esc(setMeta({ w: c.w, g: c.g, p: c.p, t: c.t, mix: S.mixOrder, mode: c.mode, team: S.teamCount, style: c.style, lives: S.lives }))}${c.className ? ` · ${esc(c.className)}` : ''}</p>
         <input id="svName" maxlength="30" placeholder="세트 이름 (예: 기말 대비 단어)" value="${esc(guess)}">
         ${tToken ? '' : '<small class="muted">선생님 로그인 전에는 이 컴퓨터에만 저장돼요</small>'}
         <div class="modal-btns"><button class="btn pink" data-sv="ok">${icon('device-floppy')}저장</button><button class="btn ghost" data-sv="cancel">취소</button></div>
@@ -727,6 +764,7 @@ export function createSetup(root, { books, trivia, triviaCats, defaultTime, onCh
       else S.kinds = KINDS.map(x => x.id).filter(x => x === k || S.kinds.includes(x));
       renderOpts(); changed(); return;
     }
+    if (t.dataset.set === 'style') { setStyle(JSON.parse(t.dataset.v)); return; }
     if (t.dataset.set) { setPath(S, t.dataset.set, JSON.parse(t.dataset.v)); if (t.dataset.set === 'autoSec') S.auto = true; renderOpts(); changed(); return; }
     if (t.dataset.tog) { setPath(S, t.dataset.tog, !getPath(S, t.dataset.tog)); renderOpts(); changed(); return; }
     if (t.dataset.step) {
@@ -842,9 +880,11 @@ export function createSetup(root, { books, trivia, triviaCats, defaultTime, onCh
   function buildConfig() {
     const words = usableWords();
     const toW = w => ({ id: `${w._b}:${w.n}`, word: w.word, meaning: w.meaning, pos: w.pos || '', pic: w.pic || '' });
-    const triv = S.triviaOn ? trivia.filter(t => triviaSel.has(t.id)).map(t => ({ id: t.id, q: t.q, choices: t.choices, answer: t.answer, pic: t.pic || '' })) : [];
+    const bell = S.style === 'bell';
+    const triv = S.triviaOn && !bell ? trivia.filter(t => triviaSel.has(t.id)).map(t => ({ id: t.id, q: t.q, choices: t.choices, answer: t.answer, pic: t.pic || '' })) : [];
     return {
-      mode: S.mode, teamCount: S.teamCount, teamPick: S.teamPick,
+      style: bell ? 'bell' : 'classic', lives: [1, 2, 3].includes(+S.lives) ? +S.lives : 2,
+      mode: bell ? 'solo' : S.mode, teamCount: S.teamCount, teamPick: S.teamPick,
       kinds: [...S.kinds], order: S.order,
       count: S.useWords ? Math.max(1, Math.min(S.count, words.length || 1)) : 0,
       time: { ...S.time },
@@ -852,7 +892,7 @@ export function createSetup(root, { books, trivia, triviaCats, defaultTime, onCh
       pool: incBooks().flatMap(b => b.words.map(w => ({ id: `${b.id}:${w.n}`, word: w.word, meaning: w.meaning, pos: w.pos || '' }))),
       trivia: triv,
       triviaEvery: S.triviaOn && triv.length ? S.triviaEvery : 0,
-      boardEvery: S.boardEvery, auto: !!S.auto, autoSec: [3, 6, 10].includes(+S.autoSec) ? +S.autoSec : 6, finalBoost: S.finalBoost !== false, typo: !!S.typo,
+      boardEvery: bell ? 0 : S.boardEvery, auto: !!S.auto, autoSec: [3, 6, 10].includes(+S.autoSec) ? +S.autoSec : 6, finalBoost: !bell && S.finalBoost !== false, typo: !!S.typo,
       grammar: [...(S.gOn ? grammarItems() : []), ...(S.pOn ? passageItems() : [])],
       grammarMode: 'counts', grammarCount: S.gOn ? S.gCount : 0, passageCount: S.pOn ? S.pCount : 0, mixOrder: S.mixOrder,
       academy: tToken && S.classId

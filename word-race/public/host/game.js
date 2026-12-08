@@ -4,6 +4,7 @@ import { feed, banner } from './ui.js';
 import { icon } from './ic.js';
 import { plateHtml } from '/shared/plate.js';
 import { heartbeat } from './fx.js';
+import { HEART_SVG, bellSvg, STAGE_NAMES, stageOf, stagesOf, namesHtml } from './bell.js';
 
 const KIND_LABEL = {
   mc_en_ko: ['abc', '영어 → 뜻'], mc_ko_en: ['language', '뜻 → 영어'], type_ko: ['pencil', '뜻 쓰기'], type_en: ['keyboard', '영어 쓰기'], trivia: ['bulb', '상식 퀴즈!'],
@@ -51,7 +52,10 @@ export function createGame(root, ctx) {
     <div class="q-card card t-word" id="gCard">
       <div class="q-head">
         <span class="q-num" id="gNum"></span>
+        <span class="q-bell" id="gBell" hidden></span>
+        <span class="q-revive" id="gRevive" hidden></span>
         <span class="q-kind" id="gKind"></span>
+        <span class="q-steps" id="gSteps" hidden></span>
         <span class="q-pos" id="gPos"></span>
         <span class="q-final" id="gFinal" hidden></span>
         <span class="q-say-box" id="gSay"></span>
@@ -66,7 +70,7 @@ export function createGame(root, ctx) {
           <circle class="ring-fg" id="gRing" cx="120" cy="120" r="${RING_R}" stroke-dasharray="${RING_C}" stroke-dashoffset="0" transform="rotate(-90 120 120)"/></svg>
         <b id="gSec">0</b><small>초</small>
       </div>
-      <div class="q-count card" id="gCount"><b id="gCountN">0</b><span>/<i id="gCountOf">0</i>명 응답</span></div>
+      <div class="q-count card" id="gCount"><b id="gCountN">0</b><span id="gCountTx">/<i id="gCountOf">0</i>명 응답</span></div>
       <div class="q-stats card" id="gStats" hidden></div>
     </div>
     <div class="q-choices" id="gChoices"></div>
@@ -85,6 +89,8 @@ export function createGame(root, ctx) {
   let intro = null, introQi = -1;   // 마지막 문제 소개 (FINAL QUESTION)
   let sayWord = '';
   let reactTimer = 0;
+  let bellTok = 0;         // 골든벨 공개 연출 순서 (다음 문제가 오면 끊는다)
+  let lastReveal = null;   // 골든벨: 패자부활전 버튼 다시 그릴 때
 
   /* ---------------- 타이머 (rAF, 쓰기만 함) ---------------- */
   const ring = R('gRing'), secEl = R('gSec'), timerEl = R('gTimer');
@@ -168,13 +174,21 @@ export function createGame(root, ctx) {
     R('gKind').className = 'q-kind';
     const pos = kind === 'grammar' ? (GTYPE_LABEL[q.gtype] || '') : !q.isTrivia && q.pos ? (POS_NAME[q.pos] || q.pos) : '';
     R('gPos').textContent = pos; R('gPos').hidden = !pos;
+    // 골든벨 머리: 배지 + 남은 친구 + 단계 (기본 게임은 그대로)
+    const bell = ctx.isBell?.() && q.style === 'bell';
+    bellTok++;
+    root.classList.toggle('bell', !!bell);
+    card.classList.toggle('revive', !!(bell && q.revive));
+    R('gBell').hidden = !bell; R('gSteps').hidden = !bell; R('gRevive').hidden = !(bell && q.revive);
+    R('gKind').hidden = !!bell;
+    if (bell) { renderBellHead(); R('gRevive').innerHTML = `${HEART_SVG}패자부활전`; ctx.syncBell?.(); }
     R('gAnswer').hidden = true;
     sayWord = ''; R('gSay').innerHTML = '';
     // 마지막 문제: 배지 (+ 소개를 못 봤으면 짧게, 화면을 막지 않고)
     const isFinal = q.final === true || (q.final == null && q.n > 1 && q.n === q.total);
     const x2 = q.x2 === true;
     card.classList.toggle('final', isFinal);
-    R('gFinal').hidden = !isFinal;
+    R('gFinal').hidden = !isFinal || q.style === 'bell';   // 골든벨은 머리줄에 단계가 있어 FINAL 배지는 생략 (점수도 의미 없음)
     R('gFinal').innerHTML = isFinal ? `${icon('flag')}FINAL${x2 ? `<em>${icon('multiplier-2x')}점수 2배</em>` : ''}` : '';
     let shortIntro = false;
     if (!isFinal) closeIntro();
@@ -222,8 +236,9 @@ export function createGame(root, ctx) {
 
     // 사이드 (타이머 + 응답 수)
     R('gTimer').hidden = false; R('gCount').hidden = false; R('gStats').hidden = true;
+    R('gCountTx').innerHTML = `/<i id="gCountOf">0</i>명 ${bell && q.revive ? '도전' : '응답'}`;
     R('gCountN').textContent = q.answered || 0;
-    R('gCountOf').textContent = q.of || ctx.onlineCount();
+    R('gCountOf').textContent = q.of ?? ctx.onlineCount();
     R('gPaused').hidden = true;
     $('#itemFeed').innerHTML = '';
     $('#floatLayer').innerHTML = '';
@@ -232,7 +247,8 @@ export function createGame(root, ctx) {
     if (!restore) {
       card.animate([{ transform: 'translateY(-40px) scale(.96)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 450, easing: 'cubic-bezier(.2,.9,.3,1.15)' });
       ctx.sfx('whoosh');
-      if (typeKey !== lastTypeKey && !shortIntro) typeRibbon(kind, area, q);
+      if (bell && q.revive) reviveBanner();
+      else if (typeKey !== lastTypeKey && !shortIntro) typeRibbon(kind, area, q);
       if (kind === 'trivia') ctx.sfx('item');
     }
     lastTypeKey = typeKey;
@@ -241,6 +257,71 @@ export function createGame(root, ctx) {
     ctx.st('camFocus', 'question', { sec: q.timeLimit || 15 });
     ctx.bgm('question');
     startLoop();
+  }
+
+  /* ---------------- 골든벨 ---------------- */
+  function renderBellHead() {
+    const b = ctx.state.bell; if (!b || !q) return;
+    R('gBell').innerHTML = `${bellSvg('qb-ic')}<b>골든벨</b><span class="qb-alive">남은 친구 <em>${b.alive ?? 0}</em>/${b.start || b.alive || 0}</span>`;
+    const cur = stageOf(q.level), list = stagesOf(ctx.state.config, b.levels);
+    if (!list.includes(cur)) list.push(cur), list.sort();
+    R('gSteps').innerHTML = list.map((st, i) => `${i ? icon('arrow-right', 'qs-arr', 2.6) : ''}<span class="qs ${st === cur ? 'on' : st < cur ? 'done' : ''}"><i>${i + 1}</i>${st === cur ? `${i + 1}단계 ` : ''}${STAGE_NAMES[st]}</span>`).join('');
+  }
+  function reviveBanner() {
+    $$('.type-ribbon').forEach(x => x.remove());
+    banner(`<span class="bic">${HEART_SVG}</span><div><small>패자부활전!</small><b>탈락한 친구만 도전</b><span class="rb-sub">맞히면 목숨 1개로 다시 무대에!</span></div>`, { cls: 'revive-banner', ms: 2800 });
+    ctx.sfx('fanfare');
+  }
+  // 정답 공개 옆 패널: 패자부활전 버튼 (탈락한 친구가 있고 마지막 문제가 아닐 때)
+  function bellCtrlHtml(r) {
+    const b = ctx.state.bell; if (!b || !r || r.last) return '';
+    const outN = ctx.state.players.filter(p => p.out).length;
+    if (!outN) return '';
+    return `<button class="btn mid revive-btn ${b.reviveNext ? 'on' : ''}" data-g="revive">${HEART_SVG}<span>${b.reviveNext ? '패자부활전 취소' : '패자부활전 열기'}<small>${b.reviveNext ? `다음 문제는 탈락한 ${outN}명만 도전` : `탈락한 친구 ${outN}명`}</small></span></button>`;
+  }
+  function nextLabel(r) {
+    const b = ctx.state.bell;
+    if (r.last) return `${icon('trophy')}최종 결과`;
+    if (b && b.reviveNext) return `패자부활전 시작${icon('arrow-right')}`;
+    if (b && r.bell?.over) return `골든벨 보기${bellSvg('nb-bell')}`;
+    return `다음${icon('arrow-right')}`;
+  }
+  function onRevive() {
+    const st = R('gStats'); if (!lastReveal || st.hidden) return;
+    const old = $('.revive-btn', st);
+    const html = bellCtrlHtml(lastReveal);
+    if (old) old.outerHTML = html || '';
+    const nb = $('[data-g="next"]', st);
+    if (nb) { const ring = $('.nring', nb); nb.innerHTML = nextLabel(lastReveal); nb.append(ring || Object.assign(document.createElement('i'), { className: 'nring' })); }
+  }
+  // 공개 뒤 골든벨 연출: 하트 깨짐 → (반응 장면 끝나면) 관객석으로 / 부활!
+  async function bellSequence(r, results) {
+    const b = r.bell, tk = ++bellTok, alive = () => tk === bellTok;
+    const wasOut = x => (b.revive ? !x.sitOut : !!x.practice);
+    // 1) 하트만 먼저 (자리는 그대로: 공개 전 탈락 상태)
+    const mid = {};
+    for (const x of results) mid[x.pid] = { lives: x.revived ? 0 : x.lives, out: wasOut(x) };
+    await sleep(650); if (!alive()) return;
+    if (b.lost?.length) { ctx.st('setBell', ctx.bellSeats(mid), { lost: b.lost }); ctx.sfx('pop'); }
+    if (b.safe) {
+      await sleep(350); if (!alive()) return;
+      banner(`<span class="bic emo">😮‍💨</span><div><small>모두 틀렸어요!</small><b>이번엔 봐줄게요</b></div>`, { cls: 'safe-banner', ms: 2400 });
+      ctx.sfx('whoosh');
+    }
+    // 2) 반응 장면이 끝나면 자리 이동 (탈락 → 관객석, 부활 → 무대)
+    await sleep(Math.max(200, REACT_MS + 300 - 650 - (b.safe ? 350 : 0))); if (!alive()) return;
+    ctx.st('setBell', ctx.bellSeats(), { out: b.out, revived: b.revived, outText: '탈락' });
+    const P = id => ctx.player(id);
+    if (b.revived?.length) {
+      ctx.sfx('fanfare'); ctx.confetti();
+      banner(`<span class="bic">${HEART_SVG}</span><div><small>부활! 다시 무대로</small><b>${namesHtml(b.revived.map(P))}</b></div>`, { cls: 'revived-banner', ms: 2800 });
+    } else if (b.revive) {
+      banner(`<span class="bic">${icon('mood-smile')}</span><div><small>이번엔 아무도 부활하지 못했어요</small><b>다음 기회에!</b></div>`, { cls: 'out-banner', ms: 2400 });
+    } else if (b.out?.length) {
+      ctx.sfx('whoosh');
+      banner(`<span class="bic">${icon('mood-smile')}</span><div><small>아쉽게 탈락! 관객석에서 계속 풀어요</small><b>${namesHtml(b.out.map(P))}</b></div>`, { cls: 'out-banner', ms: 2600 });
+    }
+    renderBellHead();
   }
 
   /* ---------------- 다음 문제 종류 띠 (1.2초, 화면을 막지 않음) ---------------- */
@@ -349,9 +430,14 @@ export function createGame(root, ctx) {
       q = { qi: r.qi, kind: r.kind, prompt: '', n: r.qi + 1, total: '?', choices: null };
     }
     const results = r.results || [];
-    const okN = results.filter(x => x.ok).length;
-    const total = Math.max(results.length, +R('gCountOf').textContent || 0);
+    // 골든벨: 이번 문제에 진짜로 답해야 했던 친구만 센다 (탈락자 연습·패자부활전에 쉬는 친구 빼고)
+    const bellR = ctx.isBell?.() && r.bell ? r.bell : null;
+    lastReveal = bellR ? r : null;
+    const part = bellR ? results.filter(x => !x.practice && !x.sitOut) : results;
+    const okN = part.filter(x => x.ok).length;
+    const total = bellR ? part.length : Math.max(results.length, +R('gCountOf').textContent || 0);
     const map = {}; for (const x of results) map[x.pid] = { ok: !!x.ok, answered: x.answered !== false, fast: x.pid === r.fastest, streak: typeof x.streak === 'number' ? x.streak : undefined };
+    if (bellR) for (const x of results) if ((x.practice || x.sitOut) && x.answered === false) delete map[x.pid];
 
     // 정답 띠 (보기 문제는 보기 색·모양 그대로, 쓰기 문제는 초록)
     {
@@ -365,7 +451,8 @@ export function createGame(root, ctx) {
     }
 
     ctx.sfx('reveal');
-    ctx.st('reveal', map);
+    if (bellR) ctx.st('reveal', map, { big: !bellR.revive && part.length > 0 && part.length <= 8 });
+    else ctx.st('reveal', map);
     ctx.st('camFocus', 'reveal');
     // 발음: 단어 문제만 (문법·지문·상식 X), 정답 소리 뒤에 한 번
     const qKind = q.isTrivia ? 'trivia' : (q.kind || r.kind);
@@ -424,8 +511,10 @@ export function createGame(root, ctx) {
       <div class="st-big"><b id="gOkN">0</b><span>/${total}명</span></div>
       <div class="st-lbl">${okN === 0 ? '앗, 다 같이 다시 기억해요!' : pct >= 80 ? '대단해요!' : pct >= 50 ? '정답! 잘했어요' : '정답!'}</div>
       <div class="st-bar"><i style="--w:${pct / 100}"></i></div>
-      ${fast ? `<div class="fast">${avatarHtml(fast, 52)}<div><small>${icon('bolt')}가장 빨리 맞힌 친구</small><b>${plateHtml(fast.name, fast.avatar, { size: 'md', titlePos: 'none' })}</b></div></div>` : ''}
-      <button class="btn mid primary next-btn" data-g="next">${r.last ? `${icon('trophy')}최종 결과` : `다음${icon('arrow-right')}`}<i class="nring"></i></button>
+      ${bellR ? `<div class="st-alive">${HEART_SVG}남은 친구 <b>${bellR.alive}</b>/${bellR.start}</div>` : ''}
+      ${fast && !bellR ? `<div class="fast">${avatarHtml(fast, 52)}<div><small>${icon('bolt')}가장 빨리 맞힌 친구</small><b>${plateHtml(fast.name, fast.avatar, { size: 'md', titlePos: 'none' })}</b></div></div>` : ''}
+      <button class="btn mid primary next-btn ${bellR?.over && !r.last ? 'bell-go' : ''}" data-g="next">${bellR ? nextLabel(r) : r.last ? `${icon('trophy')}최종 결과` : `다음${icon('arrow-right')}`}<i class="nring"></i></button>
+      ${bellR ? bellCtrlHtml(r) : ''}
       ${r.last ? '' : ctx.autoBoxHtml()}`;
     countUp($('#gOkN', st), 0, okN, 700);
     st.animate([{ transform: 'translateX(60px)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 380, easing: 'cubic-bezier(.2,.9,.3,1.2)' });
@@ -435,7 +524,8 @@ export function createGame(root, ctx) {
     ctx.sfx(okN ? 'correct' : 'wrong');
     if (okN) ctx.confetti();
     floatGains(results, r.fastest);
-    celebrate(results, okN, total, tok);
+    celebrate(part, okN, total, tok);
+    if (bellR) { bellSequence(r, results); return; }   // 골든벨: 역전·왕관 대신 목숨 연출
 
     // 역전! (1등이 바뀐 건 따로 크게)
     const leaderChange = !!(r.leader && r.prevLeader && r.leader !== r.prevLeader);
@@ -526,13 +616,14 @@ export function createGame(root, ctx) {
 
   root.addEventListener('click', e => {
     if (e.target.closest('[data-g="next"]')) ctx.next();
+    else if (e.target.closest('[data-g="revive"]')) ctx.revive(!ctx.state.bell?.reviveNext);
     else if (e.target.closest('[data-g="say"]')) ctx.say(sayWord, { force: true });
   });
 
-  function stop() { cancelAnimationFrame(raf); raf = 0; cdToken++; revealToken++; clearTimeout(reactTimer); root.classList.remove('react'); hideOverlay(); closeIntro(true); }
+  function stop() { cancelAnimationFrame(raf); raf = 0; cdToken++; revealToken++; bellTok++; clearTimeout(reactTimer); root.classList.remove('react'); hideOverlay(); closeIntro(true); }
 
   return {
-    countdown, showQuestion, onAnswered, onItemUsed, onPaused, onResumed, showReveal, stop, finalIntro, closeIntro,
+    countdown, showQuestion, onAnswered, onItemUsed, onPaused, onResumed, showReveal, stop, finalIntro, closeIntro, onRevive,
     introFor: qi => introQi === qi, get introOpen() { return !!intro; },
     replaySay: () => { if (sayWord && revealed) ctx.say(sayWord, { force: true }); },
     get q() { return q; }, get revealed() { return revealed; },

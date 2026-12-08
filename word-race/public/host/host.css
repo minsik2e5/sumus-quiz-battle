@@ -966,7 +966,7 @@ body[data-screen="setup"] #stageLayer { opacity: .14; }
 @keyframes rowStk { 0% { transform: scale(0) rotate(-20deg); opacity: 0; } 14% { transform: scale(1.25) rotate(-3deg); opacity: 1; } 24% { transform: scale(1) rotate(-5deg); } 85% { opacity: 1; transform: rotate(-5deg); } 100% { opacity: 0; transform: translateY(-20px) rotate(-5deg); } }
 
 /* 응원: 아이콘이 캐릭터/이름에서 떠오름 */
-.cheer-layer { position: absolute; inset: 0; z-index: 27; pointer-events: none; overflow: hidden; }
+#frame > .cheer-layer, .cheer-layer { position: absolute; inset: 0; z-index: 27; pointer-events: none; overflow: hidden; }
 .cheer { position: absolute; width: 62px; height: 62px; margin: -31px 0 0 -31px; border-radius: 50%; display: grid; place-items: center; font-size: 36px; background: #fff; border: 0; box-shadow: 0 4px 0 rgba(0, 0, 0, .08), 0 10px 20px -6px rgba(120, 80, 60, .35); animation: cheerUp 2.1s cubic-bezier(.25, .8, .4, 1) forwards; will-change: transform, opacity; }
 .cheer.c-heart { color: #fff; background: var(--pink); box-shadow: 0 4px 0 var(--pink-d); }
 .cheer.c-fire { color: #fff; background: var(--orange); box-shadow: 0 4px 0 var(--orange-d); }
@@ -1023,3 +1023,120 @@ body.has-stage .pcard > span:last-child { font-size: 28px; }
 body.has-stage .pcard.p1 > span:last-child { font-size: 32px; }
 body.has-stage .final-title { top: 18px; }
 body.has-stage .final-title h1 { font-size: 64px; }
+
+/* ============ 골든벨 (style: 'bell') ============ */
+:root { --bell: #FFC23C; --bell-d: #E5A00F; --bell-ink: #5B3B00; --heart: #FF5C8A; --heart-d: #E0416A; --aud: #A99BFF; --aud-t: #F0EBFF; --aud-d: #8667E6; }
+/* 메뉴판: 게임 방식 */
+.style-opts { margin-top: 14px; display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 10px 12px; }
+.style-opts .sl2 { font: 400 18px var(--f-disp); color: var(--sub); white-space: nowrap; }
+.style-opts .seg button[data-v='"bell"'].on { background: var(--bell); color: var(--bell-ink); box-shadow: 0 3px 0 var(--bell-d); }
+.style-opts .seg button[data-v='"bell"'] .ic { color: var(--bell-d); }
+.style-opts .seg button[data-v='"bell"'].on .ic { color: var(--bell-ink); animation: bellRing 1.4s ease-in-out infinite; transform-origin: 50% 10%; }
+.bell-help { grid-column: 1 / -1; display: grid; grid-template-columns: 1fr auto; gap: 6px 10px; align-items: center; padding: 10px 12px 10px 14px; border-radius: var(--r-sm); background: var(--quiz-t); animation: bellHelpIn .35s cubic-bezier(.2, 1.4, .4, 1); }
+@keyframes bellHelpIn { from { transform: translateY(-8px) scale(.96); opacity: 0; } }
+.bell-help .bh-t { display: flex; align-items: center; gap: 6px; font: 400 17px/1.25 var(--f-disp); color: var(--bell-ink); word-break: keep-all; }
+.bell-help .bh-t .ic { color: var(--bell-d); font-size: 20px; flex: none; }
+.bell-help .bh-s { grid-column: 1 / -1; font-size: 13px; font-weight: 700; color: var(--point-d); line-height: 1.35; word-break: keep-all; }
+.lives-pick { display: flex; align-items: center; gap: 4px; }
+.lives-pick small { font: 800 13px var(--f-body); color: var(--point-d); margin-right: 2px; }
+.lives-pick button { display: flex; align-items: center; gap: 1px; height: 36px; padding: 0 9px; border: 0; border-radius: 999px; background: rgba(255, 255, 255, .7); color: #F3C9D6; cursor: pointer; }
+.lives-pick button b { font: 400 16px var(--f-disp); color: var(--sub); margin-left: 4px; }
+.lives-pick button .hp-ic { width: 15px; height: 15px; }
+.lives-pick button.on { background: #fff; color: var(--heart); box-shadow: 0 3px 0 #F6C7D5; }
+.lives-pick button.on b { color: var(--heart-d); }
+.seg.solo-only button { cursor: default; color: var(--ink); background: #fff; opacity: .9; }
+.opt.bell-off, .msec.bell-off, .ml.bell-off { opacity: .4; pointer-events: none; }
+.opt label small, .msec .ml small { font-weight: 700; }
+.kinds-row .kh.bell { display: inline-flex; align-items: center; gap: 4px; color: var(--point-d); }
+@keyframes bellRing { 0%, 60%, 100% { transform: rotate(0); } 10% { transform: rotate(16deg); } 20% { transform: rotate(-14deg); } 30% { transform: rotate(10deg); } 40% { transform: rotate(-6deg); } }
+/* 게임 화면: 머리 배지 · 단계 · 패자부활전 */
+.q-head { min-width: 0; }
+.q-bell { display: inline-flex; align-items: center; gap: 8px; height: 52px; padding: 0 18px 0 8px; border-radius: 999px; background: var(--bell); color: var(--bell-ink); box-shadow: 0 4px 0 var(--bell-d); white-space: nowrap; flex: none; }
+.q-bell .qb-ic { width: 40px; height: 40px; transform-origin: 50% 12%; animation: bellRing 2.4s ease-in-out infinite; }
+.q-bell > b { font: 400 28px/1 var(--f-disp); padding-top: 3px; }
+.qb-alive { display: inline-flex; align-items: baseline; gap: 2px; margin-left: 6px; padding: 5px 12px 3px; border-radius: 999px; background: rgba(255, 255, 255, .7); font: 800 18px var(--f-body); color: var(--point-d); }
+.qb-alive em { font: 400 30px/1 var(--f-disp); font-style: normal; color: var(--heart-d); margin-left: 4px; }
+.q-revive { display: inline-flex; align-items: center; gap: 8px; height: 50px; padding: 0 20px 0 14px; border-radius: 999px; background: var(--aud); color: #fff; font: 400 26px/1 var(--f-disp); box-shadow: 0 4px 0 var(--aud-d); white-space: nowrap; flex: none; animation: revPulse 1.2s ease-in-out infinite alternate; }
+.q-revive .hp-ic { width: 26px; height: 26px; color: #fff; }
+@keyframes revPulse { to { transform: scale(1.05); } }
+.q-steps { display: inline-flex; align-items: center; gap: 6px; min-width: 0; overflow: hidden; flex: 0 1 auto; }
+.q-steps .qs { display: inline-flex; align-items: center; gap: 6px; height: 40px; padding: 0 12px 0 6px; border-radius: 999px; background: var(--soft); color: var(--faint); font: 400 19px/1 var(--f-disp); white-space: nowrap; }
+.q-steps .qs i { width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; background: #fff; font: 400 16px/1 var(--f-disp); font-style: normal; color: var(--faint); padding-top: 2px; }
+.q-steps .qs.done { color: var(--sub); }
+.q-steps .qs.done i { background: var(--pass); color: #fff; }
+.q-steps .qs.on { height: 48px; padding: 0 18px 0 8px; background: var(--ct, var(--word-t)); color: var(--cd, var(--word-d)); font-size: 25px; box-shadow: 0 3px 0 color-mix(in srgb, var(--cd, var(--word-d)) 30%, transparent); }
+.q-steps .qs.on i { width: 34px; height: 34px; background: var(--cd, var(--word-d)); color: #fff; font-size: 19px; }
+.q-steps .qs-arr { width: 20px; height: 20px; color: var(--faint); flex: none; }
+.q-card.revive { box-shadow: var(--sh-lg), 0 0 0 8px rgba(169, 155, 255, .7); }
+.st-alive { display: flex; align-items: center; justify-content: center; gap: 6px; padding: 8px 10px; border-radius: var(--r); background: var(--pink-t); font: 800 20px var(--f-body); color: var(--heart-d); }
+.st-alive .hp-ic { width: 24px; height: 24px; color: var(--heart); }
+.st-alive b { font: 400 40px/1 var(--f-disp); color: var(--heart-d); margin: 0 2px 0 6px; }
+.next-btn .nb-bell, .board-next .nb-bell { width: 1.15em; height: 1.15em; margin-left: 4px; flex: none; }
+.next-btn.bell-go { --c: var(--bell); --cd: var(--bell-d); --fg: var(--bell-ink); }
+.next-btn.bell-go .nb-bell { animation: bellRing 1.6s ease-in-out infinite; transform-origin: 50% 12%; }
+.revive-btn { --c: var(--aud); --cd: var(--aud-d); --fg: #fff; display: flex; align-items: center; justify-content: center; gap: 10px; text-align: left; }
+.revive-btn .hp-ic { width: 34px; height: 34px; flex: none; color: #fff; filter: drop-shadow(0 2px 0 rgba(0, 0, 0, .12)); }
+.revive-btn > span { display: flex; flex-direction: column; line-height: 1.1; }
+.revive-btn small { font: 700 14px var(--f-body); opacity: .9; margin-top: 2px; }
+.revive-btn.on { --c: #fff; --cd: var(--aud-t); --fg: var(--aud-d); box-shadow: 0 var(--lip) 0 var(--aud-t), inset 0 0 0 3px var(--aud); }
+.revive-btn.on .hp-ic { color: var(--heart); }
+.board-next-box .revive-btn { height: 76px; }
+.toast .t-heart { color: var(--heart); font-size: 30px; }
+.toast.revive-toast { background: var(--aud-t); color: var(--aud-d); }
+/* 골든벨 배너 */
+.banner .bic .hp-ic { width: 84px; height: 84px; color: var(--heart); }
+.banner .bic.emo { font: 84px/1 "Noto Color Emoji", "Apple Color Emoji", "Segoe UI Emoji", sans-serif; }
+.revive-banner { --c: var(--aud); --cd: var(--aud-d); top: 46%; padding: 26px 64px 26px 28px; }
+.revive-banner b { font-size: 96px; }
+.revive-banner .rb-sub { display: block; font-size: 32px; opacity: .9; margin-top: 6px; }
+.revive-banner .bic { animation: heartBeat .6s ease-in-out infinite alternate; }
+.safe-banner { --c: var(--word); --cd: var(--word-d); top: 30%; padding: 22px 60px 22px 26px; }
+.safe-banner b { font-size: 92px; }
+.out-banner { --c: #fff; --cd: var(--aud-t); --fg: var(--aud-d); top: 26%; padding: 20px 56px 20px 24px; text-shadow: none; }
+.out-banner .bic { background: var(--aud-t); color: var(--aud-d); }
+.out-banner small { color: var(--sub); opacity: 1; font-size: 34px; }
+.out-banner b { font-size: 76px; }
+.out-banner b .more, .revived-banner b .more { font-size: .5em; display: inline; }
+.revived-banner { --c: var(--bell); --cd: var(--bell-d); --fg: var(--bell-ink); top: 26%; padding: 22px 60px 22px 26px; text-shadow: none; }
+.revived-banner b { font-size: 96px; }
+.revived-banner .bic { animation: heartBeat .5s ease-in-out infinite alternate; }
+@keyframes heartBeat { to { transform: scale(1.12); } }
+/* 골든벨 시상 */
+.bell-final { position: absolute; inset: 0; pointer-events: none; }
+.bf-rays { position: absolute; left: 50%; top: 190px; width: 1700px; height: 1700px; margin: -850px 0 0 -850px; border-radius: 50%; opacity: 0; transition: opacity 1.2s;
+  background: repeating-conic-gradient(from 0deg, rgba(255, 210, 90, .5) 0deg 9deg, rgba(255, 210, 90, 0) 9deg 22.5deg);
+  -webkit-mask: radial-gradient(circle, #000 0, #000 8%, transparent 30%); mask: radial-gradient(circle, #000 0, #000 8%, transparent 30%); animation: raysSpin 30s linear infinite; }
+.bell-final.in .bf-rays { opacity: 1; }
+@keyframes raysSpin { to { transform: rotate(360deg); } }
+.bf-top { position: absolute; left: 0; right: 0; top: 14px; display: flex; flex-direction: column; align-items: center; opacity: 0; transform: translateY(-260px); }
+.bf-top.in { opacity: 1; transform: none; transition: transform .9s cubic-bezier(.2, 1.5, .4, 1), opacity .3s; }
+.bf-bell { width: 190px; height: 196px; filter: drop-shadow(0 14px 22px rgba(160, 110, 20, .35)); }
+.bf-top.ring .bf-bell .bell-body, .bf-top.ring .bf-bell .bell-clap { transform-origin: 60px 12px; animation: bellSwing 1.5s ease-in-out 3; }
+.bf-top.ring .bf-bell .bell-clap { animation-name: clapSwing; }
+@keyframes bellSwing { 0%, 100% { transform: rotate(0); } 20% { transform: rotate(16deg); } 45% { transform: rotate(-13deg); } 70% { transform: rotate(8deg); } 88% { transform: rotate(-4deg); } }
+@keyframes clapSwing { 0%, 100% { transform: rotate(0); } 22% { transform: rotate(-22deg); } 47% { transform: rotate(18deg); } 72% { transform: rotate(-10deg); } 90% { transform: rotate(5deg); } }
+.bf-title { margin-top: -18px; font: 150px/1 var(--f-disp); color: #fff; -webkit-text-stroke: 14px var(--ink); paint-order: stroke fill; filter: drop-shadow(0 10px 0 var(--bell-d)) drop-shadow(0 26px 30px rgba(160, 110, 20, .35)); letter-spacing: 2px; }
+.bf-top.ring .bf-title span { display: inline-block; animation: titlePop .7s cubic-bezier(.2, 1.8, .4, 1); }
+@keyframes titlePop { 0% { transform: scale(.4) rotate(-8deg); } 60% { transform: scale(1.12) rotate(2deg); } 100% { transform: none; } }
+.bf-sub { position: absolute; left: 50%; bottom: 150px; transform: translate(-50%, 40px); display: flex; align-items: center; gap: 16px; max-width: 1040px; padding: 12px 34px 10px 12px; border-radius: 999px; background: #fff; box-shadow: var(--sh-lg); white-space: nowrap; opacity: 0; transition: .6s cubic-bezier(.2, 1.4, .4, 1); }
+.bf-sub.in { opacity: 1; transform: translate(-50%, 0); }
+.bf-sub > b { font: 400 46px/1 var(--f-disp); color: #fff; background: var(--pink); padding: 12px 26px 8px; border-radius: 999px; box-shadow: 0 5px 0 var(--pink-d); }
+.bf-sub > span { font: 400 32px/1.2 var(--f-disp); color: var(--ink); overflow: hidden; text-overflow: ellipsis; }
+.bf-sub > span .more { font-size: .7em; color: var(--sub); }
+.bell-final.multi .bf-sub > b { background: var(--bell); color: var(--bell-ink); box-shadow: 0 5px 0 var(--bell-d); }
+.bf-avas { position: absolute; left: 0; right: 0; top: 420px; display: flex; justify-content: center; gap: 40px; }
+.bf-ava { display: flex; flex-direction: column; align-items: center; gap: 6px; animation: popIn2 .7s cubic-bezier(.2, 1.6, .4, 1) both; }
+@keyframes popIn2 { from { transform: scale(.3) translateY(80px); opacity: 0; } }
+.bell-final.flat .bf-rays { top: 520px; }
+#scrFinal .bf-panel ~ .final-btns { left: 260px; width: 1400px; }
+.bf-panel h2 { display: flex; align-items: center; gap: 8px; }
+.bf-mini { width: 38px; height: 40px; }
+.fp-rk .fp-bell { width: 30px; height: 31px; display: block; margin: 0 auto; }
+.fp-row.win { background: var(--quiz-t) !important; }
+.fp-row.lost { opacity: .8; }
+.fp-row em .bf-hp { display: inline-flex; gap: 2px; }
+.bf-hp i { display: block; width: 24px; height: 24px; color: #EADCE2; }
+.bf-hp i.on { color: var(--heart); }
+.bf-hp i svg { width: 100%; height: 100%; display: block; }
+.fp-out { font: 700 16px var(--f-body); color: var(--aud-d); background: var(--aud-t); padding: 3px 10px; border-radius: 999px; }
+@media (prefers-reduced-motion: reduce) { .bf-rays, .q-bell .qb-ic, .q-revive, .next-btn.bell-go .nb-bell { animation: none !important; } }

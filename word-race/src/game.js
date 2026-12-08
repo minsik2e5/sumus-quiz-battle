@@ -1037,7 +1037,7 @@ export class Game {
     const of = this.players.size;
     for (const p of this.players.values()) {
       const m = { t: 'final', rank: p.rank, of, score: p.score, podium: this.podium.includes(p.pid) };
-      if (winners) m.bell = { win: !p.out, winners: winners.length, lives: p.lives ?? 0 };
+      if (winners) m.bell = { win: !p.out, winners: winners.length, lives: p.lives ?? 0, lasted: p.out ? Math.max(0, p.outAt ?? 0) : this.qi + 1, total: this.qi + 1 };   // lasted: 버틴 문제 수
       const tb = this.teamBlock(p, teams);
       if (tb) m.team = tb;
       p.last = m;
@@ -1326,6 +1326,7 @@ export class Game {
     if (!ITEM_KEYS.includes(item)) return;
     if (this.phase !== 'question' || Number(msg.qi) !== this.qi) return this._err(p, '지금은 아이템을 쓸 수 없어요');
     if (this.answers.has(p.pid)) return this._err(p, '답하기 전에만 쓸 수 있어요');
+    if (!this.needs(p)) return this._err(p, '이번 문제는 아이템을 쓸 수 없어요');   // 골든벨 연습·쉬는 문제
     const key = this.useKey(p);
     const usedNow = this.used.get(key);
     if (usedNow && ITEM_PER_QUESTION <= 1) return this._err(p, this.isTeam ? '우리 팀은 이번 문제에 아이템을 이미 썼어요' : '한 문제에 아이템은 1개만!');
