@@ -76,14 +76,18 @@ function fail(err) {
   toast((err && err.message) || '잘 안 됐어요. 다시 해 주세요', 'err');
 }
 
-function toast(msg, kind = '') {
+// action = { label, run } 이면 토스트에 버튼이 붙는다 (예: "취소 되돌리기"). 버튼이 있으면 좀 더 오래 보인다
+function toast(msg, kind = '', action = null) {
   const box = $('#toasts');
   const el = document.createElement('div');
-  el.className = 'toast ' + kind;
-  el.innerHTML = icon(kind === 'err' ? 'alert-circle' : kind === 'gift' ? 'gift' : kind === 'ok' ? 'circle-check' : 'point') + `<span>${esc(msg)}</span>`;
+  el.className = 'toast ' + kind + (action ? ' has-act' : '');
+  el.innerHTML = icon(kind === 'err' ? 'alert-circle' : kind === 'gift' ? 'gift' : kind === 'ok' ? 'circle-check' : 'point') + `<span>${esc(msg)}</span>`
+    + (action ? `<button type="button" class="toast-act">${icon('arrow-back-up')}${esc(action.label)}</button>` : '');
   box.appendChild(el);
   while (box.children.length > 3) box.firstChild.remove();
-  setTimeout(() => { el.classList.add('out'); setTimeout(() => el.remove(), 320); }, kind === 'err' ? 3600 : 2400);
+  const gone = () => { el.classList.add('out'); setTimeout(() => el.remove(), 320); };
+  if (action) el.querySelector('.toast-act').onclick = () => { el.remove(); action.run(); };
+  setTimeout(gone, action ? 12000 : kind === 'err' ? 3600 : 2400);
 }
 
 function flyUp(anchor, delta) {
@@ -442,6 +446,7 @@ function prizeHtml(p) {
   if (p.join) parts.push(`<span class="prz join">참가 +${fmt(p.join)}</span>`);
   return parts.join('') || '<span class="dim">—</span>';
 }
+const voidBadge = `<span class="void-badge" title="취소한 게임이에요. 열어서 복원할 수 있어요">${icon('ban')}취소됨</span>`;
 const modeHtml = (m) => (m === 'team' ? '<span class="g-mode team">팀전</span>' : '<span class="g-mode">개인전</span>');
 
 async function renderGames(force = false) {
@@ -460,14 +465,14 @@ async function renderGames(force = false) {
   $('#gamesEmpty').hidden = S.games.length > 0;
   $('#games thead').hidden = S.games.length === 0;
   body.innerHTML = S.games.map((g) => `
-    <tr data-game="${esc(g.id)}">
+    <tr data-game="${esc(g.id)}"${g.voided ? ' class="voided"' : ''}>
       <td><div class="g-date">${fmtDay(g.at)}<small>${fmtTime(g.at)}</small></div></td>
-      <td><span class="g-title">${esc(g.title || '워드 레이스')}</span></td>
+      <td><span class="g-title">${esc(g.title || '워드 레이스')}</span>${g.voided ? voidBadge : ''}</td>
       <td>${modeHtml(g.mode)}</td>
       <td class="r"><span class="games-n">${g.players}</span><span class="dim">명</span></td>
       <td class="r"><span class="games-n">${g.questions}</span><span class="dim">문제</span></td>
       <td>${prizeHtml(g.prizes)}</td>
-      <td class="r"><span class="g-acts"><button class="btn xs rc-btn" data-act="card" data-gid="${esc(g.id)}" title="반 단톡방에 올릴 결과 그림">${icon('photo')}결과 카드</button><span class="go">결과 보기${icon('chevron-right')}</span></span></td>
+      <td class="r"><span class="g-acts">${g.voided ? '' : `<button class="btn xs rc-btn" data-act="card" data-gid="${esc(g.id)}" title="반 단톡방에 올릴 결과 그림">${icon('photo')}결과 카드</button>`}<span class="go">결과 보기${icon('chevron-right')}</span></span></td>
     </tr>`).join('');
   renderLastCard();
 }
@@ -475,7 +480,7 @@ async function renderGames(force = false) {
 // 게임 기록 맨 위: 방금 끝난 게임의 결과 카드를 한 번에
 function renderLastCard() {
   const el = $('#lastCard');
-  const g = S.view === 'games' && S.games[0];
+  const g = S.view === 'games' && S.games.find((x) => !x.voided);
   el.hidden = !g;
   if (!g) return;
   const fresh = Date.now() - (g.at || 0) < 6 * 3600e3;
@@ -511,10 +516,12 @@ async function openStudent(id) {
   catch (e) { closeDrawer(); fail(e); return; }
   if (!drawerFor || drawerFor.id !== id) return;
   const s = r.student, games = r.games || [], log = r.log || [];
+  drawerFor.log = log;
   const cls = S.classes.find((c) => c.id === s.classId);
-  const wins = games.filter((g) => g.rank === 1).length;
-  const avg = games.length ? (games.reduce((a, g) => a + g.rank, 0) / games.length).toFixed(1) : '<span class="na">—</span>';
-  const cor = games.reduce((a, g) => a + (g.correct || 0), 0), tot = games.reduce((a, g) => a + (g.total || 0), 0);
+  const live = games.filter((g) => !g.voided);   // 취소한 게임은 기록·통계에서 뺀다
+  const wins = live.filter((g) => g.rank === 1).length;
+  const avg = live.length ? (live.reduce((a, g) => a + g.rank, 0) / live.length).toFixed(1) : '<span class="na">—</span>';
+  const cor = live.reduce((a, g) => a + (g.correct || 0), 0), tot = live.reduce((a, g) => a + (g.total || 0), 0);
   const rate = tot ? Math.round((cor / tot) * 100) + '%' : '<span class="na">—</span>';
   const amt = bulkAmt() || 10;
   // 캐릭터 아이템을 푸는 기록 (서버 state 의 stats)
@@ -534,7 +541,7 @@ async function openStudent(id) {
       </form>
     </div>
     <div class="d-stats">
-      <div class="d-stat"><b>${games.length}</b><span>참가한 게임</span></div>
+      <div class="d-stat"><b>${live.length}</b><span>참가한 게임</span></div>
       <div class="d-stat"><b>${wins}</b><span>1등</span></div>
       <div class="d-stat"><b>${avg}</b><span>평균 등수</span></div>
       <div class="d-stat"><b>${rate}</b><span>정답률</span></div>
@@ -542,21 +549,32 @@ async function openStudent(id) {
     ${recHtml}
     <h4 class="d-sec">${icon('flag')} 게임 기록 <small>${games.length ? `최근 ${games.length}판` : ''}</small></h4>
     <div class="d-table">${games.length ? `<table><thead><tr><th>날짜</th><th>교재 · 제목</th><th>등수</th><th class="r">정답</th><th class="r">받은 포인트</th></tr></thead><tbody>
-      ${games.map((g) => `<tr><td>${fmtDay(g.at)}<br><span class="dim" style="font-size:12px">${fmtTime(g.at)}</span></td>
-        <td><span class="t">${esc(g.title || '워드 레이스')}</span>${g.mode === 'team' && g.team != null ? `<br><span class="team-l"><i class="team-dot" style="background:${TEAM[g.team]?.c}"></i>${TEAM[g.team]?.n || ''}${g.team_rank ? ` ${g.team_rank}등` : ''}</span>` : ''}</td>
+      ${games.map((g) => `<tr${g.voided ? ' class="voided"' : ''}><td>${fmtDay(g.at)}<br><span class="dim" style="font-size:12px">${fmtTime(g.at)}</span></td>
+        <td><span class="t">${esc(g.title || '워드 레이스')}</span>${g.voided ? voidBadge : ''}${g.mode === 'team' && g.team != null ? `<br><span class="team-l"><i class="team-dot" style="background:${TEAM[g.team]?.c}"></i>${TEAM[g.team]?.n || ''}${g.team_rank ? ` ${g.team_rank}등` : ''}</span>` : ''}</td>
         <td>${rankChip(g.rank, g.of)}</td>
         <td class="r">${g.correct}<span class="dim">/${g.total}</span></td>
         <td class="r"><span class="plus-n">${g.points ? '+' + fmt(g.points) : '<span class="dim">0</span>'}</span></td></tr>`).join('')}
       </tbody></table>` : '<div class="d-empty">아직 참가한 게임이 없어요</div>'}</div>
     <h4 class="d-sec">${icon('coins')} 포인트 내역</h4>
     <div class="d-table">${log.length ? `<table><tbody>
-      ${log.map((l) => `<tr><td style="width:120px">${fmtDay(l.at)} <span class="dim" style="font-size:12px">${fmtTime(l.at)}</span></td><td>${esc(l.reason || '')}</td><td class="r"><span class="${l.delta >= 0 ? 'plus-n' : 'minus-n'}">${sign(l.delta)}</span></td></tr>`).join('')}
+      ${log.map((l) => logRowHtml(l)).join('')}
       </tbody></table>` : '<div class="d-empty">아직 포인트 내역이 없어요</div>'}</div>
     <div class="d-foot">
       <button class="btn ghost xs" data-sact="edit">${icon('pencil')}이름·번호 고치기</button>
       <button class="btn ghost xs" data-sact="pin">${icon('key')}비밀번호 초기화</button>
       <button class="btn ghost xs danger-t" data-sact="remove">${icon('trash')}명단에서 빼기</button>
     </div>`);
+}
+
+// 포인트 내역 한 줄. 직접 준/뺀 줄만 "되돌리기" 버튼 (게임·보상 줄은 없음)
+const LOG_TAG = { void: ['게임 취소', 'vt'], restore: ['게임 복원', 'rt'], undo: ['되돌림', 'ut'] };
+function logRowHtml(l) {
+  const tag = LOG_TAG[l.kind];
+  const note = l.undone && !l.kind ? '<span class="lg-tag done">되돌림 완료</span>' : l.gameVoided && !l.kind ? '<span class="lg-tag done">취소된 게임</span>' : '';
+  const act = l.canUndo ? `<button type="button" class="undo-btn" data-undo="${l.id}" aria-label="이 내역 되돌리기">${icon('arrow-back-up')}되돌리기</button>` : '';
+  return `<tr class="lg${l.undone || (l.gameVoided && !l.kind) ? ' off' : ''}${tag ? ' ' + tag[1] : ''}"><td class="lg-d">${fmtDay(l.at)} <span class="dim">${fmtTime(l.at)}</span></td>
+    <td>${tag ? `<span class="lg-tag ${tag[1]}">${tag[0]}</span>` : ''}${esc(l.reason || '')}${note}</td>
+    <td class="r"><span class="${l.delta >= 0 ? 'plus-n' : 'minus-n'}">${sign(l.delta)}</span></td><td class="r lg-a">${act}</td></tr>`;
 }
 
 async function openGame(id) {
@@ -570,18 +588,24 @@ async function openGame(id) {
   const team = g.mode === 'team';
   const cor = rows.reduce((a, x) => a + (x.correct || 0), 0), tot = rows.reduce((a, x) => a + (x.total || 0), 0);
   const given = rows.reduce((a, x) => a + (x.points || 0), 0);
+  const voidBox = g.voided
+    ? `<div class="void-box"><span class="vb-ic">${icon('ban')}</span><div><b>취소된 게임이에요</b>
+        <small>${g.voidedAt ? `${fmtDay(g.voidedAt)} ${fmtTime(g.voidedAt)}에 취소 · ` : ''}준 포인트를 되돌렸고, 학생 기록에서도 빠져 있어요.${g.voidNote ? `<br>메모: ${esc(g.voidNote)}` : ''}</small></div>
+        <button class="btn sm" data-vact="restore" data-gid="${esc(g.id)}">${icon('restore')}복원</button></div>`
+    : '';
   openDrawer(`
-    <div class="d-head"><span class="ava lg sq t-quiz">${icon('flag')}</span><div><h3>${esc(g.title || '워드 레이스')}</h3><p>${fmtDay(g.at)} ${fmtTime(g.at)} · ${team ? '팀전' : '개인전'} · 방 ${esc(g.code || '')}</p></div></div>
-    <div class="g-prizes">${prizeHtml(g.prizes)}</div>
-    <button class="btn primary xs d-card" data-act="card" data-gid="${esc(g.id)}">${icon('photo')}결과 카드 만들기</button>
+    <div class="d-head"><span class="ava lg sq t-quiz">${icon('flag')}</span><div><h3>${esc(g.title || '워드 레이스')}${g.voided ? voidBadge : ''}</h3><p>${fmtDay(g.at)} ${fmtTime(g.at)} · ${team ? '팀전' : '개인전'} · 방 ${esc(g.code || '')}</p></div></div>
+    ${voidBox}
+    <div class="g-prizes${g.voided ? ' dim-all' : ''}">${prizeHtml(g.prizes)}</div>
+    ${g.voided ? '' : `<button class="btn primary xs d-card" data-act="card" data-gid="${esc(g.id)}">${icon('photo')}결과 카드 만들기</button>`}
     <div class="d-stats">
       <div class="d-stat"><b>${g.players}</b><span>참가 인원</span></div>
       <div class="d-stat"><b>${g.questions}</b><span>문제 수</span></div>
       <div class="d-stat"><b>${tot ? Math.round((cor / tot) * 100) + '%' : '<span class="na">—</span>'}</b><span>반 정답률</span></div>
-      <div class="d-stat"><b>${fmt(given)}</b><span>준 포인트</span></div>
+      <div class="d-stat"><b>${fmt(given)}</b><span>${g.voided ? '원래 준 포인트' : '준 포인트'}</span></div>
     </div>
     <h4 class="d-sec">${icon('trophy')} 결과</h4>
-    <div class="d-table">${rows.length ? `<table><thead><tr><th>등수</th><th class="c-hide-m">번호</th><th>이름</th>${team ? '<th>팀</th>' : ''}<th class="r c-hide-m">점수</th><th class="r">정답</th><th class="r">포인트</th></tr></thead><tbody>
+    <div class="d-table${g.voided ? ' voided' : ''}">${rows.length ? `<table><thead><tr><th>등수</th><th class="c-hide-m">번호</th><th>이름</th>${team ? '<th>팀</th>' : ''}<th class="r c-hide-m">점수</th><th class="r">정답</th><th class="r">포인트</th></tr></thead><tbody>
       ${rows.map((x) => `<tr><td>${x.rank <= 3 ? medal(x.rank) : `<span class="t">${x.rank}등</span>`}</td>
         <td class="c-hide-m"><span class="nm-n">${esc(x.num ?? '')}</span></td>
         <td><span class="t">${x.name ? esc(x.name) : '<span class="dim">(빠진 학생)</span>'}</span></td>
@@ -590,7 +614,10 @@ async function openGame(id) {
         <td class="r">${x.correct}<span class="dim">/${x.total}</span></td>
         <td class="r"><span class="plus-n">${x.points ? '+' + fmt(x.points) : '<span class="dim">0</span>'}</span></td></tr>`).join('')}
       </tbody></table>` : '<div class="d-empty">기록된 학생이 없어요</div>'}</div>
-    ${missedHtml(r.missed)}`);
+    ${missedHtml(r.missed)}
+    ${g.voided ? '' : `<div class="d-void"><button class="btn ghost xs" data-vact="void" data-gid="${esc(g.id)}">${icon('arrow-back-up')}이 게임 취소하고 포인트 되돌리기</button>
+      <p>게임이 중간에 잘못 끝났을 때 써요. 준 포인트를 한 번에 되돌리고, 학생 기록에서도 빼요. 언제든 "복원"할 수 있어요.</p></div>`}`);
+  drawerFor.rows = rows; drawerFor.game = g;
 }
 function missedHtml(list) {
   if (!Array.isArray(list) || !list.length) return '';
@@ -600,6 +627,71 @@ function missedHtml(list) {
     <div class="d-table"><table><tbody>${top.map((m, i) => `<tr><td style="width:36px"><span class="t">${i + 1}</span></td>
       <td><b>${esc(m.word)}</b> <span class="dim">${esc(m.meaning || '')}</span></td>
       <td class="r" style="white-space:nowrap"><span class="minus-n">${fmt(m.wrong)}</span><span class="dim">${m.of ? '/' + fmt(m.of) : ''}명</span></td></tr>`).join('')}</tbody></table></div>`;
+}
+
+/* ================= 되돌리기: 게임 취소 · 포인트 조정 ================= */
+const pSign = (n) => (n >= 0 ? '+' : '−') + fmt(Math.abs(n)) + ' P';
+// 서버가 바뀐 뒤 화면 다시 그리기
+async function afterUndo(reopen) {
+  S.gamesFor = null;
+  try { await load(); render(); } catch (e) { fail(e); }
+  if (reopen) { if (reopen.kind === 'game') openGame(reopen.id); else openStudent(reopen.id); }
+}
+
+async function voidGame(gid) {
+  const cur = drawerFor && drawerFor.kind === 'game' && drawerFor.id === gid ? drawerFor : null;
+  const rows = (cur && cur.rows) || [];
+  const who = rows.filter((x) => x.name && x.points > 0);
+  const total = who.reduce((a, x) => a + x.points, 0);
+  const low = who.filter((x) => (x.now_points ?? Infinity) < x.points);
+  const list = who.slice(0, 6).map((x) => `${x.name} −${fmt(x.points)}`).join(', ') + (who.length > 6 ? ` 외 ${who.length - 6}명` : '');
+  const text = who.length
+    ? `${who.length}명에게서 모두 ${pSign(total)} 되돌려요.\n(${list})\n\n학생 게임 기록·통계에서도 빠져요. 목록에 "취소됨"으로 남고, 언제든 복원할 수 있어요.`
+      + (low.length ? `\n\n포인트를 이미 써서 모자란 ${low.length}명은 가진 만큼만 되돌려요.` : '')
+      + `\n\n※ 이 게임 포인트를 직접 빼 두었다면, 먼저 그 학생 기록에서 "되돌리기"를 눌러 주세요.`
+    : '받은 포인트는 없어요. 게임 기록과 통계에서만 빠져요. 언제든 복원할 수 있어요.';
+  const ok = await ask({ title: '이 게임을 취소할까요?', icon: 'arrow-back-up', text, ok: '취소하고 되돌리기' });
+  if (!ok) return;
+  let r;
+  try { r = await api('/api/teacher/game/void', { id: gid }); } catch (e) { fail(e); return; }
+  const n = (r.reversed || []).filter((x) => x.applied > 0).length;
+  const msg = r.applied ? `게임을 취소했어요 · ${n}명에게서 ${pSign(r.applied)} 되돌렸어요` : '게임을 취소했어요';
+  toast(msg, 'ok', { label: '취소 되돌리기', run: () => restoreGame(gid, true) });
+  if (r.short > 0) toast(`포인트를 이미 쓴 학생이 있어서 ${fmt(r.short)} P는 못 되돌렸어요`, 'err');
+  await afterUndo({ kind: 'game', id: gid });
+}
+
+async function restoreGame(gid, quick = false) {
+  if (!quick) {
+    const rows = (drawerFor && drawerFor.id === gid && drawerFor.rows) || [];
+    const total = rows.filter((x) => x.name).reduce((a, x) => a + (x.points || 0), 0);
+    const ok = await ask({ title: '이 게임을 복원할까요?', icon: 'restore', text: `게임이 다시 학생 기록에 들어가고, 되돌렸던 포인트를 학생들에게 다시 줘요.${total ? `\n(처음 준 포인트는 모두 ${pSign(total)}예요)` : ''}`, ok: '복원하기' });
+    if (!ok) return;
+  }
+  try {
+    const r = await api('/api/teacher/game/restore', { id: gid });
+    toast(r.applied ? `게임을 복원했어요 · ${pSign(r.applied)} 다시 줬어요` : '게임을 복원했어요', 'ok');
+  } catch (e) { fail(e); return; }
+  await afterUndo(drawerFor && drawerFor.kind === 'game' && drawerFor.id === gid ? { kind: 'game', id: gid } : null);
+}
+
+async function undoPoints(logId) {
+  const sid = drawerFor && drawerFor.kind === 'student' ? drawerFor.id : null;
+  const row = (drawerFor && drawerFor.log || []).find((l) => l.id === logId);
+  if (!sid || !row) return;
+  const name = byId(sid)?.name || '';
+  const back = -row.delta;
+  const ok = await ask({
+    title: '이 내역을 되돌릴까요?', icon: 'arrow-back-up',
+    text: `${fmtDay(row.at)} "${row.reason || (row.delta > 0 ? '선생님 지급' : '선생님 차감')}" ${pSign(row.delta)}\n\n없던 일로 해요. ${name ? name + ' 학생의 ' : ''}포인트가 ${pSign(back)} 바뀌어요.${back < 0 ? '\n(포인트가 모자라면 가진 만큼만 빼요. 0 아래로는 안 내려가요)' : ''}`,
+    ok: '되돌리기',
+  });
+  if (!ok) return;
+  try {
+    const r = await api('/api/teacher/points/undo', { logId });
+    toast(r.short > 0 ? `${pSign(r.applied)} 되돌렸어요 (포인트가 모자라서 ${fmt(r.short)} P는 못 했어요)` : `되돌렸어요 · ${pSign(r.applied)}`, r.short > 0 ? 'err' : 'ok');
+  } catch (e) { fail(e); return; }
+  await afterUndo({ kind: 'student', id: sid });
 }
 
 /* ================= 결과 카드 (반 단톡방 공유용 그림) ================= */
@@ -1516,6 +1608,8 @@ document.addEventListener('click', async (e) => {
     const inp = $('#dAmt'); const v = Math.max(1, (Math.round(Number(inp.value)) || 0) + Number(t.dataset.damt) * (Number(inp.value) >= 10 ? 5 : 1));
     inp.value = v; return;
   }
+  if (t.dataset.vact) { if (t.dataset.vact === 'void') voidGame(t.dataset.gid); else restoreGame(t.dataset.gid); return; }
+  if (t.dataset.undo) { undoPoints(Number(t.dataset.undo)); return; }
   if (t.dataset.game) { openGame(t.dataset.game); return; }
 
   const act = t.dataset.act;

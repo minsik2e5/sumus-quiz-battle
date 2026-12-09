@@ -78,6 +78,12 @@ export class Academy extends DurableObject {
     this.sql.exec(`CREATE TABLE IF NOT EXISTS errors (id INTEGER PRIMARY KEY AUTOINCREMENT, gkey TEXT UNIQUE, at INTEGER, first INTEGER,
       page TEXT, msg TEXT, stack TEXT, url TEXT, ua TEXT, n INTEGER DEFAULT 1)`);
     this.sql.exec('CREATE INDEX IF NOT EXISTS errors_at ON errors(at)');
+    // 게임 취소(되돌리기): 기록은 지우지 않고 표시만 한다 (voided). point_log.kind = void | restore | undo | reward, undone = 이미 되돌린 줄
+    try { this.sql.exec('ALTER TABLE games ADD COLUMN voided INTEGER DEFAULT 0'); } catch { /* 이미 있음 */ }
+    try { this.sql.exec('ALTER TABLE games ADD COLUMN voided_at INTEGER'); } catch { /* 이미 있음 */ }
+    try { this.sql.exec('ALTER TABLE games ADD COLUMN void_note TEXT'); } catch { /* 이미 있음 */ }
+    try { this.sql.exec('ALTER TABLE point_log ADD COLUMN kind TEXT'); } catch { /* 이미 있음 */ }
+    try { this.sql.exec('ALTER TABLE point_log ADD COLUMN undone INTEGER DEFAULT 0'); } catch { /* 이미 있음 */ }
     this.errBuckets = new Map();   // ip → {tokens, at} (메모리만)
   }
 
@@ -118,7 +124,7 @@ export class Academy extends DurableObject {
     if (Array.isArray(rawR)) for (const r of cleanRules(DEFAULT_RULES)) if (!known.has(r.item) && !free.includes(r.item) && !rules.some((x) => x.item === r.item)) rules.push(r);
     return { rules, free };
   }
-  // 학생 기록 (results + games 에서 계산). wins/top3 는 0점이면 세지 않는다 (등수 포인트와 같은 규칙)
+  // 학생 기록 (results + games 에서 계산). wins/top3 는 0점이면 세지 않는다 (등수 포인트와 같은 규칙). 취소한 게임(voided)은 세지 않는다
   statsOf(sid) {
     const r = this.one(`SELECT COUNT(*) AS games,
         COALESCE(SUM(CASE WHEN r.rank = 1 AND r.score > 0 THEN 1 ELSE 0 END), 0) AS wins,
@@ -126,7 +132,7 @@ export class Academy extends DurableObject {
         COALESCE(MAX(r.best_streak), 0) AS streak,
         COUNT(DISTINCT date((g.at + 32400000) / 1000, 'unixepoch')) AS days,
         COALESCE(SUM(r.correct), 0) AS correct
-      FROM results r LEFT JOIN games g ON g.id = r.game_id WHERE r.student_id = ?`, sid) || {};
+      FROM results r LEFT JOIN games g ON g.id = r.game_id WHERE r.student_id = ? AND COALESCE(g.voided, 0) = 0`, sid) || {};
     return Object.fromEntries(STAT_KEYS.map((k) => [k, Number(r[k]) || 0]));
   }
   unlockedOf(sid, rules = this.itemRules()) { return unlockedFrom(this.statsOf(sid), rules.rules, rules.free); }
@@ -171,6 +177,9 @@ export class Academy extends DurableObject {
       if (path === '/api/teacher/import') return json({ ok: true, classes: this.importSections(body.text, body.reason) });
       if (path === '/api/teacher/student') return await this.studentEdit(body);
       if (path === '/api/teacher/points') return await this.pointsEdit(body);
+      if (path === '/api/teacher/points/undo') return await this.pointsUndo(body);
+      if (path === '/api/teacher/game/void') return await this.gameVoid(body);
+      if (path === '/api/teacher/game/restore') return await this.gameRestore(body);
       if (path === '/api/teacher/history') return await this.history(url.searchParams.get('id'));
       if (path === '/api/teacher/games') return await this.games(url.searchParams.get('classId'));
       if (path === '/api/teacher/game') return await this.gameDetail(url.searchParams.get('id'));
@@ -364,7 +373,7 @@ export class Academy extends DurableObject {
     const classes = this.rows('SELECT id, name, created FROM classes WHERE archived = 0 ORDER BY created');
     const students = this.rows('SELECT * FROM students WHERE active = 1 ORDER BY class_id, CAST(num AS INTEGER), num').map((s) => this.pubStudent(s));
     // 학생별 최근 등수 3개
-    const recent = this.rows(`SELECT r.student_id, r.rank, r.of, g.at FROM results r JOIN games g ON g.id = r.game_id ORDER BY g.at DESC LIMIT 3000`);
+    const recent = this.rows(`SELECT r.student_id, r.rank, r.of, g.at FROM results r JOIN games g ON g.id = r.game_id WHERE COALESCE(g.voided, 0) = 0 ORDER BY g.at DESC LIMIT 3000`);
     const byS = new Map();
     for (const r of recent) { const a = byS.get(r.student_id) || []; if (a.length < 3) a.push({ rank: r.rank, of: r.of, at: r.at }); byS.set(r.student_id, a); }
     for (const s of students) { s.recent = byS.get(s.id) || []; s.stats = this.statsOf(s.id); s.games = s.stats.games; }
@@ -510,20 +519,104 @@ export class Academy extends DurableObject {
     return json({ ok: true, n });
   }
 
-  historyOf(id) {
-    const games = this.rows(`SELECT g.id, g.at, g.title, g.mode, r.rank, r.of, r.score, r.correct, r.total, r.team, r.team_rank, r.points
-      FROM results r JOIN games g ON g.id = r.game_id WHERE r.student_id = ? ORDER BY g.at DESC LIMIT 60`, id);
-    const log = this.rows('SELECT delta, reason, at FROM point_log WHERE student_id = ? ORDER BY at DESC, id DESC LIMIT 60', id);
-    return { games, log };
+  /* ================= 되돌리기 (게임 취소 · 포인트 조정) =================
+     포인트 바닥 규칙: 되돌리느라 "빼야" 할 때는 학생이 지금 가진 만큼까지만 뺀다 (0 아래로 안 내려감).
+       applied = min(빼야 할 양, max(지금 포인트, 0)).  이미 쓴(보상 교환) 포인트는 되찾지 않는다.
+     실제로 뺀 양(applied)만 point_log 에 남기고, "복원"은 그 로그를 그대로 되돌려서 정확히 원래대로 돌아온다. */
+  takeBack(sid, want) {
+    const s = this.one('SELECT points FROM students WHERE id = ?', sid);
+    const applied = Math.max(0, Math.min(want, Math.max(s ? s.points : 0, 0)));
+    if (applied) this.sql.exec('UPDATE students SET points = points - ? WHERE id = ?', applied, sid);
+    return applied;
+  }
+
+  gameVoid(body) {
+    const g = this.one('SELECT * FROM games WHERE id = ?', str(body.id, 60));
+    if (!g) return bad('기록이 없어요', 404);
+    if (g.voided) return json({ ok: true, already: true, reversed: [], wanted: 0, applied: 0, short: 0 });
+    const now = Date.now();
+    const reversed = [];
+    this.ctx.storage.transactionSync(() => {
+      const rows = this.rows('SELECT r.student_id, r.points, s.name FROM results r LEFT JOIN students s ON s.id = r.student_id WHERE r.game_id = ? ORDER BY r.rank, r.student_id', g.id);
+      for (const r of rows) {
+        const wanted = Math.max(0, r.points || 0);
+        if (!wanted || !r.name) continue;   // 받은 포인트가 없거나 명단에서 완전히 없는 학생
+        const applied = this.takeBack(r.student_id, wanted);
+        if (applied) this.sql.exec("INSERT INTO point_log (student_id, delta, reason, game_id, at, kind) VALUES (?, ?, ?, ?, ?, 'void')", r.student_id, -applied, '게임 취소(되돌림)', g.id, now);
+        reversed.push({ studentId: r.student_id, name: r.name, wanted, applied });
+      }
+      this.sql.exec('UPDATE games SET voided = 1, voided_at = ?, void_note = ? WHERE id = ?', now, str(body.note, 80) || null, g.id);
+    });
+    const wanted = reversed.reduce((a, x) => a + x.wanted, 0), applied = reversed.reduce((a, x) => a + x.applied, 0);
+    return json({ ok: true, reversed, wanted, applied, short: wanted - applied });
+  }
+
+  gameRestore(body) {
+    const g = this.one('SELECT * FROM games WHERE id = ?', str(body.id, 60));
+    if (!g) return bad('기록이 없어요', 404);
+    if (!g.voided) return json({ ok: true, already: true, restored: [], applied: 0 });
+    const now = Date.now();
+    const restored = [];
+    this.ctx.storage.transactionSync(() => {
+      const rows = this.rows("SELECT id, student_id, delta FROM point_log WHERE game_id = ? AND kind = 'void' AND COALESCE(undone, 0) = 0 ORDER BY id", g.id);
+      for (const l of rows) {
+        const back = -l.delta;
+        if (back > 0 && this.one('SELECT id FROM students WHERE id = ?', l.student_id)) {
+          this.sql.exec('UPDATE students SET points = points + ? WHERE id = ?', back, l.student_id);
+          this.sql.exec("INSERT INTO point_log (student_id, delta, reason, game_id, at, kind) VALUES (?, ?, ?, ?, ?, 'restore')", l.student_id, back, '게임 복원', g.id, now);
+          restored.push({ studentId: l.student_id, applied: back });
+        }
+        this.sql.exec('UPDATE point_log SET undone = 1 WHERE id = ?', l.id);
+      }
+      this.sql.exec('UPDATE games SET voided = 0, voided_at = NULL, void_note = NULL WHERE id = ?', g.id);
+    });
+    return json({ ok: true, restored, applied: restored.reduce((a, x) => a + x.applied, 0) });
+  }
+
+  // 선생님이 직접 주거나 뺀 포인트(point_log, 게임·보상과 상관없는 줄) 하나를 되돌린다
+  pointsUndo(body) {
+    const l = this.one('SELECT * FROM point_log WHERE id = ?', int(body.logId, 1, Number.MAX_SAFE_INTEGER, 0));
+    if (!l) return bad('내역을 찾을 수 없어요', 404);
+    if (l.game_id) return bad('게임에서 받은 포인트예요. 게임 기록에서 "이 게임 취소하고 포인트 되돌리기"를 써 주세요');
+    if (l.kind === 'reward' || (l.delta < 0 && this.one("SELECT id FROM reward_requests WHERE student_id = ? AND status = 'approved' AND decided = ? AND deducted = ?", l.student_id, l.at, -l.delta))) {
+      return bad('보상으로 바꾼 포인트예요. 보상 화면에서 처리해 주세요');
+    }
+    if (l.kind) return bad('되돌림 내역은 다시 되돌릴 수 없어요. 필요하면 포인트를 직접 주거나 빼 주세요');
+    if (l.undone) return bad('이미 되돌린 내역이에요');
+    const s = this.one('SELECT id, points FROM students WHERE id = ?', l.student_id);
+    if (!s) return bad('학생을 찾을 수 없어요', 404);
+    const wanted = -l.delta;   // 준 것은 빼고(바닥 0), 뺀 것은 다시 준다
+    let delta = wanted;
+    this.ctx.storage.transactionSync(() => {
+      if (wanted < 0) { delta = -this.takeBack(s.id, -wanted); }
+      else if (wanted > 0) this.sql.exec('UPDATE students SET points = points + ? WHERE id = ?', wanted, s.id);
+      if (delta) this.sql.exec("INSERT INTO point_log (student_id, delta, reason, game_id, at, kind) VALUES (?, ?, ?, NULL, ?, 'undo')", s.id, delta, str(l.reason ? `조정 되돌림 (${str(l.reason, 20)})` : '조정 되돌림', 40), Date.now());
+      this.sql.exec('UPDATE point_log SET undone = 1 WHERE id = ?', l.id);
+    });
+    return json({ ok: true, wanted, applied: delta, short: Math.abs(wanted) - Math.abs(delta), points: this.one('SELECT points FROM students WHERE id = ?', s.id).points });
+  }
+
+  // 학생 기록. 선생님(forTeacher)은 취소한 게임도 voided 표시와 함께 보고, 포인트 내역에 되돌리기용 정보(id 등)가 붙는다.
+  // 학생(/me)에게는 취소한 게임을 아예 안 보여준다 (포인트 내역에는 되돌림 줄이 그대로 보여서 합계가 맞는다)
+  historyOf(id, forTeacher = false) {
+    const games = this.rows(`SELECT g.id, g.at, g.title, g.mode, r.rank, r.of, r.score, r.correct, r.total, r.team, r.team_rank, r.points${forTeacher ? ', COALESCE(g.voided, 0) AS voided' : ''}
+      FROM results r JOIN games g ON g.id = r.game_id WHERE r.student_id = ?${forTeacher ? '' : ' AND COALESCE(g.voided, 0) = 0'} ORDER BY g.at DESC LIMIT 60`, id);
+    if (!forTeacher) return { games, log: this.rows('SELECT delta, reason, at FROM point_log WHERE student_id = ? ORDER BY at DESC, id DESC LIMIT 60', id) };
+    const paid = new Set(this.rows("SELECT decided FROM reward_requests WHERE student_id = ? AND status = 'approved'", id).map((r) => r.decided));
+    const log = this.rows(`SELECT l.id, l.delta, l.reason, l.at, l.game_id, l.kind, COALESCE(l.undone, 0) AS undone, COALESCE(g.voided, 0) AS game_voided
+      FROM point_log l LEFT JOIN games g ON g.id = l.game_id WHERE l.student_id = ? ORDER BY l.at DESC, l.id DESC LIMIT 60`, id)
+      .map((l) => ({ id: l.id, delta: l.delta, reason: l.reason, at: l.at, gameId: l.game_id || null, kind: l.kind || null, undone: !!l.undone, gameVoided: !!l.game_voided,
+        canUndo: !l.game_id && !l.kind && !l.undone && !(l.delta < 0 && paid.has(l.at)) }));
+    return { games: games.map((g) => ({ ...g, voided: !!g.voided })), log };
   }
 
   history(id) {
     const s = this.one('SELECT * FROM students WHERE id = ?', str(id, 40));
     if (!s) return bad('학생을 찾을 수 없어요', 404);
-    return json({ student: this.pubStudent(s), ...this.historyOf(s.id) });
+    return json({ student: this.pubStudent(s), ...this.historyOf(s.id, true) });
   }
 
-  pubGame(g) { const { qstats, ...rest } = g; return { ...rest, prizes: parse(g.prizes) }; }
+  pubGame(g) { const { qstats, voided, voided_at, void_note, ...rest } = g; return { ...rest, prizes: parse(g.prizes), voided: !!voided, voidedAt: voided_at || null, voidNote: void_note || '' }; }
 
   games(classId) {
     const list = classId
@@ -541,7 +634,7 @@ export class Academy extends DurableObject {
   gameDetail(id) {
     const g = this.one('SELECT * FROM games WHERE id = ?', str(id, 60));
     if (!g) return bad('기록이 없어요', 404);
-    const rows = this.rows('SELECT r.*, s.name, s.num FROM results r LEFT JOIN students s ON s.id = r.student_id WHERE r.game_id = ? ORDER BY r.rank', g.id);
+    const rows = this.rows('SELECT r.*, s.name, s.num, s.points AS now_points FROM results r LEFT JOIN students s ON s.id = r.student_id WHERE r.game_id = ? ORDER BY r.rank', g.id);
     // 많이 틀린 문제 10개 (틀린 수 → 틀린 비율 순)
     const qs = parse(g.qstats, []);
     const missed = (Array.isArray(qs) ? qs : []).filter((q) => q && q.wrong > 0)
@@ -569,7 +662,7 @@ export class Academy extends DurableObject {
     const esc = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
     const lines = [['반', '번호', '이름', '썸어스 포인트', '참가 게임 수', '평균 등수'].map(esc).join(',')];
     for (const s of list) {
-      const st = this.one('SELECT COUNT(*) AS n, AVG(rank) AS avg FROM results WHERE student_id = ?', s.id);
+      const st = this.one('SELECT COUNT(*) AS n, AVG(r.rank) AS avg FROM results r LEFT JOIN games g ON g.id = r.game_id WHERE r.student_id = ? AND COALESCE(g.voided, 0) = 0', s.id);
       lines.push([cls.get(s.class_id) || '', s.num, s.name, s.points, st.n, st.avg ? st.avg.toFixed(1) : ''].map(esc).join(','));
     }
     return new Response('﻿' + lines.join('\r\n'), { headers: { 'content-type': 'text/csv; charset=utf-8', 'content-disposition': `attachment; filename="sumus-points.csv"` } });
@@ -686,7 +779,7 @@ export class Academy extends DurableObject {
     const pts = body.points == null ? r.tier_points : int(body.points, 0, 1000000, r.tier_points);
     if (s.points < pts) return bad(`포인트가 모자라요 (지금 ${s.points}P)`);
     this.sql.exec('UPDATE students SET points = points - ? WHERE id = ?', pts, s.id);
-    this.sql.exec('INSERT INTO point_log (student_id, delta, reason, game_id, at) VALUES (?, ?, ?, NULL, ?)', s.id, -pts, str(`보상: ${r.text}`, 40), now);
+    this.sql.exec("INSERT INTO point_log (student_id, delta, reason, game_id, at, kind) VALUES (?, ?, ?, NULL, ?, 'reward')", s.id, -pts, str(`보상: ${r.text}`, 40), now);
     this.sql.exec("UPDATE reward_requests SET status = 'approved', deducted = ?, reason = ?, decided = ? WHERE id = ?", pts, str(body.reason, 80), now, r.id);
     return json({ ok: true, points: s.points - pts });
   }

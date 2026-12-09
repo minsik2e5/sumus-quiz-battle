@@ -384,6 +384,10 @@ tr:hover .acts, .acts:focus-within { opacity: 1; }
 .toast.gift { background: var(--point-t); }
 .toast.gift .ic { color: var(--point-d); }
 .toast.out { animation: toastOut .3s ease forwards; }
+.toast.has-act { pointer-events: auto; padding-right: 8px; }
+.toast-act { display: inline-flex; align-items: center; gap: 5px; height: 36px; padding: 0 14px; margin-left: 4px; border: 0; border-radius: 999px; background: var(--ink); color: #fff; font: 800 14px var(--f-body); white-space: nowrap; cursor: pointer; }
+.toast-act .ic { font-size: 16px; }
+.toast-act:hover { background: var(--pink-d); }
 @keyframes toastIn { from { transform: translateY(-24px) scale(.8); opacity: 0; } }
 @keyframes toastOut { to { transform: translateY(-14px) scale(.9); opacity: 0; } }
 
@@ -797,4 +801,48 @@ label.tin span { font-size: 12px; color: var(--sub); font-weight: 800; white-spa
   .rc-modal { padding: 16px; }
   .rc-canvas { max-height: calc(100vh - 230px); }
   .rc-btns .btn { max-width: none; height: 52px; }
+}
+
+/* ================= 되돌리기: 게임 취소 · 포인트 조정 ================= */
+.void-badge { display: inline-flex; align-items: center; gap: 4px; margin-left: 8px; padding: 3px 9px 3px 7px; border-radius: 999px; background: #E6E3EA; color: #5F5868; font: 800 12px/1.2 var(--f-body); white-space: nowrap; vertical-align: 2px; }
+.void-badge .ic { font-size: 14px; }
+.games tr.voided td, .d-table tr.voided td { opacity: .55; }
+.games tr.voided td:last-child, .games tr.voided td:nth-child(2) { opacity: 1; }
+.games tr.voided .g-title { text-decoration: line-through; text-decoration-thickness: 1px; }
+.games tr.voided .g-mode { filter: grayscale(1); }
+.d-table tr.voided td:nth-child(2) .void-badge { opacity: 1; }
+.d-table.voided { filter: grayscale(1); opacity: .6; }
+.d-table tr.voided .plus-n { text-decoration: line-through; }
+.dim-all { opacity: .45; filter: grayscale(1); }
+.d-head h3 .void-badge { font-size: 13px; vertical-align: 4px; }
+.void-box { display: flex; align-items: center; gap: 12px; margin: 0 0 16px; padding: 14px 16px; border-radius: var(--r); background: #EFEDF2; color: #4B4554; }
+.void-box .vb-ic { flex: none; font-size: 26px; color: #7C7586; display: grid; place-items: center; }
+.void-box div { flex: 1; min-width: 0; }
+.void-box b { display: block; font-size: 16px; }
+.void-box small { display: block; margin-top: 2px; font-size: 13px; line-height: 1.5; color: #6B6475; font-weight: 600; }
+.d-void { margin-top: 26px; padding-top: 18px; border-top: 2px solid var(--line); }
+.d-void .btn.ghost { --c: #fff; box-shadow: 0 4px 0 var(--lip-c); }
+.d-void p { margin: 10px 2px 0; font-size: 13px; line-height: 1.55; color: var(--sub); font-weight: 600; }
+.d-table .lg td { vertical-align: middle; }
+.d-table .lg-d { width: 112px; white-space: nowrap; }
+.d-table .lg-d .dim { font-size: 12px; }
+.d-table .lg.off td:nth-child(2), .d-table .lg.off .plus-n, .d-table .lg.off .minus-n { opacity: .5; }
+.d-table .lg.off .plus-n, .d-table .lg.off .minus-n { text-decoration: line-through; }
+.d-table .lg-a { width: 1%; white-space: nowrap; padding-left: 0; }
+.lg-tag { display: inline-block; margin-right: 6px; padding: 2px 8px; border-radius: 999px; background: var(--paper); color: var(--sub); font: 800 11.5px/1.4 var(--f-body); white-space: nowrap; }
+.lg-tag.vt { background: #E6E3EA; color: #5F5868; }
+.lg-tag.rt { background: var(--pass-t, #DDF6E8); color: var(--pass-d, #1E8A53); }
+.lg-tag.ut { background: var(--quiz-t); color: var(--quiz-d); }
+.lg-tag.done { margin: 0 0 0 6px; background: transparent; border: 1.5px solid var(--line2); color: var(--faint); }
+.undo-btn { display: inline-flex; align-items: center; gap: 4px; height: 34px; padding: 0 11px 0 9px; border: 2px solid var(--line2); border-radius: 999px; background: #fff; color: var(--sub); font: 800 13px var(--f-body); white-space: nowrap; cursor: pointer; transition: background .12s, color .12s, border-color .12s; }
+.undo-btn .ic { font-size: 16px; }
+.undo-btn:hover { background: var(--pink-t); color: var(--pink-d); border-color: var(--pink); }
+@media (max-width: 760px) {
+  .games tr.voided .void-badge { margin-left: 0; }
+  .void-box { flex-wrap: wrap; }
+  .void-box .btn { flex: 1 1 100%; }
+  .d-table .lg-d { width: 84px; white-space: normal; }
+  .undo-btn { height: 40px; }
+  .d-table .lg .lg-tag { display: block; width: fit-content; margin: 0 0 3px; }
+  .d-table .lg .lg-tag.done { display: inline-block; margin: 3px 0 0; }
 }
