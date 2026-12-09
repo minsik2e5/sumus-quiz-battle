@@ -3,6 +3,8 @@ import { icon as baseIcon, hydrateIcons } from '/shared/icons.js';
 
 // 빔에서만 쓰는 아이콘 (Tabler 와 같은 굵기·모양 규칙, 우리가 그린 것)
 const EXTRA = {
+  // 채운 ▶ (시작 단추)
+  play: '<path d="M7.5 4.6l12.2 7.4l-12.2 7.4z" fill="currentColor" stroke-width="1.6" />',
   // 카트 레이스: 옆에서 본 작은 카트 (뒤 날개 + 운전석 + 바퀴 2개)
   // 협동 보스전: 뿔 달린 작은 먹구름 (까먹구름)
   boss: '<path d="M7 18.5a4 4 0 0 1 -.6 -7.95a5.6 5.6 0 0 1 11.1 .4a3.8 3.8 0 0 1 .5 7.55z" /><path d="M8.6 6.6l-1.4 -3.1l3 1.6" /><path d="M15.4 6.6l1.4 -3.1l-3 1.6" /><path d="M10 13.2v.01" /><path d="M14 13.2v.01" /><path d="M10.6 15.8q1.4 .9 2.8 0" />',
