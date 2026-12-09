@@ -20,10 +20,13 @@ import { say as speakWord, hush } from './speak.js';
 const frame = $('#frame');
 const stageLayer = $('#stageLayer');
 let wideLock = false;   // true: 4:3 화면이어도 1920 배치 (레이스·보스전 진행 중)
+let fluidFit = false;   // true: 설정 화면 — 설계 높이는 1080 그대로, 설계 폭만 창 비율에 맞춰 늘려 빈 띠 없이 꽉 채운다
 function fit() {
   const W = window.innerWidth, H = window.innerHeight;
-  const narrow = W / H < 1.6 && !wideLock;
-  const FW = narrow ? 1440 : 1920, FH = 1080;
+  const FH = 1080;
+  let FW, narrow;
+  if (fluidFit && !wideLock) { FW = Math.round(Math.min(2200, Math.max(1440, FH * W / H))); narrow = FW < 1860; }
+  else { narrow = W / H < 1.6 && !wideLock; FW = narrow ? 1440 : 1920; }
   const s = Math.min(W / FW, H / FH);
   window.__frameScale = s; window.__frameW = FW;
   document.documentElement.style.setProperty('--fscale', s);
@@ -33,8 +36,8 @@ function fit() {
   frame.style.transform = `translate(-50%,-50%) scale(${s})`;
   const w = FW * s, h = FH * s;
   Object.assign(stageLayer.style, { left: (W - w) / 2 + 'px', top: (H - h) / 2 + 'px', width: w + 'px', height: h + 'px' });
-  // 설계 폭이 바뀌면 칸 수를 계산해 그리는 대기실을 다시 그린다
-  if (fit.fw !== FW) { const first = fit.fw == null; fit.fw = FW; if (!first) queueMicrotask(() => { try { lobby?.refresh(); } catch {} }); }
+  // 설계 폭이 바뀌면 칸 수를 계산해 그리는 대기실을 다시 그린다 (설정 화면에서 창 크기를 끄는 동안은 건너뜀)
+  if (fit.fw !== FW) { const first = fit.fw == null; fit.fw = FW; if (!first && !fluidFit) queueMicrotask(() => { try { lobby?.refresh(); } catch {} }); }
 }
 fit();
 window.addEventListener('resize', fit);
@@ -179,6 +182,7 @@ const screens = { setup: $('#scrSetup'), lobby: $('#scrLobby'), game: $('#scrGam
 const syncWide = () => setWideLock(!!state.boss || (!!state.race && state.phase !== 'final' && state.phase !== 'lobby'));
 function show(name) {
   state.screen = name;
+  if ((name === 'setup') !== fluidFit) { fluidFit = name === 'setup'; fit(); }
   syncWide();
   if (name === 'setup' || name === 'lobby') ssSet('wr.host.screen', name);
   for (const [k, n] of Object.entries(screens)) {

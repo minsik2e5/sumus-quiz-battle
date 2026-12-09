@@ -461,6 +461,7 @@ export function createSetup(root, { books, trivia, triviaCats, defaultTime, onCh
     const bigNum = extras ? `<span class="nn"><b class="n display">${n}</b><small>문제</small></span>`
       : `<span class="stepper" data-k="count" data-min="1" data-max="200" data-st="5"><button data-step="-1" ${cur <= 1 ? 'disabled' : ''} aria-label="줄이기">${icon('minus', '', 2.8)}</button><span class="nn"><b class="n display">${n}</b><small>문제</small></span><button data-step="1" ${cur >= nwCap ? 'disabled' : ''} aria-label="늘리기">${icon('plus', '', 2.8)}</button></span>`;
     box.innerHTML = `
+      <div class="sx-top">
       <div class="sx-big">${bigNum}</div>
       <div class="sx-t">약 ${c.mins}분 · ${esc(bookName())}${cn ? ' · ' + esc(cn) : ''}</div>
       <div class="sx-kinds">${KINDS.map(k => `<button class="kc ${S.kinds.includes(k.id) ? 'on' : ''}" data-kind="${k.id}" title="${esc(k.ex)}">${k.title.replace(/\s*→\s*/g, '→')}</button>`).join('')}</div>
@@ -469,8 +470,11 @@ export function createSetup(root, { books, trivia, triviaCats, defaultTime, onCh
         ${S.gOn ? mixRow('gOn', 'gram', '문법', true, 'gCount', gN) : ''}
         ${S.pOn ? mixRow('pOn', 'pass', '지문', true, 'pCount', pN) : ''}
       </div>` : ''}
+      </div>
+      <div class="sx-bot">
       <button class="btn pink go-btn" data-act="lobby" ${ready ? '' : 'disabled'}>${ready ? `대기실 열기${icon('play')}` : `${icon('alert-triangle')}<span class="go-warn">문제를 골라 주세요</span>`}</button>
-      <button class="sx-save" data-act="saveSet">${icon('bookmark')}이 수업 저장</button>`;
+      <button class="sx-save" data-act="saveSet">${icon('bookmark')}이 수업 저장</button>
+      </div>`;
   }
 
   /* ---------------- 세부 설정 (접어 둠) ---------------- */
@@ -512,22 +516,22 @@ export function createSetup(root, { books, trivia, triviaCats, defaultTime, onCh
         <span class="pzb"><button data-step="-1" aria-label="줄이기">${icon('minus', '', 2.6)}</button><button data-step="1" aria-label="늘리기">${icon('plus', '', 2.6)}</button></span></div>`;
     const cnt = id => students.filter(s => s.classId === id).length;
     const who = !tToken
-      ? `<div class="ar col"><span class="al">선생님 로그인</span><div class="login"><input type="password" id="sTpw" placeholder="선생님 비밀번호" autocomplete="current-password"><button class="btn sm dark" data-act="tLogin">${icon('key')}로그인</button></div></div>`
-      : `<div class="ar col"><span class="al">누구와</span><div class="cchips">
+      ? `<div class="ar col sp2"><span class="al">선생님 로그인</span><div class="login"><input type="password" id="sTpw" placeholder="선생님 비밀번호" autocomplete="current-password"><button class="btn sm dark" data-act="tLogin">${icon('key')}로그인</button></div></div>`
+      : `<div class="ar col sp2"><span class="al">누구와</span><div class="cchips">
           ${classes.map(c => `<button class="cc ${S.classId === c.id ? 'on' : ''}" data-cls="${esc(c.id)}">${esc(c.name)}${students.length ? ` <small>${cnt(c.id)}명</small>` : ''}</button>`).join('')}
           <button class="cc ghost ${S.classId ? '' : 'on'}" data-cls="">명단 없이</button></div></div>
-        ${S.classId ? `<div class="ar col"><span class="al">${icon('point')}포인트</span><div class="prize">${pz('first', '1등')}${pz('second', '2등')}${pz('third', '3등')}${pz('join', '참가')}</div></div>` : ''}`;
+        ${S.classId ? `<div class="ar col sp2"><span class="al">${icon('point')}포인트</span><div class="prize">${pz('first', '1등')}${pz('second', '2등')}${pz('third', '3등')}${pz('join', '참가')}</div></div>` : ''}`;
     box.innerHTML = head + `<div class="advb">
-      ${bell ? row('목숨', `<span class="lives-pick">${[1, 2, 3].map(n => `<button class="${S.lives === n ? 'on' : ''}" data-set="lives" data-v="${n}" title="목숨 ${n}개">${HEART_SVG.repeat(n)}</button>`).join('')}</span>`) : ''}
+      ${bell ? row('목숨', `<span class="lives-pick">${[1, 2, 3].map(n => `<button class="${S.lives === n ? 'on' : ''}" data-set="lives" data-v="${n}" title="목숨 ${n}개">${HEART_SVG.repeat(n)}</button>`).join('')}</span>`, 'sp2') : ''}
       ${classic ? row('참가', seg('mode', [['solo', '개인전', 'user'], ['team', '팀전', 'users']])) : ''}
       ${classic && S.mode === 'team' ? row('팀 수', seg('teamCount', [[2, '2팀'], [3, '3팀'], [4, '4팀']])) + row('배정', seg('teamPick', [['auto', '자동'], ['choose', '학생이 고르기']])) : ''}
       ${row('문제 순서', seg('order', [['random', '섞기', 'arrows-shuffle'], ['sequential', '번호순', 'list-numbers']]))}
       ${extras ? row('종류 순서', seg('mixOrder', [['mix', '섞기'], ['block', '차례로']])) : ''}
-      <div class="ar col"><span class="al">${icon('clock')}한 문제 시간</span><div class="ag">${timeOf.map(([l, k, a, b]) => `<div class="ao"><span>${l}</span>${step(k, { min: a, max: b, st: 5, suf: '초' })}</div>`).join('')}</div></div>
-      ${row('자동 진행', `${seg('autoSec', [[3, '3초'], [6, '6초'], [10, '10초']])}${tog('auto')}`, `auto ${S.auto ? 'on' : 'off'}`)}
+      <div class="ar col sp2"><span class="al">${icon('clock')}한 문제 시간</span><div class="ag">${timeOf.map(([l, k, a, b]) => `<div class="ao"><span>${l}</span>${step(k, { min: a, max: b, st: 5, suf: '초' })}</div>`).join('')}</div></div>
+      ${row('자동 진행', `${seg('autoSec', [[3, '3초'], [6, '6초'], [10, '10초']])}${tog('auto')}`, `sp2 auto ${S.auto ? 'on' : 'off'}`)}
       ${classic ? row('중간 순위', step('boardEvery', { min: 0, max: 20, suf: '문제마다', zero: '안 보기' })) : ''}
       ${classic ? row('마지막 2배', tog('finalBoost')) : ''}
-      ${!bell ? row(`${icon('bulb')}상식 퀴즈`, `${S.triviaOn ? `<button class="btn xs" data-act="triviaPick">${icon('list-check')}${nTriv}문제 고르기</button>` : ''}${tog('triviaOn')}`) : ''}
+      ${!bell ? row(`${icon('bulb')}상식 퀴즈`, `${S.triviaOn ? `<button class="btn xs" data-act="triviaPick">${icon('list-check')}${nTriv}문제 고르기</button>` : ''}${tog('triviaOn')}`, 'sp2') : ''}
       ${!bell && S.triviaOn ? row('몇 문제마다', step('triviaEvery', { min: 2, max: 20, suf: '문제마다' })) : ''}
       ${row('단어 발음', tog('speak'))}
       ${S.kinds.includes('type_en') ? row('오타 봐주기', tog('typo')) : ''}
@@ -823,10 +827,10 @@ export function createSetup(root, { books, trivia, triviaCats, defaultTime, onCh
     };
     box.innerHTML = `
       ${sets.length ? '<div class="sx-lab2 display">자주 쓰는 수업</div>' : ''}
-      ${sets.length || quick ? `<div class="sx-sets">${sets.map(setCard).join('')}${quick ? quickCard() : ''}</div>` : ''}
-      <div class="sx-newrow">
-        <button class="nw card" data-act="newLesson"><i>${icon('plus', '', 3)}</i><b class="display">새로 만들기</b></button>
-        ${eaten.length ? `<button class="nw card miss" data-act="review"><i>${icon('boss')}</i><b class="display">지난번 까먹구름이 먹은 단어로 복습</b><span>${eaten.length}개 · ${esc(eaten.slice(0, 3).map(e => e.word).join(', '))}</span></button>` : ''}
+      <div class="sx-sets">
+        ${sets.map(setCard).join('')}${quick ? quickCard() : ''}
+        <button class="nw card" data-act="newLesson"><i>${icon('plus', '', 3)}</i><div class="nt"><b class="display">새로 만들기</b></div></button>
+        ${eaten.length ? `<button class="nw card miss" data-act="review"><i>${icon('boss')}</i><div class="nt"><b class="display">지난번 까먹구름이 먹은 단어로 복습</b><span>${eaten.length}개 · ${esc(eaten.slice(0, 3).map(e => e.word).join(', '))}</span></div></button>` : ''}
       </div>`;
   }
   const hasHome = () => sets.length > 0 || hasSettings() || eatenList().length > 0;
