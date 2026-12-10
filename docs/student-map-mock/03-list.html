@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>③ 게임 목록 — SUMUS 섬 지도 시안</title>
+<link rel="stylesheet" href="mock.css">
+<style>
+  .page { position: absolute; inset: 0 0 76px; padding: 84px 14px 16px; overflow: hidden; }
+  .head { display: flex; align-items: center; gap: 10px; margin: 6px 0 12px; }
+  .back { width: 40px; height: 40px; border-radius: 12px; background: var(--paper); display: grid; place-items: center; }
+  .back svg { width: 20px; height: 20px; fill: none; stroke: var(--ink); stroke-width: 2.8; stroke-linecap: round; stroke-linejoin: round; }
+  .ribbon { position: relative; flex: 1; height: 44px; display: grid; place-items: center; font-size: 22px; color: #fff; background: var(--mint); border: var(--line) solid var(--ink); border-radius: 10px; box-shadow: var(--lift); text-shadow: 0 2px 0 var(--mint-d); }
+  .ribbon::before, .ribbon::after { content: ''; position: absolute; top: 10px; width: 18px; height: 30px; background: var(--mint-d); border: var(--line) solid var(--ink); z-index: -1; }
+  .ribbon::before { left: -14px; clip-path: polygon(0 0, 100% 0, 100% 100%, 0 100%, 40% 50%); }
+  .ribbon::after { right: -14px; clip-path: polygon(0 0, 100% 0, 60% 50%, 100% 100%, 0 100%); }
+  h2 { margin: 14px 2px 8px; font-weight: 400; font-size: 18px; display: flex; align-items: center; gap: 8px; }
+  h2 .line { flex: 1; height: 0; border-top: 2px dashed #c9c2e6; }
+  .recent { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+  .tile { border-radius: var(--r-m); background: #fff; overflow: hidden; text-align: center; padding-bottom: 6px; }
+  .tile .pic { height: 66px; background: center / cover; border-bottom: var(--line-s) solid var(--ink); }
+  .tile b { display: block; font-weight: 400; font-size: 14px; margin-top: 5px; }
+  .tile small { font-size: 11px; color: var(--ink-soft); }
+  .sorts { display: flex; gap: 14px; font-size: 14px; }
+  .sorts label { display: flex; align-items: center; gap: 5px; cursor: pointer; }
+  .box { width: 20px; height: 20px; border-radius: 6px; border: var(--line-s) solid var(--ink); background: #fff; display: grid; place-items: center; }
+  .box svg { width: 14px; height: 14px; fill: none; stroke: #fff; stroke-width: 3.2; stroke-linecap: round; stroke-linejoin: round; transform: scale(0); transition: transform .18s cubic-bezier(.3,1.6,.5,1); }
+  .on .box { background: var(--blue); }
+  .on .box svg { transform: scale(1); }
+  .rows { display: flex; flex-direction: column; gap: 9px; }
+  .row { display: grid; grid-template-columns: 60px 1fr auto; gap: 10px; align-items: center; padding: 7px 10px 7px 7px; border-radius: var(--r-m); background: #fff; text-align: left; }
+  .row .pic { position: relative; width: 60px; height: 60px; border-radius: 12px; border: var(--line-s) solid var(--ink); background: center / cover; }
+  .row .up { position: absolute; top: -8px; left: -8px; background: var(--coral); color: #fff; border: 2px solid var(--ink); border-radius: 6px; font-size: 10px; padding: 0 4px; transform: rotate(-8deg); }
+  .row b { display: block; font-weight: 400; font-size: 17px; }
+  .lvbar { position: relative; display: flex; justify-content: space-between; margin-top: 5px; height: 22px; padding: 0 8px; border-radius: 7px; background: var(--night); color: #fff; font-size: 12px; align-items: center; overflow: hidden; }
+  .lvbar .lv { color: var(--yellow); }
+  .lvbar i { position: absolute; left: 0; bottom: 0; height: 3px; background: var(--yellow); }
+  .skills { display: flex; flex-direction: column; gap: 4px; align-items: center; }
+  .sk { width: 30px; height: 30px; border-radius: 50%; border: var(--line-s) solid var(--ink); display: grid; place-items: center; }
+  .sk svg { width: 17px; height: 17px; fill: none; stroke: var(--ink); stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+  .sk small { font-size: 10px; }
+  .k-mem { background: #ffd9e6 } .k-foc { background: #d6e4ff } .k-spd { background: #fff0b8 } .k-luck { background: #d6f5e3 }
+  .legend { display: flex; gap: 10px; margin: 2px 2px 8px; font-size: 12px; color: var(--ink-soft); }
+  .legend span { display: flex; align-items: center; gap: 4px; }
+  .legend i { width: 12px; height: 12px; border-radius: 50%; border: 2px solid var(--ink); }
+</style></head>
+<body><div class="phone paper-grid">
+  <header class="topbar">
+    <div class="res"><img src="../../public/assets/ui/streak.webp" alt=""><span class="num">12</span><small>일 연속</small></div>
+    <div class="me"><span class="face"><img src="../../public/assets/pets/cat-2-happy.webp" alt=""></span><span class="me-lv">Lv.7</span></div>
+    <div class="res" style="justify-self:end"><img src="../../public/assets/ui/coin.webp" alt=""><span class="num">1,950</span></div>
+    <div class="bell"><img src="../../public/assets/ui/bell.webp" alt=""><span class="dot"></span></div>
+  </header>
+  <main class="page screen-enter">
+    <div class="head"><button class="back chunky" data-href="02-zone.html" aria-label="뒤로"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button><div class="ribbon">놀이터 게임 목록</div><div style="width:40px"></div></div>
+
+    <h2>최근 한 게임<span class="line"></span></h2>
+    <div class="recent">
+      <button class="tile chunky"><div class="pic" style="background-image:url(../../public/assets/match/entry.webp)"></div><b>짝 맞추기</b><small>어제</small></button>
+      <button class="tile chunky"><div class="pic" style="background-image:url(../../public/assets/runner/entry.webp)"></div><b>펫 대행진</b><small>2일 전</small></button>
+      <button class="tile chunky"><div class="pic" style="background-image:url(../../public/assets/claw/entry.webp)"></div><b>인형뽑기</b><small>3일 전</small></button>
+    </div>
+
+    <h2>목록<span class="line"></span>
+      <span class="sorts"><label class="on" data-sort><span class="box"><svg viewBox="0 0 24 24"><path d="M5 12l5 5 9-10"/></svg></span>인기순</label><label data-sort id="s-new"><span class="box"><svg viewBox="0 0 24 24"><path d="M5 12l5 5 9-10"/></svg></span>새로 나온 순</label></span></h2>
+    <div class="legend"><span><i class="k-mem"></i>기억</span><span><i class="k-foc"></i>집중</span><span><i class="k-spd"></i>순발력</span><span><i class="k-luck"></i>운</span></div>
+    <div class="rows">
+      <button class="row chunky"><span class="pic" style="background-image:url(../../public/assets/match/entry.webp)"></span><span><b>짝 맞추기</b><span class="lvbar"><span class="lv">단계 4</span><span class="num">최고 18.4초</span><i style="width:62%"></i></span></span><span class="skills"><span class="sk k-mem"><svg viewBox="0 0 24 24"><path d="M9 4a4 4 0 0 0-4 4 4 4 0 0 0 0 7 4 4 0 0 0 4 5h1V4zM15 4a4 4 0 0 1 4 4 4 4 0 0 1 0 7 4 4 0 0 1-4 5h-1V4z"/></svg></span></span></button>
+      <button class="row chunky"><span class="pic" style="background-image:url(../../public/assets/claw/entry.webp)"><span class="up">UP</span></span><span><b>인형뽑기</b><span class="lvbar"><span class="lv">단계 2</span><span class="num">인형 7개</span><i style="width:30%"></i></span></span><span class="skills"><span class="sk k-foc"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/></svg></span></span></button>
+      <button class="row chunky"><span class="pic" style="background-image:url(../../public/assets/timing/entry.webp)"></span><span><b>10초 맞추기</b><span class="lvbar"><span class="lv">단계 3</span><span class="num">최고 ±0.04초</span><i style="width:48%"></i></span></span><span class="skills"><span class="sk k-foc"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/></svg></span></span></button>
+      <button class="row chunky"><span class="pic" style="background-image:url(../../public/assets/runner/entry.webp)"></span><span><b>펫 대행진</b><span class="lvbar"><span class="lv">단판</span><span class="num">최고 2,340m</span><i style="width:74%"></i></span></span><span class="skills"><span class="sk k-spd"><svg viewBox="0 0 24 24"><path d="M13 3 5 14h6l-1 7 8-11h-6z"/></svg></span></span></button>
+      <button class="row chunky"><span class="pic" style="background-image:url(../../public/assets/yabawi/entry.webp)"><span class="up">UP</span></span><span><b>야바위</b><span class="lvbar"><span class="lv">단계 1</span><span class="num">연속 3번</span><i style="width:14%"></i></span></span><span class="skills"><span class="sk k-luck"><svg viewBox="0 0 24 24"><path d="M12 12c-3-5-8-3-6 1 1 2 4 1 6-1zM12 12c5-3 3-8-1-6-2 1-1 4 1 6zM12 12c3 5 8 3 6-1-1-2-4-1-6 1zM12 12c-5 3-3 8 1 6 2-1 1-4-1-6z"/></svg></span></span></button>
+    </div>
+  </main>
+</div>
+<script type="module">
+  import { mountNav } from './nav.js'; mountNav('home');
+  document.querySelectorAll('[data-sort]').forEach(l => l.addEventListener('click', () => { document.querySelectorAll('[data-sort]').forEach(x => x.classList.toggle('on', x === l)); }));
+</script>
+</body></html>
