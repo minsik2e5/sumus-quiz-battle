@@ -38,7 +38,7 @@ export async function runDanwon2Checks(assert, expectStatus) {
 
   /* ---------- 학교 ---------- */
   const d2 = DEFAULT_SCHOOLS.find(s => s.id === 'danwon-high-2');
-  assert(d2?.name === '단원고2' && d2.full_name === '단원고등학교 2학년' && d2.division === 'high' && d2.active && DEFAULT_SCHOOLS.map(s => s.id).join() === 'wonil-middle,danwon-high,danwon-high-2,seonbu-high,gangseo-high', 'V13.247 학교 단원고2(danwon-high-2)가 단원고 바로 다음에 있다');
+  assert(d2?.name === '단원고2' && d2.full_name === '단원고등학교 2학년' && d2.division === 'high' && d2.active && DEFAULT_SCHOOLS.map(s => s.id).join() === 'wonil-middle,danwon-middle,danwon-high,danwon-high-2,seonbu-high,gangseo-high', 'V13.247 학교 단원고2(danwon-high-2)가 단원고 바로 다음에 있다(V13.250 단원중은 원일중 다음)');
   const old = emptyState();
   old.schools = old.schools.filter(s => s.id !== 'danwon-high-2');
   old.signupCodes = old.signupCodes.filter(r => r.school_id !== 'danwon-high-2');

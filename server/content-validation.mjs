@@ -4,6 +4,7 @@ import { gangseoSepMockBook } from './gangseo-sep-mock.mjs';
 import { danwonSepMockBook } from './danwon-sep-mock.mjs';
 import { danwon2SepMockBook } from './danwon2-sep-mock.mjs';
 import { seonbuExternalFinalBook } from './seonbu-external-final.mjs';
+import { danwonMiddleBooks } from './danwon-middle-vocab.mjs';
 import { DANWONGO_PASSAGES } from '../public/danwongo-grammar-data.js';
 import { DANWONGO_TEXTBOOK_PASSAGES } from '../public/danwongo-textbook-grammar-data.js';
 import { SEONBU_2025_PASSAGES, SEONBU_2026_PASSAGES } from '../public/seonbu-grammar-data.js';
@@ -19,7 +20,7 @@ const runtimeBooks = () => {
     if (!isSeonbu || !Array.isArray(book.words)) return book;
     return { ...book, words: book.words.filter(word => String(word.range_code) !== '44') };
   });
-  return [...books, seonbu44Correction, seonbuExternalFinalBook, gangseoSepMockBook, danwonSepMockBook, danwon2SepMockBook];
+  return [...books, seonbu44Correction, seonbuExternalFinalBook, gangseoSepMockBook, danwonSepMockBook, danwon2SepMockBook, ...danwonMiddleBooks];
 };
 const assert = (condition, message) => { if (!condition) fail(message); };
 
@@ -114,6 +115,15 @@ function validateVocabulary() {
   const words = books.flatMap(book => book.words || []);
   assert(new Set(words.map(word => word.id)).size === words.length, '단어 id 중복');
   const bySchool = school => books.filter(book => book.school === school).flatMap(book => book.words || []);
+
+  // V13.250 단원중 중2 기말(동아 윤정미): 7과 66(대화문 18 · 본문 48) · 8과 72(본문). 뜻이 비면 안 된다.
+  const danwonMiddle = bySchool('단원중');
+  assert(danwonMiddle.length === 138, `단원중 단어 총합 불일치 (${danwonMiddle.length} != 138)`);
+  for (const [range, count] of Object.entries({ 7: 66, 8: 72 })) {
+    const actual = danwonMiddle.filter(word => String(word.range_code) === range).length;
+    assert(actual === count, `단원중 ${range}과 단어 수 불일치 (${actual} != ${count})`);
+  }
+  assert(danwonMiddle.every(word => word.word.trim() && word.meaning.trim() && word.school_id === 'danwon-middle' && word.grade === '중2' && word.exam_period === 'final'), '단원중 단어: 단어 · 뜻 · 학교 · 학년 · 기말 표시');
 
   const gangseo = bySchool('강서고').filter(word => !String(word.range_code).startsWith('9월 '));
   const gangseoExpected = { 21:31, 23:21, 29:41, 30:31, 31:32, 32:26, 33:22, 34:27, 36:32, 37:22, 38:25, 39:25, 40:19 };

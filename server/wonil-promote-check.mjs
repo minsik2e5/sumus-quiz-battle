@@ -44,7 +44,7 @@ export async function runWonilPromoteChecks(assert, expectStatus) {
   assert(teamOf(state, pre, sOf)?.name === '예비고1' && teamOf(state, pre, sOf).key !== teamOf(state, m3, sOf).key, 'V13.249 학교 대항전: 예비고1은 따로 한 팀');
   assert(gradeExtraMs('예비고1') === gradeExtraMs('고1') && gradeExtraMs('예비고1') < gradeExtraMs('중3'), 'V13.249 던전 생각 시간: 예비고1은 고1과 같다');
   const codes = signupCodeRows(state, state.schools);
-  assert(codes.some(r => r.school_id === 'wonil-middle' && r.class_name === '예비고1') && !codes.some(r => r.school_id !== 'wonil-middle' && r.class_name === '예비고1'), 'V13.249 가입 코드 표에 원일중 예비고1 줄이 있다(다른 학교에는 없음)');
+  assert(codes.some(r => r.school_id === 'wonil-middle' && r.class_name === '예비고1') && !codes.some(r => !['wonil-middle', 'danwon-middle'].includes(r.school_id) && r.class_name === '예비고1'), 'V13.249 가입 코드 표에 원일중 예비고1 줄이 있다(다른 학교에는 없음, V13.250 단원중은 원일중과 같은 반 목록)');
 
   /* ---------- 운영 state: 배포만으로는 아무도 옮겨지지 않는다 ---------- */
   const old = emptyState();
