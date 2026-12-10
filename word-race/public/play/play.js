@@ -8,6 +8,7 @@ import { icon, hydrateIcons } from '/shared/icons.js';
 import { connect } from './link.js';
 import { miniMap, kartSvg, lapOf, ghostStart, ghostNote, ghostAt, ghostFinish, KART_MINI, FLAG_SVG } from './race.js';
 import { bossSvg, hpBarHtml, startHp, STAR_SVG } from './boss.js';
+import { haptic, buzz, setVibe } from './haptic.js';
 
 const ITEMS = P.ITEMS;
 const TEAM_COLORS = P.TEAM_COLORS;
@@ -52,6 +53,17 @@ const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '
 const num = (n) => Number(n || 0).toLocaleString('ko-KR');
 const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
+// ------------------------------------------------------------------ 소리 (공용 /shared/sfx.js — 첫 터치 뒤에만 소리가 난다. 배경음은 폰에서 기본 꺼짐)
+let sfx = null;
+import('/shared/sfx.js').then((m) => {
+  sfx = m.sfx;
+  sfx.configure({ volume: .6, bgm: false });   // 저장된 값이 없을 때만 쓰는 폰 기본값
+  sfx.onChange(paintSnd);
+  paintSnd(); bgmFor(S.screen);
+}).catch(() => { /* 소리 없이도 게임은 된다 */ });
+const snd = (name, opts) => { if (sfx) { try { sfx.play(name, opts); } catch { /* */ } } };
+const hap = (name, n) => { try { haptic(name, n); } catch { /* */ } };
+
 // ------------------------------------------------------------------ 상태
 const S = {
   code: null, pid: null, name: '', avatar: null,
@@ -80,7 +92,7 @@ function noteTime(now) {
 }
 
 // ------------------------------------------------------------------ 작은 도구
-function vibrate(p) { if (S.vib && navigator.vibrate) { try { navigator.vibrate(p); } catch { /* */ } } }
+function vibrate(p) { buzz(p); }   // haptic.js: 안드로이드만 진동, 아이폰은 조용히 무시
 
 function show(id) {
   if (S.screen === id) return;
@@ -89,6 +101,7 @@ function show(id) {
   $(id).classList.add('on');
   S.screen = id;
   paintDock();
+  bgmFor(id);
   if (id !== 's-q') { $('glowDouble').classList.remove('on'); stopTimer(); }
   if (id !== 's-result' && id !== 's-final') document.querySelectorAll('.confetti i').forEach((e) => e.remove());
 }
@@ -117,6 +130,14 @@ function confetti(n = 36) {
   }
   box.appendChild(frag);
   setTimeout(() => { [...box.children].slice(0, n).forEach((e) => e.remove()); }, 3600);
+}
+
+// 글자 풀이 없는 가벼운 색종이 (CSS 로만 움직임: 미리 만들어 둔 조각 24개의 클래스만 켠다)
+function partyLite() {
+  if (reduced) return;
+  const el = $('cfl');
+  el.classList.remove('go'); void el.offsetWidth; el.classList.add('go');
+  setTimeout(() => el.classList.remove('go'), 3200);
 }
 
 function josa(name, a, b) { // 받침 있으면 a(이/은), 없으면 b(가/는)
@@ -194,7 +215,7 @@ document.addEventListener('contextmenu', (e) => { if (e.target.tagName !== 'INPU
 document.addEventListener('gesturestart', (e) => e.preventDefault());
 // iOS: 스크롤 영역이 아닌 곳에서 당겨서 새로고침/바운스 막기
 document.addEventListener('touchmove', (e) => {
-  if (!e.target.closest || !e.target.closest('.scroll, .mates')) e.preventDefault();
+  if (!e.target.closest || !e.target.closest('.scroll, .mates, #sndSheet')) e.preventDefault();
 }, { passive: false });
 
 // ------------------------------------------------------------------ 시작
@@ -222,7 +243,7 @@ function loadSaved() {
 
 async function boot() {
   hydrateIcons();
-  initEditor({ toast, vibrate, onChange: (sp) => sp });
+  initEditor({ toast, vibrate: (p) => { vibrate(p); if (typeof p === 'number') snd('pop', { vol: .6 }); }, onChange: (sp) => sp });
   loadSaved();
   const u = new URL(location.href);
   if (u.searchParams.has('edit')) { openSoloEditor(u.searchParams.get('from'), u.searchParams.get('focus')); return; }
@@ -565,7 +586,9 @@ const H = {
     showPoints(m);
   },
   welcome(m) {
+    const first = !S.joined;
     S.joined = true;
+    if (first) { snd('join'); hap('join'); }
     if (m.pid) { S.pid = m.pid; LS.set('wr.pid.' + S.code, m.pid); }
     takeRoom(m);
     if (m.items) S.items = { ...m.items };
@@ -657,7 +680,7 @@ const H = {
     S.bell.reviveNext = !!m.on;
     S.bell.revMe = !!(m.on && m.you);
     paintRevBanner(true);
-    if (m.on) vibrate(m.you ? [30, 50, 30, 50, 90] : 20);
+    if (m.on) { vibrate(m.you ? [30, 50, 30, 50, 90] : 20); if (m.you) snd('rankup'); else snd('pop'); }
   },
   board(m) { S.phase = 'board'; showBoard(m); },
   final(m) { S.phase = 'final'; showFinal(m); },
@@ -715,6 +738,7 @@ const H = {
 };
 
 function takeRoom(m) {
+  window.Season?.apply(m);   // 시즌 스킨: welcome/lobby 의 season·examDate (없는 메시지면 아무 일 없음)
   if (m.mode) S.mode = m.mode;
   if (m.teamPick) S.teamPick = m.teamPick;
   if (m.teamCount) S.teamCount = m.teamCount;
@@ -810,7 +834,7 @@ $('teamGrid').addEventListener('click', (e) => {
   const b = e.target.closest('.team-btn');
   if (!b) return;
   const t = +b.dataset.t;
-  vibrate(20);
+  vibrate(20); snd('pop');
   if (S.you && S.you.team === t) { S.wantTeamPick = false; showLobby(); return; }
   // 즉시 반영 (서버 lobby 로 확정)
   const prev = S.you ? S.you.team : null;
@@ -826,14 +850,54 @@ $('teamGrid').addEventListener('click', (e) => {
   setTimeout(() => { if (S.phase === 'lobby') showLobby(); }, 320);
 });
 $('changeTeam').addEventListener('click', () => { S.wantTeamPick = true; showTeamPick(); });
-$('vibToggle').addEventListener('click', () => {
+$('sndVib').hidden = !('vibrate' in navigator);   // 아이폰 사파리는 진동 없음 → 항목을 숨김
+$('sndVib').addEventListener('click', () => {
   S.vib = !S.vib;
+  setVibe(S.vib);
   LS.set('wr.vib', S.vib ? '1' : '0');
-  $('vibToggle').classList.toggle('off', !S.vib);
-  toast(S.vib ? '진동 켜짐' : '진동 꺼짐', '', 1600, 'device-mobile-vibration');
+  paintSnd();
   vibrate(30);
 });
-$('vibToggle').classList.toggle('off', !S.vib);
+
+// ------------------------------------------------------------------ 소리 설정 (독의 스피커 버튼 → 작은 카드: 소리 · 음량 · 배경음악)
+const sndSheet = $('sndSheet');
+function paintSnd() {
+  $('sndVib').setAttribute('aria-checked', String(S.vib));
+  if (!sfx) return;
+  const m = sfx.muted;
+  $('sndToggle').classList.toggle('off', m);
+  $('sndOn').setAttribute('aria-checked', String(!m));
+  $('sndVib').setAttribute('aria-checked', String(S.vib));
+  $('sndBgm').setAttribute('aria-checked', String(sfx.bgmOn));
+  $('sndVol').value = Math.round(sfx.volume * 100);
+  $('sndVol').disabled = m;
+  sndSheet.classList.toggle('muted', m);
+}
+function closeSnd() { sndSheet.hidden = true; $('sndToggle').setAttribute('aria-expanded', 'false'); }
+$('sndToggle').addEventListener('click', () => {
+  sndSheet.hidden = !sndSheet.hidden;
+  $('sndToggle').setAttribute('aria-expanded', String(!sndSheet.hidden));
+  paintSnd(); snd('pop'); hap('tap');
+});
+$('sndOn').addEventListener('click', () => { if (!sfx) return; sfx.setMuted(!sfx.muted); if (!sfx.muted) snd('pop'); hap('tap'); });
+$('sndBgm').addEventListener('click', () => { if (!sfx) return; sfx.setBgmOn(!sfx.bgmOn); bgmFor(S.screen); hap('tap'); });
+$('sndVol').addEventListener('input', (e) => { if (sfx) sfx.setVolume(+e.target.value / 100); });
+$('sndVol').addEventListener('change', () => snd('pop'));
+document.addEventListener('pointerdown', (e) => { if (!sndSheet.hidden && !e.target.closest('#sndSheet, #sndToggle')) closeSnd(); }, { passive: true });
+
+// 화면에 맞는 배경음 (폰에서는 설정에서 켠 친구만 들린다). 문제 중에는 낮춰서 읽는 데 방해되지 않게.
+const climaxNow = () => !!(S.q && (S.q.final || S.q.x2))
+  || !!(S.style === 'boss' && S.boss && S.boss.max && !S.boss.ko && S.boss.hp / S.boss.max <= .25)
+  || !!(S.style === 'race' && S.race && lapOf(S.race.dist || 0, S.race.lapLen) >= S.race.laps);
+function bgmFor(id) {
+  if (!sfx) return;
+  let m = null, duck = false;
+  if (id === 's-lobby' || id === 's-team') m = 'lobby';
+  else if (id === 's-count' || id === 's-result' || id === 's-board') m = climaxNow() && id !== 's-count' ? 'climax' : 'game';
+  else if (id === 's-q') { m = climaxNow() ? 'climax' : 'game'; duck = true; }
+  else if (id === 's-final') m = 'podium';
+  sfx.bgm(m); sfx.bgmDuck(duck);
+}
 
 // ------------------------------------------------------------------ 응원 (lobby/reveal/board/final 에서만, 1초에 1번)
 const CHEER_SCREENS = new Set(['s-lobby', 's-result', 's-board', 's-final']);
@@ -842,12 +906,11 @@ let cheerAt = 0, coolTimer = 0;
 function paintDock() {
   const id = S.screen;
   const cheer = !!S.joined && CHEER_SCREENS.has(id);
-  const canVib = 'vibrate' in navigator;
-  const dock = cheer || (canVib && (id === 's-team' || id === 's-lobby'));
+  const dock = cheer || id === 's-team' || id === 's-lobby';
   $('cheerDock').classList.toggle('on', dock);
   $('cheerDock').classList.toggle('cheering', cheer);
-  $('vibToggle').classList.toggle('show', dock && canVib);
   app.classList.toggle('dock-on', dock);
+  if (!dock && !sndSheet.hidden) closeSnd();
 }
 function sendCheer(btn) {
   const kind = btn.dataset.cheer;
@@ -857,7 +920,7 @@ function sendCheer(btn) {
   if (now - cheerAt < CHEER_GAP) return; // 너무 빨리 누름: 통통 튀기만 하고 보내지 않음
   cheerAt = now;
   send({ t: 'cheer', kind });
-  vibrate(12);
+  vibrate(12); snd('pop', { pitch: .9 + Math.random() * .45 });
   if (!reduced) {
     const fly = document.createElement('span');
     fly.className = 'cheer-fly';
@@ -888,7 +951,7 @@ $('cheers').addEventListener('click', (e) => { // 키보드 · pointerdown 없�
 // ------------------------------------------------------------------ 카운트다운
 let countRaf = 0;
 function showCountdown(endsAt) {
-  if (S.screen !== 's-count') resetTally(); // 새 판 시작
+  if (S.screen !== 's-count') { resetTally(); S.lapAlert = null; } // 새 판 시작
   const cb = $('countBell');
   cb.hidden = !S.bell && S.style !== 'race' && S.style !== 'boss';
   if (S.style === 'boss') cb.innerHTML = `<div class="bellbar"><span class="btag boss">${bossSvg('mad', { letters: false })}협동 보스전</span></div><p>다 같이 맞혀서 까먹구름을 쓰러뜨려요!<br><b>반 정답률 70% 넘으면 콤보 🔥</b></p>`;
@@ -906,7 +969,7 @@ function showCountdown(endsAt) {
       el.textContent = v;
       el.classList.toggle('go', v.length > 1);
       el.classList.remove('tick'); void el.offsetWidth; el.classList.add('tick');
-      vibrate(v === '시작!' ? 60 : 20);
+      if (v === '시작!') { snd('go'); hap('go'); } else { snd('tick', { n: +v }); hap('tick'); }
     }
     if (left > -1500 && S.screen === 's-count') countRaf = requestAnimationFrame(loop);
   };
@@ -935,7 +998,11 @@ function startQuestion(q) {
   renderQuestion();
   show('s-q');
   startTimer();
-  vibrate(q.final || q.x2 ? [40, 60, 40] : 25);
+  const lastLap = S.style === 'race' && S.race && lapOf(S.race.dist || 0, S.race.lapLen) >= S.race.laps && S.lapAlert !== S.code;
+  if (q.final || q.x2 || lastLap) {
+    snd('finalLap'); hap('finalLap');
+    if (lastLap) { S.lapAlert = S.code; toast('마지막 바퀴!', 'gift', 1800, 'flag'); }
+  } else { snd('whoosh', { vol: .7 }); hap('tap'); }
   if (isType(q.kind)) setTimeout(() => { if (S.screen === 's-q' && !S.ans) $('typeInput').focus({ preventScroll: true }); }, 380);
 }
 
@@ -994,7 +1061,7 @@ function renderQuestion() {
   $('hintSlot').classList.remove('on');
   $('hintSlot').innerHTML = '';
   $('glowDouble').classList.remove('on');
-  $('tbar').classList.remove('hurry');
+  $('tbar').classList.remove('hurry', 'urgent'); $('qSecs').classList.remove('hurry', 'urgent'); document.querySelector('#s-q .timer').classList.remove('urgent');
   if (isType(q.kind)) {
     const word = String(q.prompt || '');
     $('typeWord').textContent = word;
@@ -1054,15 +1121,20 @@ function startTimer() {
   cancelAnimationFrame(tRaf);
   const bar = $('tbar');
   const body = document.querySelector('#s-q .q-body');
-  const secs = $('qSecs');
-  let hurry = false, lastSec = -1;
+  const secs = $('qSecs'), track = document.querySelector('#s-q .timer');
+  let hurry = false, urgent = false, lastSec = -1;
   const loop = () => {
     if (S.screen !== 's-q' || !S.q) return;
     const left = S.paused ? (S.q.endsAt - S.pausedAt) : (S.q.endsAt - serverNow());
     const frac = Math.max(0, Math.min(1, left / S.q.timeMs));
     bar.style.transform = `scaleX(${frac})`;
     const sec = Math.max(0, Math.ceil(left / 1000));
-    if (sec !== lastSec) { lastSec = sec; secs.textContent = sec; }
+    if (sec !== lastSec) {
+      lastSec = sec; secs.textContent = sec;
+      if (sec >= 1 && sec <= 3 && left > 0 && !S.ans && !S.paused && !S.timeUp) { snd('low'); hap('tick'); }   // 마지막 3초: 두근
+    }
+    const u = left <= 3000 && left > 0;
+    if (u !== urgent) { urgent = u; bar.classList.toggle('urgent', u); secs.classList.toggle('urgent', u); track.classList.toggle('urgent', u && !S.ans); }
     const h = left <= 5000 && left > 0;
     if (h !== hurry) {
       hurry = h;
@@ -1147,7 +1219,7 @@ function markAnswered(a, fresh) {
   sent.querySelector('.sent-ico').innerHTML = icon('circle-check');
   sent.classList.remove('late');
   sent.querySelector('.sent-title').textContent = '제출 완료!';
-  if (fresh) { $('sentText').textContent = '다른 친구들을 기다리는 중…'; vibrate(15); }
+  if (fresh) { $('sentText').textContent = '다른 친구들을 기다리는 중…'; hap('select'); snd('pop'); document.querySelector('#s-q .timer').classList.remove('urgent'); }
   sent.classList.add('on');
   renderItems();
 }
@@ -1249,7 +1321,7 @@ function useItem(k) {
   S.items[k] = Math.max(0, (S.items[k] || 0) - 1);
   S.itemQi = S.q.qi;
   S.itemPending = S.q.qi;
-  vibrate([10, 30, 10]);
+  hap('item'); snd('pop');
   // 힌트가 오기 전까지 반짝 미리보기 (더블은 바로 효과)
   if (k === 'double') { S.doubleQi = S.q.qi; S.hint = { qi: S.q.qi, item: 'double', double: true, by: { pid: S.pid } }; renderHint(true); }
   renderItems();
@@ -1288,7 +1360,7 @@ function renderHint(fresh) {
   if (!card) return;
   slot.innerHTML = by + card;
   slot.classList.add('on');
-  if (fresh) vibrate(30);
+  if (fresh) { vibrate(30); snd('item', { vol: .8 }); }
   if (S.q.kind === 'type_en') renderSlots();
 }
 
@@ -1368,6 +1440,7 @@ function paintBellBar(el, mode, fx = '') {
   const tag = bellTag(mode === 'alive' ? 'gold' : mode);
   const left = `<span class="bleft">남은 친구 <b class="num">${B.alive}</b></span>`;
   el.innerHTML = tag + heartsHtml(B.lives, B.max, fx) + left;
+  el.classList.toggle('last', B.lives === 1 && !B.out);   // 마지막 목숨은 두근두근
   el.hidden = false;
 }
 
@@ -1476,18 +1549,18 @@ function paintBellResult(r, b, mine) {
     lost: '다음 문제부터 조심!', safe: '다 같이 다음 문제로!', rev: '다시 무대로!', spared: '다음 문제도 힘내요!',
     sit: '부활하는 친구를 기다려요',
   }[kind] || '관객석에서 응원해요';
-  const right = S.bell.out ? '<span class="sc prac">연습</span>' : `<span class="sc num">${num(r.score)}<small>점</small></span>`;
+  const right = S.bell.out ? '<span class="sc prac">연습</span>' : `<span class="sc num"><span class="scn">${num(r.score)}</span><small>점</small></span>`;
   $('resRank').innerHTML = `<div class="rk bl"><span class="big display num">${b.alive ?? '-'}<small>명</small></span><span class="of">남았어요<b>${esc(msg)}</b></span>${right}</div>`;
   return { kind, r };
 }
 
 function bellFeedback({ kind, r }) {
-  if (kind === 'rev') { vibrate([40, 50, 40, 50, 120]); confetti(70); setTimeout(() => confetti(40), 700); return; }
-  if (kind === 'elim') { vibrate([90, 80, 90]); return; }
-  if (kind === 'lost') { vibrate([70, 60, 70]); return; }
-  if (kind === 'safe') { vibrate([20, 40, 20]); return; }
-  if (kind === 'prac' && r.ok) { vibrate(20); confetti(16); return; }
-  vibrate(30);
+  if (kind === 'rev') { hap('win'); snd('rankup'); confetti(70); setTimeout(() => confetti(40), 700); return; }
+  if (kind === 'elim') { hap('out'); snd('out'); return; }
+  if (kind === 'lost') { hap('lost'); snd('wrong'); return; }
+  if (kind === 'safe') { hap('correct'); snd('pop'); return; }
+  if (kind === 'prac' && r.ok) { hap('tap'); snd('correct', { vol: .6 }); confetti(16); return; }
+  hap('tap'); snd('pop', { vol: .6 });
 }
 
 function paintBellFinal(f, fb) {
@@ -1685,8 +1758,8 @@ function paintRaceResult(r, rr, mine, dbl) {
 }
 
 function raceFeedback({ kind }) {
-  if (kind === 'spin') { vibrate([60, 40, 60, 40, 60]); return; }
-  vibrate(30);
+  if (kind === 'spin') { hap('lost'); snd('wrong'); return; }
+  hap('tap'); snd('out', { vol: .7 });   // 시간 끝: 한숨처럼 살짝
 }
 
 function paintRaceFinal(f) {
@@ -1849,9 +1922,13 @@ function paintBossResult(r, bb, mine, dbl, before) {
 }
 
 function bossFeedback({ ok, ko }, r) {
-  if (ko) { vibrate([40, 50, 40, 50, 120]); confetti(80); setTimeout(() => confetti(50), 900); }
-  else if (ok) { vibrate(25); confetti(30); }
-  else vibrate(30); // 틀려도 한 번만 살짝
+  const bb = r.boss || {};
+  if (ko) { hap('bossKo'); snd('bossKo'); confetti(80); setTimeout(() => confetti(50), 900); }
+  else if (ok) {
+    hap('bossHit'); snd('bossHit'); confetti(30);
+    if (bb.combo >= 2) setTimeout(() => { snd('combo', { n: bb.combo }); hap('streak', bb.combo); }, 300);
+  } else if ((bb.classDmg || 0) > 0) { hap('tap'); snd('bossHit', { vol: .55 }); }   // 친구들이 대신 공격
+  else { hap('tap'); snd('wrong', { vol: .6 }); } // 틀려도 한 번만 살짝
   if (ok && r.gain > 0 && !reduced) countUp($('gainN'), r.gain, '+');
 }
 
@@ -1956,6 +2033,7 @@ function showResult(r) {
   else if (rr) takeRaceResult(r, rr);
   else if (bb) hpBefore = takeBossResult(r, bb);
   else if (S.style === 'bell' || S.style === 'race' || S.style === 'boss') { S.style = 'classic'; S.race = null; S.boss = null; }
+  const prevScore = S.you && typeof S.you.score === 'number' ? S.you.score : 0;
   if (S.you) { S.you.score = r.score; S.you.rank = r.rank; }
   if (r.rank != null) S.rankHist.push(r.rank);
   if (r.items) S.items = { ...r.items };
@@ -2018,7 +2096,8 @@ function showResult(r) {
   if (r.ok && r.streak >= 2) {
     const nextRecharge = r.streak % P.RECHARGE_STREAK === P.RECHARGE_STREAK - 1;
     const sub = nextRecharge ? '하나 더 맞히면 아이템 하나 충전!' : r.streak >= P.SCORE.streakFrom ? `연속 보너스 +${P.SCORE.streakBonus} 받는 중` : `하나 더 맞히면 +${P.SCORE.streakBonus} 보너스`;
-    const dots = Array.from({ length: 5 }, (_, i) => `<i class="${i < Math.min(5, r.streak) ? 'on' : ''}"></i>`).join('');
+    const dots = Array.from({ length: 5 }, (_, i) => `<i class="${i < Math.min(5, r.streak) ? 'on' : ''}" style="--i:${i}"></i>`).join('');
+    st.style.setProperty('--fs', (1 + Math.min(r.streak, 6) * .06).toFixed(2));   // 연속이 길수록 불꽃이 커진다
     st.innerHTML = `<span class="fl">${icon('flame')}</span><div><b>${esc(sub)}</b><small>${r.streak}문제 연속으로 맞혔어요</small></div><span class="dots">${dots}</span>`;
     st.hidden = false;
   } else st.hidden = true;
@@ -2031,6 +2110,7 @@ function showResult(r) {
   show('s-result');
   if (bo) startHp($('rBossHp'), reduced ? 0 : 650);
   $('s-result').scrollTop = 0;
+  if (!reduced && r.score > prevScore) countUp(document.querySelector('#resRank .sc .scn'), r.score, '', prevScore);   // 점수가 이전 값에서 새 값까지 올라간다
   sc.classList.remove('hit');
   void sc.offsetWidth;
   sc.classList.add('hit');
@@ -2038,14 +2118,16 @@ function showResult(r) {
   else if (rx && rx.kind !== 'ok') raceFeedback(rx);
   else if (bo) bossFeedback(bo, r);
   else if (r.ok) {
-    vibrate(25);                 // 정답: 짧게 톡
-    if (rx && rx.boost) vibrate([30, 40, 30, 40, 80]);
+    if (rx && rx.boost) { hap('boost'); snd('boost'); }
+    else if (r.streak >= 2) { hap('streak', r.streak); snd('correct2', { streak: r.streak }); }
+    else { hap('correct'); snd('correct'); }
+    if (d > 0) setTimeout(() => { if (S.screen === 's-result') { snd('rankup'); hap('rankup'); } }, 650);
     confetti(r.streak >= 3 || dbl ? 60 : 36);
     if (r.gain > 0 && !reduced) countUp($('gainN'), r.gain, '+');
-  } else vibrate([70, 60, 70]); // 오답: 두 번 부르르
+  } else { hap('wrong'); snd('wrong', mine ? undefined : { vol: .7 }); } // 오답: 부드럽게 한 번
   if (r.recharged) {
     const it = ITEM_LOOK[r.recharged];
-    setTimeout(() => toast(`3연속 정답! ${it ? it.name + ' ' : ''}아이템 충전`, 'gift', 2800, 'gift'), 700);
+    setTimeout(() => { toast(`3연속 정답! ${it ? it.name + ' ' : ''}아이템 충전`, 'gift', 2800, 'gift'); snd('item'); }, 700);
   }
   SS.set('wr.hint.' + S.code, null);
 }
@@ -2054,16 +2136,21 @@ function showResult(r) {
 function rankBlock(rank, of, score, d) {
   const mv = d > 0 ? `<span class="move up">${icon('arrow-up', '', 2.5)}${d}계단</span>`
     : d < 0 ? `<span class="move down">${icon('arrow-down', '', 2.5)}${-d}계단</span>` : '';
-  return `<div class="rk"><span class="big display num">${rank ?? '-'}<small>등</small></span><span class="of">${of}명 중</span>${mv || `<span class="sc num">${num(score)}<small>점</small></span>`}</div>`;
+  return `<div class="rk"><span class="big display num">${rank ?? '-'}<small>등</small></span><span class="of">${of}명 중</span>${mv || `<span class="sc num"><span class="scn">${num(score)}</span><small>점</small></span>`}</div>`;
 }
 
-function countUp(el, to, prefix = '') {
+// from → to 로 숫자가 올라간다 (짧은 rAF, 최대 700ms). 새 숫자가 오면 이전 것은 멈춘다.
+function countUp(el, to, prefix = '', from = 0) {
   if (!el) return;
-  const t0 = performance.now(), dur = 650;
+  const id = el._cu = (el._cu || 0) + 1;
+  const t0 = performance.now(), dur = Math.min(700, 380 + Math.abs(to - from) * 2);
+  el.textContent = prefix + num(from);
   const step = (t) => {
+    if (el._cu !== id) return;
     const k = Math.min(1, (t - t0) / dur);
-    el.textContent = prefix + num(Math.round(to * (1 - Math.pow(1 - k, 3))));
+    el.textContent = prefix + num(Math.round(from + (to - from) * (1 - Math.pow(1 - k, 3))));
     if (k < 1) requestAnimationFrame(step);
+    else { el.classList.remove('bump'); void el.offsetWidth; el.classList.add('bump'); }
   };
   requestAnimationFrame(step);
 }
@@ -2082,12 +2169,14 @@ function showBoard(b) {
     mv.innerHTML = `${icon(d > 0 ? 'arrow-up' : 'arrow-down', '', 2.5)}${Math.abs(d)}계단`;
   } else if (prev != null) { mv.classList.add('same'); mv.textContent = '그대로'; }
   else mv.textContent = '';
+  const up = prev != null && b.rank != null && b.rank < prev;
   S.lastBoardRank = b.rank;
   if (S.you) { S.you.rank = b.rank; S.you.score = b.score; }
   setTeamLine($('boardTeam'), b.team);
   show('s-board');
   paintMe();
-  vibrate(20);
+  snd('whoosh', { vol: .8 }); hap('tap');
+  if (up) setTimeout(() => { if (S.screen === 's-board') { snd('rankup'); hap('rankup'); } }, 420);
 }
 
 let finalTimer = 0;
@@ -2121,7 +2210,7 @@ function showFinal(f) {
   const fav = $('finalAv');
   if (S.avatar) fillAvatar(fav, S.avatar, 256, { mood: medal || party ? 'happy' : '', render: true });
   clearTimeout(finalTimer);
-  vibrate([20, 60, 20, 60, 20]);
+  if (!reduced) { snd('drum', { vol: .8 }); hap('tick'); }   // 두구두구…
   S.finalAt = Date.now() + (reduced ? 0 : 1700);
   finalTimer = setTimeout(() => {
     w.classList.add('show');
@@ -2129,8 +2218,12 @@ function showFinal(f) {
     if (win) $('s-final').classList.add('bw');
     if (fo) startHp($('finalBoss'), 300);
     const teamWin = S.mode === 'team' && f.team && f.team.rank === 1;
-    if (medal || teamWin || party) { confetti(70); setTimeout(() => confetti(50), 900); vibrate([40, 50, 40, 50, 120]); }
-    else vibrate(40);
+    const lost = !!(fo && !fo.win) || !!(fb && !win && fb.lasted != null);
+    if (win) { snd('bell'); setTimeout(() => snd('fanfare'), 700); hap('bell'); }
+    else if (party || medal || teamWin) { snd('fanfare'); hap('win'); }
+    else if (lost) { snd('lose'); hap('lose'); }
+    else { snd('reveal'); hap('correct'); }
+    if (medal || teamWin || party) { partyLite(); setTimeout(() => confetti(36), 900); }
   }, reduced ? 0 : 1700);
   // 다시 접속한 폰: final 안에 unlock 이 들어 있다
   const lu = f.unlock && (Array.isArray(f.unlock) ? f.unlock : f.unlock.items);
@@ -2151,7 +2244,7 @@ function showPoints(p) {
   el.innerHTML = `<span class="coin">${icon('point', '', 2.4)}</span>` + (p.gained
     ? `<div><span class="pl">${bw ? '우리 반 모두 받아요!' : '썸어스 포인트'}</span><b class="display num">+${num(p.gained)}<small>P</small></b><span class="ps">${parts.join(' + ')}${p.total != null ? ` · 내 포인트 ${num(p.total)}P` : ''}</span></div>`
     : `<div><span class="pl">썸어스 포인트</span><b class="display num">0<small>P</small></b><span class="ps">다음 판에 도전!</span></div>`);
-  if (S.screen === 's-final') { el.hidden = false; el.style.animation = 'none'; void el.offsetWidth; el.style.animation = ''; if (p.gained) vibrate([30, 40, 30]); }
+  if (S.screen === 's-final') { el.hidden = false; el.style.animation = 'none'; void el.offsetWidth; el.style.animation = ''; if (p.gained) { hap('rankup'); snd('item', { vol: .8 }); } }
 }
 
 // ------------------------------------------------------------------ 새 아이템 (게임 끝 unlock)
@@ -2179,7 +2272,7 @@ function showUnlock() {
   $('ulText').textContent = items.length > 1 ? `아이템 ${items.length}개가 새로 열렸어요!` : '기록을 세워서 새 아이템이 열렸어요!';
   $('ovUnlock').classList.add('on');
   confetti(70);
-  vibrate([30, 50, 30, 50, 90]);
+  hap('win'); snd('rankup');
   for (const k of items) {
     const [slot, id] = k.split(':');
     if (flatPreview(slot, id, { iconFn: icon }) || cachedThumb(slot, id, 128)) continue;

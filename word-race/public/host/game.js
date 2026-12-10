@@ -4,6 +4,7 @@ import { feed, banner, clearBanners } from './ui.js';
 import { icon } from './ic.js';
 import { plateHtml } from '/shared/plate.js';
 import { heartbeat } from './fx.js';
+import { pulse, shine, punch, sparks, calm } from './juice.js';
 import { HEART_SVG, bellSvg, STAGE_NAMES, stageOf, stagesOf, namesHtml } from './bell.js';
 
 const KIND_LABEL = {
@@ -106,9 +107,11 @@ export function createGame(root, ctx) {
       secEl.textContent = sec;
       const urgent = sec <= 5 && sec > 0;
       timerEl.classList.toggle('urgent', urgent);
+      timerEl.classList.toggle('last', urgent && sec <= 2);
+      // 마지막 5초: 주황 → 산호색 + 숨 쉬듯 두근 + 낮은 '똑' 소리 (빨간 번쩍·큰 흔들림 없이 은은하게)
       if (urgent && frozenLeft == null) {
-        ctx.sfx(sec <= 3 ? 'tock' : 'tick');
-        ctx.st('shake', Math.min(1, 0.25 + (5 - sec) * 0.18));
+        ctx.sfx('low', { n: sec });
+        if (sec <= 3) ctx.st('shake', .06 * (4 - sec));
         thump(sec);
       }
     }
@@ -117,9 +120,8 @@ export function createGame(root, ctx) {
   function startLoop() { cancelAnimationFrame(raf); raf = requestAnimationFrame(loop); }
 
   function thump(sec) {
-    const k = 1 + (6 - sec) * 0.006;
-    $('#ui').animate([{ transform: `scale(${k})` }, { transform: 'scale(1)' }], { duration: 320, easing: 'cubic-bezier(.2,.8,.3,1)' });
-    secEl.animate([{ transform: 'scale(1.5)' }, { transform: 'scale(1)' }], { duration: 400, easing: 'cubic-bezier(.3,1.6,.5,1)' });
+    if (calm()) return;
+    secEl.animate([{ transform: 'scale(1.28)' }, { transform: 'scale(1)' }], { duration: 360, easing: 'cubic-bezier(.3,1.6,.5,1)' });
   }
 
   /* ---------------- 카운트다운 ---------------- */
@@ -130,7 +132,9 @@ export function createGame(root, ctx) {
     const ov = $('#overlay');
     ov.hidden = false;
     // 카트 레이스: 흐림 없이 출발 신호등 (트랙의 출발선이 보이게)
-    ov.className = 'overlay cd' + (race ? ' race' : '');
+    const cfgNow = ctx.state.config || {};
+    const tcd = race ? '' : cfgNow.style === 'bell' ? ' t-bell' : cfgNow.style === 'boss' ? ' t-boss' : cfgNow.mode === 'team' ? ' t-team' : '';
+    ov.className = 'overlay cd' + (race ? ' race' : '') + tcd;
     root.classList.toggle('race', race);
     root.classList.toggle('cdown', race);
     // 기본·골든벨: 준비~ 동안 지난 문제의 '0초 · 0명 응답'·빈 카드 글자가 비치지 않게
@@ -151,8 +155,8 @@ export function createGame(root, ctx) {
         num.className = 'cd-num' + (s > 0 ? '' : ' go');
         if (race) { const lit = s > 0 ? 4 - Math.min(3, s) : 3; lights.forEach((l, i) => { l.className = s > 0 ? (i < lit ? 'on' : '') : 'go'; }); }
         num.animate([{ transform: 'scale(2.4) rotate(-8deg)', opacity: 0 }, { transform: 'scale(.9) rotate(2deg)', opacity: 1, offset: .55 }, { transform: 'scale(1)', opacity: 1 }], { duration: 520, easing: 'cubic-bezier(.2,.9,.3,1.2)' });
-        ctx.sfx(s > 0 ? 'count' : 'go');
-        if (s > 0) ctx.st('shake', 0.25);
+        if (s > 0) ctx.sfx('tick', { n: Math.min(3, s) }); else ctx.sfx('go');
+        if (s > 0) ctx.st('shake', 0.18); else { ctx.st('shake', .3); pulse('good'); }
       }
       if (left < -700) break;
       await sleep(50);
@@ -162,6 +166,11 @@ export function createGame(root, ctx) {
   function hideOverlay() {
     const ov = $('#overlay');
     if (!ov.classList.contains('cd')) return;
+    // 숫자가 툭 사라지지 않게: 복사본이 0.22초 동안 부드럽게 사라진다 (진짜 오버레이는 바로 비워 다음 장면을 막지 않음)
+    if (!ov.hidden && !calm() && !ov.classList.contains('race')) {
+      const g = ov.cloneNode(true); g.removeAttribute('id'); g.classList.add('cd-ghost');
+      ov.parentNode.insertBefore(g, ov.nextSibling); setTimeout(() => g.remove(), 260);
+    }
     ov.hidden = true; ov.innerHTML = ''; ov.className = 'overlay';
   }
 
@@ -263,15 +272,28 @@ export function createGame(root, ctx) {
       ctx.sfx('whoosh');
       if (bell && q.revive) reviveBanner();
       else if (typeKey !== lastTypeKey && !shortIntro) typeRibbon(kind, area, q);
-      if (kind === 'trivia') ctx.sfx('item');
+      if (kind === 'trivia') ctx.sfx('boost');
     }
     lastTypeKey = typeKey;
     ctx.st('setMode', 'game');
     ctx.st('clearAnswered');
     ctx.st('camFocus', 'question', { sec: q.timeLimit || 15 });
     ctx.race?.question({ restore });
-    ctx.bgm('question');
+    ctx.bgm(climaxNow(isFinal) ? 'climax' : 'game');
     startLoop();
+  }
+
+  // 배경음 '클라이맥스': 마지막 문제 · 보스 체력 25% 이하 · 카트 레이스 마지막 바퀴
+  function climaxNow(isFinal) {
+    if (isFinal) return true;
+    const b = ctx.state.boss;
+    if (b && b.max > 0 && !b.ko && b.hp / b.max <= .25) return true;
+    const rc = ctx.state.race;
+    if (rc && rc.lapLen) {
+      const lead = Math.max(0, ...(ctx.state.ranking || []).map(p => +p.score || 0));
+      if (lead >= Math.max(1, (rc.laps || 3) - 1) * rc.lapLen) return true;
+    }
+    return false;
   }
 
   /* ---------------- 골든벨 ---------------- */
@@ -328,12 +350,12 @@ export function createGame(root, ctx) {
     ctx.st('setBell', ctx.bellSeats(), { out: b.out, revived: b.revived, outText: '탈락' });
     const P = id => ctx.player(id);
     if (b.revived?.length) {
-      ctx.sfx('fanfare'); ctx.confetti();
+      ctx.sfx('fanfare'); ctx.sfx('rankup'); ctx.confetti();
       banner(`<span class="bic">${HEART_SVG}</span><div><small>부활! 다시 무대로</small><b>${namesHtml(b.revived.map(P))}</b></div>`, { cls: 'revived-banner', ms: 2800 });
     } else if (b.revive) {
       banner(`<span class="bic">${icon('mood-smile')}</span><div><small>이번엔 아무도 부활하지 못했어요</small><b>다음 기회에!</b></div>`, { cls: 'out-banner', ms: 2400 });
     } else if (b.out?.length) {
-      ctx.sfx('whoosh');
+      ctx.sfx('out');
       banner(`<span class="bic">${icon('mood-smile')}</span><div><small>아쉽게 탈락! 관객석에서 계속 풀어요</small><b>${namesHtml(b.out.map(P))}</b></div>`, { cls: 'out-banner', ms: 2600 });
     }
     renderBellHead();
@@ -365,9 +387,9 @@ export function createGame(root, ctx) {
     const loud = !ctx.isMuted?.();
     if (short) { ctx.sfx('whoosh'); if (loud) heartbeat(1, 600); }
     else {
-      ctx.bgm(null); ctx.sfx('drum'); if (loud) heartbeat(3, 720);
+      ctx.bgm(null); ctx.sfx('reveal'); if (loud) heartbeat(3, 720);
       [0, 720, 1440].forEach(d => setTimeout(() => { if (intro?.el === box) ctx.st('shake', .22 + d / 5000); }, d));
-      if (x2) setTimeout(() => { if (intro?.el === box) { ctx.sfx('crown'); ctx.confetti(); } }, 1800);
+      if (x2) setTimeout(() => { if (intro?.el === box) { ctx.sfx('rankup'); ctx.confetti(); } }, 1800);
     }
     let done;
     const p = new Promise(r => { done = r; });
@@ -413,7 +435,7 @@ export function createGame(root, ctx) {
       ctx.st('itemFx', m.pid, m.item);
     }
     ctx.race?.itemFx(m.pid, m.item);
-    ctx.sfx('item');
+    ctx.sfx('boost');
   }
 
   function onPaused() {
@@ -508,6 +530,7 @@ export function createGame(root, ctx) {
     }
 
     if (!restore) ctx.sfx('reveal');
+    R('gRv').classList.toggle('good', okN > 0 && !restore);
     if (race) { /* 무대는 쉬는 중: 트랙이 대신 보여 준다 (아래) */ }
     else if (bossR) ctx.st('reveal', map, { big: false });   // 보스전: 캐릭터는 아래 한 줄 그대로 (맞힌 친구만 깡충 → 별 던지기)
     else if (bellR) ctx.st('reveal', map, { big: !bellR.revive && part.length > 0 && part.length <= 8 });
@@ -535,6 +558,7 @@ export function createGame(root, ctx) {
         while (g-- > 0 && fs > 24 && (x.scrollWidth > x.clientWidth + 1 || x.scrollHeight > x.clientHeight + 1)) { fs = Math.max(24, Math.round(fs * .92)); x.style.fontSize = fs + 'px'; }
       }); });
       if (tiles[r.answer]) $('.t-num', tiles[r.answer]).innerHTML = icon('check', '', 3.2);
+      if (tiles[r.answer] && !restore) shine(tiles[r.answer], { delay: 140 });   // 정답 카드: 쾅 키웠다가 빛줄기가 쓱
       if (q.gtype === 'error') { const seg = $(`.gseg[data-i="${r.answer}"]`, R('gPrompt')); if (seg) seg.classList.add('bad'); }
     } else {
       // 쓰기 문제: 정답 크게 + 한 줄 요약 (정답 ✓ N명 · 틀린 답들(이름 없이, 많이 나온 순) · +N)
@@ -577,6 +601,7 @@ export function createGame(root, ctx) {
       ans.innerHTML = `${q.gtype === 'type' ? `<span>정답</span> <b>${esc(r.answerText || '')}</b> · ` : q.gtype === 'error' ? `<span>고치기</span> <b>${esc(r.answerText || '')}</b> · ` : ''}<span>${icon('bulb')}해설</span> <b>${esc(r.explain || '')}</b>${r.ko ? `<small>${esc(r.ko)}</small>` : ''}`;
     } else {
       R('gAnswer').className = 'q-answer';
+      if (!restore && !R('gAnswer').hidden) { R('gAnswer').classList.add('pop'); shine(R('gAnswer'), { delay: 120 }); }   // 쓰기 문제: 정답 줄이 쾅 + 빛줄기
       // 정답 줄이 생기며 문제 칸이 줄어든다 → 큰 단어가 아래로 잘리지 않게 글자를 줄임
       requestAnimationFrame(() => {
         if (tok !== revealToken) return;
@@ -592,21 +617,29 @@ export function createGame(root, ctx) {
     st.hidden = false;
     const fast = r.fastest ? ctx.player(r.fastest) : null;
     const pct = total ? Math.round(okN / total * 100) : 0;
+    const hotList = results.filter(x => x.ok && x.streak >= 3).sort((a, b) => b.streak - a.streak);
+    const hotAll = hotList[0] || null, hotN = hotList.length, maxStreak = hotAll ? hotAll.streak : 0;
     if (bossR) st.innerHTML = bossStatsHtml(r, bossR, okN, total);
     else st.innerHTML = `
       <div class="st-big"><b id="gOkN">0</b><span>/${total}명</span></div>
       <div class="st-lbl">${okN === 0 ? '앗, 다 같이 다시 기억해요!' : pct >= 80 ? '대단해요!' : pct >= 50 ? '정답! 잘했어요' : '정답!'}</div>
       <div class="st-bar"><i style="--w:${pct / 100}"></i></div>
+      ${hotAll && !bellR ? `<div class="st-streak t${hotAll.streak >= 10 ? 3 : hotAll.streak >= 5 ? 2 : 1}"><span class="sk-fl">${icon('flame')}</span><div><b>${hotAll.streak}연속 정답!</b><small>${esc(ctx.player(hotAll.pid)?.name || '')}${hotN > 1 ? ` 외 ${hotN - 1}명` : ''}</small></div></div>` : ''}
       ${bellR ? `<div class="st-alive">${HEART_SVG}남은 친구 <b>${bellR.alive}</b>/${bellR.start}</div>` : ''}
       ${fast && !bellR ? `<div class="fast">${avatarHtml(fast, 52)}<div><small>${icon('bolt')}가장 빨리 맞힌 친구</small><b>${plateHtml(fast.name, fast.avatar, { size: 'md', titlePos: 'none' })}</b></div></div>` : ''}
       <button class="btn mid primary next-btn ${bellR?.over && !r.last ? 'bell-go' : ''}" data-g="next">${bellR ? nextLabel(r) : r.last ? `${icon('trophy')}최종 결과` : `다음${icon('arrow-right')}`}<i class="nring"></i></button>
       ${bellR ? bellCtrlHtml(r) : ''}
       ${r.last ? '' : ctx.autoBoxHtml()}`;
     const okTo = bossR ? (bossR.acc | 0) : okN;
+    // 연속 정답 불꽃: 3연속 이상인 친구가 있으면 결과 카드에 불꽃이 점점 커지며 불씨가 튄다
+    if (hotAll && !bossR && !bellR) {
+      const sk = $('.st-streak', st);
+      if (sk && !restore) setTimeout(() => { if (tok === revealToken) sparks($('.sk-fl', sk), 8 + (sk.classList.contains('t3') ? 12 : sk.classList.contains('t2') ? 6 : 0), { cls: sk.classList.contains('t3') ? 'blue' : '', ms: 1300 }); }, 220);
+    }
     if (restore) $('#gOkN', st).textContent = okTo;
     else {
       countUp($('#gOkN', st), 0, okTo, 700);
-      st.animate([{ transform: 'translateX(60px)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 380, easing: 'cubic-bezier(.2,.9,.3,1.2)' });
+      st.animate([{ transform: 'translateX(60px)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 320, easing: 'cubic-bezier(.2,.9,.3,1.2)' });
     }
 
     // 보스전: 별 던지기 → 피해 → 체력 줄기 (→ 단어 먹기 · KO). 역전·왕관·점수 띄우기는 없음 (반 전체가 한 팀)
@@ -616,6 +649,7 @@ export function createGame(root, ctx) {
       await sleep(380);
       if (tok !== revealToken) return;
       ctx.sfx(okN ? 'correct' : 'wrong');
+      pulse(okN ? 'good' : 'soft');
       return;
     }
 
@@ -630,18 +664,21 @@ export function createGame(root, ctx) {
       });
       await sleep(380);
       if (tok !== revealToken) return;
-      ctx.sfx(okN ? 'correct' : 'wrong');
-      if (okN) { ctx.confetti(); flash(); }
+      ctx.sfx(okN ? (maxStreak >= 3 ? 'correct2' : 'correct') : 'wrong', { streak: maxStreak });
+      if (okN) { ctx.confetti(); flash(); } else pulse('soft');
       return;
     }
     if (restore) return;
 
     await sleep(380);
     if (tok !== revealToken) return;
-    ctx.sfx(okN ? 'correct' : 'wrong');
+    // 맞힌 친구가 있으면 '정답' (3연속 이상이면 더 신나는 '정답2'), 아무도 못 맞혔으면 부드러운 '오답' — 빨간 번쩍 없이 보랏빛 은은한 펄스
+    ctx.sfx(okN ? (maxStreak >= 3 ? 'correct2' : 'correct') : 'wrong', { streak: maxStreak });
     if (okN) ctx.confetti();
     floatGains(results, r.fastest);
     celebrate(part, okN, total, tok);
+    if (!okN) pulse('soft');
+    if (maxStreak >= 3 && !bellR) setTimeout(() => { if (tok === revealToken) ctx.sfx('combo', { n: maxStreak }); }, 700);
     if (bellR) { bellSequence(r, results); return; }   // 골든벨: 역전·왕관 대신 목숨 연출
 
     // 역전! (1등이 바뀐 건 따로 크게)
@@ -649,7 +686,7 @@ export function createGame(root, ctx) {
     const ots = overtakesOf(r.ranking || []).filter(o => o.pid !== r.leader || !leaderChange).slice(0, 2);
     await sleep(1000);
     if (tok !== revealToken) return;
-    ots.forEach((o, i) => setTimeout(() => { if (tok === revealToken) { ctx.st('overtake', o.pid, o.passed); ctx.sfx('whoosh'); } }, i * 450));
+    ots.forEach((o, i) => setTimeout(() => { if (tok === revealToken) { ctx.st('overtake', o.pid, o.passed); ctx.sfx('rankup'); } }, i * 450));
     if (ots.length) { await sleep(700 + ots.length * 450); if (tok !== revealToken) return; }
 
     // 왕관 이동
@@ -657,13 +694,13 @@ export function createGame(root, ctx) {
       const lp = ctx.player(r.leader);
       if (leaderChange) {
         ctx.st('overtake', r.leader, [r.prevLeader], { big: true });
-        ctx.sfx('whoosh');
+        ctx.sfx('rankup');
         await sleep(900);
         if (tok !== revealToken) return;
         ctx.st('camFocus', 'leader', { pid: r.leader, hold: 1800 });
       }
       ctx.st('setLeader', r.leader);
-      ctx.sfx('crown');
+      ctx.sfx('rankup');
       if (lp) banner(`<span class="bic">${icon('crown')}</span><div><small>${r.prevLeader ? '1등 역전!' : '1등 등장!'}</small><b>${esc(lp.name)}</b></div>`, { cls: 'leader-banner', ms: 2400 });
     }
   }
@@ -699,11 +736,11 @@ export function createGame(root, ctx) {
     else if (ph === 'question') rc.question({ restore: true });
     else if (ph === 'reveal' || ph === 'board') { rc.question({ restore: true }); rc.after(statsBottom()); }
   }
-  function flash() {
+  function flash(kind = 'good') {
     const frame = $('#frame');
     if (frame) {
-      const f = document.createElement('div'); f.className = 'flash';
-      frame.append(f); setTimeout(() => f.remove(), 600);
+      pulse(kind);
+      if (calm()) return;
       frame.classList.remove('bump'); void frame.offsetWidth; frame.classList.add('bump');
       setTimeout(() => frame.classList.remove('bump'), 500);
     }
@@ -711,8 +748,8 @@ export function createGame(root, ctx) {
   // 정답 순간 연출: 번쩍, 쿵, 전원 정답, 연속 정답 불꽃
   async function celebrate(results, okN, total, tok) {
     if (!okN) return;
-    flash();
-    ctx.st('shake', Math.min(.55, .2 + okN / Math.max(1, total) * .35));
+    flash(total >= 3 && okN === total ? 'all' : 'good');
+    ctx.st('shake', Math.min(.4, .12 + okN / Math.max(1, total) * .25));
     setTimeout(() => ctx.st('shake', 0), 380);
     let t = 700;
     if (total >= 3 && okN === total) {
@@ -728,7 +765,6 @@ export function createGame(root, ctx) {
       if (p) {
         await sleep(t + 1100); t = 0;
         if (tok !== revealToken) return;
-        ctx.sfx('item');
         banner(`<span class="bic">${icon('flame')}</span><div><small>${hot.streak}연속 정답!</small><b>${esc(p.name)}</b></div>`, { cls: 'streak-banner', ms: 2100 });
       }
     }

@@ -195,10 +195,12 @@ export async function createStage(container, opts = {}) {
     // 숫자판 재질 1·2·3 (공동 순위면 시상대 숫자를 바꿔 끼운다: 1·2·2 등. 같은 종류 재질이라 셰이더가 새로 생기지 않음)
     sets.podium.numMats = ['1', '2', '3'].map(n => { const lm = new THREE.MeshBasicMaterial({ map: letterTex(n), transparent: true, toneMapped: false }); own.push(lm); return lm; });
     sets.podium.numPlanes = [];
+    sets.podium.risers = [];   // 시상식 연출: 시상대가 바닥에서 쑥 올라온다 (같은 상자를 세로로 늘릴 뿐, 새 재질·셰이더 없음)
     sets.podium.tops = steps.map(([x, h, c, n]) => {
       const st = mesh(k.rbox(2.6, h, 2.4, .18), M(c), x, h / 2, 0, g);
       const p = new THREE.Mesh(k.G('nplane', () => new THREE.PlaneGeometry(1.1, 1.1)), sets.podium.numMats[+n - 1]); p.position.set(x, h / 2, 1.22); g.add(p);
       sets.podium.stepObjs.push(st, p); sets.podium.numPlanes.push(p);
+      sets.podium.risers.push({ st, pl: p, h, s: 1 });
       return new THREE.Vector3(x, h, 0);
     });
     [[-9, .5, -1.5], [9, .5, -1.5], [-9.5, 1.0, -3.6], [9.5, 1.0, -3.6]].forEach(([x, h, z]) => mesh(k.rbox(9, h, 2.2, .15), M(h > .6 ? '#e3dcf6' : '#efe6fb'), x, h / 2, z, g));
@@ -208,8 +210,10 @@ export async function createStage(container, opts = {}) {
     // spot beams
     const bt = document.createElement('canvas'); bt.width = 4; bt.height = 128; const bg = bt.getContext('2d'); const gr = bg.createLinearGradient(0, 0, 0, 128); gr.addColorStop(0, 'rgba(255,255,255,0)'); gr.addColorStop(1, 'rgba(255,255,255,1)'); bg.fillStyle = gr; bg.fillRect(0, 0, 4, 128);
     const btex = new THREE.CanvasTexture(bt); own.push(btex);
+    sets.podium.beams = [];   // 시상식 연출: 자리마다 빛기둥이 켜진다 ([2등, 1등, 3등] 순서)
     [[-PODX, '#ffe9a8'], [0, '#ffffff'], [PODX, '#ffd0e4']].forEach(([x, c], i) => {
       const bm = new THREE.MeshBasicMaterial({ color: c, map: btex, transparent: true, opacity: .07, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, toneMapped: false }); own.push(bm);
+      sets.podium.beams.push({ m: bm, place: [2, 1, 3][i], base: .07, to: .07 });
       const b = new THREE.Mesh(k.cyl(.25, 1.8, 12, 24, true), bm); b.position.set(x, 6, -.2); g.add(b);
       anim.push(t => { b.rotation.z = Math.sin(t * .8 + i * 2) * .12; });
     });
@@ -306,6 +310,9 @@ export async function createStage(container, opts = {}) {
   let leader = null, crownFly = null;
 
   // ---------- 1등 세리머니 (시상대) ----------
+  let podiumCer = null;   // 시상식 연출 중: { placed:Set<pid> } (아직 안 불린 1·2·3등은 시상대 앞에서 기다린다)
+  let podSway = 0;        // 시상식 카메라 살랑 돌기 (라디안, 카트 레이스 시상식)
+  const riseQ = [];       // 올라오는 중인 시상대 { i, t, d }
   let dancer = null, danceTimer = 0;
   function stopDance() { clearTimeout(danceTimer); if (dancer) { try { dancer.em.stop(); } catch (e) { } dancer = null; } }
   function startDance(pid) {
@@ -524,7 +531,10 @@ export async function createStage(container, opts = {}) {
     } else {
       const top = podiumPids.map(id => players.get(id)).filter(Boolean);
       const rest = list.filter(p => !top.includes(p));
-      top.forEach((p, i) => { if (i < 3) { homes.set(p, sets.podium.tops[i].clone().add(SET.podium)); scales.set(p, 1.3); } });
+      top.forEach((p, i) => { if (i < 3) {
+        const placed = !podiumCer || podiumCer.placed.has(p.pid);
+        homes.set(p, placed ? sets.podium.tops[i].clone().add(SET.podium) : new THREE.Vector3(SET.podium.x + [0, -PODX - 2.9, PODX + 2.9][i], 0, [2.9, 2.3, 2.3][i])); scales.set(p, 1.3);
+      } });
       const spots = []; [[.5, -1.5], [1.0, -3.6], [0, .9]].forEach(([y, z]) => { for (let j = 0; j < 6; j++) [-1, 1].forEach(s => spots.push(new THREE.Vector3(SET.podium.x + s * (5.9 + j * 1.3), y, z))); });
       rest.forEach((p, i) => { const s = spots[i % spots.length].clone(); if (i >= spots.length) s.x += .5; homes.set(p, s); scales.set(p, .9); });
     }
@@ -539,7 +549,7 @@ export async function createStage(container, opts = {}) {
       if (p.dropping) { p.jump.to.copy(h); return; }
       if (modeChanged) { const d = p.pos.distanceTo(h); let delay = i * .025 + Math.random() * .2;
         if (mode === 'podium' && podiumBell) { if (podiumBell.includes(p.pid)) delay = 1.6 + podiumBell.indexOf(p.pid) * .2; }
-        else if (mode === 'podium') { const ti = podiumPids.indexOf(p.pid); if (ti >= 0 && ti < 3) delay = [2.0, 1.4, .8][ti]; }
+        else if (mode === 'podium') { const ti = podiumPids.indexOf(p.pid); if (ti >= 0 && ti < 3) delay = podiumCer ? .3 + ti * .12 : [2.0, 1.4, .8][ti]; }
         jump(p, h, { h: Math.min(9, 2 + d * .18), d: .9 + Math.min(.6, d * .01), delay }); p.walkTo = null; }
       else if (mode !== 'lobby' && (!prev || prev.distanceTo(h) > .05)) { const far = prev && Math.abs(prev.y - h.y) > 1; jump(p, h, { h: far ? 2.2 : .8, d: far ? .75 : .45, delay: Math.random() * .15 }); }
     });
@@ -557,7 +567,8 @@ export async function createStage(container, opts = {}) {
     const off = mode === 'game' ? (V - Vd) / 2 : 0;
     cam.left = -V * aspect / 2; cam.right = V * aspect / 2; cam.top = V / 2 + off; cam.bottom = -V / 2 + off;
     const zf = camFx.z, zoom = zf * (1 - shakeAmp * .02); cam.zoom = zoom; cam.updateProjectionMatrix();
-    const d = new THREE.Vector3(Math.sin(camState.az) * Math.cos(camState.el), Math.sin(camState.el), Math.cos(camState.az) * Math.cos(camState.el));
+    const az = camState.az + (podSway && mode === 'podium' ? Math.sin(now * .6) * podSway : 0);
+    const d = new THREE.Vector3(Math.sin(az) * Math.cos(camState.el), Math.sin(camState.el), Math.cos(az) * Math.cos(camState.el));
     cam.position.copy(camState.t).addScaledVector(d, 60);
     if (shakeAmp > .002) cam.position.add(new THREE.Vector3(rnd(-1, 1), rnd(-1, 1), 0).multiplyScalar(shakeAmp * .35));
     cam.lookAt(camState.t);
@@ -591,6 +602,8 @@ export async function createStage(container, opts = {}) {
     shakeAmp *= Math.exp(-dt * 5); applyCam();
     { const vl = sets.game.veil, vm = vl.material; if (Math.abs(vm.opacity - veilT) > .002) vm.opacity += (veilT - vm.opacity) * Math.min(1, dt * 4); else vm.opacity = veilT; vl.visible = vm.opacity > .003; }
     anim.forEach(f => f(now));
+    if (riseQ.length) riseTick(dt);
+    if (mode === 'podium' && sets.podium.beams) sets.podium.beams.forEach(b => { if (Math.abs(b.m.opacity - b.to) > .002) b.m.opacity += (b.to - b.m.opacity) * Math.min(1, dt * 4); });
     const camYaw = camState.az;
     players.forEach(p => {
       if (!p.av) return; const av = p.av;
@@ -663,6 +676,21 @@ export async function createStage(container, opts = {}) {
     confettiP.tick(dt, camState.V * .55, 1.6, false); sparkP.tick(dt, 2.5, 1.5, true); puffP.tick(dt, 2, 3, true);
     if (mode === 'podium') { fireT -= dt; if (fireT < 0) { fireT = rnd(.5, 1.1); const V = camState.V; const c = new THREE.Vector3(rnd(-V * .75, V * .75), rnd(V * .1, V * .42), -3); const col = PAL[Math.floor(Math.random() * PAL.length)];
       for (let i = 0; i < 34; i++) sparkP.spawn(q => { const a = i / 34 * Math.PI * 2, s = rnd(3.2, 4.2); q.p.copy(c); q.v.set(Math.cos(a) * s, Math.sin(a) * s, 0); q.r.set(0, 0, a); q.w.set(0, 0, 4); q.s = rnd(.3, .45); q.life = q.max = rnd(.9, 1.3); q.c = new THREE.Color(i % 4 ? col : 0xffffff); }); } }
+  }
+  // 시상대 올라오기: 바닥에서 쑥 (살짝 넘쳤다가 제자리). 세로로만 늘려서 새 그릴 것이 없다
+  const backOut = q => { const c1 = 1.70158, c3 = c1 + 1, u = q - 1; return 1 + c3 * u * u * u + c1 * u * u; };
+  function setRise(i, s) {
+    const r = sets.podium.risers[i]; if (!r) return; r.s = s;
+    const e = Math.max(.001, s);
+    r.st.scale.y = e; r.st.position.y = r.h / 2 * e;
+    r.pl.scale.y = e; r.pl.position.y = r.h / 2 * e;
+  }
+  function riseTick(dt) {
+    for (let n = riseQ.length - 1; n >= 0; n--) {
+      const w = riseQ[n]; w.t += dt; const q = Math.min(1, w.t / w.d);
+      setRise(w.i, backOut(q));
+      if (q >= 1) { setRise(w.i, 1); riseQ.splice(n, 1); }
+    }
   }
   function crownTargetWorld(p) { p.av.group.updateMatrixWorld(true); return p.av.crownAnchor.getWorldPosition(new THREE.Vector3()); }
   function overlay() {
@@ -741,7 +769,7 @@ export async function createStage(container, opts = {}) {
       players.forEach(p => { if (!seen.has(p.pid) && !p.leaving) { p.leaving = true; p.leaveT = 0; sparkBurst(p.pos.clone().add(new THREE.Vector3(0, .8, 0)), 14); puff(p.pos.clone()); if (crown.parent === p.av.crownAnchor) { scene.attach(crown); crown.visible = false; leader = null; } changed = true; } });
       if (changed) { layout(true); warm(); }
     }),
-    setMode: safe('setMode', m => { if (!CAM[m] || m === mode) return; clearTimeout(reactH); reactBig = false; mode = m; if (m !== 'podium') stopDance(); resetPose(); camTo(1, 0, 0, .5); if (m === 'lobby') players.forEach(p => setFlame(p, 0));
+    setMode: safe('setMode', m => { if (!CAM[m] || m === mode) return; clearTimeout(reactH); reactBig = false; mode = m; if (m !== 'podium') { stopDance(); podiumCer = null; podSway = 0; riseQ.length = 0; sets.podium.risers.forEach((r, i) => setRise(i, 1)); sets.podium.beams.forEach(b => { b.to = b.m.opacity = b.base; }); } resetPose(); camTo(1, 0, 0, .5); if (m === 'lobby') players.forEach(p => setFlame(p, 0));
       if (m !== 'podium') podiumBell = null;
       players.forEach(updHearts);
       layout(true, true); setCamMode(m); if (m !== 'podium') fireT = 0; }),
@@ -848,6 +876,11 @@ export async function createStage(container, opts = {}) {
       sets.podium.numPlanes.forEach((pl, i) => { const r = Math.max(1, Math.min(3, (o && o.ranks && +o.ranks[i]) || i + 1)); pl.material = sets.podium.numMats[r - 1]; });
       podiumBell = o && o.bell && Array.isArray(o.bell.winners) && o.bell.winners.length ? o.bell.winners.filter(id => players.has(id)) : null;
       if (podiumBell && !podiumBell.length) podiumBell = null;
+      // o.ceremony: 시상대가 3등 → 2등 → 1등 차례로 올라오고(podiumPlace) 친구들은 그 앞에서 기다린다. 아니면 예전처럼 바로 다 서 있음
+      podiumCer = o && o.ceremony && !podiumBell ? { placed: new Set() } : null;
+      riseQ.length = 0;
+      sets.podium.risers.forEach((r, i) => setRise(i, podiumCer ? 0 : 1));
+      sets.podium.beams.forEach(b => { b.to = b.m.opacity = podiumCer ? .03 : b.base; });
       if (mode !== 'podium') { mode = 'podium'; layout(true, true); setCamMode('podium'); } else layout(true, true);
       players.forEach(p => { p.mood = podiumBell && !podiumBell.includes(p.pid) ? 'idle' : 'happy'; if (p.chk) { p.chk.remove(); p.chk = null; } });
       if (podiumBell) {
@@ -857,9 +890,54 @@ export async function createStage(container, opts = {}) {
         stopDance(); if (win.length === 1) { const dp = win[0]; danceTimer = setTimeout(() => { if (!disposed && mode === 'podium') startDance(dp); }, 3800); }
         return;
       }
+      stopDance();
+      if (podiumCer) return;   // 연출 모드: 왕관·색종이·춤은 podiumPlace 가 순서대로
       setTimeout(() => { if (disposed) return; if (podiumPids[0]) api.setLeader(podiumPids[0]); api.confetti(); }, 2600);
-      stopDance(); const dp = podiumPids.length ? pickDancer(podiumPids, o || {}) : null;
+      const dp = podiumPids.length ? pickDancer(podiumPids, o || {}) : null;
       if (dp) danceTimer = setTimeout(() => { if (!disposed && mode === 'podium') startDance(dp); }, 3500);
+    }),
+    // 시상식 연출 준비: 시상대를 먼저 바닥으로 내려 둔다 (setMode('podium') 직전에 부른다)
+    podiumPrep: safe('podiumPrep', () => { podiumCer = { placed: new Set() }; riseQ.length = 0; sets.podium.risers.forEach((r, i) => setRise(i, 0)); sets.podium.beams.forEach(b => { b.to = b.m.opacity = .03; }); }),
+    // 시상식 연출 (podium(..., {ceremony:true}) 뒤): place 자리의 시상대가 올라오고, 그 친구가 폴짝 올라서고, 빛기둥이 켜진다
+    // o: { dancer: 1등 춤 켜기(기본 켬), lap: 1등이 시상대 앞을 한 바퀴 (카트 레이스) }
+    podiumPlace: safe('podiumPlace', (place, o = {}) => {
+      if (mode !== 'podium') return;
+      const i = place - 1; if (!sets.podium.risers[i]) return;
+      riseQ.push({ i, t: 0, d: .6 });
+      const bm = sets.podium.beams.find(b => b.place === place); if (bm) bm.to = place === 1 ? .36 : .22;
+      const top = sets.podium.tops[i].clone().add(SET.podium);
+      const pid = podiumPids[i], p = pid ? players.get(pid) : null;
+      shakeAmp = Math.max(shakeAmp, calm() ? .05 : .3);
+      puff(new THREE.Vector3(top.x - 1.2, .2, 1.5), 6); puff(new THREE.Vector3(top.x + 1.2, .2, 1.5), 6);
+      if (p && p.av && podiumCer && !podiumCer.placed.has(pid)) {
+        podiumCer.placed.add(pid); p.home = top.clone(); p.scaleT = 1.3; p.mood = 'happy';
+        if (p.run) p.run = null;
+        jump(p, p.home, { h: 3.8, d: .85, delay: .32 });
+        setTimeout(() => { if (disposed || !p.av || mode !== 'podium') return; sparkBurst(p.pos.clone().add(new THREE.Vector3(0, 1.8 * p.scale, 0)), place === 1 ? 52 : 28, place === 1 ? [0xffe27a, 0xffffff, 0xffb21e] : [0xffffff, 0xff9cc0, 0xa8d4ff], place === 1 ? 7 : 5); p.av.bounce(.4); }, 1050);
+      }
+      if (place === 1 && pid) {
+        setTimeout(() => { if (!disposed && mode === 'podium') api.setLeader(pid); }, 1250);   // 왕관이 머리에 쏙
+        stopDance();
+        if (o.lap) { setTimeout(() => { if (!disposed && mode === 'podium') api.victoryLap(pid); }, 2300); }
+        else if (o.dancer !== false) { const dp = pickDancer(podiumPids, o); if (dp) danceTimer = setTimeout(() => { if (!disposed && mode === 'podium') startDance(dp); }, 2300); }
+      }
+    }),
+    // 시상식 카메라: z 배율로 천천히 다가가기(push-in, 기본 anchor 는 시상대 가운데), sway 는 좌우로 살랑 도는 정도(라디안)
+    podiumCam: safe('podiumCam', (o = {}) => {
+      if (mode !== 'podium') return;
+      podSway = calm() ? 0 : +o.sway || 0;
+      camTo(o.z || 1, o.ax || 0, o.ay || 0, o.d || 1.6);
+    }),
+    // 카트 레이스 시상식: 우승자가 시상대에서 내려와 앞을 한 바퀴 신나게 뛰고 다시 올라간다
+    victoryLap: safe('victoryLap', pid => {
+      const p = players.get(pid); if (!p || !p.av || p.leaving || mode !== 'podium' || calm()) return;
+      stopDance(); p.jump = null; p.hops = 0; p.dropping = false;
+      const bx = SET.podium.x, z = 3.0, home = p.home.clone();
+      const pts = [p.pos.clone(), new THREE.Vector3(bx - 1.6, 0, z), new THREE.Vector3(bx - 7.2, 0, z - .3), new THREE.Vector3(bx + 7.2, 0, z - .3), new THREE.Vector3(bx + 1.6, 0, z), home];
+      const durs = [.55, 1.1, 1.9, 1.1, .6], hops = [Math.min(5, home.y * 1.3), 0, 0, 0, Math.min(5, home.y * 1.3)];
+      p.run = { pts, durs, hops, seg: 0, t: 0, onSeg: i => { if (i === 2 || i === 3) { p.tempMood = 'happy'; p.tempUntil = now + 1; sparkBurst(p.pos.clone().add(new THREE.Vector3(0, 1.4 * p.scale, 0)), 26, [0xffe27a, 0xffffff, 0xff9cc0], 5); } } };
+      const total = durs.reduce((a, b) => a + b, 0) + .3;
+      setTimeout(() => { if (!disposed && mode === 'podium') startDance(pid); }, total * 1000);
     }),
     // 시상식 화면에서 시상대가 올 가로 자리 (0..1, 오른쪽 순위판을 피해 왼쪽 빈 곳 가운데). 카메라만 옆으로 민다
     podiumView: safe('podiumView', (o = {}) => {
@@ -870,11 +948,11 @@ export async function createStage(container, opts = {}) {
     // 시상대 1·2·3 자리 윗면 앞쪽의 화면 좌표 (카메라가 시상식 자리에 다 온 뒤 기준, 컨테이너 px). 이름 카드를 시상대 위에 맞출 때
     podiumSpots: () => {
       try {
-        const sv = { t: camState.t.clone(), el: camState.el, az: camState.az, V: camState.V }, z = camFx.z, sh = shakeAmp, md = mode, c = CAM.podium;
-        camState.t.copy(c.t); camState.el = c.el; camState.az = c.az; camState.V = c.V; camFx.z = 1; shakeAmp = 0; mode = 'podium';
+        const sv = { t: camState.t.clone(), el: camState.el, az: camState.az, V: camState.V }, z = camFx.z, sh = shakeAmp, md = mode, c = CAM.podium, sw = podSway;
+        camState.t.copy(c.t); camState.el = c.el; camState.az = c.az; camState.V = c.V; camFx.z = 1; shakeAmp = 0; mode = 'podium'; podSway = 0;
         applyCam(); cam.updateMatrixWorld(true);
         const out = sets.podium.tops.map(t => { const w = t.clone().add(SET.podium); const [x, y] = project(w.x, w.y, w.z + 1.2); const [x2] = project(w.x + 1.3, w.y, w.z + 1.2); return { x, y, w: Math.abs(x2 - x) * 2 }; });
-        camState.t.copy(sv.t); camState.el = sv.el; camState.az = sv.az; camState.V = sv.V; camFx.z = z; shakeAmp = sh; mode = md;
+        camState.t.copy(sv.t); camState.el = sv.el; camState.az = sv.az; camState.V = sv.V; camFx.z = z; shakeAmp = sh; mode = md; podSway = sw;
         applyCam(); cam.updateMatrixWorld(true);
         return { spots: out, cw, ch };
       } catch (e) { return null; }

@@ -8,6 +8,8 @@
 <link rel="stylesheet" href="/shared/sticker.css">
 <link rel="stylesheet" href="/shared/plate.css">
 <link rel="stylesheet" href="/me/me.css">
+<link rel="stylesheet" href="/shared/season.css">
+<script src="/shared/season.js" defer></script>
 <script type="importmap">{"imports":{"three":"/vendor/three.module.min.js"}}</script>
 </head>
 <body>
@@ -57,6 +59,30 @@
     <h1>썸어스 포인트</h1>
     <a class="me-av" id="ava" href="/play?edit=1&amp;from=me" aria-label="내 캐릭터"></a>
   </header>
+
+  <!-- 내 카드: 캐릭터 · 이름 · 반 · 칭호 · 숫자 5개 (칭호는 기록으로 폰에서 계산: me/titles.js) -->
+  <section class="pc-wrap" id="pcWrap" aria-label="내 카드" hidden>
+    <article class="pcard loading" id="pcard" data-tier="0">
+      <div class="pc-frame"><div class="pc-in">
+        <div class="pc-rib"><b>…</b></div>
+        <div class="pc-stars" aria-hidden="true"></div>
+        <div class="pc-av" id="pcAv"></div>
+        <div class="pc-name" id="pcName"></div>
+        <div class="pc-cls" id="pcCls"></div>
+        <div class="pc-sub" id="pcSub"></div>
+        <div class="pc-stats" id="pcStats"></div>
+        <div class="pc-brand">말랑 워드 레이스 · 썸어스</div>
+      </div></div>
+      <i class="pc-holo" aria-hidden="true"></i>
+      <i class="pc-spark s1" aria-hidden="true"></i><i class="pc-spark s2" aria-hidden="true"></i>
+    </article>
+    <div class="pc-next" id="pcNext"></div>
+    <div class="pc-act">
+      <button class="btn pink" id="pcSave" type="button"><i data-i="download"></i>카드 저장</button>
+      <button class="btn soft" id="pcAll" type="button" aria-expanded="false"><i data-i="medal"></i>칭호 모아보기</button>
+    </div>
+    <div class="pc-all card" id="pcAllList" hidden></div>
+  </section>
 
   <div class="who"><span id="myName" class="my-np"></span><span id="myClass"></span><span class="rank-chip" id="myRank" hidden></span></div>
 
@@ -135,6 +161,16 @@
     <button class="btn pink s-go" id="rwSend" type="submit">신청하기</button>
     <button class="btn soft s-no" id="rwNo" type="button">닫기</button>
   </form>
+</div>
+
+<div class="sheet-wrap" id="cardSheet" hidden>
+  <div class="sheet card cd-sheet">
+    <h3>내 카드 저장</h3>
+    <img id="cardImg" alt="내 카드 그림" width="270" height="360">
+    <p>이미지를 꾹 눌러서 저장하거나, 아래 버튼으로 내려받아요.</p>
+    <a class="btn pink s-yes" id="cardDl" download="말랑카드.png"><i data-i="download"></i>이미지 내려받기</a>
+    <button class="btn soft s-no" id="cardNo" type="button">닫기</button>
+  </div>
 </div>
 
 <div class="toasts" id="toasts" aria-live="polite"></div>

@@ -2,8 +2,9 @@
 // 로그인 정보는 localStorage['wr.stu'] = {token, classId} (폰 게임 화면 /play 와 같은 열쇠)
 import { icon, hydrateIcons } from '/shared/icons.js';
 import { ITEM_SLOTS, SLOTS, SLOT_NAMES, FREE_ITEMS, DEFAULT_RULES, STATS, itemName, ruleLabel, normAvatar } from '/shared/catalog.js';
-import { fillAvatar, blobHtml, cachedThumb, itemThumb, flatPreview, SLOT_IC } from '/play/avatar.js';
+import { fillAvatar, blobHtml, cachedThumb, itemThumb, flatPreview, cachedAvatar, renderAvatar, colorHex, SLOT_IC } from '/play/avatar.js';
 import { plateHtml } from '/shared/plate.js';
+import { renderCard, drawCardPng } from '/me/card.js';
 hydrateIcons();
 
 const KEY = 'wr.stu';
@@ -277,6 +278,7 @@ const MEDAL_TONE = ['', 'm1', 'm2', 'm3'];
 function renderMe(r) {
   const s = r.student, games = r.games || [], log = r.log || [];
   ME.student = s;
+  ME.games = games;
   $('#login').hidden = true;
   $('#me').hidden = false;
   hideBoot();
@@ -324,6 +326,7 @@ function renderMe(r) {
   $('#log').innerHTML = log.length
     ? log.slice(0, 30).map((l) => `<div class="lg"><div class="lg-t"><b>${esc(l.reason || (l.delta > 0 ? '선생님 지급' : '선생님 차감'))}</b><small>${fmtDay(l.at)} ${fmtTime(l.at)}</small></div><div class="lg-d num${l.delta < 0 ? ' neg' : ''}">${l.delta > 0 ? '+' : '−'}${fmt(Math.abs(l.delta))}</div></div>`).join('')
     : '<div class="empty">아직 포인트 내역이 없어요</div>';
+  paintCard();
 }
 
 // 최고 연속 정답 (avatar-state 의 stats.streak 이 있을 때만 네 번째 칸으로)
@@ -338,7 +341,7 @@ function paintStreak() {
 }
 
 /* ================= 내 캐릭터 (잠금 해제 진행) ================= */
-const ME = { student: null, avState: null, showAll: false };
+const ME = { student: null, avState: null, avTried: false, games: [], showAll: false };
 const UNIT = (stat) => (stat === 'days' ? '일' : stat === 'correct' ? '개' : '번');
 async function loadChar() {
   const stu = readStu();
@@ -346,6 +349,7 @@ async function loadChar() {
   let st = null;
   try { st = await api('/api/student/avatar-state', null, stu.token); } catch { st = null; }
   ME.avState = st && Array.isArray(st.unlocked) ? st : null;
+  ME.avTried = true;
   renderChar();
 }
 function renderChar() {
@@ -355,6 +359,7 @@ function renderChar() {
   const avatar = (st && st.avatar) || ME.student?.avatar;
   paintAvatar($('#charAv'), avatar, 256);
   if (avatar && avatar.animal) { paintAvatar($('#ava'), avatar, 128); paintName(avatar); }
+  paintCard();
   const all = SLOTS.flatMap((k) => ITEM_SLOTS[k].filter((i) => i.id !== 'none').map((i) => `${k}:${i.id}`));
   const unlocked = new Set(st ? st.unlocked : FREE_ITEMS);
   const have = all.filter((k) => unlocked.has(k)).length;
@@ -424,6 +429,68 @@ function countUp(el, from, to) {
 
 function hideBoot() { const b = $('#boot'); if (b && !b.classList.contains('out')) { b.classList.add('out'); setTimeout(() => b.remove(), 400); } }
 
+
+/* ================= 내 카드 (프로필 · 칭호 · PNG 저장) ================= */
+const PC = { last: null, file: null, sig: '', busy: false, prep: 0, url: '' };
+function paintCard() {
+  const s = ME.student;
+  if (!s) return;
+  const avatar = (ME.avState && ME.avState.avatar) || s.avatar;
+  PC.last = renderCard($('#pcWrap'), { student: s, avatar, avState: ME.avState, games: ME.games, tried: ME.avTried });
+  paintAvatar($('#pcAv'), avatar, 256);
+  // 저장 버튼을 누르는 순간 바로 공유창을 열 수 있게 (iOS 는 누른 직후에만 허용) 미리 그려 둔다
+  clearTimeout(PC.prep);
+  if (!PC.last.loading) PC.prep = setTimeout(() => { cardFile().catch(() => {}); }, 700);
+}
+// 카드 PNG (같은 내용이면 한 번만 그린다)
+async function cardFile() {
+  const r = PC.last, s = ME.student;
+  if (!r || r.loading || !s) return null;
+  const avatar = normAvatar((ME.avState && ME.avState.avatar) || s.avatar || {});
+  const has = !!(avatar && avatar.animal);
+  let url = has ? cachedAvatar(avatar, 256) : null;
+  if (has && !url) url = await renderAvatar(avatar, 256);
+  const sig = JSON.stringify([s.id, s.name, s.className, r.ev.main?.id, r.ev.second?.id, r.stats.games, r.stats.wins, r.stats.streak, r.stats.correct, r.stats.days, !!url, has ? avatar.animal : '']);
+  if (PC.file && PC.sig === sig) return PC.file;
+  const blob = await drawCardPng({ name: s.name, className: s.className || '', avatarUrl: url, avatarColor: has ? colorHex(avatar.color) : '', ev: r.ev, stats: r.stats });
+  if (!blob) return null;
+  PC.file = new File([blob], '말랑카드.png', { type: 'image/png' });
+  PC.sig = sig;
+  return PC.file;
+}
+function openCardSheet(file) {
+  if (PC.url) URL.revokeObjectURL(PC.url);
+  PC.url = URL.createObjectURL(file);
+  $('#cardImg').src = PC.url;
+  $('#cardDl').href = PC.url;
+  $('#cardSheet').hidden = false;
+}
+function closeCardSheet() { $('#cardSheet').hidden = true; }
+async function saveCard() {
+  if (PC.busy) return;
+  PC.busy = true;
+  try {
+    const file = await cardFile();
+    if (!file) { toast('카드를 아직 못 만들었어요. 잠깐 뒤에 다시 눌러 주세요', 'err'); return; }
+    // 폰: 공유창(사진 앱·카톡 등) / 컴퓨터: 내려받기 창
+    if (matchMedia('(pointer: coarse)').matches && navigator.canShare && navigator.canShare({ files: [file] })) {
+      try { await navigator.share({ files: [file], title: '내 말랑 카드' }); return; }
+      catch (e) { if (e && e.name === 'AbortError') return; /* 그 밖의 오류는 아래 저장 창으로 */ }
+    }
+    openCardSheet(file);
+  } catch (e) { console.warn('[me] 카드 저장 실패', e); toast('카드를 저장하지 못했어요', 'err'); }
+  finally { PC.busy = false; }
+}
+$('#pcSave').addEventListener('click', saveCard);
+$('#pcAll').addEventListener('click', () => {
+  const box = $('#pcAllList'), open = box.hidden;
+  box.hidden = !open;
+  $('#pcAll').setAttribute('aria-expanded', String(open));
+  if (open) box.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+});
+$('#cardNo').addEventListener('click', closeCardSheet);
+$('#cardSheet').addEventListener('click', (e) => { if (e.target.id === 'cardSheet') closeCardSheet(); });
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('#cardSheet').hidden) closeCardSheet(); });
 
 /* ================= 썸어스 포인트 보상 ================= */
 const RW = { data: null, tier: null, busy: false, timer: 0, cancelArm: 0 };
@@ -627,6 +694,9 @@ $('#sheetYes').addEventListener('click', () => {
   clearStu();
   $('#sheet').hidden = true;
   shownPts = 0;
+  ME.avState = null; ME.avTried = false; ME.games = [];
+  PC.file = null; PC.sig = '';
+  $('#pcWrap').hidden = true;
   resetRewards();
   showLogin().then(() => toast('로그아웃했어요'));
 });

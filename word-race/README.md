@@ -52,7 +52,7 @@ npm run dev        # http://localhost:8787 (내 컴퓨터에서 미리 보기, �
 | `public/shared/` | 3D 캐릭터(clay.js), 효과음(sfx.js), 통신(net.js), 상수 |
 | `public/data/words.js`, `books-extra.js` | 단어 교재 (중2 YBM 5~8과, 중3, 고1, voca 앱 교재) |
 | `public/data/trivia.js` | 상식 퀴즈 |
-| `public/sounds/` | 효과음 (CC0, 출처는 `CREDITS.md`) |
+| `public/shared/sfx.js` | 효과음·배경음악 (WebAudio로 직접 합성, 파일 없음. 오래된 mp3 목록은 `public/sounds/CREDITS.md`) |
 | `scripts/gen-static.mjs` | `public/`을 Worker 안에 넣는 빌드 (배포할 때 자동 실행) |
 | `CONTRACT.md` | 화면 ↔ 서버 메시지 규격 |
 

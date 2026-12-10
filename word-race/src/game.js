@@ -26,6 +26,7 @@ const DEFAULT_CONFIG = {
   mode: 'solo', teamCount: 2, teamPick: 'auto', kinds: ['mc_en_ko'], order: 'random', count: 20,
   time: { ...DEFAULT_TIME, grammar: 20 }, words: [], pool: [], trivia: [], triviaEvery: 5, boardEvery: 5, auto: false, autoSec: AUTO_SEC.def, finalBoost: true, typo: false,
   grammar: [], grammarMode: 'off', grammarEvery: 3, grammarCount: 10, passageCount: 0, mixOrder: 'mix', style: 'classic', lives: 2,
+  season: 'auto', examDate: '',
 };
 
 // 문법 문제 (public/data/grammar.js 의 item + 파트 정보)
@@ -100,6 +101,19 @@ function cleanTrivia(list) {
   return out;
 }
 
+// 시즌 스킨 (public/shared/season.js): season = off | winter | auto, examDate = 시험 날짜 'YYYY-MM-DD' (없으면 '')
+const SEASONS = ['off', 'winter', 'auto'];
+export const EXAM_YEAR = { min: 2024, max: 2099 };
+/** 'YYYY-MM-DD' 이고 실제 있는 날짜(2월 30일 등 제외), 연도가 2024~2099 이면 그대로, 아니면 '' */
+export function cleanExamDate(v) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(typeof v === 'string' ? v.trim() : '');
+  if (!m) return '';
+  const y = +m[1], mo = +m[2], d = +m[3];
+  if (y < EXAM_YEAR.min || y > EXAM_YEAR.max) return '';
+  const t = new Date(Date.UTC(y, mo - 1, d));
+  return t.getUTCFullYear() === y && t.getUTCMonth() === mo - 1 && t.getUTCDate() === d ? `${m[1]}-${m[2]}-${m[3]}` : '';
+}
+
 /** 빔이 보낸 setup 을 믿지 않고 깨끗하게 */
 export function sanitizeConfig(raw) {
   const c = raw && typeof raw === 'object' ? raw : {};
@@ -133,6 +147,8 @@ export function sanitizeConfig(raw) {
     grammarCount: int(c.grammarCount, 0, 300, 10),
     passageCount: int(c.passageCount, 0, 300, 0),
     mixOrder: c.mixOrder === 'block' ? 'block' : 'mix',
+    season: SEASONS.includes(c.season) ? c.season : 'auto',
+    examDate: cleanExamDate(c.examDate),
   };
 }
 
@@ -1266,7 +1282,7 @@ export class Game {
     const m = {
       t: 'welcome', pid: p.pid, code: this.code, phase: this.phase, mode: this.config.mode, teamPick: this.config.teamPick, teamCount: this.config.teamCount,
       you: this.publicPlayer(p), items: { ...this.itemsOf(p) }, paused: this.paused, total: this.questions.length,
-      style: this.config.style,
+      style: this.config.style, season: this.config.season, examDate: this.config.examDate,
     };
     if (this.isRace && this.phase !== 'lobby') {
       let leader = 0; for (const o of this.players.values()) leader = Math.max(leader, o.score);
@@ -1462,7 +1478,7 @@ export class Game {
   }
   _flushLobby() {
     if (this.phase !== 'lobby') return;
-    const base = { t: 'lobby', count: this.players.size, mode: this.config.mode, teamPick: this.config.teamPick, teamCount: this.config.teamCount, teams: this.teamCounts() };
+    const base = { t: 'lobby', count: this.players.size, mode: this.config.mode, teamPick: this.config.teamPick, teamCount: this.config.teamCount, teams: this.teamCounts(), season: this.config.season, examDate: this.config.examDate };
     const states = new Map();
     for (const p of this.players.values()) {
       if (!p.online) continue;

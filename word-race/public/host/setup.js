@@ -24,6 +24,8 @@ const DEFAULTS = {
   // 게임 방식: classic(기본) | bell(골든벨: 목숨 lives 개, 개인전만, 중간 순위·상식 없음) | race(카트 레이스: 개인전만, 중간 순위·마지막 2배 없음)
   //          | boss(협동 보스전: 반 전체가 까먹구름 공격, 개인전으로 진행, 중간 순위·마지막 2배 없음)
   style: 'classic', lives: 2,
+  // 시즌 스킨 (모든 수업 공통): season = auto | off | winter, examDate = 시험 날짜 'YYYY-MM-DD' 또는 ''
+  season: 'auto', examDate: '',
 };
 // 골든벨 추천 문제 유형: 객관식 → 뜻 쓰기 → 철자 (서버가 쉬운 것부터 차례로 낸다)
 const BELL_KINDS = ['mc_en_ko', 'type_ko', 'type_en'];
@@ -535,6 +537,7 @@ export function createSetup(root, { books, trivia, triviaCats, defaultTime, onCh
       ${!bell && S.triviaOn ? row('몇 문제마다', step('triviaEvery', { min: 2, max: 20, suf: '문제마다' })) : ''}
       ${row('단어 발음', tog('speak'))}
       ${S.kinds.includes('type_en') ? row('오타 봐주기', tog('typo')) : ''}
+      ${row('시즌', `<span class="sx-sea">${seg('season', [['auto', '자동'], ['off', '끄기'], ['winter', '겨울']])}<span class="sx-exl">시험 날짜</span><span class="sx-exam"><input type="date" id="sExam" value="${esc(S.examDate)}" min="2024-01-01" max="2099-12-31" aria-label="시험 날짜"><button class="sx-exx" data-act="examX" aria-label="시험 날짜 지우기" ${S.examDate ? '' : 'disabled'}>×</button></span></span>`, 'sp2 sea')}
       ${who}
     </div>`;
     const nb = $('.advb', box);
@@ -728,7 +731,7 @@ export function createSetup(root, { books, trivia, triviaCats, defaultTime, onCh
     return [names.length ? names[0] + (names.length > 1 ? ` 외 ${names.length - 1}권` : '') : '', total ? `${total}문제` : '', `약 ${mins}분`].filter(Boolean).join(' · ');
   }
   function snapshot() {
-    const { fold, leftTab, ...rest } = S;
+    const { fold, leftTab, season, examDate, ...rest } = S;   // 시즌 설정은 수업마다가 아니라 공통
     const selMap = {};
     for (const b of incBooks()) selMap[b.id] = [...selOf(b)];
     const c = info();
@@ -743,7 +746,7 @@ export function createSetup(root, { books, trivia, triviaCats, defaultTime, onCh
     touched = true;
     if (book) lsSet('wr.sel.' + book.id, [...sel]);
     book = null;
-    const keep = { fold: S.fold, leftTab: S.leftTab };
+    const keep = { fold: S.fold, leftTab: S.leftTab, season: S.season, examDate: S.examDate };
     const time = { ...S.time, ...(snap.time || {}) };
     for (const k of Object.keys(S)) delete S[k];
     Object.assign(S, structuredClone(DEFAULTS), snap, { time, prizes: { ...DEFAULTS.prizes, ...(snap.prizes || {}) } }, keep);
@@ -924,6 +927,7 @@ export function createSetup(root, { books, trivia, triviaCats, defaultTime, onCh
     else if (act === 'eatenAdd') pickEaten(false);
     else if (act === 'eatenOnly') pickEaten(true);
     else if (act === 'eatenX') { try { localStorage.removeItem(EATEN_KEY(className())); } catch { /* */ } renderEaten(); }
+    else if (act === 'examX') { S.examDate = ''; renderAdv(); changed(); }
     else if (act === 'adv') { advOpen = !advOpen; renderAdv(); }
     else if (act === 'booksMore') { booksAll = !booksAll; renderBooks(); }
     else if (act === 'picker') openPicker(t.dataset.tab);
@@ -951,6 +955,7 @@ export function createSetup(root, { books, trivia, triviaCats, defaultTime, onCh
         }).catch(() => onToast?.('로그인 서버에 연결하지 못했어요'));
     }
   });
+  root.addEventListener('change', e => { if (e.target.id === 'sExam') { touched = true; S.examDate = /^\d{4}-\d{2}-\d{2}$/.test(e.target.value) ? e.target.value : ''; renderAdv(); changed(); } });
   $('#sRandN', root).addEventListener('input', e => { touched = true; S.randomN = clamp(+e.target.value || 1, 1, 999); sample = null; if (S.randomOn) syncSel(); else changed(); });
   root.addEventListener('keydown', e => {
     if (e.key === 'Enter' && e.target.id === 'sTpw') $('[data-act="tLogin"]', root)?.click();
@@ -1040,6 +1045,7 @@ export function createSetup(root, { books, trivia, triviaCats, defaultTime, onCh
       trivia: triv,
       triviaEvery: S.triviaOn && triv.length ? S.triviaEvery : 0,
       boardEvery: solo1 ? 0 : S.boardEvery, auto: !!S.auto, autoSec: [3, 6, 10].includes(+S.autoSec) ? +S.autoSec : 6, finalBoost: !solo1 && S.finalBoost !== false, typo: !!S.typo,
+      season: ['off', 'winter'].includes(S.season) ? S.season : 'auto', examDate: /^\d{4}-\d{2}-\d{2}$/.test(S.examDate || '') ? S.examDate : '',
       grammar: [...(S.gOn ? grammarItems() : []), ...(S.pOn ? passageItems() : [])],
       grammarMode: 'counts', grammarCount: S.gOn ? S.gCount : 0, passageCount: S.pOn ? S.pCount : 0, mixOrder: S.mixOrder,
       academy: tToken && S.classId

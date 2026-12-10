@@ -11,6 +11,8 @@
 <link rel="stylesheet" href="/shared/sticker.css">
 <link rel="stylesheet" href="/shared/plate.css">
 <link rel="stylesheet" href="/play/play.css">
+<link rel="stylesheet" href="/shared/season.css">
+<script src="/shared/season.js" defer></script>
 <script type="importmap">{"imports":{"three":"/vendor/three.module.min.js"}}</script>
 </head>
 <body>
@@ -322,8 +324,17 @@
       <button class="btn cheer c-fire" type="button" data-cheer="fire" aria-label="불꽃 응원"><i data-i="flame"></i></button>
       <button class="btn cheer c-laugh" type="button" data-cheer="laugh" aria-label="웃음 응원"><i data-i="mood-xd"></i></button>
     </div>
-    <button class="btn vib-toggle" id="vibToggle" type="button" aria-label="진동 켜기/끄기"><i data-i="device-mobile-vibration"></i></button>
+    <button class="btn vib-toggle show snd-toggle" id="sndToggle" type="button" aria-label="소리 설정" aria-expanded="false"><i data-i="volume"></i></button>
   </div>
+  <!-- 소리 설정 카드 (스피커 버튼을 누르면 독 위에 열림) -->
+  <div class="card snd-sheet" id="sndSheet" hidden>
+    <button class="snd-row" id="sndOn" type="button" role="switch" aria-checked="true"><i data-i="volume"></i><span>효과음</span><b class="sw"></b></button>
+    <label class="snd-row vol"><i data-i="volume-3"></i><input type="range" id="sndVol" min="0" max="100" step="5" value="60" aria-label="음량"></label>
+    <button class="snd-row" id="sndVib" type="button" role="switch" aria-checked="true" hidden><i data-i="device-mobile-vibration"></i><span>진동</span><b class="sw"></b></button>
+    <button class="snd-row" id="sndBgm" type="button" role="switch" aria-checked="false"><i data-i="music"></i><span>배경음악</span><b class="sw"></b></button>
+  </div>
+  <!-- 최종 화면 색종이(가벼운 CSS 전용) -->
+  <div class="cfl" id="cfl" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
 </div>
 <script type="module" src="/shared/errlog.js"></script>
 <script type="module" src="/play/play.js"></script>

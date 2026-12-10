@@ -1,0 +1,115 @@
+/* 시즌 스킨 (겨울 · 시험 D-day) — /shared/season.js 가 켜고 끈다. 레이아웃은 건드리지 않는다:
+   전부 position:fixed + pointer-events:none, 글자 위를 덮지 않게 내용 "뒤"에 깐다 (빔 화면은 3D 무대 위·화면 UI 아래).
+   색은 :root 변수로 — 겨울이면 바탕이 살짝 차가운 하늘색으로. 글자색(--ink)은 그대로라 대비는 유지. */
+
+/* ---------- 겨울: 차가운 색 ---------- */
+html.season-winter {
+  --bg: #EDF4FC; --paper: #F4F8FD; --soft: #E8F0F8; --line: #D9E5F1; --rule: #D9E5F1; --dot: #D9E5F1; --lip-c: #CFDCEB; --track: #DBE7F4;
+  --sh: 0 1px 0 rgba(70, 100, 140, .05), 0 10px 28px -12px rgba(70, 105, 150, .28);
+  --sh-lg: 0 2px 0 rgba(70, 100, 140, .05), 0 18px 44px -14px rgba(70, 105, 150, .32);
+  --season-a: rgba(190, 218, 255, .72); --season-b: rgba(222, 212, 255, .5);
+}
+html.season-winter body {
+  background:
+    radial-gradient(900px 700px at -10% -15%, var(--season-a), transparent 65%),
+    radial-gradient(900px 760px at 110% 110%, var(--season-b), transparent 65%),
+    var(--bg);
+  background-attachment: fixed;
+}
+html.season-winter .boot { background: var(--bg); }
+
+/* ---------- 겨울: 장식 층 ---------- */
+#seasonFx { position: fixed; inset: 0; z-index: -1; pointer-events: none; overflow: hidden; contain: strict; }
+#seasonFx.on-host { z-index: 1; }          /* 3D 무대 위, #frame(z 10) 아래 */
+#seasonFx * { pointer-events: none; }
+
+/* 빔 화면 무대 색을 아주 살짝 차갑게 (DOM 한 겹, 셰이더 아님) */
+.sf-tint { display: none; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(150, 195, 255, .12), rgba(200, 225, 255, .06) 55%, rgba(255, 255, 255, 0)); }
+.on-host .sf-tint { display: block; }
+
+/* 눈: 조각 최대 40개, transform 만 움직인다 (레이아웃·페인트 없음) */
+.sf-snow { position: absolute; inset: 0; }
+.sf-flake {
+  position: absolute; left: var(--x); top: 0; width: var(--s); height: var(--s); border-radius: 50%;
+  background: #fff; opacity: var(--o); box-shadow: 0 0 0 1px rgba(140, 176, 224, .38), 0 1px 3px rgba(90, 130, 190, .22);
+  transform: translate3d(0, -6vh, 0); animation: sf-fall var(--d) linear var(--dl) infinite; will-change: transform;
+}
+@keyframes sf-fall {
+  0% { transform: translate3d(0, -6vh, 0); }
+  50% { transform: translate3d(var(--dx), 50vh, 0); }
+  100% { transform: translate3d(0, 106vh, 0); }
+}
+#seasonFx.paused .sf-flake, #seasonFx.paused .sf-tw { animation-play-state: paused; }
+
+/* 전구 줄 */
+.sf-top { position: absolute; left: 0; right: 0; top: 0; height: 40px; opacity: .95; }
+.sf-lights { display: block; }
+.sf-tw { animation: sf-tw 2.6s ease-in-out infinite; }
+.sf-tw.b { animation-delay: -1.3s; }
+@keyframes sf-tw { 0%, 100% { opacity: 1; } 50% { opacity: .45; } }
+
+/* 눈 쌓인 땅 + 작은 트리 */
+.sf-ground { position: absolute; left: 0; right: 0; bottom: 0; height: clamp(26px, 5.5vh, 60px); }
+.sf-ground svg { display: block; width: 100%; height: 100%; }
+.on-host .sf-ground { height: clamp(8px, 1.3vh, 16px); }          /* 빔: 무대 아래 이름표를 가리지 않게 얇게 */
+.on-host .sf-tree { bottom: clamp(2px, .8vh, 10px); }
+.sf-tree { position: absolute; left: clamp(6px, 1.6vw, 36px); bottom: clamp(8px, 2vh, 24px); height: clamp(76px, 15vh, 170px); aspect-ratio: 110 / 150; filter: drop-shadow(0 4px 6px rgba(60, 100, 150, .22)); }
+.sf-tree svg { display: block; width: 100%; height: 100%; }
+/* 폰: 작게 (내용 뒤라 가려져도 괜찮지만 가장자리만 살짝) */
+@media (max-width: 600px) {
+  .sf-top { height: 24px; opacity: .8; overflow: hidden; }
+  .sf-top .sf-lights { width: 166.7%; transform: scale(.6); transform-origin: 0 0; }   /* 전구 줄을 60% 로: 위쪽 제목줄 글자를 안 건드리게 */
+  .sf-tree { height: 84px; left: 4px; }
+  .sf-ground { height: 30px; }
+}
+
+/* ---------- 시험 D-day 띠 ---------- */
+#seasonDday {
+  position: fixed; z-index: 30; pointer-events: none; display: flex; align-items: center; justify-content: center;
+  font: 800 13px/1 var(--f-body, Pretendard, system-ui, sans-serif); color: #fff; letter-spacing: -.01em; white-space: nowrap;
+  --dd: #4FA3FF; --dd-d: #2F7FDB;
+  background: var(--dd); box-shadow: 0 3px 0 var(--dd-d), 0 8px 16px -8px rgba(40, 70, 120, .45);
+  animation: sd-in .5s cubic-bezier(.34, 1.56, .64, 1) both;
+}
+#seasonDday .sd-t { overflow: hidden; text-overflow: ellipsis; padding-top: 1px; }
+#seasonDday b { font-family: var(--f-disp, Ssurround, Pretendard, sans-serif); font-weight: 400; letter-spacing: 0; padding: 2px 7px 1px; margin: 0 1px; border-radius: 99px; background: rgba(255, 255, 255, .92); color: var(--dd-d); }
+#seasonDday[data-range="mid"] { --dd: #A98BFF; --dd-d: #8667E6; }
+#seasonDday[data-range="near"] { --dd: #FF8A5C; --dd-d: #E0562A; }
+#seasonDday[data-range="day"] { --dd: #FF6FA0; --dd-d: #E0507F; }
+@keyframes sd-in { from { transform: translate(var(--tx, 0), -140%); opacity: 0; } }
+
+/* 폰 · 내 기록 · 첫 화면: 맨 위 가운데 얇은 알약 (옆 버튼을 안 가린다) */
+#seasonDday.on-phone {
+  top: calc(env(safe-area-inset-top, 0px) + 1px); left: 50%; --tx: -50%; transform: translateX(-50%);
+  height: 17px; padding: 0 10px; border-radius: 0 0 10px 10px; font-size: 10.5px; max-width: calc(100vw - 132px);
+}
+#seasonDday.on-phone { box-shadow: 0 2px 0 var(--dd-d); }
+#seasonDday.on-phone .sd-t { padding-top: 0; }
+#seasonDday.on-phone b { font-size: 10.5px; padding: 1px 5px 0; }
+#seasonDday .sd-short { display: none; }
+@media (max-width: 400px) { #seasonDday .sd-long, #seasonDday .sd-pre { display: none; } #seasonDday .sd-short { display: inline; } }   /* 좁은 폰: 짧은 문구, '시험까지' 는 뺀다 (방 번호 칸을 안 가리게) */
+/* 빔 화면: 오른쪽 위 모서리에 매달린 띠 (화면 UI 는 1920×1080 틀 안, 띠는 그 바깥 가장자리) */
+#seasonDday.on-host {
+  top: 0; right: clamp(10px, 1.6vw, 30px); height: clamp(20px, 2.9vh, 36px); padding: 0 clamp(10px, 1.1vw, 20px); border-radius: 0 0 14px 14px;
+  font-size: clamp(11px, 1.5vh, 18px); max-width: 52vw;   /* 높이 ≈ 화면 위쪽 빈 띠(방 번호 칸 위)보다 작게 */
+}
+#seasonDday.on-host b { font-size: 1.1em; padding: .12em .55em 0; }
+
+@media (prefers-reduced-motion: reduce) {
+  .sf-flake, .sf-tw, #seasonDday { animation: none !important; }
+  .sf-flake { display: none; }
+}
+
+/* ---------- 빔 세부 설정의 "시즌" 줄 (host/setup.js) ---------- */
+.ar.sea .sx-sea { display: flex; align-items: center; gap: 16px; min-width: 0; }
+.ar.sea .sx-sea .seg { flex: none; width: 268px; }
+.sx-exl { font: 800 22px var(--f-body); white-space: nowrap; color: var(--sub); margin-left: 6px; }
+.sx-exam { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.sx-exam input { height: 50px; width: 224px; min-width: 0; border: 0; border-radius: var(--r-xs, 10px); background: var(--soft); padding: 0 12px; font: 800 20px var(--f-body); color: var(--ink); }
+.sx-exam input:focus { outline: 3px solid var(--pink-t, #FFE6EF); background: #fff; }
+.sx-exx { flex: none; width: 46px; height: 46px; border: 0; border-radius: 50%; background: var(--soft); font: 800 28px/1 var(--f-body); color: var(--sub); cursor: pointer; padding: 0 0 3px; }
+.sx-exx:disabled { opacity: .35; cursor: default; }
+body.r43 .ar.sea .sx-sea { gap: 10px; }
+body.r43 .ar.sea .sx-sea .seg { width: 230px; }
+body.r43 .sx-exl { font-size: 20px; margin-left: 0; }
+body.r43 .sx-exam input { width: 196px; font-size: 18px; padding: 0 8px; }

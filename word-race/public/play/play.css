@@ -1145,3 +1145,139 @@ body.kb .itembar { display: none; }
   .bscene *, .bscene .bwrap, .bmini .boss-svg, .bmvp, .bmvp .ms, .bfin *, .bcombo { animation-duration: .01s !important; animation-iteration-count: 1 !important; animation-delay: 0s !important; }
   .hpbar i { transition: none; }
 }
+
+
+/* =====================================================================
+   소리·움직임 다듬기 (juice v1) — transform / opacity 만 쓴다 (낡은 아이폰에서도 부드럽게)
+   ===================================================================== */
+
+/* ---------- 소리 설정 카드 (독의 스피커 버튼) ---------- */
+.snd-sheet { position: absolute; right: calc(var(--sar) + 16px); bottom: calc(var(--sab) + 84px); z-index: 7; width: min(268px, calc(100% - 32px));
+  padding: 6px; border-radius: var(--r); display: flex; flex-direction: column; gap: 2px; transform-origin: 90% 100%; animation: sheetIn .22s var(--spring) both; }
+.snd-sheet[hidden] { display: none; }
+@keyframes sheetIn { from { opacity: 0; transform: translateY(8px) scale(.94); } to { opacity: 1; transform: none; } }
+.snd-row { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 48px; padding: 0 12px; border-radius: var(--r-xs); font-size: 15px; font-weight: 800; color: var(--ink); text-align: left; }
+.snd-row:active { background: var(--soft); }
+.snd-row .ic { font-size: 22px; color: var(--sub); flex: none; }
+.snd-row > span { flex: 1; }
+.snd-row .sw { position: relative; width: 46px; height: 28px; border-radius: 999px; background: var(--track); flex: none; transition: background .2s; }
+.snd-row .sw::after { content: ""; position: absolute; left: 3px; top: 3px; width: 22px; height: 22px; border-radius: 50%; background: #fff; box-shadow: 0 2px 4px rgba(58, 48, 70, .25); transition: transform .22s var(--spring); }
+.snd-row[aria-checked="true"] .sw { background: var(--pass); }
+.snd-row[aria-checked="true"] .sw::after { transform: translateX(18px); }
+.snd-row.vol { cursor: default; }
+.snd-row.vol input { flex: 1; min-width: 0; height: 32px; accent-color: var(--accent); touch-action: pan-x; }
+.snd-sheet.muted .snd-row.vol { opacity: .4; }
+.snd-toggle { margin-left: auto; }
+
+/* ---------- 답 버튼: 누르면 살짝 눌리고, 고른 칸은 통통 + 체크 ---------- */
+.mc:active { transform: translateY(var(--lip)) scale(.97); }
+.mc-grid.done .mc.picked { animation: selPop .42s var(--spring); }
+@keyframes selPop { 0% { transform: translateY(var(--lip)) scale(.93); } 55% { transform: translateY(var(--lip)) scale(1.045); } 100% { transform: translateY(var(--lip)) scale(1); } }
+.mc-grid.done .mc.picked::after { content: ""; position: absolute; right: 12px; top: 12px; width: 34px; height: 34px; border-radius: 50%; background: #fff; animation: chkIn .36s .08s var(--spring) both; }
+.mc-grid.done .mc.picked::before { content: ""; position: absolute; right: 21px; top: 20px; z-index: 1; width: 15px; height: 8px; border-left: 4px solid var(--sd); border-bottom: 4px solid var(--sd); transform: rotate(-45deg); animation: chkFade .2s .26s both; }
+@keyframes chkIn { 0% { transform: scale(0); } 100% { transform: scale(1); } }
+@keyframes chkFade { from { opacity: 0; } to { opacity: 1; } }
+
+/* ---------- 시간: 5초부터 주황, 마지막 3초는 붉은색 + 살살 두근 (깜빡임 없음) ---------- */
+.timer i.hurry { background: var(--orange); animation: none; }
+.timer i.urgent { background: var(--red); animation: barBreath .9s ease-in-out infinite; }
+.timer { transform-origin: 50% 50%; }
+.timer.urgent { animation: timerBeat 1s ease-in-out infinite; }
+.secs.hurry { background: var(--orange); box-shadow: 0 4px 0 var(--orange-d); animation: tick .5s var(--spring); }
+.secs.urgent { background: var(--red); box-shadow: 0 4px 0 var(--red-d); animation: secBeat 1s ease-in-out infinite; }
+@keyframes barBreath { 0%, 100% { opacity: 1; } 50% { opacity: .72; } }
+@keyframes timerBeat { 0%, 100% { transform: scaleY(1); } 50% { transform: scaleY(1.35); } }
+@keyframes secBeat { 0%, 100% { transform: scale(1); } 20% { transform: scale(1.14); } 40% { transform: scale(1); } }
+
+/* ---------- 화면 사이 움직임: 문제는 옆에서, 결과는 톡, 순위는 위에서, 최종은 확대 ---------- */
+#s-q.on { animation: scrSlide .3s cubic-bezier(.2, .8, .3, 1) both; }
+#s-result.on { animation: scrPop .36s var(--spring) both; }
+#s-board.on { animation: scrDrop .4s var(--spring) both; }
+#s-final.on { animation: scrZoom .44s var(--spring) both; }
+@keyframes scrSlide { from { opacity: 0; transform: translateX(30px); } to { opacity: 1; transform: none; } }
+@keyframes scrPop { from { opacity: 0; transform: translateY(10px) scale(.96); } to { opacity: 1; transform: none; } }
+@keyframes scrDrop { from { opacity: 0; transform: translateY(-20px); } to { opacity: 1; transform: none; } }
+@keyframes scrZoom { from { opacity: 0; transform: scale(.94); } to { opacity: 1; transform: none; } }
+
+/* ---------- 정답: 점수 숫자 팝 + 반짝 + 불꽃 커지기 ---------- */
+.gain { position: relative; }
+#gainN, .scn { display: inline-block; }
+.bump { animation: bump .32s var(--spring); }
+@keyframes bump { 50% { transform: scale(1.18); } }
+#s-result.ok.hit #resGain:not([hidden]) { animation: gainPop .6s var(--spring); }
+@keyframes gainPop { 0% { transform: scale(.5); opacity: 0; } 60% { transform: scale(1.16); opacity: 1; } 100% { transform: none; opacity: 1; } }
+#s-result.ok.hit #resGain:not([hidden])::before, #s-result.ok.hit #resGain:not([hidden])::after { content: ""; position: absolute; pointer-events: none; opacity: 0;
+  clip-path: polygon(50% 0, 63% 37%, 100% 50%, 63% 63%, 50% 100%, 37% 63%, 0 50%, 37% 37%); animation: sparkle .95s ease-out both; }
+#s-result.ok.hit #resGain:not([hidden])::before { left: calc(50% - 104px); top: -6px; width: 20px; height: 20px; background: #FFC93C; animation-delay: .2s; }
+#s-result.ok.hit #resGain:not([hidden])::after { right: calc(50% - 108px); top: 16px; width: 15px; height: 15px; background: #FF8FB5; animation-delay: .38s; }
+@keyframes sparkle { 0% { opacity: 0; transform: scale(0) rotate(0); } 35% { opacity: 1; transform: scale(1.2) rotate(40deg); } 100% { opacity: 0; transform: translateY(-10px) scale(.4) rotate(120deg); } }
+#s-result.ok.hit .hero .halo { animation: haloPulse .9s ease-out; }
+@keyframes haloPulse { 0% { transform: scale(.7); opacity: .2; } 60% { transform: scale(1.12); opacity: 1; } 100% { transform: none; opacity: 1; } }
+.streak .fl { animation: flameGrow .8s .2s var(--spring) both; }
+.streak:not([hidden]) .fl svg { transform-origin: 50% 90%; animation: flick 1.1s ease-in-out infinite; }
+@keyframes flameGrow { 0% { transform: scale(.3) rotate(-14deg); } 60% { transform: scale(calc(var(--fs, 1.2) + .14)); } 100% { transform: scale(var(--fs, 1.2)); } }
+@keyframes flick { 0%, 100% { transform: scale(1) rotate(-3deg); } 50% { transform: scale(1.08, 1.16) rotate(3deg); } }
+.streak .dots i.on { animation: dotIn .36s var(--spring) both; animation-delay: calc(var(--i, 0) * .08s + .3s); }
+@keyframes dotIn { 0% { transform: scaleY(.2); opacity: 0; } 100% { transform: none; opacity: 1; } }
+
+/* ---------- 오답: 살살 흔들고 곧 차분하게 (붉은 번쩍임 없음) ---------- */
+#s-result.bad.hit .mine { animation: gShake .6s .2s ease-out; }
+@keyframes gShake { 0%, 100% { transform: none; } 18% { transform: translateX(-6px); } 36% { transform: translateX(5px); } 54% { transform: translateX(-3px); } 72% { transform: translateX(2px); } }
+
+/* ---------- 최종: 등수 팝 · 기록 하나씩 · 메달 · 가벼운 색종이 ---------- */
+.final-wrap.show #finalRankB:not([hidden]) { animation: rankPop .8s var(--spring) both; }
+@keyframes rankPop { 0% { transform: scale(0) rotate(-12deg); opacity: 0; } 55% { transform: scale(1.32) rotate(4deg); opacity: 1; } 100% { transform: none; opacity: 1; } }
+.final-wrap.show .podium .avatar-box { animation: pop .6s .1s var(--spring) both; }
+.final-wrap.show .final-reveal .stats3 > div { animation: statIn .5s var(--spring) both; }
+.final-wrap.show .final-reveal .stats3 > div:nth-child(1) { animation-delay: .35s; }
+.final-wrap.show .final-reveal .stats3 > div:nth-child(2) { animation-delay: .5s; }
+.final-wrap.show .final-reveal .stats3 > div:nth-child(3) { animation-delay: .65s; }
+@keyframes statIn { from { opacity: 0; transform: translateY(14px) scale(.9); } to { opacity: 1; transform: none; } }
+.final-wrap.show .medal { animation: medalPop .7s .55s var(--spring) both; }
+@keyframes medalPop { 0% { transform: rotate(10deg) scale(0); } 60% { transform: rotate(-6deg) scale(1.3); } 100% { transform: rotate(10deg) scale(1); } }
+.final-wrap.show .final-thanks { animation: rise .5s .9s both; }
+.cfl { position: absolute; inset: 0; pointer-events: none; z-index: 30; overflow: hidden; }
+.cfl i { position: absolute; top: -20px; opacity: 0; border-radius: 3px; }
+.cfl.go i { will-change: transform; animation-name: cflFall; animation-timing-function: cubic-bezier(.3, .6, .5, 1); animation-fill-mode: both; }
+.cfl i:nth-child(6n+1) { background: #FF7AA8; } .cfl i:nth-child(6n+2) { background: #5AA9FF; } .cfl i:nth-child(6n+3) { background: #FFC93C; }
+.cfl i:nth-child(6n+4) { background: #2EC4A0; } .cfl i:nth-child(6n+5) { background: #A98BFF; } .cfl i:nth-child(6n) { background: #FF9A6B; }
+@keyframes cflFall { 0% { opacity: 1; transform: translate(0, 0) rotate(0); } 85% { opacity: 1; } 100% { opacity: 0; transform: translate(var(--dx), calc(var(--app-h, 800px) + 30px)) rotate(var(--r)); } }
+.cfl i:nth-child(1) { left: 37%; --dx: -25px; --r: -360deg; animation-delay: 0.2s; animation-duration: 2.14s; width: 8px; height: 14px; }
+.cfl i:nth-child(2) { left: 74%; --dx: 45px; --r: -540deg; animation-delay: 0.45s; animation-duration: 2.29s; width: 8px; height: 14px; }
+.cfl i:nth-child(3) { left: 11%; --dx: 25px; --r: -540deg; animation-delay: 0.12s; animation-duration: 2.6s; width: 8px; height: 16px; }
+.cfl i:nth-child(4) { left: 48%; --dx: -70px; --r: -360deg; animation-delay: 0.32s; animation-duration: 2.62s; width: 8px; height: 16px; }
+.cfl i:nth-child(5) { left: 85%; --dx: 45px; --r: 540deg; animation-delay: 0.02s; animation-duration: 2.3s; width: 9px; height: 14px; }
+.cfl i:nth-child(6) { left: 22%; --dx: 25px; --r: -360deg; animation-delay: 0.27s; animation-duration: 2.61s; width: 9px; height: 12px; }
+.cfl i:nth-child(7) { left: 59%; --dx: 45px; --r: 720deg; animation-delay: 0.32s; animation-duration: 2.44s; width: 8px; height: 16px; }
+.cfl i:nth-child(8) { left: 96%; --dx: -70px; --r: 720deg; animation-delay: 0.1s; animation-duration: 2.71s; width: 11px; height: 14px; }
+.cfl i:nth-child(9) { left: 33%; --dx: 25px; --r: 720deg; animation-delay: 0.46s; animation-duration: 2.43s; width: 9px; height: 12px; }
+.cfl i:nth-child(10) { left: 70%; --dx: 70px; --r: -360deg; animation-delay: 0.04s; animation-duration: 2.37s; width: 11px; height: 14px; }
+.cfl i:nth-child(11) { left: 7%; --dx: 70px; --r: 540deg; animation-delay: 0.14s; animation-duration: 2.98s; width: 8px; height: 16px; }
+.cfl i:nth-child(12) { left: 44%; --dx: 25px; --r: -360deg; animation-delay: 0.38s; animation-duration: 2.24s; width: 11px; height: 14px; }
+.cfl i:nth-child(13) { left: 81%; --dx: -70px; --r: -540deg; animation-delay: 0.38s; animation-duration: 2.62s; width: 10px; height: 14px; }
+.cfl i:nth-child(14) { left: 18%; --dx: 70px; --r: 360deg; animation-delay: 0.3s; animation-duration: 2.62s; width: 11px; height: 12px; }
+.cfl i:nth-child(15) { left: 55%; --dx: -70px; --r: 360deg; animation-delay: 0.24s; animation-duration: 2.7s; width: 8px; height: 16px; }
+.cfl i:nth-child(16) { left: 92%; --dx: 70px; --r: 360deg; animation-delay: 0.32s; animation-duration: 2.99s; width: 11px; height: 14px; }
+.cfl i:nth-child(17) { left: 29%; --dx: 70px; --r: 540deg; animation-delay: 0.44s; animation-duration: 2.41s; width: 11px; height: 14px; }
+.cfl i:nth-child(18) { left: 66%; --dx: -45px; --r: 720deg; animation-delay: 0.06s; animation-duration: 2.15s; width: 10px; height: 12px; }
+.cfl i:nth-child(19) { left: 3%; --dx: 70px; --r: -360deg; animation-delay: 0.2s; animation-duration: 2.93s; width: 11px; height: 12px; }
+.cfl i:nth-child(20) { left: 40%; --dx: -45px; --r: 540deg; animation-delay: 0.2s; animation-duration: 2.35s; width: 9px; height: 14px; }
+.cfl i:nth-child(21) { left: 77%; --dx: 45px; --r: 360deg; animation-delay: 0.35s; animation-duration: 2.99s; width: 11px; height: 12px; }
+.cfl i:nth-child(22) { left: 14%; --dx: -45px; --r: -540deg; animation-delay: 0.09s; animation-duration: 2.31s; width: 9px; height: 12px; }
+.cfl i:nth-child(23) { left: 51%; --dx: 25px; --r: 720deg; animation-delay: 0.09s; animation-duration: 2.35s; width: 9px; height: 14px; }
+.cfl i:nth-child(24) { left: 88%; --dx: 45px; --r: 360deg; animation-delay: 0.3s; animation-duration: 2.39s; width: 9px; height: 16px; }
+
+/* ---------- 골든벨 · 레이스 · 보스: 같은 결로 ---------- */
+.bellbar.last .hrt.on { animation: beat 1.2s ease-in-out infinite; transform-origin: 50% 55%; }                    /* 마지막 목숨은 두근두근 */
+#s-result.b-lost.hit .hero, #s-result.b-elim.hit .hero { animation: gShake .6s .1s ease-out; }                      /* 하트가 깨질 때 살짝 흔들림 */
+#s-result.r-boost.hit .hero { animation: boostPunch .6s ease-out; }
+@keyframes boostPunch { 0% { transform: scale(.94) translateX(-10px); } 45% { transform: scale(1.06) translateX(4px); } 100% { transform: none; } }
+#s-result.k-ok.hit .hero { animation: hitKick .45s ease-out; }
+#s-result.k-ko.hit .hero { animation: koKick .8s ease-out; }
+@keyframes hitKick { 0% { transform: none; } 30% { transform: translateX(6px) scale(1.02); } 100% { transform: none; } }
+@keyframes koKick { 0% { transform: scale(.96); } 25% { transform: scale(1.06) rotate(-1.5deg); } 55% { transform: scale(1.02) rotate(1deg); } 100% { transform: none; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .cfl { display: none; }
+  .timer.urgent, .secs.urgent, .timer i.urgent, .streak:not([hidden]) .fl svg, .bellbar.last .hrt.on { animation: none; }
+}

@@ -140,7 +140,7 @@ export function createBoss(frame, ctx) {
     const sp = add('bs-spark', '', at.x, at.y);
     sp.addEventListener('animationend', () => sp.remove(), { once: true });
     const now = performance.now();
-    if (now - lastPop > 90) { lastPop = now; ctx.sfx('pop'); }
+    if (now - lastPop > 90) { lastPop = now; ctx.sfx('bossHit'); }
     // 숫자가 한 자리에 겹쳐 쌓이지 않게: 맞은 순서대로 좌우·높이를 엇갈리게
     const k = hitK++, lane = [0, -1, 1, -2, 2][k % 5];
     if (k >= 10) return;   // 친구가 많으면 숫자는 앞 10개만 (나머지는 반짝임만 · 합계가 크게 나온다)
@@ -242,7 +242,7 @@ export function createBoss(frame, ctx) {
       if (dmg > 0) {
         totalNum(dmg); setHp(b.hp, b.max, { anim: true, from });
         ctx.sfx('whoosh');
-        if (b.combo >= 2) setTimeout(() => { if (alive(t)) { comboStk(b); ctx.sfx('item'); } }, 380);
+        if (b.combo >= 2) setTimeout(() => { if (alive(t)) { comboStk(b); ctx.sfx('combo', { n: b.combo }); } }, 380);
       } else {
         mood('mad');
         add('bs-taunt', '메롱~ 아무도 못 때렸지롱!');
@@ -273,10 +273,10 @@ export function createBoss(frame, ctx) {
         $l('.bs-ate')?.remove();
         await sleep(260); if (!alive(t)) return;
         $l('.bs-total')?.classList.add('out');
-        koStamp(); ctx.sfx('crown');
+        koStamp(); ctx.sfx('bossKo');
         await sleep(420); if (!alive(t)) return;
         puffs(); fall.classList.add('down'); layer.classList.add('ko');
-        ctx.sfx('fanfare'); ctx.confetti();
+        ctx.sfx('fanfare'); ctx.confetti('cannon');
         await sleep(1300); if (!alive(t)) return;
       }
     })();
@@ -300,6 +300,7 @@ export function createBoss(frame, ctx) {
     if (fb.win) {
       mood('ko'); fall.classList.add('down'); layer.classList.add('ko');
       place('fw', { instant: restore, ms: 900 });
+      if (!restore) { puffs(); setTimeout(() => { if (alive(t)) puffs(); }, 420); }   // 펑! 구름 조각이 흩어진다
       add('bs-ko fin' + (restore ? ' still' : ''), 'KO!').style.top = (spot('fw').y - 110) + 'px';
     } else {
       mood('mad'); layer.classList.add('flee');

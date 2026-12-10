@@ -1,6 +1,7 @@
 // 말랑 워드 레이스 — 빔(호스트) 화면 메인
-import { $, $$, esc, sleep, debounce, josa, ssGet, ssSet, avatarHtml } from './util.js';
+import { $, $$, esc, sleep, debounce, josa, ssGet, ssSet, lsGet, lsSet, avatarHtml } from './util.js';
 import { createConfetti } from './fx.js';
+import { createIntro, calm, pulse } from './juice.js';
 import { toast, modal, closeModal, modalOpen, banner } from './ui.js';
 import { createSetup } from './setup.js';
 import { createLobby } from './lobby.js';
@@ -64,8 +65,11 @@ let sfx = { unlock() {}, play() {}, bgm() {}, setMuted() {}, muted: false };
 let stage = null;
 let unlocked = false;
 let wantBgm = null, curBgm = undefined;
-const playSfx = name => { try { if (unlocked) sfx.play(name); } catch {} };
+// 소리 이름은 소리 담당 파일(shared/sfx.js)에 있는 것만 쓴다. 없는 이름이거나 오류면 조용히 건너뛴다 (절대 던지지 않음)
+const playSfx = (name, opts) => { try { if (unlocked && !document.hidden) sfx.play(name, opts); } catch {} };
+// 배경음: 'lobby' | 'game' | 'climax' | null  (옛 이름 question → game, podium → 끔)
 function bgm(name) {
+  if (name === 'question') name = 'game'; else if (name === 'podium') name = null;
   wantBgm = name;
   if (!unlocked || curBgm === name) return;
   curBgm = name;
@@ -76,9 +80,13 @@ function st(name, ...a) {
   try { stage[name]?.(...a); } catch (e) { console.warn('[stage]', name, e); }
 }
 const confettiFx = createConfetti($('#fxCanvas'));
-function confetti() {
+// 색종이: 기본은 3D 무대 한 방(없으면 2D). 'cannon' 은 시상식용으로 리본·별을 양쪽에서 겹겹이 쏜다 (개수 상한은 fx.js)
+function confetti(kind) {
+  if (kind === 'rain') { confettiFx.rain(calm() ? 20 : 50, { kinds: 'fancy' }); return; }   // 살랑살랑: 3D 한 방 없이 2D 만
   if (stage && typeof stage.confetti === 'function' && !race?.active) st('confetti');
-  else confettiFx.burst(160);
+  else confettiFx.burst(kind === 'cannon' ? 80 : 160, { kinds: 'mix' });
+  if (kind === 'cannon') confettiFx.cannon(calm() ? 30 : 90, { kinds: 'fancy' });
+  else if (kind === 'gold') confettiFx.cannon(70, { kinds: 'gold', colors: confettiFx.GOLD });
 }
 
 const byPid = new Map();
@@ -180,16 +188,39 @@ function showSleep(title = '잠자는 중이에요', sub = '화면을 클릭하�
 const screens = { setup: $('#scrSetup'), lobby: $('#scrLobby'), game: $('#scrGame'), board: $('#scrBoard'), final: $('#scrFinal') };
 // 레이스·보스전 게임 동안은 1920 배치 (시상식·대기실은 다시 화면 비율대로)
 const syncWide = () => setWideLock(!!state.boss || (!!state.race && state.phase !== 'final' && state.phase !== 'lobby'));
+// 화면이 바뀔 때: 들어오는 화면은 방향 있게 미끄러져 들어오고(300ms 안쪽), 나가는 화면은 먼저 140ms 살짝 올라가며 사라진다.
+// (게임 → 순위판 → 시상식 …: 갑자기 툭 나타나지 않게. 대기실·설정 화면은 예전처럼)
+const ENTER = {
+  setup: [[{ opacity: 0, transform: 'scale(.985)' }, { opacity: 1, transform: 'none' }], 320],
+  lobby: [[{ opacity: 0, transform: 'scale(.985)' }, { opacity: 1, transform: 'none' }], 320],
+  game: [[{ opacity: 0, transform: 'translateX(34px) scale(.99)' }, { opacity: 1, transform: 'none' }], 280],
+  board: [[{ opacity: 0, transform: 'translateY(40px) scale(.97)' }, { opacity: 1, transform: 'none' }], 320],
+  final: [[{ opacity: 0, transform: 'scale(.93)' }, { opacity: 1, transform: 'none' }], 350],
+};
+function leaveScreen(n, k) {
+  n.classList.add('leaving');
+  const a = n.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translateY(-14px) scale(.992)' }], { duration: 140, easing: 'ease-in', fill: 'forwards' });
+  let done = false;
+  const end = () => { if (done) return; done = true; try { a.cancel(); } catch {} n.classList.remove('leaving'); if (state.screen !== k) n.hidden = true; };
+  a.onfinish = end; setTimeout(end, 260);
+}
 function show(name) {
   state.screen = name;
   if ((name === 'setup') !== fluidFit) { fluidFit = name === 'setup'; fit(); }
   syncWide();
   if (name === 'setup' || name === 'lobby') ssSet('wr.host.screen', name);
+  const soft = calm() || document.hidden;
   for (const [k, n] of Object.entries(screens)) {
     const on = k === name;
-    if (n.hidden === !on) continue;
-    n.hidden = !on;
-    if (on) n.animate([{ opacity: 0, transform: 'scale(.985)' }, { opacity: 1, transform: 'none' }], { duration: 320, easing: 'ease-out' });
+    if (on) {
+      if (n.classList.contains('leaving')) { n.getAnimations().forEach(a => a.cancel()); n.classList.remove('leaving'); n.hidden = true; }   // 나가는 중이던 화면이 다시 오면 처음부터 들어오기
+      if (!n.hidden) continue;
+      n.hidden = false;
+      const [kf, ms] = ENTER[k];
+      n.animate(kf, { duration: soft ? 120 : ms, easing: 'cubic-bezier(.2,.85,.3,1)' });
+    } else if (!n.hidden) {
+      if (soft || k === 'setup' || k === 'lobby') n.hidden = true; else leaveScreen(n, k);
+    }
   }
   document.body.dataset.screen = name;
   if (name === 'setup' || name === 'lobby') { st('setMode', 'lobby'); bgm('lobby'); }
@@ -217,6 +248,34 @@ function renderCtrl() {
     <button data-c="mute">${icon(muted ? 'volume-3' : 'volume')}<small>${muted ? '소리 켬' : '소리 끔'} <kbd>M</kbd></small></button>
     <button data-c="fs">${icon('maximize')}<small>전체화면 <kbd>F</kbd></small></button>
     ${inGame ? `<button data-c="end" class="warn">${icon('player-stop')}<small>끝내기</small></button>` : ''}`;
+  ctrl.querySelector('[data-c="mute"]')?.before(volumeEl());
+}
+// 소리 크기 (진행 중 컨트롤 바). 값은 shared/sfx.js 가 localStorage(wr.sfx.*)에 저장하고, 여기서도 한 번 더 기억해 둔다
+let volEl = null;
+function syncVol() {
+  if (!volEl) return;
+  const v = typeof sfx.volume === 'number' ? sfx.volume : lsGet('wr.host.vol', .85);
+  const inp = volEl.querySelector('input'), sm = volEl.querySelector('small');
+  inp.value = String(Math.round(v * 100)); sm.textContent = sfx.muted ? '끔' : String(Math.round(v * 100));
+  inp.style.opacity = sfx.muted ? '.45' : '';
+}
+function volumeEl() {
+  if (!volEl) {
+    volEl = document.createElement('label'); volEl.className = 'vol'; volEl.title = '소리 크기';
+    volEl.innerHTML = `${icon('volume')}<input type="range" min="0" max="100" step="5" aria-label="소리 크기"><small></small>`;
+    volEl.querySelector('input').addEventListener('input', e => {
+      const v = (+e.target.value || 0) / 100;
+      try { if (sfx.muted && v > 0) sfx.setMuted(false); sfx.setVolume?.(v); } catch {}
+      lsSet('wr.host.vol', v); syncVol(); renderCtrlMute();
+    });
+  }
+  syncVol();
+  return volEl;
+}
+function renderCtrlMute() {
+  const b = ctrl.querySelector('[data-c="mute"]'); if (!b) return;
+  const muted = !!sfx.muted;
+  b.innerHTML = `${icon(muted ? 'volume-3' : 'volume')}<small>${muted ? '소리 켬' : '소리 끔'} <kbd>M</kbd></small>`;
 }
 ctrl.addEventListener('click', e => {
   const b = e.target.closest('[data-c]');
@@ -236,7 +295,7 @@ async function command(c) {
   if (c === 'next') next();
   else if (c === 'pause') { if (state.phase === 'question') send({ t: state.paused ? 'resume' : 'pause' }); }
   else if (c === 'skip') { if (state.phase === 'question') send({ t: 'skip' }); }
-  else if (c === 'mute') { try { sfx.setMuted(!sfx.muted); } catch {} toast(sfx.muted ? `${icon('volume-3')}소리 꺼짐` : `${icon('volume')}소리 켜짐`, { ms: 1200 }); renderCtrl(); }
+  else if (c === 'mute') { try { sfx.setMuted(!sfx.muted); } catch {} lsSet('wr.host.muted', !!sfx.muted); toast(sfx.muted ? `${icon('volume-3')}소리 꺼짐` : `${icon('volume')}소리 켜짐`, { ms: 1200 }); renderCtrl(); }
   else if (c === 'fs') toggleFs();
   else if (c === 'auto') setAuto(!auto.on);
   else if (c === 'speak') { const on = !speakOn(); setup?.setOpt('speak', on); if (!on) hush(); toast(`${icon('language')}단어 발음 ${on ? '켬' : '끔'}`, { ms: 1200 }); renderCtrl(); }
@@ -393,6 +452,7 @@ function onCheer(m) {
 window.addEventListener('keydown', e => {
   const tag = e.target?.tagName;
   if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || e.ctrlKey || e.metaKey || e.altKey) return;
+  if (intro?.active) { if (e.key === ' ' || e.key === 'Enter' || e.key === 'Escape' || e.key === 'ArrowRight') { e.preventDefault(); intro.skip(); } return; }   // 오프닝 건너뛰기
   if (e.key === 'Escape') {
     if (modalOpen()) closeModal(null);
     else if (setup?.isModalOpen()) setup.closeModal();
@@ -426,7 +486,7 @@ window.addEventListener('keydown', unlock, { capture: true });
 /* =========================================================
    7. 게임 흐름
    ========================================================= */
-let setup = null, lobby = null, game = null, board = null, bossFx = null;
+let setup = null, lobby = null, game = null, board = null, bossFx = null, intro = null;
 const ctx = {
   state, send, now, st, sfx: playSfx, bgm, confetti, player, onlineCount,
   get stage() { return stage; }, hasStage: () => !!stage,
@@ -441,6 +501,7 @@ const ctx = {
   // 패자부활전 열기/취소 → 서버 답 {t:'revive', on, out} 이 오면 버튼이 바뀐다
   revive: on => send(on === false ? { t: 'revive', on: false } : { t: 'revive' }),
   // 발음: 설정이 켜져 있고 소리가 켜져 있을 때만 (다시 듣기 버튼은 force)
+  pulse,
   say: (word, { force = false } = {}) => { if (!force && (!speakOn() || sfx.muted || !unlocked)) return; speakWord(word); },
 };
 function speakOn() { return setup?.settings?.speak !== false; }
@@ -474,7 +535,7 @@ function onRevive(m) {
   if (m.out != null) state.bell.out = m.out;
   toast(m.on ? `<span class="t-heart">♥</span>패자부활전을 열었어요 · 다음 문제는 탈락한 친구만 도전!` : '패자부활전을 취소했어요', { cls: m.on ? 'revive-toast' : '', ms: 2600 });
   game.onRevive(m); board.onRevive?.(m);
-  playSfx(m.on ? 'item' : 'pop');
+  playSfx(m.on ? 'boost' : 'pop');
 }
 
 /* ---------- 협동 보스전 ----------
@@ -544,15 +605,25 @@ function prepRace() {
   }, 1500);
 }
 
-function start() {
-  if (state.phase !== 'lobby') return;
+// 시작: "오늘의 게임" 소개 장면(3초 남짓, 누르면 건너뜀)을 먼저 보여 주고, 끝나는 순간 서버에 start 를 보낸다
+// (서버가 start 를 받자마자 3·2·1 이 시작되기 때문). 소개를 보는 동안 폰은 대기실 그대로.
+let starting = false;
+const unIntro = () => document.body.classList.remove('intro-on');
+async function start() {
+  if (state.phase !== 'lobby' || starting) return;
   if (!onlineCount()) { toast(`${icon('users')}아직 입장한 친구가 없어요`); return; }
   const cfg = setup.buildConfig();
   const hasWords = cfg.words.length && cfg.count > 0, hasExtra = cfg.grammar && cfg.grammar.length && (cfg.grammarCount > 0 || cfg.passageCount > 0);
   if (!hasWords && !hasExtra) { toast(`${icon('alert-triangle')}단어·문법·지문 중 하나 이상 골라 주세요`); show('setup'); return; }
+  starting = true;
   send({ t: 'setup', config: cfg });
-  send({ t: 'start' });
   board.resetTeams();
+  try { if (intro) await intro.play(cfg); } catch (e) { console.warn('intro', e); }
+  starting = false;
+  if (state.phase !== 'lobby') { unIntro(); return; }
+  send({ t: 'start' });
+  // 서버가 곧 countdown 을 보낸다 (그때 intro-on 을 풀고 게임 화면으로). 안 오면 대기실로 되돌림
+  setTimeout(() => { if (state.phase === 'lobby') { unIntro(); st('setMode', 'lobby'); } }, 2600);
 }
 
 async function restart(toSetup) {
@@ -595,6 +666,7 @@ function setPlayers(list, ev) {
 function setConfig(cfg) {
   if (!cfg) return;
   state.config = cfg;
+  window.Season?.apply(cfg);   // 시즌 스킨 (겨울 · 시험 D-day)
   if (state.phase === 'lobby' || state.phase === 'final' || !auto.endsAt) { auto.on = !!cfg.auto; auto.sec = +cfg.autoSec || auto.sec || 6; }
   st('setTeams', cfg.mode === 'team' ? (cfg.teamCount || 2) : null);
   lobby?.render(state.players, cfg);
@@ -662,6 +734,7 @@ function onMsg0(m) {
     case 'hello': return onHello(m);
     case 'players': return setPlayers(m.players, m.event);
     case 'countdown':
+      unIntro();
       document.getElementById('ptsCard')?.classList.remove('show');
       state.phase = 'countdown'; state.paused = false; state.qi = -1;
       confettiFx.clear(); st('clearConfetti');
@@ -847,7 +920,16 @@ async function boot() {
     import('/shared/sfx.js').then(m => m.sfx).catch(e => { console.warn('sfx', e); return null; }),
     ensureRoom().then(() => true).catch(e => { console.warn(e); return false; }),
   ]);
-  if (sfxMod) sfx = sfxMod;
+  if (sfxMod) {
+    sfx = sfxMod;
+    // 저장된 소리 설정 (shared/sfx.js 가 wr.sfx.* 로 직접 기억하니, 그게 없을 때만 빔 쪽 기억으로 채운다)
+    try {
+      const hasOwn = (() => { try { return localStorage.getItem('wr.sfx.vol') != null; } catch { return false; } })();
+      if (!hasOwn) { const v = lsGet('wr.host.vol', null); if (typeof v === 'number') sfx.setVolume?.(v); if (lsGet('wr.host.muted', false)) sfx.setMuted?.(true); }
+      sfx.onChange?.(() => { syncVol(); renderCtrlMute(); });
+    } catch {}
+    syncVol(); renderCtrlMute();
+  }
   try { const nm = await import('/shared/net.js'); if (nm.connect) netConnect = nm.connect; } catch (e) { console.warn('net.js 없음 → 임시 연결', e); }
 
   setup = createSetup(screens.setup, {
@@ -867,6 +949,7 @@ async function boot() {
   game = createGame(screens.game, ctx);
   board = createBoard(screens.board, screens.final, ctx);
   bossFx = createBoss(frame, ctx);
+  intro = createIntro(frame, ctx);
   setConfig(setup.buildConfig());
 
   if (!roomOk) {

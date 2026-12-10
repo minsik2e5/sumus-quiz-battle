@@ -641,6 +641,17 @@ export async function createRace(container, opts = {}) {
   const flagEls = ['t', 'b'].map(c => { const d = document.createElement('div'); d.className = 'rc-flag ' + c; ov.appendChild(d); return d; });
   let rankTop = 476, rankRows = new Map(), finalShown = false, goalShown = false;
   const HEAD_H = 62, ROW_H = 52, MORE_H = 36;
+  // 달린 거리(m)가 바뀌면 숫자가 0.7초 동안 올라간다 (갑자기 툭 바뀌지 않게). 몇 줄뿐이라 가볍다
+  function tweenM(el, to) {
+    if (to == null) { cancelAnimationFrame(el._r); el._v = null; el.textContent = ''; return; }
+    const from = el._v == null ? to : el._v; el._v = to;
+    if (from === to) { if (!el.textContent) el.textContent = to + 'm'; return; }
+    cancelAnimationFrame(el._r);
+    if (to < from || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) { el.textContent = to + 'm'; return; }
+    const t0 = performance.now();
+    const f = now => { const k = Math.min(1, (now - t0) / 700), e = 1 - Math.pow(1 - k, 3); el.textContent = Math.round(from + (to - from) * e) + 'm'; if (k < 1) el._r = requestAnimationFrame(f); };
+    el._r = requestAnimationFrame(f);
+  }
   function renderRank({ hi = null } = {}) {
     const list = [...karts.values()].sort((a, b) => a.rank - b.rank || a.idx - b.idx);
     const n = list.length, st = started();
@@ -671,7 +682,7 @@ export async function createRace(container, opts = {}) {
       row.style.visibility = i < show ? '' : 'hidden';
       row.querySelector('.n').textContent = st ? kt.rank : '';
       row.querySelector('b').textContent = kt.data.name || '';
-      row.querySelector('.m').textContent = st ? `${Math.round(kt.dist)}m` : '';
+      tweenM(row.querySelector('.m'), st ? Math.round(kt.dist) : null);
       const up = movers.get(kt.pid) || 0, em = row.querySelector('em');
       em.className = up > 0 ? 'up' : ''; em.textContent = up > 0 ? `▲${up}` : '';
       row.classList.toggle('p1', st && kt.rank === 1); row.classList.toggle('off', kt.data.online === false); row.classList.toggle('hi', hi === kt.pid); row.classList.toggle('up', up > 0 && hi !== kt.pid);
@@ -772,7 +783,7 @@ export async function createRace(container, opts = {}) {
       if (f.idle) { if (big) sticker(kt, 'idle', 'Zz', 2600); zz(kt, true); }
       try { kt.av.setMood(f.boost || f.pad ? 'wow' : f.ok ? 'happy' : f.spin ? 'sad' : f.idle ? 'sleep' : 'idle'); } catch (e) { }
     });
-    if (nBoost) sfx('item'); else if (nPad) sfx('whoosh');
+    if (nBoost) sfx('boost'); else if (nPad) sfx('whoosh');
     if (nSpin) later(260, () => sfx('pop'));
     // 무리 카메라 (낮고 가까이, 달리는 무리를 따라감)
     camTo(packGoal('drive'), .6, 4.5);
@@ -819,7 +830,7 @@ export async function createRace(container, opts = {}) {
       later(bannerAt, () => {
         if (goal) { goalShown = true; finalShown = true; finalEl.className = 'rc-final goal'; finalEl.innerHTML = `<small>${esc(w?.data.name || '')}${winners.length > 1 ? ` 외 ${winners.length - 1}명` : ''}</small>골인!`; }
         else { finalShown = true; finalEl.className = 'rc-final'; finalEl.innerHTML = '<small>마지막 바퀴!</small>FINAL LAP!'; }
-        void finalEl.offsetWidth; finalEl.classList.add('on'); flagFlash(); lineBurst(goal ? 40 : 24); sfx('fanfare');
+        void finalEl.offsetWidth; finalEl.classList.add('on'); flagFlash(); lineBurst(goal ? 40 : 24); sfx(goal ? 'fanfare' : 'finalLap');
         later(goal ? 2400 : 1900, () => finalEl.classList.remove('on'));
       });
     }
