@@ -205,7 +205,7 @@ export async function runTimingDailyChecks(assert) {
       'V13.192 학생 화면: 10초 맞추기 안의 오늘의 챌린지 카드(목표 · 메시지 · 참여 보너스 · 도전 · 오늘 순위), 시작은 mode만 보낸다(목표는 서버), 순위 탭 · 어제 챔피언');
     assert(ui.includes('class="tm-ghost gh-${k}"') && ui.includes('ghostLine(res.err, res.ghost?.prev)') && ui.includes("res.checked === 'server' ? '' : ghostLine") && css.includes('.tm-ghost{') && css.includes('.tm-ghost-line.up') && ui.includes('NEW BEST'),
       'V13.192 고스트: 결과 눈금자에 어제 · 지난 판 · 내 최고 옅은 마커, 비교 한 줄(가까워지면 초록), 새 기록은 기존 NEW BEST');
-    assert(tui.includes('export async function timingDailyModal()') && tui.includes('dailyCheck(body)') && teacher.includes('${timingDailyEntry()}') && teacher.includes('data-action="timing-daily"') && app.includes("if (d.action === 'timing-daily') return timingDailyModal(A);")
+    assert(tui.includes('export async function timingDailyModal()') && tui.includes('dailyCheck(body)') && teacher.includes('data-action="timing-daily"') && teacher.includes('function makeMenu(') && app.includes("if (d.action === 'timing-daily') return timingDailyModal(A);")
       && css.includes('.tmd-entry-v13192') && css.includes('@media (max-width:720px){.tmd-top-v13192{display:none!important}.tmd-entry-v13192{display:flex}}'),
       'V13.192 선생님 화면: 대시보드 위 "오늘의 챌린지" 버튼(PC) · 입구 카드(폰) → 날짜 · 목표 · 숫자 보임 · 메시지 · 14일 목록');
     assert(games.includes('ag-tm-daily') && build.includes('"v13190.css",\n  "v13192.css",') && build.trim().length > 0 && css.includes('@media (prefers-reduced-motion:reduce)'),
