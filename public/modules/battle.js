@@ -324,8 +324,9 @@ function lobby() {
   const tab = tabOf(B.tab), sub = B.recordSub === 'me' ? 'me' : 'league';
   const pet = g.pet, league = h.league || A.data.league, r = h.record;
   const played = r.wins + r.losses + r.draws;
+  // V13.251 위쪽 카드는 대결 탭에서만 크게, 몬스터 · 던전 · 기록 탭에서는 작은 한 줄(같은 카드가 탭마다 반복되지 않게).
   main(`
-    <section class="yl-hero" style="--arena:url(/assets/battle/${arenaBg()}.webp)" aria-label="야차전">
+    <section class="yl-hero${tab === 'play' ? '' : ' yl-hero-slim'}" style="--arena:url(/assets/battle/${arenaBg()}.webp)" aria-label="야차전">
       <div class="yl-hero-pet">${pet ? avatar(pet.key, { form: pet.form }) : ''}</div>
       <div class="yl-hero-copy">
         <h1><span>${pet ? esc(`${petJosa(petName(pet), '과', '와')} 출전 준비!`) : '야차전'}</span>${pet ? helpButton('skill') : ''}</h1>

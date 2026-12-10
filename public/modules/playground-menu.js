@@ -52,8 +52,11 @@ export function todayLeft(r, yabawi, tab = 'all') {
   return pick.filter(([, left]) => left != null).map(([name, left]) => [name, Math.max(0, Number(left) || 0)]);
 }
 const total = rows => rows.reduce((n, [, left]) => n + left, 0);
+// V13.251 하위 화면 제목 줄 오른쪽의 작은 '오늘 n판'(남은 판이 있는 화면만).
+const leftPill = (r, o, tab) => { const rows = todayLeft(r, o.yabawi, tab); return rows.length ? (total(rows) ? `오늘 ${num(total(rows))}판` : '오늘 다 했어요') : ''; };
 
-const heading = (eyebrow, title) => `<div class="page-heading study-simple-heading premium-page-heading pg-heading"><span class="premium-eyebrow">${eyebrow}</span><h1>${title}</h1></div>`;
+// V13.251 영어 꼬리표(PLAYGROUND)는 뺐다.
+const heading = title => `<div class="page-heading study-simple-heading premium-page-heading pg-heading"><h1>${title}</h1></div>`;
 const wallet = balance => `<button type="button" class="arcade-wallet" data-action="coins" aria-label="코인 지갑 열기"><span>${coin()}<b id="ga-balance">${num(balance)}</b> 코인</span><small>코인 지갑 ${icon('chevron')}</small></button>`;
 
 // 탭 요약 카드: 학습의 '오늘의 추천 학습' 자리. 왼쪽에 탭 아이콘, 그 탭 게임만 센 남은 판.
@@ -102,7 +105,7 @@ function card(view, pill, title, line, ico, left) {
 const recordIcon = () => `<img class="pg-ico" src="/assets/ui/me-records.webp" alt="" width="68" height="68" draggable="false" decoding="async">`;
 function hub(A, o) {
   const r = A.data.rewards || {}, left = tab => total(todayLeft(r, o.yabawi, tab));
-  return `${heading('PLAYGROUND', '놀이터')}${wallet(o.balance)}${summary('all', r, o)}
+  return `${heading('놀이터')}${wallet(o.balance)}${summary('all', r, o)}
   <div class="study-hub-grid study-hub-simple pg-hub">
     ${card('arcade', '', '미니게임', '낚시 · 짝 맞추기 · 벽 통과 · 펫 아레나 · 몬스터 사냥 · 인형뽑기 · 10초 맞추기 · 펫 대행진', menuIcon('menu-arcade', '🎮', o.art), left('arcade'))}
     ${card('tajja', '', '코인 승부', o.yabawi ? '가위바위보 · 야바위' : '가위바위보', menuIcon('menu-tajja', '🃏', o.art), left('tajja'))}
@@ -112,7 +115,8 @@ function hub(A, o) {
   </div>`;
 }
 // 카드를 누른 화면: 위에 '← 놀이터'(학습의 '← 학습'과 같은 모양)와 코인 지갑. 가위바위보 · 야바위 화면은 '← 코인 승부'.
-const subhead = (pill, title, back = ['hub', '놀이터']) => `<div class="study-subhead"><button type="button" class="study-back" data-pg="${back[0]}">${icon('back')} ${back[1]}</button><span class="pill green">${pill}</span></div>
+// V13.251 영어 꼬리표 대신 오른쪽에는 '오늘 n판 남음'(그 화면 게임만 센 것)만 작게 둔다. 코인 줄 · 오늘 남은 판 카드는 놀이터 첫 화면에만 있다.
+const subhead = (pill, title, back = ['hub', '놀이터']) => `<div class="study-subhead"><button type="button" class="study-back" data-pg="${back[0]}">${icon('back')} ${back[1]}</button>${pill ? `<span class="pill green pg-left-pill">${pill}</span>` : ''}</div>
   <div class="page-heading grammar-heading pg-heading"><h1>${title}</h1></div>`;
 
 // V13.210 코인 승부도 미니게임처럼 큰 입구 카드(그림 + 제목 + 내 기록 3칸 + 들어가기). 들어가면 지금 게임 카드 그대로.
@@ -145,13 +149,13 @@ export function yabawiEntry(v = {}, art = ENTRY_ART, yabawiArt = YABAWI_ART) {
 // o: { balance, yabawi, art, games(), party(), rps(), yabawiGame(), market(), shop(), collection() } — 게임 카드는 arcade.js가 넘긴다.
 export function playgroundHtml(A, state, o) {
   const r = A.data.rewards || {}, view = isView(state.view) ? state.view : 'hub';
-  const top = (pill, title) => `${subhead(pill, title)}${wallet(o.balance)}`;
-  if (view === 'arcade') return `${top('ARCADE', '미니게임')}${summary('arcade', r, o)}<section class="ag-group pg-games" aria-label="미니게임">${o.games()}</section>${o.party()}`;
-  if (view === 'tajja') return `${top('TAJJA', '코인 승부')}${summary('tajja', r, o)}<section class="ag-group pg-games" aria-label="코인 승부">${rpsEntry(r.rps)}${o.yabawi ? yabawiEntry(r.yabawi) : ''}</section>`;
-  if (view === 'rps') return `${subhead('ROBO RPS', '가위바위보', ['tajja', '코인 승부'])}${wallet(o.balance)}${o.rps()}`;
-  if (view === 'yabawi') return `${subhead('TAJJA', '야바위', ['tajja', '코인 승부'])}${wallet(o.balance)}${o.yabawi ? o.yabawiGame() : '<section class="ga-card"><p class="ga-note">지금은 야바위가 쉬는 중이에요.</p></section>'}`;
-  if (view === 'shop') return `${top('SHOP', '상점')}${summary('shop', r, o)}${o.shop()}`;
-  if (view === 'records') return `${top('RECORD', '기록')}${records(A, o)}`;
-  if (view === 'market') return `${top('MARKET', '증권거래소')}${r.market_open ? o.market() : '<section class="ga-card"><p class="ga-note">지금은 증권거래소가 닫혀 있어요.</p></section>'}`;
+  const top = (tab, title) => subhead(leftPill(r, o, tab), title);
+  if (view === 'arcade') return `${top('arcade', '미니게임')}<section class="ag-group pg-games" aria-label="미니게임">${o.games()}</section>${o.party()}`;
+  if (view === 'tajja') return `${top('tajja', '코인 승부')}<section class="ag-group pg-games" aria-label="코인 승부">${rpsEntry(r.rps)}${o.yabawi ? yabawiEntry(r.yabawi) : ''}</section>`;
+  if (view === 'rps') return `${subhead('', '가위바위보', ['tajja', '코인 승부'])}${o.rps()}`;
+  if (view === 'yabawi') return `${subhead('', '야바위', ['tajja', '코인 승부'])}${o.yabawi ? o.yabawiGame() : '<section class="ga-card"><p class="ga-note">지금은 야바위가 쉬는 중이에요.</p></section>'}`;
+  if (view === 'shop') return `${top('shop', '상점')}${o.shop()}`;
+  if (view === 'records') return `${top('records', '기록')}${records(A, o)}`;
+  if (view === 'market') return `${top('market', '증권거래소')}${r.market_open ? o.market() : '<section class="ga-card"><p class="ga-note">지금은 증권거래소가 닫혀 있어요.</p></section>'}`;
   return `${hub(A, o)}${o.party()}`;
 }

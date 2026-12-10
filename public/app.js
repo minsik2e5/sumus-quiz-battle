@@ -325,7 +325,7 @@ function signupView(division = A.division) {
   $('#app').innerHTML = `<div class="auth auth-v1327"><form class="auth-form auth-card-v1327 signup-card-v1332" id="signup-form">
     <div class="auth-hero-v1330"><img src="/sumus-logo-green.svg" alt="SUMUS VOCA"><h1>SUMUS <em>VOCA</em></h1><p>나만의 학습 계정을 만들어요</p></div>
     <button type="button" class="auth-back-student" data-back-login>← 로그인으로</button>
-    <div class="auth-title-v1327"><span>JOIN SUMUS</span><h1>학생 회원가입</h1><p>선생님께 받은 가입 코드를 넣어 주세요.</p></div>
+    <div class="auth-title-v1327"><h1>학생 회원가입</h1><p>선생님께 받은 가입 코드를 넣어 주세요.</p></div>
     <div class="signup-code-v13141">
       <label class="field"><span>가입 코드</span><div class="signup-code-row"><input name="code" required maxlength="12" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="예: K7M2QX"><button type="button" class="btn" id="signup-code-check">확인</button></div></label>
       <div class="signup-code-result" id="signup-code-result" aria-live="polite"></div>
@@ -375,7 +375,7 @@ function loginView(role = A.role, division = A.division) {
   const showcaseHtml = `<aside class="auth-show-v1364" aria-hidden="true"><div class="auth-show-in"><span class="auth-show-kicker">${showcase.kicker}</span><h2>${showcase.title}</h2><ul>${showcase.items.map(([i, t, d]) => `<li><span>${icon(i)}</span><div><b>${t}</b><small>${d}</small></div></li>`).join('')}</ul><div class="auth-show-pets">${[1, 2, 3].map(f => `<img src="/assets/pets/dog-${f}.webp" alt="" loading="lazy" decoding="async" width="512" height="512">`).join('')}</div><p class="auth-show-foot">Better Words, A Brighter You</p></div></aside>`;
   $('#app').innerHTML = `<div class="auth auth-v1327 auth-v1364${teacher ? ' is-teacher' : ''}">${showcaseHtml}<form class="auth-form auth-card-v1327" id="login-form">
     <div class="auth-hero-v1330"><span class="auth-motto">Better Words<br>A Brighter You</span><img src="/sumus-logo-green.svg" alt="SUMUS VOCA"><h1>SUMUS <em>VOCA</em></h1><p>매일 쌓이는 나의 영어 성장</p><div class="auth-pet-mini">${avatar("dog")}</div></div>
-    ${teacher ? `<button type="button" class="auth-back-student" data-login-student>← 학생 로그인</button><div class="auth-title-v1327"><span>TEACHER</span><h1>선생님 로그인</h1><p>학생 학습과 시험을 관리하는 전용 화면입니다.</p></div>` : `<div class="division-segment auth-division-v1327"><button type="button" data-division="middle" class="${division === 'middle' ? 'selected' : ''}">중등부</button><button type="button" data-division="high" class="${division === 'high' ? 'selected' : ''}">고등부</button></div><div class="auth-title-v1327"><span>STUDENT</span><h1>로그인</h1><p>${divisionName} 계정으로 시작하세요.</p></div>`}
+    ${teacher ? `<button type="button" class="auth-back-student" data-login-student>← 학생 로그인</button><div class="auth-title-v1327"><h1>선생님 로그인</h1><p>학생 학습과 시험을 관리하는 전용 화면입니다.</p></div>` : `<div class="division-segment auth-division-v1327"><button type="button" data-division="middle" class="${division === 'middle' ? 'selected' : ''}">중등부</button><button type="button" data-division="high" class="${division === 'high' ? 'selected' : ''}">고등부</button></div><div class="auth-title-v1327"><h1>로그인</h1><p>${divisionName} 계정으로 시작하세요.</p></div>`}
     <div class="auth-fields-v1327"><label class="field"><span>아이디</span><input name="username" autocomplete="username" placeholder="아이디" required maxlength="80" autocapitalize="off"></label><label class="field"><span>비밀번호</span><div class="password-wrap"><input name="password" type="password" autocomplete="current-password" placeholder="비밀번호" required maxlength="128"><button type="button" id="toggle-password" aria-label="비밀번호 보기">보기</button></div></label></div>
     <div class="form-error" id="login-error" role="alert"></div>
     <button class="btn primary full auth-submit-v1327" type="submit">${teacher ? '선생님 로그인' : divisionName + ' 로그인'} ${icon('arrow')}</button>
@@ -754,6 +754,10 @@ $('#app').addEventListener('pointerout', event => {
   card.style.setProperty('--rx', '0deg');
   card.style.setProperty('--ry', '0deg');
 });
+// V13.251 단어 학습 '범위' 줄: 펼침 상태를 기억해서 다시 그려도(별표 · 뜻 보기) 그대로 둔다.
+$('#app').addEventListener('toggle', event => {
+  if (event.target.matches?.('[data-vocab-range-pick]')) A.vocabPickOpen = event.target.open;
+}, true);
 $('#app').addEventListener('click', async event => {
   const b = event.target.closest('button'); if (!b || b.disabled || !A.data || A.screen) return;
   // V13.68: the yacha lobby inside its tab answers its own buttons (battle.js).
@@ -800,6 +804,23 @@ $('#app').addEventListener('click', async event => {
       if (d.study === 'grammar') { buttonBusy(b); await ensureGrammarData(); }
       A.studyView = d.study; A.tab = 'practice'; A.practiceRunMode = 'practice'; render(); window.scrollTo(0, 0); return;
     }
+    // V13.251 단어 학습: 시험 구분 + 종류 한 줄 칩(예: "기말 모의고사"). 기말/중간 탭 → 모의고사/교과서 탭을 차례로 누른 것과 같은 결과.
+    if (d.memorizeCombo) {
+      const [period, type] = d.memorizeCombo.split(':');
+      const info = getRanges(A);
+      if (period !== 'all' && period !== A.rangePeriod) {
+        A.rangePeriod = period;
+        const inP = info.codes.filter(code => inPeriod(A, period, code)), mock = inP.filter(code => !/^L\d+$/i.test(String(code)));
+        A.highRangeType = mock.length ? 'mock' : 'textbook';
+        A.ranges[info.key] = info.selected.filter(code => inP.includes(code));
+        if (!A.ranges[info.key].length) A.ranges[info.key] = inP.slice(0, 2);
+        A.target = 20;
+      }
+      A.memorizeRangeType = type === 'textbook' ? 'textbook' : 'mock';
+      const codes = info.codes.filter(code => inPeriod(A, activePeriod(A, info.codes), code) && (A.memorizeRangeType === 'textbook' ? /^L\d+$/i.test(String(code)) : !/^L\d+$/i.test(String(code))));
+      A.memorizeRange = String(codes[0] || '');
+      A.vocabPickOpen = true; A.memRevealed = []; A.memorizeFilter = 'all'; savePreferences(); renderKeepScroll(); return;
+    }
     if (d.memorizeRangeType) {
       A.memorizeRangeType = d.memorizeRangeType;
       const info = getRanges(A);
@@ -820,7 +841,7 @@ $('#app').addEventListener('click', async event => {
       if (!A.ranges[info.key].length) A.ranges[info.key] = codes.slice(0, 2);
       A.memRevealed = []; A.memorizeFilter = 'all'; A.target = 20; savePreferences(); renderKeepScroll(); return;
     }
-    if (d.memorizeRange) { A.memorizeRange = d.memorizeRange; if (A.data.profile.division === 'middle') A.middleRange = d.memorizeRange; A.memRevealed = []; A.memorizeFilter = 'all'; savePreferences(); renderKeepScroll(); return; }
+    if (d.memorizeRange) { A.memorizeRange = d.memorizeRange; A.vocabPickOpen = false; if (A.data.profile.division === 'middle') A.middleRange = d.memorizeRange; A.memRevealed = []; A.memorizeFilter = 'all'; savePreferences(); renderKeepScroll(); return; }
     if (d.memorizeFilter) { A.memorizeFilter = d.memorizeFilter === 'starred' ? 'starred' : 'all'; savePreferences(); render(); return; }
     if (d.memorizeRevealAll) { A.memorizeShowAll = d.memorizeRevealAll === 'show'; render(); return; }
     if (d.memorizeWord) {
