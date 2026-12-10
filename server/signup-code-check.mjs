@@ -123,6 +123,6 @@ export async function runSignupCodeChecks(assert, expectStatus) {
   assert(checkHandler.includes('const button = e.currentTarget;') && checkHandler.includes('buttonBusy(button, false)') && !checkHandler.includes('buttonBusy(e.currentTarget'), 'V13.141 코드 확인 버튼은 확인이 끝나면 다시 눌린다(await 뒤 e.currentTarget은 비어 있음)');
   assert(view.includes('name="code"') && view.includes("api('/signup/check'") && view.includes('${found.school} · ${found.class_name}'), 'V13.141 가입 화면은 코드 칸과 확인(학교 · 반 표시)이 있다');
   assert(teacherJs.includes('function signupCodePanel(') && teacherJs.includes('data-signup-code-new') && teacherJs.includes('data-signup-code-toggle') && teacherJs.includes('새 코드 만들기'), 'V13.141 선생님 학생 관리에 반별 가입 코드 표(새 코드 만들기·켜기/끄기)');
-  assert(teacherJs.includes('새로 가입한 학생 ${num(joined.length)}명') && teacherJs.includes('data-student-quick="new"') && teacherJs.includes('data-new-student-save'), 'V13.141 선생님 첫 화면의 "새로 가입한 학생 N명"을 누르면 이름·반을 바로 고치는 목록');
+  assert(teacherJs.includes('새 가입 ${v(n.signups)}') && teacherJs.includes('data-student-quick="new"') && teacherJs.includes('data-new-student-save'), 'V13.141(V13.252 처리할 일 칸) 선생님 첫 화면의 "새 가입 N"을 누르면 이름·반을 바로 고치는 목록');
   assert(app.includes("api('/teacher/signup-codes'") && app.includes("if (d.go === 'students' && d.studentQuick !== undefined) A.studentQuick = d.studentQuick;"), 'V13.141 코드 표 버튼과 첫 화면 버튼이 연결돼 있다');
 }
