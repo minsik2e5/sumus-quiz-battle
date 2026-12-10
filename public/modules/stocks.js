@@ -48,12 +48,12 @@ const countdown = () => {
 
 /* ---------- the board in 놀이터 ---------- */
 export function stocksCard() {
-  if (!market) return `<section class="stk-card" id="stk-card"><div class="stk-head"><div><small>GRAMMAR EXCHANGE</small><h2>문법 증권거래소</h2></div></div><p class="stk-loading">시세를 불러오는 중…</p></section>`;
+  if (!market) return `<section class="stk-card" id="stk-card"><div class="stk-head"><div><h2>문법 증권거래소</h2></div></div><p class="stk-loading">시세를 불러오는 중…</p></section>`;
   if (!market.open) return '';
   const me = market.me, plTone = tone(me.pl, 0);
   const news = market.news.slice(0, 6);
   return `<section class="stk-card" id="stk-card">
-    <div class="stk-head"><div><small>GRAMMAR EXCHANGE</small><h2>문법 증권거래소</h2></div><span class="stk-clock" title="다음 가격 변동까지"><i>⏱</i><b id="stk-clock">${countdown()}</b></span></div>
+    <div class="stk-head"><div><h2>문법 증권거래소</h2></div><span class="stk-clock" title="다음 가격 변동까지"><i>⏱</i><b id="stk-clock">${countdown()}</b></span></div>
     ${news.length ? `<div class="stk-news" aria-label="뉴스"><div class="stk-news-track">${[...news, ...news].map(n => `<span class="${n.up ? 'up' : 'down'}">${n.up ? '📈' : '📉'} ${esc(n.text)}</span>`).join('')}</div></div>` : ''}
     <div class="stk-me">
       <div><small>내 주식 평가</small><b>${coin()}${num(me.value)}</b></div>

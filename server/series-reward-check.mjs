@@ -15,7 +15,7 @@ export async function runSeriesRewardChecks(assert) {
   assert(seriesEggNew({ ready: true, owned: 0 }, before) && !seriesEggNew({ ready: true, owned: 1 }, before) && !seriesEggNew({ ready: true, owned: 0 }, after) && !seriesEggNew(null, before) && !seriesEggNew({ ready: false, owned: 0 }, before),
     `V13.201 NEW는 시리즈 펫이 하나도 없는 학생에게 ${SERIES_NEW_UNTIL}까지만`);
   const pm = source('../public/modules/pet-moments.js'), arcade = source('../public/modules/arcade.js'), student = source('../public/modules/student.js');
-  assert(pm.includes(`k === 'series' && seriesNewNow ? '<em class="egg-tab-new">NEW</em>'`) && arcade.includes(`seriesEggNew(se) ? '<em class="egg-tab-new">NEW</em>'`) && student.includes(`알 상점\${seriesEggNew(A.data.series_egg) ? '<em class="egg-tab-new">NEW</em>' : ''}`),
+  assert(pm.includes(`k === 'series' && seriesNewNow ? '<em class="egg-tab-new">NEW</em>'`) && arcade.includes(`seriesEggNew(se) ? '<em class="egg-tab-new">새 알</em>'`) && student.includes(`알 상점\${seriesEggNew(A.data.series_egg) ? '<em class="egg-tab-new">새 알</em>' : ''}`) /* V13.251 NEW → 새 알 */,
     'V13.201 NEW 배지: 알 상점 창 탭 · 놀이터 알 칸 · 홈 펫 카드의 알 상점 버튼');
 
   // ---- 다 모은 보상

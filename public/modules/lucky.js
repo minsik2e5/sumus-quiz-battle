@@ -76,7 +76,7 @@ export function luckyCard(state, bet, balance) {
   // V13.98: the server's count of the whole day (the recent list holds only the last six pulls).
   const todayNet = Number.isFinite(l.today_net) ? l.today_net : (l.recent || []).filter(r => sameDay(r.at)).reduce((n, r) => n + (r.ticket ? r.bet * r.mult : r.bet * r.mult - r.bet), 0);
   return `<section class="lk-card" id="lk-card">
-    <div class="lk-head"><div><small>COIN CAPSULE</small><h2>코인 뽑기</h2></div><span class="lk-left" aria-label="오늘 남은 뽑기 ${left}번">${Array.from({ length: l.daily || LUCKY_DAILY }, (_, i) => `<i class="${i < left ? 'on' : ''}"></i>`).join('')}<b>${left}/${l.daily || LUCKY_DAILY}</b></span></div>
+    <div class="lk-head"><div><h2>코인 뽑기</h2></div><span class="lk-left" aria-label="오늘 남은 뽑기 ${left}번">${Array.from({ length: l.daily || LUCKY_DAILY }, (_, i) => `<i class="${i < left ? 'on' : ''}"></i>`).join('')}<b>${left}/${l.daily || LUCKY_DAILY}</b></span></div>
     <div class="lk-stagebox">
       <div class="lk-machine" id="lk-machine" aria-hidden="true">
         <img class="lk-machine-art" src="/assets/lucky/machine.webp" alt="" draggable="false">
