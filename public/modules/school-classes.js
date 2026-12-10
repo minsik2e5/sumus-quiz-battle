@@ -4,7 +4,11 @@
 // - V13.249 원일중은 중2 · 중3 · 예비고1(중3을 마친 학생, 고등학교가 정해질 때까지 원일중 · 중등부에 둔다).
 // 단어장은 school_id로 학교마다 갈리므로 책 규칙은 바꾸지 않는다.
 export const DIVISION_CLASSES = { middle: ['중2', '중3'], high: ['고1A', '고1B'] };
-export const SCHOOL_CLASSES = { 'danwon-high-2': ['고2'], 'wonil-middle': ['중2', '중3', '예비고1'] };
+// - V13.250 단원중은 원일중과 같다(중2 · 중3 · 예비고1, 나중에 "반 전체 학년 올리기"를 그대로 쓴다).
+export const SCHOOL_CLASSES = { 'danwon-high-2': ['고2'], 'wonil-middle': ['중2', '중3', '예비고1'], 'danwon-middle': ['중2', '중3', '예비고1'] };
+// V13.250 중등 교과서 어법 선택형 · 빈칸영작(중2 YBM 박준언 · 중3 동아 윤정미) 자료가 있는 학교. 다른 중학교(단원중)는 "자료 준비 중".
+export const MIDDLE_TEXTBOOK_SCHOOLS = { 'wonil-middle': '원일중' };
+export const middleTextbookSchool = profile => !!profile && (profile.school_id ? Object.hasOwn(MIDDLE_TEXTBOOK_SCHOOLS, profile.school_id) : Object.values(MIDDLE_TEXTBOOK_SCHOOLS).includes(String(profile.school || '')));
 
 // V13.249 학년: 반 이름 앞의 중1~3 · 고1~3, 또는 예비고1(중3 · 고1과 따로 한 학년).
 // 서버(competition.mjs gradeOf · arena · 학교 대항전)와 화면이 이 둘을 같이 쓴다.

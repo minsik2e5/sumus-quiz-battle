@@ -13,6 +13,7 @@ import { petBookPage } from './petbook.js';
 import { ATTENDANCE_REWARDS, ATTENDANCE_TICKETS, GACHA_ITEMS, GACHA_TIERS } from './rewards.js';
 import { rewardEventBanner } from './reward-events-ui.js';
 import { streakCard } from './streak-guard-ui.js';
+import { middleTextbookSchool } from './school-classes.js';
 // V13.68 menu: what students do. 학습 holds word study, tests and records; 나 holds what they
 // collect. Pages without their own button light up the one they belong to.
 export const studentTabs = [['home', '홈', 'home'], ['practice', '학습', 'practice'], ['yacha', '야차전', 'battle'], ['arcade', '놀이터', 'arcade'], ['me', '나', 'user']];
@@ -84,7 +85,8 @@ export function periodFolders(A, codes, { wrap, option, selected = [], count = (
 // 새 단어는 grade: '예비고1' 책 하나를 더하면 바로 보인다(server/service.mjs allBooks, 학생 첫 화면은 b.grade === class_name).
 export const noWordsYet = A => A.data?.profile?.role === 'student' && !(A.data.books || []).some(book => (book.words || []).length);
 // 중등 교과서 어법 · 빈칸영작(중2 YBM · 중3 동아)도 예비고1에게는 안 보인다(중1~3 학생만).
-export const middleTextbookOff = A => A.data?.profile?.division === 'middle' && !/^중[1-3]/.test(String(A.data.profile.class_name || ''));
+// V13.250 이 자료는 원일중 교과서라 다른 중학교(단원중)에도 안 보이고 "자료 준비 중" 안내가 나온다(school-classes.js MIDDLE_TEXTBOOK_SCHOOLS).
+export const middleTextbookOff = A => A.data?.profile?.division === 'middle' && (!/^중[1-3]/.test(String(A.data.profile.class_name || '')) || !middleTextbookSchool(A.data.profile));
 export function wordsComingCard(A, more = '', what = '단어') {
   const grade = A.data?.profile?.class_name || '';
   return `<section class="words-coming-v13249" data-words-coming role="status"><span aria-hidden="true">📚</span><div><b>${esc(grade)} 새 ${esc(what)} 준비 중이에요</b><p>선생님이 곧 ${esc(grade)} ${esc(what)}를 올려 주실 거예요. ${more || '그동안 펫 돌보기 · 출석 · 놀이터 코인 게임은 그대로 할 수 있어요.'}</p></div></section>`;
@@ -193,7 +195,7 @@ function grammarHomeCard(A) {
   const school = A.data.profile.school || A.school || '';
   const supported = A.data.profile.division === 'middle' || ['단원고','선부고','강서고'].includes(school);
   if (!supported) return '';
-  const passages = grammarPassagesForSchool(A);
+  const passages = middleTextbookOff(A) ? [] : grammarPassagesForSchool(A); // V13.250 다른 학교 교과서 진도를 홈에 띄우지 않는다
   if (!passages.length) {
     const completed = Object.values(A.data.grammar_progress || {}).filter(item => item?.mastered).length;
     return `<div class="section-title"><h2>오늘의 시험대비</h2><span class="tiny muted">${completed ? completed + ' MASTER' : '어법·어휘'}</span></div>

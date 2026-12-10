@@ -34,6 +34,7 @@ import { gangseoSepMockBook } from './gangseo-sep-mock.mjs';
 import { danwonSepMockBook } from './danwon-sep-mock.mjs';
 import { danwon2SepMockBook } from './danwon2-sep-mock.mjs';
 import { prehigh1Book } from './prehigh1-vocab.mjs'; // V13.249 원일중 예비고1 1800단어
+import { danwonMiddleBooks } from './danwon-middle-vocab.mjs'; // V13.250 단원중 중2 기말 동아(윤정미) 7 · 8과
 import { schoolClassAllowed, schoolGrades, schoolClasses } from '../public/modules/school-classes.js';
 import { compactSession } from './state.mjs';
 import { trimSummary, trimArchive, trimRecords, attemptTotal, autoTrimSessions } from './storage-trim.mjs';
@@ -488,7 +489,7 @@ function clientBook(book) {
   if (!slimBooks.has(book)) slimBooks.set(book, { ...book, words: book.words.map(({ accepted_meanings, ...w }) => w) });
   return slimBooks.get(book);
 }
-export function allBooks(state) { return [...builtinBooks.map(withoutLegacySeonbu44), seonbu44Correction, seonbuExternalFinalBook, ...middleGrade2Books, ...middleGrade2FinalBooks, ...middleGrade3Books, ...ybmKimHighBooks, ...ybmKimFinalBooks, ...ybmParkSeonbuBooks, gangseoSepMockBook, danwonSepMockBook, danwon2SepMockBook, prehigh1Book, ...state.extraBooks].map(withExamPeriod); }
+export function allBooks(state) { return [...builtinBooks.map(withoutLegacySeonbu44), seonbu44Correction, seonbuExternalFinalBook, ...middleGrade2Books, ...middleGrade2FinalBooks, ...middleGrade3Books, ...ybmKimHighBooks, ...ybmKimFinalBooks, ...ybmParkSeonbuBooks, gangseoSepMockBook, danwonSepMockBook, danwon2SepMockBook, prehigh1Book, ...danwonMiddleBooks, ...state.extraBooks].map(withExamPeriod); }
 export function scopedWords(state, schoolRef, ranges, grade = null) {
   const school = schoolByRef(state, schoolRef);
   if (!school || !Array.isArray(ranges) || !ranges.length) fail('학교와 범위를 선택해주세요.');

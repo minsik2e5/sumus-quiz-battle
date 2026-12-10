@@ -48,7 +48,9 @@ export function slimState(now, { students = 44, sessions = 2991 } = {}) {
   state.profiles.push({ id: 'ss-t', username: 'ss-t', display_name: '선생님', role: 'teacher', active: true, school_ids: ['gangseo-high'], active_school_id: 'gangseo-high', division: 'high', created_at: now - 90 * DAY });
   state.profiles.push({ id: 'ss-other', username: 'ss-other', display_name: '다른 학교 선생님', role: 'teacher', active: true, school_ids: ['danwon-high'], active_school_id: 'danwon-high', division: 'high', created_at: now - 90 * DAY });
   for (const id of ['ss-t', 'ss-other']) state.tokens.push({ hash: hashToken('sl-token-' + id), user_id: id, expires_at: now + 30 * DAY });
-  for (const t of state.tokens) t.expires_at = now + 30 * DAY;
+  // V13.250 검사 시각(now)은 2026-11-03로 고정이지만 저장소에 넣을 때(migrateState)는 실제 시계로 지난 토큰을 지운다.
+  // 실제 날짜가 now + 30일을 넘으면 학생이 모두 로그아웃돼 검사가 깨지므로, 실제 시계 기준으로도 살아 있게 둔다.
+  for (const t of state.tokens) t.expires_at = Math.max(now, Date.now()) + 30 * DAY;
   state.meaningDisputes = state.meaningDisputes.map(d => ({ ...d, status: 'approved_once' }));
   const word = k => words[k % words.length];
   for (let i = 0; i < sessions; i++) {

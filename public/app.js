@@ -1,6 +1,6 @@
 import { $, $$, api, esc, icon, toast, modal, buttonBusy, date, num, rangeLabel } from './modules/ui.js';
 import { CHARACTERS, EXAM_TYPES, PRACTICE_TYPES, CLASS_OPTIONS, petForm, GIFT_PET_KEYS, GIFT_PET_GROUPS, giftPetGroup, giftPetTier } from './modules/core.js';
-import { schoolClasses, gradeTargets } from './modules/school-classes.js';
+import { schoolClasses, gradeTargets, middleTextbookSchool } from './modules/school-classes.js';
 import { avatar, showPose } from './modules/character.js';
 import { studentPage, getRanges, periodFolders, activePeriod, inPeriod, updateRangeSummary, starredWords, pushSupport, memorizeDeck, highExamSelection, HIGH_PICK_STORES, HIGH_EXAM_MAX, toggleHighChunk } from './modules/student.js';
 import { openFlashcards } from './modules/flashcards.js';
@@ -192,7 +192,8 @@ async function ensureGrammarData() {
   const key = division + ':' + school;
   if (A.grammarDataKey === key && A.grammarData) return;
   let data = { passages: [] };
-  if (division === 'middle') {
+  if (division === 'middle' && middleTextbookSchool(A.data.profile)) {
+    // V13.250 원일중 교과서 자료라 단원중에는 불러오지 않는다(화면은 "어법 자료 준비 중", student.js middleTextbookOff).
     // V13.175 중등 어법 선택형은 교과서가 둘이다: 중2 YBM(박준언) 5 · 6 · 7과(기말고사 범위)와 중3 동아(윤정미) 6 · 7과.
     const [donga, ybm] = await Promise.all([import('./middle-donga-yoon-grammar-data.js'), import('./middle-ybm-park-grammar-data.js')]);
     const dongaPassages = donga.MIDDLE_DONGA_YOON_PASSAGES || [], ybmPassages = ybm.MIDDLE_YBM_PARK_PASSAGES || [];
