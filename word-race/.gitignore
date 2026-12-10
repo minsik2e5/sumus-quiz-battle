@@ -5,3 +5,4 @@ public/lab/shots/
 src/static.gen.js
 # 디자인 시안: 실제 학생 이름이 들어 있어서 공개 저장소에 올리지 않음
 public/lab/mock/
+assets-src/
