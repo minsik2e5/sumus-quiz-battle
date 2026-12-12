@@ -331,3 +331,13 @@ input { font: inherit; color: inherit; }
 .me .who #myName, .me .who #myClass { display: none; }
 .cd-sheet img { align-self: center; width: min(250px, 64vw); height: auto; border-radius: 18px; box-shadow: var(--sh); background: var(--soft); }
 .cd-sheet .btn { text-decoration: none; }
+
+/* Codex 일러스트: 3등급 이상 카드는 아바타 뒤에 월계관, 4등급은 트로피 (그림은 /assets/art/) */
+.pcard[data-tier="3"] .pc-av::before, .pcard[data-tier="4"] .pc-av::before {
+  content: ""; position: absolute; inset: -9% -13% -13%; z-index: 0; pointer-events: none;
+  background: url(/assets/art/wreath.webp) center / contain no-repeat; opacity: .96;
+}
+.pcard[data-tier="4"] .pc-in::after {
+  content: ""; position: absolute; right: 5%; top: 148px; width: 68px; height: 68px; z-index: 2; pointer-events: none;
+  background: url(/assets/art/trophy.webp) center / contain no-repeat; filter: drop-shadow(0 5px 5px rgba(150, 110, 40, .3)); transform: rotate(8deg);
+}

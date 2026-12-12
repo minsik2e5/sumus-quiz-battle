@@ -11,8 +11,8 @@ html.season-winter {
 }
 html.season-winter body {
   background:
-    radial-gradient(900px 700px at -10% -15%, var(--season-a), transparent 65%),
-    radial-gradient(900px 760px at 110% 110%, var(--season-b), transparent 65%),
+    linear-gradient(180deg, rgba(237, 244, 252, .62) 0%, rgba(237, 244, 252, .5) 55%, rgba(237, 244, 252, .35) 100%),
+    url(/assets/art/winter-bg.webp) center bottom / cover no-repeat,
     var(--bg);
   background-attachment: fixed;
 }
@@ -113,3 +113,7 @@ body.r43 .ar.sea .sx-sea { gap: 10px; }
 body.r43 .ar.sea .sx-sea .seg { width: 230px; }
 body.r43 .sx-exl { font-size: 20px; margin-left: 0; }
 body.r43 .sx-exam input { width: 196px; font-size: 18px; padding: 0 8px; }
+
+/* 겨울 그림 배경 위에 바로 놓이는 제목·안내 글자는 읽히도록 은은한 흰 번짐을 준다 */
+html.season-winter .step > .display, html.season-winter .step > .lead { text-shadow: 0 1px 0 rgba(255, 255, 255, .75), 0 0 14px rgba(255, 255, 255, .85); }
+html.season-winter .step > .lead { color: var(--ink); opacity: .85; }

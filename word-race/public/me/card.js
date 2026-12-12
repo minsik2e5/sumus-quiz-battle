@@ -161,8 +161,10 @@ export async function drawCardPng({ name, className, avatarUrl, avatarColor, ev,
   g = c.createRadialGradient(ax, ay, 20, ax, ay, ar); g.addColorStop(0, '#fff'); g.addColorStop(.7, tone.t); g.addColorStop(1, 'rgba(255,255,255,0)');
   c.fillStyle = g; c.beginPath(); c.arc(ax, ay, ar, 0, 6.2832); c.fill();
   c.fillStyle = 'rgba(140,90,70,.16)'; c.beginPath(); c.ellipse(ax, ay + 178, 150, 19, 0, 0, 6.2832); c.fill();
+  if (tier >= 3) { const wr = await loadImg('/assets/art/wreath.webp').catch(() => null); if (wr) c.drawImage(wr, ax - 330, ay - 330 - 6, 660, 660); }
   const img = avatarUrl ? await loadImg(avatarUrl) : null;
   if (img) c.drawImage(img, ax - 270, ay - 270 - 8, 540, 540);
+  if (tier >= 4) { const tr = await loadImg('/assets/art/trophy.webp').catch(() => null); if (tr) c.drawImage(tr, ax + 150, ay + 70, 230, 230); }
   else { c.fillStyle = avatarColor || PALETTE[0]; c.beginPath(); c.arc(ax, ay, 150, 0, 6.2832); c.fill(); }
 
   // 이름 알약 + 반
