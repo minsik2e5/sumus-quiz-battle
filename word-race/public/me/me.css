@@ -10,11 +10,10 @@ a { color: inherit; text-decoration: none; }
 input { font: inherit; color: inherit; }
 [hidden] { display: none !important; }
 
-/* 공통 */
+/* 공통 — 버튼·타일의 면/립/눌림/포커스/비활성은 /shared/sticker.css "말랑 캔디" 한 벌. 여기는 크기와 배치만 */
 .btn { min-height: 48px; padding: 0 16px; font-size: 16px; }
 .btn .ic { font-size: 1.15em; }
 .btn.soft { --c: #fff; --cd: var(--lip-c); --fg: var(--ink); border-radius: var(--r-sm); font-size: 15px; gap: 7px; }
-.btn[disabled] { filter: saturate(.3) opacity(.55); }
 .appbar { height: 56px; display: flex; align-items: center; gap: 10px; margin: 0 0 6px; }
 .appbar h1 { flex: 1; text-align: center; font: 400 20px var(--f-disp); }
 .ibtn { width: 48px; height: 48px; border-radius: var(--r-sm); padding: 0; font-size: 24px; flex: none; }
@@ -51,9 +50,8 @@ input { font: inherit; color: inherit; }
 .lead { font-size: 16px; font-weight: 700; color: var(--sub); }
 .lead.first { color: var(--pink-d); }
 .classes { width: 100%; display: flex; flex-direction: column; gap: 14px; margin-top: 12px; }
-.cls { display: flex; align-items: center; gap: 12px; min-height: 68px; padding: 0 16px; border-radius: var(--r); background: #fff; box-shadow: 0 5px 0 var(--lip-c), var(--sh);
-  font: 400 19px var(--f-disp); text-align: left; transition: transform .08s, box-shadow .08s; }
-.cls:active { transform: translateY(4px); box-shadow: 0 1px 0 var(--lip-c); }
+.cls { display: flex; align-items: center; gap: 12px; min-height: 68px; padding: 0 16px; border-radius: var(--r);
+  font: 400 19px var(--f-disp); text-align: left; }
 .cls-ic { width: 44px; height: 44px; border-radius: var(--r-sm); background: var(--ct); color: var(--cd); display: grid; place-items: center; font-size: 22px; flex: none; }
 .cls-n { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .cls-go { font-size: 22px; color: var(--faint); display: grid; }
@@ -69,15 +67,13 @@ input { font: inherit; color: inherit; }
 .dots i.on { background: var(--pink); transform: scale(1.12); }
 .dots.ok i { background: var(--pass); }
 .pad { width: 100%; max-width: 340px; display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-top: auto; padding-top: 12px; }
-.key { height: 62px; border-radius: var(--r); background: #fff; box-shadow: 0 5px 0 var(--lip-c); font-family: var(--f-disp); font-size: 28px; display: grid; place-items: center;
-  transition: transform .08s, box-shadow .08s; }
-.key:active, .key.press { transform: translateY(4px); box-shadow: 0 1px 0 var(--lip-c); }
+.key { height: 62px; border-radius: var(--r); font-family: var(--f-disp); font-size: 28px; display: grid; place-items: center; }
+.key.press { transform: translateY(calc(var(--l) - var(--press))); box-shadow: 0 var(--press) 0 var(--lipc, var(--lip-c)), var(--hi-w); transition: transform 60ms ease-out, box-shadow 60ms; }   /* 키보드로 눌러도 같은 눌림 */
 .key .ic { font-size: 28px; color: var(--sub); }
-.key.fn { background: var(--soft); box-shadow: 0 5px 0 #E9DED2; }
-.key.small { font-family: var(--f-body); font-size: 15px; font-weight: 800; background: var(--soft); box-shadow: 0 5px 0 #E9DED2; color: var(--sub); }
-.key.go { background: var(--pink); color: #fff; font-size: 19px; box-shadow: 0 5px 0 var(--pink-d); }
-.key.go:active { box-shadow: 0 1px 0 var(--pink-d); }
-.key.go:disabled { filter: saturate(.3) opacity(.55); }
+.key.fn, .key.small { --face: var(--soft); --lipc: var(--lip-d); --face-h: #fff; }
+.key.small { font-family: var(--f-body); font-size: 15px; font-weight: 800; color: var(--sub); }
+.key.go { --face: var(--pink); --face-h: #FF86AF; --lipc: var(--pink-d); background-image: var(--sheen); color: #fff; font-size: 19px; box-shadow: 0 var(--l) 0 var(--pink-d), var(--hi); }
+.key.go:active, .key.go.press { box-shadow: 0 var(--press) 0 var(--pink-d), var(--hi); }
 
 /* ---------- 내 기록 ---------- */
 .me { max-width: 520px; margin: 0 auto; padding: calc(var(--sat) + 8px) 16px calc(var(--sab) + 30px); }
@@ -110,19 +106,17 @@ input { font: inherit; color: inherit; }
 .req .x { flex: none; height: 48px; min-height: 48px; padding: 0 14px; font-size: 14px; border-radius: var(--r-sm); }
 .req .x.arm { --c: var(--red); --cd: var(--red-d); --fg: #fff; }
 .tiers { display: flex; flex-direction: column; gap: 12px; }
-.tier { min-height: 74px; border-radius: var(--r); background: #fff; box-shadow: 0 5px 0 var(--lip-c), var(--sh); display: flex; align-items: center; gap: 12px; padding: 10px 12px; text-align: left; width: 100%;
-  transition: transform .08s, box-shadow .08s; }
-.tier:active:not(.off) { transform: translateY(4px); box-shadow: 0 1px 0 var(--lip-c); }
+.tier { min-height: 74px; border-radius: var(--r); display: flex; align-items: center; gap: 12px; padding: 10px 12px; text-align: left; width: 100%; }
 .tier .ti { width: 46px; height: 46px; border-radius: var(--r-sm); background: var(--point-t); color: var(--point-d); display: grid; place-items: center; font-size: 23px; flex: none; }
 .tier .tx { min-width: 0; flex: 1; }
 .tier .pp { display: block; font-size: 19px; line-height: 1; color: var(--point-d); }
 .tier .nm { display: block; font-size: 15px; font-weight: 800; margin-top: 5px; line-height: 1.3; }
 .tier .nm small { font-size: 13px; font-weight: 700; color: var(--sub); margin-left: 4px; }
 .tier .act { flex: none; }
-.tier .go { --c: var(--pink); --cd: var(--pink-d); --fg: #fff; height: 46px; min-height: 46px; padding: 0 16px; font-size: 15px; border-radius: var(--r-sm); }
+.tier .go { --c: var(--pink); --cd: var(--pink-d); --fg: #fff; --lip: var(--lip-m); height: 46px; min-height: 46px; padding: 0 16px; font-size: 15px; border-radius: var(--r-sm); pointer-events: none; }   /* 겉모양만 — 눌림은 타일(.tier)이 받는다 */
 .tier .on { height: 30px; padding: 0 12px; font-size: 13px; background: var(--pass-t); color: var(--pass-d); }
 .tier.wait:not(.off) .go { opacity: .45; }
-.tier.off { background: var(--soft); box-shadow: none; }
+.tier.off { background-color: var(--soft); background-image: none; box-shadow: none; cursor: not-allowed; }
 .tier.off .ti { background: rgba(255, 255, 255, .6); color: var(--faint); }
 .tier.off .pp { color: var(--faint); }
 .tier.off .nm { color: var(--sub); }
@@ -190,7 +184,7 @@ input { font: inherit; color: inherit; }
 .rw-got, .rw-prep { font-style: normal; font-size: 11px; font-weight: 800; padding: 1px 6px; border-radius: 999px; margin-left: 4px; vertical-align: 2px; }
 .rw-got { background: var(--pass-t); color: var(--pass-d); }
 .rw-prep { background: var(--quiz-t); color: var(--quiz-d); }
-.more-row { width: 100%; min-height: 48px; display: flex; align-items: center; justify-content: center; gap: 4px; font-size: 14px; font-weight: 800; color: var(--sub); }
+.more-row { width: 100%; min-height: 48px; display: flex; align-items: center; justify-content: center; gap: 4px; font-size: 14px; font-weight: 800; color: var(--sub); border-radius: var(--r-sm); }
 .logout { display: flex; margin: 28px auto 0; color: var(--sub); }
 
 /* 시트 */
@@ -341,3 +335,7 @@ input { font: inherit; color: inherit; }
   content: ""; position: absolute; right: 5%; top: 148px; width: 68px; height: 68px; z-index: 2; pointer-events: none;
   background: url(/assets/art/trophy.webp) center / contain no-repeat; filter: drop-shadow(0 5px 5px rgba(150, 110, 40, .3)); transform: rotate(8deg);
 }
+
+/* 타일 안의 장식용 버튼 모양은 누르지 못하게 (눌림은 타일이 받는다) + 비활성 숫자판 */
+.tier .btn { pointer-events: none; }
+.key.go:disabled { box-shadow: none; background-image: none; }
