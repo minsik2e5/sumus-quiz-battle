@@ -1536,3 +1536,7 @@ body[data-screen="final"]:has(#scrFinal .bell-final.multi) #stageLayer .wrs-ov {
 /* 4:3 최종 순위 패널(10명 이하): 캐릭터 그림을 빼고 이름 칸을 넓게 */
 body.r43 .fp-list.big .fp-row .ava { display: none; }
 body.r43 .fp-list.big .fp-row { height: 66px; }
+
+/* 중간 종료 안내 (최종 화면) */
+.early-note { position: fixed; z-index: 70; left: 50%; top: 18px; transform: translateX(-50%); padding: 10px 22px; border-radius: 999px; background: #fff4d6; color: #7a4b00; font-weight: 800; font-size: 22px; box-shadow: var(--sh-lg); display: flex; align-items: center; gap: 8px; }
+.early-note small { font-weight: 600; opacity: .8; }

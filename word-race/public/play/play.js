@@ -2203,8 +2203,17 @@ function showFinal(f) {
   paintBossFinal(f, fo);
   const party = win || !!(fo && fo.win); // 골든벨 · 보스 퇴치
   $('finalPoints').hidden = true;
-  if (f.points) S.points = f.points;
-  if (S.points) setTimeout(() => showPoints(S.points), reduced ? 0 : 1900);
+  if (f.early) {
+    // 교사가 절반 미만에서 끝냄: 포인트 없음
+    S.points = null;
+    const el = $('finalPoints');
+    el.classList.remove('all');
+    el.innerHTML = `<span class="coin">${icon('point', '', 2.4)}</span><div><span class="pl">중간에 끝나서</span><b class="display num">포인트는 없어요</b><span class="ps">${num(f.early.solved)}/${num(f.early.total)}문제만 풀고 끝났어요</span></div>`;
+    el.hidden = false;
+  } else {
+    if (f.points) S.points = f.points;
+    if (S.points) setTimeout(() => showPoints(S.points), reduced ? 0 : 1900);
+  }
   show('s-final');
   paintMe();
   const fav = $('finalAv');

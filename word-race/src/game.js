@@ -504,6 +504,8 @@ export class Game {
     this.reviveNext = false;       // 골든벨: 다음 문제를 패자부활전으로
     this.bellStart = 0;            // 골든벨: 시작할 때 인원
     this.bossHp = 0; this.bossMax = 0; this.combo = 0; this.bossKo = false; this.eaten = [];   // 보스전
+    this.earlyEnd = false;         // 교사가 절반 미만에서 끝냄 (포인트 없음)
+    this.solved = 0;               // 끝낼 때까지 끝난 문제 수
   }
 
   // ── 출력/타이머 헬퍼 ──
@@ -719,7 +721,7 @@ export class Game {
     }
     if (this.phase !== 'lobby') { msg.ranking = this.ranking(this.phase === 'board' ? 'board' : 'question'); msg.teams = this.teams(); }
     if (this.phase === 'reveal' && this.lastReveal) msg.reveal = this.lastReveal;
-    if (this.phase === 'final') msg.podium = this.podium;
+    if (this.phase === 'final') { msg.podium = this.podium; if (this.earlyEnd) msg.early = { solved: this.solved, total: this.questions.length }; }
     if (this.isRace && this.phase !== 'lobby') msg.race = this.raceInfo();
     if (this.isBoss && this.phase !== 'lobby') msg.boss = { ...this.bossInfo(), eaten: this.eaten };
     if (this.isBoss && this.phase === 'final') Object.assign(msg.boss, { win: this.bossKo, played: this.qi + 1 });
@@ -747,7 +749,7 @@ export class Game {
           if (!this.isTeam) return;
           this.shuffleTeams();
           return this._teamsChanged({ type: 'team', pid: null });
-        case 'end': if (this.phase !== 'lobby') this._final(); return;
+        case 'end': if (this.phase !== 'lobby') this._final(true); return;
         case 'restart': return this._restart();
         case 'hello': return this._hello();
         case 'setAuto': return this._setAuto(msg);
@@ -782,6 +784,7 @@ export class Game {
     this.bellStart = this.players.size;
     this.bossMax = this.bossHp = this.isBoss ? bossHpFor(this.questions.length, this.players.size) : 0;
     this.combo = 0; this.bossKo = false; this.eaten = [];
+    this.earlyEnd = false; this.solved = 0;
     this.teamItems = this.isTeam ? Array.from({ length: this.config.teamCount }, () => this.freshItems()) : [];
     this.teamStats = [];
     this.leader = null;
@@ -1114,7 +1117,24 @@ export class Game {
     }
   }
 
-  _final() {
+  /** 끝난 문제 수 (지금 풀고 있는 문제는 빼고 센다) */
+  solvedCount() {
+    if (this.phase === 'final') return this.solved || 0;
+    if (this.phase === 'question') return Math.max(0, this.qi);
+    return Math.max(0, this.qi + 1);
+  }
+
+  /** 교사가 직접 끝낼 때: 푼 문제가 전체의 절반 미만이면 중간 종료 (보스 퇴치·골든벨 종료 상태는 정상 종료) */
+  isEarlyEnd() {
+    if (this.isBoss && this.bossKo) return false;
+    if (this.isBell && this.phase !== 'question' && this.bellOver()) return false;
+    const total = this.questions.length;
+    return total > 0 && this.solvedCount() * 2 < total;
+  }
+
+  _final(byTeacher = false) {
+    this.earlyEnd = byTeacher && this.phase !== 'final' && this.isEarlyEnd();
+    this.solved = this.phase === 'final' ? this.solved : this.solvedCount();
     this._clearTimer('phase');
     this.autoEndsAt = 0;
     this.phase = 'final';
@@ -1126,6 +1146,7 @@ export class Game {
     const teams = this.teams();
     this.version++;
     const hf = { t: 'final', ranking, teams, podium: this.podium };
+    if (this.earlyEnd) hf.early = { solved: this.solved, total: this.questions.length };
     const winners = this.isBell ? sorted.filter((p) => !p.out).map((p) => p.pid) : null;
     if (winners) hf.bell = { winners, start: this.bellStart };
     if (this.isRace) hf.race = this.raceInfo();
@@ -1135,6 +1156,7 @@ export class Game {
     const of = this.players.size;
     for (const p of this.players.values()) {
       const m = { t: 'final', rank: p.rank, of, score: p.score, podium: this.podium.includes(p.pid) };
+      if (this.earlyEnd) m.early = { solved: this.solved, total: this.questions.length };
       if (this.isRace) m.race = { ...this.raceInfo(), dist: p.score };
       if (bossEnd) m.boss = { win: bossEnd.win, hp: bossEnd.hp, max: bossEnd.max, dmg: p.score, eaten: bossEnd.eaten };
       if (winners) m.bell = { win: !p.out, winners: winners.length, lives: p.lives ?? 0, lasted: p.out ? Math.max(0, p.outAt ?? 0) : this.qi + 1, total: this.qi + 1 };   // lasted: 버틴 문제 수
@@ -1507,7 +1529,7 @@ export class Game {
       players: [...this.players.values()].map((p) => ({ ...p, online: false, last: p.last })),
       kicked: [...this.kicked], teamItems: this.teamItems, teamStats: this.teamStats, leader: this.leader, podium: this.podium,
       lastReveal: this.lastReveal, joinSeq: this.joinSeq, reviveNext: this.reviveNext, bellStart: this.bellStart,
-      bossHp: this.bossHp, bossMax: this.bossMax, combo: this.combo, bossKo: this.bossKo, eaten: this.eaten,
+      bossHp: this.bossHp, bossMax: this.bossMax, combo: this.combo, bossKo: this.bossKo, eaten: this.eaten, earlyEnd: this.earlyEnd, solved: this.solved,
     };
   }
 
@@ -1528,6 +1550,7 @@ export class Game {
     g.joinSeq = snap.joinSeq || 0;
     g.reviveNext = !!snap.reviveNext;
     g.bellStart = snap.bellStart || 0;
+    g.earlyEnd = !!snap.earlyEnd; g.solved = snap.solved || 0;
     Object.assign(g, { bossHp: snap.bossHp || 0, bossMax: snap.bossMax || 0, combo: snap.combo || 0, bossKo: !!snap.bossKo, eaten: snap.eaten || [] });
     for (const p of snap.players || []) g.players.set(p.pid, { ...p, online: false });
     g.phase = snap.phase;

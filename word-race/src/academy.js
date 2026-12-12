@@ -81,6 +81,9 @@ export class Academy extends DurableObject {
     // 게임 취소(되돌리기): 기록은 지우지 않고 표시만 한다 (voided). point_log.kind = void | restore | undo | reward, undone = 이미 되돌린 줄
     try { this.sql.exec('ALTER TABLE games ADD COLUMN voided INTEGER DEFAULT 0'); } catch { /* 이미 있음 */ }
     try { this.sql.exec('ALTER TABLE games ADD COLUMN voided_at INTEGER'); } catch { /* 이미 있음 */ }
+    // 중간 종료: 교사가 푼 문제 수 절반 미만에서 끝낸 게임. 기록(games 한 줄)만 남기고 순위·포인트·학생 통계에는 넣지 않는다
+    try { this.sql.exec('ALTER TABLE games ADD COLUMN early INTEGER DEFAULT 0'); } catch { /* 이미 있음 */ }
+    try { this.sql.exec('ALTER TABLE games ADD COLUMN solved INTEGER'); } catch { /* 이미 있음 */ }
     try { this.sql.exec('ALTER TABLE games ADD COLUMN void_note TEXT'); } catch { /* 이미 있음 */ }
     try { this.sql.exec('ALTER TABLE point_log ADD COLUMN kind TEXT'); } catch { /* 이미 있음 */ }
     try { this.sql.exec('ALTER TABLE point_log ADD COLUMN undone INTEGER DEFAULT 0'); } catch { /* 이미 있음 */ }
@@ -616,7 +619,7 @@ export class Academy extends DurableObject {
     return json({ student: this.pubStudent(s), ...this.historyOf(s.id, true) });
   }
 
-  pubGame(g) { const { qstats, voided, voided_at, void_note, ...rest } = g; return { ...rest, prizes: parse(g.prizes), voided: !!voided, voidedAt: voided_at || null, voidNote: void_note || '' }; }
+  pubGame(g) { const { qstats, voided, voided_at, void_note, early, solved, ...rest } = g; return { ...rest, prizes: parse(g.prizes), early: !!early, solved: early ? (solved ?? 0) : null, voided: !!voided, voidedAt: voided_at || null, voidNote: void_note || '' }; }
 
   games(classId) {
     const list = classId
@@ -901,9 +904,11 @@ export class Academy extends DurableObject {
     const results = Array.isArray(body.results) ? body.results.slice(0, 100) : [];
     const now = Date.now();
     const title = str(body.title, 80);
-    const qs = this.cleanQstats(body.qstats);
-    this.sql.exec('INSERT INTO games (id, at, class_id, code, mode, title, players, questions, prizes, qstats) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
-      gameId, now, str(body.classId, 40), str(body.code, 8), str(body.mode, 8), title, int(body.players, 0, 999), int(body.questions, 0, 999), JSON.stringify(prizes), qs ? JSON.stringify(qs) : null);
+    const early = !!body.early;
+    const qs = early ? null : this.cleanQstats(body.qstats);
+    this.sql.exec('INSERT INTO games (id, at, class_id, code, mode, title, players, questions, prizes, qstats, early, solved) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+      gameId, now, str(body.classId, 40), str(body.code, 8), str(body.mode, 8), title, int(body.players, 0, 999), int(body.questions, 0, 999), JSON.stringify(prizes), qs ? JSON.stringify(qs) : null, early ? 1 : 0, early ? int(body.solved, 0, 999, 0) : null);
+    if (early) return json({ ok: true, early: true, awards: [] });   // 중간 종료: 순위·포인트·학생 기록 없음
     const awards = [];
     const ir = this.itemRules();
     for (const r of results) {

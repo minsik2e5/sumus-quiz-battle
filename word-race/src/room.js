@@ -293,6 +293,7 @@ export class GameRoom extends DurableObject {
     const gameId = this.meta.gameId;
     this.meta.recorded = gameId;
     const pz = ac.prizes;
+    const early = !!g.earlyEnd;   // 교사가 절반 미만에서 끝냄 → 기록만 남기고 포인트 없음
     const teams = g.teams();
     const of = g.players.size;
     const prizeFor = (rank) => (rank === 1 ? pz.first : rank === 2 ? pz.second : rank === 3 ? pz.third : 0);
@@ -303,15 +304,15 @@ export class GameRoom extends DurableObject {
       const place = g.isTeam ? teamRank : p.rank;
       const joined = (p.answered || 0) > 0;
       // 보스전: 순위 없이 반 전체가 함께 — 퇴치하면 참가한 모두 2등 포인트
-      const rankPts = g.isBoss ? (g.bossKo && joined ? pz.second : 0) : place && (g.isTeam ? (teams[p.team]?.score || 0) > 0 : p.score > 0) ? prizeFor(place) : 0; // 0점이면 등수 포인트 없음
-      const joinPts = joined ? pz.join : 0;
+      const rankPts = early ? 0 : g.isBoss ? (g.bossKo && joined ? pz.second : 0) : place && (g.isTeam ? (teams[p.team]?.score || 0) > 0 : p.score > 0) ? prizeFor(place) : 0; // 0점이면 등수 포인트 없음
+      const joinPts = joined && !early ? pz.join : 0;
       const reason = g.isBoss ? (rankPts ? '워드 레이스 보스 퇴치' : '워드 레이스 보스전 참가') : rankPts ? `워드 레이스 ${g.isTeam ? '팀 ' : ''}${place}등` : '워드 레이스 참가';
       results.push({ pid: p.pid, studentId: p.sid, rank: p.rank, of, score: p.score, correct: p.correct || 0, bestStreak: p.bestStreak || 0, total: g.questions.length, team: p.team, teamRank, points: rankPts + joinPts, rankPts, joinPts, reason });
     }
-    if (!results.length) return;
+    if (!results.length && !early) return;
     let res;
     try {
-      res = await this.academyCall('/internal/record', { gameId, teacherToken: ac.teacherToken, classId: ac.classId, code: this.meta.code, mode: g.config.mode, title: ac.title, players: of, questions: g.questions.length, prizes: pz, results, qstats: questionStats(g.questions) });
+      res = await this.academyCall('/internal/record', { gameId, teacherToken: ac.teacherToken, classId: ac.classId, code: this.meta.code, mode: g.config.mode, title: ac.title, players: of, questions: g.questions.length, early, solved: g.solvedCount(), prizes: pz, results: early ? [] : results, qstats: questionStats(g.questions) });
     } catch (err) {
       this.logServer('record', err);
       res = { ok: false, error: '명단 서버에 연결하지 못했어요' };
@@ -321,6 +322,7 @@ export class GameRoom extends DurableObject {
       this.sendHost({ t: 'pointsAwarded', ok: false, msg: res.error || '포인트 지급 실패' });
       return;
     }
+    if (early) { this.sendHost({ t: 'pointsAwarded', ok: true, early: true, awards: [] }); this.ctx.storage.put('meta', this.meta).catch(() => {}); return; }
     const byStudent = new Map((res.awards || []).map((a) => [a.studentId, a]));
     const list = [];
     for (const r of results) {

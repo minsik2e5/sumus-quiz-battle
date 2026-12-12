@@ -206,6 +206,7 @@ function leaveScreen(n, k) {
 }
 function show(name) {
   state.screen = name;
+  if (name !== 'final') document.getElementById('earlyNote')?.remove();
   if ((name === 'setup') !== fluidFit) { fluidFit = name === 'setup'; fit(); }
   syncWide();
   if (name === 'setup' || name === 'lobby') ssSet('wr.host.screen', name);
@@ -300,7 +301,12 @@ async function command(c) {
   else if (c === 'auto') setAuto(!auto.on);
   else if (c === 'speak') { const on = !speakOn(); setup?.setOpt('speak', on); if (!on) hush(); toast(`${icon('language')}단어 발음 ${on ? '켬' : '끔'}`, { ms: 1200 }); renderCtrl(); }
   else if (c === 'end') {
-    const ok = await modal({ title: '게임을 끝낼까요?', body: '지금까지 점수로 바로 시상식을 해요.', buttons: [{ label: `${icon('trophy')}끝내기`, value: true, cls: 'danger' }, { label: '계속하기', value: false, cls: 'ghost' }] });
+    const total = state.total | 0, solved = state.phase === 'question' ? Math.max(0, state.qi | 0) : Math.max(0, (state.qi | 0) + 1);
+    const bossWon = !!(state.boss && state.boss.ko), bellDone = !!(state.bell?.over && state.phase !== 'question');
+    const early = total > 0 && solved * 2 < total && !bossWon && !bellDone && state.phase !== 'final';
+    const ok = await modal({ title: '게임을 끝낼까요?', body: early
+      ? `지금까지 <b>${solved}문제</b>를 풀었어요 (전체 ${total}문제의 절반 미만).<br><b>지금 끝내면 포인트가 지급되지 않아요.</b> 기록은 '중간 종료'로만 남아요.`
+      : '지금까지 점수로 바로 시상식을 해요.', buttons: [{ label: early ? `${icon('trophy')}그래도 끝내기` : `${icon('trophy')}끝내기`, value: true, cls: 'danger' }, { label: early ? '취소' : '계속하기', value: false, cls: 'ghost' }] });
     if (ok) send({ t: 'end' });
   }
 }
@@ -708,10 +714,20 @@ function refreshJoin() {
 const sendSetup = debounce(cfg => { if (state.phase === 'lobby' && (cfg.words.length || (cfg.grammar && cfg.grammar.length))) send({ t: 'setup', config: cfg }); }, 200);
 
 // 게임 끝: 썸어스 포인트 지급 결과 카드 (최종 화면 오른쪽 위)
+function showEarlyNote(e) {
+  document.getElementById('earlyNote')?.remove();
+  if (!e) return;
+  const n = document.createElement('div');
+  n.id = 'earlyNote'; n.className = 'early-note';
+  n.innerHTML = `${icon('alert-triangle')}중간에 끝나서 포인트는 없어요 <small>(${e.solved}/${e.total}문제)</small>`;
+  document.body.appendChild(n);
+}
 function showPointsAwarded(m) {
   let card = document.getElementById('ptsCard');
   if (!card) { card = document.createElement('div'); card.id = 'ptsCard'; card.className = 'pts-card'; document.body.appendChild(card); }
-  if (!m.ok) {
+  if (m.early) {
+    card.innerHTML = `<b>${icon('alert-triangle')}중간에 끝나서 포인트는 없어요</b><small>푼 문제가 절반 미만이라 순위·참가 포인트를 주지 않았어요</small>`;
+  } else if (!m.ok) {
     card.innerHTML = `<b>${icon('alert-triangle')}썸어스 포인트를 못 줬어요</b><small>${esc(m.msg || '')}</small>`;
   } else {
     const list = (m.awards || []).filter(a => a.points > 0).sort((a, b) => b.points - a.points);
@@ -807,6 +823,7 @@ function onMsg0(m) {
       else setBossState(null);
       show('final');
       board.showFinal(m);
+      showEarlyNote(m.early);
       return renderCtrl();
     case 'academy':
       if (!m.ok) { toast(icon('key') + esc(m.msg || '선생님 로그인이 필요해요'), { cls: 'err', ms: 5000 }); if (/로그인/.test(m.msg || '')) setup?.teacherLost?.(); }
@@ -884,6 +901,7 @@ function onHello(m) {
     if (fb && state.boss) state.boss.ko = fb.win;
     if (fb) saveEaten(fb.eaten);
     board.showFinal({ ranking: state.ranking, teams: state.teams, podium: m.podium, bell: m.bell?.winners ? { winners: m.bell.winners, start: m.bell.start } : undefined, boss: fb }, { restore: true });
+    showEarlyNote(m.early);
   }
   renderCtrl();
 }
