@@ -75,6 +75,8 @@ export function clayKit(T) {
     std: (h, r = .8) => Mt('s' + h + r, () => new T.MeshStandardMaterial({ color: col(h), roughness: r, metalness: 0, envMapIntensity: .45 })),
     gloss: h => Mt('g' + h, () => new T.MeshPhysicalMaterial({ color: col(h), roughness: .18, clearcoat: 1, clearcoatRoughness: .08, envMapIntensity: .9 })),
     gold: () => Mt('gold', () => new T.MeshPhysicalMaterial({ color: col('#ffc93c'), roughness: .28, metalness: .65, clearcoat: .7, clearcoatRoughness: .15, envMapIntensity: 1.2 })),
+    // 트로피 금색: 금속 반사는 줄이고 말랑한 노란빛 + 겉 광택 (gold 와 같은 물리 재질 종류라 셰이더가 새로 생기지 않는다)
+    trophyGold: () => Mt('trophyGold', () => new T.MeshPhysicalMaterial({ color: col('#ffc42f'), roughness: .42, metalness: .1, clearcoat: .9, clearcoatRoughness: .18, envMapIntensity: 1 })),
     white: () => Mt('white', () => new T.MeshBasicMaterial({ color: 0xffffff })),
     sweat: () => Mt('sweat', () => new T.MeshPhysicalMaterial({ color: col('#8fd0ff'), roughness: .1, clearcoat: 1, transparent: true, opacity: .85 })),
     lens: () => Mt('lens', () => new T.MeshPhysicalMaterial({ color: col('#d8efff'), roughness: .05, transparent: true, opacity: .3, depthWrite: false })),
@@ -418,6 +420,142 @@ export function clayLook(T, renderer, scene, RoomEnvironment, { shadow = false, 
   scene.add(hemi, sun, fill, rim);
   if (shadow) { sun.castShadow = true; sun.shadow.mapSize.set(shadowSize, shadowSize); }
   return { hemi, sun, fill, rim, env };
+}
+
+
+// ---------- 무대 소품: 트로피 · 월계관 · 겨울 트리/눈 (빔 무대 3D 전용) ----------
+// 규칙: 새 셰이더를 만들지 않는다. 재질은 clayKit 의 trophyGold/gold/gloss/clay/std 와 인스턴스용 MeshStandardMaterial(k.std) 뿐.
+// 같은 재질로 칠하는 조각은 지오메트리를 하나로 합쳐(위치를 미리 구워) 그리기 수를 줄인다.
+// 지오메트리·재질은 clayKit 캐시(k.G / k.Mt)에 있어 disposeClayCache 가 정리한다.
+const PROP_PAL = { mint: '#4ED1B0', yellow: '#FFD23F', coral: '#FF7A6B', navy: '#23305E' };
+export { PROP_PAL };
+function smoothProfile(T, pts, n) {
+  return new T.SplineCurve(pts.map(([x, y]) => new T.Vector2(x, y))).getPoints(n).map(q => new T.Vector2(Math.max(0, q.x), q.y));
+}
+// 회전체 모양(profile)의 높이 y 에서 바깥 반지름
+function radiusAt(prof, y) {
+  let r = 0;
+  for (let i = 0; i < prof.length - 1; i++) {
+    const a = prof[i], b = prof[i + 1];
+    if (a.y !== b.y && (a.y - y) * (b.y - y) <= 0) r = Math.max(r, a.x + (b.x - a.x) * (y - a.y) / (b.y - a.y));
+  }
+  return r;
+}
+/** 여러 지오메트리를 [지오메트리, 행렬] 목록으로 받아 하나로 합친다 (위치·법선만, 캐시 키 key) */
+export function mergeParts(T, key, parts) {
+  const k = clayKit(T);
+  return k.G(key, () => {
+    const pos = [], nor = [], idx = []; let off = 0;
+    const v = new T.Vector3(), m3 = new T.Matrix3();
+    for (const [g, mat] of parts) {
+      const P = g.attributes.position, N = g.attributes.normal; m3.getNormalMatrix(mat);
+      for (let i = 0; i < P.count; i++) {
+        v.fromBufferAttribute(P, i).applyMatrix4(mat); pos.push(v.x, v.y, v.z);
+        v.fromBufferAttribute(N, i).applyMatrix3(m3).normalize(); nor.push(v.x, v.y, v.z);
+      }
+      if (g.index) for (let i = 0; i < g.index.count; i++) idx.push(g.index.getX(i) + off); else for (let i = 0; i < P.count; i++) idx.push(off + i);
+      off += P.count;
+      if (!k.cached.has(g)) g.dispose();
+    }
+    const o = new T.BufferGeometry();
+    o.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); o.setAttribute('normal', new T.Float32BufferAttribute(nor, 3)); o.setIndex(idx);
+    o.computeBoundingSphere(); return o;
+  });
+}
+
+/** 트로피 (높이 약 2.02, 받침 가운데가 원점·바닥이 y=0, 앞이 +z). 금색 컵+손잡이 한 덩어리 + 줄무늬(코랄·민트) + 컵 별 배지 = 4조각 */
+export function buildTrophy(T) {
+  const k = clayKit(T), grp = new T.Group(), I = new T.Matrix4();
+  const prof = smoothProfile(T, [[0, 0], [.66, 0], [.74, .05], [.72, .12], [.61, .17], [.47, .26], [.33, .38], [.21, .54], [.15, .7], [.14, .83], [.2, .9], [.24, .96], [.2, 1.02], [.17, 1.07],
+    [.3, 1.13], [.5, 1.25], [.62, 1.43], [.66, 1.62], [.67, 1.82], [.65, 1.96], [.68, 2.0], [.63, 2.025], [.57, 2.0], [.53, 1.9], [0, 1.84]], 110);
+  const handle = s => new T.TubeGeometry(new T.CubicBezierCurve3(new T.Vector3(s * .56, 1.74, 0), new T.Vector3(s * 1.2, 2.0, 0), new T.Vector3(s * 1.3, 1.12, 0), new T.Vector3(s * .42, 1.2, 0)), 30, .078, 10);
+  const body = mergeParts(T, 'tro-body', [[new T.LatheGeometry(prof, 44), I], [handle(1), I], [handle(-1), I]]);
+  // 줄무늬: 몸 모양을 따라 살짝 부풀린 폭 있는 띠 (가는 고리가 아니라 말랑한 띠)
+  const band = (y0, y1, off) => { const pts = prof.filter(q => q.y >= y0 && q.y <= y1).map(q => new T.Vector2(q.x + off, q.y)); return [new T.LatheGeometry(pts, 44), new T.Matrix4()]; };
+  const coral = mergeParts(T, 'tro-coral', [band(.69, .84, .02), band(.025, .15, .018)]);
+  const mint = mergeParts(T, 'tro-mint', [band(.28, .43, .02)]);
+  const add = (g, m, n) => { const o = new T.Mesh(g, m); o.name = n; o.castShadow = o.receiveShadow = true; grp.add(o); return o; };
+  add(body, k.trophyGold(), 'cup'); add(coral, k.gloss('#FF7A6B'), 'coral'); add(mint, k.gloss('#4ED1B0'), 'mint');
+  const st = add(k.star(1, .46, .3), k.clay('#fff8ee'), 'badge'); st.scale.setScalar(.21); st.position.set(0, 1.4, radiusAt(prof, 1.4) - .03);
+  grp.userData.height = 2.03;
+  return grp;
+}
+
+/** 월계관: 반지름 1 의 둥근 화환(위가 열림), 잎 + 줄기 조각을 InstancedMesh 한 개로. 앞이 +z. 잎 색은 민트·노랑·코랄·남색이 번갈아 */
+export function buildLaurel(T) {
+  const k = clayKit(T);
+  const leaf = k.G('laurel-leaf', () => {
+    const w = .34, pts = []; for (let i = 0; i <= 16; i++) { const t = i / 16; pts.push(new T.Vector2(w * Math.pow(Math.sin(Math.PI * Math.pow(t, .82)), .9) + (i === 0 || i === 16 ? 0 : .004), t)); }
+    const g = new T.LatheGeometry(pts, 14); g.scale(1, 1, .3); return g;
+  });
+  const seq = [0, 1, 2, 0, 1, 3, 2, 1, 0, 2, 1, 3, 2, 0], pal = [PROP_PAL.mint, PROP_PAL.yellow, PROP_PAL.coral, PROP_PAL.navy].map(c => new T.Color(c).multiplyScalar(.9));   // 무대 조명이 밝아 살짝 눌러 준다
+  const items = [], NL = 14, NS = 20, A0 = -Math.PI / 2 - .13, A1 = Math.PI / 2 - .36;
+  for (const side of [1, -1]) {
+    for (let j = 0; j < NS; j++) {   // 줄기: 얇게 늘인 잎 조각을 이어 붙임
+      const a = A0 + (A1 - A0) * j / (NS - 1);
+      items.push({ a, side, stem: true, ci: 0 });
+    }
+    for (let i = 0; i < NL; i++) {
+      const u = i / (NL - 1), a = A0 + .06 + (A1 - A0 - .06) * u;
+      items.push({ a, side, stem: false, outer: i % 2 === 0, u, ci: seq[(i + (side > 0 ? 0 : 5)) % seq.length], roll: (i % 3 - 1) * .3 });
+    }
+  }
+  const im = new T.InstancedMesh(leaf, k.std('#ffffff', .6), items.length); im.frustumCulled = false;
+  const q = new T.Quaternion(), qz = new T.Quaternion(), qr = new T.Quaternion(), e = new T.Euler(), P = new T.Vector3(), S = new T.Vector3(), m = new T.Matrix4(), Z = new T.Vector3(0, 0, 1), Y = new T.Vector3(0, 1, 0);
+  items.forEach((it, i) => {
+    const a = it.a, x = Math.cos(a), y = Math.sin(a), tx = -Math.sin(a), ty = Math.cos(a), nx = x, ny = y;
+    let dx, dy, len, wd;
+    if (it.stem) { dx = tx; dy = ty; len = .24; wd = .26; P.set(x - tx * .06, y - ty * .06, -.01); }
+    else { const b = .6, sg = it.outer ? 1 : -1; dx = tx * Math.cos(b) + nx * Math.sin(b) * sg; dy = ty * Math.cos(b) + ny * Math.sin(b) * sg; len = .56 - .12 * it.u; wd = 1.05; P.set(x, y, it.outer ? .02 : -.01); }
+    // 왼쪽은 오른쪽을 좌우로 뒤집은 것
+    if (it.side < 0) { P.x = -P.x; dx = -dx; }
+    qz.setFromAxisAngle(Z, Math.atan2(dy, dx) - Math.PI / 2);
+    qr.setFromAxisAngle(Y, it.stem ? 0 : it.roll * it.side); q.copy(qz).multiply(qr);
+    S.set(len * wd, len, len); m.compose(P, q, S); im.setMatrixAt(i, m);
+    im.setColorAt(i, it.stem ? pal[0] : pal[it.ci]);
+  });
+  im.instanceMatrix.needsUpdate = true; if (im.instanceColor) im.instanceColor.needsUpdate = true;
+  im.castShadow = im.receiveShadow = false;   // 그림자는 쓰지 않는다 (인스턴스용 깊이 셰이더가 새로 생기지 않게)
+  return im;
+}
+
+/** 겨울 소품 데이터: 트리(말랑한 3단 + 눈 모자 + 줄기), 눈 언덕·눈덩이를 한 덩어리씩 합쳐 돌려준다.
+ *  spec: { trees:[{x,z,s,ry}], hills:[{x,y,z,sx,sy,sz}], balls:[{x,y,z,r}] } (로비 세트 기준 좌표)
+ *  → { tiers, trunks, snow, stars:[{x,y,z,s}], bulbs:[{x,y,z,c}] } (지오메트리는 clayKit 캐시) */
+export function buildWinterSet(T, spec) {
+  const k = clayKit(T), key = JSON.stringify(spec);
+  const tp = [[0, 0], [.78, 0], [.96, .06], [1, .19], [.93, .32], [.7, .54], [.42, .77], [.2, .93], [.07, .99], [0, 1]];
+  const TIERS = [{ y: .42, R: 1.08, h: 1.2 }, { y: 1.22, R: .84, h: 1.05 }, { y: 1.9, R: .6, h: .92 }];   // 아래 → 위
+  const profs = TIERS.map(t => smoothProfile(T, tp.map(([r, y]) => [r * t.R, y * t.h]), 26));
+  const surf = y => Math.max(0, ...TIERS.map((t, i) => radiusAt(profs[i], y - t.y)));
+  const M = (x, y, z, s, ry = 0) => new T.Matrix4().compose(new T.Vector3(x, y, z), new T.Quaternion().setFromAxisAngle(new T.Vector3(0, 1, 0), ry), new T.Vector3(s, s, s));
+  const tiers = [], trunks = [], snow = [], stars = [], bulbs = [];
+  const cols = [PROP_PAL.coral, PROP_PAL.yellow, PROP_PAL.mint, '#7fc4ff'];
+  (spec.trees || []).forEach((tr, ti) => {
+    const base = M(tr.x, 0, tr.z, tr.s, tr.ry || 0);
+    TIERS.forEach((t, i) => {
+      const lg = new T.LatheGeometry(profs[i].map(p => new T.Vector2(p.x, p.y)), 30); lg.translate(0, t.y, 0);
+      tiers.push([lg, base]);
+      // 눈 모자: 윗부분만 살짝 부풀려 덮는다
+      const cut = [.6, .56, .5][i], cap = profs[i].filter(p => p.y >= t.h * cut).map(p => new T.Vector2(p.x * 1.045, p.y * 1.0 + .018));
+      if (cap.length > 2) { const cg = new T.LatheGeometry(cap, 30); cg.translate(0, t.y, 0); snow.push([cg, base]); }
+    });
+    trunks.push([new T.CylinderGeometry(.17, .22, .55, 12), base.clone().multiply(new T.Matrix4().makeTranslation(0, .22, 0))]);
+    snow.push([new T.SphereGeometry(1, 16, 10).scale(1.25, .32, 1.25), base.clone().multiply(new T.Matrix4().makeTranslation(0, .02, 0))]);   // 발밑 눈더미
+    const top = base.clone().multiply(new T.Matrix4().makeTranslation(0, 2.98, 0)), tv = new T.Vector3().setFromMatrixPosition(top);
+    stars.push({ x: tv.x, y: tv.y, z: tv.z, s: .3 * tr.s });
+    const n = 20;
+    for (let i = 0; i < n; i++) {
+      const u = i / (n - 1), y = .62 + u * 2.0, a = u * Math.PI * 2 * 3.1 + ti * 1.3, r = surf(y) + .035;
+      const v = new T.Vector3(Math.cos(a) * r, y, Math.sin(a) * r).applyMatrix4(base); bulbs.push({ x: v.x, y: v.y, z: v.z, c: cols[i % cols.length], s: tr.s });
+    }
+  });
+  (spec.hills || []).forEach(h => snow.push([new T.SphereGeometry(1, 18, 12), new T.Matrix4().compose(new T.Vector3(h.x, h.y, h.z), new T.Quaternion(), new T.Vector3(h.sx, h.sy, h.sz))]));
+  (spec.balls || []).forEach(b => snow.push([new T.SphereGeometry(1, 14, 10), new T.Matrix4().compose(new T.Vector3(b.x, b.y + b.r * .8, b.z), new T.Quaternion(), new T.Vector3(b.r, b.r * .92, b.r))]));
+  return {
+    tiers: tiers.length ? mergeParts(T, 'win-tiers' + key, tiers) : null, trunks: trunks.length ? mergeParts(T, 'win-trunks' + key, trunks) : null,
+    snow: snow.length ? mergeParts(T, 'win-snow' + key, snow) : null, stars, bulbs,
+  };
 }
 
 // ---------- avatarImage (phones) ----------
