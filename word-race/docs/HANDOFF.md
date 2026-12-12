@@ -1,0 +1,35 @@
+# 말랑 워드 레이스 — 인수인계 (2026-12-12)
+
+새 세션이 이어받을 때 이 문서를 먼저 읽는다. 사용자는 한국어로 대화하는 영어 강사(민식 선생님)다. 답은 한국어로 짧고 쉽게.
+
+## 프로젝트
+- 교실용 실시간 영어 단어 퀴즈. 저장소 `sumus-quiz-battle`(공개), 브랜치 `word-race`, 폴더 `word-race/`. **`word-race` 브랜치에 푸시하면 Cloudflare Workers에 자동 배포**된다.
+- 사이트: https://sumus-word-race.minsik2e5.workers.dev (`/host` 교사 빔, `/teacher`, `/play` 폰, `/me` 학생 기록).
+- 구조: Cloudflare Workers + Durable Objects(GameRoom, Academy). 순수 엔진 `src/game.js`(스타일 classic|bell|race|boss), 호스트 three.js 무대 `public/host/`, 폰 `public/play/`, 공용 `public/shared/`.
+- 개발: `cd word-race && node scripts/gen-static.mjs && WRANGLER_SEND_METRICS=false ./node_modules/.bin/wrangler dev --port 8800 --persist-to .wrangler/state-x` , 테스트 `npm test`(46개 통과가 기준).
+- 브라우저 확인은 Playwright(swiftshader 인자 `--use-gl=angle --use-angle=swiftshader --enable-unsafe-swiftshader --ignore-gpu-blocklist`).
+
+## 지켜야 할 것 (중요)
+- **저장소가 공개**다. 실제 학생 이름·비밀번호·토큰·학평/교과서 지문 원문을 절대 올리지 않는다. 테스트·스크린샷은 가짜 이름만(홍길동 김하나 이두리 박세찬 강바다 윤나래 정다솜 한별이 오누리 임초롱 조은비 문가람). `word-race/.dev.vars`는 열거나 출력하지 않는다.
+- 커밋 전에 실제 이름이 diff에 없는지 검사한다(.dev.vars의 3글자 한글 이름 중 가짜 이름을 뺀 것이 diff에 0건이어야 함).
+- 비공개 단어 팩(단원고·강서고 등)은 코드가 아니라 Cloudflare KV(`CONTENT`, 키 `packs`)에 있다. 쓰기 전에 항상 GET→병합→PUT(통째로 덮어씀).
+- 커밋 문구 끝에 `Co-Authored-By`와 세션 줄. 코드·주석에 모델 이름을 쓰지 않는다.
+- 유명 캐릭터·게임을 닮은 디자인 금지(오리지널만).
+
+## 지금까지 끝낸 것 (모두 배포됨)
+- 설정 화면 개편(오늘은 뭐 할까요? → 새 수업), 기록/포인트 되돌리기, 게임 취소(voided).
+- 소리(WebAudio 합성 20종, BGM 4종), 진동, 폰 움직임, 호스트 연출(오프닝 타이틀, 정답 공개, 우승 세리머니, 보스 KO).
+- 겨울 시즌 스킨 + D-day 띠 + 시험 날짜 설정, `/me` 내 카드(칭호 11종, 등급 프레임, PNG 저장).
+- Codex 2D 그림: 겨울 마을 배경(`public/assets/art/winter-bg.webp`), 월계관·트로피를 내 카드에 사용.
+- 3D 소품: 시상 화면 트로피·월계관, 겨울 로비 트리·눈.
+- 버튼·메뉴 통일(말랑 캔디 스타일, 토큰은 `shared/sticker.css`, `html[data-ui="candy"]`로 호스트·폰·/me에만 적용).
+
+## 남은 일
+1. **Codex 이미지 2차(UI용)**: 방식 카드 대표 그림 4장(mode-basic/bell/race/boss), 아이콘 12장(ic-coin, medal, heart, flame, bolt, shield, star, gift, notebook, phone, speaker, gear), 빈 화면 3장(empty-waiting/error/offline). 스타일은 `docs/codex-samples.md`의 공통 규칙(따뜻한 플랫, 투명 배경 PNG 1024, 글자 없음). 생성은 쌤 컴퓨터의 Codex 앱으로만 가능(codex-image 스킬). 결과는 WebP로 줄여 `public/assets/art/`(또는 `ui/`)에 넣고 방식 카드·메뉴 아이콘에 연결. 오프닝 일러스트(`opening.webp`)는 아직 어디에도 안 썼다(평면 그림이라 오프닝 카드 배경으로 쓸지 판단 필요).
+2. **중간 종료 상금 규칙**(쌤 답 대기): 지금은 "끝내기"를 눌러도 `recordFinal`(room.js)이 순위·참가 포인트를 줘서 1~2문제만 풀고 끝내도 상금이 나간다. 제안: 끝내기 때 선택창(여기서 마무리 / 포인트 없이 끝내기 / 게임 취소), 전체 문제의 절반 미만이면 기본이 "포인트 없이". 쌤이 정할 것: 기준이 "절반"인지 "최소 5문제"인지, 보스를 일찍 쓰러뜨린 경우를 정상 종료로 볼지.
+3. 후보(쌤이 아직 고르지 않음): 틀린 단어 자동 기록+복습 게임, 수업 끝 요약, 숙제 모드, 단원고 3·4과·21/22번 지문 문제 팩, 폰 없는 학생용, 실제 교실 PC 속도 점검(24명 이상·팀전), 4:3 프로젝터 확인.
+4. 알려진 사소한 것: 교재 9개 이상이면 설정 왼쪽 열이 스크롤됨, `/me`의 "이번 주 +N P"가 약간 부풀 수 있음, 게임 취소 뒤 수동 차감 이중 차감 가능성, 소리는 실제 기기로 들어보지 못함(폰 기본 볼륨 0.6), 호스트 시상대 타이밍은 느린 렌더링으로만 확인.
+
+## 작업 습관
+- 큰 변경은 에이전트로 나눠 하되 같은 파일을 동시에 고치지 않게 소유 파일을 나눈다. 끝나면 `npm test`, 4가지 방식(classic/bell/race/boss) 끝까지 돌리기, 이름 검사 후 커밋·푸시, 빌드 성공 확인.
+- 작업 중간에 커밋하면 안 될 때는 `word-race-wip` 브랜치에만 스냅샷을 올린다(배포 안 됨).
