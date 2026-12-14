@@ -126,19 +126,21 @@ export function createGame(root, ctx) {
 
   /* ---------------- 카운트다운 ---------------- */
   let cdToken = 0;
-  async function countdown(endsAt, { race = false } = {}) {
+  async function countdown(endsAt, { race = false, tile = false } = {}) {
     const tok = ++cdToken;
+    const trk = race || tile;   // 카트 레이스·사라지는 땅: 3D 가 바탕이라 흐림 없이 (게임 화면 배치도 같은 틀)
     lastTypeKey = null; introQi = -1; closeIntro(true);
     const ov = $('#overlay');
     ov.hidden = false;
     // 카트 레이스: 흐림 없이 출발 신호등 (트랙의 출발선이 보이게)
     const cfgNow = ctx.state.config || {};
-    const tcd = race ? '' : cfgNow.style === 'bell' ? ' t-bell' : cfgNow.style === 'boss' ? ' t-boss' : cfgNow.mode === 'team' ? ' t-team' : '';
-    ov.className = 'overlay cd' + (race ? ' race' : '') + tcd;
-    root.classList.toggle('race', race);
-    root.classList.toggle('cdown', race);
+    const tcd = trk ? '' : cfgNow.style === 'bell' ? ' t-bell' : cfgNow.style === 'boss' ? ' t-boss' : cfgNow.mode === 'team' ? ' t-team' : '';
+    ov.className = 'overlay cd' + (trk ? ' race' : '') + (tile ? ' tile' : '') + tcd;
+    root.classList.toggle('race', trk);
+    root.classList.toggle('istile', tile);
+    root.classList.toggle('cdown', trk);
     // 기본·골든벨: 준비~ 동안 지난 문제의 '0초 · 0명 응답'·빈 카드 글자가 비치지 않게
-    root.classList.toggle('cdsoft', !race);
+    root.classList.toggle('cdsoft', !trk);
     ov.innerHTML = race
       ? `<div class="cd-lights" id="cdLights"><i></i><i></i><i></i></div><div class="cd-num" id="cdNum"></div>`
       : `<div class="cd-ready">준비~</div><div class="cd-num" id="cdNum"></div>`;
@@ -180,8 +182,9 @@ export function createGame(root, ctx) {
     q = nq; revealed = false; frozenLeft = null; lastSec = -1;
     clearTimeout(reactTimer);
     root.classList.remove('revealed', 'react', 'rv-only', 'cdown', 'cdsoft');
-    const race = !!ctx.isRace?.();
+    const isT = !!ctx.isTile?.(), race = !!ctx.isRace?.() || isT;   // 사라지는 땅도 카트 레이스와 같은 배치 (3D 바탕 + 위 띠 + 오른쪽 카드)
     root.classList.toggle('race', race);
+    root.classList.toggle('istile', isT);
     // 협동 보스전: 오른쪽 칸에 까먹구름 + 체력 (기본·골든벨·카트는 그대로)
     const bossOn = !!ctx.isBoss?.();
     root.classList.toggle('boss', bossOn);
@@ -278,7 +281,7 @@ export function createGame(root, ctx) {
     ctx.st('setMode', 'game');
     ctx.st('clearAnswered');
     ctx.st('camFocus', 'question', { sec: q.timeLimit || 15 });
-    ctx.race?.question({ restore });
+    trk()?.question({ restore });
     ctx.bgm(climaxNow(isFinal) ? 'climax' : 'game');
     startLoop();
   }
@@ -288,6 +291,8 @@ export function createGame(root, ctx) {
     if (isFinal) return true;
     const b = ctx.state.boss;
     if (b && b.max > 0 && !b.ko && b.hp / b.max <= .25) return true;
+    const tl = ctx.state.tile;   // 사라지는 땅: 마지막 몇 명 · 칸이 얼마 안 남으면 긴장 BGM
+    if (tl && (tl.alive ?? 99) > 0 && ((tl.alive ?? 99) <= 3 || (tl.fresh ?? 99) <= Math.max(6, (tl.alive || 0) * 2))) return true;
     const rc = ctx.state.race;
     if (rc && rc.lapLen) {
       const lead = Math.max(0, ...(ctx.state.ranking || []).map(p => +p.score || 0));
@@ -414,7 +419,7 @@ export function createGame(root, ctx) {
     { const of = R('gCountOf'); const v = Math.max(m.of ? +m.of : +of.textContent || 0, +m.count || 0); if (String(v) !== of.textContent) of.textContent = v; }   // 응답 수가 전체보다 크게 보이지 않게
     R('gCount').animate([{ transform: 'scale(1.18)' }, { transform: 'scale(1)' }], { duration: 300, easing: 'cubic-bezier(.3,1.6,.5,1)' });
     ctx.st('markAnswered', m.pid);
-    ctx.race?.markAnswered(m.pid);
+    trk()?.markAnswered(m.pid);
     const t = performance.now();
     if (t - lastPop > 70) { lastPop = t; ctx.sfx('pop'); }
   }
@@ -434,7 +439,7 @@ export function createGame(root, ctx) {
       feed(`<span class="f-ic">${it.icon}</span><div><b>${who}</b><small>${esc(it.name)} 사용!</small></div>`, { color: 'var(--quiz)' });
       ctx.st('itemFx', m.pid, m.item);
     }
-    ctx.race?.itemFx(m.pid, m.item);
+    trk()?.itemFx(m.pid, m.item);
     ctx.sfx('boost');
   }
 
@@ -481,8 +486,9 @@ export function createGame(root, ctx) {
     R('gPaused').hidden = true;
     root.classList.add('revealed');
     root.classList.remove('cdown', 'cdsoft');
-    const race = !!ctx.isRace?.();
+    const isT = !!ctx.isTile?.(), race = !!ctx.isRace?.() || isT;
     root.classList.toggle('race', race);
+    root.classList.toggle('istile', isT);
     // 협동 보스전: 문제 카드 대신 가운데 까먹구름 공격 장면 (위 띠 + 오른쪽 정답률 카드는 바로)
     const bossR = ctx.isBoss?.() && r.boss ? r.boss : null;
     root.classList.toggle('boss', !!bossR);
@@ -655,12 +661,12 @@ export function createGame(root, ctx) {
 
     // 카트 레이스: 트랙에서 달리기·주인공 카메라 → 끝나면 자세한 결과 + 순위판은 결과 카드 밑으로
     if (race) {
-      if (restore) { requestAnimationFrame(() => { if (tok === revealToken) ctx.race?.after(statsBottom()); }); return; }
-      const rr = ctx.race ? ctx.race.reveal(r) : { ms: REACT_MS, done: sleep(REACT_MS) };
+      if (restore) { requestAnimationFrame(() => { if (tok === revealToken) trk()?.after(statsBottom()); }); return; }
+      const rr = trk() ? trk().reveal(r) : { ms: REACT_MS, done: sleep(REACT_MS) };
       Promise.race([rr.done, sleep(rr.ms + 2500)]).then(() => {
         if (tok !== revealToken) return;
         root.classList.remove('react');
-        requestAnimationFrame(() => { if (tok === revealToken) ctx.race?.after(statsBottom()); });
+        requestAnimationFrame(() => { if (tok === revealToken) trk()?.after(statsBottom()); });
       });
       await sleep(380);
       if (tok !== revealToken) return;
@@ -730,7 +736,7 @@ export function createGame(root, ctx) {
   }
   // 트랙 위치 맞추기 (트랙이 늦게 준비됐을 때 host 가 부른다)
   function syncRace() {
-    const rc = ctx.race; if (!rc) return;
+    const rc = trk(); if (!rc) return;
     const ph = ctx.state.phase;
     if (ph === 'countdown') rc.countdown();
     else if (ph === 'question') rc.question({ restore: true });
@@ -807,7 +813,7 @@ export function createGame(root, ctx) {
     else if (e.target.closest('[data-g="say"]')) ctx.say(sayWord, { force: true });
   });
 
-  function stop() { clearBanners(); cancelAnimationFrame(raf); raf = 0; cdToken++; revealToken++; bellTok++; clearTimeout(reactTimer); root.classList.remove('react', 'race', 'rv-only', 'cdown', 'cdsoft', 'boss'); hideOverlay(); closeIntro(true); }
+  function stop() { clearBanners(); cancelAnimationFrame(raf); raf = 0; cdToken++; revealToken++; bellTok++; clearTimeout(reactTimer); root.classList.remove('react', 'race', 'istile', 'rv-only', 'cdown', 'cdsoft', 'boss'); hideOverlay(); closeIntro(true); }
 
   return {
     countdown, showQuestion, onAnswered, onItemUsed, onPaused, onResumed, showReveal, stop, finalIntro, closeIntro, onRevive, syncRace,

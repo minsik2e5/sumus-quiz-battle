@@ -614,6 +614,73 @@ function prepRace() {
   }, 1500);
 }
 
+/* ---------- 사라지는 땅 ----------
+   문제·공개 동안 무대 대신 여러 층 육각 타일 3D (tile.js). 카트 레이스와 같은 방식으로 붙인다:
+   대기실에서 '사라지는 땅'으로 설정돼 있으면 친구들을 미리 세워 두고 셰이더를 미리 컴파일 → 시작 순간 멈칫하지 않게.
+   서버 메시지(tilePick · tileMoved · tileCollapse · tileRevive)는 tile.js 가 순서대로 연출한다. */
+let tile = null, tileP = null, tileGen = 0, tileRound = null;
+function ensureTile() {
+  if (tile) return Promise.resolve(tile);
+  if (tileP) return tileP;
+  const gen = tileGen;
+  tileP = import('/host/tile.js')
+    .then(m => m.createTile(stageLayer, { sfx: playSfx, bgm, quality: raceQuality, now }))
+    .then(t => {
+      if (gen !== tileGen) { t.dispose(); return null; }
+      tile = t; tileP = null;
+      if (raceDbg) window.__dbgTile = t;
+      t.setPlayers(state.players);
+      return t;
+    })
+    .catch(e => { console.warn('사라지는 땅 3D 없이 진행해요', e); tileP = null; return null; });
+  return tileP;
+}
+function dropTile() {
+  tileGen++; tileP = null; tileRound = null; clearTimeout(prepTile.h);
+  if (tile) { try { tile.dispose(); } catch (e) { console.warn(e); } tile = null; }
+  document.body.classList.remove('tile-on');
+  st('pause', false);
+}
+function showTile() {
+  const gen = tileGen;
+  ensureTile().then(t => {
+    if (!t || gen !== tileGen || !state.tile || !['countdown', 'question', 'reveal', 'board'].includes(state.phase)) return;
+    if (!t.active) {
+      t.setPlayers(state.players);
+      t.restore(state.tile, { phase: state.phase, round: tileRound, ranking: state.ranking });
+      t.show();
+      game.syncRace();
+    }
+    st('pause', true);
+    document.body.classList.add('tile-on');
+  });
+}
+function prepTile() {
+  clearTimeout(prepTile.h);
+  const want = state.phase === 'lobby' && state.config?.style === 'tile';
+  if (!want) { if (tile || tileP) { if (state.phase === 'lobby') dropTile(); } return; }
+  if (!state.players.length) return;
+  prepTile.h = setTimeout(() => {
+    if (state.phase !== 'lobby' || state.config?.style !== 'tile') return;
+    const gen = tileGen;
+    ensureTile().then(t => { if (t && gen === tileGen) { t.setPlayers(state.players); t.prepare(state.config); } });
+  }, 1500);
+}
+// 서버 tileState / tileRound 를 화면 상태에 합치기 (HUD · 긴장 BGM 이 읽는다)
+function setTileState(info) {
+  if (!info) { if (state.tile) state.tile = null; return; }
+  state.tile = { ...(state.tile || {}), ...info };
+}
+function onTileMsg(m) {
+  if (!state.tile) return;
+  if (m.t === 'tileCollapse') {
+    setTileState({ tl: m.tl, pos: m.pos, alive: m.alive, fresh: m.fresh, over: !!m.over });
+    if (tileRound) tileRound.phase = 'done';
+  } else if (m.t === 'tileRevive') setTileState({ tl: m.tl, pos: m.pos, alive: m.alive });
+  else if (m.t === 'tileMoved' && tileRound) tileRound.phase = 'jump';
+  ensureTile().then(t => { if (t) t[{ tilePick: 'onPick', tileMoved: 'onMoved', tileCollapse: 'onCollapse', tileRevive: 'onRevive' }[m.t]](m); });
+}
+
 // 시작: "오늘의 게임" 소개 장면(3초 남짓, 누르면 건너뜀)을 먼저 보여 주고, 끝나는 순간 서버에 start 를 보낸다
 // (서버가 start 를 받자마자 3·2·1 이 시작되기 때문). 소개를 보는 동안 폰은 대기실 그대로.
 let starting = false;
@@ -641,6 +708,7 @@ async function restart(toSetup) {
   state.leader = null;
   state.bell = null; st('setBell', null);
   state.race = null; dropRace();
+  state.tile = null; dropTile();
   setBossState(null);
   $('#scrFinal').innerHTML = '';
   show(toSetup ? 'setup' : 'lobby');
@@ -655,7 +723,8 @@ function setPlayers(list, ev) {
   st('setPlayers', state.players);
   if (state.bell && state.phase !== 'lobby' && state.phase !== 'reveal') syncBell();
   if (race && state.race && state.phase !== 'lobby') race.setPlayers(state.players);
-  if (state.phase === 'lobby') prepRace();
+  if (tile && state.tile && state.phase !== 'lobby') tile.setPlayers(state.players);
+  if (state.phase === 'lobby') { prepRace(); prepTile(); }
   lobby.render(state.players, state.config);
   setup.setRoom({ count: onlineCount() });
   if (ev?.type === 'join' && state.phase === 'lobby') {
@@ -680,7 +749,7 @@ function setConfig(cfg) {
   st('setTeams', cfg.mode === 'team' ? (cfg.teamCount || 2) : null);
   lobby?.render(state.players, cfg);
   updateLobbySummary();
-  if (state.phase === 'lobby') prepRace();
+  if (state.phase === 'lobby') { prepRace(); prepTile(); }
 }
 
 function updateLobbySummary() {
@@ -767,12 +836,15 @@ function onMsg0(m) {
       } else if (state.bell) { state.bell = null; st('setBell', null); }
       if (m.style === 'race') state.race = { lapLen: 40, laps: 3, ...(m.race || {}) };
       else if (state.race || race) { state.race = null; dropRace(); }
+      if (m.style === 'tile') { state.tile = null; tileRound = null; setTileState(m.tile || {}); }
+      else if (state.tile || tile) { state.tile = null; dropTile(); }
       if (m.style === 'boss') { state.boss = null; setBossState({ ...(m.boss || {}), eaten: [] }); bossFx.show(state.boss); bossFx.question({ restore: true }); }
       else setBossState(null);
       show('game');
       st('setMode', 'game');
-      game.countdown(m.endsAt, { race: !!state.race });
+      game.countdown(m.endsAt, { race: !!state.race, tile: !!state.tile });
       if (state.race) showRace();
+      if (state.tile) showTile();
       return renderCtrl();
     case 'question':
       state.phase = 'question'; state.paused = false;
@@ -799,6 +871,7 @@ function onMsg0(m) {
       state.leader = m.leader || state.leader;
       state.qi = m.qi ?? state.qi;
       game.revealedLast = !!m.last;
+      if (m.tile && state.tile) { tileRound = m.tile; setTileState(m.tile); }
       if (m.boss && state.boss) setBossState({ ...m.boss, eaten: m.boss.ate ? [...state.boss.eaten.filter(e => e.word !== m.boss.ate.word), m.boss.ate] : state.boss.eaten });
       if (m.bell && state.bell) {
         setBellState({ alive: m.bell.alive, start: m.bell.start || state.bell.start, over: !!m.bell.over, reviveNext: false, out: (m.results || []).filter(x => x.out).length });
@@ -822,12 +895,14 @@ function onMsg0(m) {
       state.ranking = m.ranking || state.ranking; state.teams = m.teams || state.teams;
       game.stop();
       if (race || raceP) dropRace();   // 시상식은 무대가 맡는다 (state.race 는 점수 단위 m 때문에 남겨 둠)
+      if (tile || tileP) { if (m.tile) setTileState({ tl: m.tile.tl, pos: m.tile.pos }); dropTile(); }
       if (m.boss) { setBossState({ ...m.boss, ko: !!m.boss.win }); saveEaten(m.boss.eaten); }
       else setBossState(null);
       show('final');
       board.showFinal(m);
       showEarlyNote(m.early);
       return renderCtrl();
+    case 'tilePick': case 'tileMoved': case 'tileCollapse': case 'tileRevive': return onTileMsg(m);
     case 'academy':
       if (!m.ok) { toast(icon('key') + esc(m.msg || '선생님 로그인이 필요해요'), { cls: 'err', ms: 5000 }); if (/로그인/.test(m.msg || '')) setup?.teacherLost?.(); }
       return;
@@ -851,6 +926,7 @@ function onHello(m) {
   // 설정: lobby 면 내 설정을 서버로, 아니면 서버 것 사용
   if (state.phase === 'lobby') {
     if (state.race || race) { state.race = null; dropRace(); }
+    if (state.tile || tile) { state.tile = null; dropTile(); }
     setBossState(null);
     const cfg = setup.buildConfig();
     setConfig({ ...cfg });
@@ -868,6 +944,9 @@ function onHello(m) {
   // 카트 레이스: 새로고침해도 점수(거리)로 트랙 자리를 다시 맞춘다
   if (m.config?.style === 'race') state.race = { lapLen: 40, laps: 3, ...(m.race || {}) };
   else if (state.race || race) { state.race = null; dropRace(); }
+  // 사라지는 땅: 새로고침해도 칸·친구 자리를 서버 상태로 다시 맞춘다 (이동 시간 중이면 남은 시간 막대까지)
+  if (m.config?.style === 'tile' && m.tile) { state.tile = null; tileRound = m.tile.round || null; setTileState(m.tile); delete state.tile.round; }
+  else if (state.tile || tile) { state.tile = null; dropTile(); }
   // 보스전: 새로고침해도 체력 막대·보스 상태(쓰러짐)를 다시 맞춘다
   if (m.boss && m.config?.style === 'boss') { state.boss = null; setBossState(m.boss); bossFx.show(state.boss); }
   else setBossState(null);
@@ -881,12 +960,18 @@ function onHello(m) {
   if (state.phase === 'question' || state.phase === 'countdown') {
     show('game');
     if (m.question) { game.showQuestion(m.question, { restore: true }); if (m.paused) { state.paused = true; game.onPaused(); } }
-    else if (state.phase === 'countdown' && m.countdown?.endsAt) game.countdown(m.countdown.endsAt, { race: !!state.race });
+    else if (state.phase === 'countdown' && m.countdown?.endsAt) game.countdown(m.countdown.endsAt, { race: !!state.race, tile: !!state.tile });
     if (state.race) showRace();
+    if (state.tile) showTile();
   } else if ((state.phase === 'reveal' || state.phase === 'board') && state.boss && m.reveal) {
     show('game');
     game.showReveal(m.reveal, { restore: true });
     setAutoEnds(m.autoEndsAt || 0);
+  } else if ((state.phase === 'reveal' || state.phase === 'board') && state.tile) {
+    show('game');
+    if (m.reveal) game.showReveal(m.reveal, { restore: true });
+    setAutoEnds(m.autoEndsAt || 0);
+    showTile();
   } else if ((state.phase === 'reveal' || state.phase === 'board') && state.race) {
     show('game');
     if (m.reveal) game.showReveal(m.reveal, { restore: true });
@@ -898,6 +983,7 @@ function onHello(m) {
     setAutoEnds(m.autoEndsAt || 0);
   } else if (state.phase === 'final') {
     if (race || raceP) dropRace();
+    if (tile || tileP) dropTile();
     show('final');
     // 서버가 결과 화면 새로고침용으로 win(퇴치) · played(푼 문제 수)를 준다 (예전 서버면 ko 로)
     const fb = state.boss ? { ...m.boss, win: !!(m.boss?.win ?? m.boss?.ko), played: m.boss?.played ?? ((state.qi | 0) + 1), eaten: m.boss?.eaten || [] } : undefined;
