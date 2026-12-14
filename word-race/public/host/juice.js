@@ -55,10 +55,12 @@ const THEMES = {
   bell: { name: '골든벨', rule: '틀리면 목숨이 줄어요', ic: null, kick: '오늘의 게임', sfx: 'bell' },
   race: { name: '카트 레이스', rule: '맞힐수록 앞으로!', ic: 'kart', kick: '오늘의 게임', sfx: 'boost' },
   boss: { name: '보스전', rule: '다 같이 까먹구름을 쓰러뜨려요', ic: null, kick: '오늘의 게임', sfx: 'bossHit' },
+  tile: { name: '사라지는 땅', rule: '문제를 맞혀 걸어가요, 끝까지 살아남아요', ic: 'tile', kick: '오늘의 게임', sfx: 'pop' },
+  hexrun: { name: '땅 없애기', rule: '달리고 뛰어요, 밟은 땅은 사라져요', ic: 'tile', kick: '오늘의 게임', sfx: 'boost' },
 };
 export function themeOf(cfg) {
   const s = cfg?.style;
-  if (s === 'bell' || s === 'race' || s === 'boss') return s;
+  if (s === 'bell' || s === 'race' || s === 'boss' || s === 'tile' || s === 'hexrun') return s;
   return cfg?.mode === 'team' ? 'team' : 'classic';
 }
 
