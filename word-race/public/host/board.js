@@ -162,23 +162,26 @@ export function createBoard(root, finalRoot, ctx) {
 
   /* ---------------- 골든벨 시상: 끝까지 살아남은 친구(1명 또는 여러 명)를 가운데 크게 ---------------- */
   // 사라지는 땅(tile)도 같은 시상 틀을 쓴다: 끝까지 살아남은 친구(1명 또는 여러 명)를 가운데 크게 (월계관·우승자 폴짝). 글자·그림만 다르다
-  async function showBellFinal({ ranking = [], podium = [], bell, tile = null }, { restore = false } = {}) {
+  async function showBellFinal({ ranking = [], podium = [], bell, tile: tile0 = null, hex = null }, { restore = false } = {}) {
+    const tile = tile0 || hex;   // 땅 없애기(hex)도 사라지는 땅과 같은 틀 (글자만 다름)
+    const sec = hex ? Math.max(1, Math.round((hex.over === 'time' ? hex.durMs : hex.ms || hex.durMs) / 1000)) : 0;
     const tok = ++token;
     const rk = ranking.slice().sort((a, b) => a.rank - b.rank);
     const P = pid => rk.find(p => p.pid === pid) || ctx.player(pid);
     const winners = (bell.winners || []).map(P).filter(Boolean);
     const n = winners.length, qn = Math.max(1, (ctx.state.qi | 0) + 1);
+    const doneTx = hex ? `${sec}초 끝까지 버텼어요!` : `${tile ? (tile.rounds || qn) + '라운드' : qn + '문제'} 끝까지 살아남았어요!`;
     const hasStage = ctx.hasStage();
     const heartsOf = p => { const max = ctx.state.bell?.max || 2, l = Math.max(0, Math.min(max, p.lives | 0)); return `<span class="bf-hp">${Array.from({ length: max }, (_, i) => `<i class="${i < l ? 'on' : ''}">${HEART_SVG}</i>`).join('')}</span>`; };
     finalRoot.innerHTML = `
-      <div class="bell-final ${n > 1 ? 'multi' : ''} ${hasStage ? '' : 'flat'} ${tile ? 'tlwin' : ''}">
+      <div class="bell-final ${n > 1 ? 'multi' : ''} ${hasStage ? '' : 'flat'} ${tile ? 'tlwin' : ''} ${hex ? 'hxwin' : ''}">
         <div class="bf-rays"></div>
         <div class="bf-top" id="bfTop">${tile ? icon('trophy', 'bf-bell', 1.6) : bellSvg('bf-bell')}<h1 class="bf-title"><span>${tile ? (n > 1 ? '공동 우승!' : '최후의 1인!') : '골든벨!'}</span></h1></div>
         ${hasStage ? '' : `<div class="bf-avas">${winners.map(p => `<div class="bf-ava">${avatarHtml(p, n > 3 ? 150 : 220, { mood: 'happy' })}${plateHtml(p.name, p.avatar, { size: 'lg' })}</div>`).join('')}</div>`}
-        <div class="bf-sub ${n > 1 ? 'many' : ''} ${n > 8 ? 'lots' : ''}" id="bfSub">${n === 1 ? `<b>${esc(winners[0].name)}</b><span>${tile ? (tile.rounds || qn) + '라운드' : qn + '문제'} 끝까지 살아남았어요!</span>` : `<b>${n}명</b><span><em>${tile ? (tile.rounds || qn) + '라운드' : qn + '문제'} 끝까지 살아남았어요!</em><i class="bf-names">${winners.map(p => `<u>${esc(p.name || '')}</u>`).join('')}</i></span>`}</div>
+        <div class="bf-sub ${n > 1 ? 'many' : ''} ${n > 8 ? 'lots' : ''}" id="bfSub">${n === 1 ? `<b>${esc(winners[0].name)}</b><span>${doneTx}</span>` : `<b>${n}명</b><span><em>${doneTx}</em><i class="bf-names">${winners.map(p => `<u>${esc(p.name || '')}</u>`).join('')}</i></span>`}</div>
       </div>
       <div class="final-panel card bf-panel" id="fPanel">
-        <h2>${tile ? icon('tile', 'bf-mini') + '사라지는 땅 결과' : bellSvg('bf-mini') + '골든벨 결과'}</h2>
+        <h2>${tile ? icon('tile', 'bf-mini') + (hex ? '땅 없애기 결과' : '사라지는 땅 결과') : bellSvg('bf-mini') + '골든벨 결과'}</h2>
         <div class="fp-list ${rk.length > 14 ? 'two' : rk.length <= 10 ? 'big' : ''}">${rk.map(p => {
           const win = bell.winners.includes(p.pid);
           return `<div class="fp-row ${win ? 'win' : 'lost'}" style="--i:${Math.min(rk.indexOf(p), 16)}"><span class="fp-rk">${win ? (tile ? icon('trophy', 'fp-bell', 2) : bellSvg('fp-bell')) : p.rank}</span>${avatarHtml(p, rk.length <= 10 ? 54 : 36)}<b>${plateHtml(p.name, p.avatar, { size: rk.length <= 10 ? 'md' : 'sm', titlePos: 'side' })}</b><em>${tile ? (win ? '<small class="fp-live">끝까지 생존</small>' : '<small class="fp-out">탈락</small>') : win ? heartsOf(p) : '<small class="fp-out">관객석</small>'}</em></div>`;
@@ -394,6 +397,7 @@ async function showBossFinal({ ranking = [], boss: fb }, { restore = false } = {
     finalRoot.className = 'screen';
     if (ctx.isBoss?.() && m.boss) return showBossFinal(m, opt);
     if (ctx.isBell?.() && m.bell?.winners?.length) return showBellFinal(m, opt);
+    if (ctx.isHex?.() && m.hex?.winners?.length) return showBellFinal({ ...m, bell: { winners: m.hex.winners, start: m.hex.start }, hex: m.hex }, opt);   // 땅 없애기: 끝까지 버틴 친구 모두
     if (ctx.isTile?.() && m.tile?.winners?.length) return showBellFinal({ ...m, bell: { winners: m.tile.winners, start: m.tile.start }, tile: m.tile }, opt);   // 사라지는 땅: 살아남은 친구 모두 (공동 우승)
     return showClassicFinal(m, opt);
   }

@@ -9,6 +9,7 @@ import { connect } from './link.js';
 import { miniMap, kartSvg, lapOf, ghostStart, ghostNote, ghostAt, ghostFinish, KART_MINI, FLAG_SVG } from './race.js';
 import { bossSvg, hpBarHtml, startHp, STAR_SVG } from './boss.js';
 import { createTile } from './tile.js';
+import { createHexrun } from './hexrun.js';
 import { haptic, buzz, setVibe } from './haptic.js';
 
 const ITEMS = P.ITEMS;
@@ -98,6 +99,9 @@ function vibrate(p) { buzz(p); }   // haptic.js: 안드로이드만 진동, 아�
 // 사라지는 땅 (S.style === 'tile' 일 때만 부른다) — 화면은 ./tile.js
 const TL = createTile({ S, $, send: (m) => send(m), snd, hap, now: () => serverNow(), esc, icon, toast: (...a) => toast(...a), confetti: (n) => confetti(n), reduced, num });
 
+// 땅 없애기 (S.style === 'hexrun' 일 때만 부른다) — 화면은 ./hexrun.js
+const HX = createHexrun({ S, $, send: (m) => send(m), snd, hap, now: () => serverNow(), esc, icon, toast: (...a) => toast(...a), confetti: (n) => confetti(n), reduced });
+
 function show(id) {
   if (S.screen === id) return;
   if (S.screen === 's-join') stopDance();
@@ -108,6 +112,7 @@ function show(id) {
   bgmFor(id);
   if (id !== 's-q') { $('glowDouble').classList.remove('on'); stopTimer(); }
   if (id !== 's-result') TL.stop();
+  if (id !== 's-hex') HX.stop();
   if (id !== 's-result' && id !== 's-final') document.querySelectorAll('.confetti i').forEach((e) => e.remove());
 }
 
@@ -608,12 +613,16 @@ const H = {
     takeRace(m.race);
     takeBoss(m.boss);
     if (S.style === 'tile') { TL.takeYou(m.you); if (m.tile) TL.take(m.tile); }
+    if (S.style === 'hexrun' && m.hex) HX.take(m.hex);
     switch (m.phase) {
       case 'lobby': showLobby(); break;
       case 'countdown':
         if (S.style === 'race' && S.screen !== 's-count') { takeRace(m.race, true); ghostStart(S.code, raceWho()); }
         if (m.countdown && m.countdown.endsAt) showCountdown(m.countdown.endsAt);
         else showWait('곧 시작해요!', '준비하세요!');
+        break;
+      case 'hex':   // 땅 없애기 진행 중 (새로고침·재접속): 위치·칸 상태가 welcome.hex 로 복원됨
+        if (S.style === 'hexrun' && m.hex) { show('s-hex'); HX.enter(); } else showWait('게임 진행 중!', '빔 화면을 봐요');
         break;
       case 'question':
         if (m.question) {
@@ -651,6 +660,7 @@ const H = {
     if (S.style === 'race' && S.screen !== 's-count') { takeRace(m.race, true); ghostStart(S.code, raceWho()); }
     if (S.style === 'boss') takeBoss(m.boss, true);
     if (S.style === 'tile') { TL.reset(); TL.take(m.tile); }
+    if (S.style === 'hexrun') { HX.reset(); HX.take(m.hex); }
     showCountdown(m.endsAt);
   },
   question(m) { S.phase = 'question'; startQuestion(m); },
@@ -691,6 +701,9 @@ const H = {
   tileMoved(m) { TL.moved(m); },
   tileCollapse(m) { TL.collapse(m); },
   tileRevive(m) { TL.reviveMsg(m); },
+  // 땅 없애기: 시작 · 서버 위치(100ms마다)
+  hexGo(m) { if (S.style !== 'hexrun') return; S.phase = 'hex'; HX.go(m); show('s-hex'); HX.enter(); },
+  hexTick(m) { if (S.style === 'hexrun') HX.tick(m); },
   // 골든벨: 선생님이 패자부활전을 열거나 닫음 (you = 내가 탈락한 친구)
   revive(m) {
     if (!S.bell) return;
@@ -705,6 +718,7 @@ const H = {
     S.paused = true; S.pausedAt = serverNow();
     if (S.q && m.remaining != null) S.q.endsAt = S.pausedAt + m.remaining;
     $('ovPause').classList.add('on');
+    if (S.style === 'hexrun') HX.paused(m);
   },
   resumed(m) {
     if (S.q) {
@@ -713,6 +727,7 @@ const H = {
     }
     S.paused = false;
     $('ovPause').classList.remove('on');
+    if (S.style === 'hexrun') HX.resumed(m);
   },
   kicked() {
     LS.del('wr.pid.' + S.code);
@@ -912,6 +927,7 @@ function bgmFor(id) {
   let m = null, duck = false;
   if (id === 's-lobby' || id === 's-team') m = 'lobby';
   else if (id === 's-count' || id === 's-result' || id === 's-board') m = climaxNow() && id !== 's-count' ? 'climax' : 'game';
+  else if (id === 's-hex') m = 'climax';
   else if (id === 's-q') { m = climaxNow() ? 'climax' : 'game'; duck = true; }
   else if (id === 's-final') m = 'podium';
   sfx.bgm(m); sfx.bgmDuck(duck);
@@ -971,8 +987,9 @@ let countRaf = 0;
 function showCountdown(endsAt) {
   if (S.screen !== 's-count') { resetTally(); S.lapAlert = null; } // 새 판 시작
   const cb = $('countBell');
-  cb.hidden = !S.bell && S.style !== 'race' && S.style !== 'boss' && S.style !== 'tile';
+  cb.hidden = !S.bell && S.style !== 'race' && S.style !== 'boss' && S.style !== 'tile' && S.style !== 'hexrun';
   if (S.style === 'tile') cb.innerHTML = TL.countHtml();
+  else if (S.style === 'hexrun') cb.innerHTML = HX.countHtml();
   else if (S.style === 'boss') cb.innerHTML = `<div class="bellbar"><span class="btag boss">${bossSvg('mad', { letters: false })}협동 보스전</span></div><p>다 같이 맞혀서 까먹구름을 쓰러뜨려요!<br><b>반 정답률 70% 넘으면 콤보 🔥</b></p>`;
   else if (S.style === 'race') cb.innerHTML = `<div class="bellbar"><span class="btag race">${KART_MINI}카트 레이스</span></div><p>빨리 맞힐수록 멀리 가요<br><b>3연속 정답이면 부스트 🔥</b></p>`;
   else if (S.bell) cb.innerHTML = `<div class="bellbar">${bellTag('gold')}${heartsHtml(S.bell.max, S.bell.max)}</div><p>틀리면 목숨이 하나씩 줄어요<br><b>끝까지 살아남아요!</b></p>`;
@@ -1001,7 +1018,7 @@ const isType = (k) => k === 'type_ko' || k === 'type_en' || k === 'grammar_type'
 function startQuestion(q) {
   if (q && q.kind === 'grammar' && q.gtype === 'type') q.kind = 'grammar_type'; // 문법 쓰기 = 입력칸
   const same = S.q && S.q.qi === q.qi && S.phase === 'question' && S.screen === 's-q';
-  S.style = q.style === 'bell' ? 'bell' : q.style === 'race' ? 'race' : q.style === 'boss' ? 'boss' : q.style === 'tile' ? 'tile' : 'classic';
+  S.style = q.style === 'bell' ? 'bell' : q.style === 'race' ? 'race' : q.style === 'boss' ? 'boss' : q.style === 'tile' ? 'tile' : q.style === 'hexrun' ? 'hexrun' : 'classic';
   if (S.style === 'bell') {
     if (!S.bell) takeStyle('bell', null, S.you);
     S.bell.reviveNext = false; S.bell.revMe = false;
@@ -1409,7 +1426,7 @@ const BELL_SVG = '<svg class="bell-ic" viewBox="0 0 64 64" aria-hidden="true"><c
 const BELL_RES_CLS = ['b-rev', 'b-sit', 'b-aud', 'b-prac', 'b-elim', 'b-lost', 'b-safe', 'b-ok', 'bh'];
 
 function takeStyle(style, bell, you) {
-  S.style = style === 'bell' ? 'bell' : style === 'race' ? 'race' : style === 'boss' ? 'boss' : style === 'tile' ? 'tile' : 'classic';
+  S.style = style === 'bell' ? 'bell' : style === 'race' ? 'race' : style === 'boss' ? 'boss' : style === 'tile' ? 'tile' : style === 'hexrun' ? 'hexrun' : 'classic';
   if (S.style !== 'race') S.race = null;
   if (S.style !== 'boss') S.boss = null;
   if (S.style !== 'bell') { S.bell = null; return; }
@@ -2227,14 +2244,16 @@ function showFinal(f) {
   paintBossFinal(f, fo);
   const ft = f.tile && typeof f.tile === 'object' ? f.tile : null;
   const tileWin = TL.final(f, ft);   // 사라지는 땅: 우승 / 버틴 라운드
-  const party = win || !!(fo && fo.win) || tileWin; // 골든벨 · 보스 퇴치 · 끝까지 살아남음
+  const fh = f.hex && typeof f.hex === 'object' ? f.hex : null;
+  const hexWin = HX.final(f, fh);   // 땅 없애기: 우승 / 버틴 시간
+  const party = win || !!(fo && fo.win) || tileWin || hexWin; // 골든벨 · 보스 퇴치 · 끝까지 살아남음
   $('finalPoints').hidden = true;
   if (f.early) {
     // 교사가 절반 미만에서 끝냄: 포인트 없음
     S.points = null;
     const el = $('finalPoints');
     el.classList.remove('all');
-    el.innerHTML = `<span class="coin">${icon('point', '', 2.4)}</span><div><span class="pl">중간에 끝나서</span><b class="display num">포인트는 없어요</b><span class="ps">${num(f.early.solved)}/${num(f.early.total)}문제만 풀고 끝났어요</span></div>`;
+    el.innerHTML = `<span class="coin">${icon('point', '', 2.4)}</span><div><span class="pl">중간에 끝나서</span><b class="display num">포인트는 없어요</b><span class="ps">${f.early.unit === 'sec' ? `${num(f.early.solved)}/${num(f.early.total)}초만 하고 끝났어요` : `${num(f.early.solved)}/${num(f.early.total)}문제만 풀고 끝났어요`}</span></div>`;
     el.hidden = false;
   } else {
     if (f.points) S.points = f.points;
@@ -2253,7 +2272,7 @@ function showFinal(f) {
     if (win) $('s-final').classList.add('bw');
     if (fo) startHp($('finalBoss'), 300);
     const teamWin = S.mode === 'team' && f.team && f.team.rank === 1;
-    const lost = !!(fo && !fo.win) || !!(fb && !win && fb.lasted != null) || !!(ft && !ft.win);
+    const lost = !!(fo && !fo.win) || !!(fb && !win && fb.lasted != null) || !!(ft && !ft.win) || !!(fh && !fh.win);
     if (win) { snd('bell'); setTimeout(() => snd('fanfare'), 700); hap('bell'); }
     else if (party || medal || teamWin) { snd('fanfare'); hap('win'); }
     else if (lost) { snd('lose'); hap('lose'); }

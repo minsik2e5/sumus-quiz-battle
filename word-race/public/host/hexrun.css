@@ -1,0 +1,98 @@
+/* hexrun.css — 땅 없애기 3D 무대 위 글씨(hexrun.js) + 이 방식의 게임 화면 조정
+   글자 크기는 1920×1080 설계 기준 px. 3D 캔버스는 창 전체를 채운다. 말랑 캔디 톤(shared/sticker.css). */
+
+/* ---------- 바탕 · 겹 ---------- */
+.hx-root { position: fixed; inset: 0; overflow: hidden; z-index: 2; background: linear-gradient(#BFE6FF 0, #DDEEFF 26%, #F4EDFF 52%, #FFEFF7 78%, #FFF6EE 100%); }
+html.season-winter .hx-root, body.season-winter .hx-root { background: linear-gradient(#A9D4F5 0, #CBE6FA 28%, #E8F4FD 56%, #F5FAFF 100%); }
+.hx-root canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.hx-ov { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; transform-origin: 0 0; pointer-events: none; font-family: Pretendard, system-ui, sans-serif; color: #3A3046; }
+
+/* ---------- 이름표 ---------- */
+.hx-a { position: absolute; left: 0; top: 0; will-change: transform; }
+.hx-tag { position: absolute; left: 0; bottom: 0; transform: translate(-50%, var(--dy, 0px)); display: flex; align-items: center; background: #fff; border-radius: 999px; padding: 4px 16px 2px; font: 400 25px/1.2 Ssurround, Pretendard, sans-serif; white-space: nowrap; box-shadow: 0 1px 2px rgba(120, 80, 60, .12), 0 6px 14px -4px rgba(150, 100, 80, .4); transition: opacity .25s, background .3s, color .3s; }
+.hx-tag span { max-width: 170px; overflow: hidden; text-overflow: ellipsis; }
+.hx-tag.off { opacity: .5; }
+.hx-tag.out { background: #D9D5DD; color: #8F8998; }
+.hx-tag.flash { animation: hxFlash .5s ease-out; }
+@keyframes hxFlash { 0% { box-shadow: 0 0 0 0 rgba(255, 159, 90, .9); } 100% { box-shadow: 0 0 0 16px rgba(255, 159, 90, 0); } }
+.hx-ov.dense .hx-tag { font-size: 21px; padding: 3px 12px 1px; }
+.hx-ov.many .hx-tag { font-size: 18px; padding: 2px 10px 0; }
+.hx-tag.mini { padding: 0; width: 20px; height: 20px; border-radius: 50%; background: #FF9EC6; border: 4px solid #fff; box-shadow: 0 2px 6px rgba(80, 50, 70, .35); transform: translate(-50%, 0); }
+.hx-tag.mini.out { background: #BDB8C4; }
+.hx-tag.mini > * { display: none !important; }
+
+/* ---------- 머리 위 스티커 ---------- */
+.hx-stk { position: absolute; left: 0; bottom: 50px; transform: translateX(-50%) rotate(-5deg); font: 400 32px/1 Ssurround, Pretendard, sans-serif; color: #fff; padding: 9px 18px 5px; border-radius: 18px; white-space: nowrap; box-shadow: 0 5px 0 rgba(0, 0, 0, .14), 0 14px 24px -8px rgba(80, 40, 60, .35); animation: hxStk var(--ms, 1400ms) cubic-bezier(.2, 1.4, .4, 1) forwards; z-index: 3; }
+.hx-stk.aah { background: #FF9F5A; box-shadow: 0 5px 0 #E0502A, 0 14px 24px -8px rgba(224, 80, 42, .45); }
+.hx-stk.bye { background: #A98BFF; box-shadow: 0 5px 0 #8667E6, 0 14px 24px -8px rgba(134, 103, 230, .45); }
+@keyframes hxStk { 0% { opacity: 0; scale: .2; translate: 0 20px; } 14% { opacity: 1; scale: 1.2; translate: 0 0; } 26% { scale: 1; } 80% { opacity: 1; translate: 0 -10px; } 100% { opacity: 0; translate: 0 -34px; } }
+
+/* ---------- HUD: 왼쪽 위 (남은 인원 · 남은 시간) ---------- */
+.hx-hud { position: absolute; left: 36px; top: 30px; }
+.hx-chips { display: flex; gap: 12px; }
+.hx-chip { display: flex; align-items: baseline; gap: 6px; background: #fff; border-radius: 24px; padding: 8px 20px 5px 16px; box-shadow: 0 2px 0 rgba(120, 80, 60, .05), 0 12px 28px -12px rgba(160, 100, 70, .38); white-space: nowrap; }
+.hx-chip > svg { width: 28px; height: 28px; align-self: center; color: #FF6FA0; flex: none; }
+.hx-chip small { font: 800 18px/1 Pretendard, sans-serif; color: #8F849C; margin: 0 6px 0 2px; }
+.hx-chip b { font: 400 44px/1 Ssurround, sans-serif; color: #3A3046; min-width: 1ch; text-align: right; }
+.hx-chip i { font: 400 24px/1 Ssurround, sans-serif; font-style: normal; color: #8F849C; }
+.hx-chip.al b { color: #12A07E; } .hx-chip.tm b { color: #6B55C9; min-width: 3.1ch; } .hx-chip.tm > svg { color: #A98BFF; }
+.hx-chip.tm.last b { color: #E0502A; animation: hxThump 1s ease-in-out infinite; }
+@keyframes hxThump { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.16); } }
+
+/* ---------- 오른쪽 위: 층 정보 ---------- */
+.hx-layers { position: absolute; right: 36px; top: 30px; width: 300px; background: #fff; border-radius: 24px; padding: 10px 12px 9px; box-shadow: 0 2px 0 rgba(120, 80, 60, .05), 0 12px 28px -12px rgba(160, 100, 70, .38); display: flex; flex-direction: column; gap: 5px; }
+.hx-lh { display: flex; align-items: center; gap: 8px; font: 800 17px/1 Pretendard, sans-serif; color: #8F849C; padding: 2px 4px 5px; }
+.hx-lh svg { width: 22px; height: 22px; color: #A98BFF; }
+.hx-lh b { margin-left: auto; font: 400 24px/1 Ssurround, sans-serif; color: #6B55C9; }
+.hx-ly { display: flex; align-items: center; gap: 8px; height: 36px; border-radius: 14px; padding: 0 10px 0 6px; font: 400 21px/1 Ssurround, sans-serif; color: #5C5268; background: #F7F1EA; }
+.hx-ly i { width: 24px; height: 24px; border-radius: 8px; background: var(--c); box-shadow: inset 0 -4px 0 rgba(0, 0, 0, .12); flex: none; }
+.hx-ly b { font-weight: 400; flex: none; }
+.hx-ly span { margin-left: auto; font: 700 17px Pretendard, sans-serif; color: #6B55C9; white-space: nowrap; }
+.hx-ly span em { font: 400 24px/1 Ssurround, sans-serif; font-style: normal; margin-right: 1px; }
+.hx-ly small { font: 800 15px Pretendard, sans-serif; color: #A79DB2; min-width: 46px; text-align: right; }
+.hx-ly.on { background: #EFE9FF; } .hx-ly.hi { box-shadow: 0 0 0 3px #A98BFF; }
+.hx-ly.gone { opacity: .45; } .hx-ly.gone b { text-decoration: line-through; }
+
+/* ---------- 오른쪽 아래: 구경 중 (탈락, 회색) ---------- */
+.hx-side { position: absolute; right: 36px; bottom: 40px; width: 330px; background: #fff; border-radius: 26px; padding: 14px 16px 12px; box-shadow: 0 2px 0 rgba(120, 80, 60, .04), 0 18px 44px -14px rgba(160, 100, 70, .34); transition: opacity .35s, transform .35s; }
+.hx-side.off { opacity: 0; transform: translateX(40px); }
+.hs-h { display: flex; align-items: center; gap: 8px; font: 400 24px/1 Ssurround, sans-serif; color: #8F8998; margin-bottom: 9px; }
+.hs-h svg { width: 28px; height: 28px; color: #B5AFBE; }
+.hs-h b { margin-left: auto; font: 400 30px/1 Ssurround, sans-serif; }
+.hs-l { display: flex; flex-wrap: wrap; gap: 6px; }
+.hs-l span { background: #EDEBF0; color: #8F8998; border-radius: 999px; padding: 4px 12px 2px; font: 400 19px/1.15 Ssurround, sans-serif; white-space: nowrap; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+.hs-l span.more { background: none; }
+
+/* ---------- 토스트 · 배너 · 일시정지 ---------- */
+.hx-toasts { position: absolute; left: 36px; bottom: 40px; }
+.hx-banner { position: absolute; left: 0; width: 100%; top: 190px; display: flex; justify-content: center; }
+.hx-bn { display: flex; align-items: center; gap: 14px; background: linear-gradient(#FFD45A, #FFB21E); color: #5B3B00; border-radius: 28px; padding: 16px 40px 10px 30px; font: 400 52px/1 Ssurround, sans-serif; box-shadow: 0 8px 0 #E5A00F, 0 22px 44px -10px rgba(160, 110, 20, .5); animation: hxBn 2.2s cubic-bezier(.2, 1.5, .4, 1) forwards; }
+.hx-bn svg { width: 56px; height: 56px; color: #fff; }
+@keyframes hxBn { 0% { opacity: 0; transform: scale(.4) rotate(-4deg); } 14% { opacity: 1; transform: scale(1.08) rotate(-2deg); } 24% { transform: scale(1) rotate(-2deg); } 84% { opacity: 1; } 100% { opacity: 0; transform: translateY(-20px); } }
+.hx-paused { position: absolute; left: 50%; top: 42%; transform: translate(-50%, -50%); text-align: center; background: #fff; border-radius: 36px; padding: 26px 56px 22px; box-shadow: 0 8px 0 #E8DCEF, 0 28px 60px -12px rgba(120, 80, 150, .5); }
+.hx-paused[hidden] { display: none; }
+.hx-paused div { display: flex; align-items: center; justify-content: center; gap: 12px; font: 400 62px/1 Ssurround, sans-serif; color: #6B55C9; }
+.hx-paused svg { width: 60px; height: 60px; }
+.hx-paused small { display: block; margin-top: 10px; font: 700 22px Pretendard, sans-serif; color: #8F849C; }
+@media (prefers-reduced-motion: reduce) { .hx-bn, .hx-stk { animation-duration: .01s; } .hx-chip.tm.last b { animation: none; } }
+
+/* ---------- 게임 화면: 땅 없애기 중에는 문제 화면 요소를 모두 숨긴다 (3D 만) ---------- */
+#scrGame.ishex > * { display: none !important; }
+.overlay.cd.ishex .cd-num { font-size: 230px; margin-top: 0; }
+.overlay.cd.ishex .cd-num.go { font-size: 190px; }
+
+/* ---------- 시상: 끝까지 살아남은 친구 (골든벨 시상 틀 재사용) ---------- */
+.bell-final.hxwin .bf-bell { width: 190px; height: 190px; color: #FFB21E; filter: drop-shadow(0 6px 0 #E5A00F) drop-shadow(0 16px 22px rgba(160, 110, 20, .35)); }
+
+/* 겨울 스킨: 왼쪽 아래 트리를 가리지 않게 토스트를 위로 */
+html.season-winter .hx-toasts { bottom: 200px; }
+
+/* 4:3 프로젝터: 글씨를 키운다 */
+@media (max-aspect-ratio: 16/10) {
+  .hx-tag { font-size: 32px; padding: 5px 20px 3px; }
+  .hx-ov.dense .hx-tag { font-size: 27px; } .hx-ov.many .hx-tag { font-size: 23px; }
+  .hx-tag.mini { width: 26px; height: 26px; padding: 0; }
+  .hx-hud { transform: scale(1.2); transform-origin: left top; }
+  .hx-layers { transform: scale(1.15); transform-origin: right top; }
+  .hx-stk { font-size: 40px; }
+}

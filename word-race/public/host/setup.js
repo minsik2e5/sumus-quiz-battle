@@ -848,7 +848,7 @@ export function createSetup(root, { books, trivia, triviaCats, defaultTime, onCh
   }
   function goLobby() {
     touched = true;
-    if (info().total <= 0) { onToast?.('문제를 먼저 골라 주세요'); setView('new'); return; }
+    if (S.style !== 'hexrun' && info().total <= 0) { onToast?.('문제를 먼저 골라 주세요'); setView('new'); return; }
     setView('new');   // 대기실에서 돌아오면 이 수업을 바로 고칠 수 있게
     persist(); emit.flush(); onGoLobby?.();
   }
@@ -856,7 +856,7 @@ export function createSetup(root, { books, trivia, triviaCats, defaultTime, onCh
   const sv = $('#sSave', root);
   function openSave() {
     const c = info();
-    const guess = [c.className, setMeta({ w: c.w, g: c.g, p: c.p, style: c.style, lives: S.lives })].filter(Boolean).join(' ').slice(0, 30);
+    const guess = [c.className, setMeta({ w: c.w, g: c.g, p: c.p, style: c.style, lives: S.lives, hexSec: S.hexSec })].filter(Boolean).join(' ').slice(0, 30);
     sv.hidden = false;
     sv.innerHTML = `
       <div class="card save-box">

@@ -127,36 +127,37 @@ export function createGame(root, ctx) {
 
   /* ---------------- 카운트다운 ---------------- */
   let cdToken = 0;
-  async function countdown(endsAt, { race = false, tile = false } = {}) {
+  async function countdown(endsAt, { race = false, tile = false, hex = false } = {}) {
     const tok = ++cdToken;
-    const trk = race || tile;   // 카트 레이스·사라지는 땅: 3D 가 바탕이라 흐림 없이 (게임 화면 배치도 같은 틀)
+    const trk = race || tile || hex;   // 땅 없애기도 3D 가 바탕. 카트 레이스·사라지는 땅: 3D 가 바탕이라 흐림 없이 (게임 화면 배치도 같은 틀)
     lastTypeKey = null; introQi = -1; closeIntro(true);
     const ov = $('#overlay');
     ov.hidden = false;
     // 카트 레이스: 흐림 없이 출발 신호등 (트랙의 출발선이 보이게)
     const cfgNow = ctx.state.config || {};
     const tcd = trk ? '' : cfgNow.style === 'bell' ? ' t-bell' : cfgNow.style === 'boss' ? ' t-boss' : cfgNow.mode === 'team' ? ' t-team' : '';
-    ov.className = 'overlay cd' + (trk ? ' race' : '') + (tile ? ' istile' : '') + tcd;
+    ov.className = 'overlay cd' + (trk ? ' race' : '') + (tile ? ' istile' : '') + (hex ? ' ishex' : '') + tcd;
     root.classList.toggle('race', trk);
     root.classList.toggle('istile', tile);
+    root.classList.toggle('ishex', hex);
     root.classList.toggle('cdown', trk);
     // 기본·골든벨: 준비~ 동안 지난 문제의 '0초 · 0명 응답'·빈 카드 글자가 비치지 않게
     root.classList.toggle('cdsoft', !trk);
-    ov.innerHTML = race
+    ov.innerHTML = race || hex
       ? `<div class="cd-lights" id="cdLights"><i></i><i></i><i></i></div><div class="cd-num" id="cdNum"></div>`
       : `<div class="cd-ready">준비~</div><div class="cd-num" id="cdNum"></div>`;
     ctx.bgm(null);
-    const num = $('#cdNum', ov), lights = race ? $$('#cdLights i', ov) : [];
+    const num = $('#cdNum', ov), lights = race || hex ? $$('#cdLights i', ov) : [];
     let shown = null;
     while (tok === cdToken) {
       const left = endsAt - ctx.now();
       const s = Math.ceil(left / 1000);
-      const label = s > 0 ? String(Math.min(3, s)) : race ? '출발!' : '시작!';
+      const label = s > 0 ? String(Math.min(3, s)) : race || hex ? '출발!' : '시작!';
       if (label !== shown) {
         shown = label;
         num.textContent = label;
         num.className = 'cd-num' + (s > 0 ? '' : ' go');
-        if (race) { const lit = s > 0 ? 4 - Math.min(3, s) : 3; lights.forEach((l, i) => { l.className = s > 0 ? (i < lit ? 'on' : '') : 'go'; }); }
+        if (race || hex) { const lit = s > 0 ? 4 - Math.min(3, s) : 3; lights.forEach((l, i) => { l.className = s > 0 ? (i < lit ? 'on' : '') : 'go'; }); }
         num.animate([{ transform: 'scale(2.4) rotate(-8deg)', opacity: 0 }, { transform: 'scale(.9) rotate(2deg)', opacity: 1, offset: .55 }, { transform: 'scale(1)', opacity: 1 }], { duration: 520, easing: 'cubic-bezier(.2,.9,.3,1.2)' });
         if (s > 0) ctx.sfx('tick', { n: Math.min(3, s) }); else ctx.sfx('go');
         if (s > 0) ctx.st('shake', 0.18); else { ctx.st('shake', .3); pulse('good'); }
@@ -814,9 +815,10 @@ export function createGame(root, ctx) {
     else if (e.target.closest('[data-g="say"]')) ctx.say(sayWord, { force: true });
   });
 
-  function stop() { clearBanners(); cancelAnimationFrame(raf); raf = 0; cdToken++; revealToken++; bellTok++; clearTimeout(reactTimer); root.classList.remove('react', 'race', 'istile', 'rv-only', 'cdown', 'cdsoft', 'boss'); hideOverlay(); closeIntro(true); }
+  function stop() { clearBanners(); cancelAnimationFrame(raf); raf = 0; cdToken++; revealToken++; bellTok++; clearTimeout(reactTimer); root.classList.remove('react', 'race', 'istile', 'ishex', 'rv-only', 'cdown', 'cdsoft', 'boss'); hideOverlay(); closeIntro(true); }
 
   return {
+    setHex: on => root.classList.toggle('ishex', !!on),   // 땅 없애기: 진행 중에는 문제 화면 요소를 숨긴다 (3D 만)
     countdown, showQuestion, onAnswered, onItemUsed, onPaused, onResumed, showReveal, stop, finalIntro, closeIntro, onRevive, syncRace,
     introFor: qi => introQi === qi, get introOpen() { return !!intro; },
     replaySay: () => { if (sayWord && revealed) ctx.say(sayWord, { force: true }); },
