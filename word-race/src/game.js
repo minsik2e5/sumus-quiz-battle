@@ -1470,12 +1470,21 @@ export class Game {
 
   /** 응원 (저장 안 함): 정해진 단계에서만, 한 사람 1초에 1번. 넘치면 조용히 버림 */
   _cheer(p, msg) {
-    if (!CHEER_KINDS.includes(msg.kind) || !CHEER_PHASES.includes(this.phase)) return;
+    const hexLive = this.isHex && this.phase === 'hex' && p.out;   // 땅 없애기: 탈락한 친구가 구경하며 응원
+    if (!CHEER_KINDS.includes(msg.kind) || !(CHEER_PHASES.includes(this.phase) || hexLive)) return;
     const now = this.now();
     if (now - (this._cheerAt.get(p.pid) || 0) < CHEER_GAP_MS) return;
     this._cheerAt.set(p.pid, now);
     if (this._cheerAt.size > MAX_PLAYERS * 3) this._cheerAt.clear();
-    this._emit('host', { t: 'cheer', pid: p.pid, kind: msg.kind });
+    const m = { t: 'cheer', pid: p.pid, kind: msg.kind };
+    if (hexLive) {   // 응원할 친구(살아 있는 사람)를 같이 보냄: 그 머리 위에 이모티콘
+      const i = this.hex?.idx.get(String(msg.to || ''));
+      const hp = i != null ? this.hex.w.players[i] : null;
+      if (!hp || hp.mode === 'out') return;
+      m.to = hp.pid; m.i = hp.i;
+      this._emit('players', m);
+    }
+    this._emit('host', m);
   }
 
   _pick(p, team) {
@@ -1843,6 +1852,7 @@ export class Game {
     return {
       radii: w.radii, tl: tlString(w), pl: packPlayers(w), roster: w.players.map((hp) => hp.pid),
       startAt: h.startAt, durMs: w.durMs, ms: hexMs(w), tick: w.tick, tickMs: HEX.TICK_MS, stepMs: w.stepMs, fallMs: HEX.FALL_MS,
+      crew: w.players.map((hp) => { const q = this.players.get(hp.pid); return q ? { name: q.name, avatar: q.avatar } : { name: '', avatar: null }; }),   // 번호(i)별 이름·캐릭터 (폰도 친구를 같은 모습·이름표로 그리게)
       level: w.level, mv: w.mv, round: h.session?.round || 1, rounds: h.session?.rounds || 1, practiceUntil: w.practice ? h.practiceUntil : 0, goAt: this.countdownEndsAt || 0,
       alive: hexAlive(w), start: w.start, over: w.over || null, running: this.phase === 'hex', paused: this.paused,
     };

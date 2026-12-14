@@ -435,3 +435,20 @@ test('한 번 더: 결과 화면에서 같은 친구들·같은 설정으로 새
   assert.equal(S.g.players.size, 3);
   assert.equal(S.g.hex.session.round, 1);
 });
+
+test('탈락한 친구만 응원할 수 있고, 살아 있는 친구를 가리키면 빔·폰에 같이 전달된다', () => {
+  const S = startGame({ n: 3, sec: 60, extra: { hexPractice: false } });
+  const { g, pids, sent, advance } = S;
+  advance(3000);
+  g.player(pids[0], { t: 'cheer', kind: 'heart', to: pids[1] });
+  assert.equal(sent.filter((o) => o.msg.t === 'cheer').length, 0, '살아 있으면 응원 못 함(구경만)');
+  const i0 = g.hex.idx.get(pids[0]);
+  g.hex.w.players[i0].mode = 'out'; g.hex.w.players[i0].outAt = 1000;
+  g.players.get(pids[0]).out = true;
+  advance(1100);
+  g.player(pids[0], { t: 'cheer', kind: 'heart', to: pids[1] });
+  const hostMsg = sent.find((o) => o.to === 'host' && o.msg.t === 'cheer');
+  assert.ok(hostMsg && hostMsg.msg.to === pids[1]);
+  assert.ok(sent.some((o) => o.to === 'players' && o.msg.t === 'cheer'));
+  g.player(pids[0], { t: 'cheer', kind: 'heart', to: 'nobody' });   // 없는 친구는 무시
+});
