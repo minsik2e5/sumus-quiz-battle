@@ -397,7 +397,10 @@ async function showBossFinal({ ranking = [], boss: fb }, { restore = false } = {
     finalRoot.className = 'screen';
     if (ctx.isBoss?.() && m.boss) return showBossFinal(m, opt);
     if (ctx.isBell?.() && m.bell?.winners?.length) return showBellFinal(m, opt);
-    if (ctx.isHex?.() && m.hex?.winners?.length) return showBellFinal({ ...m, bell: { winners: m.hex.winners, start: m.hex.start }, hex: m.hex }, opt);   // 땅 없애기: 끝까지 버틴 친구 모두
+    if (ctx.isHex?.() && m.hex) {   // 땅 없애기: 끝까지 버틴 친구 모두 (모두 탈락했으면 가장 오래 버틴 1등)
+      const hw = m.hex.winners?.length ? m.hex.winners : (m.ranking || []).filter(p => p.rank === 1).map(p => p.pid);
+      if (hw.length) return showBellFinal({ ...m, bell: { winners: hw, start: m.hex.start }, hex: m.hex }, opt);
+    }   // 땅 없애기: 끝까지 버틴 친구 모두
     if (ctx.isTile?.() && m.tile?.winners?.length) return showBellFinal({ ...m, bell: { winners: m.tile.winners, start: m.tile.start }, tile: m.tile }, opt);   // 사라지는 땅: 살아남은 친구 모두 (공동 우승)
     return showClassicFinal(m, opt);
   }

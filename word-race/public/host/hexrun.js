@@ -97,7 +97,7 @@ export async function createHexrun(container, opts = {}) {
 
   /* ================= 판 (층별 InstancedMesh) ================= */
   let sb = null, L = 0, ims = [], layerCol = [], cellX = [], cellZ = [], cellY = [], winter = false, boardKey = '';
-  const V = { tl: [], t1: new Map(), stepped: new Set(), bump: new Map() };   // 지금 화면에 보이는 칸 상태: 0 멀쩡 · 1 밟힘 · 2 사라짐
+  const V = { tl: [], t1: new Map(), stepped: new Set(), bump: new Map(), gAt: new Map(), fade: new Map(), cracked: new Set() };   // gAt: 사라진 시각 · fade: 드러나는 아래층 칸 · cracked: 떨림 소리 낸 칸   // 지금 화면에 보이는 칸 상태: 0 멀쩡 · 1 밟힘 · 2 사라짐
   const _m = new T.Matrix4(), _q = new T.Quaternion(), _e = new T.Euler(), _p = new T.Vector3(), _s = new T.Vector3(1, 1, 1), _c = new T.Color();
   const WHITE = new T.Color(1.55, 1.55, 1.58), SKY = new T.Color('#52E0FF');
   const layerOfCell = id => sb.cells[id].layer;
@@ -110,7 +110,7 @@ export async function createHexrun(container, opts = {}) {
     if (sb && boardKey === key) return;
     const keep = sb && sb.n === stackBoard(radii).n ? V.tl.slice() : null;
     ims.forEach(im => { im.removeFromParent(); im.dispose(); });
-    sb = stackBoard(radii); L = sb.L; boardKey = key; ims = []; sunk.length = 0; V.t1.clear(); V.stepped.clear(); V.bump.clear();
+    sb = stackBoard(radii); L = sb.L; boardKey = key; ims = []; sunk.length = 0; V.gAt.clear(); V.fade.clear(); V.cracked.clear(); V.t1.clear(); V.stepped.clear(); V.bump.clear();
     const pal = PAL[winter ? 'winter' : 'summer'];
     layerCol = Array.from({ length: L }, (_, l) => tmat(pal[Math.min(l, 3)]));
     cellX = []; cellZ = []; cellY = [];
@@ -147,28 +147,40 @@ export async function createHexrun(container, opts = {}) {
       _c.copy(layerCol[c.layer]).lerp(SKY, a);
       if (age < 160) _c.lerp(WHITE, (1 - age / 160) * .6);
     } else _c.copy(layerCol[c.layer]);
+    if (c.layer > 0 && st !== 1) _c.multiplyScalar(darkOf(c, tnow));
     im.setColorAt(i, _c);
+  }
+  // 위층에 덮여 있는 아래층은 어둡게, 위층 칸이 사라지면 0.7초에 걸쳐 밝아진다
+  function darkOf(c, tnow) {
+    if (sunk[c.layer - 1]) return 1;
+    const ab = sb.at(c.layer - 1, c.q, c.r);
+    if (ab < 0) return 1;
+    if (V.tl[ab] !== 2) return .8;
+    const f = V.fade.get(c.id);
+    return f ? .8 + .2 * clamp((tnow - f) / 700, 0, 1) : 1;
   }
   function flushIms() { ims.forEach(im => { im.instanceMatrix.needsUpdate = true; if (im.instanceColor) im.instanceColor.needsUpdate = true; }); }
   function refreshAllCells() { const t = nowMs(); for (let id = 0; id < sb.n; id++) writeCell(id, t); flushIms(); shadowDirty = true; }
   // 번쩍이는·튀는 칸만 매 프레임 다시 쓴다
   function tickCells(tnow) {
-    if (!V.stepped.size && !V.bump.size) return;
+    if (!V.stepped.size && !V.bump.size && !V.fade.size) return;
     const touched = new Set();
-    V.stepped.forEach(id => { writeCell(id, tnow); touched.add(layerOfCell(id)); });
+    V.stepped.forEach(id => { writeCell(id, tnow); touched.add(layerOfCell(id)); if (!V.cracked.has(id) && tnow - (V.t1.get(id) ?? tnow) > H.stepMs * .5) { V.cracked.add(id); sf('crack', 90); } });
+    V.fade.forEach((t0, id) => { writeCell(id, tnow); touched.add(layerOfCell(id)); if (tnow - t0 > 720) V.fade.delete(id); });
     V.bump.forEach((b, id) => { if (tnow - b.t0 > 400) V.bump.delete(id); if (V.tl[id] !== 1) writeCell(id, tnow); touched.add(layerOfCell(id)); });
     touched.forEach(l => { ims[l].instanceMatrix.needsUpdate = true; ims[l].instanceColor.needsUpdate = true; });
   }
   function setCell(id, st) {
     if (id < 0 || id >= V.tl.length || V.tl[id] === st) return;
     V.tl[id] = st;
-    if (st === 1) { V.stepped.add(id); V.t1.set(id, nowMs()); V.bump.set(id, { t0: nowMs() }); } else { V.stepped.delete(id); V.t1.delete(id); V.bump.delete(id); }
+    if (st === 1) { V.stepped.add(id); V.t1.set(id, nowMs()); V.bump.set(id, { t0: nowMs() }); } else { V.stepped.delete(id); V.t1.delete(id); V.bump.delete(id); V.cracked.delete(id); }
     writeCell(id, nowMs()); const im = ims[layerOfCell(id)]; im.instanceMatrix.needsUpdate = true; im.instanceColor.needsUpdate = true; shadowDirty = true;
+    if (st === 1 && burst++ < 8) puff(cellX[id], cellY[id] + .1, cellZ[id], rnd(.07, .11), rnd(-1.2, 1.2), rnd(1, 2.2), rnd(-1.2, 1.2), rnd(.35, .6), SPARK[id % 4], 6, .4);
   }
   const tlArr = s => Array.from(String(s || ''), ch => ch === '1' ? 1 : ch === '2' ? 2 : 0);
   function setAllCells(tl) {
     const arr = tlArr(tl); if (!sb || arr.length !== sb.n) return;
-    V.tl = arr; V.t1.clear(); V.stepped.clear(); V.bump.clear();
+    V.tl = arr; V.t1.clear(); V.stepped.clear(); V.bump.clear(); V.fade.clear(); V.cracked.clear();
     for (let id = 0; id < arr.length; id++) if (arr[id] === 1) { V.stepped.add(id); V.t1.set(id, nowMs() - 250); }
     refreshAllCells();
   }
@@ -201,6 +213,7 @@ export async function createHexrun(container, opts = {}) {
       c.life = c.max = rnd(.95, 1.35); chunkIM.setColorAt(i, _c.copy(col).multiplyScalar(rnd(.9, 1.04)));
     }
     chunkIM.instanceColor.needsUpdate = true;
+    if (burst < 6) for (let j = 0; j < 2; j++) puff(x, y + .25, z, rnd(.06, .1), rnd(-2.2, 2.2), rnd(1.4, 3.4), rnd(-2.2, 2.2), rnd(.45, .8), SPARK[j % 4], 7, .4);
     const np = burst++ < 6 ? 3 : 1;
     for (let j = 0; j < np; j++) { const a = Math.random() * 6.28; puff(x + Math.cos(a) * .5, y + .1, z + Math.sin(a) * .5, rnd(.22, .4), Math.cos(a) * rnd(.6, 1.8), rnd(.4, 1.6), Math.sin(a) * rnd(.6, 1.8), rnd(.5, .9), winter ? SPARK[(j + 1) % 4] : DUST[j % 3], 0, 1.7); }
   }
@@ -294,7 +307,7 @@ export async function createHexrun(container, opts = {}) {
   }
   function cancelAll() { sched.length = 0; tweens.length = 0; }
   const lastSfx = {};
-  function sf(name, gap = 140, o) { const t = nowMs(); if (t - (lastSfx[name] || 0) < gap) return; lastSfx[name] = t; try { sfx(name, o); } catch (e) { } }
+  function sf(name, gap = 140, o) { gap = Math.max(80, gap); const t = nowMs(); if (t - (lastSfx[name] || 0) < gap) return; lastSfx[name] = t; try { sfx(name, o); } catch (e) { } }
 
   /* ================= 서버 소식 (틱 기록 → 보간) ================= */
   let hist = [], pending = [], latestK = 0, rt = 0, haveTick = false;
@@ -332,11 +345,18 @@ export async function createHexrun(container, opts = {}) {
     if (!sb || !m || !Array.isArray(m.p)) return;
     const rows = rowsOf(m.p);
     if (hist.length && m.k <= hist[hist.length - 1].k) return;   // 중복·옛 소식
-    hist.push({ k: m.k, rows }); if (hist.length > 30) hist.shift();
+    hist.push({ k: m.k, rows }); if (hist.length > 48) hist.shift();
     latestK = m.k;
     if (!haveTick) { haveTick = true; rt = Math.max(hist[0].k, m.k - DELAY); }
     if (m.alive != null) H.alive = m.alive;
     if ((m.s && m.s.length) || (m.g && m.g.length) || (m.ev && m.ev.length)) pending.push({ k: m.k, s: m.s || [], g: m.g || [], ev: m.ev || [] });
+  }
+  // 칸이 사라진 자리 아래(같은 자리 + 이웃)의 칸을 밝아지게
+  function revealBelow(id) {
+    const c = sb.cells[id]; if (c.layer >= L - 1) return;
+    const b = sb.at(c.layer + 1, c.q, c.r); if (b < 0) return;
+    const t = nowMs(), list = [b, ...sb.nbr[b]];
+    for (const j of list) { V.fade.set(j, t); }
   }
   // 화면 시각(rt)이 소식의 틱에 닿으면 칸·소리·말풍선 연출
   function playPending() {
@@ -346,10 +366,11 @@ export async function createHexrun(container, opts = {}) {
       if (p.g.length) {
         for (const id of p.g) {
           if (V.tl[id] === 2) continue;
-          spawnChunks(id); V.tl[id] = 2; V.stepped.delete(id); V.t1.delete(id); V.bump.delete(id); writeCell(id, nowMs());
+          spawnChunks(id); V.tl[id] = 2; V.stepped.delete(id); V.t1.delete(id); V.bump.delete(id); V.cracked.delete(id); writeCell(id, nowMs());
+          revealBelow(id);
         }
         flushIms(); shadowDirty = true;
-        sf('fall', 160); if (p.g.length > 6) camShake = Math.max(camShake, .12);
+        if (p.g.length > 6) camShake = Math.max(camShake, .12);
       }
       for (const e of p.ev) {
         const c = byIdx(e[1]);
@@ -426,24 +447,32 @@ export async function createHexrun(container, opts = {}) {
     else { c.spin = 0; c.gscale = 1; }
   }
   function onModeChange(c, from, to) {
-    if (to === 1) { c.sq = -.5; c.av.bounce?.(.1); }   // 이륙: 쭉 늘어남
+    if (to === 1) { c.sq = -.5; c.av.bounce?.(.1); if (nearCam(c, 8)) sf('jump', 90, { vol: .6 }); }   // 이륙: 쭉 늘어남
     else if (from === 1 && to === 0) { c.sq = .55; c.av.bounce?.(.2); if (c.layer < L) dustRing(c.x, Y(c.layer) + .02, c.z, 6, .6); }   // 점프 착지: 납작
-    else if (to === 2) { setMood(c, 'wow'); }
+    else if (to === 2) { setMood(c, 'wow'); sf('fall', 90); }
     else if (from === 2 && to === 0) {
       c.sq = .9; c.av.bounce?.(.5); setMood(c, 'sad', 1000);
       dustRing(c.x, Y(c.layer) + .02, c.z, 10, 1.1); camShake = Math.max(camShake, .08);
       c.tag.classList.remove('lnd'); void c.tag.offsetWidth; c.tag.classList.add('lnd');
     } else if (to === 3) startOut(c);
   }
+  // 카메라 과녁에 가까운 순서로 n 명 안인가 (소리를 가까운 친구만 내려고)
+  function nearCam(c, n) {
+    let k0 = 0; const dd = Math.hypot(c.x - camS.look.x, c.z - camS.look.z);
+    chars.forEach(o => { if (o !== c && o.vis && !o.outAnim && Math.hypot(o.x - camS.look.x, o.z - camS.look.z) < dd) k0++; });
+    return k0 < n;
+  }
   function startOut(c) {
     if (c.outAnim) return;
+    const t0 = nowMs();
+    if (t0 > slowCool && !reducedMotion() && aliveN() > 0) { slowUntil = t0 + 600; slowCool = t0 + 1100; }   // 탈락 순간 짧은 슬로모션 (여럿이 한꺼번에 떨어져도 한 번만)
     c.dead = true; updTag(c);
-    c.outAnim = { t0: nowMs(), y0: c.y + c.hop, v0: from2(c) };
+    c.outAnim = { t: 0, y0: c.y + c.hop, v0: from2(c) };
     setMood(c, 'wow');
   }
   const from2 = c => 2 * DY / (H.fallMs / 1000);   // 추락이 끝나는 순간의 아래 방향 속도
-  function stepOut(c, tnow) {
-    const t = (tnow - c.outAnim.t0) / 1000;
+  function stepOut(c, sdt) {
+    c.outAnim.t += sdt; const t = c.outAnim.t;
     c.y = c.outAnim.y0 - c.outAnim.v0 * t - .5 * GRAV * t * t; c.hop = 0;
     c.spin = 6.5 + t * 6; c.gscale = Math.max(0, 1 - t * .5);
     if (t > 1.5 || c.y < -40) { c.outAnim = null; showChar(c, false); sideKey = ''; }
@@ -607,7 +636,7 @@ export async function createHexrun(container, opts = {}) {
   }
 
   /* ================= 그리기 ================= */
-  let sinkT = 0, raf = 0, lastR = 0, clock = 0, prFactor = 1, frames = [], fps = 60, tagT = 0, shadowT = 0, wCheck = 0, liveCount = 0;
+  let slowUntil = 0, slowCool = 0, timeScale = 1, sinkT = 0, raf = 0, lastR = 0, clock = 0, prFactor = 1, frames = [], fps = 60, tagT = 0, shadowT = 0, wCheck = 0, liveCount = 0;
   const stats = { n: 0, sum: 0 };
   const v3 = new T.Vector3();
   const qLevels = () => { prFactor = [1, .8, .8, .66, .55][Math.min(4, Q.lv)]; k.outline.visible = Q.lv >= 2 ? false : outlineWas; };
@@ -645,16 +674,18 @@ export async function createHexrun(container, opts = {}) {
   }
   const _bm = new T.Matrix4(), _bq = new T.Quaternion(), _bs = new T.Vector3(), _bp = new T.Vector3(), _tq = new T.Quaternion(), _ax = new T.Vector3();
   function step(dt, rdt, tnow) {
+    timeScale += ((tnow < slowUntil ? .35 : 1) - timeScale) * Math.min(1, dt * 14);
+    const sdt = dt * timeScale;   // 슬로모션이 걸리는 시간 (서버 시각·파편·몸짓)
     stepTimeline(tnow);
     // 화면 시각 rt: 서버 틱보다 DELAY 만큼 뒤를 부드럽게 따라간다 (일시정지·시작 전에는 멈춤)
     if (haveTick && running && !H.paused) {
-      rt += dt * 1000 / H.tickMs;
       const target = latestK - DELAY, err = target - rt;
-      if (Math.abs(err) > 8) rt = target; else rt += err * Math.min(1, dt * 1.5);
+      // 슬로모션 때 뒤처진 만큼은 조금 빠르게 따라잡는다 (너무 뒤처지면 한 번에 맞춤)
+      if (err > 16 || err < -8) rt = target; else rt += sdt * 1000 / H.tickMs * (timeScale < .9 ? 1 : 1 + clamp(err, 0, 10) * .12) + (timeScale < .9 ? 0 : err < 0 ? err * Math.min(1, dt * 1.5) : 0);
       rt = Math.min(rt, latestK);
     }
     playPending();
-    tickCells(tnow); tickParts(dt);
+    tickCells(tnow); tickParts(sdt);
     if (tnow - sinkT > 300) { sinkT = tnow; checkSink(false); }
     stepSink(tnow);
     if (wCheck < tnow) {
@@ -665,7 +696,7 @@ export async function createHexrun(container, opts = {}) {
     chars.forEach(c => {
       if (!c.vis) return;
       if (c.moodUntil && tnow > c.moodUntil) setMood(c, 'idle');
-      if (c.outAnim) stepOut(c, tnow);
+      if (c.outAnim) stepOut(c, sdt);
       else if (running && haveTick) sampleChar(c, dt);
       if (!c.vis) return;
       // 몸짓: 달리는 방향으로 몸을 기울이고 그쪽을 본다
@@ -679,9 +710,10 @@ export async function createHexrun(container, opts = {}) {
       const sq = c.sq, jmp = c.rmode === 1 ? 1 + .14 * Math.sin(c.prog * Math.PI) : 1;
       const sy = c.sy * (1 - sq * .3) * jmp, gs = c.gscale;
       c.holder.scale.set(gs / Math.sqrt(sy), gs * sy, gs / Math.sqrt(sy));
+      if (c.rmode === 0 && run > .5 && tnow > (c.stepAt || 0)) { c.stepAt = tnow + 300 + Math.random() * 120; if (nearCam(c, 3)) sf('step', 90, { vol: .35 }); }
       c.av.walk = c.rmode === 0 ? run : 0; c.av.air = c.rmode === 1 ? 1 : 0;
       c.root.position.set(c.x, c.y + c.hop, c.z);
-      c.av.tick(dt, clock);
+      c.av.tick(sdt, clock);
       // 바닥 그림자 · (아래층이면) 위치 고리
       const gy = c.rmode === 2 ? c.ground : Y(c.layer), hh = clamp(c.y + c.hop - gy, 0, 8), sc = gs * Math.max(.3, 1 - hh * .1);
       if (gs > .05 && !c.outAnim && bi < blobIM.userData.cap) { _bq.identity(); _bp.set(c.x, gy + .035, c.z); _bs.set(sc, 1, sc); _bm.compose(_bp, _bq, _bs); blobIM.setMatrixAt(bi++, _bm); }
@@ -821,7 +853,7 @@ export async function createHexrun(container, opts = {}) {
     screenPos(pid) { const c = chars.get(pid); if (!c || c.sx == null || !active || !c.vis) return null; return { x: c.sx * fs, y: c.sy2 * fs }; },
     stats() { const r = renderer.info; return { fps: stats.n ? stats.n / stats.sum : 0, frames: stats.n, calls: r.render.calls, tris: r.render.triangles, programs: r.programs?.length, q: Q.lv, pr: renderer.getPixelRatio(), chars: chars.size, cells: sb?.n || 0, layers: L }; },
     resetStats() { stats.n = 0; stats.sum = 0; },
-    _dbg: { H, V, chars, get rt() { return rt; }, get latestK() { return latestK; }, get hist() { return hist; } },
+    _dbg: { H, V, chars, get timeScale() { return timeScale; }, get rt() { return rt; }, get latestK() { return latestK; }, get hist() { return hist; } },
     dispose() {
       if (disposed) return; disposed = true; active = false; cancelAll(); cancelAnimationFrame(raf); cancelAnimationFrame(rzRaf);
       ro.disconnect(); window.removeEventListener('resize', onResize); document.removeEventListener('visibilitychange', onVis);
