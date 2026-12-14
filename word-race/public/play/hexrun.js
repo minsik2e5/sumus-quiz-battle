@@ -182,7 +182,7 @@ export function createHexrun(ctx) {
   function goOut(quiet) {
     if (H.out) return;
     H.out = true; H.fall = null; H.lastedMs = H.ms;
-    releaseAll(true);
+    releaseAll(false);
     if (!quiet) { snd('out'); hap('out'); }
     cache.spec = '';
     paintSpec();
@@ -247,16 +247,16 @@ export function createHexrun(ctx) {
     IN.sx = x; IN.sy = y; IN.sj = j; IN.lastSend = performance.now();
     send({ t: 'in', x, y, j });
   }
-  function flush() {
+  function flush(gap = SEND_GAP) {
     if (!H.ready || !H.running) return;
     const x = Math.round(IN.x), y = Math.round(IN.y);
     if (x === IN.sx && y === IN.sy && IN.j === IN.sj) return;
-    const wait = SEND_GAP - (performance.now() - IN.lastSend);
+    const wait = gap - (performance.now() - IN.lastSend);
     if (wait <= 0) doSend();
-    else if (!IN.timer) IN.timer = setTimeout(doSend, wait);
+    else if (!IN.timer || gap < SEND_GAP) { clearTimeout(IN.timer); IN.timer = setTimeout(doSend, wait); }
   }
   /** 손을 떼거나 화면이 숨으면: 조이스틱 0 (서버에도 한 번 알림) */
-  function releaseAll(sendZero) {
+  function releaseAll(sendZero, direct) {
     if (ST.pid != null) { try { E.stickZone.releasePointerCapture(ST.pid); } catch { /* */ } }
     ST.pid = null;
     IN.kx = IN.ky = 0;
@@ -264,7 +264,9 @@ export function createHexrun(ctx) {
     if (E.stickZone) { E.stickZone.classList.remove('on'); placeBase(null); moveKnob(0, 0); }
     if (E.jumpZone) E.jumpZone.classList.remove('down');
     clearTimeout(IN.timer); IN.timer = 0;
-    if (sendZero && H.ready && (IN.sx !== 0 || IN.sy !== 0)) { IN.sx = 0; IN.sy = 0; IN.lastSend = performance.now(); send({ t: 'in', x: 0, y: 0, j: IN.j }); IN.sj = IN.j; }
+    if (!sendZero || !H.ready) return;
+    if (direct) { if (IN.sx !== 0 || IN.sy !== 0) { IN.sx = 0; IN.sy = 0; IN.sj = IN.j; IN.lastSend = performance.now(); send({ t: 'in', x: 0, y: 0, j: IN.j }); } }
+    else if (H.running && (IN.sx !== 0 || IN.sy !== 0)) flush(40);   // 손가락을 뗌: 0 을 반드시 한 번 (직전 전송과 40ms 이상 떼어서)
   }
   function setStick(x, y) { IN.x = x; IN.y = y; flush(); }
   function pressJump() {
@@ -273,8 +275,7 @@ export function createHexrun(ctx) {
     H.b.jbuf = MV.JBUF;          // 서버와 똑같이: 누르면 0.25초 동안 기억
     if (E.jumpBtn) { E.jumpBtn.classList.remove('hit'); void E.jumpBtn.offsetWidth; E.jumpBtn.classList.add('hit'); }
     if (H.b.jcd > MV.JBUF) hap('tick');   // 아직 쿨타임 (이번 누름은 안 먹힘)
-    flush();
-    doSend();                           // 점프는 바로 (손가락 반응 우선)
+    flush(40);                          // 점프는 거의 바로 (직전 전송과 40ms 이상만 띄운다)
   }
 
   // ---------------------------------------------------------------- 화면 틀 (처음 한 번)
@@ -301,9 +302,9 @@ export function createHexrun(ctx) {
     bindControls();
     if (typeof ResizeObserver === 'function') new ResizeObserver(resize).observe(E.hxCard);
     window.addEventListener('resize', resize);
-    document.addEventListener('visibilitychange', () => { if (document.hidden && H.ready) releaseAll(true); });
-    window.addEventListener('pagehide', () => { if (H.ready) releaseAll(true); });
-    window.addEventListener('blur', () => { if (H.ready && S.screen === 's-hex') releaseAll(true); });
+    document.addEventListener('visibilitychange', () => { if (document.hidden && H.ready) releaseAll(true, true); });
+    window.addEventListener('pagehide', () => { if (H.ready) releaseAll(true, true); });
+    window.addEventListener('blur', () => { if (H.ready && S.screen === 's-hex') releaseAll(true, true); });
   }
 
   function resize() {

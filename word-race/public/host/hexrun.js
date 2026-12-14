@@ -21,8 +21,8 @@ const DY = 3.0;                 // 층 사이 높이
 const DELAY = 2;                // 화면은 서버보다 2틱(100ms) 늦게 그린다 (보간용)
 const JUMP_H = 1.5;             // 점프 호의 높이
 const PAL = {                   // 분홍 → 파랑 → 주황 → 보라 (맨 위가 첫 색)
-  summer: ['#FF9EC6', '#8FCBFF', '#FFB873', '#B79BFF'],
-  winter: ['#EAF5FF', '#CFE6FB', '#B5D8F5', '#9CC8EF'],
+  summer: ['#FF9EC6', '#8FB8FF', '#FFB873', '#B79BFF'],
+  winter: ['#FFDDEC', '#CBE0FF', '#FFE3C4', '#DCD0FF'],   // 겨울 스킨: 눈빛 도는 연한 캔디색 (층 구분은 그대로)
 };
 const LAYER_NAME = ['맨 위', '2층', '3층', '4층'];
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -99,17 +99,18 @@ export async function createHexrun(container, opts = {}) {
   let sb = null, L = 0, ims = [], layerCol = [], cellX = [], cellZ = [], cellY = [], winter = false, boardKey = '';
   const V = { tl: [], t1: new Map(), stepped: new Set(), bump: new Map() };   // 지금 화면에 보이는 칸 상태: 0 멀쩡 · 1 밟힘 · 2 사라짐
   const _m = new T.Matrix4(), _q = new T.Quaternion(), _e = new T.Euler(), _p = new T.Vector3(), _s = new T.Vector3(1, 1, 1), _c = new T.Color();
-  const WHITE = new T.Color(1.55, 1.55, 1.58), SKY = new T.Color('#6FCFFF');
+  const WHITE = new T.Color(1.55, 1.55, 1.58), SKY = new T.Color('#52E0FF');
   const layerOfCell = id => sb.cells[id].layer;
   const Y = l => (L - 1 - clamp(l, 0, L - 1)) * DY;   // 층 l 의 바닥 높이
   const wantWinter = () => { try { return !!window.Season?.state?.().winter; } catch (e) { return false; } };
   let shadowDirty = true;
+  const sunk = [];   // 아무도 없는 위층: 아래로 가라앉아 사라진다 (층 번호 → 시작 시각)
   function buildBoard(radii) {
     const key = radii.join(',') + (winter ? 'w' : '');
     if (sb && boardKey === key) return;
     const keep = sb && sb.n === stackBoard(radii).n ? V.tl.slice() : null;
     ims.forEach(im => { im.removeFromParent(); im.dispose(); });
-    sb = stackBoard(radii); L = sb.L; boardKey = key; ims = []; V.t1.clear(); V.stepped.clear(); V.bump.clear();
+    sb = stackBoard(radii); L = sb.L; boardKey = key; ims = []; sunk.length = 0; V.t1.clear(); V.stepped.clear(); V.bump.clear();
     const pal = PAL[winter ? 'winter' : 'summer'];
     layerCol = Array.from({ length: L }, (_, l) => tmat(pal[Math.min(l, 3)]));
     cellX = []; cellZ = []; cellY = [];
@@ -142,7 +143,7 @@ export async function createHexrun(container, opts = {}) {
     _p.set(x, y, z); _e.set(rx, 0, rz); _q.setFromEuler(_e); _s.set(sc, sc, sc); _m.compose(_p, _q, _s); im.setMatrixAt(i, _m);
     if (st === 1) {   // 하늘색으로 번쩍 → 점점 빠르게 깜빡
       const f = .5 + .5 * Math.sin(age * (.012 + age / Math.max(300, H.stepMs) * .016));
-      const a = clamp(.5 + .35 * f + age / Math.max(300, H.stepMs) * .12, 0, .97);
+      const a = clamp(.72 + .2 * f + age / Math.max(300, H.stepMs) * .08, 0, .98);
       _c.copy(layerCol[c.layer]).lerp(SKY, a);
       if (age < 160) _c.lerp(WHITE, (1 - age / 160) * .6);
     } else _c.copy(layerCol[c.layer]);
@@ -343,15 +344,12 @@ export async function createHexrun(container, opts = {}) {
       const p = pending.shift(); burst = 0;
       for (const id of p.s) setCell(id, 1);
       if (p.g.length) {
-        const before = layerLeft();
         for (const id of p.g) {
           if (V.tl[id] === 2) continue;
           spawnChunks(id); V.tl[id] = 2; V.stepped.delete(id); V.t1.delete(id); V.bump.delete(id); writeCell(id, nowMs());
         }
         flushIms(); shadowDirty = true;
         sf('fall', 160); if (p.g.length > 6) camShake = Math.max(camShake, .12);
-        const left = layerLeft();
-        for (let l = 0; l < L; l++) if (before[l] > 0 && left[l] === 0) { banner(`${icon('stack-2')}${l === 0 && L > 1 ? '맨 위' : (l + 1) + '층'}이 모두 사라졌어요!`); sf('rankup', 400); break; }
       }
       for (const e of p.ev) {
         const c = byIdx(e[1]);
@@ -368,6 +366,25 @@ export async function createHexrun(container, opts = {}) {
   }
   const aliveN = () => { let n = 0; chars.forEach(c => { if (c.i >= 0 && !c.dead) n++; }); return n; };
   function bgmCheck() { const a = aliveN(); if (a <= 3 || (H.start >= 6 && a <= H.start * .25)) bgmFn('climax'); }
+  // 모두 아래층으로 내려가서 비어 버린 위층은 아래로 가라앉아 사라진다 (남은 친구가 위층 타일에 가리지 않게)
+  function checkSink(instant) {
+    if (!sb || !running) return;
+    let m = L;
+    chars.forEach(c => { if (c.i >= 0 && !c.dead && !c.outAnim && c.vis) m = Math.min(m, c.layer); });
+    for (let l = 0; l < Math.min(m, L - 1); l++) {
+      if (sunk[l]) continue;
+      sunk[l] = instant ? nowMs() - 5000 : nowMs();
+      if (!instant) { banner(`${icon('stack-2')}${l === 0 && L > 1 ? '맨 위' : (l + 1) + '층'}이 모두 사라졌어요!`); sf('rankup', 400); camShake = Math.max(camShake, .15); }
+    }
+  }
+  function stepSink(tnow) {
+    for (let l = 0; l < L; l++) {
+      if (!sunk[l] || !ims[l] || !ims[l].visible) continue;
+      const p = (tnow - sunk[l]) / 1300;
+      if (p >= 1) { ims[l].visible = false; ims[l].position.y = 0; shadowDirty = true; continue; }
+      ims[l].position.y = -p * p * 30; shadowDirty = true;
+    }
+  }
   const layerLeft = () => { const a = new Array(L).fill(0); for (let id = 0; id < V.tl.length; id++) if (V.tl[id] !== 2) a[layerOfCell(id)]++; return a; };
 
   // 한 친구의 지금 모습: 기록에서 rt 앞뒤 두 틱을 찾아 섞는다
@@ -415,7 +432,7 @@ export async function createHexrun(container, opts = {}) {
     else if (from === 2 && to === 0) {
       c.sq = .9; c.av.bounce?.(.5); setMood(c, 'sad', 1000);
       dustRing(c.x, Y(c.layer) + .02, c.z, 10, 1.1); camShake = Math.max(camShake, .08);
-      c.tag.classList.remove('flash'); void c.tag.offsetWidth; c.tag.classList.add('flash');
+      c.tag.classList.remove('lnd'); void c.tag.offsetWidth; c.tag.classList.add('lnd');
     } else if (to === 3) startOut(c);
   }
   function startOut(c) {
@@ -524,7 +541,7 @@ export async function createHexrun(container, opts = {}) {
     if (!force && nowMs() - hudT < 200) return; hudT = nowMs();
     const live = aliveN();
     const perL = Array.from({ length: L }, () => ({ left: 0, ppl: 0 }));
-    for (let id = 0; id < V.tl.length; id++) if (V.tl[id] !== 2) perL[layerOfCell(id)].left++;
+    for (let id = 0; id < V.tl.length; id++) if (V.tl[id] !== 2 && !sunk[layerOfCell(id)]) perL[layerOfCell(id)].left++;
     chars.forEach(c => { if (c.i >= 0 && !c.dead && c.vis) perL[clamp(c.layer, 0, L - 1)].ppl++; });
     const top = perL.findIndex(p => p.ppl > 0);
     const key = [live, H.start, perL.map(p => p.left + ':' + p.ppl).join('|'), winter, top].join('/');
@@ -586,11 +603,11 @@ export async function createHexrun(container, opts = {}) {
     chars.forEach(c => { c.protect = false; c.outAnim = null; c.dead = false; });
     placeFromRows(rows);
     running = H.running = !!hx?.running; H.paused = !!(paused || hx?.paused); H.pausedAt = H.paused ? srvNow() : 0; pauseEl.hidden = !H.paused;
-    goalCache = null; camSnap = true; hudKey = sideKey = ''; hud(true);
+    goalCache = null; camSnap = true; hudKey = sideKey = ''; checkSink(true); stepSink(nowMs()); hud(true);
   }
 
   /* ================= 그리기 ================= */
-  let raf = 0, lastR = 0, clock = 0, prFactor = 1, frames = [], fps = 60, tagT = 0, shadowT = 0, wCheck = 0, liveCount = 0;
+  let sinkT = 0, raf = 0, lastR = 0, clock = 0, prFactor = 1, frames = [], fps = 60, tagT = 0, shadowT = 0, wCheck = 0, liveCount = 0;
   const stats = { n: 0, sum: 0 };
   const v3 = new T.Vector3();
   const qLevels = () => { prFactor = [1, .8, .8, .66, .55][Math.min(4, Q.lv)]; k.outline.visible = Q.lv >= 2 ? false : outlineWas; };
@@ -638,9 +655,11 @@ export async function createHexrun(container, opts = {}) {
     }
     playPending();
     tickCells(tnow); tickParts(dt);
+    if (tnow - sinkT > 300) { sinkT = tnow; checkSink(false); }
+    stepSink(tnow);
     if (wCheck < tnow) {
       wCheck = tnow + 1000; const w = wantWinter();
-      if (w !== winter && H.radii) { winter = w; boardKey = ''; buildBoard(H.radii); }
+      if (w !== winter && H.radii) { winter = w; boardKey = ''; buildBoard(H.radii); checkSink(true); }
     }
     let bi = 0, ri = 0;
     chars.forEach(c => {
