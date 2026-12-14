@@ -37,6 +37,7 @@ const lerp = (a, b, t) => a + (b - a) * t;
 const ease2 = p => p < .5 ? 2 * p * p : 1 - Math.pow(-2 * p + 2, 2) / 2;
 const easeOut = p => 1 - Math.pow(1 - p, 3);
 const nowMs = () => performance.now();
+const reducedMotion = () => { try { return !!matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) { return false; } };
 
 // ── 화질 (느리면 낮춤; 이 탭에서 다음 판에도 이어서) ──
 const Q = (() => { let lv = 0; try { lv = +sessionStorage.getItem('wr.tile.q') || 0; } catch (e) { } return { lv }; })();
@@ -413,19 +414,20 @@ export async function createTile(container, opts = {}) {
     }
   }
   // 진행 중인 연출을 모두 끝 상태로 (다음 단계 메시지가 먼저 왔을 때 · 교사가 '다음'을 눌렀을 때)
-  function finishAll() {
-    const ss = sched.splice(0).sort((a, b) => a.t - b.t); for (const s of ss) { try { s.f(); } catch (e) { console.error(e); } }
-    const ts = tweens.splice(0); for (const w of ts) { try { w.upd(1); w.end && w.end(); } catch (e) { console.error(e); } }
+  // (keep 표시가 있는 연출 — 부활 등장 — 은 다음 문제가 바로 시작해도 끝까지 보여 준다)
+  function finishAll(skipKeep = false) {
+    const ss = sched.filter(s => !(skipKeep && s.keep)); ss.forEach(s => sched.splice(sched.indexOf(s), 1)); ss.sort((a, b) => a.t - b.t); for (const s of ss) { try { s.f(); } catch (e) { console.error(e); } }
+    const ts = tweens.filter(w => !(skipKeep && w.keep)); ts.forEach(w => tweens.splice(tweens.indexOf(w), 1)); for (const w of ts) { try { w.upd(1); w.end && w.end(); } catch (e) { console.error(e); } }
   }
   function cancelAll() { sched.length = 0; tweens.length = 0; }
 
   /* ================= 상태 (서버가 알려 준 판 모습) ================= */
   const S = { layers: null, tl: '', pos: {}, alive: 0, start: 0, fresh: 0, round: 1, rounds: 1, revive: true, need: 2 };
-  let round = null, phase = 'idle', pendingRound = null, started = false;
+  let round = null, phase = 'idle', pendingRound = null, started = true;
   function setServer(info) {
     if (!info) return;
     if (info.layers) S.layers = info.layers;
-    for (const kk of ['tl', 'pos', 'alive', 'start', 'fresh', 'round', 'rounds', 'revive', 'need']) if (info[kk] !== undefined) S[kk] = info[kk];
+    for (const kk of ['tl', 'pos', 'alive', 'start', 'fresh', 'round', 'rounds', 'revive', 'need', 'tickets']) if (info[kk] !== undefined) S[kk] = info[kk];
   }
   const tlArr = s => Array.from(String(s || ''), ch => ch === '1' ? 1 : ch === '2' ? 2 : 0);
   // 판 전체를 이 상태로 맞춘다 (보호 중인 연출 · 막 부활한 친구는 건드리지 않음)
@@ -446,8 +448,9 @@ export async function createTile(container, opts = {}) {
   /* ================= 화면 틀 · 카메라 ================= */
   let DW = 1920, fs = 1, VW = 1920, VH = DH, OX = 0, OY = 0;
   function band(name) {
-    const b = name === 'q' ? { x: 300, y: 648, w: DW - 300 - 400, h: 420 }
-      : name === 'rv' ? { x: 300, y: 134, w: DW - 300 - 392, h: DH - 134 }
+    const X0 = winter ? 356 : 300;   // 왼쪽은 HUD 칸 (겨울 스킨은 트리를 피해 조금 더 넓게)
+    const b = name === 'q' ? { x: X0, y: 648, w: DW - X0 - 400, h: 420 }
+      : name === 'rv' ? { x: X0, y: 134, w: DW - X0 - 392, h: DH - 134 }
         : { x: 0, y: 0, w: DW, h: DH };
     if (b.y <= 0) { b.y -= OY; b.h += OY; }
     if (b.y + b.h >= DH) b.h += OY * .85;
@@ -467,7 +470,7 @@ export async function createTile(container, opts = {}) {
   }
   const BK = ['x', 'y', 'w', 'h'];
   function updCam(dt) {
-    camShake *= Math.pow(.02, dt);
+    camShake = reducedMotion() ? 0 : camShake * Math.pow(.02, dt);
     if (!camGoal) return;
     const g = camGoal();
     if (camFrom && camT < camD) {
@@ -502,23 +505,23 @@ export async function createTile(container, opts = {}) {
   }
   const V3 = (x, y, z) => new T.Vector3(x, y, z);
   let focus = null;   // { pts, until } 붕괴·추락 때 그 자리로 다가가기
-  const AZ = .2, EL = .8;
+  const AZ = .2, EL = .9;   // 약 50° 내려다보기 (위층 타일에 아래층 친구가 덜 가리게)
   function overviewGoal(bandName, o = {}) {
     return () => {
       const b = band(bandName);
-      const pts = [], mg = o.margin ?? 3.1;
+      const pts = [], mg = o.margin ?? 4.8;
       const list = o.pids ? o.pids.map(p => chars.get(p)).filter(Boolean) : aliveIds();
       for (const c of list) {
-        pts.push(V3(c.x - mg, c.ground - .3, c.z - mg * .8), V3(c.x + mg, c.ground - .3, c.z - mg * .8), V3(c.x - mg, c.ground - .3, c.z + mg * .8), V3(c.x + mg, c.ground - .3, c.z + mg * .8), V3(c.x, c.ground + 2.4, c.z));
+        pts.push(V3(c.x - mg, c.ground - .3, c.z - mg * .8), V3(c.x + mg, c.ground - .3, c.z - mg * .8), V3(c.x - mg, c.ground - .3, c.z + mg * .8), V3(c.x + mg, c.ground - .3, c.z + mg * .8), V3(c.x, c.ground + 3.6, c.z));   // 머리 위 이름표까지
       }
       if (!pts.length) { const R = sb ? sb.radii[L - 1] * 1.6 + 2 : 9, Y = sb ? (L - 1) * DY + 2 : 8; pts.push(V3(-R, 0, -R), V3(R, 0, -R), V3(-R, 0, R), V3(R, 0, R), V3(0, Y, 0)); }
-      return fit(pts, dirOf(AZ, EL), b, 32, .9, .86, o.minD ?? 13);
+      return fit(pts, dirOf(AZ, EL), b, 32, .9, bandName === 'q' ? .8 : .86, o.minD ?? 19);
     };
   }
   let goalMode = 'overview';
   function goalFn() {
     return () => {
-      if (focus && nowMs() < focus.until) return overviewGoal(camBand, { pids: focus.pids, margin: focus.margin ?? 2.4, minD: focus.minD ?? 9 })();
+      if (focus && nowMs() < focus.until) return overviewGoal(camBand, { pids: focus.pids, margin: focus.margin ?? 4, minD: focus.minD ?? 14 })();
       return overviewGoal(camBand)();
     };
   }
@@ -540,7 +543,7 @@ export async function createTile(container, opts = {}) {
   const toastEl = document.createElement('div'); toastEl.className = 'tl-toasts';
   const sideEl = document.createElement('div'); sideEl.className = 'tl-side off';
   const bannerEl = document.createElement('div'); bannerEl.className = 'tl-banner';
-  ov.append(moveEl, toastEl, bannerEl);
+  ov.append(moveEl, toastEl, bannerEl, sideEl);
   const $h = id => hudEl.querySelector('#' + id);
   const tmFill = moveEl.querySelector('#tmFill'), tmN = moveEl.querySelector('#tmN'), tmLab = moveEl.querySelector('#tmLab'), tmSub = moveEl.querySelector('#tmSub');
   let hudKey = '';
@@ -551,6 +554,7 @@ export async function createTile(container, opts = {}) {
     for (let id = 0; id < V.tl.length; id++) { if (V.tl[id] === 0) fresh++; if (V.tl[id] !== 2) perL[layerOfCell(id)].left++; }
     for (const c of live) if (c.cell != null) perL[layerOfCell(c.cell)].ppl++;
     const key = [S.round, S.rounds, live.length, S.start, fresh, perL.map(p => p.left + ':' + p.ppl).join('|'), winter].join('/');
+    renderSide();
     if (key === hudKey) return; hudKey = key;
     $h('tlRd').textContent = S.round; $h('tlRds').textContent = '/ ' + S.rounds;
     $h('tlAl').textContent = live.length; $h('tlSt').textContent = '/ ' + (S.start || live.length) + '명';
@@ -559,7 +563,21 @@ export async function createTile(container, opts = {}) {
     $h('tlLayers').innerHTML = perL.map((p, l) => `<div class="tl-ly ${p.left ? '' : 'gone'} ${p.ppl ? 'on' : ''}"><i style="--c:${pal[Math.min(l, 3)]}"></i><b>${l === 0 && L > 1 ? '맨 위' : (l + 1) + '층'}</b><span>${p.ppl ? `<em>${p.ppl}</em>명` : ''}</span><small>${p.left ? p.left + '칸' : '사라짐'}</small></div>`).join('');
     liveCount = live.length;
   }
-  let liveCount = 0;
+  let liveCount = 0, sideTop = 476, sideKey = '';
+  // 오른쪽: 탈락해서 구경 중인 친구들 (부활권이 있으면 ♥ — 다음 판에 돌아와요)
+  function renderSide() {
+    const tk = new Set(S.tickets || []);
+    const outs = [...chars.values()].filter(c => !c.vis && !c.protect && S.pos && S.layers && S.pos[c.pid] == null && started).sort((a, b) => (tk.has(b.pid) - tk.has(a.pid)) || a.idx - b.idx);
+    const key = outs.map(c => c.pid + (tk.has(c.pid) ? '*' : '') + (c.data.online === false ? '~' : '')).join(',') + '|' + (S.revive ? 1 : 0) + '|' + (S.need || 2);
+    sideEl.style.top = sideTop + 'px';
+    if (key === sideKey) return; sideKey = key;
+    if (!outs.length) { sideEl.classList.add('off'); return; }
+    const max = outs.length > 18 ? 14 : 18;
+    sideEl.classList.remove('off');
+    sideEl.innerHTML = `<div class="ts-h">${icon('mood-sad')}구경 중<b>${outs.length}</b>명</div>
+      <div class="ts-l">${outs.slice(0, max).map(c => `<span class="${tk.has(c.pid) ? 'tk' : ''}">${tk.has(c.pid) ? icon('heart') : ''}${esc(nameOf(c))}</span>`).join('')}${outs.length > max ? `<span class="more">외 ${outs.length - max}명</span>` : ''}</div>
+      <div class="ts-n">${S.revive ? `${icon('heart')}연속 ${S.need || 2}문제를 맞히면 다시 돌아와요` : '탈락하면 끝이에요'}</div>`;
+  }
   function toast(html, cls = '', ms = 2800) {
     const d = document.createElement('div'); d.className = 'tl-toast ' + cls; d.innerHTML = html; toastEl.appendChild(d);
     while (toastEl.children.length > 4) toastEl.firstChild.remove();
@@ -682,10 +700,10 @@ export async function createTile(container, opts = {}) {
     sfx('crack');
     // 제자리인 친구: 으아~
     const fallers = falls.map(f => ({ ...f, c: chars.get(f.pid) })).filter(f => f.c);
-    for (const f of fallers) { f.c.protect = true; setMood(f.c, 'wow'); f.c.wob = 1; sticker(f.c, 'aah', '으아~!', 1300); }
+    for (const f of fallers) { f.c.protect = true; setMood(f.c, 'wow'); f.c.wob = 1; if (fallers.length <= 4) sticker(f.c, 'aah', '으아~!', 1300); }
     if (fallers.length) sfx('wrong');
     // 카메라: 떨어지는 자리로 다가가기
-    if (fallers.length) { focus = { pids: fallers.map(f => f.pid), until: nowMs() + 2100, margin: 4.4, minD: 14 }; goalCache = null; camK = 3.2; }
+    if (fallers.length) { focus = { pids: fallers.map(f => f.pid), until: nowMs() + 2100, margin: 5.4, minD: 16 }; goalCache = null; camK = 3.2; }
     // 조각나며 사라짐
     at(delay * 1000, () => {
       for (const id of gone) { spawnChunks(id); V.shake.delete(id); V.tl[id] = 2; writeCell(id, nowMs()); }
@@ -693,11 +711,12 @@ export async function createTile(container, opts = {}) {
       shadowDirty = true; sfx('fall'); camShake = Math.max(camShake, gone.length > 8 ? .22 : .12);
       hud();
       // 떨어지기 시작
+      if (outs.size > 3) toast(`${icon('arrow-down')}<b>${outs.size}명</b> 탈락!`, 'out');
       for (const f of fallers) {
         const c = f.c, A = { x: c.x, y: c.y, z: c.z }, out = f.to == null;
         const B = out ? { x: A.x + rnd(-.6, .6), y: cellY[f.from] - 30, z: A.z + rnd(-.3, .8) } : cellTop(f.to);
         const dist = A.y - B.y, dur = out ? 2.3 : Math.sqrt(2 * dist / GRAV) + .06;
-        if (out) { sfx('out'); toast(`${icon('arrow-down')}<b>${esc(nameOf(c))}</b> 탈락!`, 'out'); sticker(c, 'bye', '탈락!', 1800); }
+        if (out) { sfx('out'); if (outs.size <= 3) toast(`${icon('arrow-down')}<b>${esc(nameOf(c))}</b> 탈락!`, 'out'); if (outs.size <= 4) sticker(c, 'bye', '탈락!', 1800); }
         c.wob = 0;
         tween(0, dur, p => {
           if (out) { const e = p * p; c.y = lerp(A.y, B.y, e); c.x = lerp(A.x, B.x, p); c.z = lerp(A.z, B.z, p); c.spin = p * 5; c.gscale = 1 - .25 * p; }
@@ -723,6 +742,7 @@ export async function createTile(container, opts = {}) {
       const left = layerLeft();
       for (let l = 0; l < L; l++) if (prevLeft[l] > 0 && left[l] === 0) { banner(`${icon('stack-2')}${l === 0 && L > 1 ? '맨 위' : (l + 1) + '층'}이 모두 사라졌어요!`, 'layer', 2400); sfx('rankup'); break; }
       if (m.alive <= 3 || m.fresh <= Math.max(6, m.alive * 2)) bgmFn('climax');
+      applyState(finalTl, finalPos);   // 서버 상태로 확정 (조각·흔들림 정리, 칸 상태 맞춤)
       phase = 'done'; hud();
     });
     at(delay * 1000 + 2300, () => { focus = null; goalCache = null; camK = 3; });
@@ -745,10 +765,10 @@ export async function createTile(container, opts = {}) {
       tween(rnd(0, .35), .85, p => { c.gscale = easeOut(Math.min(1, p * 1.6)); c.hop = 4 * 2.4 * p * (1 - p); c.sy = p > .88 ? 1 - .2 * Math.sin((p - .88) / .12 * Math.PI) : 1 + .1 * Math.sin(p * Math.PI); }, () => {
         c.gscale = 1; c.hop = 0; c.sy = 1; c.protect = false; c.av.bounce?.(.4); setMood(c, 'happy', 1200);
         dustRing(B.x, B.y + .05, B.z, 8, .9); sparkleBurst(B.x, B.y + 1, B.z, 10); V.bump.set(rv.cell, { t0: nowMs() });
-      });
+      }, { keep: true });
       toast(`${icon('heart')}<b>${esc(nameOf(c))}</b> 부활!`, 'rev'); sticker(c, 'back', '부활!', 1800);
     }
-    if (any) { sfx('boost'); focus = { pids: list.map(r => r.pid), until: nowMs() + 1800, margin: 4.4, minD: 14 }; goalCache = null; }
+    if (any) { sfx('boost'); focus = { pids: list.map(r => r.pid), until: nowMs() + 1800, margin: 5.4, minD: 16, keep: true }; goalCache = null; }
     hud();
   }
 
@@ -758,9 +778,9 @@ export async function createTile(container, opts = {}) {
   function question({ restore = false, n = 0, total = 0 } = {}) {
     if (n) S.round = n; if (total > 0) S.rounds = total;
     if (restore && pendingRound) { const r = pendingRound; pendingRound = null; return resumeRound(r); }
-    finishAll(); focus = null; phase = 'question'; round = null; stopMoveHud(); clearMarks();
+    finishAll(true); if (!focus?.keep) focus = null; phase = 'question'; round = null; stopMoveHud(); clearMarks();
     applyState(S.tl, S.pos); moodsReset();
-    sideEl.classList.add('off');
+    sideTop = 476; sideKey = '';
     setCamBand('q', restore ? 0 : 1.0, 3);
     hud();
   }
@@ -783,7 +803,7 @@ export async function createTile(container, opts = {}) {
   function countdown() {
     finishAll(); focus = null; phase = 'countdown'; round = null; stopMoveHud(); clearMarks();
     applyState(S.tl, S.pos);
-    sideEl.classList.add('off');
+    sideTop = 476; sideKey = '';
     // 친구들이 하나씩 통통 나타난다
     let i = 0;
     chars.forEach(c => {
@@ -794,7 +814,7 @@ export async function createTile(container, opts = {}) {
     setCamBand('full', 2.6, 3);
     hud();
   }
-  function after(bottom) { /* 오른쪽 결과 카드 아래에 둘 것이 없다 (HUD 는 왼쪽·아래에) */ }
+  function after(bottom) { sideTop = Math.max(40, Math.min(760, bottom || 476)); sideKey = ''; renderSide(); }
   function restore(info, { phase: ph = 'question', round: rd = null } = {}) {
     setServer(info);
     pendingRound = ph === 'reveal' && rd ? rd : null;
@@ -815,7 +835,7 @@ export async function createTile(container, opts = {}) {
     ov.style.transform = `translate(${((W - DW * fs) / 2).toFixed(2)}px,${((H - DH * fs) / 2).toFixed(2)}px) scale(${fs})`;
     const pr = Math.max(.5, Math.min(1.5, window.devicePixelRatio || 1) * prFactor);
     renderer.setPixelRatio(pr); renderer.setSize(W, H, false);
-    goalCache = null; applyCam();
+    goalCache = null; chars.forEach(c => { c.tagW = null; }); applyCam();
   }
   let rzRaf = 0;
   const onResize = () => { cancelAnimationFrame(rzRaf); rzRaf = requestAnimationFrame(resize); };
@@ -889,8 +909,8 @@ export async function createTile(container, opts = {}) {
     placed.length = 0;
     vis.sort((a, b) => b.sy2 - a.sy2 || a.idx - b.idx);
     for (const c of vis) {
-      if (c.tagW == null) { const had = c.tag.classList.contains('mini'); if (had) c.tag.classList.remove('mini'); c.tagW = c.tag.offsetWidth || 120; if (had) c.tag.classList.add('mini'); }
-      const w = c.tagW + 6, h = n > 24 ? 30 : n > 16 ? 34 : 40;
+      if (c.tagW == null) { const had = c.tag.classList.contains('mini'); if (had) c.tag.classList.remove('mini'); c.tagW = c.tag.offsetWidth || 120; c.tagH = c.tag.offsetHeight || 40; if (had) c.tag.classList.add('mini'); }
+      const w = c.tagW + 6, h = c.tagH;
       let dy = 0, okp = false;
       for (let s = 0; s < 3 && !okp; s++) {
         dy = -s * (h + 2);
@@ -909,7 +929,7 @@ export async function createTile(container, opts = {}) {
   qLevels(); resize();
 
   // ── 미리 준비: 모든 재질·효과를 한꺼번에 컴파일 + 그림자 한 번 굽기 ──
-  let warmP = null, baked = false;
+  let warmP = null, baked = false, prepared = false;
   function warm(sub) {
     let p = null;
     const was = [chunkIM.visible, puffIM.visible]; chunkIM.visible = puffIM.visible = true; chunkDraw = true; chunkIM.count = CHUNK_MAX; puffIM.count = PUFF_MAX;
@@ -961,6 +981,7 @@ export async function createTile(container, opts = {}) {
     // 대기실에서 미리: 판·친구·효과를 다 만들고 컴파일 (화면에는 아직 안 보임)
     async prepare(cfg) {
       await (warmP || Promise.resolve());
+      if (prepared) return; prepared = true;
       if (!sb) { winter = wantWinter(); buildBoard([3, 4, 5]); }
       // 친구들을 맨 위 층 칸에 잠깐 세워 컴파일에 포함
       const tmp = [], top = sb.layers[0].n; let i = 0;

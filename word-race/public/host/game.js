@@ -136,7 +136,7 @@ export function createGame(root, ctx) {
     // 카트 레이스: 흐림 없이 출발 신호등 (트랙의 출발선이 보이게)
     const cfgNow = ctx.state.config || {};
     const tcd = trk ? '' : cfgNow.style === 'bell' ? ' t-bell' : cfgNow.style === 'boss' ? ' t-boss' : cfgNow.mode === 'team' ? ' t-team' : '';
-    ov.className = 'overlay cd' + (trk ? ' race' : '') + (tile ? ' tile' : '') + tcd;
+    ov.className = 'overlay cd' + (trk ? ' race' : '') + (tile ? ' istile' : '') + tcd;
     root.classList.toggle('race', trk);
     root.classList.toggle('istile', tile);
     root.classList.toggle('cdown', trk);

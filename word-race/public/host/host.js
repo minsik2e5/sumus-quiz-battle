@@ -637,7 +637,7 @@ function ensureTile() {
   return tileP;
 }
 function dropTile() {
-  tileGen++; tileP = null; tileRound = null; clearTimeout(prepTile.h);
+  tileGen++; tileP = null; tileRound = null; clearTimeout(prepTile.h); prepTile.h = 0;
   if (tile) { try { tile.dispose(); } catch (e) { console.warn(e); } tile = null; }
   document.body.classList.remove('tile-on');
   st('pause', false);
@@ -657,11 +657,11 @@ function showTile() {
   });
 }
 function prepTile() {
-  clearTimeout(prepTile.h);
   const want = state.phase === 'lobby' && state.config?.style === 'tile';
-  if (!want) { if (tile || tileP) { if (state.phase === 'lobby') dropTile(); } return; }
-  if (!state.players.length) return;
+  if (!want) { clearTimeout(prepTile.h); prepTile.h = 0; if (tile || tileP) { if (state.phase === 'lobby') dropTile(); } return; }
+  if (!state.players.length || prepTile.h) return;   // 이미 예약돼 있으면 그대로 (친구가 계속 들락거려도 미루기만 하다 못 만드는 일이 없게)
   prepTile.h = setTimeout(() => {
+    prepTile.h = 0;
     if (state.phase !== 'lobby' || state.config?.style !== 'tile') return;
     const gen = tileGen;
     ensureTile().then(t => { if (t && gen === tileGen) { t.setPlayers(state.players); t.prepare(state.config); } });
@@ -946,7 +946,11 @@ function onHello(m) {
   if (m.config?.style === 'race') state.race = { lapLen: 40, laps: 3, ...(m.race || {}) };
   else if (state.race || race) { state.race = null; dropRace(); }
   // 사라지는 땅: 새로고침해도 칸·친구 자리를 서버 상태로 다시 맞춘다 (이동 시간 중이면 남은 시간 막대까지)
-  if (m.config?.style === 'tile' && m.tile) { state.tile = null; tileRound = m.tile.round || null; setTileState(m.tile); delete state.tile.round; }
+  if (m.config?.style === 'tile' && m.tile) {
+    // 서버 hello 의 tile.round 는 정답 공개 중이면 '이번 라운드 객체', 아니면 숫자 (몇 번째 라운드)
+    const rd = m.tile.round && typeof m.tile.round === 'object' ? m.tile.round : null;
+    state.tile = null; tileRound = rd; setTileState({ ...m.tile, round: rd ? rd.round : m.tile.round });
+  }
   else if (state.tile || tile) { state.tile = null; dropTile(); }
   // 보스전: 새로고침해도 체력 막대·보스 상태(쓰러짐)를 다시 맞춘다
   if (m.boss && m.config?.style === 'boss') { state.boss = null; setBossState(m.boss); bossFx.show(state.boss); }

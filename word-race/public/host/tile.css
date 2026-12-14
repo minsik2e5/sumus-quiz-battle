@@ -38,16 +38,16 @@ body.season-winter .tl-root, html.season-winter .tl-root { background: linear-gr
 @keyframes tlStk { 0% { opacity: 0; scale: .2; translate: 0 20px; } 14% { opacity: 1; scale: 1.2; translate: 0 0; } 26% { scale: 1; } 80% { opacity: 1; translate: 0 -10px; } 100% { opacity: 0; translate: 0 -34px; } }
 
 /* ---------- HUD: 왼쪽 위 (라운드 · 생존 · 남은 칸) + 층 표시 ---------- */
-.tl-hud { position: absolute; left: 36px; bottom: 40px; width: 262px; display: flex; flex-direction: column; gap: 12px; }
+.tl-hud { position: absolute; left: 36px; bottom: 40px; width: 262px; display: flex; flex-direction: column; gap: 10px; }
 .tl-chips { display: flex; flex-direction: column; gap: 8px; }
-.tl-chip { display: flex; align-items: baseline; gap: 6px; background: #fff; border-radius: 22px; padding: 9px 18px 5px 16px; box-shadow: 0 2px 0 rgba(120, 80, 60, .05), 0 12px 28px -12px rgba(160, 100, 70, .38); white-space: nowrap; }
+.tl-chip { display: flex; align-items: baseline; gap: 6px; background: #fff; border-radius: 22px; padding: 7px 18px 4px 16px; box-shadow: 0 2px 0 rgba(120, 80, 60, .05), 0 12px 28px -12px rgba(160, 100, 70, .38); white-space: nowrap; }
 .tl-chip > svg { width: 26px; height: 26px; align-self: center; color: #FF6FA0; flex: none; margin-right: -2px; }
 .tl-chip small { font: 800 18px/1 Pretendard, sans-serif; color: #8F849C; margin-right: auto; }
-.tl-chip b { font: 400 44px/1 Ssurround, sans-serif; color: #3A3046; min-width: 1ch; text-align: right; }
+.tl-chip b { font: 400 40px/1 Ssurround, sans-serif; color: #3A3046; min-width: 1ch; text-align: right; }
 .tl-chip i { font: 400 22px/1 Ssurround, sans-serif; font-style: normal; color: #8F849C; }
 .tl-chip.rd b { color: #6B55C9; } .tl-chip.al b { color: #12A07E; } .tl-chip.fr b { color: #E0507F; }
-.tl-layers { background: #fff; border-radius: 24px; padding: 10px 10px 8px; box-shadow: 0 2px 0 rgba(120, 80, 60, .05), 0 12px 28px -12px rgba(160, 100, 70, .38); display: flex; flex-direction: column; gap: 5px; }
-.tl-ly { display: flex; align-items: center; gap: 8px; height: 40px; border-radius: 14px; padding: 0 10px 0 6px; font: 400 21px/1 Ssurround, sans-serif; color: #5C5268; background: #F7F1EA; }
+.tl-layers { background: #fff; border-radius: 24px; padding: 8px 10px 7px; box-shadow: 0 2px 0 rgba(120, 80, 60, .05), 0 12px 28px -12px rgba(160, 100, 70, .38); display: flex; flex-direction: column; gap: 5px; }
+.tl-ly { display: flex; align-items: center; gap: 8px; height: 36px; border-radius: 14px; padding: 0 10px 0 6px; font: 400 21px/1 Ssurround, sans-serif; color: #5C5268; background: #F7F1EA; }
 .tl-ly i { width: 24px; height: 24px; border-radius: 8px; background: var(--c); box-shadow: inset 0 -4px 0 rgba(0, 0, 0, .12); flex: none; }
 .tl-ly b { font-weight: 400; flex: none; }
 .tl-ly span { margin-left: auto; font: 700 17px Pretendard, sans-serif; color: #6B55C9; white-space: nowrap; }
@@ -91,9 +91,9 @@ body.season-winter .tl-root, html.season-winter .tl-root { background: linear-gr
 @media (prefers-reduced-motion: reduce) { .tl-move, .tl-toast, .tl-bn, .tl-stk { animation-duration: .01s; } .tl-move.last .tm-n { animation: none; } }
 
 /* ---------- 게임 화면 (사라지는 땅일 때만): 카트 레이스와 같은 틀 + 이 방식 조정 ---------- */
-.overlay.cd.tile .cd-num { font-size: 230px; margin-top: 0; }
-.overlay.cd.tile .cd-num.go { font-size: 190px; }
-.overlay.cd.tile .cd-ready { margin-bottom: -10px; }
+.overlay.cd.istile .cd-num { font-size: 230px; margin-top: 0; }
+.overlay.cd.istile .cd-num.go { font-size: 190px; }
+.overlay.cd.istile .cd-ready { margin-bottom: -10px; }
 #scrGame.istile .q-stats { gap: 10px; padding: 18px 20px 16px; }
 #scrGame.istile.revealed .rv-bar { right: 400px; }
 
@@ -105,4 +105,29 @@ body.season-winter .tl-root, html.season-winter .tl-root { background: linear-gr
 .fp-bell.ic { width: 1.1em; height: 1.1em; color: #E5A00F; }
 .bf-mini.ic { width: 38px; height: 38px; color: var(--pass-d); }
 /* 겨울 스킨: 왼쪽 아래 트리(shared/season.css)를 가리지 않게 HUD 를 위로 */
-html.season-winter .tl-hud { bottom: 128px; }
+html.season-winter .tl-hud { left: 100px; }
+
+/* 4:3 프로젝터(1024×768 등): 1920 틀을 줄여 보여 주니 이름표·HUD 글씨를 키운다 */
+@media (max-aspect-ratio: 16/10) {
+  .tl-tag { font-size: 32px; padding: 5px 20px 3px 18px; }
+  .tl-tag i { width: 32px; height: 32px; } .tl-tag i svg { width: 21px; height: 21px; }
+  .tl-ov.dense .tl-tag { font-size: 27px; } .tl-ov.many .tl-tag { font-size: 23px; }
+  .tl-tag.mini { width: 26px; height: 26px; padding: 0; }
+  .tl-hud { transform: scale(1.22); transform-origin: left bottom; }
+  .tl-stk { font-size: 42px; }
+  .tl-toast { font-size: 36px; } .tl-toast.info { font-size: 30px; }
+  .tl-move { height: 108px; } .tm-l b { font-size: 42px; } .tm-l small { font-size: 22px; } .tm-n { font-size: 76px; }
+}
+
+/* ---------- 오른쪽: 탈락해서 구경 중인 친구들 ---------- */
+.tl-side { position: absolute; right: 40px; width: 340px; background: #fff; border-radius: 28px; padding: 16px 18px 14px; box-shadow: 0 2px 0 rgba(120, 80, 60, .04), 0 18px 44px -14px rgba(160, 100, 70, .34); transition: opacity .35s, transform .35s, top .45s cubic-bezier(.2, .9, .3, 1.05); z-index: 2; }
+.tl-side.off { opacity: 0; transform: translateX(40px); }
+.ts-h { display: flex; align-items: center; gap: 8px; font: 400 26px/1 Ssurround, sans-serif; color: #6B55C9; margin-bottom: 10px; }
+.ts-h svg { width: 30px; height: 30px; color: #A98BFF; }
+.ts-h b { margin-left: auto; font: 400 34px/1 Ssurround, sans-serif; color: #6B55C9; }
+.ts-l { display: flex; flex-wrap: wrap; gap: 6px 6px; }
+.ts-l span { display: inline-flex; align-items: center; gap: 4px; background: #F0EBFF; color: #6B55C9; border-radius: 999px; padding: 5px 13px 3px; font: 400 20px/1.15 Ssurround, sans-serif; white-space: nowrap; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+.ts-l span.tk { background: #FFE6EF; color: #E0507F; } .ts-l span.tk svg { width: 17px; height: 17px; margin-left: -4px; }
+.ts-l span.more { background: none; color: #8F849C; }
+.ts-n { display: flex; align-items: center; gap: 6px; margin-top: 10px; font: 700 16px/1.3 Pretendard, sans-serif; color: #8F849C; } .ts-n svg { width: 18px; height: 18px; color: #FF6FA0; flex: none; }
+html.season-winter .tl-move, html.season-winter .tl-toasts { left: 376px; }
