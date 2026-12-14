@@ -1623,3 +1623,18 @@ html.season-winter .tcell.step .face { stroke: #EAF3FF; }
 @media (prefers-reduced-motion: reduce) {
   .hx-time.urgent b, .hx-msg.on, .hx-jump.hit { animation: none; }
 }
+
+/* ---- 땅 없애기: 3인칭 3D 추격 뷰 (public/play/hexrun.js 가 three.js 를 늦게 불러 켠다. 안 되면 위 미니맵 그대로) ---- */
+.hx-gl { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 0; pointer-events: none; touch-action: none; }
+#s-hex > :not(.hx-gl) { position: relative; z-index: 1; }
+#s-hex.hx-3d { background: linear-gradient(#CBE0FF 0%, #EFE6FF 55%, #E9E3FA 100%); }
+#s-hex.hx-3d .hx-card { background: none; box-shadow: none; }
+#s-hex.hx-3d .hx-card::after { display: none; }
+#s-hex.hx-3d .hx-card canvas { display: none; }
+#s-hex.hx-3d .hx-stick { background: rgba(255, 255, 255, .3); }
+#s-hex.hx-3d .hx-jumpz { background: rgba(255, 244, 214, .35); }
+#s-hex.hx-3d .hx-chip { background: rgba(255, 255, 255, .88); }
+.hx-modebtn { font-size: 13px; padding: 0 11px; height: 34px; margin-left: auto; color: var(--sub); }
+.hx-modebtn[hidden] { display: none; }
+.hx-modebtn + .hx-time { margin-left: 0; }
+.hx-modebtn[hidden] + .hx-time { margin-left: auto; }
