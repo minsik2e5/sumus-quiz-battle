@@ -162,7 +162,7 @@ export function createBoard(root, finalRoot, ctx) {
 
   /* ---------------- 골든벨 시상: 끝까지 살아남은 친구(1명 또는 여러 명)를 가운데 크게 ---------------- */
   // 사라지는 땅(tile)도 같은 시상 틀을 쓴다: 끝까지 살아남은 친구(1명 또는 여러 명)를 가운데 크게 (월계관·우승자 폴짝). 글자·그림만 다르다
-  async function showBellFinal({ ranking = [], podium = [], bell, tile: tile0 = null, hex = null }, { restore = false } = {}) {
+  async function showBellFinal({ ranking = [], teams = [], podium = [], bell, tile: tile0 = null, hex = null }, { restore = false } = {}) {
     const tile = tile0 || hex;   // 땅 없애기(hex)도 사라지는 땅과 같은 틀 (글자만 다름)
     const sec = hex ? Math.max(1, Math.round((hex.over === 'time' ? hex.durMs : hex.ms || hex.durMs) / 1000)) : 0;
     const tok = ++token;
@@ -173,21 +173,24 @@ export function createBoard(root, finalRoot, ctx) {
     const solo = !!hex && (hex.start | 0) < 2;   // 혼자 연습
     const multi = !!hex && (hex.rounds | 0) > 1;   // 여러 판 합산: 버틴 시간의 합으로 순위
     const fsec = ms => (ms / 1000).toFixed(1) + '초';
+    const hexTeam = !!hex && ctx.state.config?.mode === 'team' && teams.length > 0;   // 팀전: 이긴 팀 전원이 우승자
+    const wTeams = hexTeam ? [...new Set(winners.map(w => w.team))] : [], wTeam = wTeams.length === 1 ? ctx.teamNames[wTeams[0]] : '';   // 여러 팀이 같이 끝까지 버티면 공동 우승
     const doneTx = hex ? (multi ? `${hex.rounds}판 합계 ${fsec(hex.totals?.[bell.winners[0]] ?? 0)} 버텼어요!` : solo ? (hex.over === 'time' ? '끝까지 버텼어요!' : `${sec}초 버텼어요!`) : `${sec}초 끝까지 버텼어요!`) : `${tile ? (tile.rounds || qn) + '라운드' : qn + '문제'} 끝까지 살아남았어요!`;
     const hasStage = ctx.hasStage();
     const heartsOf = p => { const max = ctx.state.bell?.max || 2, l = Math.max(0, Math.min(max, p.lives | 0)); return `<span class="bf-hp">${Array.from({ length: max }, (_, i) => `<i class="${i < l ? 'on' : ''}">${HEART_SVG}</i>`).join('')}</span>`; };
     finalRoot.innerHTML = `
       <div class="bell-final ${n > 1 ? 'multi' : ''} ${hasStage ? '' : 'flat'} ${tile ? 'tlwin' : ''} ${hex ? 'hxwin' : ''}">
         <div class="bf-rays"></div>
-        <div class="bf-top" id="bfTop">${tile ? icon('trophy', 'bf-bell', 1.6) : bellSvg('bf-bell')}<h1 class="bf-title"><span>${solo ? '연습 끝!' : multi ? (n > 1 ? '공동 우승!' : '합계 1등!') : tile ? (n > 1 ? '공동 우승!' : '최후의 1인!') : '골든벨!'}</span></h1></div>
+        <div class="bf-top" id="bfTop">${tile ? icon('trophy', 'bf-bell', 1.6) : bellSvg('bf-bell')}<h1 class="bf-title"><span>${hexTeam && wTeam ? esc(wTeam) + ' 우승!' : solo ? '연습 끝!' : multi ? (n > 1 ? '공동 우승!' : '합계 1등!') : tile ? (n > 1 ? '공동 우승!' : '최후의 1인!') : '골든벨!'}</span></h1></div>
         ${hasStage ? '' : `<div class="bf-avas">${winners.map(p => `<div class="bf-ava">${avatarHtml(p, n > 3 ? 150 : 220, { mood: 'happy' })}${plateHtml(p.name, p.avatar, { size: 'lg' })}</div>`).join('')}</div>`}
         <div class="bf-sub ${n > 1 ? 'many' : ''} ${n > 8 ? 'lots' : ''}" id="bfSub">${n === 1 ? `<b>${esc(winners[0].name)}</b><span>${doneTx}</span>` : `<b>${n}명</b><span><em>${doneTx}</em><i class="bf-names">${winners.map(p => `<u>${esc(p.name || '')}</u>`).join('')}</i></span>`}</div>
       </div>
       <div class="final-panel card bf-panel" id="fPanel">
+        ${hexTeam ? `<div class="hxt-row">${teams.slice().sort((a, b) => a.rank - b.rank).map(t => `<span class="hxt-chip" style="--tc:${t.color || ctx.teamColors[t.team]}"><b>${t.rank}</b>${esc(t.name || ctx.teamNames[t.team])}<em>최고 ${((t.score || 0) / 10).toFixed(1)}초</em></span>`).join('')}</div>` : ''}
         <h2>${tile ? icon('tile', 'bf-mini') + (hex ? (multi ? '땅 없애기 합계 순위' : '땅 없애기 결과') : '사라지는 땅 결과') : bellSvg('bf-mini') + '골든벨 결과'}</h2>
         <div class="fp-list ${rk.length > 14 ? 'two' : rk.length <= 10 ? 'big' : ''}">${rk.map(p => {
           const win = bell.winners.includes(p.pid);
-          return `<div class="fp-row ${win ? 'win' : 'lost'}" style="--i:${Math.min(rk.indexOf(p), 16)}"><span class="fp-rk">${win ? (tile ? icon('trophy', 'fp-bell', 2) : bellSvg('fp-bell')) : p.rank}</span>${avatarHtml(p, rk.length <= 10 ? 54 : 36)}<b>${plateHtml(p.name, p.avatar, { size: rk.length <= 10 ? 'md' : 'sm', titlePos: 'side' })}</b><em>${multi ? `<small class="${win ? 'fp-live' : 'fp-out'}">합계 ${fsec(hex.totals?.[p.pid] ?? 0)}</small>` : tile ? (win ? '<small class="fp-live">끝까지 생존</small>' : '<small class="fp-out">탈락</small>') : win ? heartsOf(p) : '<small class="fp-out">관객석</small>'}</em></div>`;
+          return `<div class="fp-row ${win ? 'win' : 'lost'}" style="--i:${Math.min(rk.indexOf(p), 16)}"><span class="fp-rk">${win ? (tile ? icon('trophy', 'fp-bell', 2) : bellSvg('fp-bell')) : p.rank}</span>${avatarHtml(p, rk.length <= 10 ? 54 : 36)}<b>${hexTeam && p.team != null ? `<i class="tdot2" style="--tc:${ctx.teamColors[p.team]}"></i>` : ''}${plateHtml(p.name, p.avatar, { size: rk.length <= 10 ? 'md' : 'sm', titlePos: 'side' })}</b><em>${multi ? `<small class="${win ? 'fp-live' : 'fp-out'}">합계 ${fsec(hex.totals?.[p.pid] ?? 0)}</small>` : tile ? (win ? '<small class="fp-live">끝까지 생존</small>' : '<small class="fp-out">탈락</small>') : win ? heartsOf(p) : '<small class="fp-out">관객석</small>'}</em></div>`;
         }).join('')}</div>
       </div>
       <div class="final-btns" id="fBtns">
@@ -236,7 +239,9 @@ export function createBoard(root, finalRoot, ctx) {
   }
 
   /* ---------------- 땅 없애기 여러 판: 중간 결과 (이번 판 버틴 시간 · 합계, 다음 판 카운트다운 막대) ---------------- */
-  async function showHexRound({ ranking = [] }, hr, { nextAt = 0 } = {}) {
+  async function showHexRound({ ranking = [], teams = [] }, hr, { nextAt = 0 } = {}) {
+    const isTeam = ctx.state.config?.mode === 'team' && teams.length > 0;
+    const tdot = p => (isTeam && p.team != null ? `<i class="tdot2" style="--tc:${ctx.teamColors[p.team]}"></i>` : '');
     const tok = ++token;
     const hs = ctx.state.hex || {}, round = hr?.round || hs.round || 1, rounds = hr?.rounds || hs.rounds || 1;
     const res = new Map((hr?.results || []).map(r => [r.pid, r])), winners = new Set(hr?.winners || []);
@@ -245,9 +250,9 @@ export function createBoard(root, finalRoot, ctx) {
     root.className = 'screen board solo';
     root.innerHTML = `
       <div class="board-title"><h1>${icon('chart-bar')}${round}/${rounds}판 결과</h1><small>이번 판 버틴 시간 · 합계가 많을수록 위</small></div>
-      <div class="board-list card"><div class="brows" id="bRows">${top.map(p => {
+      <div class="board-list card">${isTeam ? `<div class="hxt-row">${teams.slice().sort((a, b) => a.rank - b.rank).map(t => `<span class="hxt-chip" style="--tc:${t.color || ctx.teamColors[t.team]}"><b>${t.rank}</b>${esc(t.name || ctx.teamNames[t.team])}<em>최고 ${((t.score || 0) / 10).toFixed(1)}초</em></span>`).join('')}</div>` : ''}<div class="brows" id="bRows">${top.map(p => {
         const r = res.get(p.pid), total = r?.totalMs ?? (p.score || 0) * 100;
-        return `<div class="brow hxr-row ${p.rank <= 3 ? 'top' + p.rank : ''}" data-pid="${esc(p.pid)}"><span class="b-rank">${p.rank}</span>${avatarHtml(p, 60)}<span class="b-name">${plateHtml(p.name, p.avatar, { size: 'lg', titlePos: 'side' })}</span>
+        return `<div class="brow hxr-row ${p.rank <= 3 ? 'top' + p.rank : ''}" data-pid="${esc(p.pid)}"><span class="b-rank">${p.rank}</span>${avatarHtml(p, 60)}<span class="b-name">${tdot(p)}${plateHtml(p.name, p.avatar, { size: 'lg', titlePos: 'side' })}</span>
           <span class="hxr-t">${r ? `<span class="${winners.has(p.pid) ? 'win' : ''}"><small>${winners.has(p.pid) ? '끝까지 생존' : '이번 판'}</small>${fsec(r.lastedMs || 0)}</span>` : ''}<span class="tot"><small>합계</small>${fsec(total)}</span></span></div>`;
       }).join('')}</div>${rk.length > top.length ? `<div class="b-more">${icon('users')}외 ${rk.length - top.length}명</div>` : ''}</div>
       <div class="hxr-next"><b>다음 판까지 <em id="hxrN">·</em>초</b><span class="bar"><i id="hxrBar"></i></span><button class="btn mid pink" data-b="next">바로 시작${icon('player-skip-forward')}</button></div>`;

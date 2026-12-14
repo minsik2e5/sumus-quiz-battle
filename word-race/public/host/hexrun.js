@@ -3,6 +3,7 @@
 // 규칙·메시지: docs/TILE-ACTION-SPEC.md · HEXRUN-PROTOCOL.md. 글씨 모양은 hexrun.css (1920×1080 설계 틀).
 import { icon } from './ic.js';
 import { createHexScene } from '../shared/hexscene.js';
+import { TEAM_COLORS, TEAM_NAMES } from '../shared/protocol.js';
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const esc = s => String(s).replace(/[&<>"]/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]));
@@ -14,7 +15,7 @@ export async function createHexrun(container, opts = {}) {
   try { await Promise.race([document.fonts.load('80px Ssurround'), new Promise(r => setTimeout(r, 1200))]); } catch (e) { }
 
   // 서버가 알려 준 판 정보 중 HUD 가 쓰는 것 (장면에 필요한 것은 장면이 따로 받는다)
-  const H = { startAt: 0, durMs: 90000, start: 0, alive: 0, over: null, running: false, paused: false, pausedAt: 0, practiceUntil: 0, level: 'normal', round: 1, rounds: 1 };
+  const H = { startAt: 0, durMs: 90000, start: 0, alive: 0, over: null, running: false, paused: false, pausedAt: 0, practiceUntil: 0, level: 'normal', round: 1, rounds: 1, team: null };
   const LEVEL_NAME = { easy: '쉬움', normal: '보통', hard: '어려움' };
   let practiceLeft = -1;
   let hudKey = '', sideKey = '', hudT = 0, tmText = '';
@@ -28,6 +29,7 @@ export async function createHexrun(container, opts = {}) {
     onFrame() { hud(); },
   });
   const ov = sc.overlay;
+  sc.setTeamColors(TEAM_COLORS);   // 팀전: 이름표 테두리를 팀 색으로 (players[].team)
   const vig = document.createElement('div'); vig.className = 'hx-vig'; sc.root.appendChild(vig);   // 마지막 몇 명: 화면 가장자리 맥박
   let tense = false;
 
@@ -38,7 +40,8 @@ export async function createHexrun(container, opts = {}) {
       <div class="hx-chip al">${icon('users')}<small>살아 있어요</small><b id="hxAl">0</b><i id="hxSt">/ 0명</i></div>
       <div class="hx-chip tm" id="hxTmChip">${icon('clock')}<small>남은 시간</small><b id="hxTm">0:00</b></div>
       <div class="hx-chip lv" id="hxLv"></div>
-    </div>`;
+    </div>
+    <div class="hx-teams" id="hxTeams"></div>`;
   const practiceEl = document.createElement('div'); practiceEl.className = 'hx-practice'; practiceEl.hidden = true;
   practiceEl.innerHTML = `<b>연습 중</b><span>조이스틱으로 달리고 점프로 뛰어요</span><em id="hxPr">10</em>`; ov.appendChild(practiceEl);
   const elPr = practiceEl.querySelector('#hxPr');
@@ -49,7 +52,7 @@ export async function createHexrun(container, opts = {}) {
   const pauseEl = document.createElement('div'); pauseEl.className = 'hx-paused'; pauseEl.hidden = true;
   pauseEl.innerHTML = `<div>${icon('player-pause')}잠깐 멈췄어요</div><small>선생님이 다시 시작하면 계속해요</small>`; ov.appendChild(pauseEl);
   const $h = id => hudEl.querySelector('#' + id);
-  const elLv = $h('hxLv'), elAl = $h('hxAl'), elSt = $h('hxSt'), elTm = $h('hxTm'), elTmChip = $h('hxTmChip');
+  const elTeams = $h('hxTeams'), elLv = $h('hxLv'), elAl = $h('hxAl'), elSt = $h('hxSt'), elTm = $h('hxTm'), elTmChip = $h('hxTmChip');
   function remainMs() {
     if (!H.startAt) return H.durMs;
     const now = H.paused && H.pausedAt ? H.pausedAt : srvNow();
@@ -77,9 +80,11 @@ export async function createHexrun(container, opts = {}) {
     if (tt !== tmText) { tmText = tt; elTm.textContent = tt; elTmChip.classList.toggle('last', H.running && rem <= 10000 && rem > 0); }
     if (!force && nowMs() - hudT < 200) return; hudT = nowMs();
     const I = sc.info(); if (!I.L) return;
-    const key = [H.round, H.rounds, I.alive, H.start, I.perLayer.map(p => p.left + ':' + p.ppl).join('|'), I.winter, I.top, I.outs.join(',')].join('/');
+    const tm = H.team && H.team.count > 1 ? H.team : null, tkey = tm ? Array.from({ length: tm.count }, (_, t) => tm.alive?.[t] ?? 0).join(',') : '';
+    const key = [tkey, H.round, H.rounds, I.alive, H.start, I.perLayer.map(p => p.left + ':' + p.ppl).join('|'), I.winter, I.top, I.outs.join(',')].join('/');
     if (key === hudKey) return; hudKey = key;
     elLv.innerHTML = `<small>${H.rounds > 1 ? `${H.round}/${H.rounds}판 · ` : ''}${LEVEL_NAME[H.level] || '보통'} · ${Math.round(H.durMs / 1000)}초</small>`;
+    elTeams.innerHTML = tm ? Array.from({ length: tm.count }, (_, t) => { const n = tm.alive?.[t] ?? 0; return `<span class="hx-tm ${n ? '' : 'dead'}" style="--tc:${TEAM_COLORS[t]}"><i></i>${(TEAM_NAMES[t] || '').replace('팀', '')}<b>${n}</b></span>`; }).join('') : '';
     elAl.textContent = I.alive; elSt.textContent = '/ ' + (H.start || I.alive) + '명';
     layersEl.innerHTML = `<div class="hx-lh">${icon('stack-2')}가장 높은 층 <b>${I.top < 0 ? '-' : layerName(I.top, I.L)}</b></div>` +
       I.perLayer.map((p, l) => `<div class="hx-ly ${p.left ? '' : 'gone'} ${p.ppl ? 'on' : ''} ${l === I.top ? 'hi' : ''}"><i style="--c:${I.pal[Math.min(l, 3)]}"></i><b>${layerName(l, I.L)}</b><span>${p.ppl ? `<em>${p.ppl}</em>명` : ''}</span><small>${p.left ? p.left + '칸' : '사라짐'}</small></div>`).join('');
@@ -105,6 +110,7 @@ export async function createHexrun(container, opts = {}) {
   function applyHex(hx) {
     if (!hx) return;
     for (const kk of ['startAt', 'durMs', 'start', 'alive', 'over', 'level', 'round', 'rounds']) if (hx[kk] !== undefined) H[kk] = hx[kk];
+    if (hx.team) H.team = { ...hx.team }; else if (hx.team === undefined && hx.radii) H.team = null;
     H.practiceUntil = hx.practiceUntil > 0 ? hx.practiceUntil : 0; practiceLeft = -2;
     sc.setTiming(hx); sc.setPhysics(hx.mv);
     if (hx.roster) sc.setRoster(hx.roster);
@@ -136,7 +142,7 @@ export async function createHexrun(container, opts = {}) {
     show() { sc.start(); hud(true); },
     hide() { sc.stop(); },
     countdown, go, restore,
-    tick(m) { sc.applyTick(m); if (m && m.alive != null) H.alive = m.alive; },
+    tick(m) { sc.applyTick(m); if (m && m.alive != null) H.alive = m.alive; if (m && m.ta && H.team) H.team.alive = m.ta; },
     pause(on, hx) {
       if (on) { if (!H.paused) { H.paused = true; H.pausedAt = srvNow(); } pauseEl.hidden = false; sc.setPaused(true); }
       else { H.paused = false; H.pausedAt = 0; if (hx?.startAt) H.startAt = hx.startAt; pauseEl.hidden = true; sc.setPaused(false); }

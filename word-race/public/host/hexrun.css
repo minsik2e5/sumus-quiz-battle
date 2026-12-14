@@ -21,6 +21,19 @@ html.season-winter .hx-root, body.season-winter .hx-root { background: linear-gr
 .hx-chip.tm.last b { color: #E0502A; animation: hxThump 1s ease-in-out infinite; }
 @keyframes hxThump { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.16); } }
 
+/* 팀전: 팀별 생존 수 띠 */
+.hx-teams { display: flex; gap: 8px; margin-top: 10px; flex-wrap: wrap; max-width: 760px; }
+.hx-teams:empty { display: none; }
+.hx-tm { display: flex; align-items: center; gap: 8px; background: #fff; border-radius: 999px; padding: 6px 16px 4px 12px; font: 400 26px/1.1 Ssurround, sans-serif; color: #3A3046; border: 3px solid var(--tc); box-shadow: 0 8px 18px -10px rgba(60, 40, 80, .45); }
+.hx-tm i { width: 18px; height: 18px; border-radius: 50%; background: var(--tc); flex: none; }
+.hx-tm b { font-weight: 400; font-size: 32px; }
+.hx-tm.dead { opacity: .55; filter: grayscale(1); text-decoration: line-through; }
+.hxt-row { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; margin: -6px 0 12px; }
+.hxt-chip { display: flex; align-items: center; gap: 8px; background: #fff; border: 4px solid var(--tc); border-radius: 999px; padding: 6px 18px 4px 12px; font: 400 28px/1.1 Ssurround, sans-serif; color: #3A3046; }
+.hxt-chip b { width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; background: var(--tc); color: #fff; font-weight: 400; font-size: 22px; }
+.hxt-chip em { font-style: normal; font-size: 22px; color: #8F849C; }
+.tdot2 { display: inline-block; width: 16px; height: 16px; border-radius: 50%; background: var(--tc); margin-right: 6px; vertical-align: middle; }
+
 /* 난이도 칩 · 연습 안내 띠 */
 .hx-chip.lv { align-items: center; padding: 10px 18px 7px; background: #F1EAFF; } .hx-chip.lv small { margin: 0; font: 400 24px/1 Ssurround, sans-serif; color: #6B55C9; }
 .hx-practice { position: absolute; left: 50%; top: 150px; transform: translateX(-50%); display: flex; align-items: center; gap: 22px; background: linear-gradient(#FFE27A, #FFC53D); color: #5B3B00; border-radius: 999px; padding: 16px 30px 12px 40px; box-shadow: 0 8px 0 #E5A00F, 0 24px 44px -12px rgba(160, 110, 20, .5); white-space: nowrap; animation: hxPr .5s cubic-bezier(.2, 1.5, .4, 1); }
