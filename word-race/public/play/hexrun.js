@@ -52,7 +52,7 @@ export function createHexrun(ctx) {
   const unconf = new Set();                          // 내가 먼저 밟았다고 표시했지만 서버가 아직 확인하지 않은 칸
   const IN = { x: 0, y: 0, rx: 0, ry: 0, j: 0, sx: null, sy: null, sj: null, lastSend: 0, timer: 0, kx: 0, ky: 0 };   // 입력 (x,y: -100~100 정수)
   const ST = { pid: null, ox: 0, oy: 0, R: 56 };     // 조이스틱 손가락
-  const cache = { floor: '', alive: '', time: '', cd: -1, ready: null, urgent: null, spec: '' };
+  const cache = { note: '', floor: '', alive: '', time: '', cd: -1, ready: null, urgent: null, spec: '' };
   let avImg = null, avSig = '';
   const R3 = { ready: false, loading: false, failed: false, off: false, on: false, camA: -Math.PI / 2, camY: undefined, noFps: false, t0: 0, frames: 0, fps: 0, auto: false };
 
@@ -295,6 +295,7 @@ export function createHexrun(ctx) {
   <span class="hx-chip hx-time"><b class="num display" id="hxTime"></b></span>
 </header>
 <div class="hx-mapwrap" id="hxMapWrap">
+  <div class="hx-note" id="hxNote" hidden></div>
   <div class="hx-card" id="hxCard"><canvas id="hxMap" aria-label="내 주변 지도"></canvas><div class="hx-msg" id="hxMsg"></div></div>
   <div class="hx-spec card" id="hxSpec" hidden></div>
 </div>
@@ -302,7 +303,7 @@ export function createHexrun(ctx) {
   <div class="hx-stick" id="hxStick"><div class="hx-base" id="hxBase"><i class="hx-knob" id="hxKnob"></i></div><span class="hx-hint">여기를 눌러 움직여요</span></div>
   <div class="hx-jumpz" id="hxJumpZ"><button class="hx-jump" id="hxJump" type="button" aria-label="점프"><span class="hx-cd"></span><span class="hx-jl">${icon('arrow-big-up', '', 2.6)}<b class="display">점프</b></span></button></div>
 </div>`;
-    for (const id of ['hxFloor', 'hxMode', 'hxAlive', 'hxTime', 'hxMapWrap', 'hxCard', 'hxMap', 'hxMsg', 'hxSpec', 'hxPad', 'hxStick', 'hxBase', 'hxKnob', 'hxJumpZ', 'hxJump']) E[id] = $(id);
+    for (const id of ['hxFloor', 'hxMode', 'hxNote', 'hxAlive', 'hxTime', 'hxMapWrap', 'hxCard', 'hxMap', 'hxMsg', 'hxSpec', 'hxPad', 'hxStick', 'hxBase', 'hxKnob', 'hxJumpZ', 'hxJump']) E[id] = $(id);
     E.stickZone = E.hxStick; E.jumpZone = E.hxJumpZ; E.jumpBtn = E.hxJump; E.g = E.hxMap.getContext('2d'); E.U = 18; E.w = 300; E.h = 300; E.dpr = 1;
     bindControls();
     if (typeof ResizeObserver === 'function') new ResizeObserver(resize).observe(E.hxCard);
@@ -333,7 +334,7 @@ export function createHexrun(ctx) {
   function placeBase(pt) {
     const z = E.stickZone, r = z.getBoundingClientRect();
     // 손가락이 없을 때는 영역 아래쪽 가운데에 흐리게
-    const x = pt ? pt.x - r.left : r.width * 0.5, y = pt ? pt.y - r.top : r.height * 0.56;
+    const x = pt ? pt.x - r.left : r.width * 0.5, y = pt ? pt.y - r.top : (R3.on ? r.height - ST.R - 56 : r.height * 0.56);
     E.hxBase.style.left = x + 'px'; E.hxBase.style.top = y + 'px';
   }
   function moveKnob(dx, dy) { E.hxKnob.style.transform = `translate(${dx.toFixed(1)}px, ${dy.toFixed(1)}px)`; }
@@ -452,8 +453,8 @@ export function createHexrun(ctx) {
     while (rem > 1e-6 && !H.fall) {
       const d = Math.min(0.05, rem); rem -= d;
       const wasAir = b.jt > 0;
-      if (stepBody(b, inp, d)) { snd('jump', { vol: 0.6 }); hap('tap'); H.air = true; }
-      if (wasAir && b.jt <= 0) { H.air = false; H.squash = 1; snd('land', { vol: 0.5 }); }
+      if (stepBody(b, inp, d)) { snd('jump', { vol: 0.6 }); hap('select'); H.air = true; }
+      if (wasAir && b.jt <= 0) { H.air = false; H.squash = 1; snd('land', { vol: 0.5 }); hap('tap'); }
       stepOn();
     }
     H.hist.push({ t: performance.now(), x: b.x, y: b.y });
@@ -500,6 +501,14 @@ export function createHexrun(ctx) {
     const rd = H.b.jcd <= 0 && H.b.jt <= 0;
     if (rd !== cache.ready) { cache.ready = rd; E.jumpBtn.classList.toggle('ready', rd); }
     if (out) paintSpec(true);
+    // 입력이 안 되는 이유 / 연결 상태 한 줄
+    let note = '', bad = false;
+    if (S.joined && S.status && S.status !== 'open' && S.status !== 'idle') { note = '연결이 끊겼어요, 다시 연결 중…'; bad = true; }
+    else if (S.paused) note = '선생님이 잠깐 멈췄어요';
+    else if (!H.running && !H.over) note = '곧 시작해요! 준비하세요';
+    else if (H.fall && !out) note = '떨어지는 중이라 움직일 수 없어요';
+    const nk = note + (bad ? '!' : '');
+    if (nk !== cache.note) { cache.note = nk; E.hxNote.hidden = !note; E.hxNote.textContent = note; E.hxNote.classList.toggle('bad', bad); }
   }
 
   /** 구경 화면: 남은 인원 · 남은 시간 · 버틴 시간 */
@@ -697,7 +706,7 @@ export function createHexrun(ctx) {
   // ---------------------------------------------------------------- 3인칭 3D 추격 뷰 (three.js, hexrun 일 때만 지연 로드)
   // 예측·보정·입력은 위 코드 그대로고 그림만 다르다. 새 셰이더·그림자맵·후처리 없음 (기본 재질 + 인스턴스 타일).
   // 안 되면(저사양·WebGL 실패·처음 3초 평균 fps < 24) 위 2D 미니맵으로 자동 돌아간다. '간단 화면' 버튼으로 직접 바꿀 수도 있다.
-  const DY = 3.2, TH3 = 0.7, RAD3 = 13, RT3 = 0.95, CAM_DIST = 11.5, CAM_PITCH = 50 * Math.PI / 180;
+  const DY = 3.2, TH3 = 0.7, RAD3 = 9.5, RT3 = 0.95, CAM_DIST = 10, CAM_PITCH = 50 * Math.PI / 180;
   const urlHx = (() => { try { return new URLSearchParams(location.search).get('hx'); } catch { return null; } })();
   const lsGet = (k) => { try { return localStorage.getItem(k); } catch { return null; } };
   const lsSet = (k, v) => { try { localStorage.setItem(k, v); } catch { /* */ } };
@@ -744,7 +753,7 @@ export function createHexrun(ctx) {
     $('s-hex').insertBefore(el, $('s-hex').firstChild);
     const scene = new T.Scene();
     clay.clayLook(T, renderer, scene, RoomEnvironment);
-    scene.fog = new T.Fog(0xE9E3FA, 13, 24);
+    scene.fog = new T.Fog(0xE9E3FA, 11, 19);
     const cam = new T.PerspectiveCamera(52, 1, 0.3, 80);
     const k = clay.clayKit(T);
     const own = [];
@@ -757,7 +766,14 @@ export function createHexrun(ctx) {
     cg.setAttribute('color', new T.BufferAttribute(col, 3));
     const tileMat = new T.MeshToonMaterial({ color: 0xffffff, vertexColors: true, gradientMap: grad });
     const mkIM = (cap) => { const m = new T.InstancedMesh(cg, tileMat, cap); m.frustumCulled = false; m.count = 0; m.setColorAt(0, new T.Color(1, 1, 1)); scene.add(m); return m; };
-    r.im = [mkIM(260), mkIM(260)];   // 0: 내 층, 1: 한 층 아래(구멍으로 보임)
+    r.im = [mkIM(260), mkIM(8)];   // 0: 내 층
+    r.floorMat = new T.MeshBasicMaterial({ color: 0xffffff });
+    r.floor = new T.Mesh(new T.CircleGeometry(40, 20).rotateX(-Math.PI / 2), r.floorMat); scene.add(r.floor);
+    // 달릴 때 먼지
+    r.dust = [];
+    const dg = new T.SphereGeometry(0.2, 6, 5), dm = new T.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.6, depthWrite: false });
+    for (let i = 0; i < 14; i++) { const m = new T.Mesh(dg, dm); m.visible = false; scene.add(m); r.dust.push({ m, t: 1, x: 0, y: 0, z: 0, vx: 0, vz: 0 }); }
+    r.dustAt = 0; r.dustI = 0;
     // 캐릭터 굽기에 쓰는 공용 재질 (빔 화면과 같은 방식)
     const kartMat = new T.MeshToonMaterial({ color: 0xffffff, vertexColors: true, gradientMap: k.grad });
     const vcBasic = new T.MeshBasicMaterial({ color: 0xffffff, vertexColors: true });
@@ -809,7 +825,7 @@ export function createHexrun(ctx) {
     const w = Math.max(80, Math.round(b.width)), h = Math.max(80, Math.round(b.height));
     r.renderer.setPixelRatio(Math.min(1.5, window.devicePixelRatio || 1));
     r.renderer.setSize(w, h, false);
-    r.cam.aspect = w / h; r.cam.fov = w > h ? 40 : 52; r.cam.updateProjectionMatrix();
+    r.cam.aspect = w / h; r.baseFov = w > h ? 40 : 52; r.cam.fov = r.baseFov; r.cam.updateProjectionMatrix();
   }
 
   /** 3D 를 쓸 수 있고 켜져 있으면 3D 로 */
@@ -871,7 +887,10 @@ export function createHexrun(ctx) {
     if (r.camY === undefined) r.camY = gy; else r.camY += (gy - r.camY) * (1 - Math.exp(-5 * dt));   // 층이 바뀌면 카메라가 부드럽게 내려옴
     // ---- 타일 (내 층 · 한 층 아래) ----
     fillLayer(r.im[0], lay, false);
-    if (lay + 1 < sb.L) fillLayer(r.im[1], lay + 1, true); else r.im[1].count = 0;
+    r.im[1].count = 0;
+    // 구멍 아래는 다음 층 색의 불투명한 바닥 (비쳐 보이지 않고, 층이 바뀌는 것이 한눈에 보인다). 맨 아래층이면 어두운 낭떠러지 색
+    r.floor.position.set(H.cam.x, -(lay + 1) * DY - TH3, H.cam.y);
+    r.floorMat.color.set(lay + 1 < sb.L ? look(lay + 1).side : '#4B4F8A');
     // ---- 내 캐릭터 ----
     const fall = H.fall;
     let hgt = 0, fy = 0, sx = 1, sy = 1;
@@ -883,7 +902,19 @@ export function createHexrun(ctx) {
     const want = Math.atan2(b.fx, b.fy);
     r.yaw = r.yaw === undefined ? want : r.yaw + angDiff(want, r.yaw) * (1 - Math.exp(-14 * dt));
     r.me.rotation.y = r.yaw;
-    r.mePivot.rotation.x = Math.min(0.3, sp / MV.VMAX * 0.3) * (b.jt > 0 ? 0.5 : 1);   // 달리는 쪽으로 몸을 기울임
+    const spf = clamp(sp / MV.VMAX, 0, 1.2), stride = Math.sin(clk / 85);
+    r.mePivot.rotation.x = Math.min(0.42, spf * 0.38) * (b.jt > 0 ? 0.5 : 1);   // 달리는 쪽으로 몸을 기울임
+    r.mePivot.rotation.z = (b.jt > 0 || fall ? 0 : stride * 0.1 * spf);          // 발 구르는 좌우 흔들림
+    r.mePivot.position.y = (b.jt > 0 || fall ? 0 : Math.abs(stride) * 0.2 * spf);  // 통통
+    // 먼지: 달릴 때 발 뒤에서 퐁퐁
+    if (!fall && b.jt <= 0 && sp > 1.2 && clk - r.dustAt > 85) {
+      r.dustAt = clk; const d = r.dust[r.dustI++ % r.dust.length];
+      d.t = 0; d.x = b.x - b.fx * 0.4; d.y = gy + 0.15; d.z = b.y - b.fy * 0.4; d.vx = -b.fx * 0.6 + (Math.random() - 0.5) * 0.8; d.vz = -b.fy * 0.6 + (Math.random() - 0.5) * 0.8; d.m.visible = true;
+    }
+    for (const d of r.dust) {
+      if (d.t >= 1) { d.m.visible = false; continue; }
+      d.t += dt / 0.45; d.m.position.set(d.x + d.vx * d.t, d.y + d.t * 0.7, d.z + d.vz * d.t); d.m.scale.setScalar(Math.max(0.01, 1.3 - d.t * 1.1));
+    }
     r.mePivot.scale.set(sx, sy, sx);
     if (r.av) { try { r.av.tick(dt, clk / 1000); const mood = fall ? 'wow' : 'idle'; if (r.mood !== mood) { r.mood = mood; r.av.setMood(mood); } } catch { /* */ } }
     // 그림자 (땅에 남음) · 발 아래 칸 남은 시간 고리
@@ -918,14 +949,17 @@ export function createHexrun(ctx) {
     // ---- 카메라 ----
     const fx = Math.cos(r.camA), fz = Math.sin(r.camA);
     const back = CAM_DIST * Math.cos(CAM_PITCH), up = CAM_DIST * Math.sin(CAM_PITCH);
-    const tx = H.cam.x, tz = H.cam.y, ty = r.camY + 0.6;
+    const tx = H.cam.x, tz = H.cam.y, ty = r.camY + 0.6 + hgt * 0.45;   // 점프하면 카메라도 살짝 올라감
+    const shk = spf * 0.025 + H.squash * 0.12, shx = Math.sin(clk / 23) * shk, shy = Math.cos(clk / 29) * shk;
+    const fov = (r.baseFov || 52) + spf * 6 + (b.jt > 0 ? 3 : 0);
+    if (Math.abs(r.cam.fov - fov) > 0.05) { r.cam.fov += (fov - r.cam.fov) * (1 - Math.exp(-8 * dt)); r.cam.updateProjectionMatrix(); }
     // 점프 중에는 카메라가 땅 높이를 유지 (호가 잘 보이게)
-    r.cam.position.set(tx - fx * back, ty + up, tz - fz * back);
+    r.cam.position.set(tx - fx * back + shx, ty + up + shy, tz - fz * back);
     tm.look.set(tx + fx * 0.6, ty, tz + fz * 0.6);
     r.cam.lookAt(tm.look);
     r.renderer.render(r.scene, r.cam);
   }
-  const JH = () => Math.max(1, Math.min(2.4, MV.JUMP_V * MV.JUMP_T * 0.5));   // 점프 호의 보이는 높이 (물리 값에서 계산)
+  const JH = () => Math.max(1.6, Math.min(2.8, MV.JUMP_V * MV.JUMP_T * 0.7));   // 점프 호의 보이는 높이 (물리 값에서 계산)
 
   /** 한 층의 가까운 칸을 인스턴스로 채운다. 밟힌 칸은 하늘색 번쩍·떨림·수축, 사라진 칸은 비워 둠 (아래층이 비침) */
   function fillLayer(im, layer, dim) {
