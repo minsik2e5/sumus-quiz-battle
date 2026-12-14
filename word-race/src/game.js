@@ -920,6 +920,7 @@ export class Game {
     if (this.phase === 'hex' && this.hex) {
       this._clearTimer('hex');
       this.hex.pausedAt = this.now();
+      for (const hp of this.hex.w.players) hp.inp = { x: 0, y: 0 };   // 멈춘 동안 입력은 0 (다시 시작하면 폰이 새로 보냄)
     } else if (this.phase === 'question') {
       this.pausedRemaining = Math.max(0, this.q.endsAt - this.now());
       this._clearTimer('phase');

@@ -42,7 +42,7 @@ export function createHexrun(ctx) {
     alive: 0, start: 0, durMs: 90000, tickMs: 50, stepMs: 800, fallMs: 520, startAt: 0, running: false, over: null,
     ms: 0, msAt: 0,
     layer: 0, b: newBody(), fall: null, hist: [], age: 0.04, L: 0.14,
-    stat: { n: 0, sum: 0, max: 0, snaps: 0, on: false }, others: new Map(), squash: 0, air: false, cam: { x: 0, y: 0 }, camSnap: true, ringP: 0,
+    stat: { n: 0, sum: 0, max: 0, snaps: 0 }, others: new Map(), squash: 0, air: false, cam: { x: 0, y: 0 }, camSnap: true, ringP: 0,
   };
   S.hex = H;
   try { if (/[?&]dbg\b/.test(location.search)) window.__hexDbg = H; } catch { /* 점검용 */ }
@@ -207,10 +207,7 @@ export function createHexrun(ctx) {
     const hp = histAt(performance.now() - H.L * 1000) || { x: H.b.x, y: H.b.y };
     const ex = sx - hp.x, ey = sy - hp.y, e = Math.hypot(ex, ey);
     const sd = H.stat; sd.n++; sd.sum += e; sd.max = Math.max(sd.max, e);   // 점검용 통계
-    if (e > SNAP) {   // 순간 이동
-      sd.snaps++;
-      if (sd.on) console.log('[hex] snap', e.toFixed(2));
-      snap(layer, sx + svx * H.L, sy + svy * H.L, svx, svy); return; }
+    if (e > SNAP) { sd.snaps++; snap(layer, sx + svx * H.L, sy + svy * H.L, svx, svy); return; }   // 순간 이동
     H.b.x += ex * GAIN; H.b.y += ey * GAIN;
   }
 
@@ -756,5 +753,6 @@ export function createHexrun(ctx) {
     return win;
   }
 
+  try { if (window.__hexDbg) window.__hexFinal = final; } catch { /* 점검용 */ }
   return { reset, take, tick, go, paused, resumed, enter, stop, countHtml, final, H };
 }
