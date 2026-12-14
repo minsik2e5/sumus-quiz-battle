@@ -403,11 +403,14 @@ export function createHexScene(container, opts = {}) {
     chars.set(d.pid, c); updTag(c); ensureBlobs(chars.size);
     return c;
   }
+  let teamCols = [];
   function updTag(c) {
     const sp = c.tag.querySelector('span'), nm = c.data.name || '';
     if (sp.textContent !== nm) { sp.textContent = nm; c.tagW = null; }
     c.tag.classList.toggle('off', c.data.online === false);
     c.tag.classList.toggle('out', !!(c.data.out || c.dead));
+    const tcol = c.data.team != null ? teamCols[c.data.team] : null;   // 팀전: 이름표 테두리를 팀 색으로 (setPlayers 의 team 번호 + setTeamColors)
+    c.tag.style.borderColor = tcol || '';
   }
   function removeChar(c) { try { c.av.dispose(); } catch (e) { } c.root.removeFromParent(); c.anchor.remove(); chars.delete(c.pid); }
   function setMood(c, m, ms = 0) { if (c.mood !== m) { c.mood = m; try { c.av.setMood(m); } catch (e) { } } c.moodUntil = ms ? nowMs() + ms : 0; }
@@ -898,6 +901,7 @@ export function createHexScene(container, opts = {}) {
     get active() { return active; },
     get running() { return H.running; },
     get quality() { return qlv; },
+    setTeamColors(arr) { teamCols = Array.isArray(arr) ? arr : []; chars.forEach(c => updTag(c)); },   // 팀 색 배열(팀 번호 → css 색). 이름표 테두리에 쓴다
     setSeason(s) { seasonOpt = s || 'auto'; wCheck = 0; },
     // 난이도별 이동 물리(hexState.mv: VMAX, JUMP_V, JUMP_T …). 없는 값은 shared/hexmove.js 의 MV 를 쓴다
     setPhysics(mv) { Object.assign(P, MV, mv || {}); },

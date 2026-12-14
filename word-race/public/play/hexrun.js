@@ -5,6 +5,7 @@
 import { stackBoard, hexXY } from '/shared/hex.js';
 import { MV, newBody, stepBody, xyToHex, clampInput } from '/shared/hexmove.js';
 import { cachedAvatar, colorHex } from './avatar.js';
+import { TEAM_COLORS, TEAM_NAMES } from '/shared/protocol.js';
 
 // ------------------------------------------------------------------ 층 색 (위 분홍 → 파랑 → 주황 → 보라, 파스텔 캔디)
 const LAYER = [
@@ -52,10 +53,10 @@ export function createHexrun(ctx) {
   const unconf = new Set();                          // 내가 먼저 밟았다고 표시했지만 서버가 아직 확인하지 않은 칸
   const IN = { x: 0, y: 0, rx: 0, ry: 0, j: 0, sx: null, sy: null, sj: null, lastSend: 0, timer: 0, kx: 0, ky: 0 };   // 입력 (x,y: -100~100 정수)
   const ST = { pid: null, ox: 0, oy: 0, R: 56 };     // 조이스틱 손가락
-  const cache = { round: '', tense: false, wname: '', cheerCd: -1, rule: '', cnt: '', note: '', floor: '', alive: '', time: '', cd: -1, ready: null, urgent: null, spec: '' };
+  const cache = { team: '', round: '', tense: false, wname: '', cheerCd: -1, rule: '', cnt: '', note: '', floor: '', alive: '', time: '', cd: -1, ready: null, urgent: null, spec: '' };
   let avImg = null, avSig = '';
   const R3 = { ready: false, loading: false, failed: false, off: false, on: false, camA: -Math.PI / 2, camY: undefined, q: 2, qT0: 0, qSum: 0, qN: 0, qGood: 0, fps: 0, sc: null, boardKey: '' };
-  H.r3 = R3; H.emotes = []; H.crew = []; H.watch = -1;
+  H.r3 = R3; H.team = null; H.emotes = []; H.crew = []; H.watch = -1;
 
   const PV = () => H.mv || MV;                       // 서버가 난이도별로 준 이동 물리 (없으면 기본값)
   const live = () => H.running || H.pre;            // 입력·예측을 하는 때 (진행 중 + 연습/카운트다운)
@@ -104,6 +105,7 @@ export function createHexrun(ctx) {
     if (b.mv && typeof b.mv === 'object') H.mv = b.mv;
     H.level = b.level || H.level;
     H.round = b.round || 1; H.rounds = b.rounds || 1;
+    if (b.team && Array.isArray(b.team.of)) H.team = b.team;
     H.practiceUntil = b.practiceUntil || 0; H.goAt = b.goAt || 0;
     H.pre = !H.running && !H.over && H.practiceUntil > 0;
     if (typeof b.ms === 'number') { H.ms = b.ms; H.msAt = performance.now(); }
@@ -124,7 +126,7 @@ export function createHexrun(ctx) {
   /** 새 판 (카운트다운): 지난 판 기록을 지운다 */
   function reset() {
     stop();
-    Object.assign(H, { crew: [], watch: -1, mv: null, pre: false, practiceUntil: 0, goAt: 0, lastPl: null, ready: false, key: '', sb: null, roster: [], me: -1, out: false, lastedMs: 0, joinedLate: false, running: false, over: null, fall: null, hist: [], others: new Map(), squash: 0, air: false, camSnap: true, ms: 0 });
+    Object.assign(H, { team: null, crew: [], watch: -1, mv: null, pre: false, practiceUntil: 0, goAt: 0, lastPl: null, ready: false, key: '', sb: null, roster: [], me: -1, out: false, lastedMs: 0, joinedLate: false, running: false, over: null, fall: null, hist: [], others: new Map(), squash: 0, air: false, camSnap: true, ms: 0 });
     H.b = newBody();
     unconf.clear();
     IN.j = 0; IN.sx = IN.sy = IN.sj = null;
@@ -245,6 +247,7 @@ export function createHexrun(ctx) {
       if (H.sb.cells[id].layer === H.layer && Math.hypot(H.cx[id] - H.b.x, H.cy[id] - H.b.y) < 4.5) near = true;
     }
     if (near && !spectator()) snd('crack', { vol: 0.5 });
+    if (m.ta && H.team) H.team.alive = m.ta;
     if (Array.isArray(m.p)) { takePlayers(m.p, false); H.lastPl = m.p; }
     cache.alive = '';
   }
@@ -302,6 +305,7 @@ export function createHexrun(ctx) {
     box.innerHTML = `
 <header class="hx-top">
   <span class="hx-floor" id="hxFloor"></span>
+  <span class="hx-chip hx-team" id="hxTeam" hidden></span>
   <span class="hx-chip hx-round" id="hxRound" hidden></span>
   <span class="hx-chip hx-alive">${icon('users')}<b class="num" id="hxAlive"></b></span>
   <span class="hx-chip hx-time"><b class="num display" id="hxTime"></b></span>
@@ -328,7 +332,7 @@ export function createHexrun(ctx) {
   <div class="hx-stick" id="hxStick"><div class="hx-base" id="hxBase"><i class="hx-knob" id="hxKnob"></i></div><span class="hx-hint">여기를 눌러 움직여요</span></div>
   <div class="hx-jumpz" id="hxJumpZ"><button class="hx-jump" id="hxJump" type="button" aria-label="점프"><span class="hx-cd"></span><span class="hx-jl">${icon('arrow-big-up', '', 2.6)}<b class="display">점프</b></span></button></div>
 </div>`;
-    for (const id of ['hxFloor', 'hxRound', 'hxNote', 'hxRule', 'hxCount', 'hxEmo', 'hxCorner', 'hxWatch', 'hxPrev', 'hxNext', 'hxWName', 'hxCheers', 'hxAlive', 'hxTime', 'hxMapWrap', 'hxCard', 'hxMap', 'hxMsg', 'hxSpec', 'hxPad', 'hxStick', 'hxBase', 'hxKnob', 'hxJumpZ', 'hxJump']) E[id] = $(id);
+    for (const id of ['hxFloor', 'hxTeam', 'hxRound', 'hxNote', 'hxRule', 'hxCount', 'hxEmo', 'hxCorner', 'hxWatch', 'hxPrev', 'hxNext', 'hxWName', 'hxCheers', 'hxAlive', 'hxTime', 'hxMapWrap', 'hxCard', 'hxMap', 'hxMsg', 'hxSpec', 'hxPad', 'hxStick', 'hxBase', 'hxKnob', 'hxJumpZ', 'hxJump']) E[id] = $(id);
     E.stickZone = E.hxStick; E.jumpZone = E.hxJumpZ; E.jumpBtn = E.hxJump; E.g = E.hxMap.getContext('2d'); E.U = 18; E.w = 300; E.h = 300; E.dpr = 1;
     bindControls();
     E.hxPrev.addEventListener('click', () => stepWatch(-1));
@@ -516,6 +520,13 @@ export function createHexrun(ctx) {
       E.hxFloor.style.cssText = out ? '' : `--fc:${lk.face};--fd:${lk.side};--fi:${lk.ink}`;
       E.hxFloor.className = 'hx-floor' + (out ? ' out' : '');
       E.hxFloor.innerHTML = out ? `${icon('eye')}<b class="display">구경</b>` : `<b class="display">${fl}</b><small class="num">${H.layer + 1}/${H.sb ? H.sb.L : 0}</small>`;
+    }
+    // 팀전: 내 팀 색 칩 + 우리 팀 생존 수 (모두 탈락하면 회색)
+    const myT = myTeam(), tn = myT != null && H.team ? (H.team.alive && H.team.alive[myT]) ?? 0 : null;
+    const tkey = myT == null ? '' : `${myT}:${tn}`;
+    if (tkey !== cache.team) {
+      cache.team = tkey; E.hxTeam.hidden = !tkey;
+      if (tkey) { E.hxTeam.textContent = `우리 팀 생존 ${tn}명`; E.hxTeam.style.background = tn > 0 ? TEAM_COLORS[myT] : '#C9C4CF'; E.hxTeam.style.color = '#fff'; }
     }
     const rtxt = H.rounds > 1 ? `${H.round}/${H.rounds}판` : '';
     if (rtxt !== cache.round) { cache.round = rtxt; E.hxRound.hidden = !rtxt; E.hxRound.textContent = rtxt; }
@@ -809,7 +820,8 @@ export function createHexrun(ctx) {
     try {
       sc.setTiming({ tickMs: H.tickMs, stepMs: H.stepMs, fallMs: H.fallMs });
       sc.setRoster(H.roster);
-      sc.setPlayers(H.roster.map((pid, i) => { const c = H.crew && H.crew[i]; return { pid, name: (c && c.name) || '', avatar: (c && c.avatar) || (i === H.me ? (S.avatar || otherAvatar(i)) : otherAvatar(i)) }; }));
+      sc.setPlayers(H.roster.map((pid, i) => { const c = H.crew && H.crew[i]; return { pid, name: (c && c.name) || '', avatar: (c && c.avatar) || (i === H.me ? (S.avatar || otherAvatar(i)) : otherAvatar(i)), team: H.team ? H.team.of[i] : undefined }; }));
+      if (sc.setTeamColors) sc.setTeamColors(H.team ? TEAM_COLORS : []);
       if (force || R3.boardKey !== H.key) { sc.setBoard(b.radii, typeof b.tl === 'string' ? b.tl : undefined); R3.boardKey = H.key; }
       else if (typeof b.tl === 'string') sc.setTiles(b.tl);
       if (Array.isArray(b.pl)) sc.placeRows(b.pl, b.tick || 0);
@@ -875,11 +887,13 @@ export function createHexrun(ctx) {
 
   // ---------------------------------------------------------------- 관전 (탈락·늦게 들어온 친구): 살아 있는 친구를 3D 로 따라가며 응원
   const CHEER_ICON = { heart: 'heart', clap: 'thumb-up', fire: 'flame', laugh: 'mood-xd' };
+  const myTeam = () => (H.team && H.me >= 0 ? H.team.of[H.me] : null);
   function watchList() { const a = []; for (const [i, o] of H.others) if (o.mode !== 3) a.push(i); return a.sort((x, y) => x - y); }
   function ensureWatch() {   // 따라가던 친구가 탈락하면 다음 생존자로 (모두 끝났으면 마지막 화면 그대로)
     const l = watchList();
     if (!l.length || l.includes(H.watch)) return;
-    H.watch = l.find((i) => i > H.watch) ?? l[0]; R3.snap = true; cache.wname = '';
+    const mt = myTeam(), same = mt == null ? [] : l.filter((i) => H.team.of[i] === mt);   // 같은 팀 친구를 먼저 따라간다
+    H.watch = (same.length ? same.find((i) => i > H.watch) ?? same[0] : l.find((i) => i > H.watch) ?? l[0]); R3.snap = true; cache.wname = '';
   }
   function stepWatch(dir) {
     const l = watchList();
@@ -1035,20 +1049,22 @@ export function createHexrun(ctx) {
     const lasted = Math.max(0, Math.round((h.lastedMs || 0) / 100) / 10);
     w.classList.add(win ? 'hex-win' : 'hex-out');
     const multi = (h.rounds || 1) > 1;
+    const tm = H.team && f.team && f.team.rank != null ? f.team : null;
     $('finalLbl').textContent = multi ? `땅 없애기 합계 결과 (${h.rounds}판)` : '땅 없애기 결과';
     $('finalRankB').hidden = true;
     $('finalLast').hidden = false;
     const dur = Math.round((h.durMs || H.durMs) / 1000);
     if (win) {
       const others = Math.max(0, (h.winners || 1) - 1);
-      $('finalLast').textContent = multi ? '합계 1등!' : early ? '끝까지 서 있었어요!' : '살아남았어요!';
+      $('finalLast').textContent = tm ? '우리 팀 우승!' : multi ? '합계 1등!' : early ? '끝까지 서 있었어요!' : '살아남았어요!';
       $('finalOf').textContent = '';
       box.innerHTML = `<div class="tf-tile hx-t" style="--fc:${look(0).face};--fd:${look(0).side}"><span class="tf-hex">${icon('trophy', '', 2.2)}</span></div><div class="tf-t"><b class="display">${early ? '중간까지 버텼어요!' : '우승!'}</b><span>${early ? '선생님이 중간에 끝냈어요' : `${Math.round(lasted)}초 동안 땅 위에 남았어요`}${others ? ` · 친구 ${others}명과 함께` : ''}</span></div>`;
     } else {
       const totS = h.totalMs != null ? Math.round(h.totalMs / 100) / 10 : null;
       $('finalLast').textContent = multi && totS != null ? `합계 ${Math.round(totS)}초 버텼어요!` : lasted > 0 ? `${Math.round(lasted)}초 버텼어요!` : '구경하며 함께했어요!';
       const rk = f.rank >= 1 && f.rank <= 3 ? `${f.of ?? S.count}명 중 ${f.rank}등 · ` : '';
-      $('finalOf').textContent = multi ? `합계 순위(버틴 시간의 합) · ${f.rank ?? '-'}등 / ${f.of ?? S.count}명` : `${rk}다음엔 더 오래 버텨 봐요!`;
+      if (tm) $('finalLast').textContent = `우리 팀 ${tm.rank}등!`;
+      $('finalOf').textContent = tm ? `우리 팀 ${tm.rank}등 · 다음엔 같이 더 버텨 봐요!` : multi ? `합계 순위(버틴 시간의 합) · ${f.rank ?? '-'}등 / ${f.of ?? S.count}명` : `${rk}다음엔 더 오래 버텨 봐요!`;
       box.innerHTML = `<div class="tf-tile out"><span class="tf-hex">${icon('arrow-down', '', 2.6)}</span></div><div class="tf-t"><b class="display">땅이 사라졌어요</b><span>${multi && totS != null ? `${h.rounds}판 합계 ${Math.round(totS)}초를 버텼어요` : lasted > 0 ? `${dur}초 중 ${Math.round(lasted)}초를 버텼어요` : '그래도 끝까지 함께했어요'}</span></div>`;
     }
     box.hidden = false;

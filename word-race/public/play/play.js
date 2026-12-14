@@ -2008,7 +2008,7 @@ function teamLineHtml(t) {
   const nm = ti != null ? TEAM_NAMES[ti] : '우리 팀';
   const c = ti != null ? TEAM_COLORS[ti] : 'var(--accent)';
   const bits = [];
-  if (t.correct != null && t.of != null) bits.push(`${t.correct}/${t.of}명 정답`);
+  if (t.correct != null && t.of != null && S.style !== 'hexrun') bits.push(`${t.correct}/${t.of}명 정답`);
   if (t.rank != null) bits.push(`팀 ${t.rank}등`);
   return `<span class="sw" style="background:${c}"></span><b>${esc(nm)}</b><span>${bits.join(' · ')}</span>` +
     (t.score != null ? `<span class="r num">${num(t.score)}점${t.gain ? ` <small>+${num(t.gain)}</small>` : ''}</span>` : '');
