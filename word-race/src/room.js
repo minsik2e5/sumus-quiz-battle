@@ -179,6 +179,7 @@ export class GameRoom extends DurableObject {
           delete msg.config.academy;
           this.applyAcademy(ac);
         }
+        if (msg.t === 'again' && this.game.phase === 'final') this.meta.gameId = `${this.meta.code}-${Date.now()}`;
         if (msg.t === 'start' && this.game.phase === 'lobby') this.meta.gameId = `${this.meta.code}-${Date.now()}`;
         if (msg.t === 'restart') this.meta.gameId = null;
         this.dispatch(this.game.host(msg));

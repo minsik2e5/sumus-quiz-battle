@@ -710,7 +710,7 @@ function ensureHex() {
   return hexP;
 }
 function dropHex() {
-  hexGen++; hexP = null; clearTimeout(prepHex.h); prepHex.h = 0;
+  hexGen++; hexP = null; clearTimeout(prepHex.h); prepHex.h = 0; clearTimeout(hexCdTimer);
   if (hex) { try { hex.dispose(); } catch (e) { console.warn(e); } hex = null; }
   document.body.classList.remove('hex-on');
   game?.setHex?.(false);
@@ -740,6 +740,14 @@ function prepHex() {
     const gen = hexGen;
     ensureHex().then(h => { if (h && gen === hexGen) { h.setPlayers(state.players); h.prepare(); } });
   }, 1500);
+}
+// 연습 10초 동안은 3-2-1 숫자를 미룬다 (practiceUntil 이 되면 마지막 3초만 보이게)
+let hexCdTimer = 0;
+function hexCountdown(endsAt, practiceUntil) {
+  clearTimeout(hexCdTimer);
+  const run = () => { if (state.hex && state.phase === 'countdown') game.countdown(endsAt, { hex: true }); };
+  const delay = practiceUntil > 0 ? practiceUntil - now() : 0;
+  if (delay > 40) hexCdTimer = setTimeout(run, delay); else run();
 }
 // 영어 문제 없는 방식인가 (단어·문법을 안 골라도 시작·설정 전송을 막지 않는다)
 const noWords = cfg => cfg?.style === 'hexrun';
@@ -831,7 +839,7 @@ function updateLobbySummary() {
   if (c.t) bits.push(tag('quiz', 'bulb', `상식 ${c.t}`));
   const words = [];
   if ((c.w ? 1 : 0) + (c.g ? 1 : 0) + (c.p ? 1 : 0) > 1) words.push(c.mix === 'block' ? '차례로' : '섞기');
-  words.push(c.style === 'bell' ? `골든벨 · 목숨 ${c.lives}개` : c.style === 'race' ? '카트 레이스' : c.style === 'boss' ? '협동 보스전' : c.style === 'tile' ? '사라지는 땅' : c.style === 'hexrun' ? '땅 없애기' : c.mode === 'team' ? `팀전 ${c.teamCount}팀` : '개인전');
+  words.push(c.style === 'bell' ? `골든벨 · 목숨 ${c.lives}개` : c.style === 'race' ? '카트 레이스' : c.style === 'boss' ? '협동 보스전' : c.style === 'tile' ? '사라지는 땅' : c.style === 'hexrun' ? `땅 없애기${c.levelName ? ' · ' + c.levelName : ''} · ${c.sec}초` : c.mode === 'team' ? `팀전 ${c.teamCount}팀` : '개인전');
   words.push(`약 ${c.mins}분`);
   lobby.setSummary(bits.join('') + words.map(w => sep + esc(w)).join(''));
 }
@@ -911,7 +919,7 @@ function onMsg0(m) {
       else setBossState(null);
       show('game');
       st('setMode', 'game');
-      game.countdown(m.endsAt, { race: !!state.race, tile: !!state.tile, hex: !!state.hex });
+      if (state.hex) hexCountdown(m.endsAt, state.hex.practiceUntil); else game.countdown(m.endsAt, { race: !!state.race, tile: !!state.tile });
       if (state.race) showRace();
       if (state.tile) showTile();
       if (state.hex) { hexLive(); showHex('countdown'); }
@@ -976,6 +984,7 @@ function onMsg0(m) {
       return renderCtrl();
     case 'hexGo':
       if (!state.hex) return;
+      clearTimeout(hexCdTimer);
       state.phase = 'hex'; state.paused = false; state.hex = { ...state.hex, running: true, startAt: m.startAt, tickMs: m.tickMs, durMs: m.durMs };
       hexLive(); show('game');
       if (hex) hex.go(m); else showHex('restore');
@@ -1050,7 +1059,8 @@ function onHello(m) {
   if (state.hex && (state.phase === 'countdown' || state.phase === 'hex')) {
     if (m.hex.running) state.phase = 'hex';
     show('game'); hexLive();
-    if (state.phase === 'countdown' && m.countdown?.endsAt) game.countdown(m.countdown.endsAt, { hex: true });
+    const gEnd = m.countdown?.endsAt || m.hex.goAt;
+    if (state.phase === 'countdown' && gEnd) hexCountdown(gEnd, m.hex.practiceUntil);
     showHex('restore');
   } else if (state.phase === 'question' || state.phase === 'countdown') {
     show('game');

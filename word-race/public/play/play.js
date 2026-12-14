@@ -617,6 +617,7 @@ const H = {
     switch (m.phase) {
       case 'lobby': showLobby(); break;
       case 'countdown':
+        if (S.style === 'hexrun' && HX.pre()) { show('s-hex'); HX.enter(); break; }   // 연습 중(재접속 포함): 바로 움직일 수 있는 화면
         if (S.style === 'race' && S.screen !== 's-count') { takeRace(m.race, true); ghostStart(S.code, raceWho()); }
         if (m.countdown && m.countdown.endsAt) showCountdown(m.countdown.endsAt);
         else showWait('곧 시작해요!', '준비하세요!');
@@ -660,7 +661,7 @@ const H = {
     if (S.style === 'race' && S.screen !== 's-count') { takeRace(m.race, true); ghostStart(S.code, raceWho()); }
     if (S.style === 'boss') takeBoss(m.boss, true);
     if (S.style === 'tile') { TL.reset(); TL.take(m.tile); }
-    if (S.style === 'hexrun') { HX.reset(); HX.take(m.hex); }
+    if (S.style === 'hexrun') { HX.reset(); HX.take(m.hex); if (HX.pre()) { show('s-hex'); HX.enter(); return; } }
     showCountdown(m.endsAt);
   },
   question(m) { S.phase = 'question'; startQuestion(m); },

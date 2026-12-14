@@ -3,7 +3,7 @@
 // 규칙: 서 있는(공중이 아닌) 발 아래 칸이 멀쩡하면 '밟힘' → STEP_MS 뒤 '사라짐'. 발 아래 칸이 사라졌거나 판 밖이면 한 층 아래로 추락 → 가까운 멀쩡한 칸에 착지. 맨 아래에서 떨어지면 탈락.
 
 import { stackBoard, hexXY } from '../public/shared/hex.js';
-import { MV, newBody, stepBody, xyToHex, separate, clampInput } from '../public/shared/hexmove.js';
+import { MV, newBody, stepBody, xyToHex, separate, clampInput, levelMV } from '../public/shared/hexmove.js';
 
 export const HEX = {
   TICK_MS: 50,          // 서버 틱 20Hz
@@ -17,6 +17,14 @@ export const HEX = {
   MIN_TILES: 500,
 };
 export const FRESH = 0, STEPPED = 1, GONE = 2;
+/** 난이도 표: 땅이 사라지기까지(stepMs) · 출발 유예 · 착지 유예. 이동 물리는 shared/hexmove.js LEVEL_MV */
+export const LEVELS = {
+  easy: { name: '쉬움', stepMs: 2000, graceMs: 4500, safeMs: 1800 },
+  normal: { name: '보통', stepMs: 1600, graceMs: 3000, safeMs: 1200 },
+  hard: { name: '어려움', stepMs: 1100, graceMs: 2000, safeMs: 800 },
+};
+export const LEVEL_IDS = Object.keys(LEVELS);
+export const PRACTICE_MS = 10000;   // 시작 전 연습 시간
 const hexCount = (R) => 3 * R * R + 3 * R + 1;
 
 /** 인원 → 층별 반지름 (0번이 맨 위 = 가장 넓음). 총 타일 수 ≈ 인원 × PER_PLAYER (연습 1~3명은 최소 MIN_TILES) */
@@ -63,7 +71,9 @@ export function cellAt(sb, layer, x, y) {
 }
 
 /** 새 판. pids = 시작하는 학생 pid 배열. */
-export function createWorld({ radii, pids, seed = 1, durMs = HEX.SEC_DEF * 1000, graceMs = HEX.GRACE_START_MS }) {
+export function createWorld({ radii, pids, seed = 1, durMs = HEX.SEC_DEF * 1000, level = 'normal', graceMs, practice = false }) {
+  const lv = LEVELS[level] || LEVELS.normal;
+  if (graceMs == null) graceMs = lv.graceMs;
   const sb = stackBoard(radii);
   const rng = makeRng(seed);
   const order = pids.slice();
@@ -81,6 +91,7 @@ export function createWorld({ radii, pids, seed = 1, durMs = HEX.SEC_DEF * 1000,
   });
   return {
     radii: radii.slice(), seed, durMs, tick: 0, over: null, graceTicks: Math.round(graceMs / HEX.TICK_MS),
+    level: LEVELS[level] ? level : 'normal', mv: levelMV(level), stepMs: lv.stepMs, safeMs: lv.safeMs, practice: !!practice,
     st: new Array(sb.n).fill(FRESH), goneAt: new Array(sb.n).fill(-1), pending: [],
     players, start: n,
   };
@@ -124,7 +135,7 @@ export function stepWorld(w) {
   const dt = HEX.TICK_MS / 1000, sb = worldSb(w), { cx, cy } = cellCenters(sb);
   const ev = { stepped: [], gone: [], jump: [], fall: [], land: [], out: [] };
   w.tick++;
-  const stepTicks = Math.round(HEX.STEP_MS / HEX.TICK_MS), fallS = HEX.FALL_MS / 1000, nowMs = w.tick * HEX.TICK_MS;
+  const stepTicks = Math.round((w.stepMs || HEX.STEP_MS) / HEX.TICK_MS), fallS = HEX.FALL_MS / 1000, nowMs = w.tick * HEX.TICK_MS;
 
   // 1) 몸 움직이기 · 추락 진행
   for (const p of w.players) {
@@ -140,12 +151,12 @@ export function stepWorld(w) {
       }
       p.layer = to.layer; p.mode = 'run';
       if (to.snap) { p.b.x = cx[to.id]; p.b.y = cy[to.id]; }
-      p.b.vx = p.b.vy = 0; p.b.jt = 0; p.safeT = HEX.SAFE_LAND_MS / 1000;
+      p.b.vx = p.b.vy = 0; p.b.jt = 0; p.safeT = (w.safeMs || HEX.SAFE_LAND_MS) / 1000;
       ev.land.push({ i: p.i, layer: p.layer, x: p.b.x, y: p.b.y });
       continue;
     }
     if (p.safeT > 0) p.safeT = Math.max(0, p.safeT - dt);
-    if (stepBody(p.b, p.inp, dt)) ev.jump.push(p.i);
+    if (stepBody(p.b, p.inp, dt, w.mv || MV)) ev.jump.push(p.i);
   }
 
   // 2) 서로 밀치기(겹치면 살짝 밀려남): 같은 층 땅 위에 있는 것끼리
@@ -162,6 +173,10 @@ export function stepWorld(w) {
   for (const p of w.players) {
     if (p.mode !== 'run' || p.b.jt > 0) continue;
     const id = cellAt(sb, p.layer, p.b.x, p.b.y);
+    if (w.practice) {   // 연습: 땅이 안 깨지고 추락도 없음 (가장자리 밖으로 나가면 제일 가까운 칸으로 돌려놓음)
+      if (id < 0) { let best = 0, bd = 1e9; const lo = sb.off[p.layer], hi = lo + sb.layers[p.layer].n; for (let c = lo; c < hi; c++) { const d = (cx[c] - p.b.x) ** 2 + (cy[c] - p.b.y) ** 2; if (d < bd) { bd = d; best = c; } } p.b.x = cx[best]; p.b.y = cy[best]; p.b.vx = p.b.vy = 0; }
+      continue;
+    }
     if (id < 0 || w.st[id] === GONE) {
       p.mode = 'fall'; p.fallT = fallS; p.b.vx = p.b.vy = 0; p.b.jt = 0;
       ev.fall.push({ i: p.i, layer: p.layer });
@@ -181,7 +196,7 @@ export function stepWorld(w) {
 
   // 5) 끝났나
   const alive = aliveCount(w);
-  if (!w.over) {
+  if (!w.over && !w.practice) {
     if (alive <= 0) w.over = 'all';
     else if (w.start >= 2 && alive <= 1) w.over = 'last';
     else if (nowMs >= w.durMs) w.over = 'time';
@@ -197,7 +212,7 @@ export function packPlayers(w) {
   const out = [];
   for (const p of w.players) {
     const mode = p.mode === 'out' ? 3 : p.mode === 'fall' ? 2 : p.b.jt > 0 ? 1 : 0;
-    const prog = mode === 1 ? Math.round((1 - p.b.jt / MV.JUMP_T) * 100) : mode === 2 ? Math.round((1 - Math.max(0, p.fallT) / (HEX.FALL_MS / 1000)) * 100) : 0;
+    const prog = mode === 1 ? Math.round((1 - p.b.jt / (w.mv || MV).JUMP_T) * 100) : mode === 2 ? Math.round((1 - Math.max(0, p.fallT) / (HEX.FALL_MS / 1000)) * 100) : 0;
     out.push([p.i, Math.round(p.b.x * 100), Math.round(p.b.y * 100), p.layer, mode, prog, Math.round(p.b.vx * 100), Math.round(p.b.vy * 100)]);
   }
   return out;

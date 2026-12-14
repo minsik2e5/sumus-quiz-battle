@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Game } from '../src/game.js';
-import { HEX, FRESH, STEPPED, GONE, planHex, createWorld, stepWorld, setInput, cellAt, cellCenters, worldSb, landing, aliveCount, packPlayers } from '../src/hexrun.js';
+import { HEX, LEVELS, PRACTICE_MS, FRESH, STEPPED, GONE, planHex, createWorld, stepWorld, setInput, cellAt, cellCenters, worldSb, landing, aliveCount, packPlayers } from '../src/hexrun.js';
 import { MV, newBody, stepBody, xyToHex, separate } from '../public/shared/hexmove.js';
 import { hexXY } from '../public/shared/hex.js';
 
@@ -197,9 +197,9 @@ function rig(seedNum = 777) {
   for (const k of ['host', 'player']) { const f = g[k].bind(g); g[k] = (...x) => { const o = f(...x); if (Array.isArray(o)) sent.push(...o); return o; }; }
   return { g, advance, sent, now: () => t };
 }
-function startGame({ n = 4, sec = 60 } = {}) {
+function startGame({ n = 4, sec = 60, extra = {} } = {}) {
   const r = rig();
-  r.g.host({ t: 'setup', config: { style: 'hexrun', hexSec: sec } });
+  r.g.host({ t: 'setup', config: { style: 'hexrun', hexSec: sec, hexPractice: false, ...extra } });
   const pids = Array.from({ length: n }, (_, i) => r.g.join({ name: FAKE[i % FAKE.length] + (i >= FAKE.length ? i : '') }).pid);
   r.g.host({ t: 'start' });
   return { ...r, pids };
@@ -347,4 +347,91 @@ test('사람처럼 걷는 1명(연습)은 60초 안에 끝나지 않고, 가만�
   const idle = createWorld({ radii: planHex(1), pids: ['a'], seed: 4, durMs: 60000 });
   run(idle, ticksOf(HEX.GRACE_START_MS + HEX.STEP_MS + HEX.FALL_MS) + 4);
   assert.equal(idle.players[0].layer, 1, '가만히 서 있으면 유예가 끝난 뒤 한 층 떨어진다');
+});
+
+// ── 난이도 · 연습 시간 ──
+test('난이도 설정: 쉬움/보통/어려움, 잘못된 값은 보통', () => {
+  const r = rig();
+  for (const [lv, want] of [['easy', 'easy'], ['hard', 'hard'], ['normal', 'normal'], ['zzz', 'normal'], [undefined, 'normal']]) {
+    r.g.host({ t: 'setup', config: { style: 'hexrun', level: lv } });
+    assert.equal(r.g.config.level, want);
+  }
+  assert.ok(LEVELS.easy.stepMs > LEVELS.normal.stepMs && LEVELS.normal.stepMs > LEVELS.hard.stepMs);
+});
+test('난이도가 hexState 에 실려 가고 땅 사라지는 시간·이동 물리가 달라진다', () => {
+  const e = startGame({ n: 2, extra: { level: 'easy' } }), h = startGame({ n: 2, extra: { level: 'hard' } });
+  const se = last(e.sent, 'countdown', 'host').hex, sh = last(h.sent, 'countdown', 'host').hex;
+  assert.equal(se.level, 'easy'); assert.equal(sh.level, 'hard');
+  assert.ok(se.stepMs > sh.stepMs);
+  assert.ok(se.mv.VMAX !== sh.mv.VMAX && se.mv.JUMP_CD < sh.mv.JUMP_CD);
+});
+test('연습 10초: 땅이 안 깨지고 추락 없이 움직일 수 있다 → 3-2-1 → 출발(자리 그대로, 시계 0)', () => {
+  const S = startGame({ n: 2, extra: { hexPractice: true } });
+  const { g, pids, sent, advance } = S;
+  const cd = last(sent, 'countdown', 'host');
+  assert.equal(cd.endsAt - S.now(), PRACTICE_MS + 3000);
+  assert.ok(cd.hex.practiceUntil > 0);
+  const i = g.hex.idx.get(pids[0]);
+  g.player(pids[0], { t: 'in', x: 100, y: 0, j: 0 });
+  advance(9000);
+  assert.equal(g.phase, 'countdown');
+  assert.ok(g.hex.w.players[i].b.x > 3, '연습 중 움직여진다');
+  assert.equal(g.hex.w.st.filter((v) => v !== FRESH).length, 0, '연습 중엔 땅이 안 밟힘');
+  assert.equal(g.hex.w.players[i].layer, 0);
+  const ticks = sent.filter((o) => o.to === 'host' && o.msg.t === 'hexTick');
+  assert.ok(ticks.length > 100, `연습 중 틱 ${ticks.length}`);
+  advance(2000);   // 연습이 끝나고 3-2-1 도중에도 움직임 유지
+  assert.equal(g.phase, 'countdown');
+  advance(2500);
+  assert.equal(g.phase, 'hex');
+  assert.equal(g.hex.w.tick <= 40, true, '시계는 출발부터 다시');
+  assert.equal(g.hex.w.practice, false);
+});
+test('연습을 끄면 예전처럼 3초 카운트다운 뒤 바로 출발', () => {
+  const S = startGame({ n: 2 });
+  assert.equal(last(S.sent, 'countdown', 'host').endsAt - S.now(), 3000);
+  S.advance(3000);
+  assert.equal(S.g.phase, 'hex');
+});
+
+// ── 여러 판 합산 · 한 번 더 ──
+test('3판 합산: 판마다 중간 결과(board) → 9초 뒤 자동으로 다음 판 → 마지막 판 뒤 합계 순위로 final 1번', () => {
+  const S = startGame({ n: 3, sec: 30, extra: { hexRounds: 3 } });
+  const { g, pids, sent, advance } = S;
+  let finals = 0, rounds = [];
+  for (let k = 0; k < 120 && g.phase !== 'final'; k++) {
+    advance(1000);
+    const hr = last(sent, 'hexRound', 'host');
+    if (hr && !rounds.includes(hr.round)) rounds.push(hr.round);
+  }
+  finals = sent.filter((o) => o.to === 'host' && o.msg.t === 'final').length;
+  assert.equal(g.phase, 'final');
+  assert.deepEqual(rounds, [1, 2]);
+  assert.equal(finals, 1);
+  const fin = last(sent, 'final', 'host');
+  assert.equal(fin.hex.rounds, 3);
+  assert.equal(fin.hex.round, 3);
+  // 합계 순위: 점수(=버틴 시간 합계) 내림차순
+  const sc = fin.ranking.map((r) => r.score);
+  for (let i = 1; i < sc.length; i++) assert.ok(sc[i - 1] >= sc[i]);
+  const tot = g.hex.session.totals;
+  for (const pid of pids) assert.ok(tot[pid] > 0);
+});
+test('여러 판 중간에 교사가 끝내면: 전체 예정 시간의 절반 미만이면 early', () => {
+  const S = startGame({ n: 3, sec: 30, extra: { hexRounds: 3 } });
+  S.advance(3000); keepAlive(S, 8000);
+  S.g.host({ t: 'end' });
+  assert.equal(S.g.earlyEnd, true);
+  assert.equal(last(S.sent, 'final', 'host').early.total, 90);
+});
+test('한 번 더: 결과 화면에서 같은 친구들·같은 설정으로 새 판', () => {
+  const S = startGame({ n: 3, sec: 30, extra: { level: 'hard' } });
+  S.advance(3000);
+  S.g.host({ t: 'end' });
+  assert.equal(S.g.phase, 'final');
+  S.g.host({ t: 'again' });
+  assert.equal(S.g.phase, 'countdown');
+  assert.equal(S.g.config.level, 'hard');
+  assert.equal(S.g.players.size, 3);
+  assert.equal(S.g.hex.session.round, 1);
 });

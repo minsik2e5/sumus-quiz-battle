@@ -14,7 +14,9 @@ export async function createHexrun(container, opts = {}) {
   try { await Promise.race([document.fonts.load('80px Ssurround'), new Promise(r => setTimeout(r, 1200))]); } catch (e) { }
 
   // 서버가 알려 준 판 정보 중 HUD 가 쓰는 것 (장면에 필요한 것은 장면이 따로 받는다)
-  const H = { startAt: 0, durMs: 90000, start: 0, alive: 0, over: null, running: false, paused: false, pausedAt: 0 };
+  const H = { startAt: 0, durMs: 90000, start: 0, alive: 0, over: null, running: false, paused: false, pausedAt: 0, practiceUntil: 0, level: 'normal' };
+  const LEVEL_NAME = { easy: '쉬움', normal: '보통', hard: '어려움' };
+  let practiceLeft = -1;
   let hudKey = '', sideKey = '', hudT = 0, tmText = '';
   const sc = createHexScene(container, {
     mode: 'host', quality: 3, frame: { w: 1920, h: 1080 }, tags: 'all', autoQuality: opts.quality !== 'high', sfx: opts.sfx,
@@ -33,7 +35,11 @@ export async function createHexrun(container, opts = {}) {
     <div class="hx-chips">
       <div class="hx-chip al">${icon('users')}<small>살아 있어요</small><b id="hxAl">0</b><i id="hxSt">/ 0명</i></div>
       <div class="hx-chip tm" id="hxTmChip">${icon('clock')}<small>남은 시간</small><b id="hxTm">0:00</b></div>
+      <div class="hx-chip lv" id="hxLv"></div>
     </div>`;
+  const practiceEl = document.createElement('div'); practiceEl.className = 'hx-practice'; practiceEl.hidden = true;
+  practiceEl.innerHTML = `<b>연습 중</b><span>조이스틱으로 달리고 점프로 뛰어요</span><em id="hxPr">10</em>`; ov.appendChild(practiceEl);
+  const elPr = practiceEl.querySelector('#hxPr');
   const layersEl = document.createElement('div'); layersEl.className = 'hx-layers'; ov.appendChild(layersEl);
   const sideEl = document.createElement('div'); sideEl.className = 'hx-side off'; ov.appendChild(sideEl);
   const toastEl = document.createElement('div'); toastEl.className = 'hx-toasts'; ov.appendChild(toastEl);
@@ -41,7 +47,7 @@ export async function createHexrun(container, opts = {}) {
   const pauseEl = document.createElement('div'); pauseEl.className = 'hx-paused'; pauseEl.hidden = true;
   pauseEl.innerHTML = `<div>${icon('player-pause')}잠깐 멈춤!</div><small>선생님이 다시 시작하면 계속해요</small>`; ov.appendChild(pauseEl);
   const $h = id => hudEl.querySelector('#' + id);
-  const elAl = $h('hxAl'), elSt = $h('hxSt'), elTm = $h('hxTm'), elTmChip = $h('hxTmChip');
+  const elLv = $h('hxLv'), elAl = $h('hxAl'), elSt = $h('hxSt'), elTm = $h('hxTm'), elTmChip = $h('hxTmChip');
   function remainMs() {
     if (!H.startAt) return H.durMs;
     const now = H.paused && H.pausedAt ? H.pausedAt : srvNow();
@@ -49,13 +55,23 @@ export async function createHexrun(container, opts = {}) {
   }
   const fmt = ms => { const s = Math.ceil(ms / 1000), m = Math.floor(s / 60); return m + ':' + String(s % 60).padStart(2, '0'); };
   const layerName = (l, L) => l === 0 && L > 1 ? '맨 위' : (l + 1) + '층';
+  // 연습 안내 띠: 출발 전 연습 시간(practiceUntil)까지 남은 초를 크게. 끝나면 소리를 다시 켠다
+  function practiceTick() {
+    if (!H.practiceUntil || H.running) { if (practiceLeft !== -1) { practiceLeft = -1; practiceEl.hidden = true; sc.setQuiet(false); } return; }
+    const left = Math.ceil((H.practiceUntil - srvNow()) / 1000);
+    if (left === practiceLeft) return; practiceLeft = left;
+    if (left > 0) { practiceEl.hidden = false; elPr.textContent = left; sc.setQuiet(true); }
+    else { practiceEl.hidden = true; sc.setQuiet(false); }
+  }
   function hud(force) {
+    practiceTick();
     const rem = remainMs(), tt = fmt(rem);
     if (tt !== tmText) { tmText = tt; elTm.textContent = tt; elTmChip.classList.toggle('last', H.running && rem <= 10000 && rem > 0); }
     if (!force && nowMs() - hudT < 200) return; hudT = nowMs();
     const I = sc.info(); if (!I.L) return;
     const key = [I.alive, H.start, I.perLayer.map(p => p.left + ':' + p.ppl).join('|'), I.winter, I.top, I.outs.join(',')].join('/');
     if (key === hudKey) return; hudKey = key;
+    elLv.innerHTML = `<small>${LEVEL_NAME[H.level] || '보통'} · ${Math.round(H.durMs / 1000)}초</small>`;
     elAl.textContent = I.alive; elSt.textContent = '/ ' + (H.start || I.alive) + '명';
     layersEl.innerHTML = `<div class="hx-lh">${icon('stack-2')}가장 높은 층 <b>${I.top < 0 ? '-' : layerName(I.top, I.L)}</b></div>` +
       I.perLayer.map((p, l) => `<div class="hx-ly ${p.left ? '' : 'gone'} ${p.ppl ? 'on' : ''} ${l === I.top ? 'hi' : ''}"><i style="--c:${I.pal[Math.min(l, 3)]}"></i><b>${layerName(l, I.L)}</b><span>${p.ppl ? `<em>${p.ppl}</em>명` : ''}</span><small>${p.left ? p.left + '칸' : '사라짐'}</small></div>`).join('');
@@ -80,8 +96,9 @@ export async function createHexrun(container, opts = {}) {
   // 서버 hexState(countdown · hello) 를 받아 판·친구 자리를 맞춘다
   function applyHex(hx) {
     if (!hx) return;
-    for (const kk of ['startAt', 'durMs', 'start', 'alive', 'over']) if (hx[kk] !== undefined) H[kk] = hx[kk];
-    sc.setTiming(hx);
+    for (const kk of ['startAt', 'durMs', 'start', 'alive', 'over', 'level']) if (hx[kk] !== undefined) H[kk] = hx[kk];
+    H.practiceUntil = hx.practiceUntil > 0 ? hx.practiceUntil : 0; practiceLeft = -2;
+    sc.setTiming(hx); sc.setPhysics(hx.mv);
     if (hx.roster) sc.setRoster(hx.roster);
     if (!H.start && hx.roster) H.start = hx.roster.length;
     if (hx.radii) sc.setBoard(hx.radii, hx.tl);
@@ -89,17 +106,17 @@ export async function createHexrun(container, opts = {}) {
   }
   function countdown(hx) {
     applyHex(hx); H.running = false; H.paused = false; pauseEl.hidden = true;
-    sc.setRunning(false); sc.setPaused(false); sc.popIn(); sc.introCamera(); hudKey = sideKey = ''; hud(true);
+    sc.setRunning(false); sc.setPaused(false); sc.setLive(H.practiceUntil > 0); sc.popIn(); sc.introCamera(); hudKey = sideKey = ''; hud(true);
   }
   function go(m) {
     if (m) { for (const kk of ['startAt', 'durMs']) if (m[kk] !== undefined) H[kk] = m[kk]; sc.setTiming(m); }
-    H.running = true; H.paused = false; pauseEl.hidden = true; sc.setRunning(true); hud(true);
+    H.running = true; H.paused = false; H.practiceUntil = 0; pauseEl.hidden = true; sc.rebase(); sc.setRunning(true); hud(true);
   }
   // 새로고침 복원: 서버 hexState 로 칸·친구 자리를 다시 맞춘다
   function restore(hx, { paused = false } = {}) {
     applyHex(hx);
     H.running = !!hx?.running; H.paused = !!(paused || hx?.paused); H.pausedAt = H.paused ? srvNow() : 0; pauseEl.hidden = !H.paused;
-    sc.setRunning(H.running); sc.setPaused(H.paused); sc.settleSink(); sc.snapCamera(); hudKey = sideKey = ''; hud(true);
+    sc.setRunning(H.running); if (!H.running) sc.setLive(H.practiceUntil > 0); sc.setPaused(H.paused); sc.settleSink(); sc.snapCamera(); hudKey = sideKey = ''; hud(true);
   }
 
   /* ================= 밖으로 ================= */

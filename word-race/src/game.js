@@ -11,7 +11,7 @@ import { gradeKo, gradeEn, norm, meaningsOverlap, firstMask } from './grade.js';
 import { normAvatar, FREE_ITEMS } from '../public/shared/catalog.js';
 import { TILE, FRESH, STEPPED, planStack, makeRng, roundRng, placeStart, moveTimes, moveOptions, checkMove, resolveRound, reviveCell, isOver, freshTl, countState } from './tile.js';
 import { stackBoard } from '../public/shared/hex.js';
-import { HEX, planHex, createWorld, stepWorld, setInput, stopInput, packPlayers, tlString, aliveCount as hexAlive, elapsedMs as hexMs } from './hexrun.js';
+import { HEX, LEVEL_IDS, PRACTICE_MS, planHex, createWorld, stepWorld, setInput, stopInput, packPlayers, tlString, aliveCount as hexAlive, elapsedMs as hexMs } from './hexrun.js';
 
 export const MAX_PLAYERS = 60;
 export const LOBBY_LEAVE_MS = 45000;   // 로비에서 끊긴 뒤 이 시간 지나면 명단에서 뺌
@@ -29,7 +29,7 @@ const DEFAULT_CONFIG = {
   mode: 'solo', teamCount: 2, teamPick: 'auto', kinds: ['mc_en_ko'], order: 'random', count: 20,
   time: { ...DEFAULT_TIME, grammar: 20 }, words: [], pool: [], trivia: [], triviaEvery: 5, boardEvery: 5, auto: false, autoSec: AUTO_SEC.def, finalBoost: true, typo: false,
   grammar: [], grammarMode: 'off', grammarEvery: 3, grammarCount: 10, passageCount: 0, mixOrder: 'mix', style: 'classic', lives: 2, revive: true,
-  hexSec: HEX.SEC_DEF,
+  hexSec: HEX.SEC_DEF, level: 'normal', hexPractice: true, hexRounds: 1,
   season: 'auto', examDate: '',
 };
 
@@ -132,6 +132,9 @@ export function sanitizeConfig(raw) {
     lives: int(c.lives, 1, 3, 2),
     revive: c.revive !== false,   // 사라지는 땅: 탈락 뒤 부활 (기본 켬)
     hexSec: int(c.hexSec, 30, 300, HEX.SEC_DEF),   // 땅 없애기: 한 판 길이(초)
+    level: LEVEL_IDS.includes(c.level) ? c.level : 'normal',   // 땅 없애기: 난이도 easy|normal|hard
+    hexPractice: c.hexPractice !== false,   // 땅 없애기: 시작 전 연습 10초
+    hexRounds: [1, 3, 5].includes(Math.round(Number(c.hexRounds))) ? Math.round(Number(c.hexRounds)) : 1,   // 땅 없애기: 몇 판 합산
     mode: c.mode === 'team' && !solo1 ? 'team' : 'solo',
     teamCount: int(c.teamCount, 2, 4, 2),
     teamPick: c.teamPick === 'choose' ? 'choose' : 'auto',
@@ -603,6 +606,7 @@ export class Game {
       const d = (a.out ? 1 : 0) - (b.out ? 1 : 0) || (b.out ? b.outAt ?? -1 : 0) - (a.out ? a.outAt ?? -1 : 0);
       if (d) return d;
     }
+    if (this.isHex && this.phase !== 'lobby' && this.hex?.session?.byTotal) return b.score - a.score || (a.joinedAt - b.joinedAt);   // 여러 판: 버틴 시간 합계(score) 순
     if (this.isHex && this.phase !== 'lobby') {   // 땅 없애기: 살아남은 사람(공동) → 늦게 떨어진 사람 → 같은 시각이면 높은 층에서 떨어진 사람
       const d = (a.out ? 1 : 0) - (b.out ? 1 : 0) || (b.out ? b.outAt ?? -1 : 0) - (a.out ? a.outAt ?? -1 : 0) || (a.out ? (a.outLayer ?? 9) - (b.outLayer ?? 9) : 0);
       if (d) return d;
@@ -777,6 +781,7 @@ export class Game {
           return this._teamsChanged({ type: 'team', pid: null });
         case 'end': if (this.phase !== 'lobby') this._final(true); return;
         case 'restart': return this._restart();
+        case 'again': if (this.isHex && this.phase === 'final') { this._restart(); this._start(); } return;   // 한 번 더: 같은 친구들·같은 설정으로 새 판(새 기록)
         case 'hello': return this._hello();
         case 'setAuto': return this._setAuto(msg);
         case 'revive': return this._revive(msg);
@@ -842,7 +847,7 @@ export class Game {
     this.phase = 'countdown';
     this.paused = false;
     this.version++;
-    this.countdownEndsAt = this.now() + COUNTDOWN_MS;
+    this.countdownEndsAt = this.now() + COUNTDOWN_MS + (this.isHex && this.config.hexPractice !== false ? PRACTICE_MS : 0);   // 땅 없애기: 연습 시간 + 3-2-1
     if (this.isTeam) this._emit('host', { t: 'players', players: this.playersList(), event: { type: 'team', pid: null } });
     const cd = { t: 'countdown', endsAt: this.countdownEndsAt, total: this.questions.length, style: this.config.style };
     if (this.isBell) { cd.lives = this.config.lives; cd.alive = this.aliveCount(); }
@@ -853,7 +858,8 @@ export class Game {
     this._emit('host', { ...cd, players: this.isBell ? this.playersList() : undefined });
     this._emit('players', cd);
     if (this.isTeam) for (const p of this.players.values()) if (p.online) this._emit(p.pid, { t: 'team', ...this.teamState(p.team) });
-    this._setTimer('phase', COUNTDOWN_MS, () => (this.isHex ? this._hexGo() : this._beginQuestion(0)));
+    this._setTimer('phase', this.countdownEndsAt - this.now(), () => (this.isHex ? this._hexGo() : this._beginQuestion(0)));
+    if (this.isHex && this.hex.w.practice) { this.hex.startAt = this.now(); this._hexSchedule(); }   // 연습 시간에도 틱을 돌려 조이스틱이 움직이게
   }
 
   _beginQuestion(qi) {
@@ -879,6 +885,7 @@ export class Game {
 
   _next() {
     if (this.phase === 'hex') return;
+    if (this.isHex && this.phase === 'board') return this._hexNextRound();
     if (this.phase === 'question') return this._reveal();
     if (this.phase === 'reveal') {
       if (this.tileBusy()) return this._tileSkip();   // 사라지는 땅: 이동·붕괴 연출 중이면 한 단계 건너뛰기
@@ -1190,7 +1197,7 @@ export class Game {
 
   /** 교사가 직접 끝낼 때: 푼 문제가 전체의 절반 미만이면 중간 종료 (보스 퇴치·골든벨 종료 상태는 정상 종료) */
   isEarlyEnd() {
-    if (this.isHex) { const h = this.hex; return !!h && !h.w.over && h.w.tick * HEX.TICK_MS * 2 < h.w.durMs; }   // 땅 없애기: 예정 시간의 절반 미만에서 끝냄
+    if (this.isHex) { const h = this.hex; return !!h && !(h.w.over && !h.session?.between) && this.hexDoneMs() * 2 < this.hexTotalSec() * 1000; }   // 땅 없애기: 전체 예정 시간(판 수 × 판 길이)의 절반 미만에서 끝냄
     if (this.isBoss && this.bossKo) return false;
     if (this.isBell && this.phase !== 'question' && this.bellOver()) return false;
     if (this.isTile && this.phase !== 'question' && this.tileOver()) return false;
@@ -1202,7 +1209,7 @@ export class Game {
     this.earlyEnd = byTeacher && this.phase !== 'final' && this.isEarlyEnd();
     this.solved = this.phase === 'final' ? this.solved : this.solvedCount();
     this._clearTimer('phase'); this._clearTimer('tile'); this._clearTimer('hex');
-    if (this.isHex && this.hex) this._hexSettle();
+    if (this.isHex && this.hex) { if (this.hex.session?.rounds > 1) { this.hex.session.byTotal = true; this._hexAddTotals(); } this._hexSettle(); }
     this.autoEndsAt = 0;
     this.phase = 'final';
     this.paused = false;
@@ -1214,7 +1221,7 @@ export class Game {
     this.version++;
     const hf = { t: 'final', ranking, teams, podium: this.podium };
     if (this.earlyEnd) hf.early = this._earlyInfo();
-    const hexEnd = this.isHex && this.hex ? { winners: sorted.filter((p) => !p.out).map((p) => p.pid), ms: hexMs(this.hex.w), durMs: this.hex.w.durMs, start: this.hex.w.start, radii: this.hex.w.radii, tl: tlString(this.hex.w), pl: packPlayers(this.hex.w), over: this.hex.w.over } : null;
+    const hexEnd = this.isHex && this.hex ? { winners: (this.hex.session?.rounds > 1 ? sorted.filter((p) => p.rank === 1) : sorted.filter((p) => !p.out)).map((p) => p.pid), round: this.hex.session?.round || 1, rounds: this.hex.session?.rounds || 1, totals: this.hex.session?.totals || {}, ms: hexMs(this.hex.w), durMs: this.hex.w.durMs, start: this.hex.w.start, radii: this.hex.w.radii, tl: tlString(this.hex.w), pl: packPlayers(this.hex.w), over: this.hex.w.over } : null;
     if (hexEnd) hf.hex = hexEnd;
     const winners = this.isBell ? sorted.filter((p) => !p.out).map((p) => p.pid) : null;
     if (winners) hf.bell = { winners, start: this.bellStart };
@@ -1228,7 +1235,7 @@ export class Game {
     for (const p of this.players.values()) {
       const m = { t: 'final', rank: p.rank, of, score: p.score, podium: this.podium.includes(p.pid) };
       if (this.earlyEnd) m.early = this._earlyInfo();
-      if (hexEnd) m.hex = { win: !p.out, winners: hexEnd.winners.length, start: hexEnd.start, lastedMs: p.out ? Math.max(0, p.outAt ?? 0) : hexEnd.ms, durMs: hexEnd.durMs };
+      if (hexEnd) m.hex = { win: hexEnd.winners.includes(p.pid), round: hexEnd.round, rounds: hexEnd.rounds, totalMs: hexEnd.totals[p.pid] ?? null, winners: hexEnd.winners.length, start: hexEnd.start, lastedMs: p.out ? Math.max(0, p.outAt ?? 0) : hexEnd.ms, durMs: hexEnd.durMs };
       if (this.isRace) m.race = { ...this.raceInfo(), dist: p.score };
       if (tileEnd) m.tile = { win: !p.out, winners: tileEnd.winners.length, lasted: p.out ? Math.max(0, p.outAt ?? 0) : this.qi + 1, total: this.qi + 1, start: tileEnd.start };
       if (bossEnd) m.boss = { win: bossEnd.win, hp: bossEnd.hp, max: bossEnd.max, dmg: p.score, eaten: bossEnd.eaten };
@@ -1813,16 +1820,21 @@ export class Game {
   // 서버가 고정 틱(HEX.TICK_MS)으로 세계(src/hexrun.js)를 계산한다. 폰은 조이스틱·점프 '입력'만 보낸다 ({t:'in', x, y, j}).
   // 빔에는 매 틱, 폰에는 2틱마다 위치({t:'hexTick'})를 보낸다. phase: countdown → 'hex'(진행) → final.
   _earlyInfo() { return this.isHex ? { solved: this.solved, total: this.hexTotalSec(), unit: 'sec' } : { solved: this.solved, total: this.questions.length }; }
-  hexTotalSec() { return this.hex ? Math.round(this.hex.w.durMs / 1000) : this.config.hexSec; }
-  hexElapsedMs() { return this.hex ? hexMs(this.hex.w) : 0; }
+  hexTotalSec() { return (this.hex ? Math.round(this.hex.w.durMs / 1000) : this.config.hexSec) * (this.hex?.session?.rounds || this.config.hexRounds || 1); }
+  /** 지금까지 지나간 시간(ms): 끝난 판들 + 지금 판 */
+  hexDoneMs() { const h = this.hex; if (!h) return 0; const s = h.session; const done = Math.max(0, (s?.round || 1) - 1 - (s?.between ? -1 : 0)); return done * h.w.durMs + (s?.between ? 0 : hexMs(h.w)); }
+  hexElapsedMs() { return this.hexDoneMs(); }
 
-  _hexInit() {
+  _hexInit(next = false) {
+    const prevSession = next ? this.hex?.session : null;
     const pids = [...this.players.keys()];
     const radii = planHex(pids.length);
     const seed = Math.floor(this.random() * 2147483647) + 1;
-    const w = createWorld({ radii, pids, seed, durMs: this.config.hexSec * 1000 });
-    this.hex = { w, startAt: 0, pausedAt: 0, idx: new Map(w.players.map((hp) => [hp.pid, hp.i])), pAcc: null };
-    for (const p of this.players.values()) Object.assign(p, { out: false, outAt: null, outLayer: null, score: 0, answered: 1 });
+    const practice = !next && this.config.hexPractice !== false;
+    const w = createWorld({ radii, pids, seed, durMs: this.config.hexSec * 1000, level: this.config.level, practice });
+    const session = prevSession || { round: 1, rounds: this.config.hexRounds || 1, totals: {}, between: false, byTotal: false };
+    this.hex = { w, practiceUntil: practice ? this.now() + PRACTICE_MS : 0, startAt: 0, pausedAt: 0, idx: new Map(w.players.map((hp) => [hp.pid, hp.i])), pAcc: null, session };
+    for (const p of this.players.values()) Object.assign(p, { out: false, outAt: null, outLayer: null, answered: 1 }, next ? {} : { score: 0 });
   }
 
   /** 화면 전체 상태 (빔 hello · 카운트다운) */
@@ -1830,7 +1842,8 @@ export class Game {
     const h = this.hex, w = h.w;
     return {
       radii: w.radii, tl: tlString(w), pl: packPlayers(w), roster: w.players.map((hp) => hp.pid),
-      startAt: h.startAt, durMs: w.durMs, ms: hexMs(w), tick: w.tick, tickMs: HEX.TICK_MS, stepMs: HEX.STEP_MS, fallMs: HEX.FALL_MS,
+      startAt: h.startAt, durMs: w.durMs, ms: hexMs(w), tick: w.tick, tickMs: HEX.TICK_MS, stepMs: w.stepMs, fallMs: HEX.FALL_MS,
+      level: w.level, mv: w.mv, round: h.session?.round || 1, rounds: h.session?.rounds || 1, practiceUntil: w.practice ? h.practiceUntil : 0, goAt: this.countdownEndsAt || 0,
       alive: hexAlive(w), start: w.start, over: w.over || null, running: this.phase === 'hex', paused: this.paused,
     };
   }
@@ -1844,27 +1857,31 @@ export class Game {
   _hexGo() {
     const h = this.hex;
     if (!h || this.phase !== 'countdown') return;
+    this._clearTimer('hex');
     this.phase = 'hex';
     this.paused = false;
     this.version++;
     h.startAt = this.now();
     h.pAcc = null;
+    h.w.practice = false; h.w.tick = 0; h.practiceUntil = 0;   // 연습 끝: 시계를 0 으로 (자리·속도는 그대로)
     const m = { t: 'hexGo', startAt: h.startAt, tickMs: HEX.TICK_MS, durMs: h.w.durMs };
     this._emit('host', m);
     this._emit('players', m);
     this._hexSchedule();
   }
 
+  _hexLive() { return this.phase === 'hex' || (this.phase === 'countdown' && !!this.hex && this.hex.w.practice); }
+
   _hexSchedule() {
     const h = this.hex;
-    if (!h || this.phase !== 'hex' || this.paused) return;
+    if (!h || !this._hexLive() || this.paused) return;
     const wait = h.startAt + (h.w.tick + 1) * HEX.TICK_MS - this.now();
     this._setTimer('hex', Math.max(4, wait), () => this._hexTick());
   }
 
   _hexTick() {
     const h = this.hex;
-    if (!h || this.phase !== 'hex' || this.paused) return;
+    if (!h || !this._hexLive() || this.paused) return;
     const w = h.w;
     const due = Math.floor((this.now() - h.startAt) / HEX.TICK_MS);
     let todo = due - w.tick;
@@ -1897,15 +1914,64 @@ export class Game {
       if (acc.ev.some((e) => e[0] === 3)) this._emit('host', { t: 'players', players: this.playersList() });   // 탈락자가 생기면 명단 갱신
       if (w.tick % 20 === 0) this.version++;
     }
-    if (w.over) return this._final();
+    if (w.over) return this._hexEnd();
     this._hexSchedule();
+  }
+
+  /** 한 판이 끝났을 때: 여러 판이고 마지막 판이 아니면 중간 결과(board) → 자동으로 다음 판, 아니면 최종 결과 */
+  _hexEnd() {
+    const h = this.hex, s = h?.session;
+    if (!s || s.round >= s.rounds) { if (s && s.rounds > 1) s.byTotal = true; this._hexAddTotals(); return this._final(); }
+    this._clearTimer('hex');
+    this._hexAddTotals();
+    s.between = true; s.byTotal = true;
+    this.rankAll();
+    const waitMs = 9000;
+    this.autoEndsAt = this.now() + waitMs;
+    this._board();
+    const results = [...this.players.values()].map((p) => ({ pid: p.pid, lastedMs: p.lastRoundMs || 0, totalMs: s.totals[p.pid] || 0, out: !!p.out }));
+    const m = { t: 'hexRound', round: s.round, rounds: s.rounds, results, nextAt: this.autoEndsAt, winners: [...this.players.values()].filter((p) => !p.out).map((p) => p.pid) };
+    this._emit('host', m); this._emit('players', m);
+    this._setTimer('phase', waitMs, () => { this.autoEndsAt = 0; this._hexNextRound(); });
+  }
+
+  /** 이번 판에서 버틴 시간을 합계에 더한다 (살아남은 친구 = 끝난 시각까지) */
+  _hexAddTotals() {
+    const h = this.hex, s = h.session, endMs = hexMs(h.w);
+    if (s.counted === s.round) return;   // 같은 판을 두 번 더하지 않음
+    s.counted = s.round;
+    for (const p of this.players.values()) {
+      const i = h.idx.get(p.pid);
+      const hp = i != null ? h.w.players[i] : null;
+      const lasted = !hp ? 0 : hp.mode === 'out' ? Math.max(0, hp.outAt) : endMs;
+      p.lastRoundMs = lasted;
+      s.totals[p.pid] = (s.totals[p.pid] || 0) + lasted;
+      if (s.rounds > 1) p.score = Math.round(s.totals[p.pid] / 100);
+    }
+  }
+
+  _hexNextRound() {
+    const h = this.hex, s = h?.session;
+    if (!s || this.phase !== 'board' || !s.between) return;
+    this._clearTimer('phase'); this.autoEndsAt = 0;
+    s.round++; s.between = false;
+    this._hexInit(true);
+    this.rankAll();
+    this.phase = 'countdown';
+    this.paused = false;
+    this.version++;
+    this.countdownEndsAt = this.now() + COUNTDOWN_MS;
+    const cd = { t: 'countdown', endsAt: this.countdownEndsAt, total: 0, style: 'hexrun', hex: this.hexState(), players: undefined };
+    this._emit('host', { ...cd, players: this.playersList() });
+    this._emit('players', cd);
+    this._setTimer('phase', COUNTDOWN_MS, () => this._hexGo());
   }
 
   /** 끝날 때 살아남은 친구 점수 = 버틴 시간(0.1초 단위) */
   _hexSettle() {
     const h = this.hex;
     for (const p of this.players.values()) {
-      if (!p.out) { p.score = Math.round(hexMs(h.w) / 100); p.outAt = null; }
+      if (!p.out && !(h.session?.rounds > 1)) { p.score = Math.round(hexMs(h.w) / 100); p.outAt = null; }
       p.answered = Math.max(p.answered || 0, h.idx.has(p.pid) ? 1 : 0);
     }
     this.solved = Math.floor(hexMs(h.w) / 1000);
@@ -1913,7 +1979,7 @@ export class Game {
 
   _hexIn(p, msg) {
     const h = this.hex;
-    if (!h || this.phase !== 'hex' || this.paused || p.out) return;
+    if (!h || !this._hexLive() || this.paused || p.out) return;
     const i = h.idx.get(p.pid);
     if (i == null) return;
     setInput(h.w, i, { x: (Number(msg.x) || 0) / 100, y: (Number(msg.y) || 0) / 100, jn: Number.isInteger(msg.j) ? msg.j : undefined });

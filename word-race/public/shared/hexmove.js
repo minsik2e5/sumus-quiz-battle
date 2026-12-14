@@ -15,6 +15,15 @@ export const MV = {
 
 const SQ3 = Math.sqrt(3);
 
+// 난이도: 이동 물리 값 (서버가 판마다 골라 hexState.mv 로 보내고, 폰 예측도 그 값으로 stepBody(b, inp, dt, mv) 를 부른다)
+//  쉬움 = 빠르고 멀리 뛰고 쿨타임 짧음 / 어려움 = 약간 느리고 점프 쿨타임 김. 땅이 사라지는 시간·유예는 src/hexrun.js LEVELS.
+export const LEVEL_MV = {
+  easy: { VMAX: 4.0, JUMP_V: 8.4, JUMP_CD: 0.8 },
+  normal: {},
+  hard: { VMAX: 4.4, JUMP_V: 7.4, JUMP_CD: 1.1 },
+};
+export const levelMV = (level) => ({ ...MV, ...(LEVEL_MV[level] || {}) });
+
 /** 몸 상태 하나 만들기 */
 export const newBody = (x = 0, y = 0) => ({ x, y, vx: 0, vy: 0, jt: 0, jcd: 0, jbuf: 0, fx: 0, fy: 1 });
 
@@ -28,7 +37,7 @@ export function clampInput(ix, iy) {
 
 /** 한 틱(dt 초) 움직이기. inp = {x, y} (길이 ≤ 1). jump 는 body.jbuf 로 미리 걸어 둔다(점프 버튼 누르면 jbuf = JBUF).
  *  → 점프를 시작했으면 true */
-export function stepBody(b, inp, dt) {
+export function stepBody(b, inp, dt, P = MV) {
   let jumped = false;
   if (b.jbuf > 0) b.jbuf = Math.max(0, b.jbuf - dt);
   if (b.jcd > 0) b.jcd = Math.max(0, b.jcd - dt);
@@ -38,17 +47,17 @@ export function stepBody(b, inp, dt) {
       let ux = dx, uy = dy, l = Math.hypot(ux, uy);
       if (l < 0.2) { ux = b.vx; uy = b.vy; l = Math.hypot(ux, uy); }
       if (l < 0.3) { ux = b.fx; uy = b.fy; l = Math.hypot(ux, uy) || 1; }
-      b.vx = (ux / l) * MV.JUMP_V; b.vy = (uy / l) * MV.JUMP_V;
-      b.jt = MV.JUMP_T; b.jcd = MV.JUMP_CD; b.jbuf = 0; jumped = true;
+      b.vx = (ux / l) * P.JUMP_V; b.vy = (uy / l) * P.JUMP_V;
+      b.jt = P.JUMP_T; b.jcd = P.JUMP_CD; b.jbuf = 0; jumped = true;
     } else {   // 땅 위: 가속/감속
-      const tx = dx * MV.VMAX, ty = dy * MV.VMAX;
+      const tx = dx * P.VMAX, ty = dy * P.VMAX;
       const ex = tx - b.vx, ey = ty - b.vy, el = Math.hypot(ex, ey);
-      const a = (Math.hypot(tx, ty) > Math.hypot(b.vx, b.vy) ? MV.ACC : MV.DEC) * dt;
+      const a = (Math.hypot(tx, ty) > Math.hypot(b.vx, b.vy) ? P.ACC : P.DEC) * dt;
       if (el <= a) { b.vx = tx; b.vy = ty; } else { b.vx += (ex / el) * a; b.vy += (ey / el) * a; }
     }
   } else {   // 공중: 살짝만 방향 틀기
-    const tx = dx * MV.VMAX, ty = dy * MV.VMAX;
-    const ex = tx - b.vx, ey = ty - b.vy, el = Math.hypot(ex, ey), a = MV.AIR_ACC * dt;
+    const tx = dx * P.VMAX, ty = dy * P.VMAX;
+    const ex = tx - b.vx, ey = ty - b.vy, el = Math.hypot(ex, ey), a = P.AIR_ACC * dt;
     if (dx || dy) { if (el <= a) { b.vx = tx; b.vy = ty; } else { b.vx += (ex / el) * a; b.vy += (ey / el) * a; } }
     b.jt = Math.max(0, b.jt - dt);
   }

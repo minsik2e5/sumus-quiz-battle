@@ -2,7 +2,7 @@
 // 땅 없애기(hexrun) 테스트용 봇: 손님 방 만들기 + 가짜 학생 N명(조이스틱 입력 흉내) + (선택) 진행자 역할
 //   node scripts/hexrun-bots.mjs --base http://localhost:8801 --n 12 --drive          → 방 만들고 봇이 진행까지 (폰·빔 화면 테스트용)
 //   node scripts/hexrun-bots.mjs --base ... --n 30 --code 1234                         → 빔 화면이 만든 방에 봇만 입장 (빔 화면 테스트용)
-//   옵션: --sec 60 (판 길이) --lazy 0.15 (가만히 서 있는 봇 비율) --wait 4 (입장 뒤 시작까지 초) --quiet
+//   옵션: --sec 60 (판 길이) --level easy|normal|hard --rounds 1|3|5 --practice 0|1 --lazy 0.15 (가만히 서 있는 봇 비율) --wait 4 (입장 뒤 시작까지 초) --quiet
 // 봇은 앞쪽 칸 상태를 보고 멀쩡한 칸 쪽으로 달리고, 앞이 구멍이면 점프한다. 입력은 변화가 있을 때만, 최대 14회/초.
 import { stackBoard } from '../public/shared/hex.js';
 import { cellAt } from '../src/hexrun.js';
@@ -11,6 +11,7 @@ const args = process.argv.slice(2);
 const opt = (n, d) => { const i = args.indexOf(`--${n}`); if (i < 0) return d; const v = args[i + 1]; return v === undefined || v.startsWith('--') ? true : v; };
 const BASE = String(opt('base', 'http://localhost:8801')).replace(/\/$/, '');
 const N = Number(opt('n', 12)), DRIVE = !!opt('drive', false), QUIET = !!opt('quiet', false);
+const LEVEL = String(opt('level', 'normal')), ROUNDS = Number(opt('rounds', 1)), PRACTICE = String(opt('practice', '1')) !== '0';
 const SEC = Number(opt('sec', 60)), LAZY = Number(opt('lazy', 0.15)), WAIT = Number(opt('wait', 4));
 let code = opt('code', null);
 const WS = BASE.replace(/^http/, 'ws');
@@ -28,7 +29,7 @@ function bot(i) {
   const send = (m) => { if (ws && ws.readyState === 1) { const s = JSON.stringify(m); stats.bytes += s.length; ws.send(s); } };
   const take = (h) => {
     if (!h) return;
-    sb = stackBoard(h.radii); tl = h.tl.split('').map(Number); pos = h.pl; me = h.you ? h.you.i : -1; running = !!h.running;
+    sb = stackBoard(h.radii); tl = h.tl.split('').map(Number); pos = h.pl; me = h.you ? h.you.i : -1; running = !!h.running || h.practiceUntil > 0;   // 연습 시간에도 움직임
   };
   const tileAt = (layer, x, y) => { const id = cellAt(sb, layer, x, y); return id < 0 ? 3 : tl[id]; };   // 3 = 판 밖
   const think = () => {
@@ -89,7 +90,7 @@ function bot(i) {
 }
 
 function driver(hostKey) {
-  const config = { style: 'hexrun', hexSec: SEC, mode: 'solo' };
+  const config = { style: 'hexrun', hexSec: SEC, mode: 'solo', level: LEVEL, hexRounds: ROUNDS, hexPractice: PRACTICE };
   const ws = new WebSocket(`${WS}/ws/${code}?role=host&key=${hostKey}`);
   let ticks = 0;
   ws.onmessage = (ev) => {

@@ -63,7 +63,8 @@ const DELAY = 2;                   // 화면은 서버보다 2틱(100ms) 늦게 
 const CS = 1.45, CHS = CH * CS;    // 캐릭터를 타일 대비 크게
 const SHOW_FRAC = .068;            // 빔: 화면 높이 대비 캐릭터 키 (카메라가 이보다 멀어지지 않게)
 const BS = 10;                     // 타일 구역 크기(평면 단위)
-const jumpH = () => clamp(MV.JUMP_V * .28, 1, 2.6);   // 점프 호 높이는 이동 물리(shared/hexmove.js)에서
+const P = { ...MV };               // 이동 물리 (난이도별 값은 setPhysics 로 덮는다)
+const jumpH = () => clamp(P.JUMP_V * .28, 1, 2.6);   // 점프 호 높이는 이동 물리(shared/hexmove.js)에서
 export const HEX_PAL = {           // 분홍 → 파랑 → 주황 → 보라 (맨 위가 첫 색)
   summer: ['#FF9EC6', '#8FB8FF', '#FFB873', '#B79BFF'],
   winter: ['#FFDDEC', '#CBE0FF', '#FFE3C4', '#DCD0FF'],
@@ -421,7 +422,8 @@ export function createHexScene(container, opts = {}) {
     }
   }
   const lastSfx = {};
-  function sf(name, gap = 140, o) { gap = Math.max(80, gap); const t = nowMs(); if (t - (lastSfx[name] || 0) < gap) return; lastSfx[name] = t; try { sfxFn(name, o); } catch (e) { } }
+  let quiet = false;
+  function sf(name, gap = 140, o) { if (quiet) return; gap = Math.max(80, gap); const t = nowMs(); if (t - (lastSfx[name] || 0) < gap) return; lastSfx[name] = t; try { sfxFn(name, o); } catch (e) { } }
 
   /* ================= 서버 소식 (틱 기록 → 보간) ================= */
   let hist = [], pending = [], latestK = 0, rt = 0, haveTick = false, self = null;
@@ -535,12 +537,13 @@ export function createHexScene(container, opts = {}) {
     if (!c.inited) { c.y = h; c.inited = true; }
     const d = h - c.y;
     if (d < -.4) c.y += Math.max(d, -24 * dt); else c.y = h;   // 여러 층을 한꺼번에 떨어졌을 때만 부드럽게 따라감
-    c.hop = hop; c.ground = r.mode === 2 ? (r.layer + 1 < L ? Y(r.layer + 1) : Y(r.layer) - DY) : Y(r.layer);
+    if (!c.protect) c.hop = hop;
+    c.ground = r.mode === 2 ? (r.layer + 1 < L ? Y(r.layer + 1) : Y(r.layer) - DY) : Y(r.layer);
     const sp = Math.hypot(r.vx, r.vz);
     c.speed = sp;
     if (sp > .3) { c.dx = r.vx / sp; c.dz = r.vz / sp; }
     if (r.mode === 2) { c.spin = r.prog * 6.5; c.gscale = 1 - .3 * r.prog; c.sy = 1 + .1 * r.prog; }
-    else { c.spin = 0; c.gscale = 1; }
+    else { c.spin = 0; if (!c.protect) c.gscale = 1; }
   }
   function onModeChange(c, from, to) {
     if (to === 1) { c.sq = -.5; c.av.bounce?.(.1); if (nearCam(c, 8)) sf('jump', 90, { vol: .6 }); }   // 이륙: 쭉 늘어남
@@ -649,7 +652,7 @@ export function createHexScene(container, opts = {}) {
     const c = CAM.follow >= 0 ? byIdx(CAM.follow) : null;
     const b = { x: 0, y: 0, w: DW, h: DHs };
     if (!c || !c.vis) return { pos: camS.pos.clone(), look: camS.look.clone(), band: b, fov: CAM.fov };
-    const la = CAM.lookAhead * clamp(c.speed / MV.VMAX, 0, 1);
+    const la = CAM.lookAhead * clamp(c.speed / P.VMAX, 0, 1);
     _look.set(c.x + c.dx * la, c.y + c.hop * .5 + .8, c.z + c.dz * la);
     _pos.copy(_look).addScaledVector(dirOf(CAM.yaw, CAM.el), CAM.dist);
     return { pos: _pos.clone(), look: _look.clone(), band: b, fov: CAM.fov };
@@ -756,7 +759,7 @@ export function createHexScene(container, opts = {}) {
       if (lod !== c.lod) { c.lod = lod; c.av.group.visible = !lod; c.lodMesh.visible = lod; }
       // 몸짓: 달리는 방향으로 몸을 기울이고 그쪽을 본다
       c.sq *= Math.exp(-dt * 11);
-      const run = c.rmode === 0 ? clamp(c.speed / MV.VMAX, 0, 1) : c.rmode === 1 ? .5 : 0;
+      const run = c.rmode === 0 ? clamp(c.speed / P.VMAX, 0, 1) : c.rmode === 1 ? .5 : 0;
       if (c.speed > .3 && c.rmode !== 2) c.yaw += angDiff(c.yaw, Math.atan2(c.dx, c.dz)) * Math.min(1, dt * 12);
       _q.setFromAxisAngle(_yv, c.yaw + c.spin);
       const tilt = c.rmode === 2 ? Math.sin(clock * 22 + c.ph) * .22 : run * .3 + (c.rmode === 1 ? .12 : 0);
@@ -856,6 +859,16 @@ export function createHexScene(container, opts = {}) {
     get running() { return H.running; },
     get quality() { return qlv; },
     setSeason(s) { seasonOpt = s || 'auto'; wCheck = 0; },
+    // 난이도별 이동 물리(hexState.mv: VMAX, JUMP_V, JUMP_T …). 없는 값은 shared/hexmove.js 의 MV 를 쓴다
+    setPhysics(mv) { Object.assign(P, MV, mv || {}); },
+    // 연습 중: 보간 시계를 돌려 움직임을 보여 주되(setRunning 의 출발 효과 없이) 소리는 끈다
+    setLive(on) { H.running = !!on; },
+    setQuiet(on) { quiet = !!on; },
+    // hexGo 로 서버 틱 번호가 0 으로 돌아갔을 때: 지금 자리를 새 시계의 시작으로 삼는다 (자리는 그대로)
+    rebase() {
+      const last = hist[hist.length - 1]; pending = [];
+      if (last) { hist = [{ k: 0, rows: last.rows }]; latestK = 0; rt = 0; haveTick = false; }
+    },
     setTiming(t = {}) { for (const kk of ['tickMs', 'stepMs', 'fallMs']) if (t[kk] > 0) H[kk] = t[kk]; },
     setRoster,
     // 학생 목록 [{pid,name,avatar,online?,out?}] (들어오고 나감 · 이름·접속·탈락 바뀜). 새 친구는 컴파일해 둔다

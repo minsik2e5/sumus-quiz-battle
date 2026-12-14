@@ -21,6 +21,14 @@ html.season-winter .hx-root, body.season-winter .hx-root { background: linear-gr
 .hx-chip.tm.last b { color: #E0502A; animation: hxThump 1s ease-in-out infinite; }
 @keyframes hxThump { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.16); } }
 
+/* 난이도 칩 · 연습 안내 띠 */
+.hx-chip.lv { align-items: center; padding: 10px 18px 7px; background: #F1EAFF; } .hx-chip.lv small { margin: 0; font: 400 24px/1 Ssurround, sans-serif; color: #6B55C9; }
+.hx-practice { position: absolute; left: 50%; top: 150px; transform: translateX(-50%); display: flex; align-items: center; gap: 22px; background: linear-gradient(#FFE27A, #FFC53D); color: #5B3B00; border-radius: 999px; padding: 16px 30px 12px 40px; box-shadow: 0 8px 0 #E5A00F, 0 24px 44px -12px rgba(160, 110, 20, .5); white-space: nowrap; animation: hxPr .5s cubic-bezier(.2, 1.5, .4, 1); }
+.hx-practice[hidden] { display: none; }
+.hx-practice b { font: 400 54px/1 Ssurround, sans-serif; } .hx-practice span { font: 800 28px/1.1 Pretendard, sans-serif; color: #7A5200; }
+.hx-practice em { font: 400 78px/1 Ssurround, sans-serif; font-style: normal; background: #fff; color: #E0502A; border-radius: 50%; min-width: 104px; height: 104px; display: grid; place-items: center; padding-top: 6px; box-shadow: inset 0 -6px 0 rgba(0, 0, 0, .08); }
+@keyframes hxPr { from { opacity: 0; transform: translate(-50%, -30px) scale(.9); } }
+
 /* ---------- 오른쪽 위: 층 정보 ---------- */
 .hx-layers { position: absolute; right: 36px; top: 30px; width: 300px; background: #fff; border-radius: 24px; padding: 10px 12px 9px; box-shadow: 0 2px 0 rgba(120, 80, 60, .05), 0 12px 28px -12px rgba(160, 100, 70, .38); display: flex; flex-direction: column; gap: 5px; }
 .hx-lh { display: flex; align-items: center; gap: 8px; font: 800 17px/1 Pretendard, sans-serif; color: #8F849C; padding: 2px 4px 5px; }

@@ -31,6 +31,29 @@ const FAKE = ['홍길동', '김하나', '이두리', '박세찬', '강바다', '
     await p.fill('#nameInput', FAKE[6]).catch(() => { });
     await p.click('#joinGo');
     await p.waitForFunction(() => document.querySelector('#s-hex.on'), null, { timeout: 60000 });
+    // 연습 시나리오: 연습(10초) 동안 이동·점프가 되고, 안 떨어지고, 출발 때 위치가 이어지는가
+    {
+      const cdp0 = await ctx.newCDPSession(p);
+      const pre0 = await p.evaluate(() => ({ pre: !!window.__hexDbg.pre, mv: !!window.__hexDbg.mv, level: window.__hexDbg.level }));
+      R.practice = { started: pre0.pre, mvFromServer: pre0.mv, level: pre0.level };
+      if (pre0.pre) {
+        const r0 = await p.evaluate(() => { const r = document.getElementById('hxStick').getBoundingClientRect(), j = document.getElementById('hxJumpZ').getBoundingClientRect(); return { x: r.left + 80, y: r.top + r.height / 2, jx: j.left + j.width / 2, jy: j.top + j.height / 2 }; });
+        const tp0 = (type, pts) => cdp0.send('Input.dispatchTouchEvent', { type, touchPoints: pts });
+        await tp0('touchStart', [{ x: r0.x, y: r0.y, id: 1 }]);
+        let ang0 = 0, moved = 0, jumped = false, fell = false, last = null, lastPre = null, n0 = 0, cdCount = false;
+        const T1 = Date.now();
+        while (Date.now() - T1 < 25000) {
+          ang0 += 0.5;
+          await tp0('touchMove', [{ x: r0.x + Math.cos(ang0) * 55, y: r0.y + Math.sin(ang0) * 55, id: 1 }]);
+          if (++n0 % 6 === 0) { await tp0('touchStart', [{ x: r0.x + Math.cos(ang0) * 55, y: r0.y + Math.sin(ang0) * 55, id: 1 }, { x: r0.jx, y: r0.jy, id: 2 }]); await sleep(60); await tp0('touchEnd', [{ x: r0.x + Math.cos(ang0) * 55, y: r0.y + Math.sin(ang0) * 55, id: 2 }]); }
+          await sleep(120);
+          const q = await p.evaluate(() => { const H = window.__hexDbg; return { x: H.b.x, y: H.b.y, jt: H.b.jt, fall: !!H.fall, out: H.out, pre: !!H.pre, run: H.running, cnt: !document.getElementById('hxCount').hidden, rule: !document.getElementById('hxRule').hidden, layer: H.layer }; });
+          if (q.pre) { if (last) moved += Math.hypot(q.x - last.x, q.y - last.y); last = q; lastPre = q; if (q.jt > 0) jumped = true; if (q.cnt) cdCount = true; if (q.fall || q.out || q.layer !== 0) fell = true; }
+          if (q.run) { R.practice.moved = +moved.toFixed(1); R.practice.jumped = jumped; R.practice.noFall = !fell; R.practice.countdownShownWhileMoving = cdCount; R.practice.handoffDist = lastPre ? +Math.hypot(q.x - lastPre.x, q.y - lastPre.y).toFixed(2) : null; R.practice.sec = +((Date.now() - T1) / 1000).toFixed(1); break; }
+        }
+        await tp0('touchEnd', []);
+      }
+    }
     const t00 = Date.now();
     const st = () => p.evaluate(() => { const H = window.__hexDbg; const b = H.b; return { x: b.x, y: b.y, vx: b.vx, vy: b.vy, jt: b.jt, jcd: b.jcd, fall: !!H.fall, out: H.out, layer: H.layer, over: H.over, scr: document.querySelector('.scr.on')?.id, on3d: !!(H.r3 && H.r3.on) }; });
     await sleep(500);

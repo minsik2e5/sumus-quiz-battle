@@ -45,3 +45,11 @@
 
 ## 개발 도구
 `node scripts/hexrun-bots.mjs --base http://localhost:<포트> --n 12 [--drive] [--sec 60]` → 손님 방을 만들고 코드·주소를 출력, 가짜 학생 봇이 입력을 보냄(`--drive` 면 진행자 역할까지: 설정·시작·결과 확인). 서버 실행·Playwright 인자는 `TILE-PROTOCOL.md` 맨 아래와 같다.
+
+## 난이도 · 연습 10초 (후속 규약)
+- 설정: `config.level` = `easy|normal|hard`(기본 normal), `config.hexPractice`(기본 true).
+- hexState 에 추가: `level`, `mv`(그 난이도의 이동 물리 객체: VMAX, JUMP_V, JUMP_T, JUMP_CD … — 화면·폰 예측은 `shared/hexmove.js` 의 MV 대신 이 값을 쓴다), `stepMs`(난이도별), `practiceUntil`(서버 시각 ms, 연습 중이면 >0 — 연습이 끝나도 `hexGo` 전까지 0 이 아님), `goAt`(출발 시각 = `countdown.endsAt`).
+- 흐름: `countdown` 메시지(phase 는 연습 + 3-2-1 동안 계속 `countdown`)의 `endsAt` = 연습 끝 + 3초 = 출발 시각, `hex.practiceUntil` = 연습 끝 시각. 연습 동안에도 `hexTick` 이 20Hz 로 온다(칸은 안 깨짐: `s`/`g` 빔, 추락 없음, `ms` 는 무의미). 연습이 끝나면 3-2-1(빔은 `game.countdown` 호출을 `practiceUntil` 까지 미룬다), 그 뒤 `hexGo`.
+- `hexGo` 에서 서버가 틱 번호를 0 으로 되돌린다(자리·속도는 그대로). 화면은 보간 시계를 새로 시작해야 한다(`hexscene.rebase()`).
+- 빔: 연습 중 안내 띠(남은 초) + 칸 번쩍·소리 없음(`hexscene.setQuiet`), 위치 보간은 그대로(`hexscene.setLive`). HUD 시간은 `hexGo`(running) 부터. 새로고침(hello)은 `practiceUntil` 이 남았으면 남은 연습 시간부터 이어진다. 난이도 칩 "보통 · 90초".
+
