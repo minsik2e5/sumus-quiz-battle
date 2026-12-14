@@ -30,6 +30,13 @@
 - 3D 소품: 시상 화면 트로피·월계관, 겨울 로비 트리·눈.
 - 버튼·메뉴 통일(말랑 캔디 스타일, 토큰은 `shared/sticker.css`, `html[data-ui="candy"]`로 호스트·폰·/me에만 적용).
 
+## 2026-12-14 땅 없애기(hexrun) 1·2단계 (구현)
+- 영상 같은 영어 없는 실시간 액션. 규칙 `docs/TILE-ACTION-SPEC.md`, 메시지 규약 `docs/HEXRUN-PROTOCOL.md`. 서버 틱 20Hz(빔)/10Hz(폰), 방 안 타이머로 돌림(알람 아님). 엔진 `src/hexrun.js`, 공용 이동 물리 `public/shared/hexmove.js`(서버·폰 예측이 같은 코드), `src/game.js` "땅 없애기" 구역, 테스트 `test/hexrun.test.js`(21개).
+- 빔 3D `public/host/hexrun.js`+css(tile.js 지오메트리 재사용, tile.js 는 export 만 추가), 폰 `public/play/hexrun.js`(조이스틱·점프·미니맵·예측), 설정 카드 '땅 없애기'(60/90/120초, 영어 설정 숨김), 기존 카드는 '사라지는 땅 (영어 퀴즈)'.
+- 점검 봇 `scripts/hexrun-bots.mjs` (`--n 30 --drive --sec 60`). 순위=오래 버틴 순(생존자 공동 1등), 예정 시간 절반 미만에서 교사가 끝내면 포인트 없음.
+- 2단계: 밟힘 번쩍→떨림→조각 낙하, 층 드러남, 탈락 슬로모션(0.35배 0.6초)·카메라 접근, 소리 step/jump 추가(`shared/sfx.js`), 프레임 `docs/hexrun-frames/`.
+- 실측 필요: 실제 폰 지연에서의 보정 느낌, 교실 PC 속도(swiftshader 30명 약 5fps 상대치만), 소리 크기. 이 환경에는 `.dev.vars`가 없어 이름 검사는 가짜 이름 기준만. `hexrun.js`의 `layerLeft`는 안 쓰는 함수(지워도 됨).
+
 ## 남은 일
 0. **새 방식 "사라지는 땅"(v2) 구현 완료(2026-12-14)**: 규칙 `docs/TILE-MODE-SPEC.md`, 서버↔화면 메시지 `docs/TILE-PROTOCOL.md`, 엔진 `src/tile.js`(순수)+`src/game.js` '사라지는 땅' 구역, 테스트 `test/tile.test.js`, 빔 3D `public/host/tile.js`·`tile.css`, 폰 `public/play/tile.js`, 격자 공용 `public/shared/hex.js`, 소리 crack/fall/land. 점검용 봇 `scripts/tile-bots.mjs`(손님 방), 연속 프레임 컨택트시트 `docs/tile-frames/`. 남은 것: 실제 교실 PC·폰에서 속도·소리 확인, 위층 타일에 가려진 아래층 캐릭터, 부활 장면 실측.
 1. **Codex 이미지 2차(UI용)**: 방식 카드 대표 그림 4장(mode-basic/bell/race/boss), 아이콘 12장(ic-coin, medal, heart, flame, bolt, shield, star, gift, notebook, phone, speaker, gear), 빈 화면 3장(empty-waiting/error/offline). 스타일은 `docs/codex-samples.md`의 공통 규칙(따뜻한 플랫, 투명 배경 PNG 1024, 글자 없음). 생성은 쌤 컴퓨터의 Codex 앱으로만 가능(codex-image 스킬). 결과는 WebP로 줄여 `public/assets/art/`(또는 `ui/`)에 넣고 방식 카드·메뉴 아이콘에 연결. 오프닝 일러스트(`opening.webp`)는 아직 어디에도 안 썼다(평면 그림이라 오프닝 카드 배경으로 쓸지 판단 필요).
