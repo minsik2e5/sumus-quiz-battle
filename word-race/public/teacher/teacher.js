@@ -448,7 +448,7 @@ function prizeHtml(p) {
 }
 const earlyBadge = (g) => `<span class="void-badge early-badge" title="푼 문제가 절반 미만일 때 끝내서 포인트·순위·통계에서 빠졌어요">${icon('player-stop')}중간 종료</span>`;
 const voidBadge = `<span class="void-badge" title="취소한 게임이에요. 열어서 복원할 수 있어요">${icon('ban')}취소됨</span>`;
-const modeHtml = (m) => (m === 'team' ? '<span class="g-mode team">팀전</span>' : m === 'tile' ? '<span class="g-mode">사라지는 땅</span>' : '<span class="g-mode">개인전</span>');
+const modeHtml = (m) => (m === 'team' ? '<span class="g-mode team">팀전</span>' : m === 'tile' ? '<span class="g-mode">사라지는 땅</span>' : m === 'hexrun' ? '<span class="g-mode">땅 없애기</span>' : '<span class="g-mode">개인전</span>');
 
 async function renderGames(force = false) {
   const body = $('#gamesBody');

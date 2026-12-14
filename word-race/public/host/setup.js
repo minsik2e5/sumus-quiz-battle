@@ -26,6 +26,7 @@ const DEFAULTS = {
   // 게임 방식: classic(기본) | bell(골든벨: 목숨 lives 개, 개인전만, 중간 순위·상식 없음) | race(카트 레이스: 개인전만, 중간 순위·마지막 2배 없음)
   //          | boss(협동 보스전: 반 전체가 까먹구름 공격, 개인전으로 진행, 중간 순위·마지막 2배 없음)
   style: 'classic', lives: 2, revive: true,   // tile(사라지는 땅): 탈락 뒤 부활 가능 여부
+  hexSec: 90,   // hexrun(땅 없애기): 한 판 길이(초) 60 | 90 | 120
   // 시즌 스킨 (모든 수업 공통): season = auto | off | winter, examDate = 시험 날짜 'YYYY-MM-DD' 또는 ''
   season: 'auto', examDate: '',
 };
@@ -38,7 +39,8 @@ const GTYPES = [
   { id: 'blank', name: 'D 빈칸 4지선다' }, { id: 'classify', name: 'F 분류하기' }, { id: 'ox', name: 'O/X' }, { id: 'type', name: 'G 쓰기' },
 ];
 const AREA_IC = { word: 'abc', gram: 'text-grammar', pass: 'file-text', quiz: 'bulb' };
-const STYLES = ['classic', 'bell', 'race', 'boss', 'tile'];
+const STYLES = ['classic', 'bell', 'race', 'boss', 'tile', 'hexrun'];
+const HEX_SECS = [60, 90, 120];
 const styleOf = v => (STYLES.includes(v) ? v : 'classic');
 // 게임 방식 4개 (아이콘 · 색 · 한 줄 설명)
 const MODES = [
@@ -46,7 +48,8 @@ const MODES = [
   { id: 'bell', title: '골든벨', ic: 'bell', tone: 'gold', sub: '틀리면 탈락, 끝까지 생존' },
   { id: 'race', title: '카트 레이스', ic: 'kart', tone: 'sky', sub: '맞힐수록 앞으로 달려요' },
   { id: 'boss', title: '보스전', ic: 'boss', tone: 'pur', sub: '반 전체가 보스 퇴치' },
-  { id: 'tile', title: '사라지는 땅', ic: 'tile', tone: 'mint', sub: '밟은 땅은 사라져요, 끝까지 생존' },
+  { id: 'tile', title: '사라지는 땅', tag: '(영어 퀴즈)', ic: 'tile', tone: 'mint', sub: '문제를 맞혀야 걸어요, 끝까지 생존' },
+  { id: 'hexrun', title: '땅 없애기', tag: '(실시간 액션)', ic: 'tile', tone: 'pur', sub: '영어 없이 달리고 뛰어요, 밟은 땅은 사라져요' },
 ];
 const modeOf = id => MODES.find(m => m.id === id) || MODES[0];
 // 보스가 먹은 단어 (다음 시간 복습용): 반 이름별, 반이 없으면 공통 칸
@@ -175,8 +178,9 @@ export function createSetup(root, { books, trivia, triviaCats, defaultTime, onCh
       <div class="nw-l">
         <div class="sx-lab display"><span class="no">1</span>방식</div>
         <div class="modes" id="sModes"></div>
-        <div class="sx-lab display"><span class="no">2</span>무엇을 낼까요</div>
-        <section class="card pickc">
+        <div class="sx-lab display" id="sLab2"><span class="no">2</span>무엇을 낼까요</div>
+        <section class="card hexc" id="sHexc" hidden></section>
+        <section class="card pickc" id="sPickc">
           <div class="eaten-card" id="sEaten" hidden></div>
           <div class="sx-books" id="sBooks"></div>
           <div class="sx-rng">
@@ -447,18 +451,27 @@ export function createSetup(root, { books, trivia, triviaCats, defaultTime, onCh
   function info() {
     const c = composition();
     const total = c.w + c.g + c.p;
-    const bell = S.style === 'bell', race = S.style === 'race', boss = S.style === 'boss', tile = S.style === 'tile';
+    const bell = S.style === 'bell', race = S.style === 'race', boss = S.style === 'boss', tile = S.style === 'tile', hex = S.style === 'hexrun';
+    if (hex) return { w: 0, g: 0, p: 0, t: 0, total: 0, mins: Math.max(1, Math.round((hexSecOf() + 15) / 60)), mix: 'mix', mode: 'solo', teamCount: S.teamCount, className: className(), style: 'hexrun', lives: S.lives, revive: true, sec: hexSecOf() };
     const t = !bell && S.triviaOn && triviaSel.size ? Math.min(triviaSel.size, Math.floor(total / Math.max(1, S.triviaEvery))) : 0;
     const mins = minsOf(S, c.w, c.g + c.p, t);
     return { ...c, t, total, mins, mix: S.mixOrder, mode: bell || race || boss || tile ? 'solo' : S.mode, teamCount: S.teamCount, className: className(), style: styleOf(S.style), lives: S.lives, revive: S.revive !== false };
   }
+  const hexSecOf = () => (HEX_SECS.includes(+S.hexSec) ? +S.hexSec : 90);
   const bookName = () => incBooks().map(b => b.name.split(' · ')[0]).join(' + ');
 
   /* ---------------- ① 방식 ---------------- */
   function renderModes() {
+    const hx = S.style === 'hexrun';
+    root.dataset.style = S.style;
+    const l2 = $('#sLab2', root), hc = $('#sHexc', root), pc = $('#sPickc', root);
+    if (l2 && hc && pc) {
+      l2.hidden = hx; pc.hidden = hx; hc.hidden = !hx;
+      if (hx) hc.innerHTML = `<div class="hx-ic">${icon('tile')}</div><div class="hx-t"><b class="display">영어 문제 없이 바로 시작해요</b><span>폰의 조이스틱으로 달리고 점프로 건너뛰어요. 발이 닿은 땅은 곧 사라지고, 땅이 없으면 아래층으로 떨어져요. 오래 살아남은 순서가 순위예요.</span></div>`;
+    }
     $('#sModes', root).innerHTML = MODES.map(m => `
       <button class="mc ${m.tone} ${S.style === m.id ? 'on' : ''}" data-set="style" data-v='"${m.id}"'>
-        <i>${icon(m.ic)}</i><b class="display">${m.title}</b><span>${m.sub}</span>
+        <i>${icon(m.ic)}</i><b class="display">${m.title}${m.tag ? `<small>${m.tag}</small>` : ''}</b><span>${m.sub}</span>
         ${S.style === m.id ? `<em>${icon('check', '', 3.4)}</em>` : ''}
       </button>`).join('');
   }
@@ -466,7 +479,7 @@ export function createSetup(root, { books, trivia, triviaCats, defaultTime, onCh
   function setStyle(v) {
     const to = styleOf(v);
     if (S.style === to) return;
-    if (to === 'race' || to === 'boss' || to === 'tile') {
+    if (to === 'race' || to === 'boss' || to === 'tile' || to === 'hexrun') {
       // 카트·보스전: 유형은 그대로. 골든벨에서 왔으면 전에 고른 유형을 되살린다
       if (S.style === 'bell' && Array.isArray(S.kindsClassic) && S.kindsClassic.length) {
         S.kinds = S.kindsClassic.filter(k => KINDS.some(x => x.id === k));
@@ -491,6 +504,19 @@ export function createSetup(root, { books, trivia, triviaCats, defaultTime, onCh
     if (!box || !book) return;
     const c = info();
     const cn = className();
+    if (S.style === 'hexrun') {   // 땅 없애기: 영어 문제 없음 → 판 길이만 고른다
+      box.innerHTML = `
+        <div class="sx-top">
+        <div class="sx-big"><span class="nn"><b class="n display">${hexSecOf()}</b><small>초</small></span></div>
+        <div class="sx-t">영어 문제 없음 · 약 ${c.mins}분${cn ? ' · ' + esc(cn) : ''}</div>
+        <div class="sx-kinds">${HEX_SECS.map(v => `<button class="kc ${hexSecOf() === v ? 'on' : ''}" data-set="hexSec" data-v="${v}">${v}초</button>`).join('')}</div>
+        </div>
+        <div class="sx-bot">
+        <button class="btn pink go-btn" data-act="lobby">대기실 열기${icon('play')}</button>
+        <button class="sx-save" data-act="saveSet">${icon('bookmark')}이 수업 저장</button>
+        </div>`;
+      return;
+    }
     const gN = grammarItems().length, pN = passageItems().length;
     const extras = S.gOn || S.pOn || !S.useWords;
     const n = c.total + c.t;
@@ -523,6 +549,7 @@ export function createSetup(root, { books, trivia, triviaCats, defaultTime, onCh
 
   /* ---------------- 세부 설정 (접어 둠) ---------------- */
   function advLine() {
+    if (S.style === 'hexrun') { const cn0 = className(); return [`${hexSecOf()}초`, cn0].filter(Boolean).join(' · '); }
     const bell = S.style === 'bell', classic = S.style === 'classic';
     const hasMC = S.kinds.some(k => k.startsWith('mc'));
     const parts = [];
@@ -546,7 +573,7 @@ export function createSetup(root, { books, trivia, triviaCats, defaultTime, onCh
     box.classList.toggle('open', advOpen);
     const head = `<button class="ah" id="sAdvBtn" data-act="adv" aria-expanded="${advOpen}">${icon('settings')}<b>세부 설정</b><span class="as">${esc(advLine())}</span>${icon('chevron-down', 'ch')}</button>`;
     if (!advOpen) { box.innerHTML = head; return; }
-    const bell = S.style === 'bell', classic = S.style === 'classic';
+    const bell = S.style === 'bell', classic = S.style === 'classic', hexrun = S.style === 'hexrun';
     const hasMC = S.kinds.some(k => k.startsWith('mc')), hasType = S.kinds.some(k => k.startsWith('type'));
     const extras = S.gOn || S.pOn;
     const nTriv = triviaSel.size;
@@ -571,16 +598,17 @@ export function createSetup(root, { books, trivia, triviaCats, defaultTime, onCh
       ${S.style === 'tile' ? row('탈락하면', seg('revive', [[true, '부활 있음', 'heart'], [false, '끝', 'x']])) : ''}
       ${classic ? row('참가', seg('mode', [['solo', '개인전', 'user'], ['team', '팀전', 'users']])) : ''}
       ${classic && S.mode === 'team' ? row('팀 수', seg('teamCount', [[2, '2팀'], [3, '3팀'], [4, '4팀']])) + row('배정', seg('teamPick', [['auto', '자동'], ['choose', '학생이 고르기']])) : ''}
-      ${row('문제 순서', seg('order', [['random', '섞기', 'arrows-shuffle'], ['sequential', '번호순', 'list-numbers']]))}
-      ${extras ? row('종류 순서', seg('mixOrder', [['mix', '섞기'], ['block', '차례로']])) : ''}
-      <div class="ar col sp2"><span class="al">${icon('clock')}한 문제 시간</span><div class="ag">${timeOf.map(([l, k, a, b]) => `<div class="ao"><span>${l}</span>${step(k, { min: a, max: b, st: 5, suf: '초' })}</div>`).join('')}</div></div>
+      ${hexrun ? row('한 판 길이', seg('hexSec', HEX_SECS.map(v => [v, v + '초']))) : ''}
+      ${hexrun ? '' : row('문제 순서', seg('order', [['random', '섞기', 'arrows-shuffle'], ['sequential', '번호순', 'list-numbers']]))}
+      ${hexrun ? '' : extras ? row('종류 순서', seg('mixOrder', [['mix', '섞기'], ['block', '차례로']])) : ''}
+      ${hexrun ? '' : `<div class="ar col sp2"><span class="al">${icon('clock')}한 문제 시간</span><div class="ag">${timeOf.map(([l, k, a, b]) => `<div class="ao"><span>${l}</span>${step(k, { min: a, max: b, st: 5, suf: '초' })}</div>`).join('')}</div></div>
       ${row('자동 진행', `${seg('autoSec', [[3, '3초'], [6, '6초'], [10, '10초']])}${tog('auto')}`, `sp2 auto ${S.auto ? 'on' : 'off'}`)}
       ${classic ? row('중간 순위', step('boardEvery', { min: 0, max: 20, suf: '문제마다', zero: '안 보기' })) : ''}
       ${classic ? row('마지막 2배', tog('finalBoost')) : ''}
       ${!bell ? row(`${icon('bulb')}상식 퀴즈`, `${S.triviaOn ? `<button class="btn xs" data-act="triviaPick">${icon('list-check')}${nTriv}문제 고르기</button>` : ''}${tog('triviaOn')}`, 'sp2') : ''}
       ${!bell && S.triviaOn ? row('몇 문제마다', step('triviaEvery', { min: 2, max: 20, suf: '문제마다' })) : ''}
       ${row('단어 발음', tog('speak'))}
-      ${S.kinds.includes('type_en') ? row('오타 봐주기', tog('typo')) : ''}
+      ${S.kinds.includes('type_en') ? row('오타 봐주기', tog('typo')) : ''}`}
       ${row('시즌', `<span class="sx-sea">${seg('season', [['auto', '자동'], ['off', '끄기'], ['winter', '겨울']])}<span class="sx-exl">시험 날짜</span><span class="sx-exam"><input type="date" id="sExam" value="${esc(S.examDate)}" min="2024-01-01" max="2099-12-31" aria-label="시험 날짜"><button class="sx-exx" data-act="examX" aria-label="시험 날짜 지우기" ${S.examDate ? '' : 'disabled'}>×</button></span></span>`, 'sp2 sea')}
       ${who}
     </div>`;
@@ -762,7 +790,8 @@ export function createSetup(root, { books, trivia, triviaCats, defaultTime, onCh
     if (sm.style === 'bell') a.unshift(`골든벨 목숨 ${sm.lives || 2}`);
     else if (sm.style === 'race') a.unshift('카트 레이스');
     else if (sm.style === 'boss') a.unshift('협동 보스전');
-    else if (sm.style === 'tile') a.unshift('사라지는 땅');
+    else if (sm.style === 'tile') a.unshift('사라지는 땅 (영어 퀴즈)');
+    else if (sm.style === 'hexrun') a.unshift(`땅 없애기 ${[60, 90, 120].includes(+sm.hexSec) ? +sm.hexSec : 90}초`);
     else if (sm.mode === 'team') a.push(`${sm.team || 2}팀`);
     return a.join(' · ') || '빈 구성';
   };
@@ -1081,6 +1110,16 @@ export function createSetup(root, { books, trivia, triviaCats, defaultTime, onCh
 
   /* ---------------- 설정 → 서버 config ---------------- */
   function buildConfig() {
+    if (S.style === 'hexrun') {   // 땅 없애기: 영어 문제 없음 (단어·문법·상식 모두 비움)
+      return {
+        style: 'hexrun', hexSec: hexSecOf(), mode: 'solo', lives: 2, revive: false, kinds: ['mc_en_ko'], order: 'sequential', count: 0,
+        words: [], pool: [], trivia: [], triviaEvery: 0, boardEvery: 0, auto: false, grammar: [], grammarMode: 'off', grammarCount: 0, passageCount: 0,
+        season: ['off', 'winter'].includes(S.season) ? S.season : 'auto', examDate: /^\d{4}-\d{2}-\d{2}$/.test(S.examDate || '') ? S.examDate : '',
+        academy: tToken && S.classId
+          ? { classId: S.classId, className: classes.find(c => c.id === S.classId)?.name || '', title: '땅 없애기', prizes: { ...S.prizes }, teacherToken: tToken }
+          : { classId: '' },
+      };
+    }
     const words = usableWords();
     const toW = w => ({ id: `${w._b}:${w.n}`, word: w.word, meaning: w.meaning, pos: w.pos || '', pic: w.pic || '', grp: w.rel ? `${w.unit || ''}|${w.rel}`.slice(0, 24) : '' });
     const bell = S.style === 'bell', race = S.style === 'race', boss = S.style === 'boss', tile = S.style === 'tile', solo1 = bell || race || boss || tile;

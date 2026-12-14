@@ -21,12 +21,12 @@ import { icon } from './ic.js';
 
 const DH = 1080;
 // ── 판 크기 (월드 단위) ──
-const RT = .93;                // 타일 바깥 반지름 (칸 간격 1.0 에서 틈을 남김)
-const TH = .62;                // 타일 두께
+export const RT = .93;                // 타일 바깥 반지름 (칸 간격 1.0 에서 틈을 남김)
+export const TH = .62;                // 타일 두께
 const DY = 3.3;                // 층 사이 높이
-const CH = .8;                 // 캐릭터 크기
-const GRAV = 26;
-const PAL = {
+export const CH = .8;                 // 캐릭터 크기
+export const GRAV = 26;
+export const PAL = {
   summer: ['#FF9EC6', '#74DDBD', '#FFD66A', '#B79BFF'],
   winter: ['#D5EDFF', '#BDE1FF', '#A2D2F8', '#8BC0EF'],
 };
@@ -82,13 +82,13 @@ function mergeGeos(list) {
   o.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); o.setAttribute('normal', new T.Float32BufferAttribute(nor, 3)); o.setAttribute('color', new T.Float32BufferAttribute(col, 3));
   o.computeBoundingSphere(); return o;
 }
-function tileGeo() {   // 두툼한 판 + 가운데 볼록한 판 (한 덩어리)
+export function tileGeo() {   // 두툼한 판 + 가운데 볼록한 판 (한 덩어리)
   if (GEO.tile) return GEO.tile;
   const bt = .13, base = shadeGeo(extrude(hexShape(RT - bt, .16), TH, bt, 2, 2));
   const inlay = shadeGeo(extrude(hexShape(RT * .66, .1), .06, .02, 1, 1), 1.16, .9, .9); inlay.translate(0, TH / 2 + .0, 0);
   GEO.tile = mergeGeos([base, inlay]); base.dispose(); inlay.dispose(); return GEO.tile;
 }
-function wedgeGeo() {   // 타일의 6분의 1 조각 (꼭짓점 두 개 + 중심)
+export function wedgeGeo() {   // 타일의 6분의 1 조각 (꼭짓점 두 개 + 중심)
   if (GEO.wedge) return GEO.wedge;
   const a0 = Math.PI / 2, a1 = a0 + Math.PI / 3, r = RT * .97, s = new T.Shape();
   s.moveTo(0, 0); s.lineTo(Math.cos(a0) * r, -Math.sin(a0) * r); s.lineTo(Math.cos(a1) * r, -Math.sin(a1) * r); s.closePath();
@@ -97,7 +97,7 @@ function wedgeGeo() {   // 타일의 6분의 1 조각 (꼭짓점 두 개 + 중�
 
 // ── 캐릭터 굽기 (race.js 와 같은 방법): 안 움직이는 부품을 '움직이는 가장 가까운 마디' 아래에서 재질별로 한 덩어리로 ──
 const PROBE_MOODS = ['happy', 'sad', 'wow', 'sleep', 'idle'];
-function bakeAvatar(av, shared) {
+export function bakeAvatar(av, shared) {
   const root = av.group, nodes = [];
   root.traverse(o => nodes.push(o));
   const base = nodes.map(o => { o.updateMatrix(); return { e: o.matrix.elements.slice(), v: o.visible }; });

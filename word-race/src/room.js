@@ -156,7 +156,8 @@ export class GameRoom extends DurableObject {
     // 학생 메시지 속도 제한 (토큰 버킷: 초당 4개, 최대 20개)
     if (conn.role === 'player') {
       const now = Date.now();
-      conn.tokens = Math.min(20, conn.tokens + ((now - conn.at) / 1000) * 4);
+      const live = this.game && this.game.phase === 'hex';   // 땅 없애기 진행 중: 조이스틱 입력이 초당 십수 번 온다
+      conn.tokens = Math.min(live ? 40 : 20, conn.tokens + ((now - conn.at) / 1000) * (live ? 25 : 4));
       conn.at = now;
       if (conn.tokens < 1) return;
       conn.tokens -= 1;
@@ -307,12 +308,12 @@ export class GameRoom extends DurableObject {
       const rankPts = early ? 0 : g.isBoss ? (g.bossKo && joined ? pz.second : 0) : place && (g.isTeam ? (teams[p.team]?.score || 0) > 0 : p.score > 0) ? prizeFor(place) : 0; // 0점이면 등수 포인트 없음
       const joinPts = joined && !early ? pz.join : 0;
       const reason = g.isBoss ? (rankPts ? '워드 레이스 보스 퇴치' : '워드 레이스 보스전 참가') : rankPts ? `워드 레이스 ${g.isTeam ? '팀 ' : ''}${place}등` : '워드 레이스 참가';
-      results.push({ pid: p.pid, studentId: p.sid, rank: p.rank, of, score: p.score, correct: p.correct || 0, bestStreak: p.bestStreak || 0, total: g.questions.length, team: p.team, teamRank, points: rankPts + joinPts, rankPts, joinPts, reason });
+      results.push({ pid: p.pid, studentId: p.sid, rank: p.rank, of, score: p.score, correct: p.correct || 0, bestStreak: p.bestStreak || 0, total: g.isHex ? g.hexTotalSec() : g.questions.length, team: p.team, teamRank, points: rankPts + joinPts, rankPts, joinPts, reason });
     }
     if (!results.length && !early) return;
     let res;
     try {
-      res = await this.academyCall('/internal/record', { gameId, teacherToken: ac.teacherToken, classId: ac.classId, code: this.meta.code, mode: g.config.style === 'tile' ? 'tile' : g.config.mode, title: ac.title, players: of, questions: g.questions.length, early, solved: g.solvedCount(), prizes: pz, results: early ? [] : results, qstats: questionStats(g.questions) });
+      res = await this.academyCall('/internal/record', { gameId, teacherToken: ac.teacherToken, classId: ac.classId, code: this.meta.code, mode: g.config.style === 'tile' ? 'tile' : g.config.style === 'hexrun' ? 'hexrun' : g.config.mode, title: ac.title, players: of, questions: g.isHex ? g.hexTotalSec() : g.questions.length, early, solved: g.solvedCount(), prizes: pz, results: early ? [] : results, qstats: questionStats(g.questions) });
     } catch (err) {
       this.logServer('record', err);
       res = { ok: false, error: '명단 서버에 연결하지 못했어요' };
