@@ -1941,10 +1941,11 @@ export class Game {
     s.between = true; s.byTotal = true;
     this.rankAll();
     const waitMs = 9000;
-    this.autoEndsAt = this.now() + waitMs;
+    const nextAt = this.now() + waitMs;
     this._board();
+    this.autoEndsAt = nextAt;   // _board() 가 자동 진행이 꺼져 있으면 0 으로 지우므로 그 뒤에 다시 넣는다
     const results = [...this.players.values()].map((p) => ({ pid: p.pid, lastedMs: p.lastRoundMs || 0, totalMs: s.totals[p.pid] || 0, out: !!p.out }));
-    const m = { t: 'hexRound', round: s.round, rounds: s.rounds, results, nextAt: this.autoEndsAt, winners: [...this.players.values()].filter((p) => !p.out).map((p) => p.pid) };
+    const m = { t: 'hexRound', round: s.round, rounds: s.rounds, results, nextAt, winners: [...this.players.values()].filter((p) => !p.out).map((p) => p.pid) };
     this._emit('host', m); this._emit('players', m);
     this._setTimer('phase', waitMs, () => { this.autoEndsAt = 0; this._hexNextRound(); });
   }

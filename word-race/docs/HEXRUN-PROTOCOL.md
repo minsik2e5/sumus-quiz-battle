@@ -53,3 +53,11 @@
 - `hexGo` 에서 서버가 틱 번호를 0 으로 되돌린다(자리·속도는 그대로). 화면은 보간 시계를 새로 시작해야 한다(`hexscene.rebase()`).
 - 빔: 연습 중 안내 띠(남은 초) + 칸 번쩍·소리 없음(`hexscene.setQuiet`), 위치 보간은 그대로(`hexscene.setLive`). HUD 시간은 `hexGo`(running) 부터. 새로고침(hello)은 `practiceUntil` 이 남았으면 남은 연습 시간부터 이어진다. 난이도 칩 "보통 · 90초".
 
+## 응원 · 여러 판 · 긴장 연출 · 한 번 더 (후속 규약, 빔)
+- 응원: 탈락한 친구 폰이 `{t:'cheer', kind:'heart|clap|fire|laugh', to:<받는 pid>}` 를 보내면 서버가 `{t:'cheer', pid:<보낸 친구>, kind, to, i:<받는 roster 번호>}` 를 빔·폰에 보낸다. 빔은 `hexscene.popEmote(i, kind)` 로 그 친구 머리 위에 이모티콘이 떠올랐다 사라지게 한다(한 친구 위 최대 5개, 오래된 것부터 제거). 폰도 같은 이름으로 호출한다.
+- 긴장: 생존자 ≤ 5 (시작 인원 ≥ 3) 이면 빔은 BGM 을 `climax` 로, 화면 가장자리 맥박(비네트), 카메라 접근(`hexscene.setTension`). `prefers-reduced-motion` 이면 슬로모션·카메라 흔들림·맥박 애니메이션을 끈다(`hexscene` 의 `reduced` 옵션 하나로 폰도 같게).
+- 우승 확정: 빔은 `final`(over ≠ 'all')을 받으면 시상 화면 전에 마지막 장면을 약 1.8초 슬로모션으로 보여 준다(`hexrun.celebrate`).
+- 여러 판(`config.hexRounds` 1|3|5): hexState 에 `round`, `rounds`. 한 판이 끝나고 마지막 판이 아니면 phase `board` + `board`(합계 순위, `autoEndsAt` = 9초 뒤) + `hexRound {round, rounds, results:[{pid, lastedMs, totalMs, out}], nextAt, winners}`. 빔은 중간 결과 화면(이번 판 버틴 시간 · 합계 · 다음 판 카운트다운 막대, '바로 시작' = `{t:'next'}`)을 보이고, 그 뒤 새 world 의 `countdown`(연습 없음)이 온다. `final.hex.rounds > 1` 이면 합계(`final.hex.totals[pid]`, ms) 기준 순위 문구. 새로고침(hello)이 board 단계면 합계 순위만 그린다.
+- 일시정지: phase `hex` 에서만(연습·카운트다운 중엔 컨트롤 비활성). `{t:'pause'|'resume'}` → `paused`/`resumed`(`hex.startAt` 반영). 빔은 '잠깐 멈췄어요' 카드 + 시계 정지.
+- 한 번 더: 최종 화면 버튼 → `{t:'again'}` (서버가 같은 친구들·같은 설정으로 새 판 `countdown`).
+

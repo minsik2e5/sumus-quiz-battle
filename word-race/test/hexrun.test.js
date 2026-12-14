@@ -486,3 +486,10 @@ test('팀전 게임: 설정이 열리고, 순위는 팀 기록(팀에서 가장 
   for (const pid of fin.hex.winners) assert.equal(g.players.get(pid).team, winTeam);
   assert.ok(fin.hex.winners.includes(t0[0]));
 });
+
+test('여러 판 중간 결과: hexRound.nextAt 이 다음 판 시작 시각(약 9초 뒤)을 정확히 알려 준다', () => {
+  const S = startGame({ n: 3, sec: 30, extra: { hexRounds: 3 } });
+  let hr = null;
+  for (let k = 0; k < 60 && !hr; k++) { S.advance(1000); hr = last(S.sent, 'hexRound', 'host'); }
+  assert.ok(hr && hr.nextAt > S.now() && hr.nextAt - S.now() <= 9000);
+});

@@ -991,8 +991,9 @@ export function createHexrun(ctx) {
     card.hidden = false;
     card.innerHTML = `이번 판 <b style="color:var(--pink-d);font-size:20px">${Math.round(sec(r.lastedMs))}초</b> 버텼어요`;
     clearInterval(boardTimer);
-    const tick = () => { const left = Math.max(0, Math.ceil((m.nextAt - now()) / 1000)); t.foot.innerHTML = `${icon('hourglass')}다음 판까지 <b>${left}</b>초`; if (left <= 0) clearInterval(boardTimer); };
-    if (m.nextAt) { tick(); boardTimer = setInterval(tick, 250); } else t.foot.innerHTML = `${icon('hourglass')}다음 판을 기다려요`;
+    const nextAt = m.nextAt || now() + 9000;   // 서버가 nextAt 을 못 주면 9초로 짐작
+    const tick = () => { const left = Math.max(0, Math.ceil((nextAt - now()) / 1000)); t.foot.innerHTML = `${icon('hourglass')}다음 판까지 <b>${left}</b>초`; if (left <= 0) clearInterval(boardTimer); };
+    tick(); boardTimer = setInterval(tick, 250);
     // 다음 판을 위해 3D 장면·예측 몸은 새 countdown 의 hex 로 다시 만든다 (reset → take)
     releaseAll(false);
   }
@@ -1048,7 +1049,7 @@ export function createHexrun(ctx) {
       $('finalLast').textContent = multi && totS != null ? `합계 ${Math.round(totS)}초 버텼어요!` : lasted > 0 ? `${Math.round(lasted)}초 버텼어요!` : '구경하며 함께했어요!';
       const rk = f.rank >= 1 && f.rank <= 3 ? `${f.of ?? S.count}명 중 ${f.rank}등 · ` : '';
       $('finalOf').textContent = multi ? `합계 순위(버틴 시간의 합) · ${f.rank ?? '-'}등 / ${f.of ?? S.count}명` : `${rk}다음엔 더 오래 버텨 봐요!`;
-      box.innerHTML = `<div class="tf-tile out"><span class="tf-hex">${icon('arrow-down', '', 2.6)}</span></div><div class="tf-t"><b class="display">땅이 사라졌어요</b><span>${lasted > 0 ? `${dur}초 중 ${Math.round(lasted)}초를 버텼어요` : '그래도 끝까지 함께했어요'}</span></div>`;
+      box.innerHTML = `<div class="tf-tile out"><span class="tf-hex">${icon('arrow-down', '', 2.6)}</span></div><div class="tf-t"><b class="display">땅이 사라졌어요</b><span>${multi && totS != null ? `${h.rounds}판 합계 ${Math.round(totS)}초를 버텼어요` : lasted > 0 ? `${dur}초 중 ${Math.round(lasted)}초를 버텼어요` : '그래도 끝까지 함께했어요'}</span></div>`;
     }
     box.hidden = false;
     return win;
