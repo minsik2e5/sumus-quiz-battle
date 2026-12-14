@@ -6,7 +6,7 @@
 - 교실용 실시간 영어 단어 퀴즈. 저장소 `sumus-quiz-battle`(공개), 브랜치 `word-race`, 폴더 `word-race/`. **`word-race` 브랜치에 푸시하면 Cloudflare Workers에 자동 배포**된다.
 - 사이트: https://sumus-word-race.minsik2e5.workers.dev (`/host` 교사 빔, `/teacher`, `/play` 폰, `/me` 학생 기록).
 - 구조: Cloudflare Workers + Durable Objects(GameRoom, Academy). 순수 엔진 `src/game.js`(스타일 classic|bell|race|boss), 호스트 three.js 무대 `public/host/`, 폰 `public/play/`, 공용 `public/shared/`.
-- 개발: `cd word-race && node scripts/gen-static.mjs && WRANGLER_SEND_METRICS=false ./node_modules/.bin/wrangler dev --port 8800 --persist-to .wrangler/state-x` , 테스트 `npm test`(88개 통과가 기준).
+- 개발: `cd word-race && node scripts/gen-static.mjs && WRANGLER_SEND_METRICS=false ./node_modules/.bin/wrangler dev --port 8800 --persist-to .wrangler/state-x` , 테스트 `npm test`(96개 통과가 기준).
 - 브라우저 확인은 Playwright(swiftshader 인자 `--use-gl=angle --use-angle=swiftshader --enable-unsafe-swiftshader --ignore-gpu-blocklist`).
 
 ## 지켜야 할 것 (중요)
@@ -15,6 +15,12 @@
 - 비공개 단어 팩(단원고·강서고 등)은 코드가 아니라 Cloudflare KV(`CONTENT`, 키 `packs`)에 있다. 쓰기 전에 항상 GET→병합→PUT(통째로 덮어씀).
 - 커밋 문구 끝에 `Co-Authored-By`와 세션 줄. 코드·주석에 모델 이름을 쓰지 않는다.
 - 유명 캐릭터·게임을 닮은 디자인 금지(오리지널만).
+
+## 2026-12-14 능률VOCA 표제어/파생어 (구현·배포)
+- `public/host/relfilter.js`(순수 함수) + `setup.js`: 교재 단어에 `rel`(head|deriv)이 있으면 `전체·표제어·파생어` 칩(메인 카드·단어 고르기 창). 설정값 `S.rel`은 `wr.settings`·반 저장·최근 수업에 같이 저장. 선택(`wr.sel.<교재>`)은 그대로 두고 칩으로 걸러서 보여 주므로 '전체'로 돌리면 원래 선택이 돌아온다.
+- 단어 줄 `표`/`파` 배지(파생어는 들여쓰기), DAY 체크·범위 칩·전체 선택/해제·개수·예상 문제 수가 칩 기준. 단어 600개 넘는 교재는 DAY를 접어서 그림(▾ 버튼).
+- 오답 보기: 단어에 `grp`(DAY|종류)를 실어 `pickDistractors`가 같은 묶음에 +3점(없으면 예전 그대로). 테스트 `test/relfilter.test.js`.
+- 상식 난이도(B)는 아직 안 함(쌤 확인 대기).
 
 ## 지금까지 끝낸 것 (모두 배포됨)
 - 설정 화면 개편(오늘은 뭐 할까요? → 새 수업), 기록/포인트 되돌리기, 게임 취소(voided).

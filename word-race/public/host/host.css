@@ -1541,3 +1541,15 @@ body.r43 .fp-list.big .fp-row { height: 66px; }
 /* 중간 종료 안내 (최종 화면) */
 .early-note { position: fixed; z-index: 70; left: 50%; top: 18px; transform: translateX(-50%); padding: 10px 22px; border-radius: 999px; background: #fff4d6; color: #7a4b00; font-weight: 800; font-size: 22px; box-shadow: var(--sh-lg); display: flex; align-items: center; gap: 8px; }
 .early-note small { font-weight: 600; opacity: .8; }
+
+/* 표제어/파생어 종류 칩 · 배지 · DAY 접기 */
+.relchips { display: flex; gap: 8px; flex: none; align-items: center; }
+.rel { height: 44px; padding: 0 18px; border: 0; border-radius: 999px; font: 800 20px var(--f-body); color: var(--sub); background: var(--soft); box-shadow: inset 0 0 0 2px var(--line); white-space: nowrap; cursor: pointer; }
+.rel.on { background: var(--word-t); color: var(--word-d); box-shadow: inset 0 0 0 2px var(--word); }
+.sx-rng .relchips { margin-right: 8px; }
+.rb { flex: none; font-style: normal; font-size: 13px; font-weight: 800; line-height: 1; padding: 3px 6px; border-radius: 6px; background: var(--word-t); color: var(--word-d); }
+.rb.deriv { background: #FFE9D6; color: #B4540A; }
+.w.d { padding-left: 26px; }
+.wfold { margin-left: auto; width: 44px; height: 44px; border: 0; border-radius: 50%; background: transparent; color: var(--word-d); display: grid; place-items: center; cursor: pointer; }
+.wfold svg { width: 26px; height: 26px; transition: transform .15s; }
+.wfold.open svg { transform: rotate(180deg); }

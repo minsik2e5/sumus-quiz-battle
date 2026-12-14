@@ -70,7 +70,8 @@ function cleanWord(w, i) {
   const word = str(w.word, 60);
   const meaning = str(w.meaning, 160);
   if (!word || !meaning) return null;
-  return { id: str(w.id, 64) || `w${i}`, word, meaning, pos: str(w.pos, 4), pic: str(w.pic, 24) };
+  const grp = str(w.grp, 24);   // 같은 DAY·같은 종류(표제어/파생어) 표시 — 오답 보기 우선순위에만 쓴다
+  return { id: str(w.id, 64) || `w${i}`, word, meaning, pos: str(w.pos, 4), pic: str(w.pic, 24), ...(grp ? { grp } : {}) };
 }
 
 function cleanList(list, max) {
@@ -191,7 +192,7 @@ function poolIndex(pool) {
 function candInfo(c) {
   if (!c || typeof c !== 'object') return null;
   const disp = String(c.meaning ?? '').split(/[,;/]/)[0].replace(/\([^)]*\)|~/g, '').replace(/\s+/g, '');
-  return { c, wn: norm(c.word), mn: norm(c.meaning), wl: letters(c.word), ml: disp.length, mlast: disp.slice(-1), pos: c.pos || '' };
+  return { c, wn: norm(c.word), mn: norm(c.meaning), wl: letters(c.word), ml: disp.length, mlast: disp.slice(-1), pos: c.pos || '', grp: c.grp || '' };
 }
 const FALLBACK_INDEX = FALLBACK_WORDS.map(candInfo);
 
@@ -254,6 +255,7 @@ export function pickDistractors(w, pool, field, random = Math.random, need = 3) 
   };
   const score = (x) => {
     let s = random() * 3.5;                                  // 매번 조금씩 다르게
+    if (me.grp && x.grp === me.grp) s += 3;                  // 파생어 등: 같은 DAY·같은 종류끼리 헷갈리게
     const samePos = me.pos && x.pos === me.pos;
     if (field === 'word') {
       s += spellingLike(me.wl, x.wl);

@@ -2,6 +2,7 @@
 //  · 시작 화면(home): "오늘은 뭐 할까요?" — 저장한 수업 카드, 한 번 누르면 바로 대기실
 //  · 새 수업(new): ① 방식 ② 무엇을 낼까요 + 오른쪽 요약·대기실 열기 + 접어 둔 세부 설정
 import { $, $$, esc, debounce, clamp, lsGet, lsSet, shuffle } from './util.js';
+import { bookHasRel, cleanRel, relOk, visibleWords, effectiveSel, REL_LABEL } from './relfilter.js';
 import { icon } from './ic.js';
 import { modal } from './ui.js';
 import { bossSvg } from '/play/boss.js';
@@ -14,6 +15,7 @@ const KINDS = [
 ];
 
 const DEFAULTS = {
+  rel: 'all',
   bookId: '', kinds: ['mc_en_ko', 'mc_ko_en'], order: 'random', count: 20,
   time: { mc: 15, type: 25, trivia: 15 }, triviaOn: true, triviaEvery: 5,
   boardEvery: 5, auto: false, autoSec: 6, finalBoost: true, speak: true, typo: false, mode: 'solo', teamCount: 2, teamPick: 'auto', randomOn: false, randomN: 20,
@@ -67,6 +69,7 @@ export function createSetup(root, { books, trivia, triviaCats, defaultTime, onCh
   const S = structuredClone(DEFAULTS);
   Object.assign(S, saved, { time: { grammar: 20, ...DEFAULTS.time, ...(defaultTime || {}), ...(saved.time || {}) }, prizes: { ...DEFAULTS.prizes, ...(saved.prizes || {}) } });
   if (!S.time.grammar) S.time.grammar = 20;
+  S.rel = cleanRel(S.rel);
   if (saved.gMode && saved.gOn == null) { S.gOn = saved.gMode !== 'off'; S.useWords = saved.gMode !== 'only'; }
   let packs = [];   // 비공개 지문 묶음 (선생님 로그인 시 서버에서)
   let packsLoaded = false;
@@ -95,6 +98,7 @@ export function createSetup(root, { books, trivia, triviaCats, defaultTime, onCh
         if (books.some(x => x.id === b.id)) continue;
         const us = []; for (const w of b.words) if (w.unit && !us.includes(w.unit)) us.push(w.unit);
         b.units = us.length > 1 ? us : null;
+        b.hasRel = bookHasRel(b);
         books.push(b);
       }
       S.pParts = (S.pParts || []).filter(k => pParts().some(pt => pt.key === k));
@@ -177,6 +181,7 @@ export function createSetup(root, { books, trivia, triviaCats, defaultTime, onCh
           <div class="sx-books" id="sBooks"></div>
           <div class="sx-rng">
             <div class="rchips" id="sChips"></div>
+            <div class="relchips" id="sRel" hidden></div>
             <button class="pk-link" data-act="picker" data-tab="words">단어 직접 고르기<small id="sSelBrief"></small></button>
           </div>
           <button class="sx-extra" id="sExtra" data-act="picker" data-tab="grammar"></button>
@@ -195,6 +200,7 @@ export function createSetup(root, { books, trivia, triviaCats, defaultTime, onCh
         </div>
         <div class="pane" data-pane="words">
           <div class="pk-tools">
+            <div class="relchips" id="sRelP" hidden></div>
             <button class="btn xs" data-act="all">${icon('square-check')}전체 선택</button>
             <button class="btn xs ghost" data-act="none">전체 해제</button>
             <span class="numin"><input type="number" id="sFrom" min="1" value="1"> ~ <input type="number" id="sTo" min="1" value="50">
@@ -236,6 +242,7 @@ export function createSetup(root, { books, trivia, triviaCats, defaultTime, onCh
     const us = [];
     for (const w of b.words) if (w.unit && !us.includes(w.unit)) us.push(w.unit);
     b.units = us.length > 1 ? us : null;
+    b.hasRel = bookHasRel(b);
   });
 
   // 교재별 고른 단어 번호 (지금 보고 있는 교재는 화면의 sel)
@@ -267,21 +274,49 @@ export function createSetup(root, { books, trivia, triviaCats, defaultTime, onCh
     const ns = book.words.map(w => w.n);
     $('#sFrom', root).value = Math.min(...ns);
     $('#sTo', root).value = Math.min(Math.max(...ns), Math.min(...ns) + 49);
-    renderBooks(); renderChips(); gridDirty = true; if (pickerOpen) renderGrid(); syncSel();
+    openUnits = new Set();
+    if (book.units) { const first = book.units.filter(u => book.words.some(w => w.unit === u && sel.has(w.n))).slice(0, 3); (first.length ? first : book.units.slice(0, 1)).forEach(u => openUnits.add(u)); }
+    renderBooks(); renderRel(); renderChips(); gridDirty = true; if (pickerOpen) renderGrid(); syncSel();
   }
 
   /* ---------------- 단어 격자 (단어 직접 고르기) ---------------- */
   const CB = `<span class="cb">${icon('check', 'ck-on', 3)}${icon('minus', 'ck-part', 3)}</span>`;
+  // 단어가 많은 교재(DAY 수십 개)는 DAY를 접어서 그린다 — 3천 줄을 한 번에 그리지 않기 위해
+  const FOLD_OVER = 600;
+  let openUnits = new Set();
+  // 보이는 단어·DAY별 번호는 (교재, 종류)가 바뀔 때만 다시 계산 — 3천 단어에서도 클릭이 가볍게
+  let visKey = '', visList = [], visByUnit = new Map();
+  const vis = () => {
+    if (!book) return [];
+    const key = book.id + '|' + S.rel;
+    if (key !== visKey) {
+      visKey = key; visList = visibleWords(book, S.rel); visByUnit = new Map();
+      for (const w of visList) { if (!visByUnit.has(w.unit)) visByUnit.set(w.unit, []); visByUnit.get(w.unit).push(w.n); }
+    }
+    return visList;
+  };
+  const foldable = () => !!(book && book.units && book.words.length > FOLD_OVER);
+  function renderRel() {
+    const on = !!(book && book.hasRel);
+    const html = on ? [['all', '전체'], ['head', '표제어'], ['deriv', '파생어']].map(([v, l]) => `<button class="rel ${S.rel === v ? 'on' : ''}" data-rel="${v}">${l}</button>`).join('') : '';
+    for (const id of ['#sRel', '#sRelP']) { const el = $(id, root); el.hidden = !on; el.innerHTML = html; }
+  }
   function renderGrid() {
     if (!book) return;
-    let html = '', curUnit = null;
-    for (const w of book.words) {
+    const fold = foldable();
+    const words = vis();
+    let html = '', curUnit = null, skip = false;
+    const cnt = {};
+    if (book.units) for (const w of words) cnt[w.unit] = (cnt[w.unit] || 0) + 1;
+    for (const w of words) {
       if (book.units && w.unit !== curUnit) {
         curUnit = w.unit;
-        const cnt = book.words.filter(x => x.unit === curUnit).length;
-        html += `<div class="wunit" data-unit="${esc(curUnit)}">${CB}<b>${esc(curUnit)}</b><small>${cnt}개</small></div>`;
+        skip = fold && !openUnits.has(curUnit);
+        html += `<div class="wunit" data-unit="${esc(curUnit)}">${CB}<b>${esc(curUnit)}</b><small>${cnt[curUnit]}개</small>${fold ? `<button class="wfold${skip ? '' : ' open'}" data-fold="${esc(curUnit)}" aria-label="${skip ? '펼치기' : '접기'}">${icon('chevron-down')}</button>` : ''}</div>`;
       }
-      html += `<div class="w" data-n="${w.n}" title="${esc(w.word)} · ${esc(w.meaning)}">${CB}<span class="i">${w.n}</span><span class="en">${esc(w.word)}</span><span class="ko">${esc(w.meaning)}</span></div>`;
+      if (skip) continue;
+      const rb = w.rel ? `<em class="rb ${w.rel}">${REL_LABEL[w.rel] || ''}</em>` : '';
+      html += `<div class="w${w.rel === 'deriv' ? ' d' : ''}" data-n="${w.n}" title="${esc(w.word)} · ${esc(w.meaning)}">${CB}<span class="i">${w.n}</span>${rb}<span class="en">${esc(w.word)}</span><span class="ko">${esc(w.meaning)}</span></div>`;
     }
     grid.innerHTML = html;
     grid.scrollTop = 0;
@@ -290,9 +325,11 @@ export function createSetup(root, { books, trivia, triviaCats, defaultTime, onCh
   }
 
   function chipGroups() {
-    if (book.units) return book.units.map(u => ({ label: u, ns: book.words.filter(w => w.unit === u).map(w => w.n) }));
-    const ns = book.words.map(w => w.n);
-    const max = Math.max(...ns);
+    const words = vis();
+    if (book.units) return book.units.map(u => ({ label: u, ns: unitNs(u) })).filter(g => g.ns.length);
+    const ns = words.map(w => w.n);
+    if (!ns.length) return [];
+    const max = Math.max(...book.words.map(w => w.n));
     const size = max > 400 ? 100 : 50;
     const out = [];
     for (let a = 1; a <= max; a += size) {
@@ -313,9 +350,9 @@ export function createSetup(root, { books, trivia, triviaCats, defaultTime, onCh
     for (const r of grid.children) {
       if (r.dataset.n) r.classList.toggle('on', sel.has(+r.dataset.n));
       else if (r.dataset.unit) {
-        const ns = book.words.filter(w => w.unit === r.dataset.unit).map(w => w.n);
+        const ns = unitNs(r.dataset.unit);
         const k = ns.filter(n => sel.has(n)).length;
-        r.classList.toggle('on', k === ns.length);
+        r.classList.toggle('on', ns.length > 0 && k === ns.length);
         r.classList.toggle('part', k > 0 && k < ns.length);
       }
     }
@@ -326,27 +363,31 @@ export function createSetup(root, { books, trivia, triviaCats, defaultTime, onCh
       c.classList.toggle('on', k === gs[i].ns.length);
       c.classList.toggle('part', k > 0 && k < gs[i].ns.length);
     });
-    $('#sSelCount', root).innerHTML = `<b class="display num">${sel.size}</b><span>개 고름 / ${book.words.length}</span>`;
+    const vw = vis(), vk = vw.filter(w => sel.has(w.n)).length;
+    $('#sSelCount', root).innerHTML = `<b class="display num">${vk}</b><span>개 고름 / ${vw.length}</span>`;
     const tot = allSelected().length;
     $('#sSelBrief', root).textContent = tot ? `${tot}개` : '';
     $('#sReroll', root).hidden = !S.randomOn;
   }
+  const unitNs = u => { vis(); return visByUnit.get(u) || []; };
   function syncSel() { paintSel(); renderOpts(); changed(); }
 
   function setRange(ns, on) { ns.forEach(n => on ? sel.add(n) : sel.delete(n)); sample = null; }
 
   grid.addEventListener('click', e => {
+    const fb = e.target.closest('[data-fold]');
+    if (fb) { const u = fb.dataset.fold; openUnits.has(u) ? openUnits.delete(u) : openUnits.add(u); const top = grid.scrollTop; renderGrid(); grid.scrollTop = top; return; }
     const row = e.target.closest('.w, .wunit');
     if (!row) return;
     if (row.dataset.unit) {
-      const ns = book.words.filter(w => w.unit === row.dataset.unit).map(w => w.n);
+      const ns = unitNs(row.dataset.unit);
       setRange(ns, !ns.every(n => sel.has(n)));
     } else {
       const n = +row.dataset.n;
       const on = !sel.has(n);
       if (e.shiftKey && lastClickN != null) {
         const a = Math.min(lastClickN, n), b = Math.max(lastClickN, n);
-        setRange(book.words.filter(w => w.n >= a && w.n <= b).map(w => w.n), on);
+        setRange(vis().filter(w => w.n >= a && w.n <= b).map(w => w.n), on);
       } else setRange([n], on);
       lastClickN = n;
     }
@@ -372,7 +413,7 @@ export function createSetup(root, { books, trivia, triviaCats, defaultTime, onCh
     const out = [];
     for (const b of books) {
       if (!S.books.includes(b.id)) continue;
-      const s = selOf(b);
+      const s = effectiveSel(b, selOf(b), S.rel);
       for (const w of b.words) if (s.has(w.n)) out.push({ ...w, _b: b.id });
     }
     return out;
@@ -757,6 +798,7 @@ export function createSetup(root, { books, trivia, triviaCats, defaultTime, onCh
     S.books = (Array.isArray(S.books) ? S.books : []).filter(id => books.some(b => b.id === id));
     if (!books.some(b => b.id === S.bookId)) S.bookId = S.books[0] || books[0]?.id || '';
     if (!S.books.length && S.bookId) S.books = [S.bookId];
+    S.rel = cleanRel(S.rel);
     S.kinds = (S.kinds || []).filter(k => KINDS.some(x => x.id === k)); if (!S.kinds.length) S.kinds = ['mc_en_ko'];
     S.gParts = (S.gParts || []).filter(id => gParts.some(pt => pt.id === id));
     if (packsLoaded) S.pParts = (S.pParts || []).filter(k => pParts().some(pt => pt.key === k));
@@ -854,7 +896,7 @@ export function createSetup(root, { books, trivia, triviaCats, defaultTime, onCh
   /* ---------------- 클릭 처리 ---------------- */
   root.addEventListener('click', async e => {
     if (e.target === pk) { closePicker(); return; }
-    const t = e.target.closest('[data-book],[data-chip],[data-act],[data-set],[data-step],[data-tog],[data-kind],[data-cls],[data-gpart],[data-gtype],[data-ppart],[data-ptype],[data-ltab],[data-mix],[data-sload],[data-sdel]');
+    const t = e.target.closest('[data-book],[data-chip],[data-rel],[data-act],[data-set],[data-step],[data-tog],[data-kind],[data-cls],[data-gpart],[data-gtype],[data-ppart],[data-ptype],[data-ltab],[data-mix],[data-sload],[data-sdel]');
     if (!t || !root.contains(t) || t.disabled) return;
     if (t.closest('#sTrivia') || t.closest('#sSave')) return;
     viewAuto = false;
@@ -888,9 +930,14 @@ export function createSetup(root, { books, trivia, triviaCats, defaultTime, onCh
       }
       selectBook(t.dataset.book); return;
     }
+    if (t.dataset.rel) {
+      S.rel = cleanRel(t.dataset.rel); sample = null;
+      renderRel(); renderChips(); gridDirty = true; if (pickerOpen) renderGrid(); syncSel(); return;
+    }
     if (t.dataset.chip != null) {
       const g = chipGroups()[+t.dataset.chip];
       setRange(g.ns, !g.ns.every(n => sel.has(n)));
+      if (foldable() && book.units && g.ns.length && g.ns.every(n => sel.has(n))) { openUnits.add(book.units.find(u => book.words.some(w => w.n === g.ns[0] && w.unit === u))); gridDirty = true; if (pickerOpen) renderGrid(); }
       syncSel(); return;
     }
     if (t.dataset.kind) {
@@ -919,12 +966,12 @@ export function createSetup(root, { books, trivia, triviaCats, defaultTime, onCh
     const fromTo = () => {
       let a = +$('#sFrom', root).value || 1, b = +$('#sTo', root).value || a;
       if (a > b) [a, b] = [b, a];
-      return book.words.filter(w => w.n >= a && w.n <= b).map(w => w.n);
+      return vis().filter(w => w.n >= a && w.n <= b).map(w => w.n);
     };
     if (act === 'addRange') { setRange(fromTo(), true); syncSel(); }
     else if (act === 'onlyRange') { sel.clear(); setRange(fromTo(), true); syncSel(); }
-    else if (act === 'all') { setRange(book.words.map(w => w.n), true); syncSel(); }
-    else if (act === 'none') { sel.clear(); sample = null; syncSel(); }
+    else if (act === 'all') { setRange(vis().map(w => w.n), true); syncSel(); }
+    else if (act === 'none') { if (S.rel === 'all' || !book.hasRel) sel.clear(); else setRange(vis().map(w => w.n), false); sample = null; syncSel(); }
     else if (act === 'randomOn') { S.randomOn = !S.randomOn; t.classList.toggle('on', S.randomOn); sample = null; syncSel(); }
     else if (act === 'reroll') { sample = null; usableWords(); renderOpts(); changed(); t.animate([{ transform: 'rotate(-4deg)' }, { transform: 'rotate(4deg)' }, { transform: 'none' }], 300); }
     else if (act === 'triviaPick') openTrivia();
@@ -1035,7 +1082,7 @@ export function createSetup(root, { books, trivia, triviaCats, defaultTime, onCh
   /* ---------------- 설정 → 서버 config ---------------- */
   function buildConfig() {
     const words = usableWords();
-    const toW = w => ({ id: `${w._b}:${w.n}`, word: w.word, meaning: w.meaning, pos: w.pos || '', pic: w.pic || '' });
+    const toW = w => ({ id: `${w._b}:${w.n}`, word: w.word, meaning: w.meaning, pos: w.pos || '', pic: w.pic || '', grp: w.rel ? `${w.unit || ''}|${w.rel}`.slice(0, 24) : '' });
     const bell = S.style === 'bell', race = S.style === 'race', boss = S.style === 'boss', tile = S.style === 'tile', solo1 = bell || race || boss || tile;
     const triv = S.triviaOn && !bell ? trivia.filter(t => triviaSel.has(t.id)).map(t => ({ id: t.id, q: t.q, choices: t.choices, answer: t.answer, pic: t.pic || '' })) : [];
     return {
@@ -1045,7 +1092,7 @@ export function createSetup(root, { books, trivia, triviaCats, defaultTime, onCh
       count: S.useWords ? Math.max(1, Math.min(S.count, words.length || 1)) : 0,
       time: { ...S.time },
       words: S.useWords ? words.map(toW) : [],
-      pool: incBooks().flatMap(b => b.words.map(w => ({ id: `${b.id}:${w.n}`, word: w.word, meaning: w.meaning, pos: w.pos || '' }))),
+      pool: incBooks().flatMap(b => b.words.map(w => ({ id: `${b.id}:${w.n}`, word: w.word, meaning: w.meaning, pos: w.pos || '', grp: w.rel ? `${w.unit || ''}|${w.rel}`.slice(0, 24) : '' }))),
       trivia: triv,
       triviaEvery: S.triviaOn && triv.length ? S.triviaEvery : 0,
       boardEvery: solo1 ? 0 : S.boardEvery, auto: !!S.auto, autoSec: [3, 6, 10].includes(+S.autoSec) ? +S.autoSec : 6, finalBoost: !solo1 && S.finalBoost !== false, typo: !!S.typo,
