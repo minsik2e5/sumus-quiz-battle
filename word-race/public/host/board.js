@@ -241,7 +241,7 @@ export function createBoard(root, finalRoot, ctx) {
     const hs = ctx.state.hex || {}, round = hr?.round || hs.round || 1, rounds = hr?.rounds || hs.rounds || 1;
     const res = new Map((hr?.results || []).map(r => [r.pid, r])), winners = new Set(hr?.winners || []);
     const fsec = ms => (ms / 1000).toFixed(1) + '초';
-    const rk = ranking.slice().sort((a, b) => a.rank - b.rank), top = rk.slice(0, 9);
+    const rk = ranking.slice().sort((a, b) => a.rank - b.rank), top = rk.slice(0, 7);
     root.className = 'screen board solo';
     root.innerHTML = `
       <div class="board-title"><h1>${icon('chart-bar')}${round}/${rounds}판 결과</h1><small>이번 판 버틴 시간 · 합계가 많을수록 위</small></div>

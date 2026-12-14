@@ -80,7 +80,7 @@ html.season-winter .hx-vig { background: radial-gradient(ellipse at 50% 50%, rgb
 .hxr-t span small { font: 800 14px/1.2 Pretendard, sans-serif; color: #9A8FA8; margin-bottom: 2px; }
 .hxr-t .tot { background: #EFE9FF; color: #6B55C9; }
 .hxr-t .win { background: #DDF7EE; color: #12A07E; }
-.hxr-next { position: absolute; left: 50%; bottom: 52px; transform: translateX(-50%); width: 760px; display: flex; align-items: center; gap: 22px; background: #fff; border-radius: 999px; padding: 18px 36px 14px 34px; box-shadow: 0 6px 0 #E8DCEF, 0 18px 40px -12px rgba(120, 80, 150, .4); }
+.hxr-next { position: absolute; left: 50%; bottom: 34px; transform: translateX(-50%); width: 760px; display: flex; align-items: center; gap: 22px; background: #fff; border-radius: 999px; padding: 18px 36px 14px 34px; box-shadow: 0 6px 0 #E8DCEF, 0 18px 40px -12px rgba(120, 80, 150, .4); }
 .hxr-next b { font: 400 40px/1 Ssurround, sans-serif; color: #6B55C9; white-space: nowrap; } .hxr-next b em { font-style: normal; font-size: 60px; color: #E0502A; }
 .hxr-next .bar { flex: 1; height: 26px; border-radius: 999px; background: #EFE9FF; overflow: hidden; } .hxr-next .bar i { display: block; height: 100%; width: 100%; transform-origin: 0 50%; border-radius: 999px; background: linear-gradient(90deg, #A98BFF, #7C5CF0); }
 .hxr-next .btn { flex: none; }

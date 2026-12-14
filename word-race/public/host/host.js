@@ -799,7 +799,9 @@ async function start() {
 }
 
 // 최종 화면 '한 번 더': 서버가 같은 친구들·같은 설정으로 새 판을 시작한다 ({t:'again'} → countdown)
+let againAt = 0;
 function again() {
+  againAt = Date.now();
   board.stop(); game.stop(); state.leader = null; $('#scrFinal').innerHTML = '';
   document.getElementById('earlyNote')?.remove(); document.getElementById('ptsCard')?.classList.remove('show');
   send({ t: 'again' });
@@ -1006,7 +1008,7 @@ function onMsg0(m) {
       }
       state.phase = 'final'; setAutoEnds(0);
       state.ranking = m.ranking || state.ranking; state.teams = m.teams || state.teams;
-      game.stop();
+      game.stop(); if (state.hex) game.setHex(true);   // 화면 전환이 끝날 때까지 문제 화면 요소가 비치지 않게
       if (race || raceP) dropRace();   // 시상식은 무대가 맡는다 (state.race 는 점수 단위 m 때문에 남겨 둠)
       if (tile || tileP) { if (m.tile) setTileState({ tl: m.tile.tl, pos: m.tile.pos }); dropTile(); }
       if (state.hex || hex || hexP) { if (m.hex) state.hex = { ...state.hex, ...m.hex, running: false }; dropHex(); }
@@ -1050,6 +1052,7 @@ function onHello(m) {
   state.teams = m.teams || [];
   setPlayers(m.players || []);
   // 설정: lobby 면 내 설정을 서버로, 아니면 서버 것 사용
+  if (state.phase === 'lobby' && Date.now() - againAt < 3000) { renderCtrl(); return; }   // '한 번 더': 서버가 곧바로 새 판을 시작하니 대기실 설정을 보내지 않는다
   if (state.phase === 'lobby') {
     if (state.race || race) { state.race = null; dropRace(); }
     if (state.tile || tile) { state.tile = null; dropTile(); }
