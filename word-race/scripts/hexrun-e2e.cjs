@@ -24,7 +24,7 @@ const FAKE = ['홍길동', '김하나', '이두리', '박세찬', '강바다', '
   const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, deviceScaleFactor: 2 });
   const p = await ctx.newPage();
-  const errs = []; p.on('pageerror', (e) => errs.push(e.message));
+  const errs = []; p.on('pageerror', (e) => errs.push(e.message)); p.on('console', (m) => { if (m.type() === 'error' || /hexrun/.test(m.text())) { if (!/vibrate/.test(m.text())) errs.push(m.text().slice(0, 160)); } });
   try {
     await p.goto(`${BASE}/play?code=${code}&dbg=1`);
     await p.waitForTimeout(1200);
@@ -92,7 +92,7 @@ const FAKE = ['홍길동', '김하나', '이두리', '박세찬', '강바다', '
       }
       const s = await st();
       if (pending && Date.now() - pending.t > 1300) { if (!s.fall && !s.out && s.layer === pending.layer) jumpOk++; pending = null; }
-      if (!shot && Date.now() - T0 > 6000 && SHOTS) { shot = 1; await p.screenshot({ path: path.join(SHOTS, `e2e-${VIEW}.png`) }); }
+      if (!shot && Date.now() - T0 > 2500 && SHOTS) { shot = 1; await p.screenshot({ path: path.join(SHOTS, `e2e-${VIEW}.png`) }); }
       if (s.out || s.scr === 's-final') { R.diedAtSec = +((Date.now() - T0) / 1000).toFixed(1); break; }
     }
     await tp('touchEnd', []);
@@ -101,7 +101,7 @@ const FAKE = ['홍길동', '김하나', '이두리', '박세찬', '강바다', '
     R.survived30 = R.surviveSec >= 30 || (s.scr === 's-final' && !s.out);
     R.jumpTries = jumps; R.jumpOk = jumpOk;
     R.latencyMs = await p.evaluate(() => window.__lat.map((v) => Math.round(v)));
-    R.quality = await p.evaluate(() => window.__hexDbg.r3 && window.__hexDbg.r3.q); R.fps = await p.evaluate(() => window.__hexDbg.r3 && Math.round(window.__hexDbg.r3.fps));
+    R.quality = await p.evaluate(() => window.__hexDbg.r3 && window.__hexDbg.r3.q); R.fps = await p.evaluate(() => window.__hexDbg.r3 && Math.round(window.__hexDbg.r3.fps)); R.programs = await p.evaluate(() => { const st = window.__hexDbg.r3.sc && window.__hexDbg.r3.sc.stats(); return st && st.programs; });
     R.errors = errs;
   } catch (e) { R.error = String(e.message || e).slice(0, 200); }
   console.log(JSON.stringify(R, null, 1));

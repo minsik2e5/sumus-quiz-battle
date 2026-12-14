@@ -45,7 +45,7 @@ export function createHexrun(ctx) {
     stat: { n: 0, sum: 0, max: 0, snaps: 0 }, others: new Map(), squash: 0, air: false, cam: { x: 0, y: 0 }, camSnap: true, ringP: 0,
   };
   S.hex = H;
-  try { if (/[?&]dbg\b/.test(location.search)) window.__hexDbg = H; H.r3 = null; } catch { /* 점검용 */ }
+  try { if (/[?&]dbg\b/.test(location.search)) window.__hexDbg = H; } catch { /* 점검용 */ }
   let clk = 0;                                       // 판 안의 내 시계(ms). 멈춤 중에는 가지 않는다
   let raf = 0, lastTs = 0, mounted = false, wasPaused = false, unconfAt = 0, msgTimer = 0, hintAt = 0;
   const E = {};                                      // 자주 쓰는 요소
@@ -54,7 +54,8 @@ export function createHexrun(ctx) {
   const ST = { pid: null, ox: 0, oy: 0, R: 56 };     // 조이스틱 손가락
   const cache = { note: '', floor: '', alive: '', time: '', cd: -1, ready: null, urgent: null, spec: '' };
   let avImg = null, avSig = '';
-  const R3 = { ready: false, loading: false, failed: false, off: false, on: false, camA: -Math.PI / 2, camY: undefined, q: 3, qT0: 0, qSum: 0, qN: 0, qGood: 0, rad: 11, dustN: 14, friendN: 8, dpr: 1.5, fps: 0 };
+  const R3 = { ready: false, loading: false, failed: false, off: false, on: false, camA: -Math.PI / 2, camY: undefined, q: 2, qT0: 0, qSum: 0, qN: 0, qGood: 0, fps: 0, sc: null, boardKey: '' };
+  H.r3 = R3;
 
   const myId = () => (H.sb ? cellOf(H.layer, H.b.x, H.b.y) : -1);
   function cellOf(layer, x, y) { const h = xyToHex(x, y); return H.sb.at(layer, h.q, h.r); }
@@ -109,6 +110,7 @@ export function createHexrun(ctx) {
     if (Array.isArray(b.pl)) takePlayers(b.pl, true);
     if (H.out && H.me >= 0 && !H.lastedMs) H.lastedMs = H.ms;
     cache.spec = '';
+    H.block = b; if (R3.sc) syncScene(false);
   }
 
   /** 새 판 (카운트다운): 지난 판 기록을 지운다 */
@@ -119,6 +121,7 @@ export function createHexrun(ctx) {
     unconf.clear();
     IN.j = 0; IN.sx = IN.sy = IN.sj = null;
     cache.spec = '';
+    R3.boardKey = ''; H.block = null; if (R3.sc) { try { R3.sc.stop(); } catch { /* */ } }
   }
 
   // ---------------------------------------------------------------- 서버 위치 받기
@@ -216,6 +219,7 @@ export function createHexrun(ctx) {
   function tick(m) {
     if (!H.ready || !H.sb) return;
     const tp = performance.now();
+    if (R3.sc) { try { R3.sc.applyTick(m); } catch (e) { console.warn('[hexrun] applyTick', e); } }
     if (typeof m.ms === 'number') { H.ms = m.ms; H.msAt = tp; }
     if (typeof m.alive === 'number') H.alive = m.alive;
     // 서버에서 보낸 지 얼마나 지났나 → 왕복 시간 추정 (내 입력도 그만큼 늦게 서버에 닿는다)
@@ -702,157 +706,79 @@ export function createHexrun(ctx) {
     }
   }
 
-  // ---------------------------------------------------------------- 3인칭 3D 추격 뷰 (three.js, hexrun 일 때만 지연 로드)
-  // 예측·보정·입력은 위 코드 그대로고 그림만 다르다. 새 셰이더·그림자맵·후처리 없음 (기본 재질 + 인스턴스 타일).
-  // 안 되면(저사양·WebGL 실패·처음 3초 평균 fps < 24) 위 2D 미니맵으로 자동 돌아간다. '간단 화면' 버튼으로 직접 바꿀 수도 있다.
-  const DY = 3.2, TH3 = 0.7, RT3 = 0.95, CAM_DIST = 10, CAM_PITCH = 57 * Math.PI / 180;
+  // ---------------------------------------------------------------- 3인칭 3D 추격 뷰 (/shared/hexscene.js — 빔과 같은 타일·캐릭터·연출)
+  // 예측·보정·입력은 위 코드 그대로고 그림만 공용 장면 모듈이 그린다. 내 캐릭터는 setSelf 로 내 예측 위치를 넘긴다.
+  // 느린 폰은 2D 로 바꾸지 않고 품질 단계(0~3)만 낮춘다. 2D 미니맵은 WebGL 자체가 안 될 때만.
   const lsGet = (k) => { try { return localStorage.getItem(k); } catch { return null; } };
-  const lsSet = (k, v) => { try { localStorage.setItem(k, v); } catch { /* */ } };
   const angDiff = (a, b) => { let d = (a - b) % (Math.PI * 2); if (d > Math.PI) d -= Math.PI * 2; if (d < -Math.PI) d += Math.PI * 2; return d; };
 
   /** 지금 카메라가 보는 방향 (평면 좌표). 2D 에서는 늘 화면 위(-y) */
   function camFwd() { return R3.on ? { x: Math.cos(R3.camA), y: Math.sin(R3.camA) } : { x: 0, y: -1 }; }
-
   function glOk() {
     try { const c = document.createElement('canvas'); return !!(c.getContext('webgl2') || c.getContext('webgl')); } catch { return false; }
   }
+  // 학생 목록이 폰에는 없다: 친구들은 번호로 정한 동물·색(이름표 없음), 나는 내 캐릭터
+  const ANIMALS3 = ['bear', 'bunny', 'cat', 'penguin', 'chick', 'frog', 'pig', 'panda', 'fox', 'hamster', 'koala', 'tiger'];
+  const otherAvatar = (i) => ({ animal: ANIMALS3[i % ANIMALS3.length], color: (i * 3 + 1) % 10 });
 
-  /** 3D 준비 (한 번만). 끝나면 R3.ready, 실패하면 R3.failed */
   async function init3d() {
     if (R3.loading || R3.ready || R3.failed) return;
-    if (!glOk()) { R3.failed = true; return; }   // WebGL 자체가 안 될 때만 2D 미니맵
+    if (!glOk()) { R3.failed = true; return; }
     R3.loading = true;
     try {
-      const T = await import('three');
-      const [clay, host, env] = await Promise.all([import('/shared/clay.js'), import('/host/tile.js'), import('/vendor/RoomEnvironment.js')]);
-      build3d(T, clay, host.bakeAvatar, env.RoomEnvironment);
+      const mod = await import('/shared/hexscene.js');
+      const box = document.createElement('div'); box.className = 'hx-gl'; box.setAttribute('aria-hidden', 'true');
+      $('s-hex').insertBefore(box, $('s-hex').firstChild);
+      R3.box = box;
+      R3.sc = mod.createHexScene(box, { mode: 'chase', quality: R3.q, autoQuality: false, tags: false, sfx: () => { } });
       R3.ready = true;
+      syncScene(true);
     } catch (e) {
-      console.warn('[hexrun] 3D 준비 실패 → 간단 화면', e);
+      console.warn('[hexrun] 3D 준비 실패 → 미니맵', e);
       R3.failed = true;
     }
     R3.loading = false;
     sync3d();
   }
 
-  function build3d(T, clay, bakeAvatar, RoomEnvironment) {
-    const r = R3;
-    r.T = T;
-    const renderer = new T.WebGLRenderer({ antialias: false, alpha: true, powerPreference: 'high-performance' });
-    renderer.setClearColor(0, 0);
-    const el = renderer.domElement;
-    el.className = 'hx-gl'; el.setAttribute('aria-hidden', 'true');
-    $('s-hex').insertBefore(el, $('s-hex').firstChild);
-    const scene = new T.Scene();
-    clay.clayLook(T, renderer, scene, RoomEnvironment);
-    scene.fog = new T.Fog(0xE9E3FA, 12, 21);
-    const cam = new T.PerspectiveCamera(52, 1, 0.3, 80);
-    const k = clay.clayKit(T);
-    const own = [];
-    const grad = new T.DataTexture(new Uint8Array([170, 170, 170, 255, 215, 215, 215, 255, 255, 255, 255, 255]), 3, 1, T.RGBAFormat);
-    grad.magFilter = grad.minFilter = T.NearestFilter; grad.needsUpdate = true;
-    // 타일: 육각 기둥 (꼭짓점이 +z 쪽 = 평면 y 방향으로 뾰족), 윗면 1 · 옆면 0.78 로 정점 색
-    const cg = new T.CylinderGeometry(RT3, RT3, TH3, 6, 1);
-    const nor = cg.attributes.normal, col = new Float32Array(nor.count * 3);
-    for (let i = 0; i < nor.count; i++) { const v = nor.getY(i) > 0.5 ? 1 : 0.76; col[i * 3] = col[i * 3 + 1] = col[i * 3 + 2] = v; }
-    cg.setAttribute('color', new T.BufferAttribute(col, 3));
-    const tileMat = new T.MeshToonMaterial({ color: 0xffffff, vertexColors: true, gradientMap: grad });
-    const mkIM = (cap) => { const m = new T.InstancedMesh(cg, tileMat, cap); m.frustumCulled = false; m.count = 0; m.setColorAt(0, new T.Color(1, 1, 1)); scene.add(m); return m; };
-    r.im = [mkIM(260), mkIM(8)];   // 0: 내 층
-    r.floorMat = new T.MeshBasicMaterial({ color: 0xffffff });
-    r.floor = new T.Mesh(new T.CircleGeometry(40, 20).rotateX(-Math.PI / 2), r.floorMat); scene.add(r.floor);
-    // 달릴 때 먼지
-    r.dust = [];
-    const dg = new T.SphereGeometry(0.2, 6, 5), dm = new T.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.6, depthWrite: false });
-    for (let i = 0; i < 14; i++) { const m = new T.Mesh(dg, dm); m.visible = false; scene.add(m); r.dust.push({ m, t: 1, x: 0, y: 0, z: 0, vx: 0, vz: 0 }); }
-    r.dustAt = 0; r.dustI = 0;
-    // 캐릭터 굽기에 쓰는 공용 재질 (빔 화면과 같은 방식)
-    const kartMat = new T.MeshToonMaterial({ color: 0xffffff, vertexColors: true, gradientMap: k.grad });
-    const vcBasic = new T.MeshBasicMaterial({ color: 0xffffff, vertexColors: true });
-    const bakeShared = { toon: kartMat, basic: vcBasic, outline: k.outline, cached: k.cached };
-    // 그림자 · 발 아래 고리
-    const shMat = new T.MeshBasicMaterial({ color: 0x23305E, transparent: true, opacity: 0.3, depthWrite: false });
-    r.shadow = new T.Mesh(new T.CircleGeometry(0.8, 18).rotateX(-Math.PI / 2), shMat); scene.add(r.shadow);
-    r.ringMat = new T.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.95, depthWrite: false, side: T.DoubleSide });
-    r.ring = new T.Mesh(new T.RingGeometry(0.78, 0.98, 28).rotateX(-Math.PI / 2), r.ringMat); r.ring.visible = false; scene.add(r.ring);
-    // 친구 (단순 모양: 동그란 몸 + 눈), 같은 층에서 가까운 8명까지
-    const bodyG = new T.SphereGeometry(0.62, 12, 9), eyeG = new T.SphereGeometry(0.09, 6, 5), eyeM = new T.MeshBasicMaterial({ color: 0x23305E });
-    r.friends = [];
-    for (let i = 0; i < 8; i++) {
-      const g = new T.Group(), body = new T.Mesh(bodyG, new T.MeshToonMaterial({ color: FRIEND_C[i % FRIEND_C.length], gradientMap: grad }));
-      body.position.y = 0.62; g.add(body);
-      for (const sx of [-1, 1]) { const e = new T.Mesh(eyeG, eyeM); e.position.set(sx * 0.22, 0.74, 0.55); g.add(e); }
-      g.visible = false; scene.add(g);
-      r.friends.push({ g, body, sh: new T.Mesh(shadowGeo(T), shMat) });
-      scene.add(r.friends[i].sh); r.friends[i].sh.scale.setScalar(0.7);
-    }
-    // 내 캐릭터: 아직 안 만들어졌으면 단순 모양, 만들어지면 동물 친구로 바꾼다 (clay.js buildAvatar)
-    r.me = new T.Group(); r.mePivot = new T.Group(); r.me.add(r.mePivot); scene.add(r.me);
-    const stand = new T.Mesh(bodyG, new T.MeshToonMaterial({ color: new T.Color(colorHex(S.avatar && S.avatar.color)), gradientMap: grad }));
-    stand.position.y = 0.62; stand.scale.setScalar(0.9); r.mePivot.add(stand); r.stand = stand;
-    r.scene = scene; r.cam = cam; r.renderer = renderer; r.clay = clay; r.bakeAvatar = bakeAvatar; r.bakeShared = bakeShared; r.own = own;
-    setTimeout(() => buildMe(), 0);
-    r.tmp = { c: new T.Color(), m: new T.Matrix4(), base: LAYER.map((l) => new T.Color(l.face)), sky: new T.Color(SKY), white: new T.Color(0xffffff), dim: new T.Color(0xE4DDF8), look: new T.Vector3() };
-    setQuality(r.q);
-  }
-  const shadowGeo = (T) => (R3.sgeo || (R3.sgeo = new T.CircleGeometry(0.8, 14).rotateX(-Math.PI / 2)));
-
-  function buildMe() {
-    const r = R3;
+  /** 서버 상태 블록(welcome·countdown) → 장면. 판이 바뀌었을 때만 판을 다시 만든다 */
+  function syncScene(force) {
+    const sc = R3.sc, b = H.block;
+    if (!sc || !b || !H.sb) return;
     try {
-      const av = r.clay.buildAvatar(r.T, S.avatar || {});
-      av.group.traverse((o) => { if (o.isMesh) { o.castShadow = false; o.receiveShadow = false; } });
-      av.group.scale.setScalar(0.95);
-      try { r.bakeAvatar(av, r.bakeShared); } catch (e) { console.warn('[hexrun] bake', e); }
-      r.mePivot.add(av.group);
-      if (r.stand) { r.mePivot.remove(r.stand); r.stand = null; }
-      r.av = av;
-      setQuality(r.q);
-    } catch (e) { console.warn('[hexrun] 캐릭터 3D 실패 (단순 모양 유지)', e); }
+      sc.setTiming({ tickMs: H.tickMs, stepMs: H.stepMs, fallMs: H.fallMs });
+      sc.setRoster(H.roster);
+      sc.setPlayers(H.roster.map((pid, i) => ({ pid, name: '', avatar: i === H.me ? (S.avatar || otherAvatar(i)) : otherAvatar(i) })));
+      if (force || R3.boardKey !== H.key) { sc.setBoard(b.radii, typeof b.tl === 'string' ? b.tl : undefined); R3.boardKey = H.key; }
+      else if (typeof b.tl === 'string') sc.setTiles(b.tl);
+      if (Array.isArray(b.pl)) sc.placeRows(b.pl, b.tick || 0);
+      if (H.running) sc.setRunning(true);
+      sc.setPaused(!!S.paused);
+      setQuality(R3.q);
+    } catch (e) { console.warn('[hexrun] 장면 동기화 실패', e); }
   }
 
-  function resize3d() {
-    const r = R3;
-    if (!r.renderer) return;
-    const b = $('s-hex').getBoundingClientRect();
-    const w = Math.max(80, Math.round(b.width)), h = Math.max(80, Math.round(b.height));
-    r.renderer.setPixelRatio(Math.min(r.dpr || 1.5, window.devicePixelRatio || 1));
-    r.renderer.setSize(w, h, false);
-    r.cam.aspect = w / h; r.baseFov = w > h ? 40 : 52; r.cam.fov = r.baseFov; r.cam.updateProjectionMatrix();
-  }
-
-  /** 3D 를 쓸 수 있고 켜져 있으면 3D 로 */
   function sync3d() {
-    if (H.r3 === null) H.r3 = R3;
     const on = R3.ready && !R3.failed;
     if (on !== R3.on) {
-      R3.on = on; R3.t0 = 0; R3.frames = 0;
+      R3.on = on; R3.qT0 = 0;
       if (on) R3.camA = -Math.PI / 2;
       H.camSnap = true;
       if (!on && E.g) E.g.clearRect(0, 0, E.w, E.h);
     }
-    if (R3.renderer) R3.renderer.domElement.style.display = on ? 'block' : 'none';
     $('s-hex').classList.toggle('hx-3d', on);
+    if (on && R3.sc) { if (spectator()) R3.sc.stop(); else if (raf) R3.sc.start(); }
     if (IN.rx || IN.ry) applyInput();
   }
-  /** 느린 폰은 2D 로 바꾸지 않고 3D 안에서 품질 단계(0~3)를 낮춘다: 3초마다 평균 프레임 시간을 보고 내리고, 올리는 건 두 번 연속 여유로울 때만 */
-  const QUAL = [
-    { dpr: 1.0, rad: 7.5, dust: 0, friends: 4, lod: true },
-    { dpr: 1.0, rad: 9, dust: 5, friends: 6, lod: false },
-    { dpr: 1.25, rad: 10, dust: 10, friends: 8, lod: false },
-    { dpr: 1.5, rad: 11, dust: 14, friends: 8, lod: false },
-  ];
+  const resize3d = () => { try { R3.sc && R3.sc.resize(); } catch { /* */ } };
+
+  /** 품질 단계 0~3 (같은 모델·타일·연출, 해상도와 개수만). 느리면 내리고, 올리는 건 두 번 연속 여유로울 때만 */
   function setQuality(q) {
-    const r = R3, c = QUAL[clamp(q, 0, 3)];
-    r.q = clamp(q, 0, 3); r.dpr = c.dpr; r.rad = c.rad; r.dustN = c.dust; r.friendN = c.friends;
-    if (r.stand) r.stand.visible = true;
-    if (r.av) r.av.group.visible = !c.lod;   // 가장 낮은 단계: 캐릭터를 단순 모양으로
-    if (r.stand && r.av) r.stand.visible = c.lod;
-    if (r.scene && r.scene.fog) { r.scene.fog.near = c.rad + 1; r.scene.fog.far = c.rad + 10; }
-    resize3d();
+    R3.q = clamp(q | 0, 0, 3);
+    try { if (R3.sc && R3.sc.quality !== R3.q) R3.sc.setQuality(R3.q); } catch { /* */ }
   }
   function adaptQuality(dtms) {
-    if (!R3.on || document.hidden || !H.running || S.paused) { R3.qT0 = 0; return; }
+    if (!R3.on || document.hidden || !H.running || S.paused || spectator()) { R3.qT0 = 0; return; }
     if (!R3.qT0) { R3.qT0 = performance.now(); R3.qSum = 0; R3.qN = 0; return; }
     R3.qSum += dtms; R3.qN++;
     if (performance.now() - R3.qT0 < 3000) return;
@@ -863,125 +789,26 @@ export function createHexrun(ctx) {
     else R3.qGood = 0;
   }
 
-    function draw3d(dtms) {
-    const r = R3;
-    if (!r.ready || !r.renderer || !H.ready || !H.sb || spectator()) { if (r.renderer && spectator()) r.renderer.domElement.style.visibility = 'hidden'; return; }
-    r.renderer.domElement.style.visibility = 'visible';
-    const dt = dtms / 1000, b = H.b, sb = H.sb, lay = H.layer, tm = r.tmp;
-    updCam(dtms);
-    // 카메라 방향: 달리는 쪽으로 천천히 돈다 (바로 뒤로 달리면 돌리지 않는다)
+  /** 매 프레임: 카메라 방향 · 내 예측 위치 · 카메라 설정을 장면에 넘긴다 */
+  function draw3d(dtms) {
+    const sc = R3.sc;
+    if (!sc || !H.ready || !H.sb) return;
+    if (spectator()) { if (sc.active) sc.stop(); return; }
+    if (!sc.active) sc.start();
+    const dt = dtms / 1000, b = H.b, fall = H.fall;
     const sp = Math.hypot(b.vx, b.vy);
-    if (sp > 1 && !H.fall) {
-      const d = angDiff(Math.atan2(b.vy, b.vx), r.camA);
-      // 손가락이 거의 앞쪽(카메라 방향)일 때만 빨리 따라 돈다. 옆으로 밀 때까지 같이 돌면 제자리를 빙빙 돌게 되므로 아주 천천히만
+    // 카메라 방향: 손가락이 거의 앞쪽일 때만 빨리, 아니면 아주 천천히 달리는 쪽으로 돈다 (옆으로 밀 때 같이 돌면 제자리를 빙빙 돈다)
+    if (sp > 1 && !fall) {
+      const d = angDiff(Math.atan2(b.vy, b.vx), R3.camA);
       const mag = Math.hypot(IN.rx, IN.ry), fwd = mag > 5 ? -IN.ry / mag : 0;
-      if (Math.abs(d) < 2.5) r.camA += d * (1 - Math.exp(-(fwd > 0.8 ? 1.6 : 0.25) * dt)) * Math.min(1, sp / MV.VMAX);
+      if (Math.abs(d) < 2.5) R3.camA += d * (1 - Math.exp(-(fwd > 0.8 ? 1.6 : 0.25) * dt)) * Math.min(1, sp / MV.VMAX);
     }
-    const gy = -lay * DY;
-    if (r.camY === undefined) r.camY = gy; else r.camY += (gy - r.camY) * (1 - Math.exp(-5 * dt));   // 층이 바뀌면 카메라가 부드럽게 내려옴
-    // ---- 타일 (내 층 · 한 층 아래) ----
-    fillLayer(r.im[0], lay, false);
-    r.im[1].count = 0;
-    // 구멍 아래는 다음 층 색의 불투명한 바닥 (비쳐 보이지 않고, 층이 바뀌는 것이 한눈에 보인다). 맨 아래층이면 어두운 낭떠러지 색
-    r.floor.position.set(H.cam.x, -(lay + 1) * DY - TH3, H.cam.y);
-    r.floorMat.color.set(lay + 1 < sb.L ? look(lay + 1).side : '#4B4F8A');
-    // ---- 내 캐릭터 ----
-    const fall = H.fall;
-    let hgt = 0, fy = 0, sx = 1, sy = 1;
-    if (b.jt > 0) hgt = Math.sin(Math.PI * (1 - b.jt / MV.JUMP_T)) * JH();
-    if (fall) { const p = fall.prog || 0; fy = -DY * p * p * 1.05; }
-    if (H.squash > 0) { sx = 1 + 0.35 * H.squash; sy = 1 - 0.3 * H.squash; }
-    if (!fall && sp > 0.2 && b.jt <= 0) { sx *= 1 + 0.04 * Math.sin(clk / 55); sy *= 1 - 0.04 * Math.sin(clk / 55); }
-    r.me.position.set(b.x, gy + hgt + fy, b.y);
-    const want = Math.atan2(b.fx, b.fy);
-    r.yaw = r.yaw === undefined ? want : r.yaw + angDiff(want, r.yaw) * (1 - Math.exp(-14 * dt));
-    r.me.rotation.y = r.yaw;
-    const spf = clamp(sp / MV.VMAX, 0, 1.2), stride = Math.sin(clk / 85);
-    r.mePivot.rotation.x = Math.min(0.42, spf * 0.38) * (b.jt > 0 ? 0.5 : 1);   // 달리는 쪽으로 몸을 기울임
-    r.mePivot.rotation.z = (b.jt > 0 || fall ? 0 : stride * 0.1 * spf);          // 발 구르는 좌우 흔들림
-    r.mePivot.position.y = (b.jt > 0 || fall ? 0 : Math.abs(stride) * 0.2 * spf);  // 통통
-    // 먼지: 달릴 때 발 뒤에서 퐁퐁
-    if (!fall && b.jt <= 0 && sp > 1.2 && r.dustN > 0 && clk - r.dustAt > 85) {
-      r.dustAt = clk; const d = r.dust[r.dustI++ % Math.max(1, r.dustN)];
-      d.t = 0; d.x = b.x - b.fx * 0.4; d.y = gy + 0.15; d.z = b.y - b.fy * 0.4; d.vx = -b.fx * 0.6 + (Math.random() - 0.5) * 0.8; d.vz = -b.fy * 0.6 + (Math.random() - 0.5) * 0.8; d.m.visible = true;
-    }
-    for (let di = 0; di < r.dust.length; di++) {
-      const d = r.dust[di];
-      if (di >= r.dustN) { d.m.visible = false; continue; }
-      if (d.t >= 1) { d.m.visible = false; continue; }
-      d.t += dt / 0.45; d.m.position.set(d.x + d.vx * d.t, d.y + d.t * 0.7, d.z + d.vz * d.t); d.m.scale.setScalar(Math.max(0.01, 1.3 - d.t * 1.1));
-    }
-    r.mePivot.scale.set(sx, sy, sx);
-    if (r.av) { try { r.av.tick(dt, clk / 1000); const mood = fall ? 'wow' : 'idle'; if (r.mood !== mood) { r.mood = mood; r.av.setMood(mood); } } catch { /* */ } }
-    // 그림자 (땅에 남음) · 발 아래 칸 남은 시간 고리
-    const lift = clamp(hgt / JH(), 0, 1);
-    r.shadow.position.set(b.x, gy + 0.04, b.y);
-    r.shadow.scale.setScalar((1 - 0.4 * lift) * (fall ? Math.max(0.2, 1 - (fall.prog || 0)) : 1));
-    r.shadow.visible = !fall || (fall.prog || 0) < 0.6;
-    const id = myId();
-    if (!fall && b.jt <= 0 && id >= 0 && H.st[id] === 1) {
-      const rem = 1 - stepProg(id);
-      r.ring.visible = true; r.ring.position.set(b.x, gy + 0.06, b.y);
-      r.ring.scale.setScalar(0.6 + 0.6 * rem);
-      r.ringMat.color.set(rem < 0.45 ? 0xFF4F7B : 0xFFFFFF);
-    } else r.ring.visible = false;
-    // ---- 친구 (같은 층, 가까운 8명) ----
-    const near = [];
-    for (const [i, o] of H.others) if (o.layer === lay && o.mode !== 3) { const d = (o.dx - b.x) ** 2 + (o.dy - b.y) ** 2; if (d < 150) near.push([d, i, o]); }
-    near.sort((a, c) => a[0] - c[0]);
-    for (let k = 0; k < 8; k++) {
-      const f = r.friends[k], e = k < r.friendN ? near[k] : null;
-      if (!e) { f.g.visible = false; f.sh.visible = false; continue; }
-      const [, i, o] = e;
-      let h2 = 0, fy2 = 0;
-      if (o.mode === 1) h2 = Math.sin(Math.PI * clamp(o.prog + (clk - o.at) / 1000 / MV.JUMP_T, 0, 1)) * JH();
-      if (o.mode === 2) { const p = clamp(o.prog + (clk - o.at) / H.fallMs, 0, 1); fy2 = -DY * p * p * 1.05; }
-      f.g.visible = true; f.sh.visible = o.mode !== 2;
-      f.g.position.set(o.dx, gy + h2 + fy2, o.dy);
-      f.g.rotation.y = Math.atan2(o.vx, o.vy || 0.001);
-      f.body.material.color.set(FRIEND_C[i % FRIEND_C.length]);
-      f.sh.position.set(o.dx, gy + 0.04, o.dy);
-    }
-    // ---- 카메라 ----
-    const fx = Math.cos(r.camA), fz = Math.sin(r.camA);
-    const back = CAM_DIST * Math.cos(CAM_PITCH), up = CAM_DIST * Math.sin(CAM_PITCH);
-    const tx = H.cam.x, tz = H.cam.y, ty = r.camY + 0.6 + hgt * 0.45;   // 점프하면 카메라도 살짝 올라감
-    const shk = spf * 0.025 + H.squash * 0.12, shx = Math.sin(clk / 23) * shk, shy = Math.cos(clk / 29) * shk;
-    const fov = (r.baseFov || 52) + spf * 6 + (b.jt > 0 ? 3 : 0);
-    if (Math.abs(r.cam.fov - fov) > 0.05) { r.cam.fov += (fov - r.cam.fov) * (1 - Math.exp(-8 * dt)); r.cam.updateProjectionMatrix(); }
-    // 점프 중에는 카메라가 땅 높이를 유지 (호가 잘 보이게)
-    r.cam.position.set(tx - fx * back + shx, ty + up + shy, tz - fz * back);
-    tm.look.set(tx - fx * 0.2, ty, tz - fz * 0.2);
-    r.cam.lookAt(tm.look);
-    r.renderer.render(r.scene, r.cam);
-  }
-  const JH = () => Math.max(1.6, Math.min(2.8, MV.JUMP_V * MV.JUMP_T * 0.7));   // 점프 호의 보이는 높이 (물리 값에서 계산)
-
-  /** 한 층의 가까운 칸을 인스턴스로 채운다. 밟힌 칸은 하늘색 번쩍·떨림·수축, 사라진 칸은 비워 둠 (아래층이 비침) */
-  function fillLayer(im, layer, dim) {
-    const r = R3, sb = H.sb, tm = r.tmp, el = tm.m.elements, c = tm.c;
-    const lo = sb.off[layer], hi = lo + sb.layers[layer].n, cx0 = H.cam.x, cz0 = H.cam.y, RR = R3.rad * R3.rad;
-    const y0 = -layer * DY - TH3 / 2, base = tm.base[Math.min(tm.base.length - 1, layer)];
-    let n = 0;
-    for (let id = lo; id < hi && n < 258; id++) {
-      const dx = H.cx[id] - cx0, dz = H.cy[id] - cz0;
-      if (dx * dx + dz * dz > RR) continue;
-      const s = H.st[id];
-      if (s === 2) continue;
-      let sc = 1, jx = 0, jz = 0, jy = 0;
-      if (s === 1 && !dim) {
-        const p = stepProg(id);
-        sc = 1 - 0.16 * p;
-        const flash = ((clk / (95 - 60 * p)) | 0) % 2 === 0;
-        c.copy(flash ? tm.white : tm.sky);
-        if (p > 0.6) { jx = (((clk / 35) | 0) % 2 ? 1 : -1) * 0.07; jz = (((clk / 45) | 0) % 2 ? 1 : -1) * 0.05; jy = -0.08 * p; }
-      } else { c.copy(base); if (dim) c.lerp(tm.dim, 0.35); }
-      el[0] = sc; el[5] = 1; el[10] = sc; el[15] = 1; el[1] = el[2] = el[3] = el[4] = el[6] = el[7] = el[8] = el[9] = el[11] = 0;
-      el[12] = H.cx[id] + jx; el[13] = y0 + jy; el[14] = H.cy[id] + jz;
-      im.setMatrixAt(n, tm.m); im.setColorAt(n, c);
-      n++;
-    }
-    im.count = n; im.instanceMatrix.needsUpdate = true; if (im.instanceColor) im.instanceColor.needsUpdate = true;
+    const mode = fall ? 2 : b.jt > 0 ? 1 : 0;
+    const prog = fall ? (fall.prog || 0) : b.jt > 0 ? clamp(1 - b.jt / MV.JUMP_T, 0, 1) : 0;
+    sc.setSelf(H.me, { x: b.x, y: b.y, layer: H.layer, mode, prog, vx: b.vx, vy: b.vy });
+    const spf = clamp(sp / MV.VMAX, 0, 1.2);
+    // 카메라는 내 뒤: 카메라가 있는 방위 = 보는 방향의 반대
+    sc.setCamera({ mode: 'chase', follow: H.me, yaw: Math.atan2(-Math.cos(R3.camA), -Math.sin(R3.camA)), fov: 48 + spf * 6 + (b.jt > 0 ? 3 : 0), shake: 0.5 + spf * 0.5 });
   }
 
   // ---------------------------------------------------------------- 들어오고 나가기
@@ -1004,6 +831,7 @@ export function createHexrun(ctx) {
   }
   function stop() {
     cancelAnimationFrame(raf); raf = 0;
+    if (R3.sc) { try { R3.sc.stop(); } catch { /* */ } }
     if (mounted && H.ready) releaseAll(false);
   }
 
@@ -1013,14 +841,16 @@ export function createHexrun(ctx) {
     if (m.tickMs) H.tickMs = m.tickMs;
     if (m.durMs) H.durMs = m.durMs;
     H.running = true; H.ms = 0; H.msAt = performance.now();
+    if (R3.sc) { try { R3.sc.setRunning(true); } catch { /* */ } }
     IN.j = 0; IN.sx = IN.sy = IN.sj = null;
     H.b.jbuf = 0; H.b.jcd = 0; H.b.jt = 0;
     cache.spec = '';
   }
-  function paused() { releaseAll(false); }
+  function paused() { releaseAll(false); if (R3.sc) { try { R3.sc.setPaused(true); } catch { /* */ } } }
   function resumed(m) {
     if (m && m.hex && typeof m.hex.startAt === 'number') H.startAt = m.hex.startAt;
     H.msAt = performance.now();
+    if (R3.sc) { try { R3.sc.setPaused(false); } catch { /* */ } }
     // 멈춘 동안 서버가 마지막 입력을 기억하고 있으니 0 으로 맞춰 준다 (손가락이 아직 있으면 곧 다시 보낸다)
     if (H.ready && H.running && !spectator()) { IN.sx = 99; IN.sy = 99; IN.sj = IN.j; IN.x = IN.y = 0; doSend(); }
   }
