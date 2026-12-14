@@ -692,7 +692,7 @@ function updateLobbySummary() {
   if (c.t) bits.push(tag('quiz', 'bulb', `상식 ${c.t}`));
   const words = [];
   if ((c.w ? 1 : 0) + (c.g ? 1 : 0) + (c.p ? 1 : 0) > 1) words.push(c.mix === 'block' ? '차례로' : '섞기');
-  words.push(c.style === 'bell' ? `골든벨 · 목숨 ${c.lives}개` : c.style === 'race' ? '카트 레이스' : c.style === 'boss' ? '협동 보스전' : c.mode === 'team' ? `팀전 ${c.teamCount}팀` : '개인전');
+  words.push(c.style === 'bell' ? `골든벨 · 목숨 ${c.lives}개` : c.style === 'race' ? '카트 레이스' : c.style === 'boss' ? '협동 보스전' : c.style === 'tile' ? '사라지는 땅' : c.mode === 'team' ? `팀전 ${c.teamCount}팀` : '개인전');
   words.push(`약 ${c.mins}분`);
   lobby.setSummary(bits.join('') + words.map(w => sep + esc(w)).join(''));
 }

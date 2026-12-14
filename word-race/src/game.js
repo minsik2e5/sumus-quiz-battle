@@ -9,6 +9,8 @@ import {
 } from '../public/shared/protocol.js';
 import { gradeKo, gradeEn, norm, meaningsOverlap, firstMask } from './grade.js';
 import { normAvatar, FREE_ITEMS } from '../public/shared/catalog.js';
+import { TILE, FRESH, STEPPED, planStack, makeRng, roundRng, placeStart, moveTimes, moveOptions, checkMove, resolveRound, reviveCell, isOver, freshTl, countState } from './tile.js';
+import { stackBoard } from '../public/shared/hex.js';
 
 export const MAX_PLAYERS = 60;
 export const LOBBY_LEAVE_MS = 45000;   // 로비에서 끊긴 뒤 이 시간 지나면 명단에서 뺌
@@ -25,7 +27,7 @@ const int = (v, lo, hi, def) => {
 const DEFAULT_CONFIG = {
   mode: 'solo', teamCount: 2, teamPick: 'auto', kinds: ['mc_en_ko'], order: 'random', count: 20,
   time: { ...DEFAULT_TIME, grammar: 20 }, words: [], pool: [], trivia: [], triviaEvery: 5, boardEvery: 5, auto: false, autoSec: AUTO_SEC.def, finalBoost: true, typo: false,
-  grammar: [], grammarMode: 'off', grammarEvery: 3, grammarCount: 10, passageCount: 0, mixOrder: 'mix', style: 'classic', lives: 2,
+  grammar: [], grammarMode: 'off', grammarEvery: 3, grammarCount: 10, passageCount: 0, mixOrder: 'mix', style: 'classic', lives: 2, revive: true,
   season: 'auto', examDate: '',
 };
 
@@ -119,12 +121,13 @@ export function sanitizeConfig(raw) {
   const c = raw && typeof raw === 'object' ? raw : {};
   const kinds = Array.isArray(c.kinds) ? [...new Set(c.kinds.filter((k) => KINDS.includes(k)))] : [];
   const t = c.time && typeof c.time === 'object' ? c.time : {};
-  const style = ['bell', 'race', 'boss'].includes(c.style) ? c.style : 'classic';
+  const style = ['bell', 'race', 'boss', 'tile'].includes(c.style) ? c.style : 'classic';
   const bell = style === 'bell';
   const solo1 = style !== 'classic';   // 골든벨·카트·보스전은 개인전(보스전은 반 전체 협동)
   return {
     style,
     lives: int(c.lives, 1, 3, 2),
+    revive: c.revive !== false,   // 사라지는 땅: 탈락 뒤 부활 (기본 켬)
     mode: c.mode === 'team' && !solo1 ? 'team' : 'solo',
     teamCount: int(c.teamCount, 2, 4, 2),
     teamPick: c.teamPick === 'choose' ? 'choose' : 'auto',
@@ -446,7 +449,7 @@ function publicQuestion(q, total, config) {
   if (q.parts) pq.parts = q.parts;
   if (q.isTrivia && q.pic) pq.pic = q.pic;
   if (q.kind === 'grammar') { pq.gtype = q.gtype; pq.ask = q.ask; pq.part = q.part; pq.cat = q.cat; }
-  if (config && (config.style === 'race' || config.style === 'boss')) pq.style = config.style;
+  if (config && (config.style === 'race' || config.style === 'boss' || config.style === 'tile')) pq.style = config.style;
   if (config && config.style === 'bell') { pq.style = 'bell'; pq.level = bellLevel(q); if (q.revive) pq.revive = true; }
   return pq;
 }
@@ -506,6 +509,7 @@ export class Game {
     this.bossHp = 0; this.bossMax = 0; this.combo = 0; this.bossKo = false; this.eaten = [];   // 보스전
     this.earlyEnd = false;         // 교사가 절반 미만에서 끝냄 (포인트 없음)
     this.solved = 0;               // 끝낼 때까지 끝난 문제 수
+    this.tile = null;              // 사라지는 땅: { R, seed, hp[], start, round|null }
   }
 
   // ── 출력/타이머 헬퍼 ──
@@ -545,6 +549,7 @@ export class Game {
   /** 정답공개/순위에서 자동 다음 예약 (auto 가 꺼져 있거나 멈춤이면 안 함) */
   _armAuto() {
     if (!this.config.auto || this.paused || !(this.phase === 'reveal' || this.phase === 'board')) { this.autoEndsAt = 0; return; }
+    if (this.tileBusy()) { this.autoEndsAt = 0; return; }   // 사라지는 땅: 이동·붕괴가 끝난 뒤에 자동 진행
     const ms = this.autoMs();
     this.autoEndsAt = this.now() + ms;
     this._setTimer('phase', ms, () => { this.autoEndsAt = 0; this._next(); });
@@ -570,6 +575,7 @@ export class Game {
   get isBell() { return this.config.style === 'bell'; }
   get isRace() { return this.config.style === 'race'; }
   get isBoss() { return this.config.style === 'boss'; }
+  get isTile() { return this.config.style === 'tile'; }
   bossInfo() { return { hp: this.bossHp, max: this.bossMax, combo: this.combo, ko: this.bossKo }; }
   raceInfo() { return { lapLen: raceLap(this.questions.length), laps: RACE.laps }; }
   get q() { return this.questions[this.qi]; }
@@ -578,6 +584,7 @@ export class Game {
   publicPlayer(p) {
     const o = { pid: p.pid, name: p.name, avatar: p.avatar, team: p.team, online: p.online, score: p.score, rank: p.rank };
     if (this.isBell && this.phase !== 'lobby') { o.lives = p.lives ?? 0; o.out = !!p.out; }
+    if (this.isTile && this.phase !== 'lobby') { o.out = !!p.out; o.cell = p.cell ?? null; }
     return o;
   }
   aliveCount() { let n = 0; for (const p of this.players.values()) if (!p.out) n++; return n; }
@@ -588,8 +595,13 @@ export class Game {
       const d = (a.out ? 1 : 0) - (b.out ? 1 : 0) || (b.out ? b.outAt ?? -1 : 0) - (a.out ? a.outAt ?? -1 : 0);
       if (d) return d;
     }
+    if (this.isTile && this.phase !== 'lobby') {   // 사라지는 땅: 살아남은 사람(높은 층) → 늦게 떨어진 사람 → 정답 수 → 점수(빠르기)
+      const d = (a.out ? 1 : 0) - (b.out ? 1 : 0) || (b.out ? b.outAt ?? -1 : 0) - (a.out ? a.outAt ?? -1 : 0) || (a.out ? (a.outLayer ?? 9) - (b.outLayer ?? 9) : this._layerOf(a) - this._layerOf(b)) || (b.correct || 0) - (a.correct || 0);
+      if (d) return d;
+    }
     return b.score - a.score;
   }
+  _layerOf(p) { return p.cell != null && this.tile ? stackBoard(this.tile.radii).cells[p.cell].layer : 9; }
   playersList() { return [...this.players.values()].map((p) => this.publicPlayer(p)); }
   onlineCount() { let n = 0; for (const p of this.players.values()) if (p.online) n++; return n; }
 
@@ -723,6 +735,7 @@ export class Game {
     if (this.phase === 'reveal' && this.lastReveal) msg.reveal = this.lastReveal;
     if (this.phase === 'final') { msg.podium = this.podium; if (this.earlyEnd) msg.early = { solved: this.solved, total: this.questions.length }; }
     if (this.isRace && this.phase !== 'lobby') msg.race = this.raceInfo();
+    if (this.isTile && this.phase !== 'lobby' && this.tile) msg.tile = this.tileHello();
     if (this.isBoss && this.phase !== 'lobby') msg.boss = { ...this.bossInfo(), eaten: this.eaten };
     if (this.isBoss && this.phase === 'final') Object.assign(msg.boss, { win: this.bossKo, played: this.qi + 1 });
     if (this.isBell && this.phase !== 'lobby') {
@@ -778,8 +791,9 @@ export class Game {
   _resetScores() {
     for (const p of this.players.values()) {
       Object.assign(p, { score: 0, streak: 0, bestStreak: 0, items: this.freshItems(), rank: 1, prevRank: null, boardRank: null, boardScore: 0, lastGain: 0, last: null, correct: 0, answered: 0 });
-      Object.assign(p, { lives: this.config.lives, out: false, outAt: null, revived: 0 });
+      Object.assign(p, { lives: this.config.lives, out: false, outAt: null, revived: 0, cell: null, run: 0, ticket: false });
     }
+    this.tile = null;
     this.reviveNext = false;
     this.bellStart = this.players.size;
     this.bossMax = this.bossHp = this.isBoss ? bossHpFor(this.questions.length, this.players.size) : 0;
@@ -800,6 +814,7 @@ export class Game {
     this._clearTimer('lobby');
     this.ensureTeams({ assignAll: true });
     this._resetScores();
+    if (this.isTile) this._tileInit();
     this.rankAll();
     for (const p of this.players.values()) { p.boardRank = null; p.boardScore = 0; }   // 첫 중간 순위에는 화살표 없음
     this.qi = -1;
@@ -812,6 +827,7 @@ export class Game {
     if (this.isBell) { cd.lives = this.config.lives; cd.alive = this.aliveCount(); }
     if (this.isRace) cd.race = this.raceInfo();
     if (this.isBoss) cd.boss = this.bossInfo();
+    if (this.isTile) cd.tile = this.tileState();
     this._emit('host', { ...cd, players: this.isBell ? this.playersList() : undefined });
     this._emit('players', cd);
     if (this.isTeam) for (const p of this.players.values()) if (p.online) this._emit(p.pid, { t: 'team', ...this.teamState(p.team) });
@@ -823,6 +839,7 @@ export class Game {
     if (!q) return this._final();
     if (this.isBell) { q.revive = this.reviveNext && this.outCount() > 0; this.reviveNext = false; }
     this.qi = qi;
+    if (this.isTile) this._tileRevivals();
     this.phase = 'question';
     this.paused = false;
     this.autoEndsAt = 0;
@@ -841,8 +858,10 @@ export class Game {
   _next() {
     if (this.phase === 'question') return this._reveal();
     if (this.phase === 'reveal') {
+      if (this.tileBusy()) return this._tileSkip();   // 사라지는 땅: 이동·붕괴 연출 중이면 한 단계 건너뛰기
       const last = this.qi >= this.questions.length - 1;
       if (last) return this._final();
+      if (this.isTile && this.tileOver()) return this._final();
       if (this.isBell && this.bellOver() && !this.reviveNext) return this._final();
       if (this.isBoss && this.bossKo) return this._final();   // 보스 퇴치 → 바로 끝
       const be = this.config.boardEvery;
@@ -929,6 +948,7 @@ export class Game {
     let nOk = 0, nOf = 0;
     // 골든벨: 살아있는 친구가 모두 틀리면 아무도 목숨을 잃지 않음
     const bell = this.isBell;
+    const tile = this.isTile;
     const revive = bell && !!q.revive;
     let safe = false;
     if (bell && !revive) {
@@ -956,12 +976,16 @@ export class Game {
       const key = this.useKey(p);
       const wasOut = !!p.out;
       let rBoost = false, rPad = false;
-      const scoring = !bell || (!wasOut && !revive);   // 골든벨 탈락자 연습 · 패자부활전은 점수 없음
+      const scoring = tile ? !wasOut : (!bell || (!wasOut && !revive));   // 골든벨·사라지는 땅 탈락자 연습 · 패자부활전은 점수 없음
       const dbl = this.used.get(key)?.item === 'double';
       let gain = 0;
       if (a && dist && a.choice >= 0 && a.choice < 4) dist[a.choice]++;
       if (a && typed) typed.push({ pid: p.pid, text: a.text, ok: a.ok });
       if (a) p.answered = (p.answered || 0) + 1;
+      if (tile && wasOut) {   // 탈락자: 연속 정답 → 부활권
+        p.run = a && a.ok ? (p.run || 0) + 1 : 0;
+        if (this.config.revive && p.run >= TILE.REVIVE_RUN && !p.ticket) { p.ticket = true; p.ticketAt = this.now(); }
+      }
       if (a && a.ok && scoring) {
         p.correct = (p.correct || 0) + 1;
         p.streak++;
@@ -1017,6 +1041,7 @@ export class Game {
       if (race) r.race = { d: gain, boost: rBoost, pad: rPad, spin: !!(a && !a.ok), idle: !a && p.online };
       results.push(r);
     }
+    if (tile) this._tileBegin(q);
     this.rankAll();
     const ranking = this.ranking('question');
     const teams = this.teams();
@@ -1042,6 +1067,7 @@ export class Game {
     if (q.pic && !q.isTrivia) reveal.pic = q.pic;
     if (q.kind !== 'trivia') { reveal.word = q.word; reveal.meaning = q.meaning; }
     if (race) reveal.race = { ...this.raceInfo(), leader: ranking[0] ? ranking[0].score : 0 };
+    if (tile) reveal.tile = this.tileRound();
     if (boss) {
       const dmg = results.reduce((t, r) => t + r.gain, 0);
       const wasKo = this.bossKo;
@@ -1063,7 +1089,7 @@ export class Game {
     }
     this.lastReveal = reveal;
     this.version++;
-    this._armAuto();
+    if (!tile) this._armAuto();
     const hostReveal = { t: 'reveal', ...reveal };
     if (this.autoEndsAt) hostReveal.autoEndsAt = this.autoEndsAt;
     this._emit('host', hostReveal);
@@ -1086,6 +1112,7 @@ export class Game {
         for (const o of ranking) if (o.score > p.score && (!ahead || o.score < ahead.score)) ahead = o;
         res.race = { ...r.race, dist: p.score, ...this.raceInfo(), leader: reveal.race.leader, toBoost: RACE.boostEvery - (p.streak % RACE.boostEvery), ahead: ahead ? { name: ahead.name, gap: ahead.score - p.score } : null };
       }
+      if (tile) res.tile = this.tilePlayerBlock(p);
       if (bell) res.bell = { lives: r.lives, max: this.config.lives, out: r.out, lost: r.lost, revived: r.revived, practice: r.practice, sitOut: r.sitOut, safe, revive, alive: reveal.bell.alive, over: reveal.bell.over };
       const rc = recharged.get(this.useKey(p));
       if (rc) res.recharged = rc;
@@ -1094,6 +1121,7 @@ export class Game {
       p.last = res;
       if (p.online) this._emit(p.pid, res);
     }
+    if (tile) this._tileSchedule();
   }
 
   _board() {
@@ -1128,6 +1156,7 @@ export class Game {
   isEarlyEnd() {
     if (this.isBoss && this.bossKo) return false;
     if (this.isBell && this.phase !== 'question' && this.bellOver()) return false;
+    if (this.isTile && this.phase !== 'question' && this.tileOver()) return false;
     const total = this.questions.length;
     return total > 0 && this.solvedCount() * 2 < total;
   }
@@ -1135,7 +1164,7 @@ export class Game {
   _final(byTeacher = false) {
     this.earlyEnd = byTeacher && this.phase !== 'final' && this.isEarlyEnd();
     this.solved = this.phase === 'final' ? this.solved : this.solvedCount();
-    this._clearTimer('phase');
+    this._clearTimer('phase'); this._clearTimer('tile');
     this.autoEndsAt = 0;
     this.phase = 'final';
     this.paused = false;
@@ -1152,12 +1181,15 @@ export class Game {
     if (this.isRace) hf.race = this.raceInfo();
     const bossEnd = this.isBoss ? { ...this.bossInfo(), win: this.bossKo, eaten: this.eaten, played: this.qi + 1 } : null;
     if (bossEnd) hf.boss = bossEnd;
+    const tileEnd = this.isTile && this.tile ? { winners: sorted.filter((p) => !p.out).map((p) => p.pid), rounds: this.qi + 1, start: this.tile.start, tl: this.tile.tl, layers: this.tile.radii, pos: this.tilePos() } : null;
+    if (tileEnd) hf.tile = tileEnd;
     this._emit('host', hf);
     const of = this.players.size;
     for (const p of this.players.values()) {
       const m = { t: 'final', rank: p.rank, of, score: p.score, podium: this.podium.includes(p.pid) };
       if (this.earlyEnd) m.early = { solved: this.solved, total: this.questions.length };
       if (this.isRace) m.race = { ...this.raceInfo(), dist: p.score };
+      if (tileEnd) m.tile = { win: !p.out, winners: tileEnd.winners.length, lasted: p.out ? Math.max(0, p.outAt ?? 0) : this.qi + 1, total: this.qi + 1, start: tileEnd.start };
       if (bossEnd) m.boss = { win: bossEnd.win, hp: bossEnd.hp, max: bossEnd.max, dmg: p.score, eaten: bossEnd.eaten };
       if (winners) m.bell = { win: !p.out, winners: winners.length, lives: p.lives ?? 0, lasted: p.out ? Math.max(0, p.outAt ?? 0) : this.qi + 1, total: this.qi + 1 };   // lasted: 버틴 문제 수
       const tb = this.teamBlock(p, teams);
@@ -1168,7 +1200,7 @@ export class Game {
   }
 
   _restart() {
-    this._clearTimer('phase');
+    this._clearTimer('phase'); this._clearTimer('tile');
     this.autoEndsAt = 0;
     // 끊긴 학생은 명단에서 정리 (다시 오면 같은 pid 로 새로 들어옴)
     for (const p of [...this.players.values()]) {
@@ -1195,6 +1227,7 @@ export class Game {
     this.kicked.add(pid);
     this._clearTimer(`leave:${pid}`);
     this.answers.delete(pid);
+    if (this.isTile && this.tile?.round) { delete this.tile.round.sel[pid]; delete this.tile.round.movers[pid]; }
     this.version++;
     this._emit(pid, { t: 'kicked' }, { close: CLOSE.KICKED });
     this._emit('host', { t: 'players', players: this.playersList(), event: { type: 'kick', pid } });
@@ -1271,6 +1304,7 @@ export class Game {
       }
       if (this.phase !== 'lobby') {
         if (this.isBell) Object.assign(p, { lives: 0, out: true, outAt: -1, revived: 0 });   // 늦게 온 친구는 관객석부터
+        if (this.isTile) Object.assign(p, { out: true, outAt: -1, revived: 0, cell: null, run: 0, ticket: false });   // 사라지는 땅도 관객석부터 (부활 켜면 연속 정답으로 합류)
         this.rankAll();
         if (p.boardRank == null) p.boardRank = p.rank;
       }
@@ -1311,6 +1345,7 @@ export class Game {
       m.race = { ...this.raceInfo(), dist: p.score, leader, rank: p.rank, toBoost: RACE.boostEvery - (p.streak % RACE.boostEvery) };
     }
     if (this.isBoss && this.phase !== 'lobby') m.boss = { ...this.bossInfo(), dmg: p.score };
+    if (this.isTile && this.phase !== 'lobby' && this.tile) m.tile = this.tilePlayerBlock(p);
     if (this.isBell) { m.bell = { max: this.config.lives, alive: this.aliveCount(), start: this.bellStart, reviveNext: this.reviveNext }; }
     if (this.paused && this.phase === 'question') m.remaining = this.pausedRemaining;
     if (this.isTeam) {
@@ -1367,6 +1402,7 @@ export class Game {
       switch (msg.t) {
         case 'answer': return this._answer(p, msg);
         case 'item': return this._item(p, msg);
+        case 'move': return this._tileMove(p, msg);
         case 'cheer': return this._cheer(p, msg);
         case 'pickTeam':
           if (this.phase !== 'lobby' || !this.isTeam || this.config.teamPick !== 'choose') return this._err(p, '지금은 팀을 고를 수 없어요');
@@ -1516,6 +1552,215 @@ export class Game {
     }
   }
 
+  // ───────── 사라지는 땅 (v2: 여러 층 · 밟으면 사라짐) ─────────
+  // 라운드 = 문제 1개: 정답 공개(reveal) 때 이동 시간을 정하고 → 이동 시간 → tileMoved(점프) → tileCollapse(붕괴·추락).
+  // phase 는 계속 'reveal' 이고, 세부 단계는 this.tile.round.phase ('move' → 'jump' → 'done').
+  // 모든 살아 있는 학생은 '밟힘' 칸 위에 서 있다. 붕괴 때 밟힘 칸이 모두 사라지고, 제자리인 학생은 한 층 아래로 떨어진다.
+
+  tileSb() { return stackBoard(this.tile.radii); }
+  tilePos() {   // 살아서 서 있는 학생 {pid: 칸}
+    const pos = {};
+    for (const p of this.players.values()) if (!p.out && p.cell != null) pos[p.pid] = p.cell;
+    return pos;
+  }
+  tileBusy() { const r = this.isTile && this.phase === 'reveal' && this.tile?.round; return !!r && r.qi === this.qi && r.phase !== 'done'; }
+  tileOver() { const t = this.tile; return !!t && isOver({ alive: this.aliveCount(), start: t.start }); }
+  tileTickets() { return [...this.players.values()].filter((p) => p.out && p.ticket).map((p) => p.pid); }
+
+  _tileInit() {
+    const n = this.players.size;
+    const radii = planStack(n, this.questions.length), sb = stackBoard(radii);
+    const seed = Math.floor(this.random() * 4294967296) >>> 0;
+    const pos = placeStart(sb, [...this.players.keys()], makeRng(seed ^ 0x51ed));
+    let tl = freshTl(sb);
+    for (const p of this.players.values()) { p.cell = pos[p.pid] ?? null; if (p.cell != null) tl = tl.slice(0, p.cell) + STEPPED + tl.slice(p.cell + 1); }   // 시작 칸은 이미 밟힌 칸
+    this.tile = { radii, seed, tl, start: n, round: null };
+  }
+
+  /** 판 전체 모습 (카운트다운·새로고침용) */
+  tileState() {
+    const t = this.tile;
+    return { layers: t.radii, tl: t.tl, pos: this.tilePos(), alive: this.aliveCount(), start: t.start, fresh: countState(t.tl, FRESH), revive: !!this.config.revive, round: this.qi + 1, rounds: this.questions.length, tickets: this.tileTickets(), need: TILE.REVIVE_RUN };
+  }
+  tileHello() {
+    const o = this.tileState();
+    if (this.phase === 'reveal' && this.tile?.round && this.tile.round.qi === this.qi) o.round = this.tileRound();
+    return o;
+  }
+
+  /** 이번 라운드(빔용): 이동자·시각. 시각은 서버 시계(now) 기준 절대값 */
+  tileRound() {
+    const t = this.tile, r = t.round;
+    return {
+      ...this.tileState(), phase: r.phase, qi: r.qi, stuck: r.stuck, tl0: r.tl0, pos0: r.pos0,
+      movers: Object.entries(r.movers).map(([pid, m]) => ({ pid, from: m.from, ms: m.ms, endsAt: m.endsAt, walk: m.walk, jump: m.jump })),
+      picked: Object.keys(r.sel), moveStartsAt: r.moveStartsAt, endsAt: r.endsAt, jumpMs: TILE.JUMP_MS,
+      moves: r.phase === 'move' ? undefined : r.moves, collapse: r.phase === 'done' ? r.collapse : undefined,
+    };
+  }
+
+  /** 폰용: 내 상태 + 판 (결과·재접속 때). 다른 사람 이름은 없고 찬 칸(occ)만 */
+  tilePlayerBlock(p) {
+    const t = this.tile, r = t.round && t.round.qi === this.qi && this.phase === 'reveal' ? t.round : null;
+    const o = {
+      layers: t.radii, tl: r ? r.tl0 : t.tl, alive: this.aliveCount(), start: t.start, revive: !!this.config.revive, round: this.qi + 1, rounds: this.questions.length, need: TILE.REVIVE_RUN,
+      phase: r ? r.phase : 'idle', occ: Object.values(r ? r.pos0 : this.tilePos()),
+      you: { cell: p.cell ?? null, out: !!p.out, run: p.run || 0, ticket: !!p.ticket },
+    };
+    if (r) {
+      Object.assign(o, { qi: r.qi, moveStartsAt: r.moveStartsAt, endsAt: r.endsAt, jumpMs: TILE.JUMP_MS });
+      const m = r.movers[p.pid];
+      Object.assign(o.you, { stuck: r.stuck.includes(p.pid), mover: !!m, from: r.pos0[p.pid] ?? null });
+      if (m) Object.assign(o.you, { ms: m.ms, moveEndsAt: m.endsAt, walk: m.walk, jump: m.jump, sel: r.sel[p.pid] ?? null });
+      o.taken = Object.entries(r.sel).filter(([pid]) => pid !== p.pid).map(([, c]) => c);
+      if (r.phase !== 'move') { o.moves = r.moves; o.tl = t.tl; }
+      if (r.phase === 'done') { o.collapse = r.collapse; o.tl = t.tl; }
+    }
+    return o;
+  }
+
+  /** 정답 공개 순간: 누가 움직일 수 있고 누가 제자리인지 + 이동 시간 정하기 */
+  _tileBegin(q) {
+    const t = this.tile, sb = this.tileSb(), now = this.now();
+    const pos = this.tilePos();
+    const stuck = [], okAt = [];
+    for (const p of this.players.values()) {
+      if (p.out || pos[p.pid] == null) continue;
+      const a = this.answers.get(p.pid);
+      if (a && a.ok) okAt.push([p.pid, a.at]);
+      else stuck.push(p.pid);   // 오답·미응답 → 제자리
+    }
+    okAt.sort((x, y) => x[1] - y[1]);
+    const order = okAt.map((x) => x[0]);
+    const ms = moveTimes(order);
+    const occ = new Set(Object.values(pos));
+    const moveStartsAt = now + TILE.MOVE_AT;
+    const mv = {};
+    let maxMs = 0, any = false;
+    for (const pid of order) {
+      const o = moveOptions(sb, t.tl, occ, pos[pid]);
+      mv[pid] = { from: pos[pid], ms: ms[pid], endsAt: moveStartsAt + ms[pid], walk: o.walk, jump: o.jump };
+      if (o.walk.length || o.jump.length) { any = true; maxMs = Math.max(maxMs, ms[pid]); }
+    }
+    t.round = { qi: q.qi, phase: 'move', stuck, movers: mv, sel: {}, pos0: pos, tl0: t.tl, occ: [...occ], moveStartsAt, endsAt: any ? moveStartsAt + maxMs : now + TILE.NOMOVE_END, moves: [], collapse: null };
+  }
+  _tileSchedule() {
+    const r = this.tile?.round;
+    if (!r) return;
+    this.autoEndsAt = 0;
+    this._setTimer('tile', r.endsAt + TILE.GRACE_MS - this.now(), () => this._tileResolve());
+  }
+
+  /** 폰: {t:'move', qi, to: 칸 번호 | null(취소)} */
+  _tileMove(p, msg) {
+    const t = this.tile, r = t?.round;
+    const takenBy = (skip) => (r ? Object.entries(r.sel).filter(([pid]) => pid !== skip).map(([, c]) => c) : []);
+    const fail = (why, extra) => this._emit(p.pid, { t: 'tileMoveFail', qi: Number(msg.qi), why, taken: takenBy(p.pid), ...extra });
+    if (!this.isTile || this.phase !== 'reveal' || !r || r.phase !== 'move' || Number(msg.qi) !== r.qi) return fail('late');
+    const m = r.movers[p.pid];
+    if (!m || p.out) return fail('no');
+    const now = this.now();
+    if (now < r.moveStartsAt - 200) return fail('early');
+    if (now > m.endsAt + TILE.GRACE_MS) return fail('late');
+    if (msg.to == null || msg.to === m.from) {   // 취소 → 제자리
+      const had = r.sel[p.pid] != null;
+      delete r.sel[p.pid];
+      this._emit(p.pid, { t: 'tileMoveOk', qi: r.qi, to: null });
+      if (had) { this._emit('host', { t: 'tilePick', pid: p.pid, picked: false }); this._emit('players', { t: 'tileTaken', qi: r.qi, taken: takenBy(null) }); this.version++; }
+      return;
+    }
+    const reserved = new Map(Object.entries(r.sel).map(([pid, c]) => [c, pid]));
+    const res = checkMove({ sb: this.tileSb(), tl: t.tl, occ: new Set(r.occ), reserved, pid: p.pid, from: m.from, to: Number(msg.to) });
+    if (!res.ok) return fail(res.why, { to: Number(msg.to) });
+    r.sel[p.pid] = Number(msg.to);
+    this.version++;
+    this._emit(p.pid, { t: 'tileMoveOk', qi: r.qi, to: r.sel[p.pid], kind: res.kind });
+    this._emit('host', { t: 'tilePick', pid: p.pid, picked: true });
+    this._emit('players', { t: 'tileTaken', qi: r.qi, taken: takenBy(null) });
+  }
+
+  /** 이동 시간 끝: 선택대로 옮긴다 (칸 상태는 붕괴 때 한꺼번에 바뀜) → 점프 연출 후 붕괴 */
+  _tileResolve() {
+    const t = this.tile, r = t?.round;
+    if (!r || r.phase !== 'move' || this.phase !== 'reveal') return;
+    this._clearTimer('tile');
+    const sb = this.tileSb();
+    const sel = {};
+    for (const [pid, to] of Object.entries(r.sel)) if (r.movers[pid] && this.players.get(pid) && !this.players.get(pid).out) sel[pid] = to;
+    r.res = resolveRound({ sb, tl: t.tl, pos: r.pos0, sel, rng: roundRng(t.seed, r.qi) });
+    r.moves = r.res.moves;
+    r.phase = 'jump';
+    this.version++;
+    const jumpMs = r.moves.length ? TILE.JUMP_MS : TILE.JUMP_NONE_MS;
+    const m = { t: 'tileMoved', qi: r.qi, moves: r.moves, jumpMs };
+    this._emit('host', m);
+    this._emit('players', m);
+    this._setTimer('tile', jumpMs, () => this._tileCollapse());
+  }
+
+  /** 붕괴: 밟힌 칸이 모두 사라지고, 제자리 학생은 한 층 아래로 추락 (맨 아래층이면 탈락) */
+  _tileCollapse() {
+    const t = this.tile, r = t?.round;
+    if (!r || r.phase !== 'jump' || this.phase !== 'reveal') return;
+    this._clearTimer('tile');
+    const res = r.res;
+    t.tl = res.tl;
+    const sb = this.tileSb();
+    const out = [];
+    for (const f of res.falls) {
+      const p = this.players.get(f.pid);
+      if (!p) continue;
+      if (f.to == null) { out.push({ pid: f.pid, cell: f.from }); Object.assign(p, { out: true, outAt: r.qi, outLayer: sb.cells[f.from].layer, cell: null, run: 0, ticket: false }); }
+    }
+    for (const [pid, cell] of Object.entries(res.pos)) { const p = this.players.get(pid); if (p) p.cell = cell; }
+    r.phase = 'done';
+    r.collapse = { gone: res.gone, falls: res.falls, out };
+    delete r.res;
+    this.rankAll();
+    const last = this.qi >= this.questions.length - 1;
+    const over = last || this.tileOver();
+    const ranks = {};
+    for (const p of this.players.values()) ranks[p.pid] = p.rank;
+    this.version++;
+    this._armAuto();
+    const m = { t: 'tileCollapse', qi: r.qi, gone: res.gone, falls: res.falls, out, tl: t.tl, pos: this.tilePos(), alive: this.aliveCount(), fresh: countState(t.tl, FRESH), over, last, ranks, tickets: this.tileTickets() };
+    if (this.autoEndsAt) m.autoEndsAt = this.autoEndsAt;
+    this._emit('host', m);
+    this._emit('players', m);
+  }
+
+  /** 교사가 '다음'을 눌렀을 때 연출 중이면 한 단계 앞으로 */
+  _tileSkip() {
+    const r = this.tile?.round;
+    if (!r) return;
+    if (r.phase === 'move') this._tileResolve();
+    else if (r.phase === 'jump') this._tileCollapse();
+  }
+
+  /** 새 라운드 시작 직전: 부활권을 가진 탈락자를 맨 아래층 빈 칸에 돌려놓기 */
+  _tileRevivals() {
+    const t = this.tile;
+    if (!t || !this.config.revive) return;
+    const sb = this.tileSb(), occ = new Set(Object.values(this.tilePos()));
+    const rng = roundRng(t.seed ^ 0x7e57, this.qi);
+    const list = [];
+    const tickets = [...this.players.values()].filter((p) => p.out && p.ticket).sort((a, c) => (a.ticketAt || 0) - (c.ticketAt || 0));
+    for (const p of tickets) {
+      const cell = reviveCell(sb, t.tl, occ, rng);
+      if (cell == null) break;
+      Object.assign(p, { out: false, outAt: null, cell, run: 0, ticket: false, revived: (p.revived || 0) + 1 });
+      occ.add(cell);
+      t.tl = t.tl.slice(0, cell) + STEPPED + t.tl.slice(cell + 1);   // 돌아온 칸도 밟힌 칸
+      list.push({ pid: p.pid, cell });
+    }
+    if (!list.length) return;
+    this.rankAll();
+    this.version++;
+    const m = { t: 'tileRevive', revived: list, alive: this.aliveCount(), pos: this.tilePos(), tl: t.tl };
+    this._emit('host', m);
+    this._emit('players', m);
+  }
+
   // ───────── 저장/복구 (DO 재시작 대비, best effort) ─────────
 
   snapshot() {
@@ -1529,7 +1774,7 @@ export class Game {
       players: [...this.players.values()].map((p) => ({ ...p, online: false, last: p.last })),
       kicked: [...this.kicked], teamItems: this.teamItems, teamStats: this.teamStats, leader: this.leader, podium: this.podium,
       lastReveal: this.lastReveal, joinSeq: this.joinSeq, reviveNext: this.reviveNext, bellStart: this.bellStart,
-      bossHp: this.bossHp, bossMax: this.bossMax, combo: this.combo, bossKo: this.bossKo, eaten: this.eaten, earlyEnd: this.earlyEnd, solved: this.solved,
+      bossHp: this.bossHp, bossMax: this.bossMax, combo: this.combo, bossKo: this.bossKo, eaten: this.eaten, earlyEnd: this.earlyEnd, solved: this.solved, tile: this.tile,
     };
   }
 
@@ -1551,6 +1796,7 @@ export class Game {
     g.reviveNext = !!snap.reviveNext;
     g.bellStart = snap.bellStart || 0;
     g.earlyEnd = !!snap.earlyEnd; g.solved = snap.solved || 0;
+    g.tile = snap.tile || null;
     Object.assign(g, { bossHp: snap.bossHp || 0, bossMax: snap.bossMax || 0, combo: snap.combo || 0, bossKo: !!snap.bossKo, eaten: snap.eaten || [] });
     for (const p of snap.players || []) g.players.set(p.pid, { ...p, online: false });
     g.phase = snap.phase;
@@ -1567,6 +1813,11 @@ export class Game {
       g.q.endsAt = g.now() + g.pausedRemaining;
     } else if (!['lobby', 'reveal', 'board', 'final'].includes(snap.phase)) {
       g.phase = 'lobby';
+    }
+    // 사라지는 땅: 이동·붕괴 도중에 끊겼으면 (선택 그대로) 조용히 끝까지 적용
+    if (g.isTile && g.phase === 'reveal' && g.tile?.round && g.tile.round.phase !== 'done') {
+      g._capture(() => { g._tileResolve(); g._tileCollapse(); });
+      g._clearTimer('tile'); g._clearTimer('phase'); g.autoEndsAt = 0;
     }
     g.rankAll();
     return g;

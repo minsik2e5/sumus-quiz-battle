@@ -23,7 +23,7 @@ const DEFAULTS = {
   useWords: true, gOn: false, pOn: false, pCount: 10, pParts: [], pTypes: ['choose', 'ox', 'blank', 'concept'], mixOrder: 'mix', leftTab: 'words',
   // 게임 방식: classic(기본) | bell(골든벨: 목숨 lives 개, 개인전만, 중간 순위·상식 없음) | race(카트 레이스: 개인전만, 중간 순위·마지막 2배 없음)
   //          | boss(협동 보스전: 반 전체가 까먹구름 공격, 개인전으로 진행, 중간 순위·마지막 2배 없음)
-  style: 'classic', lives: 2,
+  style: 'classic', lives: 2, revive: true,   // tile(사라지는 땅): 탈락 뒤 부활 가능 여부
   // 시즌 스킨 (모든 수업 공통): season = auto | off | winter, examDate = 시험 날짜 'YYYY-MM-DD' 또는 ''
   season: 'auto', examDate: '',
 };
@@ -36,7 +36,7 @@ const GTYPES = [
   { id: 'blank', name: 'D 빈칸 4지선다' }, { id: 'classify', name: 'F 분류하기' }, { id: 'ox', name: 'O/X' }, { id: 'type', name: 'G 쓰기' },
 ];
 const AREA_IC = { word: 'abc', gram: 'text-grammar', pass: 'file-text', quiz: 'bulb' };
-const STYLES = ['classic', 'bell', 'race', 'boss'];
+const STYLES = ['classic', 'bell', 'race', 'boss', 'tile'];
 const styleOf = v => (STYLES.includes(v) ? v : 'classic');
 // 게임 방식 4개 (아이콘 · 색 · 한 줄 설명)
 const MODES = [
@@ -44,6 +44,7 @@ const MODES = [
   { id: 'bell', title: '골든벨', ic: 'bell', tone: 'gold', sub: '틀리면 탈락, 끝까지 생존' },
   { id: 'race', title: '카트 레이스', ic: 'kart', tone: 'sky', sub: '맞힐수록 앞으로 달려요' },
   { id: 'boss', title: '보스전', ic: 'boss', tone: 'pur', sub: '반 전체가 보스 퇴치' },
+  { id: 'tile', title: '사라지는 땅', ic: 'tile', tone: 'mint', sub: '밟은 땅은 사라져요, 끝까지 생존' },
 ];
 const modeOf = id => MODES.find(m => m.id === id) || MODES[0];
 // 보스가 먹은 단어 (다음 시간 복습용): 반 이름별, 반이 없으면 공통 칸
@@ -405,10 +406,10 @@ export function createSetup(root, { books, trivia, triviaCats, defaultTime, onCh
   function info() {
     const c = composition();
     const total = c.w + c.g + c.p;
-    const bell = S.style === 'bell', race = S.style === 'race', boss = S.style === 'boss';
+    const bell = S.style === 'bell', race = S.style === 'race', boss = S.style === 'boss', tile = S.style === 'tile';
     const t = !bell && S.triviaOn && triviaSel.size ? Math.min(triviaSel.size, Math.floor(total / Math.max(1, S.triviaEvery))) : 0;
     const mins = minsOf(S, c.w, c.g + c.p, t);
-    return { ...c, t, total, mins, mix: S.mixOrder, mode: bell || race || boss ? 'solo' : S.mode, teamCount: S.teamCount, className: className(), style: styleOf(S.style), lives: S.lives };
+    return { ...c, t, total, mins, mix: S.mixOrder, mode: bell || race || boss || tile ? 'solo' : S.mode, teamCount: S.teamCount, className: className(), style: styleOf(S.style), lives: S.lives, revive: S.revive !== false };
   }
   const bookName = () => incBooks().map(b => b.name.split(' · ')[0]).join(' + ');
 
@@ -424,7 +425,7 @@ export function createSetup(root, { books, trivia, triviaCats, defaultTime, onCh
   function setStyle(v) {
     const to = styleOf(v);
     if (S.style === to) return;
-    if (to === 'race' || to === 'boss') {
+    if (to === 'race' || to === 'boss' || to === 'tile') {
       // 카트·보스전: 유형은 그대로. 골든벨에서 왔으면 전에 고른 유형을 되살린다
       if (S.style === 'bell' && Array.isArray(S.kindsClassic) && S.kindsClassic.length) {
         S.kinds = S.kindsClassic.filter(k => KINDS.some(x => x.id === k));
@@ -485,6 +486,7 @@ export function createSetup(root, { books, trivia, triviaCats, defaultTime, onCh
     const hasMC = S.kinds.some(k => k.startsWith('mc'));
     const parts = [];
     if (bell) parts.push(`목숨 ${S.lives}`);
+    if (S.style === 'tile') parts.push(S.revive !== false ? '부활 있음' : '부활 없음');
     if (classic && S.mode === 'team') parts.push(`${S.teamCount}팀`);
     parts.push(S.order === 'random' ? '섞기' : '번호순');
     parts.push(`${hasMC ? S.time.mc : S.time.type}초`);
@@ -525,6 +527,7 @@ export function createSetup(root, { books, trivia, triviaCats, defaultTime, onCh
         ${S.classId ? `<div class="ar col sp2"><span class="al">${icon('point')}포인트</span><div class="prize">${pz('first', '1등')}${pz('second', '2등')}${pz('third', '3등')}${pz('join', '참가')}</div></div>` : ''}`;
     box.innerHTML = head + `<div class="advb">
       ${bell ? row('목숨', `<span class="lives-pick">${[1, 2, 3].map(n => `<button class="${S.lives === n ? 'on' : ''}" data-set="lives" data-v="${n}" title="목숨 ${n}개">${HEART_SVG.repeat(n)}</button>`).join('')}</span>`, 'sp2') : ''}
+      ${S.style === 'tile' ? row('탈락하면', seg('revive', [[true, '부활 있음', 'heart'], [false, '끝', 'x']])) : ''}
       ${classic ? row('참가', seg('mode', [['solo', '개인전', 'user'], ['team', '팀전', 'users']])) : ''}
       ${classic && S.mode === 'team' ? row('팀 수', seg('teamCount', [[2, '2팀'], [3, '3팀'], [4, '4팀']])) + row('배정', seg('teamPick', [['auto', '자동'], ['choose', '학생이 고르기']])) : ''}
       ${row('문제 순서', seg('order', [['random', '섞기', 'arrows-shuffle'], ['sequential', '번호순', 'list-numbers']]))}
@@ -718,6 +721,7 @@ export function createSetup(root, { books, trivia, triviaCats, defaultTime, onCh
     if (sm.style === 'bell') a.unshift(`골든벨 목숨 ${sm.lives || 2}`);
     else if (sm.style === 'race') a.unshift('카트 레이스');
     else if (sm.style === 'boss') a.unshift('협동 보스전');
+    else if (sm.style === 'tile') a.unshift('사라지는 땅');
     else if (sm.mode === 'team') a.push(`${sm.team || 2}팀`);
     return a.join(' · ') || '빈 구성';
   };
@@ -1032,10 +1036,10 @@ export function createSetup(root, { books, trivia, triviaCats, defaultTime, onCh
   function buildConfig() {
     const words = usableWords();
     const toW = w => ({ id: `${w._b}:${w.n}`, word: w.word, meaning: w.meaning, pos: w.pos || '', pic: w.pic || '' });
-    const bell = S.style === 'bell', race = S.style === 'race', boss = S.style === 'boss', solo1 = bell || race || boss;
+    const bell = S.style === 'bell', race = S.style === 'race', boss = S.style === 'boss', tile = S.style === 'tile', solo1 = bell || race || boss || tile;
     const triv = S.triviaOn && !bell ? trivia.filter(t => triviaSel.has(t.id)).map(t => ({ id: t.id, q: t.q, choices: t.choices, answer: t.answer, pic: t.pic || '' })) : [];
     return {
-      style: styleOf(S.style), lives: [1, 2, 3].includes(+S.lives) ? +S.lives : 2,
+      style: styleOf(S.style), lives: [1, 2, 3].includes(+S.lives) ? +S.lives : 2, revive: S.revive !== false,
       mode: solo1 ? 'solo' : S.mode, teamCount: S.teamCount, teamPick: S.teamPick,
       kinds: [...S.kinds], order: S.order,
       count: S.useWords ? Math.max(1, Math.min(S.count, words.length || 1)) : 0,
