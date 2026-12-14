@@ -35,10 +35,10 @@ test('점프: 쿨타임 · 공중 시간 · 약 1~2칸 거리', () => {
   let air = 0; while (b.jt > 0) { stepBody(b, { x: 1, y: 0 }, dt); air++; if (air > 100) break; }
   assert.ok(Math.abs(air * dt - MV.JUMP_T) <= dt * 1.5);
   const dist = b.x;
-  assert.ok(dist > 2.2 && dist < 3.6, `점프 거리 ${dist}`);   // 칸 사이 √3≈1.73 → 1~2칸
+  assert.ok(dist > 3.4 && dist < 5.0, `점프 거리 ${dist}`);   // 칸 사이 √3≈1.73 → 1~2칸
   b.jbuf = MV.JBUF;
   assert.equal(stepBody(b, { x: 1, y: 0 }, dt), false, '쿨타임 중에는 점프 안 됨');
-  for (let i = 0; i < 20; i++) stepBody(b, { x: 0, y: 0 }, dt);
+  for (let i = 0; i < 30; i++) stepBody(b, { x: 0, y: 0 }, dt);
   b.jbuf = MV.JBUF;
   assert.equal(stepBody(b, { x: 0, y: 0 }, dt), true, '쿨타임이 지나면 다시');
 });
@@ -72,7 +72,7 @@ test('시작: 모두 맨 위층 칸 위에서 흩어져 시작', () => {
 
 // ── 밟기 · 사라짐 · 추락 ──
 function oneWorld(radii = [3, 3, 3], pids = ['a']) {
-  const w = createWorld({ radii, pids, seed: 1, durMs: 90000 });
+  const w = createWorld({ radii, pids, seed: 1, durMs: 90000, graceMs: 0 });
   const sb = worldSb(w), { cx, cy } = cellCenters(sb);
   return { w, sb, cx, cy };
 }
@@ -97,7 +97,9 @@ test('서 있으면 칸이 꺼질 때 한 층 아래로 떨어져 가까운 멀�
   assert.equal(e.land.length, 1);
   assert.equal(w.players[0].layer, 1);
   assert.equal(w.players[0].mode, 'run');
-  assert.equal(w.st[sb.at(1, 0, 0)], STEPPED, '착지한 칸도 밟힘');
+  assert.equal(w.st[sb.at(1, 0, 0)], FRESH, '착지 직후엔 그 칸이 안 밟힘(유예)');
+  run(w, ticksOf(HEX.SAFE_LAND_MS) + 2);
+  assert.equal(w.st[sb.at(1, 0, 0)] !== FRESH, true, '유예가 끝나면 밟힘');
 });
 test('아래층 같은 자리가 없으면 가장 가까운 멀쩡한 칸으로 옮겨 착지', () => {
   const { w, sb, cx, cy } = oneWorld([3, 3, 3]);
@@ -243,7 +245,7 @@ test('폰 입력 → 내 캐릭터가 움직이고 칸이 밟힌다', () => {
   const i = g.hex.idx.get(pids[0]);
   const x0 = g.hex.w.players[i].b.x, y0 = g.hex.w.players[i].b.y;
   g.player(pids[0], { t: 'in', x: 100, y: 0, j: 0 });
-  advance(1000);
+  advance(4500);   // 출발 유예 3초 뒤부터 밟힘
   assert.ok(g.hex.w.players[i].b.x > x0 + 1.5);
   const ticks = sent.filter((o) => o.to === 'host' && o.msg.t === 'hexTick');
   assert.ok(ticks.some((o) => o.msg.s.length > 0), '밟힌 칸 소식');
@@ -311,4 +313,38 @@ test('저장/복구: 진행 중에 끊겼다가 돌아오면 멈춘 상태로 �
   assert.ok(h[0].msg.hex.tl.length > 0);
   const wel = g2._welcome(g2.players.get(S.pids[0]));
   assert.ok(wel.hex.you.i >= 0);
+});
+
+// ── 밸런스 (쌤 피드백): 시작 유예 · 걸으면 오래 산다 · 서 있으면 떨어진다 ──
+test('출발 직후 3초는 아무 칸도 밟히지 않아 한 층도 안 떨어진다', () => {
+  const w = createWorld({ radii: planHex(1), pids: ['a'], seed: 4, durMs: 90000 });
+  const e = run(w, ticksOf(HEX.GRACE_START_MS));
+  assert.equal(e.fall.length, 0);
+  assert.equal(e.stepped.length, 0);
+  assert.equal(w.players[0].layer, 0);
+});
+test('사람처럼 걷는 1명(연습)은 60초 안에 끝나지 않고, 가만히 서 있으면 떨어진다', () => {
+  const w = createWorld({ radii: planHex(1), pids: ['a'], seed: 4, durMs: 60000 });
+  const sb = worldSb(w);
+  let ang = 0;
+  for (let t = 0; t < ticksOf(60000) && !w.over; t++) {
+    const p = w.players[0];
+    if (p.mode === 'run') {
+      // 앞이 멀쩡한 칸 쪽으로 (사라졌으면 방향 바꾸기)
+      let best = null;
+      for (const da of [0, .5, -.5, 1, -1, 1.6, -1.6, 2.4, 3.14]) {
+        let sc = 0;
+        for (const [d, wt] of [[1.2, 3], [2.4, 2], [3.6, 1]]) { const id = cellAt(sb, p.layer, p.b.x + Math.cos(ang + da) * d, p.b.y + Math.sin(ang + da) * d); sc += wt * (id >= 0 && w.st[id] === FRESH ? 2 : id >= 0 && w.st[id] === STEPPED ? -.5 : -3); }
+        sc -= Math.abs(da) * .4;
+        if (!best || sc > best.sc) best = { sc, da };
+      }
+      ang += best.da;
+      setInput(w, 0, { x: Math.cos(ang), y: Math.sin(ang) });
+    }
+    stepWorld(w);
+  }
+  assert.ok(w.tick * HEX.TICK_MS >= 30000 || w.over === 'time', `걷는 연습이 너무 빨리 끝남: ${w.tick * HEX.TICK_MS}ms`);
+  const idle = createWorld({ radii: planHex(1), pids: ['a'], seed: 4, durMs: 60000 });
+  run(idle, ticksOf(HEX.GRACE_START_MS + HEX.STEP_MS + HEX.FALL_MS) + 4);
+  assert.equal(idle.players[0].layer, 1, '가만히 서 있으면 유예가 끝난 뒤 한 층 떨어진다');
 });

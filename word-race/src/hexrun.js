@@ -7,12 +7,14 @@ import { MV, newBody, stepBody, xyToHex, separate, clampInput } from '../public/
 
 export const HEX = {
   TICK_MS: 50,          // 서버 틱 20Hz
-  STEP_MS: 800,         // 밟은 뒤 사라지기까지
+  STEP_MS: 1300,        // 밟은 뒤 사라지기까지 (걸어 다니면 여유, 서 있으면 떨어짐)
+  GRACE_START_MS: 3000, // 출발 직후엔 아무 칸도 밟히지 않음 (반응할 시간)
+  SAFE_LAND_MS: 1200,   // 떨어져 착지한 뒤 잠깐은 그 칸이 안 밟힘
   FALL_MS: 520,         // 추락(한 층 내려가는 시간)
   SECS: [60, 90, 120],  // 판 길이 선택지
   SEC_DEF: 90,
-  PER_PLAYER: 38,       // 사람당 타일 수 (모든 층 합)
-  MIN_TILES: 170,
+  PER_PLAYER: 120,      // 사람당 타일 수 (모든 층 합, 층 크기 한계 안에서)
+  MIN_TILES: 500,
 };
 export const FRESH = 0, STEPPED = 1, GONE = 2;
 const hexCount = (R) => 3 * R * R + 3 * R + 1;
@@ -61,7 +63,7 @@ export function cellAt(sb, layer, x, y) {
 }
 
 /** 새 판. pids = 시작하는 학생 pid 배열. */
-export function createWorld({ radii, pids, seed = 1, durMs = HEX.SEC_DEF * 1000 }) {
+export function createWorld({ radii, pids, seed = 1, durMs = HEX.SEC_DEF * 1000, graceMs = HEX.GRACE_START_MS }) {
   const sb = stackBoard(radii);
   const rng = makeRng(seed);
   const order = pids.slice();
@@ -75,10 +77,10 @@ export function createWorld({ radii, pids, seed = 1, durMs = HEX.SEC_DEF * 1000 
     if (id < 0) { let best = 0, bd = 1e9; for (let c = 0; c < top.n; c++) { const d = (cx[c] - x) ** 2 + (cy[c] - y) ** 2; if (d < bd) { bd = d; best = c; } } id = best; }
     x = cx[id]; y = cy[id];
     const b = newBody(x, y);
-    return { pid, i, b, layer: 0, mode: 'run', fallT: 0, outAt: -1, outLayer: -1, steps: 0, inp: { x: 0, y: 0 }, jn: 0 };
+    return { pid, i, b, layer: 0, mode: 'run', fallT: 0, safeT: 0, outAt: -1, outLayer: -1, steps: 0, inp: { x: 0, y: 0 }, jn: 0 };
   });
   return {
-    radii: radii.slice(), seed, durMs, tick: 0, over: null,
+    radii: radii.slice(), seed, durMs, tick: 0, over: null, graceTicks: Math.round(graceMs / HEX.TICK_MS),
     st: new Array(sb.n).fill(FRESH), goneAt: new Array(sb.n).fill(-1), pending: [],
     players, start: n,
   };
@@ -138,10 +140,11 @@ export function stepWorld(w) {
       }
       p.layer = to.layer; p.mode = 'run';
       if (to.snap) { p.b.x = cx[to.id]; p.b.y = cy[to.id]; }
-      p.b.vx = p.b.vy = 0; p.b.jt = 0;
+      p.b.vx = p.b.vy = 0; p.b.jt = 0; p.safeT = HEX.SAFE_LAND_MS / 1000;
       ev.land.push({ i: p.i, layer: p.layer, x: p.b.x, y: p.b.y });
       continue;
     }
+    if (p.safeT > 0) p.safeT = Math.max(0, p.safeT - dt);
     if (stepBody(p.b, p.inp, dt)) ev.jump.push(p.i);
   }
 
@@ -162,7 +165,7 @@ export function stepWorld(w) {
     if (id < 0 || w.st[id] === GONE) {
       p.mode = 'fall'; p.fallT = fallS; p.b.vx = p.b.vy = 0; p.b.jt = 0;
       ev.fall.push({ i: p.i, layer: p.layer });
-    } else if (w.st[id] === FRESH) {
+    } else if (w.st[id] === FRESH && w.tick > (w.graceTicks || 0) && !(p.safeT > 0)) {
       w.st[id] = STEPPED; w.goneAt[id] = w.tick + stepTicks; w.pending.push(id);
       p.steps++;
       ev.stepped.push(id);
