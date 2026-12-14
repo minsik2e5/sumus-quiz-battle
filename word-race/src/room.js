@@ -312,7 +312,7 @@ export class GameRoom extends DurableObject {
     if (!results.length && !early) return;
     let res;
     try {
-      res = await this.academyCall('/internal/record', { gameId, teacherToken: ac.teacherToken, classId: ac.classId, code: this.meta.code, mode: g.config.mode, title: ac.title, players: of, questions: g.questions.length, early, solved: g.solvedCount(), prizes: pz, results: early ? [] : results, qstats: questionStats(g.questions) });
+      res = await this.academyCall('/internal/record', { gameId, teacherToken: ac.teacherToken, classId: ac.classId, code: this.meta.code, mode: g.config.style === 'tile' ? 'tile' : g.config.mode, title: ac.title, players: of, questions: g.questions.length, early, solved: g.solvedCount(), prizes: pz, results: early ? [] : results, qstats: questionStats(g.questions) });
     } catch (err) {
       this.logServer('record', err);
       res = { ok: false, error: '명단 서버에 연결하지 못했어요' };

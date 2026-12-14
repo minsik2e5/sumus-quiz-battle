@@ -1,7 +1,7 @@
 // sfx.js — 말랑 워드 레이스 소리 (빔 + 폰 공용). 파일 없이 전부 WebAudio 로 합성한다. [원본 소리 · 저작권 걱정 없음]
 //
 //  효과음  sfx.play(name, opts?)
-//    join tick go correct correct2 wrong low reveal rankup combo bossHit bossKo boost finalLap bell out fanfare lose whoosh pop
+//    join tick go correct correct2 wrong low reveal rankup combo bossHit bossKo boost finalLap bell out fanfare lose whoosh pop crack fall land
 //    (예전 이름도 그대로: tock count crown item drum  → 아래 ALIAS / 전용 소리)
 //    opts: { vol: 0~1.5 소리 크기 배율, n: tick 3/2/1 · combo 횟수, streak: correct2 연속 정답 수, pitch: pop 음높이 배율 }
 //  배경음  sfx.bgm('lobby' | 'game' | 'climax' | 'podium' | null)   (옛 이름 'question' = 'game')
@@ -235,6 +235,22 @@ const R = {
   whoosh(g, t, p) {    // 화면 전환: 부드러운 바람
     nz(g, t, { dur: .42, vol: .17 * p.V, f: 350, f2: 2400, atk: .16, q: .8 });
   },
+  crack(g, t, p) {     // 사라지는 땅: 타일이 갈라지는 소리 (딱, 사각사각 — 날카롭지 않게)
+    nz(g, t, { type: 'bandpass', f: 3200, f2: 1500, dur: .09, vol: .14 * p.V, atk: .002, q: 1.4 });
+    thump(g, t, .1 * p.V, .06, 300, 150);
+    nz(g, t + .07, { type: 'highpass', f: 5200, dur: .12, vol: .05 * p.V, atk: .004 });
+    nz(g, t + .15, { type: 'bandpass', f: 2600, f2: 1800, dur: .08, vol: .08 * p.V, atk: .002, q: 1.6 });
+  },
+  fall(g, t, p) {      // 떨어지는 소리: 피융~ 내려가다 쿵 (무섭지 않게 귀엽게)
+    osc(g, t, { f: 760, f2: 170, dur: .55, vol: .15 * p.V, atk: .02, lp: 1700, type: 'triangle', glide: .5 });
+    nz(g, t, { type: 'bandpass', f: 1800, f2: 400, dur: .5, vol: .05 * p.V, atk: .1, q: .7 });
+    thump(g, t + .5, .2 * p.V, .16, 130, 50);
+  },
+  land(g, t, p) {      // 착지: 폭신한 쿵
+    thump(g, t, .22 * p.V, .13, 190, 70);
+    nz(g, t, { type: 'lowpass', f: 1200, dur: .12, vol: .06 * p.V, atk: .003, q: .5 });
+    chime(g, t + .04, 880, .03 * p.V, .25, g.wet);
+  },
   item(g, t, p) {      // 옛 이름: 아이템 반짝 (위에서 아래로 흩뿌림)
     for (let i = 0; i < 6; i++) chime(g, t + i * .04, mtof(100 - pent(i + 2) + 0), .07 * p.V, .35, g.wet);
     nz(g, t, { type: 'highpass', f: 6500, dur: .4, vol: .02 * p.V, atk: .03 });
@@ -255,9 +271,9 @@ const DEF = {
   correct: [80, 1, 1], correct2: [80, 1, 1], wrong: [80, 1, 1], low: [200, 0, 1], reveal: [200, 1, 1],
   rankup: [200, 1, 1], combo: [150, 1, 1], bossHit: [90, 1, 1], bossKo: [400, 2, 1], boost: [200, 1, 1],
   finalLap: [400, 2, 1], bell: [400, 2, 1], out: [200, 1, 1], fanfare: [600, 2, 1], lose: [400, 2, 1],
-  whoosh: [150, 0, 1], item: [150, 1, 1], drum: [800, 2, 1],
+  whoosh: [150, 0, 1], item: [150, 1, 1], drum: [800, 2, 1], crack: [70, 1, 1.9], fall: [120, 1, 1], land: [80, 1, 1.6],
 };
-const PUBLIC = ['join', 'tick', 'go', 'correct', 'correct2', 'wrong', 'low', 'reveal', 'rankup', 'combo', 'bossHit', 'bossKo', 'boost', 'finalLap', 'bell', 'out', 'fanfare', 'lose', 'whoosh', 'pop'];
+const PUBLIC = ['join', 'tick', 'go', 'correct', 'correct2', 'wrong', 'low', 'reveal', 'rankup', 'combo', 'bossHit', 'bossKo', 'boost', 'finalLap', 'bell', 'out', 'fanfare', 'lose', 'whoosh', 'pop', 'crack', 'fall', 'land'];
 const NAMES = [...PUBLIC, 'tock', 'count', 'crown', 'item', 'drum'];
 const MAX_ACTIVE = 64, LOAD_CUT = [34, 52, 72];       // 중요도별로, 이 수보다 많이 울리는 중이면 건너뜀
 const lastAt = {};

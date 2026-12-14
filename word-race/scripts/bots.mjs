@@ -5,6 +5,7 @@
 //   node scripts/bots.mjs --n 30 --base http://localhost:8787
 //   node scripts/bots.mjs --drive                  → 봇이 빔 역할도 함 (setup→start→next 자동, 폰 화면 테스트용)
 //   node scripts/bots.mjs --drive --mode team --n 0  (봇 없이 빔만 자동 진행, 내 폰으로 참가)
+//   --style classic|bell|race|boss  (방식 지정, --drive 와 함께)
 //   옵션: --kinds mc_en_ko,type_ko  --count 8  --time 10  --correct 0.7  --quiet
 //         --auto 4 (자동 진행 4초, 빔이 next 안 보냄)  --toggle (게임 중 setAuto 켜고 끄기 시험)  --cheer (봇이 응원)
 
@@ -21,6 +22,7 @@ const DRIVE = !!opt('drive', false);
 const QUIET = !!opt('quiet', false);
 const CORRECT = Number(opt('correct', 0.7));
 const MODE = opt('mode', 'solo');
+const STYLE = opt('style', 'classic');   // classic | bell | race | boss | tile
 const KINDS = String(opt('kinds', 'mc_en_ko,mc_ko_en,type_ko,type_en')).split(',');
 const COUNT = Number(opt('count', 10));
 const TIME = Number(opt('time', 12));
@@ -117,7 +119,7 @@ function bot(i) {
 function driver(hostKey) {
   const words = DATA.slice(0, Math.max(COUNT, 4)).map(({ id, word, meaning, pos, pic }) => ({ id, word, meaning, pos, pic }));
   const config = {
-    mode: MODE, teamCount: 2, teamPick: 'auto', kinds: KINDS, order: 'random', count: COUNT,
+    style: STYLE, mode: MODE, teamCount: 2, teamPick: 'auto', kinds: KINDS, order: 'random', count: COUNT,
     time: { mc: TIME, type: TIME + 5, trivia: TIME }, words, pool: DATA.slice(0, 400), trivia: TRIVIA.slice(0, 5), triviaEvery: 4, boardEvery: 4, auto: !!AUTO, autoSec: AUTO_SEC,
   };
   const ws = new WebSocket(`${WS_BASE}/ws/${code}?role=host&key=${hostKey}`);

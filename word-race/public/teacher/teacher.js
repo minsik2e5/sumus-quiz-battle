@@ -448,7 +448,7 @@ function prizeHtml(p) {
 }
 const earlyBadge = (g) => `<span class="void-badge early-badge" title="푼 문제가 절반 미만일 때 끝내서 포인트·순위·통계에서 빠졌어요">${icon('player-stop')}중간 종료</span>`;
 const voidBadge = `<span class="void-badge" title="취소한 게임이에요. 열어서 복원할 수 있어요">${icon('ban')}취소됨</span>`;
-const modeHtml = (m) => (m === 'team' ? '<span class="g-mode team">팀전</span>' : '<span class="g-mode">개인전</span>');
+const modeHtml = (m) => (m === 'team' ? '<span class="g-mode team">팀전</span>' : m === 'tile' ? '<span class="g-mode">사라지는 땅</span>' : '<span class="g-mode">개인전</span>');
 
 async function renderGames(force = false) {
   const body = $('#gamesBody');
@@ -599,7 +599,7 @@ async function openGame(id) {
         <small>${g.questions}문제 중 ${g.solved ?? 0}문제만 풀고 끝나서(절반 미만) 순위·포인트를 주지 않았고, 학생 기록·통계에도 넣지 않았어요.</small></div></div>`
     : '';
   openDrawer(`
-    <div class="d-head"><span class="ava lg sq t-quiz">${icon('flag')}</span><div><h3>${esc(g.title || '워드 레이스')}${g.voided ? voidBadge : ''}${g.early ? earlyBadge(g) : ''}</h3><p>${fmtDay(g.at)} ${fmtTime(g.at)} · ${team ? '팀전' : '개인전'} · 방 ${esc(g.code || '')}</p></div></div>
+    <div class="d-head"><span class="ava lg sq t-quiz">${icon('flag')}</span><div><h3>${esc(g.title || '워드 레이스')}${g.voided ? voidBadge : ''}${g.early ? earlyBadge(g) : ''}</h3><p>${fmtDay(g.at)} ${fmtTime(g.at)} · ${team ? '팀전' : g.mode === 'tile' ? '사라지는 땅' : '개인전'} · 방 ${esc(g.code || '')}</p></div></div>
     ${voidBox}${earlyBox}
     <div class="g-prizes${g.voided ? ' dim-all' : ''}">${prizeHtml(g.prizes)}</div>
     ${g.voided || g.early ? '' : `<button class="btn primary xs d-card" data-act="card" data-gid="${esc(g.id)}">${icon('photo')}결과 카드 만들기</button>`}

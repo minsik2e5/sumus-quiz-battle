@@ -54,10 +54,12 @@ const state = {
   bell: null,   // 골든벨 게임 중: { max, alive, start, reviveNext, over, levels:Set } (기본 게임은 null)
   race: null,   // 카트 레이스 게임 중: { lapLen, laps } (기본·골든벨은 null)
   boss: null,   // 협동 보스전 게임 중: { hp, max, combo, ko, eaten } (다른 방식은 null)
+  tile: null,   // 사라지는 땅 게임 중: 서버 tileState ({ layers, tl, pos, alive, start, fresh, round, rounds … }) (다른 방식은 null)
 };
 const isBell = () => !!state.bell;
 const isRace = () => !!state.race;
 const isBoss = () => !!state.boss;
+const isTile = () => !!state.tile;
 let offset = 0;
 const now = () => Date.now() + offset;
 
@@ -83,7 +85,7 @@ const confettiFx = createConfetti($('#fxCanvas'));
 // 색종이: 기본은 3D 무대 한 방(없으면 2D). 'cannon' 은 시상식용으로 리본·별을 양쪽에서 겹겹이 쏜다 (개수 상한은 fx.js)
 function confetti(kind) {
   if (kind === 'rain') { confettiFx.rain(calm() ? 20 : 50, { kinds: 'fancy' }); return; }   // 살랑살랑: 3D 한 방 없이 2D 만
-  if (stage && typeof stage.confetti === 'function' && !race?.active) st('confetti');
+  if (stage && typeof stage.confetti === 'function' && !race?.active && !tile?.active) st('confetti');
   else confettiFx.burst(kind === 'cannon' ? 80 : 160, { kinds: 'mix' });
   if (kind === 'cannon') confettiFx.cannon(calm() ? 30 : 90, { kinds: 'fancy' });
   else if (kind === 'gold') confettiFx.cannon(70, { kinds: 'gold', colors: confettiFx.GOLD });
@@ -187,7 +189,7 @@ function showSleep(title = '잠자는 중이에요', sub = '화면을 클릭하�
    ========================================================= */
 const screens = { setup: $('#scrSetup'), lobby: $('#scrLobby'), game: $('#scrGame'), board: $('#scrBoard'), final: $('#scrFinal') };
 // 레이스·보스전 게임 동안은 1920 배치 (시상식·대기실은 다시 화면 비율대로)
-const syncWide = () => setWideLock(!!state.boss || (!!state.race && state.phase !== 'final' && state.phase !== 'lobby'));
+const syncWide = () => setWideLock(!!state.boss || ((!!state.race || !!state.tile) && state.phase !== 'final' && state.phase !== 'lobby'));
 // 화면이 바뀔 때: 들어오는 화면은 방향 있게 미끄러져 들어오고(300ms 안쪽), 나가는 화면은 먼저 140ms 살짝 올라가며 사라진다.
 // (게임 → 순위판 → 시상식 …: 갑자기 툭 나타나지 않게. 대기실·설정 화면은 예전처럼)
 const ENTER = {
@@ -425,7 +427,7 @@ function cheerPos(pid) {
     return { x: (r.left + r.width / 2 - fr.left) / s, y: (r.top + r.height * .25 - fr.top) / s };
   }
   if (state.screen === 'setup') return null;
-  const p = race?.active ? race.screenPos(pid) : stage?.screenPos?.(pid);
+  const p = race?.active ? race.screenPos(pid) : tile?.active ? tile.screenPos(pid) : stage?.screenPos?.(pid);
   if (p && isFinite(p.x) && isFinite(p.y)) return { x: p.x / s, y: p.y / s };
   return null;
 }
@@ -504,6 +506,7 @@ const ctx = {
   isBell, bellSeats, syncBell,
   isRace, get race() { return state.race && race ? race : null; },
   isBoss, get boss() { return state.boss ? bossFx : null; },
+  isTile, get tile() { return state.tile && tile ? tile : null; },
   // 패자부활전 열기/취소 → 서버 답 {t:'revive', on, out} 이 오면 버튼이 바뀐다
   revive: on => send(on === false ? { t: 'revive', on: false } : { t: 'revive' }),
   // 발음: 설정이 켜져 있고 소리가 켜져 있을 때만 (다시 듣기 버튼은 force)
