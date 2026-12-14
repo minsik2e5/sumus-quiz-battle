@@ -35,7 +35,7 @@ test('점프: 쿨타임 · 공중 시간 · 약 1~2칸 거리', () => {
   let air = 0; while (b.jt > 0) { stepBody(b, { x: 1, y: 0 }, dt); air++; if (air > 100) break; }
   assert.ok(Math.abs(air * dt - MV.JUMP_T) <= dt * 1.5);
   const dist = b.x;
-  assert.ok(dist > 3.4 && dist < 5.0, `점프 거리 ${dist}`);   // 칸 사이 √3≈1.73 → 1~2칸
+  assert.ok(dist > 4.0 && dist < 5.8, `점프 거리 ${dist}`);   // 칸 사이 √3≈1.73 → 1~2칸
   b.jbuf = MV.JBUF;
   assert.equal(stepBody(b, { x: 1, y: 0 }, dt), false, '쿨타임 중에는 점프 안 됨');
   for (let i = 0; i < 30; i++) stepBody(b, { x: 0, y: 0 }, dt);

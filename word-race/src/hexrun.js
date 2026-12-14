@@ -7,7 +7,7 @@ import { MV, newBody, stepBody, xyToHex, separate, clampInput } from '../public/
 
 export const HEX = {
   TICK_MS: 50,          // 서버 틱 20Hz
-  STEP_MS: 1300,        // 밟은 뒤 사라지기까지 (걸어 다니면 여유, 서 있으면 떨어짐)
+  STEP_MS: 1600,        // 밟은 뒤 사라지기까지 (걸어 다니면 여유, 서 있으면 떨어짐)
   GRACE_START_MS: 3000, // 출발 직후엔 아무 칸도 밟히지 않음 (반응할 시간)
   SAFE_LAND_MS: 1200,   // 떨어져 착지한 뒤 잠깐은 그 칸이 안 밟힘
   FALL_MS: 520,         // 추락(한 층 내려가는 시간)
