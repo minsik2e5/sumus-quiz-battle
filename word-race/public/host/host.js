@@ -563,6 +563,7 @@ function saveEaten(list) { try { setup?.saveEaten(Array.isArray(list) ? list : [
 let race = null, raceP = null, raceGen = 0;
 const raceQs = new URLSearchParams(location.search);
 const raceQuality = raceQs.get('q') === 'high' ? 'high' : 'auto', raceDbg = raceQs.has('dbg');   // ?q=high: 화질 자동 낮춤 끄기 (점검용)
+if (raceDbg) window.__dbgSend = m => send(m);   // 점검용: 주소에 ?dbg 가 있을 때만 (브라우저 시험에서 설정·시작을 직접 보냄)
 function ensureRace() {
   if (race) return Promise.resolve(race);
   if (raceP) return raceP;
@@ -989,7 +990,9 @@ function onHello(m) {
     const fb = state.boss ? { ...m.boss, win: !!(m.boss?.win ?? m.boss?.ko), played: m.boss?.played ?? ((state.qi | 0) + 1), eaten: m.boss?.eaten || [] } : undefined;
     if (fb && state.boss) state.boss.ko = fb.win;
     if (fb) saveEaten(fb.eaten);
-    board.showFinal({ ranking: state.ranking, teams: state.teams, podium: m.podium, bell: m.bell?.winners ? { winners: m.bell.winners, start: m.bell.start } : undefined, boss: fb }, { restore: true });
+    // 사라지는 땅: 새로고침 때는 서버가 우승자 목록을 따로 안 주니 '살아 있는' 친구들로 (final 메시지의 winners 와 같은 기준)
+    const tw = state.tile ? (m.players || []).filter(p => !p.out).map(p => p.pid) : null;
+    board.showFinal({ ranking: state.ranking, teams: state.teams, podium: m.podium, bell: m.bell?.winners ? { winners: m.bell.winners, start: m.bell.start } : undefined, boss: fb, tile: tw?.length ? { winners: tw, rounds: (state.qi | 0) + 1, start: state.tile?.start } : undefined }, { restore: true });
     showEarlyNote(m.early);
   }
   renderCtrl();

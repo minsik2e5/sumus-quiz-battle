@@ -161,7 +161,8 @@ export function createBoard(root, finalRoot, ctx) {
   }
 
   /* ---------------- 골든벨 시상: 끝까지 살아남은 친구(1명 또는 여러 명)를 가운데 크게 ---------------- */
-  async function showBellFinal({ ranking = [], podium = [], bell }, { restore = false } = {}) {
+  // 사라지는 땅(tile)도 같은 시상 틀을 쓴다: 끝까지 살아남은 친구(1명 또는 여러 명)를 가운데 크게 (월계관·우승자 폴짝). 글자·그림만 다르다
+  async function showBellFinal({ ranking = [], podium = [], bell, tile = null }, { restore = false } = {}) {
     const tok = ++token;
     const rk = ranking.slice().sort((a, b) => a.rank - b.rank);
     const P = pid => rk.find(p => p.pid === pid) || ctx.player(pid);
@@ -170,17 +171,17 @@ export function createBoard(root, finalRoot, ctx) {
     const hasStage = ctx.hasStage();
     const heartsOf = p => { const max = ctx.state.bell?.max || 2, l = Math.max(0, Math.min(max, p.lives | 0)); return `<span class="bf-hp">${Array.from({ length: max }, (_, i) => `<i class="${i < l ? 'on' : ''}">${HEART_SVG}</i>`).join('')}</span>`; };
     finalRoot.innerHTML = `
-      <div class="bell-final ${n > 1 ? 'multi' : ''} ${hasStage ? '' : 'flat'}">
+      <div class="bell-final ${n > 1 ? 'multi' : ''} ${hasStage ? '' : 'flat'} ${tile ? 'tlwin' : ''}">
         <div class="bf-rays"></div>
-        <div class="bf-top" id="bfTop">${bellSvg('bf-bell')}<h1 class="bf-title"><span>골든벨!</span></h1></div>
+        <div class="bf-top" id="bfTop">${tile ? icon('trophy', 'bf-bell', 1.6) : bellSvg('bf-bell')}<h1 class="bf-title"><span>${tile ? (n > 1 ? '공동 우승!' : '최후의 1인!') : '골든벨!'}</span></h1></div>
         ${hasStage ? '' : `<div class="bf-avas">${winners.map(p => `<div class="bf-ava">${avatarHtml(p, n > 3 ? 150 : 220, { mood: 'happy' })}${plateHtml(p.name, p.avatar, { size: 'lg' })}</div>`).join('')}</div>`}
-        <div class="bf-sub ${n > 1 ? 'many' : ''} ${n > 8 ? 'lots' : ''}" id="bfSub">${n === 1 ? `<b>${esc(winners[0].name)}</b><span>${qn}문제 끝까지 살아남았어요!</span>` : `<b>${n}명</b><span><em>${qn}문제 끝까지 살아남았어요!</em><i class="bf-names">${winners.map(p => `<u>${esc(p.name || '')}</u>`).join('')}</i></span>`}</div>
+        <div class="bf-sub ${n > 1 ? 'many' : ''} ${n > 8 ? 'lots' : ''}" id="bfSub">${n === 1 ? `<b>${esc(winners[0].name)}</b><span>${tile ? (tile.rounds || qn) + '라운드' : qn + '문제'} 끝까지 살아남았어요!</span>` : `<b>${n}명</b><span><em>${tile ? (tile.rounds || qn) + '라운드' : qn + '문제'} 끝까지 살아남았어요!</em><i class="bf-names">${winners.map(p => `<u>${esc(p.name || '')}</u>`).join('')}</i></span>`}</div>
       </div>
       <div class="final-panel card bf-panel" id="fPanel">
-        <h2>${bellSvg('bf-mini')}골든벨 결과</h2>
+        <h2>${tile ? icon('tile', 'bf-mini') + '사라지는 땅 결과' : bellSvg('bf-mini') + '골든벨 결과'}</h2>
         <div class="fp-list ${rk.length > 14 ? 'two' : rk.length <= 10 ? 'big' : ''}">${rk.map(p => {
           const win = bell.winners.includes(p.pid);
-          return `<div class="fp-row ${win ? 'win' : 'lost'}" style="--i:${Math.min(rk.indexOf(p), 16)}"><span class="fp-rk">${win ? bellSvg('fp-bell') : p.rank}</span>${avatarHtml(p, rk.length <= 10 ? 54 : 36)}<b>${plateHtml(p.name, p.avatar, { size: rk.length <= 10 ? 'md' : 'sm', titlePos: 'side' })}</b><em>${win ? heartsOf(p) : '<small class="fp-out">관객석</small>'}</em></div>`;
+          return `<div class="fp-row ${win ? 'win' : 'lost'}" style="--i:${Math.min(rk.indexOf(p), 16)}"><span class="fp-rk">${win ? (tile ? icon('trophy', 'fp-bell', 2) : bellSvg('fp-bell')) : p.rank}</span>${avatarHtml(p, rk.length <= 10 ? 54 : 36)}<b>${plateHtml(p.name, p.avatar, { size: rk.length <= 10 ? 'md' : 'sm', titlePos: 'side' })}</b><em>${tile ? (win ? '<small class="fp-live">끝까지 생존</small>' : '<small class="fp-out">탈락</small>') : win ? heartsOf(p) : '<small class="fp-out">관객석</small>'}</em></div>`;
         }).join('')}</div>
       </div>
       <div class="final-btns" id="fBtns">
@@ -201,7 +202,7 @@ export function createBoard(root, finalRoot, ctx) {
     ctx.sfx('whoosh'); setTimeout(() => ctx.sfx('reveal'), 160);
     const ov = $('#overlay');
     ov.hidden = false; ov.className = 'overlay drum dim';
-    ov.innerHTML = `<div class="drum-txt">${icon('music')}두구두구두구…</div><small>끝까지 살아남은 친구는?</small>`;
+    ov.innerHTML = `<div class="drum-txt">${icon('music')}두구두구두구…</div><small>${tile ? '마지막까지 버틴 친구는?' : '끝까지 살아남은 친구는?'}</small>`;
     wrap.classList.add('dim');
     await sleep(calm() ? 900 : 1900);
     if (tok !== token) return;
@@ -218,8 +219,8 @@ export function createBoard(root, finalRoot, ctx) {
     const winMap = {}; for (const id of bell.winners) winMap[id] = { ok: true };
     [0, 780, 1560].forEach((d, i) => setTimeout(() => {
       if (tok !== token) return;
-      ctx.sfx('bell'); pulse('gold'); ctx.st('reveal', winMap, { big: false });
-      if (i === 0) { ctx.sfx('fanfare'); ctx.confetti('cannon'); } else ctx.confetti('gold');
+      ctx.sfx(tile ? (i === 0 ? 'fanfare' : 'boost') : 'bell'); pulse('gold'); ctx.st('reveal', winMap, { big: false });
+      if (i === 0) { if (!tile) ctx.sfx('fanfare'); ctx.confetti('cannon'); } else ctx.confetti('gold');
     }, d));
     await sleep(900); if (tok !== token) return;
     sub.classList.add('in');
@@ -393,6 +394,7 @@ async function showBossFinal({ ranking = [], boss: fb }, { restore = false } = {
     finalRoot.className = 'screen';
     if (ctx.isBoss?.() && m.boss) return showBossFinal(m, opt);
     if (ctx.isBell?.() && m.bell?.winners?.length) return showBellFinal(m, opt);
+    if (ctx.isTile?.() && m.tile?.winners?.length) return showBellFinal({ ...m, bell: { winners: m.tile.winners, start: m.tile.start }, tile: m.tile }, opt);   // 사라지는 땅: 살아남은 친구 모두 (공동 우승)
     return showClassicFinal(m, opt);
   }
   async function showClassicFinal({ ranking = [], teams = [], podium = [] }, { restore = false } = {}) {

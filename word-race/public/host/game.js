@@ -282,7 +282,7 @@ export function createGame(root, ctx) {
     ctx.st('setMode', 'game');
     ctx.st('clearAnswered');
     ctx.st('camFocus', 'question', { sec: q.timeLimit || 15 });
-    trk()?.question({ restore });
+    trk()?.question({ restore, n: q.n, total: +q.total || 0 });
     ctx.bgm(climaxNow(isFinal) ? 'climax' : 'game');
     startLoop();
   }
