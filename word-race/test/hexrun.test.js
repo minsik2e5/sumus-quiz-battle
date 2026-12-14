@@ -50,9 +50,9 @@ test('겹치면 서로 밀려난다 (밀치기 없음, 겹침만 풀기)', () =>
 
 // ── 판 크기 ──
 test('인원별 층: 위가 가장 넓고, 총 타일 수 ≈ 인원 × 38 (연습은 최소 170)', () => {
-  for (const n of [1, 2, 3, 5, 12, 13, 24, 30, 60]) {
+  for (const n of [1, 2, 3, 5, 6, 7, 12, 13, 24, 30, 60]) {
     const rs = planHex(n);
-    assert.ok(rs.length === (n <= 12 ? 3 : 4));
+    assert.ok(rs.length === (n <= 6 ? 3 : 4));
     for (let i = 1; i < rs.length; i++) assert.ok(rs[i] <= rs[i - 1]);
     const total = rs.reduce((t, R) => t + 3 * R * R + 3 * R + 1, 0);
     assert.ok(total >= Math.min(Math.max(HEX.MIN_TILES, n * HEX.PER_PLAYER), 2044), `n=${n} total=${total}`);

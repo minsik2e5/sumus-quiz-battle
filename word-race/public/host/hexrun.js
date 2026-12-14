@@ -19,7 +19,10 @@ import { TH, CH, GRAV, tileGeo, wedgeGeo, bakeAvatar } from './tile.js';
 const DH = 1080;
 const DY = 3.0;                 // 층 사이 높이
 const DELAY = 2;                // 화면은 서버보다 2틱(100ms) 늦게 그린다 (보간용)
-const JUMP_H = 1.5;             // 점프 호의 높이
+const CS = 1.45;                // 캐릭터를 타일 대비 크게 (빔에서 멀리서도 보이게)
+const CHS = CH * CS;
+const SHOW_FRAC = .068;          // 화면 높이 대비 캐릭터 키 (카메라가 이보다 멀어지지 않게)
+const jumpH = () => clamp(MV.JUMP_V * .28, 1, 2.6);   // 점프 호 높이는 이동 물리(shared/hexmove.js)에서
 const PAL = {                   // 분홍 → 파랑 → 주황 → 보라 (맨 위가 첫 색)
   summer: ['#FF9EC6', '#8FB8FF', '#FFB873', '#B79BFF'],
   winter: ['#FFDDEC', '#CBE0FF', '#FFE3C4', '#DCD0FF'],   // 겨울 스킨: 눈빛 도는 연한 캔디색 (층 구분은 그대로)
@@ -186,7 +189,7 @@ export async function createHexrun(container, opts = {}) {
   }
 
   /* ================= 조각 · 먼지 (풀링한 InstancedMesh) ================= */
-  const CHUNK_MAX = 840, PUFF_MAX = 420;
+  const CHUNK_MAX = 1000, PUFF_MAX = 520;
   const chunkIM = new T.InstancedMesh(wedgeGeo(), tileMat, CHUNK_MAX); chunkIM.frustumCulled = false; scene.add(chunkIM);
   const chunks = Array.from({ length: CHUNK_MAX }, () => ({ life: 0, max: 1, p: new T.Vector3(), v: new T.Vector3(), base: 0, ax: new T.Vector3(0, 1, 0), w: 0, ang: 0 }));
   const puffIM = new T.InstancedMesh(k.sph(8), puffM, PUFF_MAX); puffIM.frustumCulled = false; scene.add(puffIM);
@@ -263,14 +266,14 @@ export async function createHexrun(container, opts = {}) {
     const av = buildAvatar(T, d.avatar || {});
     av.group.traverse(o => { if (o.isMesh) { o.castShadow = false; o.receiveShadow = false; } });
     const rootG = new T.Group(), holder = new T.Group(); rootG.add(holder); holder.add(av.group); scene.add(rootG);
-    av.group.scale.setScalar(CH);
+    av.group.scale.setScalar(CHS);
     try { bakeAvatar(av, bakeShared); } catch (e) { console.warn('[hexrun] bake', e); }
     const c = {
       pid: d.pid, data: d, idx: order++, i: -1, av, root: rootG, holder, vis: false, ph: Math.random() * 6, mood: 'idle', moodUntil: 0,
       x: 0, y: 0, z: 0, hop: 0, ground: 0, layer: 0, mode: 0, rmode: 0, prog: 0, sq: 0, yaw: 0, spin: 0, gscale: 1, sy: 1, speed: 0, dx: 0, dz: 1,
       protect: false, outAnim: null, dead: false, olOn: true, tagW: null, dy: 0, inited: false,
     };
-    c.topY = (av.height || 1.4) * CH + .25;
+    c.topY = (av.height || 1.4) * CHS + .25;
     c.avOl = []; av.group.traverse(o => { if (o.userData.ol) c.avOl.push(o); });
     rootG.visible = false;
     c.anchor = document.createElement('div'); c.anchor.className = 'hx-a'; c.anchor.style.display = 'none';
@@ -433,7 +436,7 @@ export async function createHexrun(container, opts = {}) {
       h = lerp(Y(layer), layer + 1 < L ? Y(layer + 1) : Y(layer) - DY, prog * prog);
     } else if (mode === 1) {
       prog = lerp(ra[5], rb[4] === 1 ? rb[5] : 100, f) / 100;
-      hop = 4 * JUMP_H * prog * (1 - prog);
+      hop = 4 * jumpH() * prog * (1 - prog);
     }
     c.prog = prog;
     if (!c.inited) { c.y = h; c.inited = true; }
@@ -465,7 +468,7 @@ export async function createHexrun(container, opts = {}) {
   function startOut(c) {
     if (c.outAnim) return;
     const t0 = nowMs();
-    if (t0 > slowCool && !reducedMotion() && aliveN() > 0) { slowUntil = t0 + 600; slowCool = t0 + 1100; }   // 탈락 순간 짧은 슬로모션 (여럿이 한꺼번에 떨어져도 한 번만)
+    if (t0 > slowCool && !reducedMotion() && aliveN() > 0 && aliveN() <= 8) { slowUntil = t0 + 600; slowCool = t0 + 2600; }   // 마지막 몇 명 남았을 때 탈락 순간 짧은 슬로모션 (여럿이 한꺼번에 떨어져도 한 번만, 너무 자주 걸리지 않게)
     c.dead = true; updTag(c);
     c.outAnim = { t: 0, y0: c.y + c.hop, v0: from2(c) };
     setMood(c, 'wow');
@@ -514,18 +517,33 @@ export async function createHexrun(container, opts = {}) {
   }
   const V3 = (x, y, z) => new T.Vector3(x, y, z);
   const AZ = .2, EL = .86;   // 약 49° 내려다보기
+  // 카메라: 사람들이 모여 있는 곳(가장 북적이는 자리)을 크게 잡는다. 캐릭터 키가 화면의 SHOW_FRAC 아래로 작아지지 않게 거리를 제한하고,
+  // 인원이 줄면 남은 친구들이 모두 들어오는 만큼 더 다가간다. 자리는 자꾸 바뀌지 않게 이전 자리를 우선한다.
+  let focusPid = null;
   function goal() {
     const b = band(), pts = [], list = aliveChars();
-    const crowd = list.length, mg = crowd > 12 ? 3.2 : crowd > 4 ? 4 : 5.2;
-    for (const c of list) {
+    const crowd = list.length;
+    const hC = (list[0]?.topY || 2.2) * Math.cos(EL);   // 화면에 보이는 캐릭터 키(월드 단위, 대략)
+    const dCap = clamp(hC / (SHOW_FRAC * 2 * Math.tan(16 * Math.PI / 180)), 18, 60);
+    let use = list, maxD = 120;
+    if (crowd > 5) {
+      const RC = 14, dens = c => { let n = 0; for (const o of list) if (Math.hypot(o.x - c.x, o.z - c.z) < RC) n++; return n; };
+      let best = null, bs = -1; for (const c of list) { const d = dens(c); if (d > bs) { bs = d; best = c; } }
+      const cur = focusPid && list.find(c => c.pid === focusPid);
+      if (!cur || dens(cur) < bs * .75) focusPid = best.pid;
+      const f = list.find(c => c.pid === focusPid) || best;
+      use = list.filter(o => Math.hypot(o.x - f.x, o.z - f.z) < RC + 2); maxD = dCap;
+    } else focusPid = null;
+    const mg = use.length > 12 ? 2.6 : use.length > 4 ? 3.4 : 4.6;
+    for (const c of use) {
       const g = c.mode === 2 ? c.ground : Y(c.layer);
-      pts.push(V3(c.x - mg, g - .3, c.z - mg * .8), V3(c.x + mg, g - .3, c.z - mg * .8), V3(c.x - mg, g - .3, c.z + mg * .8), V3(c.x + mg, g - .3, c.z + mg * .8), V3(c.x, g + 3.8, c.z));   // 머리 위 이름표까지
+      pts.push(V3(c.x - mg, g - .3, c.z - mg * .8), V3(c.x + mg, g - .3, c.z - mg * .8), V3(c.x - mg, g - .3, c.z + mg * .8), V3(c.x + mg, g - .3, c.z + mg * .8), V3(c.x, g + c.topY + 1.2, c.z));   // 머리 위 이름표까지
     }
-    if (!pts.length || !running) {   // 시작 전: 맨 위층 전체
-      const R = (H.radii ? H.radii[0] : 6) * 1.75 + 2, top = Y(0);
-      pts.length = 0; pts.push(V3(-R, top - 1, -R * .9), V3(R, top - 1, -R * .9), V3(-R, top - 1, R * .9), V3(R, top - 1, R * .9), V3(0, top + 4, 0), V3(0, Y(L - 1) - 1, 0));
+    if (!pts.length) {   // 친구가 아직 없을 때: 맨 위층 가운데
+      const top = Y(0); pts.push(V3(-9, top - 1, -8), V3(9, top - 1, -8), V3(-9, top - 1, 8), V3(9, top - 1, 8), V3(0, top + 4, 0));
     }
-    return fit(pts, dirOf(AZ, EL), b, 32, .9, .84, crowd > 4 || !running ? 17 : 14);
+    const g = fit(pts, dirOf(AZ, EL), b, 32, .9, .84, Math.max(13, dCap * .7), maxD);
+    return g;
   }
   function updCam(dt) {
     camShake = reducedMotion() ? 0 : camShake * Math.pow(.02, dt);
@@ -748,7 +766,8 @@ export async function createHexrun(container, opts = {}) {
     const n = liveCount = aliveN();
     ov.classList.toggle('dense', n > 16); ov.classList.toggle('many', n > 24);
     placed.length = 0;
-    vis.sort((a, b) => b.sy2 - a.sy2 || a.idx - b.idx);
+    vis.forEach(c => { c._d = cam.position.distanceTo(c.root.position); });
+    vis.sort((a, b) => a._d - b._d || a.idx - b.idx);   // 가까운 친구의 이름표를 먼저 자리 잡는다 (멀리 있는 것이 점으로 줄어듦)
     for (const c of vis) {
       if (c.tagW == null) { const had = c.tag.classList.contains('mini'); if (had) c.tag.classList.remove('mini'); c.tagW = c.tag.offsetWidth || 120; c.tagH = c.tag.offsetHeight || 40; if (had) c.tag.classList.add('mini'); }
       const w = c.tagW + 6, h = c.tagH;
@@ -796,8 +815,8 @@ export async function createHexrun(container, opts = {}) {
           const ak = a => JSON.stringify(a || {});
           if (ak(c.data.avatar) !== ak(d.avatar)) {
             const vis = c.vis; c.av.dispose(); c.holder.clear();
-            c.av = buildAvatar(T, d.avatar || {}); c.av.group.scale.setScalar(CH); c.holder.add(c.av.group); try { bakeAvatar(c.av, bakeShared); } catch (e) { }
-            c.avOl = []; c.av.group.traverse(o => { if (o.userData.ol) c.avOl.push(o); }); c.topY = (c.av.height || 1.4) * CH + .25; fresh.push(c); c.vis = vis;
+            c.av = buildAvatar(T, d.avatar || {}); c.av.group.scale.setScalar(CHS); c.holder.add(c.av.group); try { bakeAvatar(c.av, bakeShared); } catch (e) { }
+            c.avOl = []; c.av.group.traverse(o => { if (o.userData.ol) c.avOl.push(o); }); c.topY = (c.av.height || 1.4) * CHS + .25; fresh.push(c); c.vis = vis;
           }
           c.data = { ...c.data, ...d };
         }

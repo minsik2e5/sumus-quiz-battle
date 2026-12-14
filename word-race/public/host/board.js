@@ -170,13 +170,14 @@ export function createBoard(root, finalRoot, ctx) {
     const P = pid => rk.find(p => p.pid === pid) || ctx.player(pid);
     const winners = (bell.winners || []).map(P).filter(Boolean);
     const n = winners.length, qn = Math.max(1, (ctx.state.qi | 0) + 1);
-    const doneTx = hex ? `${sec}초 끝까지 버텼어요!` : `${tile ? (tile.rounds || qn) + '라운드' : qn + '문제'} 끝까지 살아남았어요!`;
+    const solo = !!hex && (hex.start | 0) < 2;   // 혼자 연습
+    const doneTx = hex ? (solo ? (hex.over === 'time' ? '끝까지 버텼어요!' : `${sec}초 버텼어요!`) : `${sec}초 끝까지 버텼어요!`) : `${tile ? (tile.rounds || qn) + '라운드' : qn + '문제'} 끝까지 살아남았어요!`;
     const hasStage = ctx.hasStage();
     const heartsOf = p => { const max = ctx.state.bell?.max || 2, l = Math.max(0, Math.min(max, p.lives | 0)); return `<span class="bf-hp">${Array.from({ length: max }, (_, i) => `<i class="${i < l ? 'on' : ''}">${HEART_SVG}</i>`).join('')}</span>`; };
     finalRoot.innerHTML = `
       <div class="bell-final ${n > 1 ? 'multi' : ''} ${hasStage ? '' : 'flat'} ${tile ? 'tlwin' : ''} ${hex ? 'hxwin' : ''}">
         <div class="bf-rays"></div>
-        <div class="bf-top" id="bfTop">${tile ? icon('trophy', 'bf-bell', 1.6) : bellSvg('bf-bell')}<h1 class="bf-title"><span>${tile ? (n > 1 ? '공동 우승!' : '최후의 1인!') : '골든벨!'}</span></h1></div>
+        <div class="bf-top" id="bfTop">${tile ? icon('trophy', 'bf-bell', 1.6) : bellSvg('bf-bell')}<h1 class="bf-title"><span>${solo ? '연습 끝!' : tile ? (n > 1 ? '공동 우승!' : '최후의 1인!') : '골든벨!'}</span></h1></div>
         ${hasStage ? '' : `<div class="bf-avas">${winners.map(p => `<div class="bf-ava">${avatarHtml(p, n > 3 ? 150 : 220, { mood: 'happy' })}${plateHtml(p.name, p.avatar, { size: 'lg' })}</div>`).join('')}</div>`}
         <div class="bf-sub ${n > 1 ? 'many' : ''} ${n > 8 ? 'lots' : ''}" id="bfSub">${n === 1 ? `<b>${esc(winners[0].name)}</b><span>${doneTx}</span>` : `<b>${n}명</b><span><em>${doneTx}</em><i class="bf-names">${winners.map(p => `<u>${esc(p.name || '')}</u>`).join('')}</i></span>`}</div>
       </div>

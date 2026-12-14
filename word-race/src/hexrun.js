@@ -13,7 +13,7 @@ export const HEX = {
   FALL_MS: 520,         // 추락(한 층 내려가는 시간)
   SECS: [60, 90, 120],  // 판 길이 선택지
   SEC_DEF: 90,
-  PER_PLAYER: 120,      // 사람당 타일 수 (모든 층 합, 층 크기 한계 안에서)
+  PER_PLAYER: 170,      // 사람당 타일 수 (모든 층 합, 층 크기 한계 안에서)
   MIN_TILES: 500,
 };
 export const FRESH = 0, STEPPED = 1, GONE = 2;
@@ -22,7 +22,7 @@ const hexCount = (R) => 3 * R * R + 3 * R + 1;
 /** 인원 → 층별 반지름 (0번이 맨 위 = 가장 넓음). 총 타일 수 ≈ 인원 × PER_PLAYER (연습 1~3명은 최소 MIN_TILES) */
 export function planHex(n) {
   n = Math.max(1, n | 0);
-  const L = n <= 12 ? 3 : 4;
+  const L = n <= 6 ? 3 : 4;
   const need = Math.max(HEX.MIN_TILES, n * HEX.PER_PLAYER);
   let R0 = 4;
   const rs = (r) => Array.from({ length: L }, (_, i) => Math.max(2, r - i));
