@@ -76,6 +76,9 @@ const FAKE = ['홍길동', '김하나', '이두리', '박세찬', '강바다', '
           if (run < 3 && jumpOk && sp > 1) {
             for (const d of [3.0, 3.6, 4.2]) if (cellAt(H.b.x + cx * d, H.b.y + cy * d) === 0 && cellAt(H.b.x + cx * (d + 1.2), H.b.y + cy * (d + 1.2)) === 0) { canJump = true; score = 3 + 3; break; }
           }
+          let far = 0;   // 멀리(6~10 단위) 멀쩡한 칸이 많은 쪽을 살짝 선호 (막다른 길 피하기)
+          for (const d of [6, 7.5, 9, 10.5]) for (const o of [-0.35, 0, 0.35]) if (cellAt(H.b.x + Math.cos(an + o) * d, H.b.y + Math.sin(an + o) * d) === 0) far += 1;
+          score += far * 0.35;
           if (hd !== null && Math.abs(Math.atan2(Math.sin(an - hd), Math.cos(an - hd))) < 0.5) score += 0.8;
           if (score > bs) { bs = score; best = an; gap = canJump; }
         }

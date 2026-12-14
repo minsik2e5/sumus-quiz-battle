@@ -706,7 +706,7 @@ export function createHexrun(ctx) {
   // ---------------------------------------------------------------- 3인칭 3D 추격 뷰 (three.js, hexrun 일 때만 지연 로드)
   // 예측·보정·입력은 위 코드 그대로고 그림만 다르다. 새 셰이더·그림자맵·후처리 없음 (기본 재질 + 인스턴스 타일).
   // 안 되면(저사양·WebGL 실패·처음 3초 평균 fps < 24) 위 2D 미니맵으로 자동 돌아간다. '간단 화면' 버튼으로 직접 바꿀 수도 있다.
-  const DY = 3.2, TH3 = 0.7, RAD3 = 9.5, RT3 = 0.95, CAM_DIST = 10, CAM_PITCH = 50 * Math.PI / 180;
+  const DY = 3.2, TH3 = 0.7, RAD3 = 11, RT3 = 0.95, CAM_DIST = 10, CAM_PITCH = 57 * Math.PI / 180;
   const urlHx = (() => { try { return new URLSearchParams(location.search).get('hx'); } catch { return null; } })();
   const lsGet = (k) => { try { return localStorage.getItem(k); } catch { return null; } };
   const lsSet = (k, v) => { try { localStorage.setItem(k, v); } catch { /* */ } };
@@ -753,7 +753,7 @@ export function createHexrun(ctx) {
     $('s-hex').insertBefore(el, $('s-hex').firstChild);
     const scene = new T.Scene();
     clay.clayLook(T, renderer, scene, RoomEnvironment);
-    scene.fog = new T.Fog(0xE9E3FA, 11, 19);
+    scene.fog = new T.Fog(0xE9E3FA, 12, 21);
     const cam = new T.PerspectiveCamera(52, 1, 0.3, 80);
     const k = clay.clayKit(T);
     const own = [];
@@ -955,7 +955,7 @@ export function createHexrun(ctx) {
     if (Math.abs(r.cam.fov - fov) > 0.05) { r.cam.fov += (fov - r.cam.fov) * (1 - Math.exp(-8 * dt)); r.cam.updateProjectionMatrix(); }
     // 점프 중에는 카메라가 땅 높이를 유지 (호가 잘 보이게)
     r.cam.position.set(tx - fx * back + shx, ty + up + shy, tz - fz * back);
-    tm.look.set(tx + fx * 0.6, ty, tz + fz * 0.6);
+    tm.look.set(tx - fx * 0.2, ty, tz - fz * 0.2);
     r.cam.lookAt(tm.look);
     r.renderer.render(r.scene, r.cam);
   }
