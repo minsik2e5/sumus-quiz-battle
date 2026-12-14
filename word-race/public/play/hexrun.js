@@ -441,7 +441,7 @@ export function createHexrun(ctx) {
     while (rem > 1e-6 && !H.fall) {
       const d = Math.min(0.05, rem); rem -= d;
       const wasAir = b.jt > 0;
-      if (stepBody(b, inp, d)) { snd('whoosh', { vol: 0.5 }); /* TODO: 전용 점프 소리 */ hap('tap'); H.air = true; }
+      if (stepBody(b, inp, d)) { snd('jump', { vol: 0.6 }); hap('tap'); H.air = true; }
       if (wasAir && b.jt <= 0) { H.air = false; H.squash = 1; snd('land', { vol: 0.5 }); }
       stepOn();
     }
@@ -460,7 +460,7 @@ export function createHexrun(ctx) {
     if (id < 0 || H.st[id] === 2) { startFall(H.layer, b.x, b.y, 0, true); return; }
     if (H.st[id] === 0) {
       H.st[id] = 1; H.stepAt[id] = clk; H.mine[id] = 1; unconf.add(id);
-      snd('pop', { vol: 0.22 });   // 발소리(작게)
+      snd('step', { vol: 0.5 });   // 발소리(작게)
     }
   }
 
