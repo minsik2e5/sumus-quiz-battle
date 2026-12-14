@@ -452,3 +452,37 @@ test('탈락한 친구만 응원할 수 있고, 살아 있는 친구를 가리�
   assert.ok(sent.some((o) => o.to === 'players' && o.msg.t === 'cheer'));
   g.player(pids[0], { t: 'cheer', kind: 'heart', to: 'nobody' });   // 없는 친구는 무시
 });
+
+// ── 팀전 ──
+test('팀전: 팀에 한 명이라도 살아 있으면 그 팀은 생존, 남은 팀이 하나가 되면 끝', () => {
+  const w = createWorld({ radii: [3, 3, 3], pids: ['a', 'b', 'c', 'd'], seed: 2, durMs: 60000, graceMs: 0, teamOf: { a: 0, b: 0, c: 1, d: 1 } });
+  const by = (pid) => w.players.find((p) => p.pid === pid);
+  by('a').mode = 'out'; by('c').mode = 'out';
+  stepWorld(w);
+  assert.equal(w.over, null, '각 팀에 한 명씩 살아 있음');
+  by('b').mode = 'out';
+  stepWorld(w);
+  assert.equal(w.over, 'last');
+});
+test('팀전 게임: 설정이 열리고, 순위는 팀 기록(팀에서 가장 오래 버틴 친구) 기준 · 이긴 팀 모두 우승', () => {
+  const S = startGame({ n: 4, sec: 30, extra: { mode: 'team', teamCount: 2, hexPractice: false } });
+  const { g, pids, sent, advance } = S;
+  assert.equal(g.config.mode, 'team');
+  assert.equal(last(sent, 'countdown', 'host').hex.team.count, 2);
+  advance(3000);
+  // 팀 0 에서만 한 명이 계속 살아 있게 만든다 (칸을 되살림), 나머지는 곧 탈락
+  const t0 = [...g.players.values()].filter((p) => p.team === 0).map((p) => p.pid);
+  const keep = g.hex.idx.get(t0[0]);
+  for (const hp of g.hex.w.players) if (g.players.get(hp.pid).team !== 0) { hp.mode = 'out'; hp.outAt = 10; hp.outLayer = 2; Object.assign(g.players.get(hp.pid), { out: true, outAt: 10, outLayer: 2, score: 0 }); }
+  for (let k = 0; k < 60 && g.phase === 'hex'; k++) {
+    g.hex.w.st.fill(FRESH); g.hex.w.pending = [];
+    const hp = g.hex.w.players[keep]; if (hp.mode === 'run') hp.layer = 0;
+    advance(500);
+  }
+  assert.equal(g.phase, 'final');
+  const fin = last(sent, 'final', 'host');
+  const winTeam = g.players.get(t0[0]).team;
+  if (process.env.DBG) console.log('DBG', JSON.stringify(fin.hex.winners.map((x) => [g.players.get(x).team, g.players.get(x).score])), JSON.stringify(g.teams().map((t) => [t.team, t.score, t.rank])), g.hex.w.over);
+  for (const pid of fin.hex.winners) assert.equal(g.players.get(pid).team, winTeam);
+  assert.ok(fin.hex.winners.includes(t0[0]));
+});

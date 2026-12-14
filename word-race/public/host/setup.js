@@ -455,7 +455,7 @@ export function createSetup(root, { books, trivia, triviaCats, defaultTime, onCh
     const c = composition();
     const total = c.w + c.g + c.p;
     const bell = S.style === 'bell', race = S.style === 'race', boss = S.style === 'boss', tile = S.style === 'tile', hex = S.style === 'hexrun';
-    if (hex) return { w: 0, g: 0, p: 0, t: 0, total: 0, mins: Math.max(1, Math.round((hexSecOf() * hexRoundsOf() + (S.hexPractice !== false ? 25 : 15) + (hexRoundsOf() - 1) * 20) / 60)), rounds: hexRoundsOf(), level: hexLevelOf(), levelName: hexLevelName(), mix: 'mix', mode: 'solo', teamCount: S.teamCount, className: className(), style: 'hexrun', lives: S.lives, revive: true, sec: hexSecOf() };
+    if (hex) return { w: 0, g: 0, p: 0, t: 0, total: 0, mode: S.mode === 'team' ? 'team' : 'solo', teamCount: S.teamCount, mins: Math.max(1, Math.round((hexSecOf() * hexRoundsOf() + (S.hexPractice !== false ? 25 : 15) + (hexRoundsOf() - 1) * 20) / 60)), rounds: hexRoundsOf(), level: hexLevelOf(), levelName: hexLevelName(), mix: 'mix', className: className(), style: 'hexrun', lives: S.lives, revive: true, sec: hexSecOf() };
     const t = !bell && S.triviaOn && triviaSel.size ? Math.min(triviaSel.size, Math.floor(total / Math.max(1, S.triviaEvery))) : 0;
     const mins = minsOf(S, c.w, c.g + c.p, t);
     return { ...c, t, total, mins, mix: S.mixOrder, mode: bell || race || boss || tile ? 'solo' : S.mode, teamCount: S.teamCount, className: className(), style: styleOf(S.style), lives: S.lives, revive: S.revive !== false };
@@ -514,7 +514,7 @@ export function createSetup(root, { books, trivia, triviaCats, defaultTime, onCh
       box.innerHTML = `
         <div class="sx-top">
         <div class="sx-big"><span class="nn"><b class="n display">${hexSecOf()}</b><small>초</small></span></div>
-        <div class="sx-t">${hexLevelName()} · ${hexSecOf()}초${hexRoundsOf() > 1 ? ` × ${hexRoundsOf()}판` : ''} · 약 ${c.mins}분${cn ? ' · ' + esc(cn) : ''}</div>
+        <div class="sx-t">${hexLevelName()}${S.mode === 'team' ? ` · 팀전 ${S.teamCount}팀` : ''} · ${hexSecOf()}초${hexRoundsOf() > 1 ? ` × ${hexRoundsOf()}판` : ''} · 약 ${c.mins}분${cn ? ' · ' + esc(cn) : ''}</div>
         <div class="sx-kinds">${HEX_SECS.map(v => `<button class="kc ${hexSecOf() === v ? 'on' : ''}" data-set="hexSec" data-v="${v}">${v}초</button>`).join('')}</div>
         <div class="sx-kinds">${HEX_LEVELS.map(([id, nm]) => `<button class="kc ${hexLevelOf() === id ? 'on' : ''}" data-set="level" data-v='"${id}"'>${nm}</button>`).join('')}</div>
         </div>
@@ -607,6 +607,8 @@ export function createSetup(root, { books, trivia, triviaCats, defaultTime, onCh
       ${classic && S.mode === 'team' ? row('팀 수', seg('teamCount', [[2, '2팀'], [3, '3팀'], [4, '4팀']])) + row('배정', seg('teamPick', [['auto', '자동'], ['choose', '학생이 고르기']])) : ''}
       ${hexrun ? row('한 판 길이', seg('hexSec', HEX_SECS.map(v => [v, v + '초']))) : ''}
       ${hexrun ? row('난이도', seg('level', HEX_LEVELS)) : ''}
+      ${hexrun ? row('참가', seg('mode', [['solo', '개인전', 'user'], ['team', '팀전', 'users']])) : ''}
+      ${hexrun && S.mode === 'team' ? row('팀 수', seg('teamCount', [[2, '2팀'], [3, '3팀'], [4, '4팀']])) + row('배정', seg('teamPick', [['auto', '자동'], ['choose', '학생이 고르기']])) : ''}
       ${hexrun ? row('몇 판 합산', seg('hexRounds', HEX_ROUNDS.map(v => [v, v === 1 ? '한 판' : v + '판']))) : ''}
       ${hexrun ? row('시작 전 연습 10초', tog('hexPractice')) : ''}
       ${hexrun ? '' : row('문제 순서', seg('order', [['random', '섞기', 'arrows-shuffle'], ['sequential', '번호순', 'list-numbers']]))}
@@ -1122,7 +1124,7 @@ export function createSetup(root, { books, trivia, triviaCats, defaultTime, onCh
   function buildConfig() {
     if (S.style === 'hexrun') {   // 땅 없애기: 영어 문제 없음 (단어·문법·상식 모두 비움)
       return {
-        style: 'hexrun', hexSec: hexSecOf(), level: hexLevelOf(), hexPractice: S.hexPractice !== false, hexRounds: hexRoundsOf(), mode: 'solo', lives: 2, revive: false, kinds: ['mc_en_ko'], order: 'sequential', count: 0,
+        style: 'hexrun', hexSec: hexSecOf(), level: hexLevelOf(), hexPractice: S.hexPractice !== false, hexRounds: hexRoundsOf(), mode: S.mode === 'team' ? 'team' : 'solo', teamCount: S.teamCount, teamPick: S.teamPick, lives: 2, revive: false, kinds: ['mc_en_ko'], order: 'sequential', count: 0,
         words: [], pool: [], trivia: [], triviaEvery: 0, boardEvery: 0, auto: false, grammar: [], grammarMode: 'off', grammarCount: 0, passageCount: 0,
         season: ['off', 'winter'].includes(S.season) ? S.season : 'auto', examDate: /^\d{4}-\d{2}-\d{2}$/.test(S.examDate || '') ? S.examDate : '',
         academy: tToken && S.classId

@@ -14,7 +14,7 @@ export async function createHexrun(container, opts = {}) {
   try { await Promise.race([document.fonts.load('80px Ssurround'), new Promise(r => setTimeout(r, 1200))]); } catch (e) { }
 
   // 서버가 알려 준 판 정보 중 HUD 가 쓰는 것 (장면에 필요한 것은 장면이 따로 받는다)
-  const H = { startAt: 0, durMs: 90000, start: 0, alive: 0, over: null, running: false, paused: false, pausedAt: 0, practiceUntil: 0, level: 'normal' };
+  const H = { startAt: 0, durMs: 90000, start: 0, alive: 0, over: null, running: false, paused: false, pausedAt: 0, practiceUntil: 0, level: 'normal', round: 1, rounds: 1 };
   const LEVEL_NAME = { easy: '쉬움', normal: '보통', hard: '어려움' };
   let practiceLeft = -1;
   let hudKey = '', sideKey = '', hudT = 0, tmText = '';
@@ -28,6 +28,8 @@ export async function createHexrun(container, opts = {}) {
     onFrame() { hud(); },
   });
   const ov = sc.overlay;
+  const vig = document.createElement('div'); vig.className = 'hx-vig'; sc.root.appendChild(vig);   // 마지막 몇 명: 화면 가장자리 맥박
+  let tense = false;
 
   /* ================= 화면 위 글씨 (HUD) ================= */
   const hudEl = document.createElement('div'); hudEl.className = 'hx-hud'; ov.appendChild(hudEl);
@@ -45,7 +47,7 @@ export async function createHexrun(container, opts = {}) {
   const toastEl = document.createElement('div'); toastEl.className = 'hx-toasts'; ov.appendChild(toastEl);
   const bannerEl = document.createElement('div'); bannerEl.className = 'hx-banner'; ov.appendChild(bannerEl);
   const pauseEl = document.createElement('div'); pauseEl.className = 'hx-paused'; pauseEl.hidden = true;
-  pauseEl.innerHTML = `<div>${icon('player-pause')}잠깐 멈춤!</div><small>선생님이 다시 시작하면 계속해요</small>`; ov.appendChild(pauseEl);
+  pauseEl.innerHTML = `<div>${icon('player-pause')}잠깐 멈췄어요</div><small>선생님이 다시 시작하면 계속해요</small>`; ov.appendChild(pauseEl);
   const $h = id => hudEl.querySelector('#' + id);
   const elLv = $h('hxLv'), elAl = $h('hxAl'), elSt = $h('hxSt'), elTm = $h('hxTm'), elTmChip = $h('hxTmChip');
   function remainMs() {
@@ -63,15 +65,21 @@ export async function createHexrun(container, opts = {}) {
     if (left > 0) { practiceEl.hidden = false; elPr.textContent = left; sc.setQuiet(true); }
     else { practiceEl.hidden = true; sc.setQuiet(false); }
   }
+  // 마지막 5명 이하: 가장자리 붉은 맥박 + 카메라 접근 (우승이 가까워질수록 긴장)
+  function tensionTick() {
+    const a = H.alive, on = H.running && !H.paused && !H.over && H.start >= 3 && a >= 1 && a <= 5 && a < H.start;
+    if (on === tense) return; tense = on; vig.classList.toggle('on', on); sc.setTension(on);
+  }
   function hud(force) {
     practiceTick();
+    tensionTick();
     const rem = remainMs(), tt = fmt(rem);
     if (tt !== tmText) { tmText = tt; elTm.textContent = tt; elTmChip.classList.toggle('last', H.running && rem <= 10000 && rem > 0); }
     if (!force && nowMs() - hudT < 200) return; hudT = nowMs();
     const I = sc.info(); if (!I.L) return;
-    const key = [I.alive, H.start, I.perLayer.map(p => p.left + ':' + p.ppl).join('|'), I.winter, I.top, I.outs.join(',')].join('/');
+    const key = [H.round, H.rounds, I.alive, H.start, I.perLayer.map(p => p.left + ':' + p.ppl).join('|'), I.winter, I.top, I.outs.join(',')].join('/');
     if (key === hudKey) return; hudKey = key;
-    elLv.innerHTML = `<small>${LEVEL_NAME[H.level] || '보통'} · ${Math.round(H.durMs / 1000)}초</small>`;
+    elLv.innerHTML = `<small>${H.rounds > 1 ? `${H.round}/${H.rounds}판 · ` : ''}${LEVEL_NAME[H.level] || '보통'} · ${Math.round(H.durMs / 1000)}초</small>`;
     elAl.textContent = I.alive; elSt.textContent = '/ ' + (H.start || I.alive) + '명';
     layersEl.innerHTML = `<div class="hx-lh">${icon('stack-2')}가장 높은 층 <b>${I.top < 0 ? '-' : layerName(I.top, I.L)}</b></div>` +
       I.perLayer.map((p, l) => `<div class="hx-ly ${p.left ? '' : 'gone'} ${p.ppl ? 'on' : ''} ${l === I.top ? 'hi' : ''}"><i style="--c:${I.pal[Math.min(l, 3)]}"></i><b>${layerName(l, I.L)}</b><span>${p.ppl ? `<em>${p.ppl}</em>명` : ''}</span><small>${p.left ? p.left + '칸' : '사라짐'}</small></div>`).join('');
@@ -90,13 +98,13 @@ export async function createHexrun(container, opts = {}) {
   function banner(html, ms = 2200) {
     const d = document.createElement('div'); d.className = 'hx-bn'; d.innerHTML = html; bannerEl.innerHTML = ''; bannerEl.appendChild(d); setTimeout(() => d.remove(), ms);
   }
-  function bgmCheck() { const a = sc.info().alive; if (a <= 3 || (H.start >= 6 && a <= H.start * .25)) bgmFn('climax'); }
+  function bgmCheck() { const a = sc.info().alive; if ((a <= 5 && a < H.start) || (H.start >= 6 && a <= H.start * .25)) bgmFn('climax'); }   // 마지막 5명 이하: 빠른 BGM
 
   /* ================= 서버 소식 → 장면 ================= */
   // 서버 hexState(countdown · hello) 를 받아 판·친구 자리를 맞춘다
   function applyHex(hx) {
     if (!hx) return;
-    for (const kk of ['startAt', 'durMs', 'start', 'alive', 'over', 'level']) if (hx[kk] !== undefined) H[kk] = hx[kk];
+    for (const kk of ['startAt', 'durMs', 'start', 'alive', 'over', 'level', 'round', 'rounds']) if (hx[kk] !== undefined) H[kk] = hx[kk];
     H.practiceUntil = hx.practiceUntil > 0 ? hx.practiceUntil : 0; practiceLeft = -2;
     sc.setTiming(hx); sc.setPhysics(hx.mv);
     if (hx.roster) sc.setRoster(hx.roster);
@@ -134,6 +142,9 @@ export async function createHexrun(container, opts = {}) {
       else { H.paused = false; H.pausedAt = 0; if (hx?.startAt) H.startAt = hx.startAt; pauseEl.hidden = true; sc.setPaused(false); }
       hud(true);
     },
+    popEmote: (i, kind) => sc.popEmote(i, kind),
+    // 우승 확정: 마지막 상태를 슬로모션으로 잠깐 보여 준다 (host.js 가 그만큼 뒤에 시상 화면을 띄움)
+    celebrate(ms = 1800) { vig.classList.remove('on'); sc.setTension(false); sc.slowFor(ms, .3); sc.shake(.15); },
     screenPos: pid => sc.screenPos(pid),
     stats: () => sc.stats(),
     resetStats: () => sc.resetStats(),

@@ -11,7 +11,7 @@ import { gradeKo, gradeEn, norm, meaningsOverlap, firstMask } from './grade.js';
 import { normAvatar, FREE_ITEMS } from '../public/shared/catalog.js';
 import { TILE, FRESH, STEPPED, planStack, makeRng, roundRng, placeStart, moveTimes, moveOptions, checkMove, resolveRound, reviveCell, isOver, freshTl, countState } from './tile.js';
 import { stackBoard } from '../public/shared/hex.js';
-import { HEX, LEVEL_IDS, PRACTICE_MS, planHex, createWorld, stepWorld, setInput, stopInput, packPlayers, tlString, aliveCount as hexAlive, elapsedMs as hexMs } from './hexrun.js';
+import { HEX, LEVEL_IDS, PRACTICE_MS, teamAlive, planHex, createWorld, stepWorld, setInput, stopInput, packPlayers, tlString, aliveCount as hexAlive, elapsedMs as hexMs } from './hexrun.js';
 
 export const MAX_PLAYERS = 60;
 export const LOBBY_LEAVE_MS = 45000;   // 로비에서 끊긴 뒤 이 시간 지나면 명단에서 뺌
@@ -135,7 +135,7 @@ export function sanitizeConfig(raw) {
     level: LEVEL_IDS.includes(c.level) ? c.level : 'normal',   // 땅 없애기: 난이도 easy|normal|hard
     hexPractice: c.hexPractice !== false,   // 땅 없애기: 시작 전 연습 10초
     hexRounds: [1, 3, 5].includes(Math.round(Number(c.hexRounds))) ? Math.round(Number(c.hexRounds)) : 1,   // 땅 없애기: 몇 판 합산
-    mode: c.mode === 'team' && !solo1 ? 'team' : 'solo',
+    mode: c.mode === 'team' && (!solo1 || style === 'hexrun') ? 'team' : 'solo',   // 땅 없애기는 팀전 가능
     teamCount: int(c.teamCount, 2, 4, 2),
     teamPick: c.teamPick === 'choose' ? 'choose' : 'auto',
     kinds: kinds.length ? kinds : ['mc_en_ko'],
@@ -654,7 +654,8 @@ export class Game {
     for (let t = 0; t < this.config.teamCount; t++) {
       const mem = this.teamMembers(t);
       const total = mem.reduce((s, p) => s + p.score, 0);
-      list.push({ team: t, name: TEAM_NAMES[t], color: TEAM_COLORS[t], score: mem.length ? Math.round(total / mem.length) : 0, total, members: mem.length, rank: 0 });
+      const best = mem.reduce((m, p) => Math.max(m, p.score), 0);   // 땅 없애기: 팀 기록 = 팀에서 가장 오래 버틴 친구
+      list.push({ team: t, name: TEAM_NAMES[t], color: TEAM_COLORS[t], score: this.isHex ? best : mem.length ? Math.round(total / mem.length) : 0, total, members: mem.length, rank: 0 });
     }
     const order = list.slice().sort((a, b) => b.score - a.score || a.team - b.team);
     let rank = 0, prev = null;
@@ -1221,7 +1222,7 @@ export class Game {
     this.version++;
     const hf = { t: 'final', ranking, teams, podium: this.podium };
     if (this.earlyEnd) hf.early = this._earlyInfo();
-    const hexEnd = this.isHex && this.hex ? { winners: (this.hex.session?.rounds > 1 ? sorted.filter((p) => p.rank === 1) : sorted.filter((p) => !p.out)).map((p) => p.pid), round: this.hex.session?.round || 1, rounds: this.hex.session?.rounds || 1, totals: this.hex.session?.totals || {}, ms: hexMs(this.hex.w), durMs: this.hex.w.durMs, start: this.hex.w.start, radii: this.hex.w.radii, tl: tlString(this.hex.w), pl: packPlayers(this.hex.w), over: this.hex.w.over } : null;
+    const hexEnd = this.isHex && this.hex ? { winners: (this.isTeam ? sorted.filter((p) => teams[p.team]?.rank === 1) : this.hex.session?.rounds > 1 ? sorted.filter((p) => p.rank === 1) : sorted.filter((p) => !p.out)).map((p) => p.pid), round: this.hex.session?.round || 1, rounds: this.hex.session?.rounds || 1, totals: this.hex.session?.totals || {}, ms: hexMs(this.hex.w), durMs: this.hex.w.durMs, start: this.hex.w.start, radii: this.hex.w.radii, tl: tlString(this.hex.w), pl: packPlayers(this.hex.w), over: this.hex.w.over } : null;
     if (hexEnd) hf.hex = hexEnd;
     const winners = this.isBell ? sorted.filter((p) => !p.out).map((p) => p.pid) : null;
     if (winners) hf.bell = { winners, start: this.bellStart };
@@ -1840,7 +1841,8 @@ export class Game {
     const radii = planHex(pids.length);
     const seed = Math.floor(this.random() * 2147483647) + 1;
     const practice = !next && this.config.hexPractice !== false;
-    const w = createWorld({ radii, pids, seed, durMs: this.config.hexSec * 1000, level: this.config.level, practice });
+    const teamOf = this.isTeam ? Object.fromEntries([...this.players.values()].map((p) => [p.pid, p.team])) : null;
+    const w = createWorld({ radii, pids, seed, durMs: this.config.hexSec * 1000, level: this.config.level, practice, teamOf });
     const session = prevSession || { round: 1, rounds: this.config.hexRounds || 1, totals: {}, between: false, byTotal: false };
     this.hex = { w, practiceUntil: practice ? this.now() + PRACTICE_MS : 0, startAt: 0, pausedAt: 0, idx: new Map(w.players.map((hp) => [hp.pid, hp.i])), pAcc: null, session };
     for (const p of this.players.values()) Object.assign(p, { out: false, outAt: null, outLayer: null, answered: 1 }, next ? {} : { score: 0 });
@@ -1853,6 +1855,7 @@ export class Game {
       radii: w.radii, tl: tlString(w), pl: packPlayers(w), roster: w.players.map((hp) => hp.pid),
       startAt: h.startAt, durMs: w.durMs, ms: hexMs(w), tick: w.tick, tickMs: HEX.TICK_MS, stepMs: w.stepMs, fallMs: HEX.FALL_MS,
       crew: w.players.map((hp) => { const q = this.players.get(hp.pid); return q ? { name: q.name, avatar: q.avatar } : { name: '', avatar: null }; }),   // 번호(i)별 이름·캐릭터 (폰도 친구를 같은 모습·이름표로 그리게)
+      team: this.isTeam ? { of: w.players.map((hp) => hp.team), alive: teamAlive(w), count: this.config.teamCount } : null,
       level: w.level, mv: w.mv, round: h.session?.round || 1, rounds: h.session?.rounds || 1, practiceUntil: w.practice ? h.practiceUntil : 0, goAt: this.countdownEndsAt || 0,
       alive: hexAlive(w), start: w.start, over: w.over || null, running: this.phase === 'hex', paused: this.paused,
     };
@@ -1913,12 +1916,13 @@ export class Game {
     if (todo > 0) {
       const alive = hexAlive(w), ms = hexMs(w);
       const m = { t: 'hexTick', k: w.tick, ms, p: packPlayers(w), s: acc.s, g: acc.g, ev: acc.ev, alive };
+      if (this.isTeam) m.ta = teamAlive(w);   // 팀별 살아 있는 수 {team: n}
       this._emit('host', m);
       // 폰: 2틱마다 (그 사이 일어난 일은 모아서 한꺼번에)
       const pa = h.pAcc || (h.pAcc = { s: [], g: [], ev: [] });
       pa.s.push(...acc.s); pa.g.push(...acc.g); pa.ev.push(...acc.ev);
       if (w.tick % 2 === 0 || w.over) {
-        this._emit('players', { t: 'hexTick', k: w.tick, ms, p: m.p, s: pa.s, g: pa.g, ev: pa.ev, alive });
+        this._emit('players', { t: 'hexTick', k: w.tick, ms, p: m.p, s: pa.s, g: pa.g, ev: pa.ev, alive, ta: m.ta });
         h.pAcc = null;
       }
       if (acc.ev.some((e) => e[0] === 3)) this._emit('host', { t: 'players', players: this.playersList() });   // 탈락자가 생기면 명단 갱신

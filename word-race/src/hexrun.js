@@ -71,7 +71,7 @@ export function cellAt(sb, layer, x, y) {
 }
 
 /** 새 판. pids = 시작하는 학생 pid 배열. */
-export function createWorld({ radii, pids, seed = 1, durMs = HEX.SEC_DEF * 1000, level = 'normal', graceMs, practice = false }) {
+export function createWorld({ radii, pids, seed = 1, durMs = HEX.SEC_DEF * 1000, level = 'normal', graceMs, practice = false, teamOf = null }) {
   const lv = LEVELS[level] || LEVELS.normal;
   if (graceMs == null) graceMs = lv.graceMs;
   const sb = stackBoard(radii);
@@ -87,7 +87,7 @@ export function createWorld({ radii, pids, seed = 1, durMs = HEX.SEC_DEF * 1000,
     if (id < 0) { let best = 0, bd = 1e9; for (let c = 0; c < top.n; c++) { const d = (cx[c] - x) ** 2 + (cy[c] - y) ** 2; if (d < bd) { bd = d; best = c; } } id = best; }
     x = cx[id]; y = cy[id];
     const b = newBody(x, y);
-    return { pid, i, b, layer: 0, mode: 'run', fallT: 0, safeT: 0, outAt: -1, outLayer: -1, steps: 0, inp: { x: 0, y: 0 }, jn: 0 };
+    return { pid, i, team: teamOf && teamOf[pid] != null ? teamOf[pid] : null, b, layer: 0, mode: 'run', fallT: 0, safeT: 0, outAt: -1, outLayer: -1, steps: 0, inp: { x: 0, y: 0 }, jn: 0 };
   });
   return {
     radii: radii.slice(), seed, durMs, tick: 0, over: null, graceTicks: Math.round(graceMs / HEX.TICK_MS),
@@ -95,6 +95,14 @@ export function createWorld({ radii, pids, seed = 1, durMs = HEX.SEC_DEF * 1000,
     st: new Array(sb.n).fill(FRESH), goneAt: new Array(sb.n).fill(-1), pending: [],
     players, start: n,
   };
+}
+
+/** 팀전이면 팀별 살아 있는 사람 수 {team: n}, 아니면 null */
+export function teamAlive(w) {
+  if (!w.players.some((p) => p.team != null)) return null;
+  const out = {};
+  for (const p of w.players) if (p.team != null) out[p.team] = (out[p.team] || 0) + (p.mode === 'out' ? 0 : 1);
+  return out;
 }
 
 export const worldSb = (w) => stackBoard(w.radii);
@@ -197,8 +205,10 @@ export function stepWorld(w) {
   // 5) 끝났나
   const alive = aliveCount(w);
   if (!w.over && !w.practice) {
+    const ta = teamAlive(w);
     if (alive <= 0) w.over = 'all';
-    else if (w.start >= 2 && alive <= 1) w.over = 'last';
+    else if (ta && Object.keys(ta).length >= 2 && Object.values(ta).filter((n) => n > 0).length <= 1) w.over = 'last';   // 팀전: 남은 팀이 하나
+    else if (!ta && w.start >= 2 && alive <= 1) w.over = 'last';
     else if (nowMs >= w.durMs) w.over = 'time';
   }
   return ev;

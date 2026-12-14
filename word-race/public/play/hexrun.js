@@ -52,10 +52,10 @@ export function createHexrun(ctx) {
   const unconf = new Set();                          // 내가 먼저 밟았다고 표시했지만 서버가 아직 확인하지 않은 칸
   const IN = { x: 0, y: 0, rx: 0, ry: 0, j: 0, sx: null, sy: null, sj: null, lastSend: 0, timer: 0, kx: 0, ky: 0 };   // 입력 (x,y: -100~100 정수)
   const ST = { pid: null, ox: 0, oy: 0, R: 56 };     // 조이스틱 손가락
-  const cache = { rule: '', cnt: '', note: '', floor: '', alive: '', time: '', cd: -1, ready: null, urgent: null, spec: '' };
+  const cache = { round: '', tense: false, wname: '', cheerCd: -1, rule: '', cnt: '', note: '', floor: '', alive: '', time: '', cd: -1, ready: null, urgent: null, spec: '' };
   let avImg = null, avSig = '';
   const R3 = { ready: false, loading: false, failed: false, off: false, on: false, camA: -Math.PI / 2, camY: undefined, q: 2, qT0: 0, qSum: 0, qN: 0, qGood: 0, fps: 0, sc: null, boardKey: '' };
-  H.r3 = R3;
+  H.r3 = R3; H.emotes = []; H.crew = []; H.watch = -1;
 
   const PV = () => H.mv || MV;                       // 서버가 난이도별로 준 이동 물리 (없으면 기본값)
   const live = () => H.running || H.pre;            // 입력·예측을 하는 때 (진행 중 + 연습/카운트다운)
@@ -103,6 +103,7 @@ export function createHexrun(ctx) {
     H.running = !!b.running;
     if (b.mv && typeof b.mv === 'object') H.mv = b.mv;
     H.level = b.level || H.level;
+    H.round = b.round || 1; H.rounds = b.rounds || 1;
     H.practiceUntil = b.practiceUntil || 0; H.goAt = b.goAt || 0;
     H.pre = !H.running && !H.over && H.practiceUntil > 0;
     if (typeof b.ms === 'number') { H.ms = b.ms; H.msAt = performance.now(); }
@@ -116,13 +117,14 @@ export function createHexrun(ctx) {
     if (Array.isArray(b.pl)) takePlayers(b.pl, true);
     if (H.out && H.me >= 0 && !H.lastedMs) H.lastedMs = H.ms;
     cache.spec = '';
+    if (Array.isArray(b.crew)) H.crew = b.crew;
     H.block = b; if (R3.sc) syncScene(false);
   }
 
   /** 새 판 (카운트다운): 지난 판 기록을 지운다 */
   function reset() {
     stop();
-    Object.assign(H, { mv: null, pre: false, practiceUntil: 0, goAt: 0, lastPl: null, ready: false, key: '', sb: null, roster: [], me: -1, out: false, lastedMs: 0, joinedLate: false, running: false, over: null, fall: null, hist: [], others: new Map(), squash: 0, air: false, camSnap: true, ms: 0 });
+    Object.assign(H, { crew: [], watch: -1, mv: null, pre: false, practiceUntil: 0, goAt: 0, lastPl: null, ready: false, key: '', sb: null, roster: [], me: -1, out: false, lastedMs: 0, joinedLate: false, running: false, over: null, fall: null, hist: [], others: new Map(), squash: 0, air: false, camSnap: true, ms: 0 });
     H.b = newBody();
     unconf.clear();
     IN.j = 0; IN.sx = IN.sy = IN.sj = null;
@@ -300,6 +302,7 @@ export function createHexrun(ctx) {
     box.innerHTML = `
 <header class="hx-top">
   <span class="hx-floor" id="hxFloor"></span>
+  <span class="hx-chip hx-round" id="hxRound" hidden></span>
   <span class="hx-chip hx-alive">${icon('users')}<b class="num" id="hxAlive"></b></span>
   <span class="hx-chip hx-time"><b class="num display" id="hxTime"></b></span>
 </header>
@@ -310,13 +313,28 @@ export function createHexrun(ctx) {
   <div class="hx-card" id="hxCard"><canvas id="hxMap" aria-label="내 주변 지도"></canvas><div class="hx-msg" id="hxMsg"></div></div>
   <div class="hx-spec card" id="hxSpec" hidden></div>
 </div>
+<div class="hx-emos" id="hxEmo"></div>
+<div class="hx-corners" id="hxCorner"></div>
+<div class="hx-watch" id="hxWatch" hidden>
+  <div class="hx-wrow"><button class="hx-wb" id="hxPrev" type="button" aria-label="이전 친구">${icon('chevron-left', '', 2.8)}</button><b class="display" id="hxWName"></b><button class="hx-wb" id="hxNext" type="button" aria-label="다음 친구">${icon('chevron-right', '', 2.8)}</button></div>
+  <div class="hx-cheers" id="hxCheers">
+    <button type="button" data-k="heart" class="k-heart" aria-label="하트 응원">${icon('heart', '', 2.4)}</button>
+    <button type="button" data-k="clap" class="k-clap" aria-label="박수 응원">${icon('thumb-up', '', 2.4)}</button>
+    <button type="button" data-k="fire" class="k-fire" aria-label="불꽃 응원">${icon('flame', '', 2.4)}</button>
+    <button type="button" data-k="laugh" class="k-laugh" aria-label="웃음 응원">${icon('mood-xd', '', 2.4)}</button>
+  </div>
+</div>
 <div class="hx-pad" id="hxPad">
   <div class="hx-stick" id="hxStick"><div class="hx-base" id="hxBase"><i class="hx-knob" id="hxKnob"></i></div><span class="hx-hint">여기를 눌러 움직여요</span></div>
   <div class="hx-jumpz" id="hxJumpZ"><button class="hx-jump" id="hxJump" type="button" aria-label="점프"><span class="hx-cd"></span><span class="hx-jl">${icon('arrow-big-up', '', 2.6)}<b class="display">점프</b></span></button></div>
 </div>`;
-    for (const id of ['hxFloor', 'hxNote', 'hxRule', 'hxCount', 'hxAlive', 'hxTime', 'hxMapWrap', 'hxCard', 'hxMap', 'hxMsg', 'hxSpec', 'hxPad', 'hxStick', 'hxBase', 'hxKnob', 'hxJumpZ', 'hxJump']) E[id] = $(id);
+    for (const id of ['hxFloor', 'hxRound', 'hxNote', 'hxRule', 'hxCount', 'hxEmo', 'hxCorner', 'hxWatch', 'hxPrev', 'hxNext', 'hxWName', 'hxCheers', 'hxAlive', 'hxTime', 'hxMapWrap', 'hxCard', 'hxMap', 'hxMsg', 'hxSpec', 'hxPad', 'hxStick', 'hxBase', 'hxKnob', 'hxJumpZ', 'hxJump']) E[id] = $(id);
     E.stickZone = E.hxStick; E.jumpZone = E.hxJumpZ; E.jumpBtn = E.hxJump; E.g = E.hxMap.getContext('2d'); E.U = 18; E.w = 300; E.h = 300; E.dpr = 1;
     bindControls();
+    E.hxPrev.addEventListener('click', () => stepWatch(-1));
+    E.hxNext.addEventListener('click', () => stepWatch(1));
+    E.hxCheers.addEventListener('pointerdown', (e) => { const b = e.target.closest('button[data-k]'); if (b) { e.preventDefault(); sendCheer(b.dataset.k); } });
+    E.hxMapWrap.addEventListener('pointerup', (e) => { if (spectator() && R3.on && !e.target.closest('button')) stepWatch(1); });   // 화면을 톡 치면 다음 친구
     if (typeof ResizeObserver === 'function') new ResizeObserver(resize).observe(E.hxCard);
     window.addEventListener('resize', resize);
     document.addEventListener('visibilitychange', () => { if (document.hidden && H.ready) releaseAll(true, true); });
@@ -499,6 +517,12 @@ export function createHexrun(ctx) {
       E.hxFloor.className = 'hx-floor' + (out ? ' out' : '');
       E.hxFloor.innerHTML = out ? `${icon('eye')}<b class="display">구경</b>` : `<b class="display">${fl}</b><small class="num">${H.layer + 1}/${H.sb ? H.sb.L : 0}</small>`;
     }
+    const rtxt = H.rounds > 1 ? `${H.round}/${H.rounds}판` : '';
+    if (rtxt !== cache.round) { cache.round = rtxt; E.hxRound.hidden = !rtxt; E.hxRound.textContent = rtxt; }
+    // 긴장: 시작 인원이 6명 이상이고 생존자 5명 이하면 가장자리가 맥박처럼 붉어지고 1초마다 살짝 진동
+    const tense = H.running && !S.paused && !out && H.start > 5 && H.alive > 0 && H.alive <= 5;
+    if (tense !== cache.tense) { cache.tense = tense; $('s-hex').classList.toggle('tense', tense); }
+    if (tense && performance.now() - (H.beatAt || 0) > 1000) { H.beatAt = performance.now(); hap('tick'); }
     const al = `${H.alive}/${H.start}`;
     if (al !== cache.alive) { cache.alive = al; E.hxAlive.textContent = al; }
     const left = Math.max(0, Math.ceil((H.durMs - elapsedMs()) / 1000));
@@ -513,10 +537,21 @@ export function createHexrun(ctx) {
     const rd = H.b.jcd <= 0 && H.b.jt <= 0;
     if (rd !== cache.ready) { cache.ready = rd; E.jumpBtn.classList.toggle('ready', rd); }
     if (out) paintSpec(true);
+    // 관전 바: 친구 이름 · 번호, 응원 쿨타임
+    const wv = out && R3.on;
+    if (E.hxWatch.hidden === wv) E.hxWatch.hidden = !wv;
+    if (wv) {
+      const l = watchList(), k = l.indexOf(H.watch), c = H.crew && H.crew[H.watch];
+      const nm = l.length ? `${(c && c.name) || '친구'} · ${k + 1}/${l.length}` : '끝났어요';
+      if (nm !== cache.wname) { cache.wname = nm; E.hxWName.textContent = nm; }
+      const cd = clamp((performance.now() - (H.cheerAt || -1e9)) / 1000, 0, 1), cq = Math.round(cd * 20) / 20;
+      if (cq !== cache.cheerCd) { cache.cheerCd = cq; E.hxCheers.style.setProperty('--cd', String(cq)); E.hxCheers.classList.toggle('cool', cq < 1); }
+    }
     // 입력이 안 되는 이유 / 연결 상태 한 줄
     let note = '', bad = false;
     if (S.joined && S.status && S.status !== 'open' && S.status !== 'idle') { note = '연결이 끊겼어요, 다시 연결 중…'; bad = true; }
     else if (S.paused) note = '선생님이 잠깐 멈췄어요';
+    else if (out && R3.on) note = H.joinedLate ? '구경 중이에요 · 친구를 응원해요' : `${Math.round((H.lastedMs || 0) / 1000)}초 버텼어요 · 친구를 응원해요`;
     else if (H.pre && !out) note = now() < H.practiceUntil ? '연습 중이에요 — 마음껏 달려 보세요' : '곧 시작해요! 준비하세요';
     else if (!H.running && !H.over) note = '곧 시작해요! 준비하세요';
     else if (H.fall && !out) note = '떨어지는 중이라 움직일 수 없어요';
@@ -544,7 +579,7 @@ export function createHexrun(ctx) {
   function paintSpec(live) {
     if (!mounted) return;
     const out = spectator();
-    E.hxSpec.hidden = !out;
+    E.hxSpec.hidden = !out || R3.on;   // 3D 에서는 관전 화면(친구 따라가기)이 대신한다
     E.hxCard.hidden = out;
     $('s-hex').classList.toggle('spec', out);
     if (!out) { cache.spec = ''; return; }
@@ -743,7 +778,7 @@ export function createHexrun(ctx) {
   function glOk() {
     try { const c = document.createElement('canvas'); return !!(c.getContext('webgl2') || c.getContext('webgl')); } catch { return false; }
   }
-  // 학생 목록이 폰에는 없다: 친구들은 번호로 정한 동물·색(이름표 없음), 나는 내 캐릭터
+  // 서버가 hexState.crew 로 이름·캐릭터를 준다. 없을 때만 번호로 정한 동물·색
   const ANIMALS3 = ['bear', 'bunny', 'cat', 'penguin', 'chick', 'frog', 'pig', 'panda', 'fox', 'hamster', 'koala', 'tiger'];
   const otherAvatar = (i) => ({ animal: ANIMALS3[i % ANIMALS3.length], color: (i * 3 + 1) % 10 });
 
@@ -756,7 +791,7 @@ export function createHexrun(ctx) {
       const box = document.createElement('div'); box.className = 'hx-gl'; box.setAttribute('aria-hidden', 'true');
       $('s-hex').insertBefore(box, $('s-hex').firstChild);
       R3.box = box;
-      R3.sc = mod.createHexScene(box, { mode: 'chase', quality: R3.q, autoQuality: false, tags: false, sfx: () => { } });
+      R3.sc = mod.createHexScene(box, { mode: 'chase', quality: R3.q, autoQuality: false, tags: 3, sfx: () => { } });
       R3.ready = true;
       syncScene(true);
     } catch (e) {
@@ -774,7 +809,7 @@ export function createHexrun(ctx) {
     try {
       sc.setTiming({ tickMs: H.tickMs, stepMs: H.stepMs, fallMs: H.fallMs });
       sc.setRoster(H.roster);
-      sc.setPlayers(H.roster.map((pid, i) => ({ pid, name: '', avatar: i === H.me ? (S.avatar || otherAvatar(i)) : otherAvatar(i) })));
+      sc.setPlayers(H.roster.map((pid, i) => { const c = H.crew && H.crew[i]; return { pid, name: (c && c.name) || '', avatar: (c && c.avatar) || (i === H.me ? (S.avatar || otherAvatar(i)) : otherAvatar(i)) }; }));
       if (force || R3.boardKey !== H.key) { sc.setBoard(b.radii, typeof b.tl === 'string' ? b.tl : undefined); R3.boardKey = H.key; }
       else if (typeof b.tl === 'string') sc.setTiles(b.tl);
       if (Array.isArray(b.pl)) sc.placeRows(b.pl, b.tick || 0);
@@ -793,7 +828,7 @@ export function createHexrun(ctx) {
       if (!on && E.g) E.g.clearRect(0, 0, E.w, E.h);
     }
     $('s-hex').classList.toggle('hx-3d', on);
-    if (on && R3.sc) { if (spectator()) R3.sc.stop(); else if (raf) R3.sc.start(); }
+    if (on && R3.sc && raf) R3.sc.start();
     if (IN.rx || IN.ry) applyInput();
   }
   const resize3d = () => { try { R3.sc && R3.sc.resize(); } catch { /* */ } };
@@ -804,7 +839,7 @@ export function createHexrun(ctx) {
     try { if (R3.sc && R3.sc.quality !== R3.q) R3.sc.setQuality(R3.q); } catch { /* */ }
   }
   function adaptQuality(dtms) {
-    if (!R3.on || document.hidden || !live() || S.paused || spectator()) { R3.qT0 = 0; return; }
+    if (!R3.on || document.hidden || !live() || S.paused) { R3.qT0 = 0; return; }
     if (!R3.qT0) { R3.qT0 = performance.now(); R3.qSum = 0; R3.qN = 0; return; }
     R3.qSum += dtms; R3.qN++;
     if (performance.now() - R3.qT0 < 3000) return;
@@ -819,8 +854,8 @@ export function createHexrun(ctx) {
   function draw3d(dtms) {
     const sc = R3.sc;
     if (!sc || !H.ready || !H.sb) return;
-    if (spectator()) { if (sc.active) sc.stop(); return; }
     if (!sc.active) sc.start();
+    if (spectator()) { drawWatch(dtms / 1000); return; }
     const dt = dtms / 1000, b = H.b, fall = H.fall;
     const sp = Math.hypot(b.vx, b.vy);
     // 카메라 방향: 손가락이 거의 앞쪽일 때만 빨리, 아니면 아주 천천히 달리는 쪽으로 돈다 (옆으로 밀 때 같이 돌면 제자리를 빙빙 돈다)
@@ -834,7 +869,77 @@ export function createHexrun(ctx) {
     sc.setSelf(H.me, { x: b.x, y: b.y, layer: H.layer, mode, prog, vx: b.vx, vy: b.vy });
     const spf = clamp(sp / PV().VMAX, 0, 1.2);
     // 카메라는 내 뒤: 카메라가 있는 방위 = 보는 방향의 반대
-    sc.setCamera({ mode: 'chase', follow: H.me, yaw: Math.atan2(-Math.cos(R3.camA), -Math.sin(R3.camA)), fov: 48 + spf * 6 + (b.jt > 0 ? 3 : 0), shake: 0.5 + spf * 0.5 });
+    sc.setCamera({ mode: 'chase', follow: H.me, yaw: Math.atan2(-Math.cos(R3.camA), -Math.sin(R3.camA)), fov: reduced ? 48 : 48 + spf * 6 + (b.jt > 0 ? 3 : 0), shake: reduced ? 0 : 0.5 + spf * 0.5 });
+    updateEmotes();
+  }
+
+  // ---------------------------------------------------------------- 관전 (탈락·늦게 들어온 친구): 살아 있는 친구를 3D 로 따라가며 응원
+  const CHEER_ICON = { heart: 'heart', clap: 'thumb-up', fire: 'flame', laugh: 'mood-xd' };
+  function watchList() { const a = []; for (const [i, o] of H.others) if (o.mode !== 3) a.push(i); return a.sort((x, y) => x - y); }
+  function ensureWatch() {   // 따라가던 친구가 탈락하면 다음 생존자로 (모두 끝났으면 마지막 화면 그대로)
+    const l = watchList();
+    if (!l.length || l.includes(H.watch)) return;
+    H.watch = l.find((i) => i > H.watch) ?? l[0]; R3.snap = true; cache.wname = '';
+  }
+  function stepWatch(dir) {
+    const l = watchList();
+    if (!l.length) return;
+    const k = l.indexOf(H.watch);
+    H.watch = l[(((k < 0 ? (dir > 0 ? -1 : 0) : k) + dir) % l.length + l.length) % l.length];
+    R3.snap = true; cache.wname = '';
+    hap('tap');
+  }
+  function drawWatch(dt) {
+    const sc = R3.sc;
+    ensureWatch();
+    const o = H.others.get(H.watch);
+    if (o) {   // 보는 친구가 달리는 쪽으로 카메라가 천천히 돈다
+      const sp = Math.hypot(o.vx, o.vy);
+      if (sp > 1) { const d = angDiff(Math.atan2(o.vy, o.vx), R3.camA); if (Math.abs(d) < 2.5) R3.camA += d * (1 - Math.exp(-1.2 * dt)); }
+    }
+    if (R3.snap) { R3.snap = false; try { sc.snapCamera(); } catch { /* */ } }
+    sc.setSelf(H.me, null);
+    sc.setCamera({ mode: 'chase', follow: H.watch, yaw: Math.atan2(-Math.cos(R3.camA), -Math.sin(R3.camA)), fov: 48, shake: reduced ? 0 : 0.4 });
+    updateEmotes();
+  }
+  function sendCheer(kind) {
+    const t = performance.now(), pid = H.roster[H.watch];
+    if (t - (H.cheerAt || -1e9) < 1000 || !pid || !spectator()) return;
+    H.cheerAt = t;
+    send({ t: 'cheer', kind, to: pid });
+    hap('tap'); snd('pop', { vol: 0.4 });
+  }
+  /** 서버가 보낸 응원 {pid, kind, to, i}: 보고 있는 친구(또는 나) 머리 위에 이모티콘이 떠올랐다 사라진다 (같은 친구 위에 최대 5개) */
+  function cheer(m) {
+    const ic = CHEER_ICON[m && m.kind];
+    if (!H.ready || !ic || typeof m.i !== 'number' || !mounted) return;
+    const mineAlive = m.i === H.me && !spectator();
+    if (mineAlive) cornerEmote(ic, m.kind);
+    if (m.i === H.me || (spectator() && R3.on && m.i === H.watch)) addEmote(m.i, ic, m.kind);
+  }
+  function addEmote(i, ic, kind) {
+    const mine = H.emotes.filter((e) => e.i === i);
+    while (mine.length >= 5) { const e = mine.shift(); e.el.remove(); H.emotes.splice(H.emotes.indexOf(e), 1); }
+    const el = document.createElement('div');
+    el.className = 'hx-emo k-' + kind; el.innerHTML = `<span>${icon(ic, '', 2.4)}</span>`;
+    E.hxEmo.appendChild(el);
+    const e = { i, el, dx: (Math.random() - 0.5) * 70 };
+    H.emotes.push(e);
+    setTimeout(() => { el.remove(); const k = H.emotes.indexOf(e); if (k >= 0) H.emotes.splice(k, 1); }, 1900);
+  }
+  function cornerEmote(ic, kind) {
+    const el = document.createElement('div');
+    el.className = 'hx-corner k-' + kind; el.innerHTML = icon(ic, '', 2.4);
+    E.hxCorner.appendChild(el);
+    while (E.hxCorner.children.length > 3) E.hxCorner.firstChild.remove();
+    setTimeout(() => el.remove(), 1700);
+  }
+  function updateEmotes() {
+    if (!H.emotes.length || !R3.sc) return;
+    for (const e of H.emotes) {
+      const p = R3.sc.screenPos(H.roster[e.i]);
+      if (p) { e.el.style.transform = `translate(${(p.x + e.dx).toFixed(0)}px, ${(p.y - 6).toFixed(0)}px)`; e.el.style.visibility = ''; } else e.el.style.visibility = 'hidden';
+    }
   }
 
   // ---------------------------------------------------------------- 들어오고 나가기
@@ -859,6 +964,37 @@ export function createHexrun(ctx) {
     cancelAnimationFrame(raf); raf = 0;
     if (R3.sc) { try { R3.sc.stop(); } catch { /* */ } }
     if (mounted && H.ready) releaseAll(false);
+  }
+
+  /** 판 사이 중간 결과: 기존 중간 순위 화면(s-board)에 땅 없애기 문구를 얹는다 (board 메시지 직후 hexRound 가 온다) */
+  const B0 = {};
+  let boardTimer = 0;
+  function boardTexts(on) {
+    const lbl = document.querySelector('#s-board .endt > span'), st = document.querySelectorAll('#s-board .stats3 > div > span'), foot = document.querySelector('#s-board .board-foot');
+    if (!lbl || !foot) return null;
+    if (!('lbl' in B0)) { B0.lbl = lbl.textContent; B0.st = [...st].map((e) => e.textContent); B0.foot = foot.innerHTML; }
+    if (!on) { lbl.textContent = B0.lbl; st.forEach((e, i) => { e.textContent = B0.st[i]; }); foot.innerHTML = B0.foot; const h = document.getElementById('boardHex'); if (h) h.hidden = true; return null; }
+    return { lbl, st, foot };
+  }
+  function boardRestore() { clearInterval(boardTimer); boardTexts(false); }
+  function round(m) {
+    H.running = false; H.pre = false;
+    const t = boardTexts(true);
+    if (!t || !m || !Array.isArray(m.results)) return;
+    const r = m.results.find((x) => x.pid === S.pid) || { lastedMs: 0, totalMs: 0 };
+    const sec = (ms) => Math.round((ms || 0) / 100) / 10;
+    t.lbl.textContent = `${m.round}/${m.rounds}판 결과 · 합계 순위`;
+    if (t.st[0]) t.st[0].textContent = '합계 버틴 시간';
+    $('boardScore').textContent = `${Math.round(sec(r.totalMs))}초`;
+    let card = document.getElementById('boardHex');
+    if (!card) { card = document.createElement('div'); card.id = 'boardHex'; card.className = 'card'; card.style.cssText = 'padding:10px 14px;text-align:center;font-weight:800;color:var(--sub)'; $('s-board').querySelector('.stats3').before(card); }
+    card.hidden = false;
+    card.innerHTML = `이번 판 <b style="color:var(--pink-d);font-size:20px">${Math.round(sec(r.lastedMs))}초</b> 버텼어요`;
+    clearInterval(boardTimer);
+    const tick = () => { const left = Math.max(0, Math.ceil((m.nextAt - now()) / 1000)); t.foot.innerHTML = `${icon('hourglass')}다음 판까지 <b>${left}</b>초`; if (left <= 0) clearInterval(boardTimer); };
+    if (m.nextAt) { tick(); boardTimer = setInterval(tick, 250); } else t.foot.innerHTML = `${icon('hourglass')}다음 판을 기다려요`;
+    // 다음 판을 위해 3D 장면·예측 몸은 새 countdown 의 hex 로 다시 만든다 (reset → take)
+    releaseAll(false);
   }
 
   /** hexGo: 판 시작 */
@@ -897,19 +1033,21 @@ export function createHexrun(ctx) {
     const win = !!h.win;
     const lasted = Math.max(0, Math.round((h.lastedMs || 0) / 100) / 10);
     w.classList.add(win ? 'hex-win' : 'hex-out');
-    $('finalLbl').textContent = '땅 없애기 결과';
+    const multi = (h.rounds || 1) > 1;
+    $('finalLbl').textContent = multi ? `땅 없애기 합계 결과 (${h.rounds}판)` : '땅 없애기 결과';
     $('finalRankB').hidden = true;
     $('finalLast').hidden = false;
     const dur = Math.round((h.durMs || H.durMs) / 1000);
     if (win) {
       const others = Math.max(0, (h.winners || 1) - 1);
-      $('finalLast').textContent = early ? '끝까지 서 있었어요!' : '살아남았어요!';
+      $('finalLast').textContent = multi ? '합계 1등!' : early ? '끝까지 서 있었어요!' : '살아남았어요!';
       $('finalOf').textContent = '';
       box.innerHTML = `<div class="tf-tile hx-t" style="--fc:${look(0).face};--fd:${look(0).side}"><span class="tf-hex">${icon('trophy', '', 2.2)}</span></div><div class="tf-t"><b class="display">${early ? '중간까지 버텼어요!' : '우승!'}</b><span>${early ? '선생님이 중간에 끝냈어요' : `${Math.round(lasted)}초 동안 땅 위에 남았어요`}${others ? ` · 친구 ${others}명과 함께` : ''}</span></div>`;
     } else {
-      $('finalLast').textContent = lasted > 0 ? `${Math.round(lasted)}초 버텼어요!` : '구경하며 함께했어요!';
+      const totS = h.totalMs != null ? Math.round(h.totalMs / 100) / 10 : null;
+      $('finalLast').textContent = multi && totS != null ? `합계 ${Math.round(totS)}초 버텼어요!` : lasted > 0 ? `${Math.round(lasted)}초 버텼어요!` : '구경하며 함께했어요!';
       const rk = f.rank >= 1 && f.rank <= 3 ? `${f.of ?? S.count}명 중 ${f.rank}등 · ` : '';
-      $('finalOf').textContent = `${rk}다음엔 더 오래 버텨 봐요!`;
+      $('finalOf').textContent = multi ? `합계 순위(버틴 시간의 합) · ${f.rank ?? '-'}등 / ${f.of ?? S.count}명` : `${rk}다음엔 더 오래 버텨 봐요!`;
       box.innerHTML = `<div class="tf-tile out"><span class="tf-hex">${icon('arrow-down', '', 2.6)}</span></div><div class="tf-t"><b class="display">땅이 사라졌어요</b><span>${lasted > 0 ? `${dur}초 중 ${Math.round(lasted)}초를 버텼어요` : '그래도 끝까지 함께했어요'}</span></div>`;
     }
     box.hidden = false;
@@ -917,5 +1055,5 @@ export function createHexrun(ctx) {
   }
 
   try { if (window.__hexDbg) window.__hexFinal = final; } catch { /* 점검용 */ }
-  return { pre: () => !!H.pre, reset, take, tick, go, paused, resumed, enter, stop, countHtml, final, H };
+  return { round, boardRestore, cheer, pre: () => !!H.pre, reset, take, tick, go, paused, resumed, enter, stop, countHtml, final, H };
 }

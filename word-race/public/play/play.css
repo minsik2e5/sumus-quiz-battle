@@ -1651,3 +1651,35 @@ html.season-winter .tcell.step .face { stroke: #EAF3FF; }
 .hx-count[hidden] { display: none; }
 .hx-count.tick { animation: hxPop .42s var(--spring) both; }
 @media (max-height: 700px) { .hx-count { font-size: 88px; } }
+
+/* 관전(3D): 살아 있는 친구 따라가기 + 응원 */
+#s-hex.spec .hx-pad, #s-hex.hx-3d.spec .hx-pad { display: none; }
+#s-hex > .hx-watch { position: absolute; left: calc(var(--sal) + 12px); right: calc(var(--sar) + 12px); bottom: calc(var(--sab) + 12px); z-index: 4; display: flex; flex-direction: column; gap: 10px; align-items: center; }
+.hx-watch[hidden] { display: none; }
+.hx-wrow { display: flex; align-items: center; gap: 10px; width: 100%; max-width: 420px; }
+.hx-wrow b { flex: 1; text-align: center; padding: 9px 12px; border-radius: 999px; background: rgba(255, 255, 255, .92); box-shadow: var(--sh); font-size: 19px; font-weight: 400; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.hx-wb { width: 54px; height: 54px; border-radius: 50%; background: #fff; box-shadow: 0 5px 0 var(--lip-c), var(--sh); display: grid; place-items: center; font-size: 26px; color: var(--ink); flex: none; }
+.hx-wb:active { transform: translateY(3px); box-shadow: 0 2px 0 var(--lip-c); }
+.hx-cheers { display: flex; gap: 12px; width: 100%; max-width: 420px; justify-content: center; position: relative; }
+.hx-cheers button { flex: 1; max-width: 92px; height: 66px; border-radius: 22px; background: #fff; box-shadow: 0 6px 0 var(--lip-c), var(--sh); display: grid; place-items: center; font-size: 34px; position: relative; overflow: hidden; }
+.hx-cheers button:active { transform: translateY(4px); box-shadow: 0 2px 0 var(--lip-c); }
+.hx-cheers .k-heart, .hx-emo.k-heart { color: #FF5C8A; } .hx-cheers .k-clap, .hx-emo.k-clap { color: #F2A516; } .hx-cheers .k-fire, .hx-emo.k-fire { color: #FF7A45; } .hx-cheers .k-laugh, .hx-emo.k-laugh { color: #E5A00F; }
+/* 쿨타임 1초: 아래에서 위로 차오르는 막 */
+.hx-cheers.cool button::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: calc((1 - var(--cd, 1)) * 100%); background: rgba(35, 48, 94, .16); }
+.hx-emos { position: absolute; inset: 0; z-index: 3; pointer-events: none; overflow: hidden; }
+.hx-emo { position: absolute; left: 0; top: 0; }
+.hx-emo > span { display: block; width: 46px; height: 46px; margin: -46px 0 0 -23px; border-radius: 50%; background: #fff; box-shadow: var(--sh); display: grid; place-items: center; font-size: 28px; animation: hxEmo 1.8s ease-out forwards; }
+@keyframes hxEmo { 0% { transform: translateY(0) scale(.4); opacity: 0; } 15% { transform: translateY(-12px) scale(1.15); opacity: 1; } 100% { transform: translateY(-80px) scale(.9); opacity: 0; } }
+.hx-corners { position: absolute; right: 12px; top: 96px; z-index: 3; display: flex; flex-direction: column; gap: 8px; pointer-events: none; }
+.hx-corner { width: 40px; height: 40px; border-radius: 50%; background: #fff; box-shadow: var(--sh); display: grid; place-items: center; font-size: 24px; animation: hxCorner 1.7s ease-out forwards; }
+.hx-corner.k-heart { color: #FF5C8A; } .hx-corner.k-clap { color: #F2A516; } .hx-corner.k-fire { color: #FF7A45; } .hx-corner.k-laugh { color: #E5A00F; }
+@keyframes hxCorner { 0% { transform: scale(.4); opacity: 0; } 12% { transform: scale(1.15); opacity: 1; } 80% { opacity: 1; } 100% { transform: translateX(14px); opacity: 0; } }
+@media (max-height: 700px) { .hx-cheers button { height: 56px; } .hx-wb { width: 46px; height: 46px; } }
+@media (prefers-reduced-motion: reduce) { .hx-emo > span, .hx-corner { animation-duration: .01s; } }
+
+/* 판 수 칩 · 긴장 비네트 (생존자 5명 이하) */
+.hx-round { font-size: 15px; color: var(--sub); padding: 0 11px; }
+.hx-round[hidden] { display: none; }
+#s-hex.tense::after { content: ""; position: absolute; inset: 0; z-index: 2; pointer-events: none; box-shadow: inset 0 0 70px 14px rgba(255, 70, 110, .55); animation: hxTense 1s ease-in-out infinite; }
+@keyframes hxTense { 0%, 100% { opacity: .25; } 50% { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { #s-hex.tense::after { display: none; } }

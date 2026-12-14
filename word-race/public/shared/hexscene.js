@@ -39,6 +39,10 @@
 // 이름표: opts.tags = 'all' | 숫자 n(카메라에서 가까운 n 명만) | false(끔). 이름표는 DOM(.hx-tag)이며 장면 안의 overlay(sc.overlay)에 들어간다.
 //   opts.frame = { w:1920, h:1080 } 이면 overlay 를 그 설계 틀(창에 맞춰 scale)로 그리고(빔), 없으면 컨테이너 픽셀 그대로(폰).
 //
+//   sc.popEmote(i, kind)  i 번 친구 머리 위에 응원 이모티콘(kind: heart|clap|fire|laugh)이 떠올랐다 사라진다. 한 친구 위 최대 5개(오래된 것부터 제거).
+//   sc.setTension(bool)   마지막 몇 명 긴장 구간: 카메라가 더 다가간다.  sc.slowFor(ms, scale=.35)  짧은 슬로모션(우승 확정 순간).
+//   opts.reduced / sc.setReduced(bool): true 면 슬로모션·카메라 흔들림을 끈다(기본은 prefers-reduced-motion 을 따름). 폰도 같은 값을 쓸 것.
+//
 // 조회: sc.info() → { alive, L, pal, perLayer:[{left, ppl}], top, outs:[pid…], winter }, sc.screenPos(pid), sc.stats(), sc.chars (Map pid→캐릭터 상태)
 //
 // ───────────────────────── 품질 단계 (같은 모델·같은 타일·같은 연출, 개수·해상도만) ─────────────────────────
@@ -80,6 +84,7 @@ const rnd = (a, b) => a + Math.random() * (b - a);
 const lerp = (a, b, t) => a + (b - a) * t;
 const easeOut = p => 1 - Math.pow(1 - p, 3);
 const nowMs = () => performance.now();
+let reducedOpt;
 const reducedMotion = () => { try { return !!matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) { return false; } };
 const angDiff = (a, b) => { let d = (b - a) % (Math.PI * 2); if (d > Math.PI) d -= Math.PI * 2; if (d < -Math.PI) d += Math.PI * 2; return d; };
 const Qd = (() => { let lv = 0; try { lv = +sessionStorage.getItem('wr.hex.q') || 0; } catch (e) { } return { lv }; })();   // 이 탭에서 느려서 더 낮춘 정도 (0~4)
@@ -121,6 +126,8 @@ export function createHexScene(container, opts = {}) {
   injectCss();
   const mode0 = opts.mode === 'chase' ? 'chase' : 'host';
   const sfxFn = opts.sfx || (() => { });
+  reducedOpt = opts.reduced;
+  const isReduced = () => reducedOpt !== undefined ? !!reducedOpt : reducedMotion();
   const emit = (type, data) => { try { opts.onEvent && opts.onEvent(type, data); } catch (e) { console.error('[hexscene.onEvent]', e); } };
   const frameDef = opts.frame || null;
   const slowmoOn = opts.slowmo !== undefined ? !!opts.slowmo : mode0 === 'host';
@@ -561,12 +568,12 @@ export function createHexScene(container, opts = {}) {
     chars.forEach(o => { if (o !== c && o.vis && !o.outAnim && Math.hypot(o.x - camS.look.x, o.z - camS.look.z) < dd) k0++; });
     return k0 < n;
   }
-  let slowUntil = 0, slowCool = 0, timeScale = 1;
+  let slowUntil = 0, slowCool = 0, timeScale = 1, slowScale = .35;
   const from2 = () => 2 * DY / (H.fallMs / 1000);   // 추락이 끝나는 순간의 아래 방향 속도
   function startOut(c) {
     if (c.outAnim) return;
     const t0 = nowMs();
-    if (slowmoOn && t0 > slowCool && !reducedMotion() && aliveN() > 0 && aliveN() <= 8) { slowUntil = t0 + 600; slowCool = t0 + 2600; }   // 마지막 몇 명 남았을 때만 짧은 슬로모션
+    if (slowmoOn && t0 > slowCool && !isReduced() && aliveN() > 0 && aliveN() <= 8) { slowUntil = t0 + 600; slowScale = .35; slowCool = t0 + 2600; }   // 마지막 몇 명 남았을 때만 짧은 슬로모션
     c.dead = true; updTag(c);
     c.outAnim = { t: 0, y0: c.y + c.hop, v0: from2() };
     setMood(c, 'wow');
@@ -582,6 +589,39 @@ export function createHexScene(container, opts = {}) {
     if (!tagsOn(c)) return;
     const t = nowMs(); if (t - stkAt > 700) { stkAt = t; stkN = 0; } if (stkN++ >= 4) return;
     const d = document.createElement('div'); d.className = 'hx-stk ' + cls; d.textContent = text; d.style.setProperty('--ms', ms + 'ms'); c.anchor.appendChild(d); setTimeout(() => d.remove(), ms + 50);
+  }
+
+  /* ================= 응원 이모티콘 (머리 위로 떠올랐다 사라짐) ================= */
+  const EMO_KINDS = ['heart', 'clap', 'fire', 'laugh'], emoMat = {}, emoFree = [], emoAct = [];
+  function emoMaterial(kind) {
+    if (emoMat[kind]) return emoMat[kind];
+    const tex = cTex(128, 128, (g, w) => {
+      g.translate(w / 2, w / 2); g.lineJoin = 'round'; g.lineWidth = 9; g.strokeStyle = '#fff';
+      if (kind === 'heart') { g.fillStyle = '#FF5C8A'; g.beginPath(); g.moveTo(0, 42); g.bezierCurveTo(-74, -6, -42, -58, 0, -22); g.bezierCurveTo(42, -58, 74, -6, 0, 42); g.closePath(); g.stroke(); g.fill(); }
+      else if (kind === 'fire') { g.fillStyle = '#FF8A2B'; g.beginPath(); g.moveTo(0, -58); g.bezierCurveTo(10, -30, 48, -16, 40, 18); g.bezierCurveTo(36, 48, -36, 48, -40, 18); g.bezierCurveTo(-44, -2, -18, -14, 0, -58); g.closePath(); g.stroke(); g.fill(); g.fillStyle = '#FFD45A'; g.beginPath(); g.moveTo(0, -12); g.bezierCurveTo(6, 4, 24, 8, 20, 26); g.bezierCurveTo(16, 40, -16, 40, -20, 26); g.bezierCurveTo(-22, 14, -8, 8, 0, -12); g.fill(); }
+      else if (kind === 'clap') { g.fillStyle = '#FFD45A'; g.beginPath(); for (let i = 0; i < 16; i++) { const a = i / 16 * 6.2832 - 1.5708, r = i % 2 ? 28 : 58; g.lineTo(Math.cos(a) * r, Math.sin(a) * r); } g.closePath(); g.stroke(); g.fill(); g.fillStyle = '#FF9F5A'; g.font = '700 46px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('짝', 0, 3); }
+      else { g.fillStyle = '#FFD45A'; g.beginPath(); g.arc(0, 0, 50, 0, 6.2832); g.stroke(); g.fill(); g.strokeStyle = '#5B3B00'; g.lineWidth = 6; g.lineCap = 'round'; g.beginPath(); g.arc(-18, -10, 9, Math.PI, 0); g.stroke(); g.beginPath(); g.arc(18, -10, 9, Math.PI, 0); g.stroke(); g.fillStyle = '#7A2B00'; g.beginPath(); g.moveTo(-26, 8); g.quadraticCurveTo(0, 50, 26, 8); g.closePath(); g.fill(); }
+    });
+    return emoMat[kind] = O(new T.SpriteMaterial({ map: tex, transparent: true, depthWrite: false, depthTest: false }));
+  }
+  function popEmote(i, kind) {
+    const c = byIdx(i); if (!c || !c.vis || c.culled || !EMO_KINDS.includes(kind)) return;
+    c.emotes = c.emotes || [];
+    if (c.emotes.length >= 5) { const o = c.emotes.shift(); o.visible = false; emoAct.splice(emoAct.indexOf(o), 1); emoFree.push(o); }
+    let sp = emoFree.pop();
+    if (!sp) { sp = new T.Sprite(emoMaterial(kind)); sp.renderOrder = 12; scene.add(sp); }
+    sp.material = emoMaterial(kind); sp.visible = true; sp.userData = { c, t: 0, ox: rnd(-.7, .7), oz: rnd(-.2, .2) };
+    c.emotes.push(sp); emoAct.push(sp);
+  }
+  function tickEmotes(dt) {
+    for (let j = emoAct.length - 1; j >= 0; j--) {
+      const sp = emoAct[j], u = sp.userData, c = u.c; u.t += dt;
+      const p = u.t / 1.9;
+      if (p >= 1 || !c.vis || !chars.has(c.pid)) { sp.visible = false; emoAct.splice(j, 1); emoFree.push(sp); if (c.emotes) { const k2 = c.emotes.indexOf(sp); if (k2 >= 0) c.emotes.splice(k2, 1); } continue; }
+      const pop = p < .14 ? easeOut(p / .14) * 1.15 : p > .78 ? Math.max(0, (1 - p) / .22) : 1, s = 1.5 * pop * (QC.low ? .9 : 1);
+      sp.scale.set(s, s, 1);
+      sp.position.set(c.x + u.ox, c.y + c.hop + c.topY * c.gscale + .6 + p * 2.4, c.z + u.oz);
+    }
   }
 
   /* ================= 화면 틀 · 카메라 ================= */
@@ -621,14 +661,14 @@ export function createHexScene(container, opts = {}) {
   }
   const V3 = (x, y, z) => new T.Vector3(x, y, z);
   const AZ = .2, EL = .86;   // 빔: 약 49° 내려다보기
-  let focusPid = null;
+  let focusPid = null, tension = false;
   // 빔 카메라: 사람들이 모여 있는 곳(가장 북적이는 자리)을 크게 잡는다. 캐릭터 키가 화면의 SHOW_FRAC 아래로 작아지지 않게 거리를 제한하고,
   // 인원이 줄면 남은 친구들이 모두 들어오는 만큼 더 다가간다. 자리는 자꾸 바뀌지 않게 이전 자리를 우선한다.
   function goalHost() {
     const b = band(), pts = [], list = aliveChars();
     const crowd = list.length;
     const hC = (list[0]?.topY || 2.2) * Math.cos(EL);
-    const dCap = clamp(hC / (SHOW_FRAC * 2 * Math.tan(16 * Math.PI / 180)), 18, 60);
+    const dCap = clamp(hC / (SHOW_FRAC * 2 * Math.tan(16 * Math.PI / 180)), 18, 60) * (tension ? .8 : 1);
     let use = list, maxD = 120;
     if (crowd > 5) {
       const RC = 14, dens = c => { let n = 0; for (const o of list) if (Math.hypot(o.x - c.x, o.z - c.z) < RC) n++; return n; };
@@ -638,13 +678,13 @@ export function createHexScene(container, opts = {}) {
       const f = list.find(c => c.pid === focusPid) || best;
       use = list.filter(o => Math.hypot(o.x - f.x, o.z - f.z) < RC + 2); maxD = dCap;
     } else focusPid = null;
-    const mg = use.length > 12 ? 2.6 : use.length > 4 ? 3.4 : 4.6;
+    const mg = (use.length > 12 ? 2.6 : use.length > 4 ? 3.4 : 4.6) * (tension ? .8 : 1);
     for (const c of use) {
       const g = c.mode === 2 ? c.ground : Y(c.layer);
       pts.push(V3(c.x - mg, g - .3, c.z - mg * .8), V3(c.x + mg, g - .3, c.z - mg * .8), V3(c.x - mg, g - .3, c.z + mg * .8), V3(c.x + mg, g - .3, c.z + mg * .8), V3(c.x, g + c.topY + 1.2, c.z));   // 머리 위 이름표까지
     }
     if (!pts.length) { const top = Y(0); pts.push(V3(-9, top - 1, -8), V3(9, top - 1, -8), V3(-9, top - 1, 8), V3(9, top - 1, 8), V3(0, top + 4, 0)); }
-    return fit(pts, dirOf(AZ, EL), b, 32, .9, .84, Math.max(13, dCap * .7), maxD);
+    return fit(pts, dirOf(AZ, EL), b, 32, .9, .84, Math.max(tension ? 10 : 13, dCap * (tension ? .55 : .7)), maxD);
   }
   // 폰 카메라: i 번 친구 뒤·위에서 따라간다
   const _look = new T.Vector3(), _pos = new T.Vector3();
@@ -658,7 +698,7 @@ export function createHexScene(container, opts = {}) {
     return { pos: _pos.clone(), look: _look.clone(), band: b, fov: CAM.fov };
   }
   function updCam(dt) {
-    camShake = reducedMotion() ? 0 : camShake * Math.pow(.02, dt);
+    camShake = isReduced() ? 0 : camShake * Math.pow(.02, dt);
     const t = nowMs(), chase = camMode === 'chase';
     if (!goalCache || t - goalAt > (chase ? 0 : 160)) { goalCache = chase ? goalChase() : goalHost(); goalAt = t; }
     const g = goalCache;
@@ -721,7 +761,7 @@ export function createHexScene(container, opts = {}) {
   const _bm = new T.Matrix4(), _bq = new T.Quaternion(), _bs = new T.Vector3(), _bp = new T.Vector3(), _tq = new T.Quaternion(), _ax = new T.Vector3();
   function update(dt, tnow = nowMs(), rdt = dt) {
     clock += dt;
-    timeScale += ((tnow < slowUntil ? .35 : 1) - timeScale) * Math.min(1, dt * 14);
+    timeScale += ((tnow < slowUntil ? slowScale : 1) - timeScale) * Math.min(1, dt * 14);
     const sdt = dt * timeScale;   // 슬로모션이 걸리는 시간 (서버 시각·파편·몸짓)
     stepTimeline(tnow);
     // 화면 시각 rt: 서버 틱보다 DELAY 만큼 뒤를 부드럽게 따라간다 (일시정지·시작 전에는 멈춤)
@@ -731,7 +771,7 @@ export function createHexScene(container, opts = {}) {
       rt = Math.min(rt, latestK);
     }
     playPending();
-    tickCells(tnow); tickParts(sdt);
+    tickCells(tnow); tickParts(sdt); tickEmotes(dt);
     if (tnow - sinkT > 300) { sinkT = tnow; checkSink(false); }
     stepSink(tnow);
     if (wCheck < tnow) {
@@ -864,6 +904,10 @@ export function createHexScene(container, opts = {}) {
     // 연습 중: 보간 시계를 돌려 움직임을 보여 주되(setRunning 의 출발 효과 없이) 소리는 끈다
     setLive(on) { H.running = !!on; },
     setQuiet(on) { quiet = !!on; },
+    popEmote,
+    setTension(on) { tension = !!on; goalCache = null; },
+    slowFor(ms = 1800, scale = .35) { if (isReduced()) return; const t0 = nowMs(); slowUntil = Math.max(slowUntil, t0 + ms); slowScale = scale; slowCool = t0 + ms + 600; },
+    setReduced(b) { reducedOpt = b === undefined ? undefined : !!b; if (isReduced()) camShake = 0; },
     // hexGo 로 서버 틱 번호가 0 으로 돌아갔을 때: 지금 자리를 새 시계의 시작으로 삼는다 (자리는 그대로)
     rebase() {
       const last = hist[hist.length - 1]; pending = [];

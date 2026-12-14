@@ -440,6 +440,11 @@ function cheerPos(pid) {
 function onCheer(m) {
   const ic = CHEER_IC[m.kind];
   if (!ic || !m.pid || document.hidden) return;
+  // 땅 없애기: 탈락한 친구(pid)가 살아 있는 친구(to · 번호 i)를 응원 → 그 친구 머리 위 3D 이모티콘
+  if (state.hex && m.to != null && m.i != null) {
+    if (hex?.active) { hex.popEmote(m.i, m.kind); const t = performance.now(); if (t - cheerSfxAt > 500) { cheerSfxAt = t; playSfx('pop'); } }
+    return;
+  }
   const t = performance.now();
   if (t - (cheerAt.get(m.pid) || 0) < 300 || cheerN >= 36) return;
   cheerAt.set(m.pid, t);
@@ -505,7 +510,7 @@ const ctx = {
   state, send, now, st, sfx: playSfx, bgm, confetti, player, onlineCount,
   get stage() { return stage; }, hasStage: () => !!stage,
   teamColors: P.TEAM_COLORS, teamNames: P.TEAM_NAMES, shapes: P.CHOICE_SHAPES, items: P.ITEMS,
-  next, start, goSetup: () => show('setup'), restart,
+  next, start, goSetup: () => show('setup'), restart, again,
   roster: id => setup?.rosterOf(id) || [],
   autoBoxHtml, willNextBeFinal,
   isMuted: () => !!sfx.muted,
@@ -749,6 +754,24 @@ function hexCountdown(endsAt, practiceUntil) {
   const delay = practiceUntil > 0 ? practiceUntil - now() : 0;
   if (delay > 40) hexCdTimer = setTimeout(run, delay); else run();
 }
+// 여러 판: 한 판이 끝나면 board(합계 순위) + hexRound(이번 판 결과) 가 온다 → 중간 결과 화면, 9초 뒤 서버가 다음 판 countdown
+function onHexBoard(m) {
+  state.phase = 'board'; state.paused = false;
+  state.ranking = m.ranking || state.ranking;
+  game.stop(); hex?.hide(); document.body.classList.remove('hex-on'); st('pause', false);
+  show('board');
+  state.hexBoardMsg = m; setAutoEnds(m.autoEndsAt || 0);
+  clearTimeout(hexBoardTimer); hexBoardTimer = setTimeout(() => tryHexBoard(true), 700);   // hexRound 가 안 오면 합계만
+  tryHexBoard();
+  renderCtrl();
+}
+let hexBoardTimer = 0;
+function tryHexBoard(force) {
+  const bm = state.hexBoardMsg, rm = state.hexRoundMsg;
+  if (state.phase !== 'board' || !bm || !(rm || force)) return;
+  clearTimeout(hexBoardTimer); state.hexBoardMsg = null; state.hexRoundMsg = null;
+  board.showHexRound(bm, rm, { nextAt: rm?.nextAt || bm.autoEndsAt || 0 });
+}
 // 영어 문제 없는 방식인가 (단어·문법을 안 골라도 시작·설정 전송을 막지 않는다)
 const noWords = cfg => cfg?.style === 'hexrun';
 // 땅 없애기 진행 중: 게임 화면의 문제 요소를 숨기고(3D 만) 일시정지 버튼을 살린다
@@ -775,6 +798,12 @@ async function start() {
   setTimeout(() => { if (state.phase === 'lobby') { unIntro(); st('setMode', 'lobby'); } }, 2600);
 }
 
+// 최종 화면 '한 번 더': 서버가 같은 친구들·같은 설정으로 새 판을 시작한다 ({t:'again'} → countdown)
+function again() {
+  board.stop(); game.stop(); state.leader = null; $('#scrFinal').innerHTML = '';
+  document.getElementById('earlyNote')?.remove(); document.getElementById('ptsCard')?.classList.remove('show');
+  send({ t: 'again' });
+}
 async function restart(toSetup) {
   send({ t: 'restart' });
   board.stop(); game.stop();
@@ -961,6 +990,7 @@ function onMsg0(m) {
       setAutoEnds(m.last ? 0 : (m.autoEndsAt ?? (auto.on ? now() + auto.sec * 1000 : 0)));
       return renderCtrl();
     case 'board':
+      if (state.hex) return onHexBoard(m);
       state.phase = 'board';
       state.ranking = m.ranking || state.ranking; state.teams = m.teams || state.teams;
       if (m.qi != null) state.qi = m.qi; if (m.total) state.total = m.total;
@@ -970,6 +1000,10 @@ function onMsg0(m) {
       setAutoEnds(m.autoEndsAt ?? (auto.on ? now() + auto.sec * 1000 : 0));
       return renderCtrl();
     case 'final':
+      // 땅 없애기: 우승이 정해진 마지막 장면을 슬로모션으로 잠깐 보여 준 뒤 시상 화면
+      if (state.hex && hex?.active && !m.__d && m.hex?.over !== 'all' && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        hex.celebrate(1800); setTimeout(() => onMsg(Object.assign(m, { __d: 1 })), 1800); return;
+      }
       state.phase = 'final'; setAutoEnds(0);
       state.ranking = m.ranking || state.ranking; state.teams = m.teams || state.teams;
       game.stop();
@@ -982,6 +1016,7 @@ function onMsg0(m) {
       board.showFinal(m);
       showEarlyNote(m.early);
       return renderCtrl();
+    case 'hexRound': state.hexRoundMsg = m; return tryHexBoard();
     case 'hexGo':
       if (!state.hex) return;
       clearTimeout(hexCdTimer);
@@ -1068,6 +1103,9 @@ function onHello(m) {
     else if (state.phase === 'countdown' && m.countdown?.endsAt) game.countdown(m.countdown.endsAt, { race: !!state.race, tile: !!state.tile });
     if (state.race) showRace();
     if (state.tile) showTile();
+  } else if (state.hex && state.phase === 'board') {
+    show('board'); board.showHexRound({ ranking: state.ranking }, null, { nextAt: m.autoEndsAt || 0 });
+    setAutoEnds(m.autoEndsAt || 0);
   } else if ((state.phase === 'reveal' || state.phase === 'board') && state.boss && m.reveal) {
     show('game');
     game.showReveal(m.reveal, { restore: true });

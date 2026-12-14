@@ -24,6 +24,8 @@ const FAKE = ['홍길동', '김하나', '이두리', '박세찬', '강바다', '
   const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, deviceScaleFactor: 2 });
   const p = await ctx.newPage();
+  const cheersIn = [];
+  p.on('websocket', (ws) => ws.on('framereceived', (f) => { try { const m = JSON.parse(String(f.payload)); if (m.t === 'cheer') cheersIn.push(m); } catch { /* */ } }));
   const errs = []; p.on('pageerror', (e) => errs.push(e.message)); p.on('console', (m) => { if (m.type() === 'error' || /hexrun/.test(m.text())) { if (!/vibrate/.test(m.text())) errs.push(m.text().slice(0, 160)); } });
   try {
     await p.goto(`${BASE}/play?code=${code}&dbg=1`);
@@ -125,6 +127,31 @@ const FAKE = ['홍길동', '김하나', '이두리', '박세찬', '강바다', '
     R.jumpTries = jumps; R.jumpOk = jumpOk;
     R.latencyMs = await p.evaluate(() => window.__lat.map((v) => Math.round(v)));
     R.quality = await p.evaluate(() => window.__hexDbg.r3 && window.__hexDbg.r3.q); R.fps = await p.evaluate(() => window.__hexDbg.r3 && Math.round(window.__hexDbg.r3.fps)); R.programs = await p.evaluate(() => { const st = window.__hexDbg.r3.sc && window.__hexDbg.r3.sc.stats(); return st && st.programs; });
+    // 관전: 탈락했으면 3D 관전 화면 → 다음 친구 전환 → 응원 전송 (서버가 돌려준 cheer 와 머리 위 이모티콘 확인)
+    if (s.out && s.scr === 's-hex') {
+      const sp0 = await p.evaluate(() => ({ bar: !document.getElementById('hxWatch').hidden, watch: window.__hexDbg.watch, name: document.getElementById('hxWName').textContent, stick: getComputedStyle(document.getElementById('hxPad')).display, alive: window.__hexDbg.alive }));
+      R.spectate = { watchBar: sp0.bar, name: sp0.name, controlsHidden: sp0.stick === 'none', startWatch: sp0.watch };
+      const nx = await p.evaluate(() => { const r = document.getElementById('hxNext').getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; });
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ ...nx, id: 5 }] }); await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+      await sleep(400);
+      R.spectate.afterNextWatch = await p.evaluate(() => window.__hexDbg.watch);
+      R.spectate.nameAfterNext = await p.evaluate(() => document.getElementById('hxWName').textContent);
+      const tapPt = { x: 195, y: 360 };   // 화면 탭 = 다음 친구
+      const w1 = R.spectate.afterNextWatch;
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ ...tapPt, id: 6 }] }); await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+      await sleep(400);
+      R.spectate.tapChanged = (await p.evaluate(() => window.__hexDbg.watch)) !== w1;
+      const cb = await p.evaluate(() => { const r = document.querySelector('#hxCheers [data-k="fire"]').getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; });
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ ...cb, id: 7 }] }); await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+      await sleep(250);
+      R.spectate.cheerEcho = cheersIn.length; R.spectate.cheerToWatched = cheersIn.some((m) => m.i === R.spectate.afterNextWatch || m.i !== undefined);
+      R.spectate.emoteOnScreen = await p.evaluate(() => document.querySelectorAll('.hx-emo').length);
+      // 1초 안에 다시 누르면 무시(쿨타임)
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ ...cb, id: 8 }] }); await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+      await sleep(200);
+      R.spectate.cooldownBlocked = cheersIn.length === R.spectate.cheerEcho;
+      if (SHOTS) await p.screenshot({ path: path.join(SHOTS, 'e2e-spectate.png') });
+    }
     R.errors = errs;
   } catch (e) { R.error = String(e.message || e).slice(0, 200); }
   console.log(JSON.stringify(R, null, 1));
