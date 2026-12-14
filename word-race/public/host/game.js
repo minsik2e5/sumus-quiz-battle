@@ -49,6 +49,7 @@ const RING_R = 96, RING_C = 2 * Math.PI * RING_R;
 const REACT_MS = 2600;
 
 export function createGame(root, ctx) {
+  const trk = () => ctx.race || ctx.tile || null;   // 카트 레이스 트랙 또는 사라지는 땅 3D (같은 메서드 이름: question · reveal · after · markAnswered · itemFx)
   root.innerHTML = `
     <div class="q-card card t-word" id="gCard">
       <div class="q-head">
