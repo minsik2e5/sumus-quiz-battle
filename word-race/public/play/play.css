@@ -1634,10 +1634,6 @@ html.season-winter .tcell.step .face { stroke: #EAF3FF; }
 #s-hex.hx-3d .hx-stick { background: rgba(255, 255, 255, .3); }
 #s-hex.hx-3d .hx-jumpz { background: rgba(255, 244, 214, .35); }
 #s-hex.hx-3d .hx-chip { background: rgba(255, 255, 255, .88); }
-.hx-modebtn { font-size: 13px; padding: 0 11px; height: 34px; margin-left: auto; color: var(--sub); }
-.hx-modebtn[hidden] { display: none; }
-.hx-modebtn + .hx-time { margin-left: 0; }
-.hx-modebtn[hidden] + .hx-time { margin-left: auto; }
 
 /* 3D 뷰: 왼쪽 절반 아무 데나 터치하면 조이스틱, 오른쪽 아래는 큰 점프 */
 #s-hex.hx-3d .hx-stick { position: absolute; left: 0; top: 58px; bottom: 0; width: 50%; height: auto; background: transparent; box-shadow: none; border-radius: 0; z-index: 2; overflow: visible; }

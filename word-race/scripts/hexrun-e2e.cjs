@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // 땅 없애기 폰 화면 자동 점검: 실제 터치(CDP Input.dispatchTouchEvent) 로 조이스틱 드래그 + 두 번째 손가락 점프.
-//   node scripts/hexrun-e2e.cjs --base http://localhost:8812 [--view 3d|2d] [--n 6] [--secs 35] [--shots 폴더]
+//   node scripts/hexrun-e2e.cjs --base http://localhost:8812 [--throttle 4] [--n 6] [--secs 35] [--shots 폴더]
 // 손님 방을 scripts/hexrun-bots.mjs 로 만들고(가짜 학생 봇 N명 + 진행자), 가짜 이름 한 명으로 폰 화면에 들어가 아래를 잰다.
 //   1) 출발 직후 1.5초 동안 가만히 있어도 안 떨어지는가   2) 걸어 다니며 생존 시간(목표 30초 이상)
 //   3) 점프로 구멍 건너기 (시도/성공)   4) 입력(터치) → 화면 반응(속도 변화) 지연 ms
@@ -13,7 +13,7 @@ try { ({ chromium } = require('playwright')); } catch { ({ chromium } = require(
 const args = process.argv.slice(2);
 const opt = (n, d) => { const i = args.indexOf(`--${n}`); return i < 0 ? d : args[i + 1]; };
 const BASE = String(opt('base', 'http://localhost:8812')).replace(/\/$/, '');
-const VIEW = opt('view', '3d'), N = Number(opt('n', 6)), SECS = Number(opt('secs', 35)), SHOTS = opt('shots', null);
+const VIEW = '3d', THROTTLE = Number(opt('throttle', 1)), N = Number(opt('n', 6)), SECS = Number(opt('secs', 35)), SHOTS = opt('shots', null);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const FAKE = ['홍길동', '김하나', '이두리', '박세찬', '강바다', '윤나래', '정다솜', '한별이', '오누리', '임초롱', '조은비', '문가람'];
 
@@ -26,7 +26,7 @@ const FAKE = ['홍길동', '김하나', '이두리', '박세찬', '강바다', '
   const p = await ctx.newPage();
   const errs = []; p.on('pageerror', (e) => errs.push(e.message));
   try {
-    await p.goto(`${BASE}/play?code=${code}&dbg=1&hx=${VIEW}`);
+    await p.goto(`${BASE}/play?code=${code}&dbg=1`);
     await p.waitForTimeout(1200);
     await p.fill('#nameInput', FAKE[6]).catch(() => { });
     await p.click('#joinGo');
@@ -47,6 +47,7 @@ const FAKE = ['홍길동', '김하나', '이두리', '박세찬', '강바다', '
       z.addEventListener('pointermove', (e) => { if (busy || window.__lat.length >= 4 || Math.hypot(window.__hexDbg.b.vx, window.__hexDbg.b.vy) > 0.2) return; busy = true; t0 = performance.now(); const H = window.__hexDbg; const f = () => { if (Math.hypot(H.b.vx, H.b.vy) > 0.5) { window.__lat.push(performance.now() - t0); busy = false; } else if (performance.now() - t0 < 1500) requestAnimationFrame(f); else busy = false; }; requestAnimationFrame(f); });
     });
     const cdp = await ctx.newCDPSession(p);
+    if (THROTTLE > 1) await cdp.send('Emulation.setCPUThrottlingRate', { rate: THROTTLE });
     const rect = (id) => p.evaluate((id) => { const r = document.getElementById(id).getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2, w: r.width, h: r.height }; }, id);
     const jz = await rect('hxJumpZ');
     const tp = (type, pts) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: pts });
@@ -100,6 +101,7 @@ const FAKE = ['홍길동', '김하나', '이두리', '박세찬', '강바다', '
     R.survived30 = R.surviveSec >= 30 || (s.scr === 's-final' && !s.out);
     R.jumpTries = jumps; R.jumpOk = jumpOk;
     R.latencyMs = await p.evaluate(() => window.__lat.map((v) => Math.round(v)));
+    R.quality = await p.evaluate(() => window.__hexDbg.r3 && window.__hexDbg.r3.q); R.fps = await p.evaluate(() => window.__hexDbg.r3 && Math.round(window.__hexDbg.r3.fps));
     R.errors = errs;
   } catch (e) { R.error = String(e.message || e).slice(0, 200); }
   console.log(JSON.stringify(R, null, 1));

@@ -54,7 +54,7 @@ export function createHexrun(ctx) {
   const ST = { pid: null, ox: 0, oy: 0, R: 56 };     // 조이스틱 손가락
   const cache = { note: '', floor: '', alive: '', time: '', cd: -1, ready: null, urgent: null, spec: '' };
   let avImg = null, avSig = '';
-  const R3 = { ready: false, loading: false, failed: false, off: false, on: false, camA: -Math.PI / 2, camY: undefined, noFps: false, t0: 0, frames: 0, fps: 0, auto: false };
+  const R3 = { ready: false, loading: false, failed: false, off: false, on: false, camA: -Math.PI / 2, camY: undefined, q: 3, qT0: 0, qSum: 0, qN: 0, qGood: 0, rad: 11, dustN: 14, friendN: 8, dpr: 1.5, fps: 0 };
 
   const myId = () => (H.sb ? cellOf(H.layer, H.b.x, H.b.y) : -1);
   function cellOf(layer, x, y) { const h = xyToHex(x, y); return H.sb.at(layer, h.q, h.r); }
@@ -291,7 +291,6 @@ export function createHexrun(ctx) {
 <header class="hx-top">
   <span class="hx-floor" id="hxFloor"></span>
   <span class="hx-chip hx-alive">${icon('users')}<b class="num" id="hxAlive"></b></span>
-  <button class="hx-chip hx-modebtn" id="hxMode" type="button" aria-label="화면 바꾸기" hidden></button>
   <span class="hx-chip hx-time"><b class="num display" id="hxTime"></b></span>
 </header>
 <div class="hx-mapwrap" id="hxMapWrap">
@@ -303,7 +302,7 @@ export function createHexrun(ctx) {
   <div class="hx-stick" id="hxStick"><div class="hx-base" id="hxBase"><i class="hx-knob" id="hxKnob"></i></div><span class="hx-hint">여기를 눌러 움직여요</span></div>
   <div class="hx-jumpz" id="hxJumpZ"><button class="hx-jump" id="hxJump" type="button" aria-label="점프"><span class="hx-cd"></span><span class="hx-jl">${icon('arrow-big-up', '', 2.6)}<b class="display">점프</b></span></button></div>
 </div>`;
-    for (const id of ['hxFloor', 'hxMode', 'hxNote', 'hxAlive', 'hxTime', 'hxMapWrap', 'hxCard', 'hxMap', 'hxMsg', 'hxSpec', 'hxPad', 'hxStick', 'hxBase', 'hxKnob', 'hxJumpZ', 'hxJump']) E[id] = $(id);
+    for (const id of ['hxFloor', 'hxNote', 'hxAlive', 'hxTime', 'hxMapWrap', 'hxCard', 'hxMap', 'hxMsg', 'hxSpec', 'hxPad', 'hxStick', 'hxBase', 'hxKnob', 'hxJumpZ', 'hxJump']) E[id] = $(id);
     E.stickZone = E.hxStick; E.jumpZone = E.hxJumpZ; E.jumpBtn = E.hxJump; E.g = E.hxMap.getContext('2d'); E.U = 18; E.w = 300; E.h = 300; E.dpr = 1;
     bindControls();
     if (typeof ResizeObserver === 'function') new ResizeObserver(resize).observe(E.hxCard);
@@ -422,7 +421,7 @@ export function createHexrun(ctx) {
     paintHud();
     if (IN.rx || IN.ry) { if (R3.on) applyInput(); }   // 카메라가 돌면 같은 손가락 방향도 월드 방향이 바뀐다
     if (R3.on) draw3d(dtms); else draw(dtms);
-    fpsCheck(dtms);
+    adaptQuality(dtms);
   }
 
   function sim(dt) {
@@ -706,8 +705,7 @@ export function createHexrun(ctx) {
   // ---------------------------------------------------------------- 3인칭 3D 추격 뷰 (three.js, hexrun 일 때만 지연 로드)
   // 예측·보정·입력은 위 코드 그대로고 그림만 다르다. 새 셰이더·그림자맵·후처리 없음 (기본 재질 + 인스턴스 타일).
   // 안 되면(저사양·WebGL 실패·처음 3초 평균 fps < 24) 위 2D 미니맵으로 자동 돌아간다. '간단 화면' 버튼으로 직접 바꿀 수도 있다.
-  const DY = 3.2, TH3 = 0.7, RAD3 = 11, RT3 = 0.95, CAM_DIST = 10, CAM_PITCH = 57 * Math.PI / 180;
-  const urlHx = (() => { try { return new URLSearchParams(location.search).get('hx'); } catch { return null; } })();
+  const DY = 3.2, TH3 = 0.7, RT3 = 0.95, CAM_DIST = 10, CAM_PITCH = 57 * Math.PI / 180;
   const lsGet = (k) => { try { return localStorage.getItem(k); } catch { return null; } };
   const lsSet = (k, v) => { try { localStorage.setItem(k, v); } catch { /* */ } };
   const angDiff = (a, b) => { let d = (a - b) % (Math.PI * 2); if (d > Math.PI) d -= Math.PI * 2; if (d < -Math.PI) d += Math.PI * 2; return d; };
@@ -715,11 +713,6 @@ export function createHexrun(ctx) {
   /** 지금 카메라가 보는 방향 (평면 좌표). 2D 에서는 늘 화면 위(-y) */
   function camFwd() { return R3.on ? { x: Math.cos(R3.camA), y: Math.sin(R3.camA) } : { x: 0, y: -1 }; }
 
-  function lowEnd() {
-    if (urlHx === '3d') return false;
-    const m = navigator.deviceMemory, c = navigator.hardwareConcurrency;
-    return (m && m <= 2) || (c && c <= 4);
-  }
   function glOk() {
     try { const c = document.createElement('canvas'); return !!(c.getContext('webgl2') || c.getContext('webgl')); } catch { return false; }
   }
@@ -727,8 +720,7 @@ export function createHexrun(ctx) {
   /** 3D 준비 (한 번만). 끝나면 R3.ready, 실패하면 R3.failed */
   async function init3d() {
     if (R3.loading || R3.ready || R3.failed) return;
-    if (urlHx === '2d' || (lsGet('wr.hx.simple') === '1' && urlHx !== '3d')) { R3.off = true; }
-    if (lowEnd() || !glOk()) { R3.failed = true; paintModeBtn(); return; }
+    if (!glOk()) { R3.failed = true; return; }   // WebGL 자체가 안 될 때만 2D 미니맵
     R3.loading = true;
     try {
       const T = await import('three');
@@ -801,7 +793,7 @@ export function createHexrun(ctx) {
     r.scene = scene; r.cam = cam; r.renderer = renderer; r.clay = clay; r.bakeAvatar = bakeAvatar; r.bakeShared = bakeShared; r.own = own;
     setTimeout(() => buildMe(), 0);
     r.tmp = { c: new T.Color(), m: new T.Matrix4(), base: LAYER.map((l) => new T.Color(l.face)), sky: new T.Color(SKY), white: new T.Color(0xffffff), dim: new T.Color(0xE4DDF8), look: new T.Vector3() };
-    resize3d();
+    setQuality(r.q);
   }
   const shadowGeo = (T) => (R3.sgeo || (R3.sgeo = new T.CircleGeometry(0.8, 14).rotateX(-Math.PI / 2)));
 
@@ -815,6 +807,7 @@ export function createHexrun(ctx) {
       r.mePivot.add(av.group);
       if (r.stand) { r.mePivot.remove(r.stand); r.stand = null; }
       r.av = av;
+      setQuality(r.q);
     } catch (e) { console.warn('[hexrun] 캐릭터 3D 실패 (단순 모양 유지)', e); }
   }
 
@@ -823,7 +816,7 @@ export function createHexrun(ctx) {
     if (!r.renderer) return;
     const b = $('s-hex').getBoundingClientRect();
     const w = Math.max(80, Math.round(b.width)), h = Math.max(80, Math.round(b.height));
-    r.renderer.setPixelRatio(Math.min(1.5, window.devicePixelRatio || 1));
+    r.renderer.setPixelRatio(Math.min(r.dpr || 1.5, window.devicePixelRatio || 1));
     r.renderer.setSize(w, h, false);
     r.cam.aspect = w / h; r.baseFov = w > h ? 40 : 52; r.cam.fov = r.baseFov; r.cam.updateProjectionMatrix();
   }
@@ -831,7 +824,7 @@ export function createHexrun(ctx) {
   /** 3D 를 쓸 수 있고 켜져 있으면 3D 로 */
   function sync3d() {
     if (H.r3 === null) H.r3 = R3;
-    const on = R3.ready && !R3.off && !R3.failed;
+    const on = R3.ready && !R3.failed;
     if (on !== R3.on) {
       R3.on = on; R3.t0 = 0; R3.frames = 0;
       if (on) R3.camA = -Math.PI / 2;
@@ -840,36 +833,37 @@ export function createHexrun(ctx) {
     }
     if (R3.renderer) R3.renderer.domElement.style.display = on ? 'block' : 'none';
     $('s-hex').classList.toggle('hx-3d', on);
-    paintModeBtn();
     if (IN.rx || IN.ry) applyInput();
   }
-  function paintModeBtn() {
-    if (!mounted) return;
-    const can = R3.ready && !R3.failed;
-    E.hxMode.hidden = !can;
-    if (can) E.hxMode.textContent = R3.on ? '간단 화면' : '3D 화면';
+  /** 느린 폰은 2D 로 바꾸지 않고 3D 안에서 품질 단계(0~3)를 낮춘다: 3초마다 평균 프레임 시간을 보고 내리고, 올리는 건 두 번 연속 여유로울 때만 */
+  const QUAL = [
+    { dpr: 1.0, rad: 7.5, dust: 0, friends: 4, lod: true },
+    { dpr: 1.0, rad: 9, dust: 5, friends: 6, lod: false },
+    { dpr: 1.25, rad: 10, dust: 10, friends: 8, lod: false },
+    { dpr: 1.5, rad: 11, dust: 14, friends: 8, lod: false },
+  ];
+  function setQuality(q) {
+    const r = R3, c = QUAL[clamp(q, 0, 3)];
+    r.q = clamp(q, 0, 3); r.dpr = c.dpr; r.rad = c.rad; r.dustN = c.dust; r.friendN = c.friends;
+    if (r.stand) r.stand.visible = true;
+    if (r.av) r.av.group.visible = !c.lod;   // 가장 낮은 단계: 캐릭터를 단순 모양으로
+    if (r.stand && r.av) r.stand.visible = c.lod;
+    if (r.scene && r.scene.fog) { r.scene.fog.near = c.rad + 1; r.scene.fog.far = c.rad + 10; }
+    resize3d();
   }
-  function toggleMode() {
-    R3.off = R3.on;
-    lsSet('wr.hx.simple', R3.off ? '1' : '0');
-    R3.noFps = true;
-    sync3d();
+  function adaptQuality(dtms) {
+    if (!R3.on || document.hidden || !H.running || S.paused) { R3.qT0 = 0; return; }
+    if (!R3.qT0) { R3.qT0 = performance.now(); R3.qSum = 0; R3.qN = 0; return; }
+    R3.qSum += dtms; R3.qN++;
+    if (performance.now() - R3.qT0 < 3000) return;
+    const avg = R3.qSum / Math.max(1, R3.qN);   // 평균 프레임 시간(ms)
+    R3.fps = 1000 / avg; R3.qT0 = 0;
+    if (avg > 40 && R3.q > 0) { R3.qGood = 0; setQuality(R3.q - 1); }
+    else if (avg < 22 && R3.q < 3) { if (++R3.qGood >= 2) { R3.qGood = 0; setQuality(R3.q + 1); } }
+    else R3.qGood = 0;
   }
 
-  /** 처음 3초 평균 fps 가 24 미만이면 간단 화면으로 */
-  function fpsCheck(dtms) {
-    if (!R3.on || R3.noFps || urlHx === '3d' || document.hidden || !H.running || S.paused) return;
-    if (!R3.t0) { R3.t0 = performance.now(); R3.frames = 0; return; }
-    R3.frames++;
-    const el = performance.now() - R3.t0;
-    if (el >= 3000) {
-      R3.fps = R3.frames / (el / 1000); R3.noFps = true;
-      if (R3.fps < 24) { R3.off = true; R3.auto = true; sync3d(); try { ctx.toast('화면이 느려서 간단 화면으로 바꿨어요'); } catch { /* */ } }
-    }
-  }
-
-  const FRIEND_N = 8;
-  function draw3d(dtms) {
+    function draw3d(dtms) {
     const r = R3;
     if (!r.ready || !r.renderer || !H.ready || !H.sb || spectator()) { if (r.renderer && spectator()) r.renderer.domElement.style.visibility = 'hidden'; return; }
     r.renderer.domElement.style.visibility = 'visible';
@@ -907,11 +901,13 @@ export function createHexrun(ctx) {
     r.mePivot.rotation.z = (b.jt > 0 || fall ? 0 : stride * 0.1 * spf);          // 발 구르는 좌우 흔들림
     r.mePivot.position.y = (b.jt > 0 || fall ? 0 : Math.abs(stride) * 0.2 * spf);  // 통통
     // 먼지: 달릴 때 발 뒤에서 퐁퐁
-    if (!fall && b.jt <= 0 && sp > 1.2 && clk - r.dustAt > 85) {
-      r.dustAt = clk; const d = r.dust[r.dustI++ % r.dust.length];
+    if (!fall && b.jt <= 0 && sp > 1.2 && r.dustN > 0 && clk - r.dustAt > 85) {
+      r.dustAt = clk; const d = r.dust[r.dustI++ % Math.max(1, r.dustN)];
       d.t = 0; d.x = b.x - b.fx * 0.4; d.y = gy + 0.15; d.z = b.y - b.fy * 0.4; d.vx = -b.fx * 0.6 + (Math.random() - 0.5) * 0.8; d.vz = -b.fy * 0.6 + (Math.random() - 0.5) * 0.8; d.m.visible = true;
     }
-    for (const d of r.dust) {
+    for (let di = 0; di < r.dust.length; di++) {
+      const d = r.dust[di];
+      if (di >= r.dustN) { d.m.visible = false; continue; }
       if (d.t >= 1) { d.m.visible = false; continue; }
       d.t += dt / 0.45; d.m.position.set(d.x + d.vx * d.t, d.y + d.t * 0.7, d.z + d.vz * d.t); d.m.scale.setScalar(Math.max(0.01, 1.3 - d.t * 1.1));
     }
@@ -933,8 +929,8 @@ export function createHexrun(ctx) {
     const near = [];
     for (const [i, o] of H.others) if (o.layer === lay && o.mode !== 3) { const d = (o.dx - b.x) ** 2 + (o.dy - b.y) ** 2; if (d < 150) near.push([d, i, o]); }
     near.sort((a, c) => a[0] - c[0]);
-    for (let k = 0; k < FRIEND_N; k++) {
-      const f = r.friends[k], e = near[k];
+    for (let k = 0; k < 8; k++) {
+      const f = r.friends[k], e = k < r.friendN ? near[k] : null;
       if (!e) { f.g.visible = false; f.sh.visible = false; continue; }
       const [, i, o] = e;
       let h2 = 0, fy2 = 0;
@@ -964,7 +960,7 @@ export function createHexrun(ctx) {
   /** 한 층의 가까운 칸을 인스턴스로 채운다. 밟힌 칸은 하늘색 번쩍·떨림·수축, 사라진 칸은 비워 둠 (아래층이 비침) */
   function fillLayer(im, layer, dim) {
     const r = R3, sb = H.sb, tm = r.tmp, el = tm.m.elements, c = tm.c;
-    const lo = sb.off[layer], hi = lo + sb.layers[layer].n, cx0 = H.cam.x, cz0 = H.cam.y, RR = RAD3 * RAD3;
+    const lo = sb.off[layer], hi = lo + sb.layers[layer].n, cx0 = H.cam.x, cz0 = H.cam.y, RR = R3.rad * R3.rad;
     const y0 = -layer * DY - TH3 / 2, base = tm.base[Math.min(tm.base.length - 1, layer)];
     let n = 0;
     for (let id = lo; id < hi && n < 258; id++) {
@@ -994,7 +990,6 @@ export function createHexrun(ctx) {
     wasPaused = !!S.paused;
     $('s-hex').classList.toggle('reduced', !!reduced);
     resize();
-    E.hxMode.onclick = toggleMode;
     init3d(); sync3d();
     if (!H.fall && H.ready) { /* 위치는 take 가 이미 맞춰 두었다 */ }
     paintSpec();

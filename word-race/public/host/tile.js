@@ -45,7 +45,7 @@ const saveQ = () => { try { sessionStorage.setItem('wr.tile.q', String(Q.lv)); }
 
 // ── 공용 지오메트리 (타일·조각 모양은 판이 바뀌어도 다시 만들지 않음) ──
 const GEO = {};
-function hexShape(r, cr, reverse = false) {   // 모서리가 둥근 육각 (꼭짓점이 ±z 쪽)
+export function hexShape(r, cr, reverse = false) {   // 모서리가 둥근 육각 (꼭짓점이 ±z 쪽)
   const P = [], s = new T.Shape();
   for (let k = 0; k < 6; k++) { const a = Math.PI / 2 + k * Math.PI / 3; P.push([Math.cos(a) * r, Math.sin(a) * r]); }
   const t = cr / r;
@@ -59,7 +59,7 @@ function hexShape(r, cr, reverse = false) {   // 모서리가 둥근 육각 (꼭
   return s;
 }
 // 면 방향별 밝기를 정점 색에 구워 둔다 (윗면 밝게 · 옆면 어둡게 · 아래 더 어둡게) → 인스턴스 색과 곱해진다
-function shadeGeo(g, top = 1.04, side = .8, bot = .62) {
+export function shadeGeo(g, top = 1.04, side = .8, bot = .62) {
   const n = g.attributes.normal, col = new Float32Array(n.count * 3);
   for (let i = 0; i < n.count; i++) {
     const ny = n.getY(i);
@@ -68,7 +68,7 @@ function shadeGeo(g, top = 1.04, side = .8, bot = .62) {
   }
   g.setAttribute('color', new T.BufferAttribute(col, 3)); return g;
 }
-function extrude(shape, depth, bt, seg = 2, cs = 2) {
+export function extrude(shape, depth, bt, seg = 2, cs = 2) {
   const g = new T.ExtrudeGeometry(shape, { depth: Math.max(.001, depth - 2 * bt), bevelEnabled: true, bevelThickness: bt, bevelSize: bt, bevelSegments: seg, curveSegments: cs });
   g.rotateX(-Math.PI / 2); g.translate(0, -(depth - 2 * bt) / 2, 0); g.computeVertexNormals(); return g;
 }
