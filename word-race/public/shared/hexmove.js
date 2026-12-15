@@ -76,13 +76,18 @@ export function xyToHex(x, y) {
   return { q: q + 0, r: r + 0 };   // -0 → 0
 }
 
-/** 두 몸이 겹치면 서로 밀어내기 (같은 층에서 땅 위에 있는 것끼리 서버가 부른다). 겹침 정도만큼 반반 */
+/** 두 몸이 겹치면 밀어내기 (같은 층에서 땅 위에 있는 것끼리 서버가 부른다).
+ *  가만히 서 있는 몸은 밀지 않는다(내 폰은 모르는 밀림 때문에 가만히 있는데 미끄러지는 일이 없게):
+ *  둘 다 서 있으면 아무도 안 밀리고, 한 쪽만 움직이면 움직이는 쪽만 비켜 주고, 둘 다 움직이면 반반 */
 export function separate(a, b) {
   const dx = b.x - a.x, dy = b.y - a.y, d2 = dx * dx + dy * dy, min = MV.RADIUS * 2;
   if (d2 >= min * min) return false;
+  const ma = Math.hypot(a.vx, a.vy) > 0.4, mb = Math.hypot(b.vx, b.vy) > 0.4;
+  if (!ma && !mb) return false;
   let d = Math.sqrt(d2), nx, ny;
   if (d < 1e-6) { nx = 1; ny = 0; d = 0; } else { nx = dx / d; ny = dy / d; }
-  const push = (min - d) / 2 * 0.6;   // 한 번에 다 밀지 않고 부드럽게
-  a.x -= nx * push; a.y -= ny * push; b.x += nx * push; b.y += ny * push;
+  const push = (min - d) * 0.6;
+  const wa = ma ? (mb ? 0.5 : 1) : 0, wb = mb ? (ma ? 0.5 : 1) : 0;
+  a.x -= nx * push * wa; a.y -= ny * push * wa; b.x += nx * push * wb; b.y += ny * push * wb;
   return true;
 }

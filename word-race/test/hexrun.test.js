@@ -42,10 +42,15 @@ test('점프: 쿨타임 · 공중 시간 · 약 1~2칸 거리', () => {
   b.jbuf = MV.JBUF;
   assert.equal(stepBody(b, { x: 0, y: 0 }, dt), true, '쿨타임이 지나면 다시');
 });
-test('겹치면 서로 밀려난다 (밀치기 없음, 겹침만 풀기)', () => {
+test('겹침: 움직이는 쪽만 비켜 주고, 둘 다 가만히 서 있으면 아무도 안 밀린다', () => {
   const a = newBody(0, 0), b = newBody(0.2, 0);
   for (let i = 0; i < 20; i++) separate(a, b);
-  assert.ok(b.x - a.x >= MV.RADIUS * 2 - 0.01);
+  assert.equal(a.x, 0); assert.equal(b.x, 0.2, '둘 다 서 있으면 그대로');
+  const c = newBody(0, 0), d = newBody(0.2, 0);
+  d.vx = 2;
+  for (let i = 0; i < 20; i++) separate(c, d);
+  assert.equal(c.x, 0, '서 있는 쪽은 안 밀림');
+  assert.ok(d.x - c.x >= MV.RADIUS * 2 - 0.01, '움직이는 쪽이 비켜남');
 });
 
 // ── 판 크기 ──
