@@ -6,6 +6,7 @@ import { stackBoard, hexXY } from '/shared/hex.js';
 import { MV, newBody, stepBody, xyToHex, clampInput } from '/shared/hexmove.js';
 import { cachedAvatar, colorHex } from './avatar.js';
 import { TEAM_COLORS, TEAM_NAMES } from '/shared/protocol.js';
+import { logError } from '/shared/errlog.js';
 
 // ------------------------------------------------------------------ 층 색 (위 분홍 → 파랑 → 주황 → 보라, 파스텔 캔디)
 const LAYER = [
@@ -21,7 +22,9 @@ const FRIEND_C = ['#FF9CBB', '#8EDB75', '#72B8FF', '#FFB35C', '#A99BFF', '#5FD3B
 
 const VIEW_W = 19;        // 지도 가로로 보이는 평면 단위 (육각 칸 약 5.5칸 폭 반지름)
 const VIEW_H_MIN = 13;    // 세로는 적어도 이만큼
-const GAIN = 0.3;         // 서버 위치와 어긋났을 때 한 번(100ms)에 끌어당기는 비율
+const GAIN = 0.15;        // 서버 위치와 어긋났을 때 한 번(100ms)에 끌어당기는 비율 (작은 오차는 무시하고, 그 위쪽만 천천히)
+const DEAD_MOVE = 0.3;    // 움직이는 중: 이 이하의 오차는 무시
+const DEAD_STILL = 0.8;   // 가만히 서 있을 때: 이 이하의 오차는 서버 위치가 조금 달라도 점·카메라를 움직이지 않는다
 const SNAP = 1.2;         // 이 이상 어긋나면 순간 이동
 const SEND_GAP = 70;      // 입력 전송 최소 간격(ms) → 최대 약 14회/초
 
@@ -52,10 +55,12 @@ export function createHexrun(ctx) {
   const E = {};                                      // 자주 쓰는 요소
   const unconf = new Set();                          // 내가 먼저 밟았다고 표시했지만 서버가 아직 확인하지 않은 칸
   const IN = { x: 0, y: 0, rx: 0, ry: 0, j: 0, sx: null, sy: null, sj: null, lastSend: 0, timer: 0, kx: 0, ky: 0 };   // 입력 (x,y: -100~100 정수)
-  const ST = { pid: null, ox: 0, oy: 0, R: 56 };     // 조이스틱 손가락
+  const ST = { pid: null, ox: 0, oy: 0, R: 56, lastEv: 0, touches: -1 };     // 조이스틱 손가락
   const cache = { team: '', round: '', tense: false, wname: '', cheerCd: -1, rule: '', cnt: '', note: '', floor: '', alive: '', time: '', cd: -1, ready: null, urgent: null, spec: '' };
   let avImg = null, avSig = '';
   const R3 = { ready: false, loading: false, failed: false, off: false, on: false, camA: -Math.PI / 2, camY: undefined, q: 2, qT0: 0, qSum: 0, qN: 0, qGood: 0, fps: 0, sc: null, boardKey: '' };
+  const DG = { samples: [], corrN: 0, corrSum: 0, corrMax: 0, snaps: 0, ignored: 0, srv: null, fps: 60, at: 0 };
+  H.diag = DG; H.in = null;
   H.r3 = R3; H.team = null; H.emotes = []; H.crew = []; H.watch = -1;
 
   const PV = () => H.mv || MV;                       // 서버가 난이도별로 준 이동 물리 (없으면 기본값)
@@ -163,7 +168,7 @@ export function createHexrun(ctx) {
   }
 
   function snap(layer, x, y, vx, vy) {
-    if (layer !== H.layer) { H.layer = layer; H.camSnap = true; }
+    if (layer !== H.layer) H.layer = layer;   // 카메라는 순간 이동하지 않고 따라가며 부드럽게
     const b = H.b;
     b.x = x; b.y = y; b.vx = vx || 0; b.vy = vy || 0;
     H.hist.length = 0;
@@ -173,7 +178,7 @@ export function createHexrun(ctx) {
     const had = H.fall && H.fall.fx;
     H.fall = { from: layer, t0: clk, prov: !!prov, srv: prog || 0, at: clk, fx: true };
     const b = H.b;
-    if (!prov) { b.x = x; b.y = y; if (layer !== H.layer) { H.layer = layer; H.camSnap = true; } }
+    if (!prov) { b.x = x; b.y = y; if (layer !== H.layer) H.layer = layer; }
     b.vx = b.vy = 0; b.jt = 0; H.hist.length = 0;
     if (!had) {
       snd('fall'); hap('lost');
@@ -188,7 +193,7 @@ export function createHexrun(ctx) {
     H.layer = layer;
     b.x = x; b.y = y; b.vx = b.vy = 0; b.jt = 0; b.jbuf = 0;
     H.hist.length = 0;
-    H.squash = 1; H.camSnap = true;
+    H.squash = 1;   // 착지: 카메라는 이징으로 따라간다 (순간 이동 금지)
     snd('land'); hap('tap');
     if (moved) say(`${look(layer).n}층!`, 900, 'land');
   }
@@ -216,13 +221,21 @@ export function createHexrun(ctx) {
       land(layer, sx, sy);
       return;
     }
-    if (hard || layer !== H.layer) { snap(layer, sx, sy, svx, svy); return; }
+    DG.srv = { x: sx, y: sy };
+    if (hard) { H.camSnap = true; snap(layer, sx, sy, svx, svy); return; }
+    if (layer !== H.layer) { snap(layer, sx, sy, svx, svy); return; }
     // 서버 위치는 왕복 시간만큼 늦다: 그만큼 전의 내 위치와 비교한다
     const hp = histAt(performance.now() - H.L * 1000) || { x: H.b.x, y: H.b.y };
     const ex = sx - hp.x, ey = sy - hp.y, e = Math.hypot(ex, ey);
     const sd = H.stat; sd.n++; sd.sum += e; sd.max = Math.max(sd.max, e);   // 점검용 통계
-    if (e > SNAP) { sd.snaps++; snap(layer, sx + svx * H.L, sy + svy * H.L, svx, svy); return; }   // 순간 이동
-    H.b.x += ex * GAIN; H.b.y += ey * GAIN;
+    const b = H.b, still = !IN.x && !IN.y && Math.hypot(b.vx, b.vy) < 0.3 && b.jt <= 0;   // 가만히 서 있음
+    if (e > SNAP) { sd.snaps++; DG.snaps++; DG.corrN++; DG.corrSum += e; DG.corrMax = Math.max(DG.corrMax, e); snap(layer, sx + svx * H.L, sy + svy * H.L, svx, svy); return; }   // 크게 어긋남: 순간 이동
+    DG.last = [+e.toFixed(2), +sx.toFixed(2), +sy.toFixed(2), +hp.x.toFixed(2), +hp.y.toFixed(2), still ? 1 : 0, H.hist.length];
+    const dead = still ? DEAD_STILL : DEAD_MOVE;
+    if (e <= dead) { DG.ignored++; return; }   // 작은 오차는 무시
+    const k = GAIN * (e - dead) / e;           // 기준 위쪽만 아주 천천히
+    b.x += ex * k; b.y += ey * k;
+    DG.corrN++; DG.corrSum += e * k; DG.corrMax = Math.max(DG.corrMax, e);
   }
 
   /** 서버 틱(100ms마다): 칸 상태 · 위치 · 사건 */
@@ -318,6 +331,8 @@ export function createHexrun(ctx) {
   <div class="hx-spec card" id="hxSpec" hidden></div>
 </div>
 <div class="hx-emos" id="hxEmo"></div>
+<div class="hx-me" id="hxMe" hidden><span>나</span><i></i></div>
+<div class="hx-log" id="hxLog" hidden><div class="hl-top"><b>진단 로그 (최근 30초)</b><button type="button" id="hxLogClose">닫기</button></div><pre id="hxLogPre"></pre><button class="btn pink" type="button" id="hxLogSend">서버 로그로 보내기</button></div>
 <div class="hx-corners" id="hxCorner"></div>
 <div class="hx-watch" id="hxWatch" hidden>
   <div class="hx-wrow"><button class="hx-wb" id="hxPrev" type="button" aria-label="이전 친구">${icon('chevron-left', '', 2.8)}</button><b class="display" id="hxWName"></b><button class="hx-wb" id="hxNext" type="button" aria-label="다음 친구">${icon('chevron-right', '', 2.8)}</button></div>
@@ -332,9 +347,11 @@ export function createHexrun(ctx) {
   <div class="hx-stick" id="hxStick"><div class="hx-base" id="hxBase"><i class="hx-knob" id="hxKnob"></i></div><span class="hx-hint">여기를 눌러 움직여요</span></div>
   <div class="hx-jumpz" id="hxJumpZ"><button class="hx-jump" id="hxJump" type="button" aria-label="점프"><span class="hx-cd"></span><span class="hx-jl">${icon('arrow-big-up', '', 2.6)}<b class="display">점프</b></span></button></div>
 </div>`;
-    for (const id of ['hxFloor', 'hxTeam', 'hxRound', 'hxNote', 'hxRule', 'hxCount', 'hxEmo', 'hxCorner', 'hxWatch', 'hxPrev', 'hxNext', 'hxWName', 'hxCheers', 'hxAlive', 'hxTime', 'hxMapWrap', 'hxCard', 'hxMap', 'hxMsg', 'hxSpec', 'hxPad', 'hxStick', 'hxBase', 'hxKnob', 'hxJumpZ', 'hxJump']) E[id] = $(id);
+    for (const id of ['hxMe', 'hxLog', 'hxLogClose', 'hxLogPre', 'hxLogSend', 'hxFloor', 'hxTeam', 'hxRound', 'hxNote', 'hxRule', 'hxCount', 'hxEmo', 'hxCorner', 'hxWatch', 'hxPrev', 'hxNext', 'hxWName', 'hxCheers', 'hxAlive', 'hxTime', 'hxMapWrap', 'hxCard', 'hxMap', 'hxMsg', 'hxSpec', 'hxPad', 'hxStick', 'hxBase', 'hxKnob', 'hxJumpZ', 'hxJump']) E[id] = $(id);
     E.stickZone = E.hxStick; E.jumpZone = E.hxJumpZ; E.jumpBtn = E.hxJump; E.g = E.hxMap.getContext('2d'); E.U = 18; E.w = 300; E.h = 300; E.dpr = 1;
     bindControls();
+    H.in = IN;
+    bindDiag();
     E.hxPrev.addEventListener('click', () => stepWatch(-1));
     E.hxNext.addEventListener('click', () => stepWatch(1));
     E.hxCheers.addEventListener('pointerdown', (e) => { const b = e.target.closest('button[data-k]'); if (b) { e.preventDefault(); sendCheer(b.dataset.k); } });
@@ -379,7 +396,7 @@ export function createHexrun(ctx) {
     z.addEventListener('pointerdown', (e) => {
       if (!canPlay() || ST.pid != null) return;
       e.preventDefault();
-      ST.pid = e.pointerId;
+      ST.pid = e.pointerId; ST.lastEv = performance.now();
       try { z.setPointerCapture(e.pointerId); } catch { /* */ }
       const r = z.getBoundingClientRect(), m = ST.R + 6;
       ST.ox = r.width > m * 2 ? clamp(e.clientX, r.left + m, r.right - m) : r.left + r.width / 2;
@@ -388,9 +405,20 @@ export function createHexrun(ctx) {
       placeBase({ x: ST.ox, y: ST.oy });
       dragStick(e);
     });
-    z.addEventListener('pointermove', (e) => { if (e.pointerId === ST.pid) { e.preventDefault(); dragStick(e); } });
+    z.addEventListener('pointermove', (e) => { if (e.pointerId === ST.pid) { e.preventDefault(); ST.lastEv = performance.now(); dragStick(e); } });
     const up = (e) => { if (e.pointerId === ST.pid) { releaseAll(true); } };
     z.addEventListener('pointerup', up); z.addEventListener('pointercancel', up); z.addEventListener('lostpointercapture', up);
+
+    // 유령 입력 방어: 화면 어디서든 손가락이 떨어지거나 취소되면 정리하고, 소식이 끊긴 채 손가락이 없는 것으로 보이면 0 으로
+    for (const ev of ['touchstart', 'touchmove', 'touchend', 'touchcancel']) document.addEventListener(ev, (e) => { ST.touches = e.touches ? e.touches.length : ST.touches; }, { passive: true, capture: true });
+    document.addEventListener('touchcancel', () => { if (ST.pid != null) releaseAll(true); }, true);
+    document.addEventListener('pointercancel', (e) => { if (e.pointerId === ST.pid) releaseAll(true); }, true);
+    document.addEventListener('pointerup', (e) => { if (e.pointerId === ST.pid) releaseAll(true); }, true);
+    setInterval(() => {
+      if (ST.pid == null || performance.now() - ST.lastEv < 350) return;
+      let cap = true; try { cap = z.hasPointerCapture(ST.pid); } catch { /* */ }
+      if (!cap || ST.touches === 0) { DG.ghost = (DG.ghost || 0) + 1; releaseAll(true); }   // 가만히 누르고 있는 손가락은 캡처가 살아 있어 유지된다
+    }, 120);
 
     const jz = E.jumpZone;
     jz.addEventListener('pointerdown', (e) => { e.preventDefault(); jz.classList.add('down'); pressJump(); });
@@ -435,6 +463,32 @@ export function createHexrun(ctx) {
     setStick(Math.round((dx2 / l2) * m * 100), Math.round((dy2 / l2) * m * 100));
   }
 
+  // ---------------------------------------------------------------- 진단 장치: 시간 칩을 3초 길게 누르면 최근 30초 로그 패널
+  function pushSample() {
+    const b = H.b, sv = DG.srv;
+    DG.samples.push([+(clk / 1000).toFixed(1), Math.round(IN.x), Math.round(IN.y), IN.j, +b.x.toFixed(2), +b.y.toFixed(2), sv ? +sv.x.toFixed(2) : null, sv ? +sv.y.toFixed(2) : null, DG.corrN, +DG.corrSum.toFixed(2), Math.round(DG.fps), R3.q, S.status || '', +Math.hypot(b.vx, b.vy).toFixed(1)]);
+    if (DG.samples.length > 60) DG.samples.shift();
+  }
+  function diagText() {
+    const rows = DG.samples.slice(-14).map((r) => `${r[0]}s 입력(${r[1]},${r[2]},j${r[3]}) 내(${r[4]},${r[5]}) 서버(${r[6]},${r[7]}) 속도${r[13]} 보정${r[8]}회/${r[9]} fps${r[10]} q${r[11]} ${r[12]}`);
+    return `보정 ${DG.corrN}회 (합 ${DG.corrSum.toFixed(2)}, 최대 ${DG.corrMax.toFixed(2)}) · 순간이동 ${DG.snaps} · 무시 ${DG.ignored} · 유령입력 ${DG.ghost || 0}\n품질 ${R3.q} · fps ${Math.round(DG.fps)} · ${S.status || '-'} · 난이도 ${H.level || '-'}\n` + rows.join('\n');
+  }
+  function bindDiag() {
+    const chip = E.hxTime.parentNode;
+    let t = 0;
+    const open = () => { E.hxLog.hidden = false; E.hxLogPre.textContent = diagText(); clearInterval(DG.iv); DG.iv = setInterval(() => { if (E.hxLog.hidden) clearInterval(DG.iv); else E.hxLogPre.textContent = diagText(); }, 700); };
+    chip.style.pointerEvents = 'auto';
+    chip.addEventListener('pointerdown', () => { clearTimeout(t); t = setTimeout(open, 3000); });
+    for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) chip.addEventListener(ev, () => clearTimeout(t));
+    E.hxLogClose.addEventListener('click', () => { E.hxLog.hidden = true; });
+    E.hxLogSend.addEventListener('click', () => {
+      // 개인정보 없이: 이름·pid·방 코드는 넣지 않는다
+      const body = JSON.stringify({ v: 1, lvl: H.level, q: R3.q, fps: Math.round(DG.fps), st: S.status, corr: [DG.corrN, +DG.corrSum.toFixed(2), +DG.corrMax.toFixed(2), DG.snaps, DG.ignored, DG.ghost || 0], cols: 't,ix,iy,j,mx,my,sx,sy,corrN,corrSum,fps,q,st,v', s: DG.samples.filter((_, i) => i % 2 === 0).slice(-30) });
+      logError('hexrun 진단 ' + new Date().toISOString().slice(11, 19), body);
+      E.hxLogSend.textContent = '보냈어요!'; setTimeout(() => { E.hxLogSend.textContent = '서버 로그로 보내기'; }, 1800);
+    });
+  }
+
   // ---------------------------------------------------------------- 한 줄 말풍선
   function say(text, ms = 900, cls = '') {
     if (!E.hxMsg) return;
@@ -450,6 +504,8 @@ export function createHexrun(ctx) {
     const dtms = clamp(ts - (lastTs || ts), 0, 100);
     lastTs = ts;
     if (!S.paused) clk += dtms;
+    DG.fps = DG.fps * 0.95 + (1000 / Math.max(8, dtms)) * 0.05;
+    if (H.ready && live() && clk - DG.at >= 500) { DG.at = clk; pushSample(); }
     if (S.paused !== wasPaused) { wasPaused = S.paused; if (S.paused) releaseAll(false); }
     if (!S.paused) sim(dtms / 1000);
     paintHud();
@@ -882,7 +938,7 @@ export function createHexrun(ctx) {
     const spf = clamp(sp / PV().VMAX, 0, 1.2);
     // 카메라는 내 뒤: 카메라가 있는 방위 = 보는 방향의 반대
     sc.setCamera({ mode: 'chase', follow: H.me, yaw: Math.atan2(-Math.cos(R3.camA), -Math.sin(R3.camA)), fov: reduced ? 48 : 48 + spf * 6 + (b.jt > 0 ? 3 : 0), shake: reduced ? 0 : 0.5 + spf * 0.5 });
-    updateEmotes();
+    updateEmotes(); updateMe();
   }
 
   // ---------------------------------------------------------------- 관전 (탈락·늦게 들어온 친구): 살아 있는 친구를 3D 로 따라가며 응원
@@ -947,6 +1003,15 @@ export function createHexrun(ctx) {
     E.hxCorner.appendChild(el);
     while (E.hxCorner.children.length > 3) E.hxCorner.firstChild.remove();
     setTimeout(() => el.remove(), 1700);
+  }
+  /** 내 캐릭터 표시: 머리 위 '나' 표지(내 색) — 연습·3-2-1·본 게임 내내. 다른 친구가 움직이는 것을 내 것으로 착각하지 않게 */
+  function updateMe() {
+    const el = E.hxMe;
+    if (!el || !R3.sc) return;
+    const pid = H.me >= 0 ? H.roster[H.me] : null, p = pid && !spectator() ? R3.sc.screenPos(pid) : null;
+    if (!p) { if (!el.hidden) el.hidden = true; return; }
+    if (el.hidden) { el.hidden = false; el.style.setProperty('--mc', colorHex(S.avatar && S.avatar.color)); }
+    el.style.transform = `translate(${p.x.toFixed(0)}px, ${(p.y - 14).toFixed(0)}px)`;
   }
   function updateEmotes() {
     if (!H.emotes.length || !R3.sc) return;

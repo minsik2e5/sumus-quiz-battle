@@ -1688,3 +1688,19 @@ html.season-winter .tcell.step .face { stroke: #EAF3FF; }
 .hx-team { font-size: 14px; color: #fff; padding: 0 11px; white-space: nowrap; box-shadow: 0 3px 0 rgba(35, 48, 94, .18); }
 .hx-team[hidden] { display: none; }
 @media (max-width: 380px) { .hx-team { font-size: 12.5px; padding: 0 8px; } .hx-chip { padding: 0 9px; } }
+
+/* #s-hex 직계 자식은 위의 `#s-hex > :not(.hx-gl)` (position:relative) 보다 세게 써야 한다 */
+#s-hex > .hx-emos { position: absolute; inset: 0; z-index: 3; }
+#s-hex > .hx-corners { position: absolute; right: 12px; top: 96px; z-index: 3; }
+#s-hex > .hx-me { position: absolute; left: 0; top: 0; z-index: 3; pointer-events: none; display: flex; flex-direction: column; align-items: center; margin-left: -20px; margin-top: -54px; width: 40px; }
+.hx-me > span, .hx-me > i { animation: hxMeBob 1s ease-in-out infinite; }
+#s-hex > .hx-me[hidden] { display: none; }
+.hx-me span { min-width: 34px; height: 24px; padding: 0 8px; border-radius: 999px; background: var(--mc, #FF6FA0); color: #fff; font: 400 14px/24px var(--f-disp); text-align: center; border: 3px solid #fff; box-shadow: 0 3px 8px rgba(35, 48, 94, .35); box-sizing: content-box; }
+.hx-me i { width: 0; height: 0; border-left: 8px solid transparent; border-right: 8px solid transparent; border-top: 11px solid var(--mc, #FF6FA0); filter: drop-shadow(0 2px 0 #fff); margin-top: 1px; }
+@keyframes hxMeBob { 50% { transform: translateY(-5px); } }
+@media (prefers-reduced-motion: reduce) { .hx-me > span, .hx-me > i { animation: none; } }
+#s-hex > .hx-log { position: absolute; left: 10px; right: 10px; top: 60px; bottom: 10px; z-index: 9; background: rgba(255, 255, 255, .97); border-radius: var(--r); box-shadow: var(--sh-lg); padding: 10px; display: flex; flex-direction: column; gap: 8px; }
+#s-hex > .hx-log[hidden] { display: none; }
+.hl-top { display: flex; align-items: center; justify-content: space-between; font-size: 15px; }
+.hl-top button { padding: 6px 12px; border-radius: 12px; background: var(--soft); font-weight: 800; }
+.hx-log pre { flex: 1; overflow: auto; font: 11px/1.45 ui-monospace, Menlo, monospace; white-space: pre-wrap; word-break: break-all; margin: 0; -webkit-user-select: text; user-select: text; }

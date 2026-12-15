@@ -13,7 +13,7 @@ try { ({ chromium } = require('playwright')); } catch { ({ chromium } = require(
 const args = process.argv.slice(2);
 const opt = (n, d) => { const i = args.indexOf(`--${n}`); return i < 0 ? d : args[i + 1]; };
 const BASE = String(opt('base', 'http://localhost:8812')).replace(/\/$/, '');
-const VIEW = '3d', THROTTLE = Number(opt('throttle', 1)), N = Number(opt('n', 6)), SECS = Number(opt('secs', 35)), SHOTS = opt('shots', null);
+const SCEN = args.includes('--scenarios'), VIEW = '3d', THROTTLE = Number(opt('throttle', 1)), N = Number(opt('n', args.includes('--scenarios') ? 24 : 6)), SECS = Number(opt('secs', 35)), SHOTS = opt('shots', null);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const FAKE = ['홍길동', '김하나', '이두리', '박세찬', '강바다', '윤나래', '정다솜', '한별이', '오누리', '임초롱', '조은비', '문가람'];
 
@@ -24,7 +24,8 @@ const FAKE = ['홍길동', '김하나', '이두리', '박세찬', '강바다', '
   const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, deviceScaleFactor: 2 });
   const p = await ctx.newPage();
-  const cheersIn = [];
+  const cheersIn = [], sentIn = [];
+  p.on('websocket', (ws) => ws.on('framesent', (f) => { try { const m = JSON.parse(String(f.payload)); if (m.t === 'in') sentIn.push({ t: Date.now(), x: m.x, y: m.y, j: m.j }); } catch { /* */ } }));
   p.on('websocket', (ws) => ws.on('framereceived', (f) => { try { const m = JSON.parse(String(f.payload)); if (m.t === 'cheer') cheersIn.push(m); } catch { /* */ } }));
   const errs = []; p.on('pageerror', (e) => errs.push(e.message)); p.on('console', (m) => { if (m.type() === 'error' || /hexrun/.test(m.text())) { if (!/vibrate/.test(m.text())) errs.push(m.text().slice(0, 160)); } });
   try {
@@ -33,6 +34,54 @@ const FAKE = ['홍길동', '김하나', '이두리', '박세찬', '강바다', '
     await p.fill('#nameInput', FAKE[6]).catch(() => { });
     await p.click('#joinGo');
     await p.waitForFunction(() => document.querySelector('#s-hex.on'), null, { timeout: 60000 });
+    if (SCEN) {
+      // ───── 터치 시나리오 7개 (연습 시간 안에서: 손을 떼면/취소되면/가려지면 입력이 0 으로 돌아오는가) + 가만히 있는 폰 ─────
+      const cdpS = await ctx.newCDPSession(p);
+      const tpS = (type, pts) => cdpS.send('Input.dispatchTouchEvent', { type, touchPoints: pts });
+      const geo = await p.evaluate(() => { const r = (id) => { const b = document.getElementById(id).getBoundingClientRect(); return { x: b.left, y: b.top, w: b.width, h: b.height }; }; return { st: r('hxStick'), jz: r('hxJumpZ') }; });
+      const sx = geo.st.x + 90, sy = geo.st.y + geo.st.h * 0.5, jx = geo.jz.x + geo.jz.w / 2, jy = geo.jz.y + geo.jz.h / 2;
+      const zero = async (label, ms = 450) => { await sleep(ms); const last = sentIn[sentIn.length - 1]; const st2 = await p.evaluate(() => ({ x: window.__hexDbg.in.x, y: window.__hexDbg.in.y, down: document.getElementById('hxJumpZ').classList.contains('down'), on: document.getElementById('hxStick').classList.contains('on') })); return { label, lastSentZero: !!last && last.x === 0 && last.y === 0, inputZero: st2.x === 0 && st2.y === 0, uiClear: !st2.on && !st2.down }; };
+      const sc7 = [];
+      const stickDown = async (id = 1) => { await tpS('touchStart', [{ x: sx, y: sy, id }]); await tpS('touchMove', [{ x: sx + 55, y: sy - 10, id }]); await sleep(250); };
+      // 1) 뗌
+      await stickDown(); await tpS('touchEnd', []); sc7.push(await zero('1 뗌'));
+      // 2) 점프 손가락 추가 → 스틱은 유지되고, 점프 손가락을 떼도 스틱이 0 이 되지 않으며, 스틱을 떼면 0
+      await stickDown(); const j0 = await p.evaluate(() => window.__hexDbg.in.j);
+      await tpS('touchStart', [{ x: sx + 55, y: sy - 10, id: 1 }, { x: jx, y: jy, id: 2 }]); await sleep(120); await tpS('touchEnd', [{ x: jx, y: jy, id: 2 }]);   // 점프 손가락(id 2)만 뗌 — 스틱(id 1)은 계속 누르고 있음
+      await sleep(200); const keep = await p.evaluate(() => ({ x: window.__hexDbg.in.x, y: window.__hexDbg.in.y, j: window.__hexDbg.in.j }));
+      await tpS('touchEnd', []); const r2 = await zero('2 점프 손가락 추가'); r2.stickKeptDuringJump = (keep.x !== 0 || keep.y !== 0); r2.jumpCounted = keep.j === j0 + 1; sc7.push(r2);
+      // 3) touchCancel
+      await stickDown(); await tpS('touchCancel', []); sc7.push(await zero('3 touchCancel'));
+      // 4) 점프 영역 위에서 뗌 (스틱 손가락이 점프 영역까지 끌려가서 거기서 뗌)
+      await stickDown(); await tpS('touchMove', [{ x: jx, y: jy, id: 1 }]); await sleep(200); await tpS('touchEnd', []); sc7.push(await zero('4 점프영역 위에서 뗌'));
+      // 5) 톡 터치
+      await tpS('touchStart', [{ x: sx, y: sy, id: 1 }]); await sleep(30); await tpS('touchEnd', []); sc7.push(await zero('5 톡'));
+      // 6) 점프 연타 8번: 스틱 입력이 남지 않고 점프 표시가 풀림
+      const j1 = await p.evaluate(() => window.__hexDbg.in.j);
+      for (let i = 0; i < 8; i++) { await tpS('touchStart', [{ x: jx, y: jy, id: 3 }]); await sleep(35); await tpS('touchEnd', []); await sleep(40); }
+      const r6 = await zero('6 점프 연타'); r6.jumpPresses = (await p.evaluate(() => window.__hexDbg.in.j)) - j1; sc7.push(r6);
+      // 7) blur
+      await stickDown(); await p.evaluate(() => window.dispatchEvent(new Event('blur'))); sc7.push(await zero('7 blur')); await tpS('touchEnd', []).catch(() => { });
+      R.scenarios = sc7; R.scenariosAllPass = sc7.every((x) => x.lastSentZero && x.inputZero && x.uiClear);
+      // ───── 가만히 있는 폰: 연습·3-2-1·유예 동안 총 이동 / 보정 횟수 / 카메라 이동 ─────
+      const meas = () => p.evaluate(() => { const H = window.__hexDbg, c = H.r3 && H.r3.sc && H.r3.sc.cam; return { x: H.b.x, y: H.b.y, cx: c ? c.position.x : 0, cy: c ? c.position.y : 0, cz: c ? c.position.z : 0, corr: H.diag.corrN, snaps: H.diag.snaps, ign: H.diag.ignored, fall: !!H.fall, out: H.out, pre: !!H.pre, run: H.running, layer: H.layer }; });
+      // 점프가 끝나 멈출 때까지 잠깐 기다린 뒤(서버와 위치가 맞을 시간 포함) 측정 시작
+      for (let i = 0; i < 30; i++) { const q = await p.evaluate(() => ({ sp: Math.hypot(window.__hexDbg.b.vx, window.__hexDbg.b.vy), jt: window.__hexDbg.b.jt })); if (q.sp < 0.05 && q.jt <= 0) break; await sleep(100); }
+      await sleep(1000);
+      let prev = await meas(); const base = prev; let path = 0, cam = 0, n = 0, still = 0; const T0s = Date.now();
+      while (Date.now() - T0s < 30000) {
+        await sleep(200); const m = await meas();
+        if (m.fall || m.out || m.layer !== base.layer) { R.stillEndedBy = m.fall ? 'fall' : m.out ? 'out' : 'layer'; break; }
+        if (n % 5 === 0) (R.stillTrace = R.stillTrace || []).push(await p.evaluate(() => window.__hexDbg.diag.last));
+        path += Math.hypot(m.x - prev.x, m.y - prev.y); cam += Math.hypot(m.cx - prev.cx, m.cy - prev.cy, m.cz - prev.cz); prev = m; n++;
+      }
+      const end = await meas();
+      R.still = { secs: +((Date.now() - T0s) / 1000).toFixed(1), samples: n, myPathLen: +path.toFixed(3), cameraPathLen: +cam.toFixed(3), corrections: end.corr - base.corr, snaps: end.snaps - base.snaps, ignoredSmall: end.ign - base.ign, endedBy: R.stillEndedBy || '시간 다 됨' };
+      R.still.serverVsMe = await p.evaluate(() => { const H = window.__hexDbg, d = H.diag; return { me: [+H.b.x.toFixed(2), +H.b.y.toFixed(2)], srv: d.srv && [d.srv.x, d.srv.y], corrMax: +d.corrMax.toFixed(2), statMax: +H.stat.max.toFixed(2), statMean: +(H.stat.sum / Math.max(1, H.stat.n)).toFixed(3), pre: !!H.pre, L: +H.L.toFixed(3) }; });
+      R.errors = errs;
+      console.log(JSON.stringify(R, null, 1));
+      await browser.close(); bots.kill(); process.exit(0);
+    }
     // 연습 시나리오: 연습(10초) 동안 이동·점프가 되고, 안 떨어지고, 출발 때 위치가 이어지는가
     {
       const cdp0 = await ctx.newCDPSession(p);
