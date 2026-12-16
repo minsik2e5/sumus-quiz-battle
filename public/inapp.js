@@ -28,7 +28,7 @@
       '<p class="inapp-where">' + where + '</p>' +
       '<button type="button" id="inapp-copy">주소 복사하기</button>' +
       '<button type="button" id="inapp-close" class="inapp-quiet">그냥 여기서 볼게요</button></div>';
-    box.style.cssText = 'position:fixed;inset:0;z-index:2147483000;display:grid;place-items:end center;padding:16px;background:rgba(15,30,25,.55);font-family:system-ui,-apple-system,sans-serif';
+    box.style.cssText = 'position:fixed;inset:0;z-index:2147483000;display:grid;place-items:end center;padding:16px;background:rgba(15,30,25,.55);font-family:var(--font)';
     var css = document.createElement('style');
     css.textContent = '#inapp-guide .inapp-card{width:100%;max-width:420px;margin-bottom:env(safe-area-inset-bottom,0);padding:22px 20px 16px;border-radius:22px;background:#fff;color:#16241f;box-shadow:0 18px 40px rgba(0,0,0,.25)}' +
       '#inapp-guide .inapp-title{display:block;font-size:19px;letter-spacing:-.02em;margin-bottom:6px}#inapp-guide p{margin:0 0 10px;font-size:14px;line-height:1.55;color:#51625c}' +

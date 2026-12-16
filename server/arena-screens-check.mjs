@@ -56,9 +56,9 @@ export async function runArenaScreensChecks(assert) {
   const tok = name => root.match(new RegExp(`--${name}:([^;]+);`))?.[1]?.trim();
   assert(['a-bg', 'a-surface', 'a-line', 'a-gold', 'a-me', 'a-foe'].every(t => /^#[0-9a-f]{6}$/i.test(tok(t) || ''))
     && Object.entries(ELEMENTS).every(([k, v]) => tok(`a-el-${k}`)?.toLowerCase() === v.c1.toLowerCase()) && Object.keys(ELEMENTS).length === 8
-    && ['12px', '14px', '17px', '22px', '32px'].every((v, i) => tok(`a-fs-${i + 1}`) === v) && !tok('a-fs-6')
+    && [1, 2, 3, 4, 5].every(i => tok(`a-fs-${i}`) === `var(--fs-${i})`) && !tok('a-fs-6')
     && tok('a-r-1') === '8px' && tok('a-r-2') === '16px' && tok('a-r-3') === '999px' && !tok('a-r-4'),
-    'V13.239 아레나 토큰: 남색 뼈대 3단계(바탕 · 면 · 선) · 금 하나 · 팀 2색 · 속성 8색(전투 효과 색과 같음) · 글자 크기 5단계 · 둥근 정도 3단계');
+    'V13.239 아레나 토큰: 남색 뼈대 3단계(바탕 · 면 · 선) · 금 하나 · 팀 2색 · 속성 8색(전투 효과 색과 같음) · 글자 크기 5단계(V13.254 전체 크기 변수 --fs-1~5에 연결) · 둥근 정도 3단계');
   // 2) 토큰 파일: 색 글자는 :root 칸에만. 밖은 var(--a-…) · transparent · currentColor · color-mix(토큰끼리)만.
   const body = css.replace(/\/\*[\s\S]*?\*\//g, '').replace(/:root\{[\s\S]*?\n\}/, '');
   const stray = body.match(COLOR) || [];

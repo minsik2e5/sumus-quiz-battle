@@ -264,7 +264,7 @@ function buildDigits() {
   SPR.digits = {};
   for (const [k, st] of Object.entries(NUM_STYLES)) {
     const fs = st.size * S, cw = Math.ceil(fs * .78), ch = Math.ceil(fs * 1.3), c = mk(cw * GLYPHS.length, ch), g = c.getContext('2d');
-    g.font = `${fs}px Jua, system-ui, sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round';
+    g.font = `800 ${fs}px SUIT, sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round';
     const gr = g.createLinearGradient(0, ch * .2, 0, ch * .8); gr.addColorStop(0, st.fill[0]); gr.addColorStop(1, st.fill[1]);
     for (let d = 0; d < GLYPHS.length; d++) { const x = d * cw + cw / 2, y = ch / 2; g.lineWidth = st.lw * S; g.strokeStyle = st.stroke; g.strokeText(GLYPHS[d], x, y); g.fillStyle = gr; g.fillText(GLYPHS[d], x, y); }
     SPR.digits[k] = { c, cw, ch, adv: cw * .74 };
@@ -280,7 +280,7 @@ const PILL_COLOR = { star: '#ffd84a', flame: '#ff7a3a', ice: '#7fd4ff', spirit: 
 function textSprite(text, kind, el = 'star') {
   const key = kind + '|' + el + '|' + text; let s = SPR.text.get(key); if (s) return s;
   const fs = { pill: 16, banner: 40, cut: 46, big: 54 }[kind] * S;
-  const m = mk(4, 4).getContext('2d'); m.font = `${fs}px Jua, system-ui, sans-serif`; const tw = m.measureText(text).width;
+  const m = mk(4, 4).getContext('2d'); m.font = `800 ${fs}px SUIT, sans-serif`; const tw = m.measureText(text).width;
   const padX = 12 * S, w = Math.ceil(tw + padX * 2), h = Math.ceil(fs * 1.7);
   const c = mk(w, h), g = c.getContext('2d'); g.font = m.font; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round';
   if (kind === 'pill') { roundRect(g, 2 * S, 3 * S, w - 4 * S, h - 6 * S, (h - 6 * S) / 2); g.fillStyle = 'rgba(16,20,40,.88)'; g.fill(); g.lineWidth = 2 * S; g.strokeStyle = PILL_COLOR[el] || '#fff'; g.stroke(); g.fillStyle = '#fff'; g.fillText(text, w / 2, h / 2 + S); }
@@ -949,7 +949,7 @@ preloadRunnerSound(); addEventListener('pointerdown', preloadRunnerSound, { once
 addEventListener('keydown', unlockSound);
 addEventListener('resize', () => { resize(); crackCastleRedo(); });
 
-await Promise.all([loadRunnerArt(), loadImg('pet', `/assets/pets/${PET.key}-3.webp`), loadImg('mon', '/assets/monsters/alarmwolf.webp'), loadMatArt(), document.fonts.load('20px Jua', '0123 구출공성전'), document.fonts.load('20px Jua', '0123+×−')]).catch(() => {});
+await Promise.all([loadRunnerArt(), loadImg('pet', `/assets/pets/${PET.key}-3.webp`), loadImg('mon', '/assets/monsters/alarmwolf.webp'), loadMatArt(), document.fonts.load('800 20px SUIT', '0123 구출공성전'), document.fonts.load('800 20px SUIT', '0123+×−')]).catch(() => {});
 buildMats(); stats.matArt = matFromArt.size;
 resetSim(); resize(); cam.z = S0.z - cam.back; markButtons(); stats.tier = tier;
 stats.canvasMB = () => Math.round([cvs, sky, SPR.castle, castleBase, SPR.crystal].reduce((a, c) => a + c.width * c.height * 4, 0) / 1048576 * 10) / 10;

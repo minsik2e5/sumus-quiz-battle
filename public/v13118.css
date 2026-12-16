@@ -36,7 +36,7 @@
 .mx-name{left:0;right:0;top:36%;height:150px;display:grid;place-items:center;opacity:0;transform:scale(.6);pointer-events:none}
 .mx-name img{position:absolute;left:50%;top:50%;width:min(112vw,520px);transform:translate(-50%,-50%);filter:drop-shadow(0 6px 22px rgba(0,0,0,.6))}
 .mx-name-kicker{position:relative;z-index:1;margin-top:-34px;font-size:12px;letter-spacing:.5em;font-weight:900;color:#fff4c2;text-shadow:0 0 12px #f8b84a}
-.mx-name b{position:relative;z-index:1;font-family:'Jua',sans-serif;font-weight:400;font-size:52px;line-height:1.05;color:#fff;text-shadow:0 3px 0 #6d28d9,0 0 22px var(--ml)}
+.mx-name b{position:relative;z-index:1;font-family:var(--font);font-weight:800;font-size:52px;line-height:1.05;color:#fff;text-shadow:0 3px 0 #6d28d9,0 0 22px var(--ml)}
 .mx.p5:not(.mx-opened) .mx-name{animation:mx-name 1.6s cubic-bezier(.2,.9,.2,1) forwards}
 .mx.mx-opened .mx-name{display:none}
 .mx-reveal{inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;padding:calc(env(safe-area-inset-top,0px) + 12px) 18px calc(env(safe-area-inset-bottom,0px) + 16px);overflow:auto;z-index:4}
@@ -49,7 +49,7 @@
 .mx-badge{position:absolute;left:50%;top:-30px;width:60px;height:60px;transform:translateX(-50%);filter:drop-shadow(0 4px 10px rgba(0,0,0,.5))}
 .mx-kicker{display:block;margin-top:18px;font-size:11px;font-weight:900;letter-spacing:.14em;color:#ffe9a0}
 .mx-card h2{margin:4px 0 0;font-size:22px;font-weight:900;color:#fff}
-.mx-card h3{margin:2px 0 6px;font-family:'Jua',sans-serif;font-weight:400;font-size:34px;line-height:1.1;color:#fff4c2;text-shadow:0 2px 0 #6d28d9,0 0 16px var(--ml)}
+.mx-card h3{margin:2px 0 6px;font-family:var(--font);font-weight:800;font-size:34px;line-height:1.1;color:#fff4c2;text-shadow:0 2px 0 #6d28d9,0 0 16px var(--ml)}
 .mx-card p{margin:0;font-size:14px;line-height:1.45;color:#ece7ff}
 .mx-card small{display:block;margin-top:4px;font-size:12px;color:#c9bff0}
 .mx-card .lk-actions{margin-top:12px;opacity:.35;transition:opacity .3s}.mx.ready .mx-card .lk-actions{opacity:1}

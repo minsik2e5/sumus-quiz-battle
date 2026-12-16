@@ -217,7 +217,7 @@ function buildDigits() {
   SPR.digits = {};
   for (const [k, st] of Object.entries(NUM_STYLES)) {
     const fs = st.size * S, cw = Math.ceil(fs * .72), ch = Math.ceil(fs * 1.3), c = mk(cw * 10, ch), g = c.getContext('2d');
-    g.font = `${fs}px Jua, system-ui, sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round';
+    g.font = `800 ${fs}px SUIT, sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round';
     const gr = g.createLinearGradient(0, ch * .2, 0, ch * .8); gr.addColorStop(0, st.fill[0]); gr.addColorStop(1, st.fill[1]);
     for (let d = 0; d < 10; d++) { const x = d * cw + cw / 2, y = ch / 2; g.lineWidth = st.lw * S; g.strokeStyle = st.stroke; g.strokeText(String(d), x, y); g.fillStyle = gr; g.fillText(String(d), x, y); }
     SPR.digits[k] = { c, cw, ch, adv: cw * .78 };
@@ -227,7 +227,7 @@ const PILL_COLOR = { star: '#ffd84a', flame: '#ff7a3a', earth: '#c99a5b', toxic:
 function textSprite(text, kind, el = 'star') {
   const key = kind + '|' + el + '|' + text; let s = SPR.text.get(key); if (s) return s;
   const fs = { pill: 15, shout: 34, status: 17, banner: 40, cut: 46 }[kind] * S;
-  const m = mk(4, 4).getContext('2d'); m.font = `${fs}px Jua, system-ui, sans-serif`; const tw = m.measureText(text).width;
+  const m = mk(4, 4).getContext('2d'); m.font = `800 ${fs}px SUIT, sans-serif`; const tw = m.measureText(text).width;
   const padX = kind === 'pill' ? 12 * S : 10 * S, w = Math.ceil(tw + padX * 2), h = Math.ceil(fs * 1.7);
   const c = mk(w, h), g = c.getContext('2d'); g.font = m.font; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round';
   if (kind === 'pill') {
@@ -897,7 +897,7 @@ addEventListener('keydown', unlockSound);
 cvs.addEventListener('click', () => document.body.classList.remove('clean'));
 addEventListener('resize', () => { resize(); });
 
-await Promise.all([loadPets(), loadMatArt(), document.fonts.load('20px Jua', '0123 쓰러짐번개'), document.fonts.load('20px Jua', '0123')]).catch(() => {});
+await Promise.all([loadPets(), loadMatArt(), document.fonts.load('800 20px SUIT', '0123 쓰러짐번개'), document.fonts.load('800 20px SUIT', '0123')]).catch(() => {});
 buildMats(); stats.matArt = matFromArt.size;
 resize(); buildGround(); makePets(); markButtons(); stats.tier = tier;
 stats.canvasMB = () => Math.round([cvs, field, ground].reduce((a, c) => a + c.width * c.height * 4, 0) / 1048576 * 10) / 10;
