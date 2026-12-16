@@ -6,23 +6,24 @@ import { icon, esc, num, date, recordRangeLabel, scope, empty, $, $$ } from './u
 import { avatar } from './character.js';
 import { rangePicker, selectedCount, getRanges, periodGroups } from './student.js';
 import { bracketHtml } from './tournament-ui.js';
-import { coin, trophy } from './emblems.js';
+import { coin } from './emblems.js';
 import { teacherPetDex } from './petbook.js';
 import { activityFold } from './teacher-activity.js';
 import { teacherRecords, RECORDS_PAGE } from './teacher-records.js';
+import { teacherOverview } from './teacher-overview.js';
 // V13.76 실전시험: how often the student left the test screen (the third time hands it in).
 function leaveNote(s) {
   const n = Number(s.leave_count || 0);
   if (!n) return '';
   const sec = Math.round(Number(s.leave_ms || 0) / 1000);
-  return `📵 화면 이탈 ${n}번${sec ? ` · ${sec >= 60 ? `${Math.floor(sec / 60)}분 ${sec % 60}초` : `${sec}초`}` : ''}${s.left_out ? ' · 자동 제출' : ''}`;
+  return `화면 이탈 ${n}번${sec ? ` · ${sec >= 60 ? `${Math.floor(sec / 60)}분 ${sec % 60}초` : `${sec}초`}` : ''}${s.left_out ? ' · 자동 제출' : ''}`;
 }
 // V13.123 실전시험 결과는 학생이 보내지 않아도 선생님께 보여요. 끝난 시간 기준 최신순.
 const testEndedAt = s => Number(s.ended_at || s.created_at || 0);
 export function finishedSelfTests(sessions) {
   return (sessions || []).filter(item => item.run_mode === 'test').sort((a, b) => testEndedAt(b) - testEndedAt(a));
 }
-const passNote = s => Number(s.pass_count || 0) ? `PASS ${Number(s.pass_count)}번` : '';
+const passNote = s => Number(s.pass_count || 0) ? `패스 ${Number(s.pass_count)}번` : '';
 // Grammar datasets are ~170KB; load only the active school's file, on demand,
 // so students (who also import this module) never download them up front.
 const GRAMMAR_LOADERS = {
@@ -38,7 +39,11 @@ const passageNumberLabel = passage => /과/.test(String(passage.number)) ? Strin
 const grammarCache = new Map();
 let grammarLoaded = null;
 export function onTeacherGrammarLoaded(callback) { grammarLoaded = callback; }
-const tabs = [['dashboard', '대시보드', 'home'], ['students', '학생 관리', 'user'], ['books', '단어 데이터', 'practice'], ['disputes', '뜻 이의제기', 'records'], ['results', '결과 분석', 'ranking'], ['tournaments', '야차 대회', 'battle'], ['petdex', '펫 도감', 'sparkle']];
+// V13.252 선생님 화면 정리: 탭 7개 → 4개(오늘 · 학생 · 결과 · 단어). 야차 대회는 결과 안, 뜻 이의제기는 단어 안(위쪽 작은 탭),
+// 펫 도감은 더보기. 예전 탭 이름(tournaments · disputes · petdex)은 그대로 열려서 다른 화면의 data-go가 계속 동작한다.
+const tabs = [['dashboard', '오늘', 'home'], ['students', '학생', 'user'], ['results', '결과', 'ranking'], ['books', '단어', 'practice']];
+export const TEACHER_TABS = tabs.map(t => t[0]);
+const TAB_GROUP = { dashboard: 'dashboard', students: 'students', results: 'results', tournaments: 'results', books: 'books', disputes: 'books', petdex: 'petdex' };
 const ALL_CLASSES = '__ALL__';
 const targetLabel = value => value === ALL_CLASSES ? '학교 전체' : value;
 const targetMatches = (target, profile) => target === ALL_CLASSES || profile.class_name === target;
@@ -46,35 +51,90 @@ const examRangeGrade = value => value === ALL_CLASSES ? null : value;
 // V13.247 반 목록은 선생님이 고른 학교마다(단원고2는 고2 한 반, school-classes.js).
 const activeSchoolRef = A => ({ id: A.data.profile.active_school_id, division: A.data.profile.active_division });
 const targetCount = (A, value) => A.data.profiles.filter(p => p.active && targetMatches(value, p)).length;
+// V13.252 보는 범위: 전체(맡은 모든 학교) 또는 학교 하나. 학교를 고르면 반 칩(전체 반 · 고1A …)이 한 줄 더 나온다.
+export function teacherAllView(A) {
+  if (A.teacherAll === undefined) { try { A.teacherAll = localStorage.getItem('sumus:teacher-all:' + A.data.profile.id) === '1'; } catch { A.teacherAll = false; } }
+  return !!A.teacherAll;
+}
+const allSchools = A => (A.data.all_schools?.length ? A.data.all_schools : A.data.schools) || [];
+const schoolName = (A, id) => allSchools(A).find(s => s.id === id)?.name || '';
+// 반 칩에서 고른 반(그 학교 반 목록에 없으면 전체 반).
+export function scopeClass(A) {
+  const c = A.scopeClass || '';
+  return c && divisionClasses(A).includes(c) ? c : '';
+}
+const inScope = (A, p) => !scopeClass(A) || p.class_name === scopeClass(A);
+function scopeBar(A, all) {
+  const list = allSchools(A), active = A.data.profile.active_school_id;
+  const group = (division, label) => {
+    const items = list.filter(s => s.division === division);
+    return items.length ? `<span class="tt-scope-group" role="group" aria-label="${label}"><small aria-hidden="true">${label}</small>${items.map(s => `<button type="button" data-scope="${esc(s.id)}" class="${!all && s.id === active ? 'on' : ''}" aria-pressed="${!all && s.id === active}">${esc(s.name)}</button>`).join('')}</span>` : '';
+  };
+  return `<div class="tt-scope" role="group" aria-label="보는 범위"><button type="button" data-scope="all" class="${all ? 'on' : ''}" aria-pressed="${all}">전체</button>${group('middle', '중등')}${group('high', '고등')}</div>`;
+}
+function classBar(A) {
+  const classes = divisionClasses(A), cur = scopeClass(A);
+  if (classes.length < 2) return '';
+  return `<div class="tt-classes" role="group" aria-label="반 고르기"><button type="button" data-scope-class="" class="${cur ? '' : 'on'}" aria-pressed="${!cur}">전체 반</button>${classes.map(c => `<button type="button" data-scope-class="${esc(c)}" class="${cur === c ? 'on' : ''}" aria-pressed="${cur === c}">${esc(c)}</button>`).join('')}</div>`;
+}
+// 오른쪽 위 더보기: 새로고침 · 학생 화면 미리보기 · 펫 도감 · 앱 설치 QR · 내 계정 · 로그아웃.
+function moreMenu(A, all) {
+  const preview = all ? '<p class="tt-menu-note">학생 화면 미리보기는 학교를 고르면 쓸 수 있어요.</p>'
+    : `<div class="tt-menu-preview"><label><span>학생 화면</span><select id="preview-grade" aria-label="학생 미리보기 학년/반">${schoolClasses(activeSchoolRef(A)).map(c => `<option value="${esc(c)}" ${c === scopeClass(A) ? 'selected' : ''}>${esc(c)}</option>`).join('')}</select></label><button type="button" class="btn small secondary" data-action="student-preview">미리보기</button></div>`;
+  return `<details class="tt-pop tt-more"><summary class="tt-more-btn" aria-label="더보기">더보기</summary><div class="tt-menu" role="menu">
+    ${preview}
+    <button type="button" role="menuitem" data-go="petdex">${icon('sparkle')}<span>펫 도감</span></button>
+    <button type="button" role="menuitem" data-action="install-qr">${icon('download')}<span>앱 설치 QR</span></button>
+    <button type="button" role="menuitem" data-action="account">${icon('user')}<span>내 계정</span></button>
+    <button type="button" role="menuitem" data-action="logout">${icon('logout')}<span>로그아웃</span></button>
+  </div></details>`;
+}
+// "오늘" 화면의 만들기(메뉴 하나): 공지 · 코인 선물 · 보상 이벤트 · 교실 게임 · 10초 챌린지.
+// 학교가 필요한 것(공지 · 코인 선물 · 교실 게임)은 전체 보기에서 학교를 먼저 고르게 한다(data-pick-school).
+function makeMenu(all) {
+  const pick = (action, label) => `<button type="button" role="menuitem" class="tt-menu-2" data-pick-school="${action}"><span>${label}</span><small>학교를 먼저 골라요</small></button>`;
+  const school = all ? `${pick('notice', '공지 보내기')}${pick('gift', '코인 선물')}${pick('party-new', '교실 게임')}`
+    : `<button type="button" role="menuitem" data-action="notice"><span>공지 보내기</span></button><button type="button" role="menuitem" data-action="gift"><span>코인 선물</span></button><button type="button" role="menuitem" data-action="party-new"><span>교실 게임</span></button>`;
+  return `<details class="tt-pop tt-make"><summary class="btn primary">${icon('plus')} 만들기</summary><div class="tt-menu" role="menu">
+    ${school}
+    <button type="button" role="menuitem" class="tt-menu-2" data-action="reward-events"><span>학습 보상 이벤트</span><small>코인 · 경험치 1.5배 · 2배</small></button>
+    <button type="button" role="menuitem" class="tt-menu-2" data-action="timing-daily"><span>10초 맞추기 챌린지</span><small>날짜별 목표 시간</small></button>
+  </div></details>`;
+}
+const pendingCount = A => teacherAllView(A) ? Number(teacherOverview().data?.totals?.disputes || 0) : (A.data.meaning_disputes || []).filter(item => item.status === 'pending').length;
 export function teacherPage(A) {
-  const title = tabs.find(t => t[0] === A.tab)?.[1] || '대시보드';
-  const pendingDisputes = (A.data.meaning_disputes || []).filter(item => item.status === 'pending').length;
-  const actions = A.tab === 'students' ? `<button class="btn primary" data-action="add-student">${icon('plus')} 학생 등록</button>` : A.tab === 'results' ? `<button class="btn secondary" data-action="export-results">${icon('download')} 결과 내보내기</button>` : A.tab === 'tournaments' ? `<button class="btn primary" data-action="tournament-new">${icon('plus')} 대회 만들기</button>` : A.tab === 'dashboard' || !A.tab ? `<button class="btn secondary notice-top-v1377" data-action="notice">📢 공지 보내기</button><button class="btn secondary reward-event-top-v13142" data-action="reward-events" aria-label="학습 보상 이벤트" title="학습 보상 이벤트"><span aria-hidden="true">🎉</span><span class="rev-top-label">보상 이벤트</span></button><button class="btn secondary tmd-top-v13192" data-action="timing-daily" aria-label="10초 맞추기 오늘의 챌린지" title="10초 맞추기 오늘의 챌린지"><span aria-hidden="true">🎯</span> 오늘의 챌린지</button><button class="btn secondary install-qr-v1377" data-action="install-qr" title="교실 TV에 띄우면 학생들이 찍어서 앱을 설치해요">📲 앱 설치 QR</button><button class="btn secondary tv2-gift-top-v1375" data-action="gift">${icon('gift')} 코인 선물</button>` : '';
-  const content = ({ dashboard, students, books, disputes, results, tournaments, petdex: teacherPetDex }[A.tab] || dashboard)(A);
-  const divisionOptions = [['middle','중등부'],['high','고등부']].filter(([id]) => (A.data.divisions || []).includes(id)).map(([id,label]) => `<option value="${id}" ${id === A.data.profile.active_division ? 'selected' : ''}>${label}</option>`).join('');
-  const schoolOptions = A.data.schools.map(s => `<option value="${esc(s.id)}" ${s.id === A.data.profile.active_school_id ? 'selected' : ''}>${esc(s.name)}</option>`).join('');
-  const division = A.data.profile.active_division;
-  const navButtons = cls => tabs.map(([id, label, i]) => `<button data-go="${id}" class="${cls} ${A.tab === id || (A.tab === 'exam-create' && id === 'exams') ? 'active' : ''}" ${A.tab === id ? 'aria-current="page"' : ''}>${icon(i)}<span>${label}</span>${id === 'disputes' && pendingDisputes ? `<em class="nav-count">${pendingDisputes}</em>` : ''}</button>`).join('');
-  const today = new Date().toLocaleDateString('ko-KR', { month: 'long', day: 'numeric', weekday: 'short', timeZone: 'Asia/Seoul' });
-  // V13.64: one clean header (title + actions), a separate context bar (division · school ·
-  // student preview) that never wraps into broken words, and a bottom tab bar on phones.
-  return `<div class="teacher-app tv2"><aside class="sidebar"><div class="brand"><img src="/sumus-logo-green.svg" alt=""><div>SUMUS <span>VOCA</span></div></div><div class="workspace-label">선생님 워크스페이스</div><nav aria-label="교사 메뉴">${navButtons('')}</nav><footer><b>${esc(A.data.profile.display_name)}</b><small>SUMUS ENGLISH ACADEMY</small><br><button class="text-button" data-action="account">${icon('user')} 내 계정</button><button class="text-button" data-action="logout">${icon('logout')} 로그아웃</button></footer></aside>
+  const all = teacherAllView(A);
+  const group = TAB_GROUP[A.tab] || 'dashboard';
+  const pending = pendingCount(A);
+  const pages = { dashboard, students, books, disputes, results, tournaments, petdex: teacherPetDex };
+  const content = (pages[A.tab] || dashboard)(A);
+  const navButtons = cls => tabs.map(([id, label, i]) => `<button data-go="${id}" class="${cls} ${group === id ? 'active' : ''}" ${group === id ? 'aria-current="page"' : ''}>${icon(i)}<span>${label}</span>${id === 'books' && pending ? `<em class="nav-count" aria-label="처리할 이의제기 ${pending}건">${pending}</em>` : ''}</button>`).join('');
+  // V13.252: 위쪽은 한 줄(보는 범위 칩 + 새로고침 · 더보기). 학교를 고르면 반 칩 한 줄. 폰에서는 칩 줄을 가로로 밀어서 본다.
+  return `<div class="teacher-app tv2 tt"><aside class="sidebar"><div class="brand"><img src="/sumus-logo-green.svg" alt=""><div>SUMUS <span>VOCA</span></div></div><nav aria-label="교사 메뉴">${navButtons('')}</nav><footer><b>${esc(A.data.profile.display_name)}</b></footer></aside>
     <main class="teacher-main">
-      <header class="tv2-top">
-        <div class="tv2-title"><div class="eyebrow">${esc(A.data.profile.active_school)} · ${division === 'middle' ? '중등부' : '고등부'}</div><h1>${title}</h1></div>
-        <div class="tv2-top-actions"><span class="tv2-date">${today}</span><button class="icon-button" data-action="refresh" aria-label="새로고침" title="새로고침">${icon('refresh')}</button>${actions}<button class="icon-button tv2-mobile-only" data-action="account" aria-label="내 계정">${icon('user')}</button><button class="icon-button tv2-mobile-only" data-action="logout" aria-label="로그아웃">${icon('logout')}</button></div>
+      <header class="tv2-top tt-top">
+        ${scopeBar(A, all)}
+        <div class="tt-tools"><button class="icon-button" data-action="refresh" aria-label="새로고침" title="새로고침">${icon('refresh')}</button>${moreMenu(A, all)}</div>
       </header>
-      <div class="tv2-context" role="group" aria-label="관리 대상">
-        <div class="teacher-division-switch" role="group" aria-label="중등부 고등부 변경"><button data-teacher-division="middle" class="${division === 'middle' ? 'selected' : ''}">중등</button><button data-teacher-division="high" class="${division === 'high' ? 'selected' : ''}">고등</button></div>
-        <label class="tv2-select"><span>학교</span><select id="teacher-school" aria-label="관리 학교 변경">${schoolOptions}</select></label>
-        <span class="tv2-context-gap" aria-hidden="true"></span>
-        <label class="tv2-select"><span>학생 화면</span><select id="preview-grade" aria-label="학생 미리보기 학년/반">${schoolClasses(activeSchoolRef(A)).map(c => `<option value="${esc(c)}">${esc(c)}</option>`).join('')}</select></label>
-        <button class="btn secondary tv2-preview" data-action="student-preview">${icon('user')}<span>미리보기</span></button>
-      </div>
+      ${all ? '' : classBar(A)}
       ${content}
     </main>
     <nav class="tv2-bottom-nav" aria-label="교사 메뉴">${navButtons('tv2-tab')}</nav>
   </div>`;
+}
+// 한 탭 안의 작은 탭(결과 분석 · 야차 대회 / 단어 데이터 · 뜻 이의제기).
+function subTabs(A, items) {
+  return `<div class="tt-seg" role="tablist">${items.map(([id, label, count]) => `<button type="button" role="tab" data-go="${id}" aria-selected="${A.tab === id}" class="${A.tab === id ? 'on' : ''}">${label}${count ? `<b>${num(count)}</b>` : ''}</button>`).join('')}</div>`;
+}
+// 비어 있을 때 한 줄(화면을 크게 차지하지 않게).
+const emptyLine = (title, sub = '') => `<p class="tt-empty">${title}${sub ? ` <small>${sub}</small>` : ''}</p>`;
+// 전체 보기에서 학교마다 범위 이름이 다른 탭(결과 · 단어): 학교를 먼저 고르게 한다.
+function pickSchoolPage(A, { what, why, count }) {
+  const ov = teacherOverview(), rows = ov.data?.schools || allSchools(A).map(s => ({ id: s.id, name: s.name, division: s.division }));
+  return `<section class="panel tt-pick"><div class="panel-head"><div><h2>학교를 골라 주세요</h2><span>${why}</span></div></div>
+    <div class="tt-pick-list">${rows.map(r => `<button type="button" data-scope="${esc(r.id)}"><b>${esc(r.name)}</b><small>${r.division === 'middle' ? '중등' : '고등'}</small>${count ? `<span>${count(r)}</span>` : ''}${icon('chevron')}</button>`).join('')}</div>
+    ${ov.error ? `<p class="tt-empty" role="alert">${esc(ov.error)}</p>` : ''}
+    <p class="tt-note">${what}</p></section>`;
 }
 function metrics(items) { return `<div class="teacher-metrics">${items.map(([name, value, unit]) => `<div><span>${name}</span><strong>${num(value)}<small>${unit || ''}</small></strong></div>`).join('')}</div>`; }
 function grammarPassagesForSchool(school) {
@@ -162,7 +222,7 @@ function classLeaguePanel(league) {
   return `<section class="panel cl-panel-v1374">
     <div class="panel-head"><div><h2>반 대항전</h2><span>이번 주 반별 경험치 합계 · 일요일 밤 마감</span></div></div>
     <div class="cl-bars">${league.classes.length ? league.classes.map((c, i) => `<div class="cl-bar ${i === 0 && c.xp ? 'lead' : ''}"><b>${i + 1}</b><span class="cl-name">${esc(c.name)}</span><span class="cl-track"><i style="width:${Math.max(3, Math.round(c.xp / max * 100))}%"></i></span><strong>${num(c.xp)}</strong><small>${num(c.active)}/${num(c.students)}명</small></div>`).join('') : '<div class="v136-empty-line">반에 배정된 학생이 없어요.</div>'}</div>
-    <div class="cl-actions"><button type="button" class="btn" data-action="class-tv">${icon('tv')} TV로 크게 보기</button><button type="button" class="btn" data-action="class-tv-link">TV 링크</button><button type="button" class="btn primary" data-action="party-new">🎮 교실 게임</button></div>
+    <div class="cl-actions"><button type="button" class="btn" data-action="class-tv">${icon('tv')} TV로 크게 보기</button><button type="button" class="btn" data-action="class-tv-link">TV 링크</button></div>
   </section>`;
 }
 // V13.75 teacher overview helpers: when each student last did anything, this week's work.
@@ -206,8 +266,8 @@ function weekWork(d, now = Date.now()) {
   return rows;
 }
 // Students to look after: not studied today, not seen this week, quiet for 3+ days.
-function careGroups(d) {
-  const active = d.profiles.filter(p => p.active && !p.preview_owner_id);
+function careGroups(d, cls = '') {
+  const active = d.profiles.filter(p => p.active && !p.preview_owner_id && (!cls || p.class_name === cls));
   const today = todayStudentIds(d), last = lastActivityMap(d), start = weekStart();
   const byName = (a, b) => a.display_name.localeCompare(b.display_name, 'ko');
   const idle = new Map((d.idle_students || []).map(r => [r.id, r]));
@@ -217,31 +277,62 @@ function careGroups(d) {
   return { active, today, last, groups: { today: todayMissing, week, quiet } };
 }
 // The student ids of one 챙겨야 할 학생 tab (for the 응원 코인 button).
-export const careIds = (A, tab) => (careGroups(A.data).groups[tab] || []).map(p => p.id);
+export const careIds = (A, tab) => teacherAllView(A) ? (overviewCare(teacherOverview().data).groups[tab] || []).map(p => p.id) : (careGroups(A.data, scopeClass(A)).groups[tab] || []).map(p => p.id);
+// V13.252 전체 보기의 챙겨 볼 학생: 서버 요약(GET /teacher/overview)의 학생 줄로 같은 세 묶음을 만든다(이름 옆에 학교 · 반).
+function overviewCare(ov) {
+  const rows = (ov?.students || []).filter(r => r.active).map(r => ({ id: r.id, display_name: r.name, class_name: r.class_name, school_id: r.school_id, avatar_key: r.avatar_key, today: r.today, last: r.last }));
+  const start = ov?.week_start || weekStart(), last = new Map(rows.map(r => [r.id, r.last || 0]));
+  const byName = (a, b) => a.display_name.localeCompare(b.display_name, 'ko');
+  const groups = {
+    today: rows.filter(r => !r.today).sort((a, b) => b.last - a.last || byName(a, b)),
+    week: rows.filter(r => (r.last || 0) < start).sort((a, b) => a.last - b.last || byName(a, b)),
+    quiet: rows.filter(r => r.last >= start && Date.now() - r.last >= 3 * DAY).sort((a, b) => a.last - b.last)
+  };
+  return { active: rows, last, groups };
+}
 const CARE_TABS = [['today', '오늘 안 함'], ['week', '이번 주 미접속'], ['quiet', '3일 이상 쉼']];
-function carePanel(A, care) {
+function carePanel(A, care, all = false) {
   const tab = CARE_TABS.some(([k]) => k === A.careTab) ? A.careTab : 'today';
   const list = care.groups[tab], shown = A.careAll ? list : list.slice(0, 12);
-  const empty = { today: '✓ 활성 학생 모두 오늘 학습했어요.', week: '✓ 이번 주 모든 학생이 한 번 이상 들어왔어요.', quiet: '✓ 3일 넘게 쉰 학생이 없어요.' }[tab];
+  const empty = { today: '활성 학생 모두 오늘 학습했어요.', week: '이번 주 모든 학생이 한 번 이상 들어왔어요.', quiet: '3일 넘게 쉰 학생이 없어요.' }[tab];
+  // 전체 보기: 이름 옆에 학교 · 반, 누르면 그 학교로 가서 학생 기록을 연다. 코인 선물은 학교마다라 학교를 고른 뒤에.
+  const who = p => all
+    ? `<button type="button" class="care-who" data-scope-student="${esc(p.school_id)}|${esc(p.id)}">${avatar(p.avatar_key, { size: 'mini' })}<span><b>${esc(p.display_name)}</b><small>${esc(schoolName(A, p.school_id))} · ${esc(p.class_name || '')}</small></span></button>`
+    : `<button type="button" class="care-who" data-student="${p.id}">${avatar(p.avatar_key, { size: 'mini' })}<span><b>${esc(p.display_name)}</b><small>${esc(p.class_name || '')}</small></span></button>`;
   return `<section class="panel care-v1375" id="care-panel">
-    <div class="panel-head"><div><h2>챙겨야 할 학생</h2><span>오늘 확인 필요 · 이름을 누르면 학생 기록이 열려요</span></div>${list.length ? `<button type="button" class="btn small" data-action="gift-care" data-care="${tab}">${icon('gift')} ${list.length}명에게 응원 코인</button>` : ''}</div>
+    <div class="panel-head"><div><h2>챙겨 볼 학생</h2><span>오늘 확인 필요 · 이름을 누르면 학생 기록이 열려요</span></div>${list.length && !all ? `<button type="button" class="btn small" data-action="gift-care" data-care="${tab}">${icon('gift')} ${list.length}명에게 응원 코인</button>` : ''}</div>
     <div class="care-tabs" role="tablist">${CARE_TABS.map(([k, label]) => `<button type="button" role="tab" aria-selected="${k === tab}" class="${k === tab ? 'on' : ''}" data-care-tab="${k}">${label}<b>${care.groups[k].length}</b></button>`).join('')}</div>
-    <div class="care-list">${shown.length ? shown.map(p => `<div class="care-row"><button type="button" class="care-who" data-student="${p.id}">${avatar(p.avatar_key, { size: 'mini' })}<span><b>${esc(p.display_name)}</b><small>${esc(p.class_name || '')}</small></span></button><span class="care-when ${Date.now() - (care.last.get(p.id) || 0) >= 3 * DAY ? 'late' : ''}">${agoLabel(care.last.get(p.id))}</span><button type="button" class="care-gift" data-gift-to="${p.id}" aria-label="${esc(p.display_name)}에게 코인 선물">${icon('gift')}</button></div>`).join('') : `<div class="v136-clear">${empty}</div>`}</div>
+    <div class="care-list">${shown.length ? shown.map(p => `<div class="care-row">${who(p)}<span class="care-when ${Date.now() - (care.last.get(p.id) || 0) >= 3 * DAY ? 'late' : ''}">${agoLabel(care.last.get(p.id))}</span>${all ? '' : `<button type="button" class="care-gift" data-gift-to="${p.id}" aria-label="${esc(p.display_name)}에게 코인 선물">${icon('gift')}</button>`}</div>`).join('') : emptyLine(empty)}</div>
     ${list.length > 12 ? `<button type="button" class="text-button v136-more" data-care-all>${A.careAll ? '접기' : `${list.length - 12}명 더 보기`} ${icon('chevron')}</button>` : ''}
   </section>`;
 }
-function kpiCards(A, care) {
-  const d = A.data, active = care.active.length, done = active - care.groups.today.length;
-  const pct = active ? Math.round(done / active * 100) : 0;
-  const pending = (d.meaning_disputes || []).filter(item => item.status === 'pending').length;
-  const matches = (d.tournaments || []).filter(t => t.status === 'active').flatMap(t => t.rounds.flatMap(r => r.matches)).filter(m => !m.winner && m.a && m.b).length;
-  const todayKey = dayKey(Date.now());
-  const questions = d.sessions.filter(s => dayKey(s.created_at) === todayKey).reduce((n, s) => n + Number(s.total || 0), 0);
-  return `<section class="tv2-today kpi-v1375" aria-label="오늘 현황">
-    <button type="button" class="kpi" data-care-tab="today"><span class="kpi-ring" style="--p:${pct}"><b>${pct}%</b></span><span><small>오늘 학습</small><strong>${num(done)}<em>/${num(active)}명</em></strong><i>오늘 푼 문제 ${num(questions)}</i></span></button>
-    <button type="button" class="kpi ${care.groups.week.length ? 'warn' : 'ok'}" data-care-tab="week"><span class="kpi-ico">${icon('user')}</span><span><small>이번 주 미접속</small><strong>${num(care.groups.week.length)}<em>명</em></strong><i>${care.groups.quiet.length ? `3일 이상 쉼 ${care.groups.quiet.length}명` : '월요일부터 기준'}</i></span></button>
-    <button type="button" class="kpi ${pending ? 'warn' : 'ok'}" data-go="disputes"><span class="kpi-ico">${icon('records')}</span><span><small>뜻 이의제기</small><strong>${num(pending)}<em>건</em></strong><i>${pending ? '검토가 필요해요' : '대기 없음'}</i></span></button>
-    <button type="button" class="kpi" data-go="tournaments"><span class="kpi-ico">${icon('battle')}</span><span><small>야차 대회</small><strong>${num(matches)}<em>경기</em></strong><i>${matches ? '아직 안 한 경기' : '진행 중인 경기 없음'}</i></span></button>
+// V13.252 "오늘" 맨 위 숫자 3개. 학교 보기는 첫 화면 자료로, 전체 보기는 서버 요약(학교별 합)으로 같은 기준으로 센다
+// (server/teacher-overview.mjs). 반 칩을 고르면 그 반 학생만.
+export function todayNumbers(d, cls = '', now = Date.now()) {
+  const care = careGroups(d, cls), active = care.active;
+  const practiced = active.filter(p => Number(p.stats?.practice_count || 0) > 0);
+  const inCls = p => !cls || p.class_name === cls;
+  const todayKey = dayKey(now);
+  const ids = new Set(d.profiles.filter(inCls).map(p => p.id));
+  return {
+    students: active.length,
+    today: active.length - care.groups.today.length,
+    week_correct: active.reduce((n, p) => n + Number(p.stats?.week_correct || 0), 0),
+    accuracy: practiced.length ? Math.round(practiced.reduce((n, p) => n + Number(p.stats?.accuracy || 0), 0) / practiced.length) : 0,
+    disputes: cls ? 0 : (d.meaning_disputes || []).filter(item => item.status === 'pending').length,
+    signups: newSignups(d, now).filter(inCls).length,
+    tests: (d.sessions || []).filter(s => s.run_mode === 'test' && dayKey(s.created_at) === todayKey && ids.has(s.student_id)).length,
+    questions: (d.sessions || []).filter(s => dayKey(s.created_at) === todayKey && ids.has(s.student_id)).reduce((n, s) => n + Number(s.total || 0), 0)
+  };
+}
+function numbersRow(n, loading = false) {
+  const v = x => loading ? '–' : num(x);
+  const todo = Number(n.disputes || 0) + Number(n.signups || 0) + Number(n.tests || 0);
+  const pct = n.students ? Math.round(n.today / n.students * 100) : 0;
+  return `<section class="tv2-today tt-nums" aria-label="오늘 현황">
+    <button type="button" class="tt-num" data-care-tab="today"><small>오늘 공부한 학생</small><strong>${v(n.today)}<em>/${v(n.students)}명</em></strong><i>${loading ? '불러오는 중' : n.questions !== undefined ? `${pct}% · 오늘 푼 문제 ${num(n.questions)}` : `${pct}%`}</i></button>
+    <div class="tt-num"><small>이번 주 맞힌 단어</small><strong>${v(n.week_correct)}<em>개</em></strong><i>월요일부터${n.accuracy ? ` · 평균 정답률 ${num(n.accuracy)}%` : ''}</i></div>
+    <div class="tt-num ${todo ? 'warn' : ''}"><small>처리할 일</small><strong>${v(todo)}<em>건</em></strong><span class="tt-todo"><button type="button" data-go="disputes">이의신청 ${v(n.disputes)}</button><button type="button" data-go="students" data-student-quick="new">새 가입 ${v(n.signups)}</button><button type="button" data-go="results" data-results-view="sent">끝난 시험 ${v(n.tests)}</button></span></div>
   </section>`;
 }
 function examPanel(d) {
@@ -268,26 +359,47 @@ export function serverAutoclean(d) {
   if (!w?.text) return '';
   return `<div class="server-autoclean-v13244" role="status"><small>${esc(w.text)} · 학생 기록 · 성적 · 펫 · 코인은 지우지 않아요.</small></div>`;
 }
+function todayHead(A, all) {
+  const today = new Date().toLocaleDateString('ko-KR', { month: 'long', day: 'numeric', weekday: 'short', timeZone: 'Asia/Seoul' });
+  const where = all ? '맡은 학교 전체' : `${esc(A.data.profile.active_school)}${scopeClass(A) ? ` · ${esc(scopeClass(A))}` : ''}`;
+  return `<div class="tt-page-head"><div><h2>오늘</h2><small>${today} · ${where}</small></div>${makeMenu(all)}</div>`;
+}
+// V13.252 전체 보기의 "오늘": 숫자 3개(학교별 합) · 챙겨 볼 학생(학교 · 반) · 학교별 한 줄 표(누르면 그 학교로).
+function dashboardAll(A) {
+  const ov = teacherOverview(), data = ov.data;
+  const t = data?.totals || {};
+  const schools = data?.schools || [];
+  return `${serverWriteWarning(A.data)}${serverBackupWarning(A.data)}${serverAutoclean(A.data)}
+    ${todayHead(A, true)}
+    ${ov.error && !data ? `<p class="tt-empty" role="alert">${esc(ov.error)} 새로고침을 눌러 주세요.</p>` : ''}
+    ${numbersRow({ students: t.students || 0, today: t.today || 0, week_correct: t.week_correct || 0, accuracy: t.accuracy || 0, disputes: t.disputes || 0, signups: t.signups || 0, tests: t.tests || 0 }, !data)}
+    ${data ? carePanel(A, overviewCare(data), true) : ''}
+    <section class="panel tt-schools" aria-label="학교별 오늘">
+      <div class="panel-head"><div><h2>학교별</h2><span>줄을 누르면 그 학교 화면으로 가요</span></div></div>
+      <div class="tt-school-rows" role="table" aria-label="학교별 숫자">
+        <div class="tt-school-row head" role="row"><span role="columnheader">학교</span><span role="columnheader">학생</span><span role="columnheader">오늘 공부</span><span role="columnheader">이번 주 단어</span><span role="columnheader">평균 정답률</span></div>
+        ${schools.length ? schools.map(r => `<button type="button" class="tt-school-row" role="row" data-scope="${esc(r.id)}"><b role="cell">${esc(r.name)}<small>${r.division === 'middle' ? '중등' : '고등'}</small></b><span role="cell" data-label="학생">${num(r.students)}명</span><span role="cell" data-label="오늘 공부">${num(r.today)}명</span><span role="cell" data-label="이번 주 단어">${num(r.week_correct)}개</span><span role="cell" data-label="평균 정답률">${r.accuracy ? `${num(r.accuracy)}%` : '-'}</span></button>`).join('') : emptyLine(data ? '맡은 학교가 없어요.' : '불러오는 중…')}
+      </div>
+    </section>`;
+}
 function dashboard(A) {
-  const d = A.data;
-  const care = careGroups(d);
+  if (teacherAllView(A)) return dashboardAll(A);
+  const d = A.data, cls = scopeClass(A);
+  const care = careGroups(d, cls);
   const grammar = grammarSummary(d, A.school);
   const weak = grammarWeakness(d, A.school);
   const activeStudents = care.active;
-  const selfTests = finishedSelfTests(d.sessions);
-  const grammarAttention = [...grammar.studentRows].sort((a, b) => a.masters - b.masters || a.touched - b.touched).slice(0, 6);
+  const selfTests = finishedSelfTests(d.sessions).filter(item => inScope(A, d.profiles.find(p => p.id === item.student_id) || {}));
+  const grammarAttention = [...grammar.studentRows].filter(row => inScope(A, row.student)).sort((a, b) => a.masters - b.masters || a.touched - b.touched).slice(0, 6);
   const grammarUsed = grammar.touched > 0 || weak.choices.length > 0;
-  // V13.75: the four numbers that need the teacher, one list of students to look after, the
-  // class race, then what students sent. Grammar analysis folds away until there is data.
-  const joined = newSignups(d);
+  // V13.252: 숫자 3개 → 챙겨 볼 학생(옆에 반 대항전 · 진행 중 시험) → 활동 · 실전시험 결과 · 어법 분석.
+  // 학습 보상 이벤트 · 10초 챌린지 색 배너와 새로 가입한 학생 띠는 '만들기' 메뉴와 '처리할 일'로 옮겼다.
   return `
     ${serverWriteWarning(d)}
     ${serverBackupWarning(d)}
     ${serverAutoclean(d)}
-    ${rewardEventEntry()}
-    ${timingDailyEntry()}
-    ${kpiCards(A, care)}
-    <button type="button" class="new-signup-banner-v13141 ${joined.length ? '' : 'zero'}" data-go="students" data-student-quick="new">${icon('user')}<span><b>새로 가입한 학생 ${num(joined.length)}명</b><small>최근 7일 · ${joined.length ? '눌러서 이름과 반을 바로 고쳐요' : '반별 가입 코드는 학생 관리에 있어요'}</small></span>${icon('chevron')}</button>
+    ${todayHead(A, false)}
+    ${numbersRow(todayNumbers(d, cls))}
     <div class="dash-grid-v1375">
       ${carePanel(A, care)}
       <div class="dash-side-v1375">${classLeaguePanel(d.class_league)}${examPanel(d)}</div>
@@ -298,41 +410,42 @@ function dashboard(A) {
       <div class="v136-exam-list">${selfTests.slice(0,6).map(item => {
         const student = d.profiles.find(profile => profile.id === item.student_id);
         const ranges = (item.range_codes || []).map(code => recordRangeLabel(item, code)).join(' · ') || '선택 범위';
-        return `<div class="v136-exam-item"><div class="v136-exam-top"><span class="square-icon">${icon('exam')}</span><div class="grow"><h3>${esc(student?.display_name || '학생')} · ${item.score ?? 0}점</h3><p>${esc(student?.class_name || item.grade || '')} · ${esc(ranges)} · ${esc(PRACTICE_TYPES[item.mode] || '쓰기')}</p></div><button class="text-button" data-practice-record="${item.id}">답안 보기</button></div><div class="v136-missing-names"><span>${date(testEndedAt(item))} 끝남</span><span>정답 ${item.correct ?? 0} / ${item.total ?? 0}</span>${passNote(item) ? `<span>${passNote(item)}</span>` : ''}${item.auto_submitted && !item.left_out ? '<span>시간 종료 자동 제출</span>' : ''}${leaveNote(item) ? `<span class="leave-note-v1376">${leaveNote(item)}</span>` : ''}</div></div>`;
+        return `<div class="v136-exam-item"><div class="v136-exam-top"><div class="grow"><h3>${esc(student?.display_name || '학생')} · ${item.score ?? 0}점</h3><p>${esc(student?.class_name || item.grade || '')} · ${esc(ranges)} · ${esc(PRACTICE_TYPES[item.mode] || '쓰기')}</p></div><button class="text-button" data-practice-record="${item.id}">답안 보기</button></div><div class="v136-missing-names"><span>${date(testEndedAt(item))} 끝남</span><span>정답 ${item.correct ?? 0} / ${item.total ?? 0}</span>${passNote(item) ? `<span>${passNote(item)}</span>` : ''}${item.auto_submitted && !item.left_out ? '<span>시간 종료 자동 제출</span>' : ''}${leaveNote(item) ? `<span class="leave-note-v1376">${leaveNote(item)}</span>` : ''}</div></div>`;
       }).join('')}</div>
     </section>` : ''}
     <details class="panel grammar-fold-v1375" ${A.grammarOpen ?? grammarUsed ? 'open' : ''}>
-      <summary><span><b>어법·어휘 분석</b><small>${grammarUsed ? `MASTER ${grammar.percent}% · 오답 ${weak.choices.reduce((n, item) => n + item.count, 0)}건` : '학생들이 어법·어휘를 공부하면 여기에 쌓여요'}</small></span>${icon('chevron')}</summary>
+      <summary><span><b>어법·어휘 분석</b><small>${grammarUsed ? `완성 ${grammar.percent}% · 오답 ${weak.choices.reduce((n, item) => n + item.count, 0)}건` : '학생들이 어법·어휘를 공부하면 여기에 쌓여요'}</small></span>${icon('chevron')}</summary>
       <div class="v136-dashboard-grid">
         <section class="v136-grammar">
-          <div class="panel-head"><div><h2>어법·어휘 MASTER</h2><span>${esc(A.school)} 시험범위 · ${grammar.passages.length}지문 기준</span></div><span class="v136-count">${grammar.percent}%</span></div>
+          <div class="panel-head"><div><h2>어법·어휘 완성</h2><span>${esc(A.school)} 시험범위 · ${grammar.passages.length}지문 기준</span></div><span class="v136-count">${grammar.percent}%</span></div>
           <div class="v136-master-bar"><i style="width:${grammar.percent}%"></i></div>
-          <div class="v136-master-summary"><b>${grammar.mastered}</b><span>/ ${activeStudents.length * grammar.passages.length} 학생·지문 MASTER</span></div>
+          <div class="v136-master-summary"><b>${grammar.mastered}</b><span>/ ${activeStudents.length * grammar.passages.length} 학생·지문 완성</span></div>
           <div class="v136-mini-list">${grammarAttention.length ? grammarAttention.map(row => `
             <button data-student="${row.student.id}"><span><b>${esc(row.student.display_name)}</b><small>${esc(row.student.class_name)} · 학습 ${row.touched}/${row.total}</small></span><strong>${row.masters}/${row.total}</strong></button>
-          `).join('') : '<div class="v136-empty-line">등록된 활성 학생이 없어요.</div>'}</div>
+          `).join('') : emptyLine('등록된 활성 학생이 없어요.')}</div>
         </section>
         <section>
           <div class="panel-head"><div><h2>많이 틀린 어법 포인트</h2><span>현재 저장된 1차 오답 기준</span></div><span class="v136-count warn">${weak.choices.reduce((n, item) => n + item.count, 0)}건</span></div>
           <div class="v136-weak-list">${weak.choices.length ? weak.choices.slice(0, 5).map((item, index) => `
             <div><span class="v136-rank">${index + 1}</span><div class="grow"><b>${esc(passageNumberLabel(item.passage))} · 정답 ${esc(item.answer)}</b><small>${esc(item.type)} · ${esc(item.passage.subtitle || item.passage.title)}</small></div><strong>${item.count}명</strong></div>
-          `).join('') : '<div class="v136-empty-line">아직 누적된 어법·어휘 오답이 없어요.</div>'}</div>
+          `).join('') : emptyLine('아직 누적된 어법·어휘 오답이 없어요.')}</div>
         </section>
       </div>
       <div class="panel-head"><div><h2>취약 지문 TOP</h2><span>학생들의 1차 오답이 많이 쌓인 지문</span></div></div>
       <div class="v136-passage-grid">${weak.passages.length ? weak.passages.slice(0, 6).map((item, index) => `
         <div><span>${index + 1}</span><strong>${esc(passageNumberLabel(item.passage))}</strong><small>${esc(item.passage.subtitle || item.passage.title)}</small><b>${item.count}건 오답</b></div>
-      `).join('') : '<div class="v136-empty-line">어법·어휘 학습 데이터가 쌓이면 지문별 취약도가 표시됩니다.</div>'}</div>
+      `).join('') : emptyLine('어법·어휘 학습 데이터가 쌓이면 지문별 취약도가 나와요.')}</div>
     </details>
-    <button type="button" class="dash-students-link-v1375" data-go="students">${icon('user')} 전체 학생 ${num(d.profiles.length)}명 · 정렬과 필터는 학생 관리에서 ${icon('chevron')}</button>
   `;
 }
 // V13.75 학생 관리: quick filters, sortable columns, one compact row per student.
 const QUICK = [['', '전체'], ['new', '새로 가입'], ['today', '오늘 안 함'], ['week', '이번 주 미접속'], ['low', '정답률 60% 미만'], ['off', '일시 중지']];
 const SORTS = { name: '이름', recent: '최근 활동', today: '오늘', week: '이번 주', accuracy: '정답률', weak: '취약 단어' };
 export function studentFiltered(A) {
+  if (teacherAllView(A)) return studentFilteredAll(A);
   const d = A.data, q = (A.search || '').toLowerCase();
   const care = careGroups(d), work = weekWork(d);
+  A.classFilter = scopeClass(A); // V13.252 반은 위쪽 반 칩으로 고른다(예전 반 고르기 칸 대신).
   const sets = { today: new Set(care.groups.today.map(p => p.id)), week: new Set(care.groups.week.map(p => p.id)), new: new Set(newSignups(d).map(p => p.id)) };
   const quick = QUICK.some(([k]) => k === A.studentQuick) ? A.studentQuick : '';
   const pass = p => (!A.classFilter || p.class_name === A.classFilter) && `${p.display_name} ${p.username}`.toLowerCase().includes(q) && (
@@ -343,8 +456,8 @@ export function studentFiltered(A) {
   const list = d.profiles.filter(pass).sort((a, b) => { const x = value(a), y = value(b); return (typeof x === 'string' ? x.localeCompare(y, 'ko') * -dir : (x - y) * dir) || a.display_name.localeCompare(b.display_name, 'ko'); });
   const th = (key, label) => `<th${key === 'accuracy' ? ' class="num"' : ''}><button type="button" data-student-sort="${key}" class="${sort === key ? 'on' : ''}" aria-label="${label}로 정렬">${label}${sort === key ? (dir > 0 ? ' ↓' : ' ↑') : ''}</button></th>`;
   const chips = `<div class="st-quick-v1375" role="group" aria-label="빠른 필터">${QUICK.map(([k, label]) => `<button type="button" data-student-quick="${k}" class="${quick === k ? 'on' : ''}">${label}<b>${count(k)}</b></button>`).join('')}</div>`;
-  if (!d.profiles.length) return chips + empty('user', '등록된 학생이 없어요', '학생 등록으로 첫 계정을 만들어주세요.');
-  if (!list.length) return chips + (quick === 'new' ? empty('user', '최근 7일에 새로 가입한 학생이 없어요', '가입 코드로 가입한 학생이 여기에 나와요.') : empty('user', '조건에 맞는 학생이 없어요', '다른 필터를 골라 보세요.'));
+  if (!d.profiles.length) return chips + emptyLine('등록된 학생이 없어요.', '학생 등록으로 첫 계정을 만들어 주세요.');
+  if (!list.length) return chips + (quick === 'new' ? emptyLine('최근 7일에 새로 가입한 학생이 없어요.', '가입 코드로 가입한 학생이 여기에 나와요.') : emptyLine('조건에 맞는 학생이 없어요.', '다른 필터를 골라 보세요.'));
   // V13.141: 새로 가입한 학생은 이름·반을 이 자리에서 바로 고친다.
   if (quick === 'new') return `${chips}<div class="table-scroll"><table class="student-ops-table new-signup-table-v13141"><thead><tr><th>이름</th><th>반</th><th>아이디</th><th>가입</th><th></th></tr></thead><tbody>${list.map(p => `<tr data-new-row="${p.id}"><td><input class="new-name" aria-label="${esc(p.display_name)} 이름" value="${esc(p.display_name)}" maxlength="40"></td><td><select class="new-class" aria-label="${esc(p.display_name)} 반">${[...new Set([...divisionClasses(A), p.class_name])].map(c => `<option ${c === p.class_name ? 'selected' : ''}>${esc(c)}</option>`).join('')}</select></td><td><small>${esc(p.username)}</small></td><td><small>${agoLabel(p.created_at)}</small></td><td class="st-act"><button type="button" class="btn small" data-new-student-save="${p.id}">저장</button></td></tr>`).join('')}</tbody></table></div><p class="st-count-v1375">최근 7일 동안 가입 코드로 가입한 학생 ${num(list.length)}명</p>`;
   return `${chips}<div class="table-scroll"><table class="student-ops-table st-table-v1375"><thead><tr>${th('name', '학생')}<th>반</th>${th('recent', '최근 활동')}${th('today', '오늘')}${th('week', '이번 주')}${th('accuracy', '정답률')}${th('weak', '취약 단어')}<th></th></tr></thead><tbody>${list.map(p => {
@@ -352,8 +465,35 @@ export function studentFiltered(A) {
     return `<tr class="${p.active ? '' : 'off'}"><td class="tv2-cell-name"><button class="table-name" data-student="${p.id}">${avatar(p.avatar_key, { size: 'mini' })}<div><strong>${esc(p.display_name)}</strong><small>Lv.${p.stats.level} · ${esc(p.username)}${p.active ? '' : ' · 일시 중지'}</small></div></button></td><td data-label="반">${esc(p.class_name)}</td><td data-label="최근 활동"><span class="st-when ${late ? 'late' : ''}">${agoLabel(t)}</span></td><td data-label="오늘"><strong>${num(p.stats.today_total)}</strong><small>문제</small></td><td data-label="이번 주"><strong>${num(w?.total || 0)}</strong><small>문제 · ${num(w?.count || 0)}회</small></td><td data-label="정답률" class="num"><div class="stat-bar"><div class="progress"><i style="width:${p.stats.accuracy}%"></i></div><span class="${p.stats.practice_count && p.stats.accuracy < 60 ? 'lo' : ''}">${p.stats.practice_count ? `${p.stats.accuracy}%` : '-'}</span></div></td><td data-label="취약 단어">${num(p.stats.weak)}개</td><td class="st-act"><button type="button" class="icon-button st-gift" data-gift-to="${p.id}" aria-label="${esc(p.display_name)}에게 코인 선물" title="코인 선물">${icon('gift')}</button></td></tr>`;
   }).join('')}</tbody></table></div><p class="st-count-v1375">${num(list.length)}명 표시 · 이름을 누르면 기록과 계정 관리가 열려요</p>`;
 }
+// V13.252 전체 보기의 학생 표: 맡은 모든 학교 학생을 한 표로(학교 · 반 열 · 검색 · 빠른 필터). 서버 요약(GET /teacher/overview)의 칸만 쓴다.
+const QUICK_ALL = [['', '전체'], ['new', '새로 가입'], ['today', '오늘 안 함'], ['week', '이번 주 미접속'], ['low', '정답률 60% 미만'], ['off', '일시 중지']];
+function studentFilteredAll(A) {
+  const ov = teacherOverview(), data = ov.data;
+  if (!data) return ov.error ? `<p class="tt-empty" role="alert">${esc(ov.error)} 새로고침을 눌러 주세요.</p>` : emptyLine('학생 목록을 불러오는 중…');
+  const q = (A.search || '').toLowerCase(), start = data.week_start || weekStart();
+  const tests = { new: r => r.new, today: r => r.active && !r.today, week: r => r.active && (r.last || 0) < start, low: r => r.active && r.practice_count > 0 && r.accuracy < 60, off: r => !r.active };
+  const quick = QUICK_ALL.some(([k]) => k === A.studentQuick) ? A.studentQuick : '';
+  const pass = r => (!quick || tests[quick](r)) && `${r.name} ${r.username} ${schoolName(A, r.school_id)} ${r.class_name}`.toLowerCase().includes(q);
+  const sort = ['name', 'school', 'recent', 'today', 'week', 'accuracy'].includes(A.studentSort) ? A.studentSort : 'recent', dir = A.studentSortDir === 'asc' ? 1 : -1;
+  const order = new Map(allSchools(A).map((x, i) => [x.id, i]));
+  const value = r => ({ name: r.name, school: (order.get(r.school_id) ?? 99) * 100, recent: r.last || 0, today: r.today_total, week: r.week_total, accuracy: r.accuracy }[sort]);
+  const list = data.students.filter(pass).sort((a, b) => { const x = value(a), y = value(b); return (typeof x === 'string' ? x.localeCompare(y, 'ko') * -dir : (x - y) * dir) || (order.get(a.school_id) ?? 99) - (order.get(b.school_id) ?? 99) || a.class_name.localeCompare(b.class_name, 'ko') || a.name.localeCompare(b.name, 'ko'); });
+  const th = (key, label, cls = '') => `<th${cls ? ` class="${cls}"` : ''}><button type="button" data-student-sort="${key}" class="${sort === key ? 'on' : ''}" aria-label="${label}로 정렬">${label}${sort === key ? (dir > 0 ? ' ↓' : ' ↑') : ''}</button></th>`;
+  const chips = `<div class="st-quick-v1375" role="group" aria-label="빠른 필터">${QUICK_ALL.map(([k, label]) => `<button type="button" data-student-quick="${k}" class="${quick === k ? 'on' : ''}">${label}<b>${num(k ? data.students.filter(tests[k]).length : data.students.length)}</b></button>`).join('')}</div>`;
+  if (!list.length) return chips + emptyLine('조건에 맞는 학생이 없어요.', '다른 필터를 골라 보세요.');
+  return `${chips}<div class="table-scroll"><table class="student-ops-table st-table-v1375 tt-all-table"><thead><tr>${th('name', '학생')}${th('school', '학교')}<th>반</th>${th('recent', '최근 활동')}${th('today', '오늘')}${th('week', '이번 주')}${th('accuracy', '정답률', 'num')}</tr></thead><tbody>${list.map(r => {
+    const late = r.active && Date.now() - (r.last || 0) >= 3 * DAY;
+    return `<tr class="${r.active ? '' : 'off'}"><td class="tv2-cell-name"><button class="table-name" data-scope-student="${esc(r.school_id)}|${esc(r.id)}">${avatar(r.avatar_key, { size: 'mini' })}<div><strong>${esc(r.name)}</strong><small>${esc(r.username)}${r.active ? '' : ' · 일시 중지'}</small></div></button></td><td data-label="학교">${esc(schoolName(A, r.school_id))}</td><td data-label="반">${esc(r.class_name)}</td><td data-label="최근 활동"><span class="st-when ${late ? 'late' : ''}">${agoLabel(r.last)}</span></td><td data-label="오늘"><strong>${num(r.today_total)}</strong><small>문제</small></td><td data-label="이번 주"><strong>${num(r.week_total)}</strong><small>문제 · ${num(r.week_count)}회</small></td><td data-label="정답률" class="num"><div class="stat-bar"><div class="progress"><i style="width:${r.accuracy}%"></i></div><span class="${r.practice_count && r.accuracy < 60 ? 'lo' : ''}">${r.practice_count ? `${r.accuracy}%` : '-'}</span></div></td></tr>`;
+  }).join('')}</tbody></table></div><p class="st-count-v1375">${num(list.length)}명 표시 · 이름을 누르면 그 학교로 가서 기록이 열려요</p>`;
+}
 function students(A) {
-  return `<div class="toolbar st-toolbar-v1375"><div class="search">${icon('search')}<input id="student-search" aria-label="학생 검색" placeholder="이름 또는 아이디 검색" value="${esc(A.search || '')}"></div><select id="class-filter" aria-label="반 필터"><option value="">전체 반</option>${[...new Set(A.data.profiles.map(p => p.class_name))].map(c => `<option ${c === A.classFilter ? 'selected' : ''}>${esc(c)}</option>`).join('')}</select><button type="button" class="btn secondary gift-btn-v1373" data-action="gift">${icon('gift')} 코인 선물</button></div><section class="panel st-panel-v1375" id="student-table">${studentFiltered(A)}</section>${classMovePanel(A)}${signupCodePanel(A)}`;
+  const all = teacherAllView(A);
+  // 학생 등록 · 코인 선물은 학교마다라 전체 보기에서는 학교를 먼저 고른다. 큰 버튼은 학생 등록 하나.
+  const add = all ? `<button type="button" class="btn primary" data-pick-school="add-student">${icon('plus')} 학생 등록</button>` : `<button type="button" class="btn primary" data-action="add-student">${icon('plus')} 학생 등록</button>`;
+  const gift = all ? '' : `<button type="button" class="btn secondary gift-btn-v1373" data-action="gift">${icon('gift')} 코인 선물</button>`;
+  const toolbar = `<div class="toolbar st-toolbar-v1375"><div class="search">${icon('search')}<input id="student-search" aria-label="학생 검색" placeholder="${all ? '이름 · 아이디 · 학교 · 반 검색' : '이름 또는 아이디 검색'}" value="${esc(A.search || '')}"></div>${gift}${add}</div>`;
+  if (all) return `${toolbar}<section class="panel st-panel-v1375" id="student-table">${studentFiltered(A)}</section><p class="tt-note">반 전체 학년 올리기와 반별 가입 코드는 학교를 고르면 나와요.</p>`;
+  return `${toolbar}<section class="panel st-panel-v1375" id="student-table">${studentFiltered(A)}</section>${classMovePanel(A)}${signupCodePanel(A)}`;
 }
 // V13.249 반 전체 학년 올리기: 지금 고른 학교의 한 반 학생을 모두 다른 반으로(예: 원일중 중3 → 예비고1, 기말 뒤 중2 → 중3).
 // 미리보기(GET /teacher/class-move)로 "중3 12명 → 예비고1"을 먼저 보고, 옮기기 버튼 → 한 번 더 확인 → POST.
@@ -432,13 +572,21 @@ export function vocabTable(A) {
 const VOCAB_FIRST = 80, VOCAB_STEP = 200;
 const vocabLimit = A => A.vocabLimit || VOCAB_FIRST;
 export function moreVocab(A) { A.vocabLimit = vocabLimit(A) + VOCAB_STEP; }
+// V13.252 단어 탭 = 단어 데이터 + 뜻 이의제기(위쪽 작은 탭, 처리할 이의제기 수).
+// 전체 보기에서는 학교를 먼저 고른다: 범위 이름(예: 24번 · 1과)과 단어장이 학교마다 달라 섞으면 헷갈리고,
+// 모든 학교 단어장을 한꺼번에 받으면 첫 화면 예산(400KB)을 넘는다.
+const booksTabs = A => subTabs(A, [['books', '단어 데이터'], ['disputes', '뜻 이의제기', (A.data.meaning_disputes || []).filter(item => item.status === 'pending').length]]);
+const pickForBooks = A => pickSchoolPage(A, { why: '단어장과 범위 이름(24번 · 1과 …)이 학교마다 달라서, 학교를 하나 골라서 봐요.', what: '숫자는 그 학교에서 처리할 뜻 이의제기예요.', count: r => r.disputes ? `이의제기 ${num(r.disputes)}건` : '' });
 function books(A) {
+  if (teacherAllView(A)) return pickForBooks(A);
   const middle = A.data.profile.active_division === 'middle';
-  const gradeSelect = middle ? `<label class="teacher-school"><span>학년</span><select id="vocab-grade"><option value="">전체</option>${divisionClasses(A).map(c => `<option value="${esc(c)}" ${A.vocabGrade === c ? 'selected' : ''}>${esc(c)}</option>`).join('')}</select></label>` : '';
+  // 중등 학년(중2 · 중3 …)은 위쪽 반 칩으로 고른다.
+  A.vocabGrade = middle ? scopeClass(A) : '';
   const importButton = middle ? `<button class="btn primary" data-action="vocab-import">${icon('plus')} 단어 파일 등록</button>` : '';
-  return `<div class="toolbar books-toolbar-v1375"><span class="school-chip">${esc(A.school)}</span>${gradeSelect}<div class="search">${icon('search')}<input id="vocab-search" aria-label="단어 검색" placeholder="영어 또는 뜻 검색" value="${esc(A.vocabSearch || '')}"></div>${importButton}</div><section class="panel" id="vocab-table">${vocabTable(A)}</section>`;
+  return `${booksTabs(A)}<div class="toolbar books-toolbar-v1375"><div class="search">${icon('search')}<input id="vocab-search" aria-label="단어 검색" placeholder="영어 또는 뜻 검색" value="${esc(A.vocabSearch || '')}"></div>${importButton}</div><section class="panel" id="vocab-table">${vocabTable(A)}</section>`;
 }
 function disputes(A) {
+  if (teacherAllView(A)) return pickForBooks(A);
   const all = A.data.meaning_disputes || [];
   const pending = all.filter(item => item.status === 'pending');
   const groups = new Map();
@@ -450,13 +598,13 @@ function disputes(A) {
   const cards = [...groups.values()].sort((a, b) => b.length - a.length || b[0].created_at - a[0].created_at).map(items => {
     const first = items[0];
     const students = items.map(item => A.data.profiles.find(p => p.id === item.student_id)?.display_name || '학생');
-    return `<article class="dispute-card"><div class="dispute-main"><div><span class="pill blue">${items.length}명 이의제기</span><h3>${esc(first.word)}</h3><p>기본 뜻 <b>${esc(first.meaning)}</b></p><div class="dispute-answer">학생 답 <strong>${esc(first.answer)}</strong></div><small>${esc([...new Set(students)].join(' · '))}</small></div><div class="dispute-actions"><button class="btn primary" data-dispute-global="${first.id}">전체 정답 인정</button><button class="btn" data-dispute-reject="${first.id}">오답 유지</button></div></div><div class="dispute-students">${items.map(item => { const student = A.data.profiles.find(p => p.id === item.student_id); return `<div><span><b>${esc(student?.display_name || '학생')}</b><small>${item.source_type === 'exam' ? '실전시험' : '단어 연습'} · ${date(item.created_at)}</small></span><button class="text-button" data-dispute-once="${item.id}">이번 학생만 인정</button></div>`; }).join('')}</div></article>`;
+    return `<article class="dispute-card"><div class="dispute-main"><div><span class="pill blue">${items.length}명 이의제기</span><h3>${esc(first.word)}</h3><p>기본 뜻 <b>${esc(first.meaning)}</b></p><div class="dispute-answer">학생 답 <strong>${esc(first.answer)}</strong></div><small>${esc([...new Set(students)].join(' · '))}</small></div><div class="dispute-actions"><button class="btn small secondary" data-dispute-global="${first.id}">전체 정답 인정</button><button class="btn small" data-dispute-reject="${first.id}">오답 유지</button></div></div><div class="dispute-students">${items.map(item => { const student = A.data.profiles.find(p => p.id === item.student_id); return `<div><span><b>${esc(student?.display_name || '학생')}</b><small>${item.source_type === 'exam' ? '실전시험' : '단어 연습'} · ${date(item.created_at)}</small></span><button class="text-button" data-dispute-once="${item.id}">이번 학생만 인정</button></div>`; }).join('')}</div></article>`;
   }).join('');
   const history = all.filter(item => item.status !== 'pending').slice(0, 20).map(item => {
     const label = item.status === 'approved_auto' ? '자동 인정' : item.status === 'approved_global' ? '전체 인정' : item.status === 'approved_once' ? '이번만 인정' : '오답 유지';
     return `<div class="teacher-feed"><span class="pill ${item.status.startsWith('approved') ? 'green' : ''}">${label}</span><div class="grow"><p><b>${esc(item.word)}</b> · ${esc(item.answer)}</p><small>${date(item.resolved_at || item.created_at)}</small></div></div>`;
   }).join('');
-  return `<div class="dispute-summary"><div><span>검토 대기</span><strong>${pending.length}<small>건</small></strong></div><p>뜻쓰기 오답에서 학생이 제기한 답만 모입니다. <b>전체 정답 인정</b>을 누르면 허용 뜻 DB에 저장되고 같은 답을 제기한 학생들이 자동 재채점됩니다.</p></div><section class="panel"><div class="panel-head"><div><h2>뜻쓰기 이의제기</h2><span>현재 ${esc(A.school)} · ${A.data.profile.active_division === 'middle' ? '중등부' : '고등부'}</span></div><span>${groups.size}개 표현</span></div><div class="dispute-list">${cards || empty('records','검토할 이의제기가 없어요','승인한 허용 뜻은 단어 데이터에 계속 저장됩니다.')}</div></section>${history ? `<section class="panel"><div class="panel-head"><h2>최근 처리 기록</h2><span>최근 20건</span></div><div class="panel-body">${history}</div></section>` : ''}`;
+  return `${booksTabs(A)}<section class="panel"><div class="panel-head"><div><h2>뜻쓰기 이의제기</h2><span>${esc(A.school)} · 검토 대기 ${num(pending.length)}건 · ${groups.size}개 표현</span></div></div>${pending.length ? '<p class="tt-note"><b>전체 정답 인정</b>을 누르면 허용 뜻에 저장되고, 같은 답을 낸 학생이 다시 채점돼요.</p>' : ''}<div class="dispute-list">${cards || emptyLine('검토할 이의제기가 없어요.', '승인한 허용 뜻은 단어 데이터에 계속 저장돼요.')}</div></section>${history ? `<section class="panel"><div class="panel-head"><h2>최근 처리 기록</h2><span>최근 20건</span></div><div class="panel-body">${history}</div></section>` : ''}`;
 }
 function assignments(A) {
   return `<section class="panel"><div class="panel-head"><h2>배정된 연습 과제</h2><span>${A.data.assignments.length}개 과제</span></div><div class="panel-body">${A.data.assignments.length ? A.data.assignments.map(a => { const sessions = A.data.sessions.filter(s => s.assignment_id === a.id); return `<div class="assignment-row"><div class="row between"><h3>${esc(a.title)}</h3><span class="pill ${a.due_at > Date.now() ? 'blue' : ''}">${a.due_at > Date.now() ? '진행 중' : '마감'}</span></div><p>${esc(a.class_name)} · ${a.school} · ${esc(scope(a))} · ${date(a.due_at)}까지</p><div class="row"><span class="pill">목표 ${a.target_questions}문제</span><span class="tiny muted">${new Set(sessions.map(s => s.student_id)).size}명 참여 · ${sessions.reduce((n, s) => n + s.total, 0)}문제 학습</span></div></div>`; }).join('') : empty('records', '배정된 연습 과제가 없어요', '학생은 과제 없이도 직접 범위를 골라 연습할 수 있어요.')}</div></section>`;
@@ -472,7 +620,12 @@ function exams(A) {
     return `<tr><td><strong>${esc(e.title)}</strong><small>${e.school} · ${esc(scope(e))}</small><small>${date(e.due_at)} 마감</small></td><td>${EXAM_TYPES[e.exam_type].label}</td><td><strong>${esc(targetLabel(e.class_name))}</strong><small>${targetStudents.length}명 대상</small></td><td><strong>${e.question_count}문제</strong><small>${Math.round(e.duration_sec / 60)}분</small></td><td><div class="exam-submit-state"><span class="done">완료 ${submitted}</span><span class="doing">응시 ${active}</span><span class="wait">미응시 ${missing}</span></div></td><td><button class="text-button" data-release="${e.id}">${e.release_result ? '공개 중' : '비공개'}</button></td><td><div class="exam-op-actions"><button class="btn small" data-exam-edit="${e.id}">수정</button><button class="btn small secondary" data-exam-status="${e.id}">현황</button><button class="icon-button exam-more" data-exam-menu="${e.id}" aria-label="시험 더보기">⋯</button></div></td></tr>`;
   }).join('')}</tbody></table></div>` : empty('exam', '첫 실전시험을 만들어보세요', '영어쓰기와 뜻쓰기도 바로 만들 수 있어요.')}</section>`;
 }
+// V13.252 결과 탭 = 결과 분석 + 야차 대회(위쪽 작은 탭). 전체 보기에서는 학교를 먼저 고른다(범위 이름이 학교마다 달라 섞으면 헷갈린다).
+const resultsTabs = A => subTabs(A, [['results', '결과 분석'], ['tournaments', '야차 대회']]);
+const pickForResults = A => pickSchoolPage(A, { why: '시험 범위 이름(24번 · 1과 …)과 시험이 학교마다 달라서, 학교를 하나 골라서 봐요.', what: '숫자는 그 학교에서 오늘 끝난 실전시험이에요.', count: r => r.tests ? `끝난 시험 ${num(r.tests)}` : '' });
 function results(A) {
+  if (teacherAllView(A)) return pickForResults(A);
+  A.resultsClass = scopeClass(A); // 반은 위쪽 반 칩으로 고른다.
   // V13.214 전체 기록은 이 탭을 열 때 GET /teacher/records로 30개씩 받는다(modules/teacher-records.js). 숫자 칸은 서버가 전체로 센 값.
   const views = [['week', '이번 주 요약'], ['practice', '연습 기록'], ['sent', '실전시험 결과']];
   const view = views.some(([k]) => k === A.resultsView) ? A.resultsView : 'week';
@@ -480,7 +633,6 @@ function results(A) {
   const rec = teacherRecords({ view, cls: A.resultsClass, q: A.resultsQuery, need: limit });
   const m = rec.metrics;
   const legacyAttempts = A.data.attempts.filter(a => a.status === 'submitted').sort((a,b) => b.submitted_at - a.submitted_at);
-  const pending = (A.data.meaning_disputes || []).filter(item => item.status === 'pending').length;
   const sec = value => { const n = Math.max(0, Number(value || 0)), m = Math.floor(n/60), s = n%60; return `${m}:${String(s).padStart(2,'0')}`; };
   // V13.64: filter by class / name and show 30 rows at a time (was every record at once).
   const q = (A.resultsQuery || '').trim().toLowerCase();
@@ -492,9 +644,8 @@ function results(A) {
     const pendingCount = disputes.filter(d => d.status === 'pending').length;
     const regraded = disputes.some(d => String(d.status || '').startsWith('approved')) || s.regraded_at;
     return `<tr><td class="tv2-cell-name"><strong>${esc(p?.display_name || '학생')}</strong><small>${esc(p?.class_name || s.grade || '')}</small></td><td data-label="범위" class="tv2-cell-range">${(s.range_codes || []).map(code => esc(recordRangeLabel(s, code))).join(' · ') || '선택 범위'}</td><td data-label="방식">${esc(PRACTICE_TYPES[s.mode] || '연습')}<small>${sent ? '실전시험' : '연습 모드'}</small></td><td data-label="점수"><strong class="tv2-score ${score >= 90 ? 'hi' : score < 60 ? 'lo' : ''}">${score}점</strong>${pendingCount ? '<small>임시 · 이의제기 심사중</small>' : regraded ? '<small>재채점 완료</small>' : ''}</td><td data-label="정답">${s.correct} / ${s.total}</td><td data-label="시간">${sec(s.duration_sec)}</td><td data-label="${sent ? '끝난 시간' : '학습'}">${date(sent ? testEndedAt(s) : s.created_at)}${sent && passNote(s) ? `<small>${passNote(s)}</small>` : ''}${s.left_out ? '' : s.auto_submitted ? '<small>시간 종료 자동 제출</small>' : ''}${leaveNote(s) ? `<small class="leave-note-v1376">${leaveNote(s)}</small>` : ''}</td><td class="tv2-cell-action"><button class="text-button" data-practice-record="${s.id}">답안 보기</button></td></tr>`;
-  }).join('')}</tbody></table></div>${rec.total > Math.min(limit, rows.length) ? `<button class="tv2-more" data-results-more ${rec.loading ? 'aria-busy="true"' : ''}>${rec.loading && rows.length < Math.min(limit, rec.total) ? '불러오는 중…' : `${num(rec.total - Math.min(limit, rows.length))}개 더 보기`}</button>` : ''}` : loadingNote || empty('records', q || A.resultsClass ? '조건에 맞는 기록이 없어요' : sent ? '실전시험 결과가 아직 없어요' : '완료된 연습 기록이 아직 없어요'); };
-  const classes = [...new Set(A.data.profiles.map(p => p.class_name).filter(Boolean))];
-  const filterBar = `<div class="toolbar tv2-results-filter"><div class="search">${icon('search')}<input id="results-search" aria-label="학생 이름으로 기록 찾기" placeholder="학생 이름 또는 아이디" value="${esc(A.resultsQuery || '')}"></div><select id="results-class" aria-label="반으로 기록 거르기"><option value="">전체 반</option>${classes.map(c => `<option ${c === A.resultsClass ? 'selected' : ''}>${esc(c)}</option>`).join('')}</select></div>`;
+  }).join('')}</tbody></table></div>${rec.total > Math.min(limit, rows.length) ? `<button class="tv2-more" data-results-more ${rec.loading ? 'aria-busy="true"' : ''}>${rec.loading && rows.length < Math.min(limit, rec.total) ? '불러오는 중…' : `${num(rec.total - Math.min(limit, rows.length))}개 더 보기`}</button>` : ''}` : loadingNote || emptyLine(q || A.resultsClass ? '조건에 맞는 기록이 없어요.' : sent ? '실전시험 결과가 아직 없어요.' : '완료된 연습 기록이 아직 없어요.'); };
+  const filterBar = `<div class="toolbar tv2-results-filter"><div class="search">${icon('search')}<input id="results-search" aria-label="학생 이름으로 기록 찾기" placeholder="학생 이름 또는 아이디" value="${esc(A.resultsQuery || '')}"></div><button class="btn secondary" data-action="export-results">${icon('download')} 결과 내보내기</button></div>`;
   const legacyTable = legacyAttempts.length ? `<details class="legacy-results"><summary>이전 선생님 배정시험 기록 ${legacyAttempts.length}회</summary><div class="table-scroll"><table><thead><tr><th>학생</th><th>시험</th><th>점수</th><th>일시</th></tr></thead><tbody>${legacyAttempts.slice(0,100).map(a => { const e=A.data.exams.find(exam=>exam.id===a.exam_id), p=A.data.profiles.find(profile=>profile.id===a.student_id); return `<tr><td>${esc(p?.display_name || '학생')}</td><td>${esc(e?.title || '이전 시험')}</td><td>${a.score}점</td><td>${date(a.submitted_at)}</td></tr>`; }).join('')}</tbody></table></div></details>` : '';
   // V13.75: a weekly summary per student comes first; the full logs sit behind tabs.
   const count = k => m ? ` ${num(k === 'practice' ? m.practices : m.tests)}` : '';
@@ -506,14 +657,14 @@ function results(A) {
       .map(p => ({ p, w: work.get(p.id) || { count: 0, total: 0, scores: 0, prevTotal: 0 }, t: last.get(p.id) || 0 }))
       .sort((a, b) => b.w.total - a.w.total || b.t - a.t);
     const trend = w => { const diff = w.total - w.prevTotal; return diff > 0 ? `<span class="up">▲ ${num(diff)}</span>` : diff < 0 ? `<span class="down">▼ ${num(-diff)}</span>` : '<span>-</span>'; };
-    body = `<section class="panel"><div class="panel-head"><div><h2>이번 주 학생별 요약</h2><span>월요일부터 오늘까지 · 푼 문제가 많은 순서</span></div><span>${num(rows.filter(r => r.w.count).length)}/${num(rows.length)}명 학습</span></div>${rows.length ? `<div class="table-scroll"><table class="tv2-results-table week-table-v1375"><thead><tr><th>학생</th><th>학습</th><th>푼 문제</th><th>평균 점수</th><th>지난주 대비</th><th>최근 활동</th></tr></thead><tbody>${rows.map(({ p, w, t }) => `<tr class="${w.count ? '' : 'none'}"><td class="tv2-cell-name"><button class="table-name" data-student="${p.id}"><div><strong>${esc(p.display_name)}</strong><small>${esc(p.class_name || '')}</small></div></button></td><td data-label="학습">${w.count ? `${num(w.count)}회` : '<b class="lo">없음</b>'}</td><td data-label="푼 문제"><strong>${num(w.total)}</strong></td><td data-label="평균 점수">${w.count ? `<strong class="tv2-score ${Math.round(w.scores / w.count) >= 90 ? 'hi' : Math.round(w.scores / w.count) < 60 ? 'lo' : ''}">${Math.round(w.scores / w.count)}점</strong>` : '-'}</td><td data-label="지난주 대비" class="trend-v1375">${trend(w)}</td><td data-label="최근 활동">${agoLabel(t)}</td></tr>`).join('')}</tbody></table></div>` : empty('records', '조건에 맞는 학생이 없어요')}</section>`;
+    body = `<section class="panel"><div class="panel-head"><div><h2>이번 주 학생별 요약</h2><span>월요일부터 오늘까지 · 푼 문제가 많은 순서</span></div><span>${num(rows.filter(r => r.w.count).length)}/${num(rows.length)}명 학습</span></div>${rows.length ? `<div class="table-scroll"><table class="tv2-results-table week-table-v1375"><thead><tr><th>학생</th><th>학습</th><th>푼 문제</th><th>평균 점수</th><th>지난주 대비</th><th>최근 활동</th></tr></thead><tbody>${rows.map(({ p, w, t }) => `<tr class="${w.count ? '' : 'none'}"><td class="tv2-cell-name"><button class="table-name" data-student="${p.id}"><div><strong>${esc(p.display_name)}</strong><small>${esc(p.class_name || '')}</small></div></button></td><td data-label="학습">${w.count ? `${num(w.count)}회` : '<b class="lo">없음</b>'}</td><td data-label="푼 문제"><strong>${num(w.total)}</strong></td><td data-label="평균 점수">${w.count ? `<strong class="tv2-score ${Math.round(w.scores / w.count) >= 90 ? 'hi' : Math.round(w.scores / w.count) < 60 ? 'lo' : ''}">${Math.round(w.scores / w.count)}점</strong>` : '-'}</td><td data-label="지난주 대비" class="trend-v1375">${trend(w)}</td><td data-label="최근 활동">${agoLabel(t)}</td></tr>`).join('')}</tbody></table></div>` : emptyLine('조건에 맞는 학생이 없어요.')}</section>`;
   } else if (view === 'sent') {
     body = `<section class="panel"><div class="panel-head"><div><h2>실전시험 결과</h2><span>학생이 끝낸 실전시험 전부 · 최근 끝난 순서</span></div><span>${num(rec.total)}회</span></div>${table(true)}</section>`;
   } else {
     body = `<section class="panel"><div class="panel-head"><div><h2>학생별 연습 기록</h2><span>암기 후 문제 연습 과정에서 저장된 기록</span></div><span>${num(rec.total)}회</span></div>${table(false)}</section>`;
   }
-  return `${metrics([['실전시험', m?.tests ?? 0, '회'], ['실전 평균', m?.test_avg ?? 0, '점'], ['연습 평균', m?.practice_avg ?? 0, '점'], ['누적 문제', m?.questions ?? 0, '문제']])}
-    ${pending ? `<div class="dispute-summary"><div><span>이의제기 검토 대기</span><strong>${pending}<small>건</small></strong></div><p>승인하면 해당 기록 점수가 자동 재계산됩니다.</p></div>` : ''}
+  return `${resultsTabs(A)}
+    ${metrics([['실전시험', m?.tests ?? 0, '회'], ['실전 평균', m?.test_avg ?? 0, '점'], ['연습 평균', m?.practice_avg ?? 0, '점'], ['누적 문제', m?.questions ?? 0, '문제']])}
     ${tabsBar}
     ${filterBar}
     ${body}
@@ -542,24 +693,24 @@ export function tournamentPanel(t) {
   const current = t.rounds.find(round => round.matches.some(m => !m.winner));
   const status = t.status === 'finished' ? `<span class="pill green">우승 ${esc(t.champion?.name || '')}</span>` : t.status === 'cancelled' ? '<span class="pill">취소됨</span>' : `<span class="pill blue">${esc(current?.label || '')} 진행 중${live ? ` · 경기 ${live}개` : ''}</span>`;
   return `<section class="panel tn-panel ${t.status}" id="tn-${esc(t.id)}">
-    <div class="panel-head"><div><h2>${esc(t.name)}</h2><span>${esc(t.class_name || t.grade || '')}${t.schools ? ` · ${esc(t.schools.join(' · '))} · 학교별 단어` : ''} · ${t.mode === 'skill' ? '실력전' : '스피드전'} · ${num(t.players)}명 · 경기 ${decided}/${total} · ${t.prize ? `${coin()} 우승 ${num(t.prize)} · 준우승 ${num(Math.floor(t.prize / 2))}` : '상금 없음'} · ${date(t.created_at)}</span></div><div class="tn-panel-actions">${status}${t.status !== 'cancelled' ? `<button type="button" class="btn small primary tn-tv-open" data-action="tournament-tv" data-id="${esc(t.id)}">${icon('tv')} TV로 크게 보기</button><button type="button" class="btn small secondary tn-tv-link" data-action="tournament-tv-link" data-id="${esc(t.id)}">${icon('tv')} TV 링크</button>` : ''}</div></div>
+    <div class="panel-head"><div><h2>${esc(t.name)}</h2><span>${esc(t.class_name || t.grade || '')}${t.schools ? ` · ${esc(t.schools.join(' · '))} · 학교별 단어` : ''} · ${t.mode === 'skill' ? '실력전' : '스피드전'} · ${num(t.players)}명 · 경기 ${decided}/${total} · ${t.prize ? `${coin()} 우승 ${num(t.prize)} · 준우승 ${num(Math.floor(t.prize / 2))}` : '상금 없음'} · ${date(t.created_at)}</span></div><div class="tn-panel-actions">${status}${t.status !== 'cancelled' ? `<button type="button" class="btn small secondary tn-tv-open" data-action="tournament-tv" data-id="${esc(t.id)}">${icon('tv')} TV로 크게 보기</button><button type="button" class="btn small secondary tn-tv-link" data-action="tournament-tv-link" data-id="${esc(t.id)}">${icon('tv')} TV 링크</button>` : ''}</div></div>
     ${bracketHtml(t, { teacher: true })}
     ${t.status === 'active' ? `<div class="tn-panel-foot"><p>학생이 오지 않았거나 경기를 할 수 없을 때는 경기 칸의 <b>승자 지정</b>으로 다음 라운드를 열 수 있어요. 무승부는 다시 겨뤄요.</p><button class="btn small" data-action="tournament-cancel" data-id="${esc(t.id)}">대회 취소</button></div>` : ''}
   </section>`;
 }
 function tournaments(A) {
+  if (teacherAllView(A)) return pickForResults(A);
   const list = A.data.tournaments || [];
   const active = list.filter(t => t.status === 'active'), past = list.filter(t => t.status !== 'active');
   // V13.125: 다른 학교와 야차전 허용 (one switch for the academy, on by default).
   const cross = A.data.battle_settings?.cross_school !== false;
-  return `<section class="panel xs-switch-v13125">
-      <div class="xs-copy"><h2>다른 학교와 야차전 허용</h2><p>켜 두면 학교가 달라도 <b>같은 부·같은 학년</b>(예: 강서고 고1 ↔ 단원고 고1)이면 친구 목록·도전장·방 코드로 겨뤄요. 단어는 각자 자기 학교 범위로 나와요. 끄면 같은 학교끼리만 해요. 대회·주간 리그·랭킹은 학교별 그대로예요.</p></div>
+  return `${resultsTabs(A)}
+    <div class="tt-page-head"><div><h2>학원 야차 대회</h2><small>같은 학년끼리 토너먼트 · 학생은 홈 화면의 대회 알림에서 경기를 시작해요</small></div><button class="btn primary" data-action="tournament-new">${icon('plus')} 대회 만들기</button></div>
+    <section class="panel xs-switch-v13125">
+      <div class="xs-copy"><h2>다른 학교와 야차전 허용</h2><p>켜 두면 학교가 달라도 <b>같은 부·같은 학년</b>(예: 강서고 고1과 단원고 고1)이면 친구 목록·도전장·방 코드로 겨뤄요. 단어는 각자 자기 학교 범위로 나와요. 끄면 같은 학교끼리만 해요. 대회·주간 리그·랭킹은 학교별 그대로예요.</p></div>
       <button type="button" class="xs-toggle-v13125 ${cross ? 'on' : ''}" role="switch" aria-checked="${cross}" aria-label="다른 학교와 야차전 허용" data-action="battle-cross-school"><i aria-hidden="true"></i><span>${cross ? '켜짐' : '꺼짐'}</span></button>
     </section>
-    <section class="panel tn-intro">
-      ${trophy('xl')}<div class="tn-intro-copy"><h2>학원 야차 대회</h2><p>같은 학년 학생들을 골라 토너먼트를 열어요. 판돈 없이 겨루고, 이기면 다음 라운드로 올라가요. 학생은 <b>홈 화면의 대회 알림</b>에서 경기를 시작하고, 우승하면 <b>SUMUS 챔피언</b> 칭호와 상금을 받아요.</p></div>
-    </section>
-    ${active.length ? active.map(tournamentPanel).join('') : empty('battle', '진행 중인 대회가 없어요', '대회 만들기로 첫 토너먼트를 열어 보세요.')}
+    ${active.length ? active.map(tournamentPanel).join('') : emptyLine('진행 중인 대회가 없어요.', '판돈 없이 겨루고, 우승하면 챔피언 칭호와 상금을 받아요.')}
     ${past.length ? `<details class="tn-past" ${A.tnPastOpen ? 'open' : ''}><summary>지난 대회 ${past.length}개</summary>${past.map(tournamentPanel).join('')}</details>` : ''}`;
 }
 const localDate = n => { const d = new Date(n); return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16); };

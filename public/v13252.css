@@ -1,0 +1,103 @@
+/* V13.252 선생님 화면 정리(public/modules/teacher.js .tt). 색 · 글꼴 · 카드 모양은 그대로(v1364.css 변수), 구조만:
+   위쪽 한 줄(보는 범위 칩 + 새로고침 · 더보기) · 반 칩 한 줄 · 탭 4개 · "오늘" 숫자 3개 · 전체 보기 학교별 줄 · 빈 안내는 한 줄. */
+.teacher-app.tv2.tt .tt-top{display:flex;flex-wrap:nowrap;align-items:center;justify-content:flex-start;gap:10px;margin:0 0 10px}
+.teacher-app.tv2.tt .tt-scope,.teacher-app.tv2.tt .tt-classes{display:flex;align-items:center;gap:6px;min-width:0;overflow-x:auto;scrollbar-width:none;padding:2px;-webkit-overflow-scrolling:touch}
+.teacher-app.tv2.tt .tt-scope{flex:1 1 auto}
+.teacher-app.tv2.tt .tt-scope::-webkit-scrollbar,.teacher-app.tv2.tt .tt-classes::-webkit-scrollbar{display:none}
+.teacher-app.tv2.tt .tt-scope button,.teacher-app.tv2.tt .tt-classes button{flex:none;height:38px;padding:0 15px;border-radius:999px;border:1px solid var(--t-line);background:#fff;color:#44544f;font:inherit;font-size:14px;font-weight:700;white-space:nowrap;cursor:pointer}
+.teacher-app.tv2.tt .tt-scope button:hover,.teacher-app.tv2.tt .tt-classes button:hover{border-color:#bfe6d6}
+.teacher-app.tv2.tt .tt-scope button.on,.teacher-app.tv2.tt .tt-classes button.on{background:var(--t-green-soft);border-color:#9fdcc4;color:var(--t-green-deep)}
+.teacher-app.tv2.tt .tt-scope button:disabled{opacity:.55}
+.teacher-app.tv2.tt .tt-scope-group{display:inline-flex;align-items:center;gap:6px;flex:none;margin-left:4px;padding-left:10px;border-left:1px solid var(--t-line)}
+.teacher-app.tv2.tt .tt-scope-group small{font-size:12px;font-weight:800;color:#56655f}
+.teacher-app.tv2.tt .tt-classes{margin:0 0 14px}
+.teacher-app.tv2.tt .tt-classes button{height:34px;padding:0 13px;font-size:13px}
+.teacher-app.tv2.tt .tt-tools{flex:none;display:flex;align-items:center;gap:6px;margin-left:auto}
+/* 더보기 · 만들기 메뉴(details) */
+.teacher-app.tv2.tt .tt-pop{position:relative}
+.teacher-app.tv2.tt .tt-pop>summary{list-style:none;cursor:pointer}
+.teacher-app.tv2.tt .tt-pop>summary::-webkit-details-marker{display:none}
+.teacher-app.tv2.tt .tt-more-btn{height:40px;display:inline-flex;align-items:center;padding:0 13px;border:1px solid var(--t-line);border-radius:12px;background:#fff;color:#44544f;font-size:13px;font-weight:700;white-space:nowrap}
+.teacher-app.tv2.tt .tt-pop[open]>.tt-more-btn{border-color:#9fdcc4;color:var(--t-green-deep)}
+.teacher-app.tv2.tt .tt-make>summary.btn{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+.teacher-app.tv2.tt .tt-menu{position:absolute;right:0;top:calc(100% + 6px);z-index:60;min-width:250px;max-width:min(320px,calc(100vw - 28px));display:grid;gap:2px;padding:6px;background:#fff;border:1px solid var(--t-line);border-radius:14px;box-shadow:0 14px 34px rgba(16,40,32,.14)}
+.teacher-app.tv2.tt .tt-menu>button{display:flex;align-items:center;gap:10px;min-height:44px;padding:8px 12px;border:0;border-radius:10px;background:none;color:var(--t-text);font:inherit;font-size:14px;font-weight:700;text-align:left;cursor:pointer}
+.teacher-app.tv2.tt .tt-menu>button:hover{background:#f4f8f6}
+.teacher-app.tv2.tt .tt-menu>button .icon{width:18px;height:18px;color:var(--t-sub)}
+.teacher-app.tv2.tt .tt-menu>button.tt-menu-2{flex-direction:column;align-items:flex-start;gap:1px}
+.teacher-app.tv2.tt .tt-menu>button small{font-size:12px;font-weight:600;color:#56655f}
+.teacher-app.tv2.tt .tt-menu-preview{display:flex;align-items:flex-end;gap:8px;padding:6px 8px 10px;margin-bottom:4px;border-bottom:1px solid var(--t-line)}
+.teacher-app.tv2.tt .tt-menu-preview label{flex:1;display:grid;gap:3px}
+.teacher-app.tv2.tt .tt-menu-preview span{font-size:12px;font-weight:800;color:var(--t-sub)}
+.teacher-app.tv2.tt .tt-menu-preview select{height:40px;padding:0 8px;border:1px solid var(--t-line);border-radius:10px;background:#fff;font:inherit;font-size:14px;font-weight:700}
+.teacher-app.tv2.tt .tt-menu-preview .btn{height:40px}
+.teacher-app.tv2.tt .tt-menu-note{margin:6px 10px 8px;font-size:12px;line-height:1.5;color:var(--t-sub)}
+/* 화면 머리(오늘 · 대회): 제목 + 날짜 한 줄, 오른쪽에 큰 버튼 하나 */
+.teacher-app.tv2.tt .tt-page-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:4px 0 12px}
+.teacher-app.tv2.tt .tt-page-head h2{margin:0;font-size:20px;font-weight:800;letter-spacing:-.02em}
+.teacher-app.tv2.tt .tt-page-head small{display:block;margin-top:2px;font-size:12px;color:var(--t-sub)}
+.teacher-app.tv2.tt .tt-page-head>.btn,.teacher-app.tv2.tt .tt-page-head>.tt-pop{flex:none}
+/* 한 탭 안의 작은 탭 */
+.teacher-app.tv2.tt .tt-seg{display:inline-flex;gap:4px;padding:4px;margin:0 0 14px;border-radius:13px;background:#e8efec;max-width:100%;overflow-x:auto;scrollbar-width:none}
+.teacher-app.tv2.tt .tt-seg button{flex:none;height:38px;display:inline-flex;align-items:center;gap:6px;padding:0 16px;border:0;border-radius:10px;background:none;color:#4c5c57;font:inherit;font-size:14px;font-weight:700;white-space:nowrap;cursor:pointer}
+.teacher-app.tv2.tt .tt-seg button.on{background:#fff;color:var(--t-green-deep);box-shadow:0 1px 3px rgba(16,40,32,.12)}
+.teacher-app.tv2.tt .tt-seg b{min-width:20px;height:20px;padding:0 6px;border-radius:999px;background:#c2410c;color:#fff;font-size:11px;line-height:20px;text-align:center}
+/* "오늘" 숫자 3개 */
+.teacher-app.tv2.tt .tv2-today.tt-nums{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));align-items:stretch;gap:12px;padding:0;margin:0 0 16px;border:0;border-radius:0;background:none;box-shadow:none}
+.teacher-app.tv2.tt .tt-num{display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-width:0;padding:16px 18px;border:1px solid var(--t-line);border-radius:18px;background:#fff;box-shadow:var(--t-card);color:inherit;font:inherit;text-align:left}
+.teacher-app.tv2.tt button.tt-num{cursor:pointer}
+.teacher-app.tv2.tt button.tt-num:hover{border-color:#bfe6d6}
+.teacher-app.tv2.tt .tt-num small{font-size:12px;font-weight:800;color:var(--t-sub)}
+.teacher-app.tv2.tt .tt-num strong{font-size:28px;font-weight:800;line-height:1.2;letter-spacing:-.03em;font-variant-numeric:tabular-nums}
+.teacher-app.tv2.tt .tt-num strong em{margin-left:2px;font-size:14px;font-style:normal;font-weight:700;color:var(--t-sub)}
+.teacher-app.tv2.tt .tt-num i{font-size:12px;font-style:normal;color:var(--t-sub)}
+.teacher-app.tv2.tt .tt-num.warn strong{color:#c2410c}
+.teacher-app.tv2.tt .tt-todo{display:flex;flex-wrap:wrap;gap:0 12px;margin:-4px 0 -6px}
+.teacher-app.tv2.tt .tt-todo button{min-height:32px;padding:0;border:0;background:none;color:var(--t-green-deep);font:inherit;font-size:13px;font-weight:700;cursor:pointer;text-decoration:underline;text-decoration-color:#bfe6d6;text-underline-offset:3px}
+/* 전체 보기: 학교별 한 줄 */
+.teacher-app.tv2.tt .tt-school-rows{display:grid}
+.teacher-app.tv2.tt .tt-school-row{display:grid;grid-template-columns:minmax(0,1.5fr) repeat(4,minmax(0,1fr));align-items:center;gap:10px;width:100%;padding:13px 22px;border:0;border-top:1px solid var(--t-line);background:none;color:inherit;font:inherit;font-size:14px;text-align:left}
+.teacher-app.tv2.tt button.tt-school-row{cursor:pointer}
+.teacher-app.tv2.tt button.tt-school-row:hover{background:#f7faf9}
+.teacher-app.tv2.tt .tt-school-row.head{padding:9px 22px;background:#f9fbfa;font-size:12px;font-weight:700;color:var(--t-sub)}
+.teacher-app.tv2.tt .tt-school-row b small{margin-left:6px;font-size:12px;font-weight:700;color:var(--t-sub)}
+.teacher-app.tv2.tt .tt-school-row span{font-weight:700;font-variant-numeric:tabular-nums}
+.teacher-app.tv2.tt .tt-school-row.head span{font-weight:700}
+/* 학교 고르기(전체 보기의 결과 · 단어 · 학교가 필요한 기능 창) */
+.tt-pick-list{display:grid}
+.tt-pick-list button{display:flex;align-items:center;gap:10px;width:100%;min-height:52px;padding:10px 22px;border:0;border-top:1px solid #e3e9e6;background:none;color:#16242f;font:inherit;font-size:15px;text-align:left;cursor:pointer}
+.tt-pick-list button:hover{background:#f7faf9}
+.tt-pick-list button small{font-size:12px;font-weight:700;color:#6f7f7a}
+.tt-pick-list button span{margin-left:auto;font-size:13px;font-weight:700;color:#c2410c}
+.tt-pick-list button .icon{width:18px;height:18px;margin-left:auto;color:#6f7f7a}
+.tt-pick-list button span+.icon{margin-left:0}
+.modal .tt-pick-list{margin:6px -22px 0}
+/* 빈 안내는 한 줄 */
+.teacher-app.tv2.tt .tt-empty{margin:12px 22px;font-size:13px;line-height:1.5;color:var(--t-sub)}
+.teacher-app.tv2.tt .tt-empty small{font-size:12px}
+.teacher-app.tv2.tt .panel .tt-note{margin:12px 22px 16px}
+.teacher-app.tv2.tt .tt-note{margin:2px 4px 16px;font-size:12px;line-height:1.5;color:var(--t-sub)}
+/* 카드 안 카드 없애기: 패널 안 목록은 줄로 */
+.teacher-app.tv2.tt .panel .v136-exam-item,.teacher-app.tv2.tt .panel .dispute-card{border:0;border-top:1px solid var(--t-line);border-radius:0;box-shadow:none;background:none;margin:0}
+.teacher-app.tv2.tt .panel .v136-exam-list,.teacher-app.tv2.tt .panel .dispute-list{gap:0;padding:0}
+.teacher-app.tv2.tt .sidebar footer{font-size:13px;color:var(--t-sub)}
+
+@media (max-width:860px){
+  .teacher-app.tv2.tt .tt-top{margin:0 -14px 8px;padding:0 14px}
+  .teacher-app.tv2.tt .tt-classes{margin:0 -14px 12px;padding:2px 14px}
+  .teacher-app.tv2.tt .tt-scope button{height:36px;padding:0 13px}
+  .teacher-app.tv2.tt .tt-page-head h2{font-size:18px}
+  .teacher-app.tv2.tt .tv2-today.tt-nums{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+  .teacher-app.tv2.tt .tt-num{padding:14px 15px}
+  .teacher-app.tv2.tt .tt-num strong{font-size:24px}
+  .teacher-app.tv2.tt .tt-num:last-child{grid-column:1/-1}
+  .teacher-app.tv2.tt .tt-school-row.head{display:none}
+  .teacher-app.tv2.tt .tt-school-row{grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 12px;padding:12px 16px}
+  .teacher-app.tv2.tt .tt-school-row b{grid-column:1/-1;font-size:15px}
+  .teacher-app.tv2.tt .tt-school-row span[data-label]{font-size:13px}
+  .teacher-app.tv2.tt .tt-school-row span[data-label]::before{content:attr(data-label) " ";font-weight:600;color:var(--t-sub)}
+  .teacher-app.tv2.tt .tt-pick-list button{padding:10px 16px}
+  /* 폰 아래 탭 4개, 글자는 한 줄 */
+  .teacher-app.tv2.tt .tv2-bottom-nav{grid-template-columns:repeat(4,minmax(0,1fr))}
+  .teacher-app.tv2.tt .tv2-tab span{white-space:nowrap;word-break:keep-all;overflow:visible}
+}

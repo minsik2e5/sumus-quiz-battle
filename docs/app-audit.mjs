@@ -21,6 +21,22 @@ const OUT = resolve(arg('out', resolve(here, 'docs/screenshots/app-audit')));
 const ONLY = String(arg('only', '') === true ? '' : arg('only', '')).split(',').filter(Boolean);
 const SHOTS = !!arg('shots', false), DUMP = !!arg('dump', false), LIST = !!arg('list', false);
 const PORT = Number(arg('port', 4391));
+// V13.252 --multi: 선생님 전체 보기 사진용으로 원일중 · 선부고 학생 몇 명과 오늘 기록을 덧붙인다(이 도구의 임시 DB에만, 테스트 데이터 파일은 그대로).
+const MULTI = !!arg('multi', false);
+function addMultiSchool(state, now = Date.now()) {
+  const base = state.profiles.find(p => p.id === 'test-s1'), DAY = 86400000;
+  const add = (id, name, school, division, cls, pet, days, extra = {}) => {
+    state.profiles.push({ ...structuredClone(base), id, username: id, display_name: name, school_id: school.id, school: school.name, division, class_name: cls, avatar_key: pet, pets: [{ key: pet, first: true, acquired_at: now - 30 * DAY }], reel: {}, streak_guard: undefined, ...extra });
+    for (const d of days) state.sessions.push({ id: `${id}-${d}`, student_id: id, created_at: now - d * DAY - 3600000, total: 20, correct: 15 + (d % 4), answered_count: 20, xp: 100, reward_points: 50, range_codes: ['1'], mode: 'eng2mean', score: 80, division, school_id: school.id, school: school.name, grade: cls });
+  };
+  const wonil = state.schools.find(s => s.id === 'wonil-middle'), seonbu = state.schools.find(s => s.id === 'seonbu-high');
+  add('mx-w1', '하늘', wonil, 'middle', '중2', 'cat', [0, 1, 2]);
+  add('mx-w2', '바람', wonil, 'middle', '중3', 'dog', [0, 3]);
+  add('mx-w3', '이슬', wonil, 'middle', '중3', 'rabbit', [5], { self_signup: true, created_at: now - 2 * DAY });
+  add('mx-b1', '노을', seonbu, 'high', '고1A', 'fox', [0, 1]);
+  add('mx-b2', '새벽', seonbu, 'high', '고1B', 'bear', [4]);
+  for (const id of ['test-s1', 'test-s2']) state.sessions.push({ id: `mx-today-${id}`, student_id: id, created_at: now - 1800000, total: 20, correct: 17, answered_count: 20, xp: 100, reward_points: 50, range_codes: ['24'], mode: 'eng2mean', score: 85, division: 'high', school_id: 'danwon-high', school: '단원고', grade: '고1A' });
+}
 const BASE = `http://127.0.0.1:${PORT}`;
 
 function loadPlaywright() {
@@ -93,22 +109,30 @@ export const SCENES = [
   S('s-game-timing', 'ts2', 'go:arcade;sel:[data-pg=arcade];act:timing-open;wait:1500'),
   S('s-game-runner', 'ts2', 'go:arcade;sel:[data-pg=arcade];act:runner-open;wait:1500'),
   // 선생님
+  // V13.252 선생님: 탭 4개(오늘 · 학생 · 결과 · 단어). 공지 · 코인 선물 · 보상 이벤트 · 교실 게임 · 10초 챌린지는 "만들기" 메뉴,
+  // 계정 · 미리보기 · 펫 도감은 "더보기" 메뉴 안. 전체 보기는 보는 범위 칩의 "전체".
   S('t-dashboard', 'tteacher', ''),
-  S('t-notice', 'tteacher', 'act:notice'),
-  S('t-gift', 'tteacher', 'act:gift'),
-  S('t-account', 'tteacher', 'act:account'),
-  S('t-reward-events', 'tteacher', 'act:reward-events'),
-  S('t-timing-daily', 'tteacher', 'act:timing-daily'),
+  S('t-today-all', 'tteacher', 'sel:[data-scope=all];wait:1500'),
+  S('t-make', 'tteacher', 'sel:.tt-make summary'),
+  S('t-more', 'tteacher', 'sel:.tt-more summary'),
+  S('t-notice', 'tteacher', 'sel:.tt-make summary;act:notice'),
+  S('t-gift', 'tteacher', 'sel:.tt-make summary;act:gift'),
+  S('t-account', 'tteacher', 'sel:.tt-more summary;act:account'),
+  S('t-reward-events', 'tteacher', 'sel:.tt-make summary;act:reward-events'),
+  S('t-timing-daily', 'tteacher', 'sel:.tt-make summary;act:timing-daily'),
   S('t-student-detail', 'tteacher', 'sel:[data-student=test-s2]'),
   S('t-class-tv', 'tteacher', 'act:class-tv;wait:1200'),
-  S('t-party-new', 'tteacher', 'act:party-new'),
-  S('t-students', 'tteacher', 'go:students'),
+  S('t-party-new', 'tteacher', 'sel:.tt-make summary;act:party-new'),
+  S('t-students', 'tteacher', 'sel:nav [data-go=students]'),
+  S('t-students-all', 'tteacher', 'sel:[data-scope=all];sel:nav [data-go=students];wait:1500'),
   S('t-books', 'tteacher', 'go:books'),
-  S('t-results', 'tteacher', 'go:results;wait:1200'),
+  S('t-books-all', 'tteacher', 'sel:[data-scope=all];go:books;wait:1500'),
+  S('t-results', 'tteacher', 'sel:nav [data-go=results];wait:1200'),
+  S('t-results-all', 'tteacher', 'sel:[data-scope=all];sel:nav [data-go=results];wait:1500'),
   S('t-petdex', 'tteacher', 'go:petdex'),
-  S('t-tournaments', 'tteacher', 'go:tournaments'),
+  S('t-tournaments', 'tteacher', 'sel:nav [data-go=results];go:tournaments'),
   S('t-disputes', 'tteacher', 'go:disputes'),
-  S('t-preview', 'tteacher', 'act:student-preview;wait:1500'),
+  S('t-preview', 'tteacher', 'sel:.tt-more summary;act:student-preview;wait:1500'),
 ];
 
 /* ---------- 페이지 안에서 도는 검사 ---------- */
@@ -229,7 +253,9 @@ async function startServer() {
   const { repository } = await import('../server/repository.mjs');
   const { testSeedState } = await import('../server/test-seed.mjs');
   const repo = await repository(db), { revision } = await repo.read();
-  await repo.commit(await testSeedState(), revision); repo.close();
+  const seed = await testSeedState();
+  if (MULTI) addMultiSchool(seed);
+  await repo.commit(seed, revision); repo.close();
   const child = spawn(process.execPath, ['--no-warnings', resolve(here, 'server/index.mjs')], { env: { ...process.env, DATA_PATH: db, PORT: String(PORT), HOST: '127.0.0.1' }, stdio: ['ignore', 'pipe', 'pipe'] });
   let log = ''; child.stdout.on('data', d => log += d); child.stderr.on('data', d => log += d);
   for (let i = 0; i < 80; i++) { try { const r = await fetch(`${BASE}/api/health`); if (r.ok) return { child, dir }; } catch {} await new Promise(r => setTimeout(r, 250)); }

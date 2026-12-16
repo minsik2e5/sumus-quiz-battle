@@ -912,7 +912,7 @@ export async function runRewardsChecks(assert, expectStatus) {
     /* ---------- V13.113 선생님 화면의 펫 도감 ---------- */
     {
       const teacher112 = source('../public/modules/teacher.js'), petbook112 = source('../public/modules/petbook.js'), css112 = source('../public/v13113.css'), css66 = source('../public/v1366.css');
-      assert(teacher112.includes("['petdex', '펫 도감', 'sparkle']") && teacher112.includes('petdex: teacherPetDex') && teacher112.includes("import { teacherPetDex } from './petbook.js';")
+      assert(teacher112.includes('data-go="petdex">${icon(\'sparkle\')}<span>펫 도감</span>') && teacher112.includes('petdex: teacherPetDex') && teacher112.includes("import { teacherPetDex } from './petbook.js';")
         && petbook112.includes('export function teacherPetDex(A)') && petbook112.includes('card(key, ++no, { form: 3 }, ownersOf(key))') && petbook112.includes('<b>얻는 법</b>') && petbook112.includes('<b>보유 학생</b>')
         && petbook112.includes("seasonOnSale()?.keys.includes(key) ? `${seasonOnSale().egg}") && /\.teacher-app\.tv2 \.tv2-bottom-nav\{grid-template-columns:repeat\(7,/.test(css66) && css112.includes('.pb-teacher{') && source('./build-assets.mjs').includes('"v13113.css"'),
         'V13.113 선생님 화면에 "펫 도감" 메뉴가 있어 펫 전체(모든 단계·특기·얻는 법)와 우리 학교 학생 보유 현황을 보고, 한정 펫 얻는 법은 판매 중에는 알 · 가격, 끝나면 영웅 알로 쓴다(V13.185부터 한정 펫 칸에는 특기 줄)');

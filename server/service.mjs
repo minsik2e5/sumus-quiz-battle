@@ -20,6 +20,7 @@ import { schoolLeague, myTeamKey } from './school-league.mjs';
 import { createTournament, tournamentRanges, tournamentHasSchool, decideMatch, findMatch, playerMatch, eliminatedIn, roundLabel, tournamentPrizes, TOURNAMENT_MIN_PLAYERS, TOURNAMENT_MAX_PLAYERS, TOURNAMENT_PRIZES } from './tournament.mjs';
 import { passwordHash, verifyPassword, hashToken, publicProfile, supabaseLogin } from './auth.mjs';
 import { homeSessions, recordsPage, sessionDigest, teacherStudentRow } from './teacher-home.mjs';
+import { teacherOverview } from './teacher-overview.mjs';
 import { signupCodeRows, updateSignupCode } from './signup.mjs';
 import { createVapidKeys } from './push.mjs';
 import { pushState, pushView, addSubscription, removeSubscription, postNotice, noticeFor, postLegend, legendFor, eveningReminders } from './notify.mjs';
@@ -182,6 +183,8 @@ const runnerGroupOf = state => x => `${schoolForProfile(state, x)?.id || ''}|${x
 const runnerCtx = (state, p) => ({ group: runnerGroupOf(state)(p), bucket: state.runnerRaid || {} });
 const activeTeacherDivision = profile => DIVISIONS.includes(profile.active_division) ? profile.active_division : 'high';
 const teacherSchools = (state, profile, division = activeTeacherDivision(profile)) => state.schools.filter(s => s.active !== false && s.division === division && profile.school_ids?.includes(s.id));
+// V13.252 선생님이 맡은 모든 학교(중등부 먼저, 학교 순서대로). 담당 부서(division_ids)에 있는 학교만.
+const teacherAllSchools = (state, profile) => DIVISIONS.filter(d => (profile.division_ids || DIVISIONS).includes(d)).flatMap(d => teacherSchools(state, profile, d));
 const activeTeacherSchool = (state, profile) => teacherSchools(state, profile).find(s => s.id === profile.active_school_id) || teacherSchools(state, profile)[0];
 const sameSchool = (record, school) => !!record && !!school && (
   record.school_id === school.id ||
@@ -1405,6 +1408,8 @@ export async function service(state, method, path, body, token, options = {}) {
     const battlesByStudent = teacher ? battleIndex(state) : null;
     const books = allBooks(state).filter(b => sameSchool(b, selectedSchool) && (teacher || !b.grade || b.grade === p.class_name)).map(clientBook);
     const schools = (teacher ? teacherSchools(state, p, selectedDivision) : [selectedSchool]).filter(Boolean).map(s => ({ id: s.id, name: s.name, full_name: s.full_name, division: s.division }));
+    // V13.252 보는 범위 칩(전체 · 원일중 · 단원중 · 단원고 …): 선생님이 맡은 모든 학교(중등 먼저). 한 줄 6개 정도라 작다.
+    const allSchools = teacher ? teacherAllSchools(state, p).map(s => ({ id: s.id, name: s.name, division: s.division })) : null;
     const profile = { ...publicProfile(p), division: selectedDivision, ...(teacher && selectedSchool ? { active_division: selectedDivision, active_school_id: selectedSchool.id, active_school: selectedSchool.name } : {}) };
     const meaningDisputes = state.meaningDisputes.filter(item => teacher ? (item.school_id === selectedSchool.id && item.division === selectedDivision) : item.student_id === p.id).sort((a, b) => b.created_at - a.created_at);
     const grammarProgress = teacher
@@ -1431,7 +1436,7 @@ export async function service(state, method, path, body, token, options = {}) {
       assignment_id: activePractice.assignment_id || null,
       daily_quest: !!activePractice.daily_quest
     } : null;
-    return { profile, divisions: teacher ? ['middle','high'] : [selectedDivision], schools, books, stats: stats(state, p, statSessions(p.id, sessions)), mastery: state.mastery[p.id] || {}, word_mastery: wordMastery, daily_quest: dailyQuest ? { target: dailyQuest.target, mix: dailyQuest.mix, range_codes: dailyQuest.range_codes, ...dailyQuestProgress(sessions, activePractice, dailyQuest.target) } : null, battle_invite: p.role === 'student' ? battleInviteFor(state, p, Date.now()) : null, arena_invite: p.role === 'student' ? arenaInviteFor(state, p, schoolForProfile(state, p), Date.now()) : null, grammar_progress: grammarProgress, meaning_aliases: teacher ? state.meaningAliases : {}, meaning_alias_meta: teacher ? state.meaningAliasMeta : {}, meaning_disputes: meaningDisputes,
+    return { profile, divisions: teacher ? ['middle','high'] : [selectedDivision], schools, all_schools: allSchools, books, stats: stats(state, p, statSessions(p.id, sessions)), mastery: state.mastery[p.id] || {}, word_mastery: wordMastery, daily_quest: dailyQuest ? { target: dailyQuest.target, mix: dailyQuest.mix, range_codes: dailyQuest.range_codes, ...dailyQuestProgress(sessions, activePractice, dailyQuest.target) } : null, battle_invite: p.role === 'student' ? battleInviteFor(state, p, Date.now()) : null, arena_invite: p.role === 'student' ? arenaInviteFor(state, p, schoolForProfile(state, p), Date.now()) : null, grammar_progress: grammarProgress, meaning_aliases: teacher ? state.meaningAliases : {}, meaning_alias_meta: teacher ? state.meaningAliasMeta : {}, meaning_disputes: meaningDisputes,
       // V13.215 선생님: 학생 목록은 화면이 쓰는 칸만, 연습 기록은 오늘 것 + 최근 실전시험 6개만(server/teacher-home.mjs).
       // 학생별 이번 주 · 지난주 · 마지막 학습은 session_digest, 전체 기록은 결과 분석 탭의 GET /teacher/records.
       profiles: teacher ? studentProfiles.map(s => ({ ...teacherStudentRow(s, stats(state, s, statSessions(s.id, sessionsByStudent.get(s.id) || []), battlesByStudent)), active_at: lastActiveAt(s) })) : [],
@@ -1487,6 +1492,12 @@ export async function service(state, method, path, body, token, options = {}) {
     const student = mine.find(x => x.id === decodeURIComponent(path.slice('/teacher/activity/'.length)));
     if (!student) fail('학생을 찾을 수 없어요.', 404);
     return { student_id: student.id, activity: activityOf(student), server_time: Date.now() };
+  }
+  // V13.252 선생님 전체 보기: 맡은 모든 학교의 학교별 숫자 + 학생 목록 최소 칸(server/teacher-overview.mjs). 보기 전용 GET, 1분 캐시.
+  if (path === '/teacher/overview') {
+    requireRole(p, 'teacher');
+    if (method !== 'GET') fail('요청 방식을 확인해주세요.', 405);
+    return { ...teacherOverview(state, p, { schools: teacherAllSchools(state, p), sameSchool, dayKey, weekStart: rankingWeek, lastActiveAt }), server_time: Date.now() };
   }
   // V13.215 선생님 결과 분석 탭(연습 기록 · 실전시험 결과 30개씩)과 학생 기록 창. 보기 전용 GET, 맡은 학교 · 부서의 진짜 학생만
   // (미리보기 계정 제외, 첫 화면과 같은 거르기).
@@ -1576,7 +1587,9 @@ export async function service(state, method, path, body, token, options = {}) {
   if (path === '/teacher/school' && method === 'PATCH') {
     requireRole(p, 'teacher');
     const school = schoolByRef(state, body.school_id || body.school);
-    if (!school || !p.school_ids?.includes(school.id) || school.division !== activeTeacherDivision(p)) fail('현재 부서의 담당 학교를 확인해주세요.', 403);
+    // V13.252 보는 범위 칩에서 다른 부의 학교(예: 단원고 → 원일중)를 바로 고르면 부도 함께 바꾼다(담당 부서일 때만).
+    if (!school || !p.school_ids?.includes(school.id) || !(school.division === activeTeacherDivision(p) || p.division_ids?.includes(school.division))) fail('현재 부서의 담당 학교를 확인해주세요.', 403);
+    p.active_division = school.division;
     p.active_school_id = school.id;
     return { active_division: activeTeacherDivision(p), active_school_id: school.id, active_school: school.name };
   }

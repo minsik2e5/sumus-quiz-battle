@@ -84,7 +84,9 @@ export const VIEW_LIKE_POST_EXCEPTIONS = {
 export const RESPONSE_BUDGET_KB = {
   teacher_bootstrap: 400,       // GET /api/bootstrap(선생님): 학생 목록(필요한 칸만) · 오늘 기록 · 학생별 숫자 · 단어장
   teacher_records: 40,          // GET /api/teacher/records: 결과 분석 한 쪽(30개, 최대 100개)
-  teacher_student_detail: 20    // GET /api/teacher/student-detail/:id: 학생 기록 창(최근 연습 5개 · 시험범위 정복)
+  teacher_student_detail: 20,   // GET /api/teacher/student-detail/:id: 학생 기록 창(최근 연습 5개 · 시험범위 정복)
+  // V13.252 GET /api/teacher/overview: 전체 보기(학교별 숫자 + 학생마다 표 칸 약 0.25KB). 상태에 저장하지 않는 1분 캐시(선생님마다, 50개 상한).
+  teacher_overview: 120
 };
 
 // 화면이 서버에 자동으로 묻는 간격(setInterval 안에서 api 호출)의 하한(ms).
