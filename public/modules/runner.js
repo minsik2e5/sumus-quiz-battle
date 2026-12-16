@@ -508,7 +508,7 @@ function buildDigits(g) {
   const S = g.S2; g.SPR.digits = {};
   for (const [k, [size, f0, f1, stroke, lw]] of Object.entries(NUM_STYLES)) {
     const fs = size * S * NUM_AT[k], cw = Math.ceil(fs * .78), ch = Math.ceil(fs * 1.3), c = mk(cw * GLYPHS.length, ch), x = c.getContext('2d');
-    x.font = `${fs}px Jua, system-ui, sans-serif`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.lineJoin = 'round';
+    x.font = `800 ${fs}px SUIT, sans-serif`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.lineJoin = 'round';
     const gr = x.createLinearGradient(0, ch * .2, 0, ch * .8); gr.addColorStop(0, f0); gr.addColorStop(1, f1);
     const L = S * NUM_AT[k]; for (let d = 0; d < GLYPHS.length; d++) { x.lineWidth = lw * L; x.strokeStyle = 'rgba(0,0,0,.28)'; x.strokeText(GLYPHS[d], d * cw + cw / 2, ch / 2 + 3 * L); x.strokeStyle = stroke;   // 약한 그림자(아래로 비킨 진한 테두리) → 테두리 → 글자
        x.strokeText(GLYPHS[d], d * cw + cw / 2, ch / 2); x.fillStyle = gr; x.fillText(GLYPHS[d], d * cw + cw / 2, ch / 2); }
@@ -525,7 +525,7 @@ function drawNum(g, style, str, x, y, sc = 1, a = 1) {
 }
 function textSprite(g, text, kind, el = 'star') {
   const key = kind + '|' + el + '|' + text; let s = g.SPR.text.get(key); if (s) return s;
-  const S = g.S2, fs = { pill: 16, cut: 46, banner: 40 }[kind] * S, m = mk(4, 4).getContext('2d'); m.font = `${fs}px Jua, system-ui, sans-serif`;
+  const S = g.S2, fs = { pill: 16, cut: 46, banner: 40 }[kind] * S, m = mk(4, 4).getContext('2d'); m.font = `800 ${fs}px SUIT, sans-serif`;
   const w = Math.ceil(m.measureText(text).width + 24 * S), h = Math.ceil(fs * 1.7), c = mk(w, h), x = c.getContext('2d'); x.font = m.font; x.textAlign = 'center'; x.textBaseline = 'middle'; x.lineJoin = 'round';
   const col = { star: '#ffd84a', flame: '#ff7a3a', ice: '#7fd4ff', spirit: '#7fd8ff', water: '#5fc0ff', leaf: '#8fe06a', earth: '#d8a868', wind: '#8ff0c8', toxic: '#c06cff' }[el] || '#ffd84a';
   if (kind === 'pill') { roundRect(x, 2 * S, 3 * S, w - 4 * S, h - 6 * S, (h - 6 * S) / 2); x.fillStyle = 'rgba(16,20,40,.88)'; x.fill(); x.lineWidth = 2 * S; x.strokeStyle = col; x.stroke(); x.fillStyle = '#fff'; x.fillText(text, w / 2, h / 2 + S); }

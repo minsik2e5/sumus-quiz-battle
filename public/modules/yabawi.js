@@ -136,7 +136,7 @@ export function yabawiCard(state, bet, balance) {
   const recent = (s.recent || []).slice(0, 5);
   const sc = sceneArt();
   return `<section class="yw-card${sc.cls}" id="yw-card" style="${sc.style}">
-    <div class="yw-card-head"><div><small>TAJJA SHELL GAME</small><h2>야바위</h2></div><span class="lk-left" aria-label="오늘 남은 판 ${left}번">${Array.from({ length: s.daily || YABAWI.DAILY }, (_, i) => `<i class="${i < left ? 'on' : ''}"></i>`).join('')}</span></div>
+    <div class="yw-card-head"><div><h2>야바위</h2></div><span class="lk-left" aria-label="오늘 남은 판 ${left}번">${Array.from({ length: s.daily || YABAWI.DAILY }, (_, i) => `<i class="${i < left ? 'on' : ''}"></i>`).join('')}</span></div>
     <div class="yw-card-stage" aria-hidden="true">
       <i class="yw-spot"></i>
       ${dealerHtml('point', 'mini')}

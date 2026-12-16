@@ -71,7 +71,7 @@ export function rpsCard(state, bet, balance) {
   const hall = s.hall || [];
   const played = Number(st.wins || 0) + Number(st.ties || 0) + Number(st.losses || 0);
   return `<section class="rps-card" id="rps-card">
-    <div class="rps-card-head"><div><small>ROBO RPS</small><h2>가위바위보</h2></div><span class="lk-left" aria-label="오늘 남은 판 ${left}번">${Array.from({ length: s.daily || RPS_DAILY }, (_, i) => `<i class="${i < left ? 'on' : ''}"></i>`).join('')}</span></div>
+    <div class="rps-card-head"><div><h2>가위바위보</h2></div><span class="lk-left" aria-label="오늘 남은 판 ${left}번">${Array.from({ length: s.daily || RPS_DAILY }, (_, i) => `<i class="${i < left ? 'on' : ''}"></i>`).join('')}</span></div>
     <div class="rps-card-stage" aria-hidden="true">
       <span class="rps-card-pet robot">${avatar('robot', { form: 3, size: 'mini' })}</span>
       <span class="rps-card-bubble">${esc(pickOne(TALK.start))}</span>

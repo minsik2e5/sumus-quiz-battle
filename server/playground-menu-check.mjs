@@ -42,7 +42,7 @@ export async function runPlaygroundMenuChecks(assert) {
     const view = (v, rr = r, extra) => playgroundHtml(A(rr), { view: v }, o(extra));
     const hub = view('hub'), arcade = view('arcade'), tajja = view('tajja'), shop = view('shop'), rec = view('records');
     const cards = [...hub.matchAll(/class="study-hub-card pg-card pg-(\w+)" data-pg="(\w+)"/g)].map(m => m[1]);
-    assert(cards.join() === 'arcade,tajja,shop,records' && hub.includes('study-hub-grid study-hub-simple pg-hub') && hub.includes('PLAYGROUND') && hub.includes('<h1>놀이터</h1>') && hub.includes('data-action="coins"')
+    assert(cards.join() === 'arcade,tajja,shop,records' && hub.includes('study-hub-grid study-hub-simple pg-hub') && !hub.includes('PLAYGROUND') /* V13.251 영어 꼬리표 없음 */ && hub.includes('<h1>놀이터</h1>') && hub.includes('data-action="coins"')
       && hub.includes('<h2>미니게임</h2>') && hub.includes('<h2>코인 승부</h2>') && hub.includes('<h2>상점</h2>') && hub.includes('<h2>기록</h2>') && hub.includes('오늘의 놀이터') && hub.includes('오늘 남은 판 23판')
       && hub.includes('오늘 6판 남음') && hub.includes('오늘 10판 남음') && hub.includes('오늘 7판 남음') && hub.includes('/assets/ui/me-records.webp') && hub.endsWith('<i id="PARTY"></i>')
       && !hub.includes('pg-tabs') && !hub.includes('data-pg-tab') && PG_VIEWS.map(([k]) => k).join() === 'arcade,tajja,shop,records,market,rps,yabawi',
@@ -50,10 +50,11 @@ export async function runPlaygroundMenuChecks(assert) {
     const mk = view('hub', { ...r, market_open: true });
     assert(mk.includes('data-pg="market"') && !hub.includes('data-pg="market"') && view('market', { ...r, market_open: true }).includes('id="MARKET"') && view('market').includes('닫혀 있어요'),
       'V13.209 증권거래소 카드는 열릴 때만');
-    assert([arcade, tajja, shop, rec].every(h => h.includes('class="study-back" data-pg="hub"') && h.includes('놀이터') && h.includes('data-action="coins"'))
-      && arcade.includes('id="GAMES"') && arcade.includes('오늘의 미니게임') && arcade.includes('짝 맞추기 4 · 10초 맞추기 2') && !arcade.includes('id="TAJJA"') && arcade.includes('id="PARTY"')
-      && tajja.includes('class="ag-big ag-rps"') && tajja.includes('class="ag-big ag-yabawi"') && tajja.includes('가위바위보 5 · 야바위 5') && !view('tajja', r, { yabawi: false }).includes('ag-yabawi')
-      && shop.includes('id="SHOP"') && shop.includes('코인 뽑기 7') && rec.includes('id="BOOK"') && rec.includes('게임별 최고 기록') && rec.includes('±0.04초')
+    // V13.251 코인 줄 · 오늘 남은 판 카드는 첫 화면에만, 하위 화면은 제목 줄 오른쪽 작은 '오늘 n판'.
+    assert([arcade, tajja, shop, rec].every(h => h.includes('class="study-back" data-pg="hub"') && h.includes('놀이터') && !h.includes('data-action="coins"') && !h.includes('pg-today'))
+      && arcade.includes('id="GAMES"') && arcade.includes('오늘 6판') && !arcade.includes('id="TAJJA"') && arcade.includes('id="PARTY"')
+      && tajja.includes('class="ag-big ag-rps"') && tajja.includes('class="ag-big ag-yabawi"') && tajja.includes('오늘 10판') && !view('tajja', r, { yabawi: false }).includes('ag-yabawi')
+      && shop.includes('id="SHOP"') && shop.includes('오늘 7판') && rec.includes('id="BOOK"') && rec.includes('게임별 최고 기록') && rec.includes('±0.04초')
       && bestRows(r, true).length === 10 && bestRows({}, false).length === 9 && /* V13.222 벽 통과 · V13.223 펫 아레나 줄 추가 */ todayLeft(r, false, 'tajja').length === 1 && todayLeft(r, true).length === 5,
       "V13.209 카드를 누르면 '← 놀이터' 화면: 미니게임 · 코인 승부(야바위는 켜졌을 때만) · 상점 · 기록(최고 기록 + 도감)");
     assert(view('hub', r, { art: new Set(['menu-tajja']) }).includes('/assets/yabawi/menu-tajja.webp') && menuIcon('menu-tajja', '🃏', new Set()).includes('🃏') && !menuIcon('menu-arcade', '🎮', new Set()).includes('<img'),
