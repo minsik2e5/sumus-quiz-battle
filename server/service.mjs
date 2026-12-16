@@ -35,6 +35,7 @@ import { gangseoSepMockBook } from './gangseo-sep-mock.mjs';
 import { danwonSepMockBook } from './danwon-sep-mock.mjs';
 import { danwon2SepMockBook } from './danwon2-sep-mock.mjs';
 import { prehigh1Book } from './prehigh1-vocab.mjs'; // V13.249 원일중 예비고1 1800단어
+import { sharedRangeWords, sharedWordById, visibleSharedWord, visibleSharedBooks, allSharedWords, sharedBooksForClient, sharedUnitPayload, sharedBookById, isSharedCode, kindOf, keepKind, schoolHasPrehigh } from './shared-books.mjs'; // V13.253 공용 단어장(능률VOCA 어원편)
 import { danwonMiddleBooks } from './danwon-middle-vocab.mjs'; // V13.250 단원중 중2 기말 동아(윤정미) 7 · 8과
 import { schoolClassAllowed, schoolGrades, schoolClasses } from '../public/modules/school-classes.js';
 import { compactSession } from './state.mjs';
@@ -196,7 +197,7 @@ const normalizeDisputeAnswer = value => String(value ?? '').normalize('NFKC').to
 // Retired words are no longer offered, but in-progress practices, disputes and
 // records may still point at them.
 const findWord = (state, wordId) => allBooks(state).flatMap(book => book.words || []).find(word => word.id === wordId)
-  || ybmKimRetiredWords.find(word => word.id === wordId);
+  || ybmKimRetiredWords.find(word => word.id === wordId) || sharedWordById(wordId); // V13.253 공용 단어장
 const addMeaningAlias = (state, wordId, alias, { source = 'teacher', created_by = null } = {}) => {
   const value = str(alias, 80);
   if (!value) fail('허용할 뜻을 입력해주세요.');
@@ -309,6 +310,8 @@ function autoResolveMeaningDisputes(state) {
   }
   return resolved;
 }
+// V13.253 선생님이 고른 학교에 보이는 공용 단어(허용 뜻 더하기 · 빼기): 고등학교, 또는 예비고1 반이 있는 학교.
+const teacherSharedWord = (school, wordId) => visibleSharedWord(wordId, school, school?.division === 'high' ? null : schoolHasPrehigh(school) ? '예비고1' : '-');
 function booksForSchoolGrade(state, school, grade = null) {
   if (!school) return [];
   return allBooks(state).filter(book => book.school_id === school.id && (!book.grade || !grade || book.grade === grade));
@@ -374,6 +377,36 @@ const classMoveView = plan => ({
   exams: plan.exams.map(e => ({ id: e.id, title: e.title })), assignments: plan.assignments.map(a => ({ id: a.id, title: a.title })),
   testing: plan.testing.length
 });
+// V13.253 범위 하나의 정복 상태(학습 화면 범위 칩). 공용 단어장 단원은 단원을 열 때(GET /shared-words) 이것으로 센다.
+function rangeMasteryState(code, list, mastery) {
+  let attempted = 0, correct = 0, totalAnswers = 0;
+  for (const word of list) {
+    const record = mastery[word.id];
+    const tries = Number(record?.correct || 0) + Number(record?.wrong || 0);
+    if (tries > 0) attempted++;
+    correct += Number(record?.correct || 0);
+    totalAnswers += tries;
+  }
+  const accuracy = totalAnswers ? Math.round(correct / totalAnswers * 100) : 0;
+  const coverage = list.length ? Math.round(attempted / list.length * 100) : 0;
+  const recent = recentRangeResults(list, mastery, 30);
+  const recentAccuracy = recent.length ? Math.round(recent.filter(item => item.ok).length / recent.length * 100) : accuracy;
+  const recentMinimum = Math.min(20, list.length);
+  const recentReady = recent.length >= recentMinimum;
+  const achievementAccuracy = recentReady ? recentAccuracy : accuracy;
+  let status = 'quest';
+  if (attempted > 0 && achievementAccuracy <= 70) status = 'needs_work';
+  else if (attempted < list.length) status = attempted ? 'in_progress' : 'quest';
+  else if (achievementAccuracy === 100) status = 'perfect';
+  else if (achievementAccuracy >= 95) status = 'master';
+  else status = 'conquering';
+  const conquest = Math.round(achievementAccuracy * (coverage / 100));
+  return {
+    range_code: code, total: list.length, attempted, accuracy, coverage, conquest, status,
+    recent_accuracy: recentAccuracy, recent_samples: recent.length, recent_required: recentMinimum,
+    achievement_accuracy: achievementAccuracy, achievement_source: recentReady ? 'recent30' : 'cumulative'
+  };
+}
 function wordRangeMastery(state, studentId, school, grade = null) {
   if (!school) return { ranges: {}, mastered: 0, perfect: 0, total_ranges: 0, conquest: 0 };
   const words = wordsForSchoolGrade(state, school, grade);
@@ -388,37 +421,11 @@ function wordRangeMastery(state, studentId, school, grade = null) {
   const ranges = {};
   let mastered = 0, perfect = 0, conquestTotal = 0;
   for (const [code, map] of grouped) {
-    const list = [...map.values()];
-    let attempted = 0, correct = 0, totalAnswers = 0;
-    for (const word of list) {
-      const record = mastery[word.id];
-      const tries = Number(record?.correct || 0) + Number(record?.wrong || 0);
-      if (tries > 0) attempted++;
-      correct += Number(record?.correct || 0);
-      totalAnswers += tries;
-    }
-    const accuracy = totalAnswers ? Math.round(correct / totalAnswers * 100) : 0;
-    const coverage = list.length ? Math.round(attempted / list.length * 100) : 0;
-    const recent = recentRangeResults(list, mastery, 30);
-    const recentAccuracy = recent.length ? Math.round(recent.filter(item => item.ok).length / recent.length * 100) : accuracy;
-    const recentMinimum = Math.min(20, list.length);
-    const recentReady = recent.length >= recentMinimum;
-    const achievementAccuracy = recentReady ? recentAccuracy : accuracy;
-    let status = 'quest';
-    if (attempted > 0 && achievementAccuracy <= 70) status = 'needs_work';
-    else if (attempted < list.length) status = attempted ? 'in_progress' : 'quest';
-    else if (achievementAccuracy === 100) status = 'perfect';
-    else if (achievementAccuracy >= 95) status = 'master';
-    else status = 'conquering';
-    if (status === 'master' || status === 'perfect') mastered++;
-    if (status === 'perfect') perfect++;
-    const conquest = Math.round(achievementAccuracy * (coverage / 100));
-    conquestTotal += conquest;
-    ranges[code] = {
-      range_code: code, total: list.length, attempted, accuracy, coverage, conquest, status,
-      recent_accuracy: recentAccuracy, recent_samples: recent.length, recent_required: recentMinimum,
-      achievement_accuracy: achievementAccuracy, achievement_source: recentReady ? 'recent30' : 'cumulative'
-    };
+    const state = rangeMasteryState(code, [...map.values()], mastery);
+    if (state.status === 'master' || state.status === 'perfect') mastered++;
+    if (state.status === 'perfect') perfect++;
+    conquestTotal += state.conquest;
+    ranges[code] = state;
   }
   return { ranges, mastered, perfect, total_ranges: grouped.size, conquest: grouped.size ? Math.round(conquestTotal / grouped.size) : 0 };
 }
@@ -493,12 +500,23 @@ function clientBook(book) {
   return slimBooks.get(book);
 }
 export function allBooks(state) { return [...builtinBooks.map(withoutLegacySeonbu44), seonbu44Correction, seonbuExternalFinalBook, ...middleGrade2Books, ...middleGrade2FinalBooks, ...middleGrade3Books, ...ybmKimHighBooks, ...ybmKimFinalBooks, ...ybmParkSeonbuBooks, gangseoSepMockBook, danwonSepMockBook, danwon2SepMockBook, prehigh1Book, ...danwonMiddleBooks, ...state.extraBooks].map(withExamPeriod); }
+// V13.253 공용 단어장(능률VOCA 어원편) 범위('DAY 01', 'DAY 01@h' 표제어만, 'DAY 01@d' 파생어만)도 여기서 푼다.
+// 학교 책 범위는 전과 같고, 공용 범위는 그 학교 · 학년에게 보일 때만(server/shared-books.mjs). 유형을 붙였는데 0개면 못 찾은 것으로 본다.
 export function scopedWords(state, schoolRef, ranges, grade = null) {
   const school = schoolByRef(state, schoolRef);
   if (!school || !Array.isArray(ranges) || !ranges.length) fail('학교와 범위를 선택해주세요.');
+  const codes = ranges.map(String);
+  const shared = codes.map(code => sharedRangeWords(code, school, grade));
+  if (shared.some(list => list && !list.length)) fail('선택한 범위를 찾을 수 없습니다.');
+  const own = codes.filter((code, i) => !shared[i]);
+  const extra = shared.filter(Boolean).flat();
+  if (!own.length) return [...new Map(extra.map(w => [w.id, w])).values()];
   const words = wordsForSchoolGrade(state, school, grade);
-  if (!ranges.every(r => words.some(w => w.range_code === String(r)))) fail('선택한 범위를 찾을 수 없습니다.');
-  return words.filter(w => ranges.map(String).includes(w.range_code));
+  if (!own.every(r => words.some(w => w.range_code === r))) fail('선택한 범위를 찾을 수 없습니다.');
+  const picked = words.filter(w => own.includes(w.range_code));
+  if (!extra.length) return picked;
+  const seen = new Set(picked.map(w => w.id));
+  return [...picked, ...extra.filter(w => !seen.has(w.id) && seen.add(w.id))];
 }
 function mySessions(state, student) { return state.sessions.filter(s => s.student_id === student); }
 // V13.70 practices plus the bonus rows (robot matches, teacher exams): what 경험치, levels, pets
@@ -1184,6 +1202,7 @@ function builtinWords() {
     builtinWordIndex = new Map();
     for (const word of ybmKimRetiredWords) builtinWordIndex.set(word.id, word);
     for (const book of allBooks({ extraBooks: [] })) for (const word of book.words || []) builtinWordIndex.set(word.id, word);
+    for (const word of allSharedWords()) builtinWordIndex.set(word.id, word); // V13.253 공용 단어장
   }
   return builtinWordIndex;
 }
@@ -1407,6 +1426,8 @@ export async function service(state, method, path, body, token, options = {}) {
     // V13.131: 학생마다 대결 목록 전체를 다시 훑지 않게 한 번 나눠 둔다.
     const battlesByStudent = teacher ? battleIndex(state) : null;
     const books = allBooks(state).filter(b => sameSchool(b, selectedSchool) && (teacher || !b.grade || b.grade === p.class_name)).map(clientBook);
+    // V13.253 공용 단어장(능률VOCA 어원편): 단어 없이 단원 목록 · 단원별 표제어/파생어 개수만(약 3KB). 단어는 GET /shared-words.
+    const sharedBooks = sharedBooksForClient(selectedSchool, { teacher, grade: p.class_name });
     const schools = (teacher ? teacherSchools(state, p, selectedDivision) : [selectedSchool]).filter(Boolean).map(s => ({ id: s.id, name: s.name, full_name: s.full_name, division: s.division }));
     // V13.252 보는 범위 칩(전체 · 원일중 · 단원중 · 단원고 …): 선생님이 맡은 모든 학교(중등 먼저). 한 줄 6개 정도라 작다.
     const allSchools = teacher ? teacherAllSchools(state, p).map(s => ({ id: s.id, name: s.name, division: s.division })) : null;
@@ -1436,7 +1457,7 @@ export async function service(state, method, path, body, token, options = {}) {
       assignment_id: activePractice.assignment_id || null,
       daily_quest: !!activePractice.daily_quest
     } : null;
-    return { profile, divisions: teacher ? ['middle','high'] : [selectedDivision], schools, all_schools: allSchools, books, stats: stats(state, p, statSessions(p.id, sessions)), mastery: state.mastery[p.id] || {}, word_mastery: wordMastery, daily_quest: dailyQuest ? { target: dailyQuest.target, mix: dailyQuest.mix, range_codes: dailyQuest.range_codes, ...dailyQuestProgress(sessions, activePractice, dailyQuest.target) } : null, battle_invite: p.role === 'student' ? battleInviteFor(state, p, Date.now()) : null, arena_invite: p.role === 'student' ? arenaInviteFor(state, p, schoolForProfile(state, p), Date.now()) : null, grammar_progress: grammarProgress, meaning_aliases: teacher ? state.meaningAliases : {}, meaning_alias_meta: teacher ? state.meaningAliasMeta : {}, meaning_disputes: meaningDisputes,
+    return { profile, divisions: teacher ? ['middle','high'] : [selectedDivision], schools, all_schools: allSchools, books, shared_books: sharedBooks, stats: stats(state, p, statSessions(p.id, sessions)), mastery: state.mastery[p.id] || {}, word_mastery: wordMastery, daily_quest: dailyQuest ? { target: dailyQuest.target, mix: dailyQuest.mix, range_codes: dailyQuest.range_codes, ...dailyQuestProgress(sessions, activePractice, dailyQuest.target) } : null, battle_invite: p.role === 'student' ? battleInviteFor(state, p, Date.now()) : null, arena_invite: p.role === 'student' ? arenaInviteFor(state, p, schoolForProfile(state, p), Date.now()) : null, grammar_progress: grammarProgress, meaning_aliases: teacher ? state.meaningAliases : {}, meaning_alias_meta: teacher ? state.meaningAliasMeta : {}, meaning_disputes: meaningDisputes,
       // V13.215 선생님: 학생 목록은 화면이 쓰는 칸만, 연습 기록은 오늘 것 + 최근 실전시험 6개만(server/teacher-home.mjs).
       // 학생별 이번 주 · 지난주 · 마지막 학습은 session_digest, 전체 기록은 결과 분석 탭의 GET /teacher/records.
       profiles: teacher ? studentProfiles.map(s => ({ ...teacherStudentRow(s, stats(state, s, statSessions(s.id, sessionsByStudent.get(s.id) || []), battlesByStudent)), active_at: lastActiveAt(s) })) : [],
@@ -1492,6 +1513,20 @@ export async function service(state, method, path, body, token, options = {}) {
     const student = mine.find(x => x.id === decodeURIComponent(path.slice('/teacher/activity/'.length)));
     if (!student) fail('학생을 찾을 수 없어요.', 404);
     return { student_id: student.id, activity: activityOf(student), server_time: Date.now() };
+  }
+  // V13.253 공용 단어장 단원 하나의 단어(GET, 보기 전용). 학생은 자기 학교 · 반에게 보이는 책만, 선생님은 지금 고른 학교에 보이는 책만.
+  // 단어 칸은 화면이 쓰는 것만(정답 인정 목록 없음, 단원마다 한 번 만들어 둔 것). 학생에게는 그 단원 정복 상태(범위 칩)도 같이.
+  if (path === '/shared-words') {
+    if (method !== 'GET') fail('요청 방식을 확인해주세요.', 405);
+    const book = sharedBookById(str(body.book, 40));
+    const unit = str(body.unit, 40);
+    const teacher = p.role === 'teacher';
+    const school = teacher ? activeTeacherSchool(state, p) : schoolForProfile(state, p);
+    const visible = !!book && !!school && (teacher ? sharedBooksForClient(school, { teacher: true }).some(b => b.id === book.id) : visibleSharedBooks(school, p.class_name).includes(book));
+    if (!visible) fail('이 단어장을 볼 수 없어요.', 403);
+    const payload = sharedUnitPayload(book, unit);
+    if (!payload) fail('단원을 찾을 수 없어요.', 404);
+    return teacher ? payload : { ...payload, mastery: rangeMasteryState(unit, payload.words, state.mastery?.[p.id] || {}) };
   }
   // V13.252 선생님 전체 보기: 맡은 모든 학교의 학교별 숫자 + 학생 목록 최소 칸(server/teacher-overview.mjs). 보기 전용 GET, 1분 캐시.
   if (path === '/teacher/overview') {
@@ -1801,7 +1836,8 @@ export async function service(state, method, path, body, token, options = {}) {
     requireRole(p, 'student');
     const school = schoolForProfile(state, p);
     if (!school) fail('학생 학교 설정을 확인해주세요.', 409);
-    const known = new Set(wordsForSchoolGrade(state, school, p.class_name).map(w => w.id));
+    const schoolKnown = new Set(wordsForSchoolGrade(state, school, p.class_name).map(w => w.id));
+    const known = { has: id => schoolKnown.has(id) || !!visibleSharedWord(id, school, p.class_name) }; // V13.253 공용 단어장 ★
     let stars = Array.isArray(p.stars) ? p.stars : [];
     if (Array.isArray(body.word_ids)) stars = [...new Set([...stars, ...body.word_ids.map(v => str(v, 120)).filter(v => known.has(v))])];
     else {
@@ -2699,7 +2735,9 @@ export async function service(state, method, path, body, token, options = {}) {
     const crossSchool = guestSchool.id !== hostSchool.id;
     const hostRanges = battle.range_codes || [];
     let guestRanges = hostRanges, own = null;
-    const asked = Array.isArray(body.range_codes) ? cleanRanges(body.range_codes) : battle.guest_range_codes || [];
+    let asked = Array.isArray(body.range_codes) ? cleanRanges(body.range_codes) : battle.guest_range_codes || [];
+    // V13.253 방 범위가 모두 공용 단어장(능률VOCA 어원편) 범위면 학교가 달라도 같은 범위다: 내 범위를 안 골랐으면 방 범위로 겨룬다.
+    if (crossSchool && !asked.length && hostRanges.length && hostRanges.every(code => isSharedCode(code) && sharedRangeWords(code, guestSchool, p.class_name)?.length)) asked = [...hostRanges];
     if (crossSchool && !asked.length) fail('다른 학교 친구와는 각자 내 범위로 겨뤄요. 야차전에서 내 단어 범위를 골라 주세요.', 409);
     const rangeMode = crossSchool ? 'each' : rangeModeOf(battle.range_mode);
     if (rangeMode === 'each' && asked.length && (crossSchool || !sameRanges(asked, hostRanges))) {
@@ -3058,7 +3096,7 @@ export async function service(state, method, path, body, token, options = {}) {
     requireRole(p, 'teacher');
     const wordId = decodeURIComponent(path.split('/')[2] || '');
     const school = activeTeacherSchool(state, p);
-    const word = allBooks(state).filter(book => sameSchool(book, school)).flatMap(book => book.words || []).find(item => item.id === wordId);
+    const word = allBooks(state).filter(book => sameSchool(book, school)).flatMap(book => book.words || []).find(item => item.id === wordId) || teacherSharedWord(school, wordId);
     if (!word) fail('현재 학교의 단어를 찾을 수 없습니다.', 404);
     const alias = str(body.alias, 80);
     const aliases = addMeaningAlias(state, wordId, alias, { source: 'teacher', created_by: p.id });
@@ -3080,7 +3118,7 @@ export async function service(state, method, path, body, token, options = {}) {
     const wordId = decodeURIComponent(rawWordId || '');
     const alias = decodeURIComponent(rawAlias || '');
     const school = activeTeacherSchool(state, p);
-    const word = allBooks(state).filter(book => sameSchool(book, school)).flatMap(book => book.words || []).find(item => item.id === wordId);
+    const word = allBooks(state).filter(book => sameSchool(book, school)).flatMap(book => book.words || []).find(item => item.id === wordId) || teacherSharedWord(school, wordId);
     if (!word) fail('현재 학교의 단어를 찾을 수 없습니다.', 404);
     const aliases = removeMeaningAlias(state, wordId, alias);
     return { word_id: wordId, aliases, meta: state.meaningAliasMeta?.[wordId] || [] };
@@ -3332,8 +3370,11 @@ export async function service(state, method, path, body, token, options = {}) {
       : [];
     const gradeWords = wordsForSchoolGrade(state, school, p.class_name);
     const selectedWordSet = new Set(selectedWordIds);
-    const manualWords = selectedWordIds.length ? gradeWords.filter(word => selectedWordSet.has(word.id)) : [];
+    // V13.253 공용 단어장 단어도 고를 수 있다(보이는 책만). 표제어만 · 파생어만(word_kind)을 서버가 다시 확인한다.
+    const wordKind = kindOf(body.word_kind);
+    const manualWords = selectedWordIds.length ? [...gradeWords.filter(word => selectedWordSet.has(word.id)), ...selectedWordIds.map(id => visibleSharedWord(id, school, p.class_name)).filter(Boolean)] : [];
     if (selectedWordIds.length && manualWords.length !== selectedWordIds.length) fail('선택한 단어를 다시 확인해주세요.', 409);
+    if (wordKind && keepKind(manualWords, wordKind).length !== manualWords.length) fail(`${wordKind === 'h' ? '표제어' : '파생어'}만 고를 수 있어요. 단어를 다시 골라 주세요.`, 409);
     const daily = isDailyQuest ? composeDailyQuest(state, p.id, school, p.class_name, 20) : null;
     // Ranges are kept on the practice record: no duplicates, and no more than a grade could have.
     const askedRanges = Array.isArray(body.range_codes) ? [...new Set(body.range_codes.map(value => String(value).slice(0, 40)))].slice(0, 60) : [];
@@ -3529,6 +3570,8 @@ function nextPractice(x, state, preparePreview = true) {
     return;
   }
   const words = allBooks(state).flatMap(b => b.words).filter(w => x.words.includes(w.id));
+  // V13.253 공용 단어장 단어는 id로 바로 찾는다(3,001개를 훑지 않음).
+  for (const id of x.words) { const shared = sharedWordById(id); if (shared) words.push(shared); }
   // Every word of this practice was retired from its book: nothing left to ask.
   if (!words.length) { x.next_preview = null; finishPractice(x, state, false, { natural: true }); return; }
   x.seen ??= [];

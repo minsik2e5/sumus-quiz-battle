@@ -539,7 +539,7 @@ function signupCodePanel(A) {
 }
 const aliasSourceLabel = source => source === 'appeal' ? '학생 이의제기' : source === 'teacher' ? '선생님 추가' : '기존 허용답';
 export function vocabTable(A) {
-  const q = (A.vocabSearch || '').toLowerCase(), { words } = getRanges(A);
+  const q = (A.vocabSearch || '').toLowerCase(), { words } = getRanges(A, A.school, null, { shared: false });
   const middle = A.data.profile.active_division === 'middle';
   const list = words.filter(w => {
     const searchMatch = `${w.word} ${w.meaning}`.toLowerCase().includes(q);

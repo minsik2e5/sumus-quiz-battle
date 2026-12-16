@@ -116,7 +116,7 @@ function onClick(event) {
 // 범위는 야차전처럼 폰에 기억한다. 처음에는 학습 화면에서 고른 범위.
 const rangesKey = () => `sumus-dungeon-ranges:${D.A.data.profile.id}`;
 function myRanges() {
-  const A = D.A, { words, codes, selected } = getRanges(A, A.school, A.data.profile.class_name);
+  const A = D.A, { words, codes, selected } = getRanges(A, A.school, A.data.profile.class_name, { shared: false });
   const counts = new Map(); for (const w of words) counts.set(String(w.range_code), (counts.get(String(w.range_code)) || 0) + 1);
   if (!D.ranges) {
     let saved = []; try { saved = JSON.parse(localStorage.getItem(rangesKey()) || '[]'); } catch {}

@@ -2,6 +2,7 @@ import { api, esc, icon, toast, num, rangeLabel, modal, dialogOpen, buttonBusy }
 import { CHARACTERS, PET_FORMS, seasonStage, petReady } from './core.js';
 import { avatar, petKey, showPose, holdPose, preloadPoses } from './character.js';
 import { getRanges, periodFolders, periodGroups, noWordsYet, wordsComingCard } from './student.js';
+import { isSharedCode, sharedCount, effectiveKind, withKind, kindChips, loadUnits, sharedWords, setKind } from './common-book.js';
 import { openSheet } from './sheet.js';
 import { openFriendSheet } from './friend-sheet.js';
 import { petJosa } from './pet-moments.js';
@@ -246,6 +247,7 @@ function bindRoot() {
     if (act === 'exit') return tryExit();
     if (act === 'home') { B.A.tab = 'home'; return leaveScreen(); }
     if (act === 'range') { toggleRange(b.dataset.code); return; }
+    if (act === 'kind') { setKind(B.A, b.dataset.kind); lobby(); return; } // V13.253 [전체] [표제어만] [파생어만]
     if (act === 'stake') { B.stake = Number(b.dataset.stake); lobby(); return; }
     if (act === 'range-mode') { setPref('sumus-yacha-range-mode', b.dataset.rangeMode === 'same' ? 'same' : 'each'); lobby(); return; }
     if (act === 'tab') { B.tab = B.A.yachaTab = tabOf(b.dataset.tab); if (b.dataset.sub) B.recordSub = b.dataset.sub === 'me' ? 'me' : 'league'; lobby(); window.scrollTo(0, 0); return; }
@@ -285,21 +287,31 @@ function bindRoot() {
 const rangesKey = () => `sumus-yacha-ranges:${B.A.data.profile.id}`;
 function lobbyRanges() {
   const A = B.A, grade = A.data.profile.class_name;
-  const { words, codes, selected } = getRanges(A, A.school, grade);
-  const counts = new Map(); for (const w of words) counts.set(w.range_code, (counts.get(w.range_code) || 0) + 1);
+  const { codes, selected, count } = getRanges(A, A.school, grade);
+  const counts = new Map(); for (const code of codes) counts.set(code, count(code));
   if (!B.ranges) {
     let saved = []; try { saved = JSON.parse(pref(rangesKey(), '[]')); } catch {}
     const known = list => (Array.isArray(list) ? list : []).map(String).filter(code => codes.includes(code));
     const pick = [known(saved), known(selected)].find(list => list.reduce((n, c) => n + (counts.get(c) || 0), 0) >= 8);
     B.ranges = new Set(pick || codes.filter(c => (counts.get(c) || 0) >= 8).slice(0, 1));
   }
+  // V13.253 공용 단어장(능률VOCA 어원편) 단원: 표제어만 · 파생어만이면 그 유형 수(그 유형이 없는 단원은 0).
+  const kind = effectiveKind(A, [...B.ranges]);
+  if (kind) for (const code of codes) if (isSharedCode(A, code)) counts.set(code, sharedCount(A, code, kind));
   return { codes, counts, studying: (selected || []).map(String) };
 }
 function toggleRange(code) { B.ranges.has(code) ? B.ranges.delete(code) : B.ranges.add(code); setPref(rangesKey(), JSON.stringify([...B.ranges])); lobby(); }
 // V13.94 단어 범위: 'each' — a friend who studies another range gets the words of their own range
 // on every turn; 'same' — the friend plays my words.
 const rangeMode = () => pref('sumus-yacha-range-mode', 'each') === 'same' ? 'same' : 'each';
-const myRanges = () => (B.ranges ? [...B.ranges] : []);
+const myRanges = () => (B.ranges ? withKind(B.A, [...B.ranges]) : []); // V13.253 공용 단원은 'DAY 01@h'처럼 유형을 붙여 보낸다
+// V13.253 로보 대결 · 몬스터처럼 이 폰이 문제를 만드는 판: 고른 공용 단원을 먼저 받아 그 단어(유형 반영)를 쓴다.
+async function pickedWords(codes) {
+  const A = B.A;
+  await loadUnits(A, codes);
+  const { words } = getRanges(A, A.school, A.data.profile.class_name);
+  return withKind(A, codes).flatMap(code => isSharedCode(A, code) ? sharedWords(A, code) : words.filter(word => String(word.range_code) === code));
+}
 // What the joining student is told about the words before saying yes.
 // V13.125: a room of another school is always 각자 내 범위 (its codes are that school's 과).
 function rangeDeal(room) {
@@ -430,12 +442,16 @@ function openRangeSheet() {
   if (!codes.length) { toast(noWordsYet(A) ? `${A.data.profile.class_name || ''} 새 단어 준비 중이에요. 단어가 올라오면 고를 수 있어요.` : '고를 수 있는 단어 범위가 없어요.'); return; } // V13.249
   const groups = periodGroups(A, codes), tabbed = !!groups[0].period;
   let period = tabbed ? (groups.find(group => group.codes.some(code => B.ranges.has(code))) || groups[0]).period : null;
-  const total = () => [...B.ranges].reduce((n, c) => n + (counts.get(c) || 0), 0);
+  // V13.253 표제어만 · 파생어만을 바꾸면 단원 수가 바뀌어서 그릴 때마다 다시 센다.
+  let counts2 = counts;
+  const total = () => [...B.ranges].reduce((n, c) => n + (counts2.get(c) || 0), 0);
   const draw = () => {
+    counts2 = lobbyRanges().counts;
     const shown = tabbed ? groups.find(group => group.period === period).codes : codes, ok = B.ranges.size && total() >= 8;
+    const kinds = shown.some(code => isSharedCode(A, code)) ? kindChips(A, [...B.ranges], { attr: 'data-rs-kind' }) : '';
     return `<div class="rs-head"><h2>${uiArt('study-vocab', 'rs-art')}단어 범위</h2></div>
       ${tabbed ? `<div class="ya-seg" role="group" aria-label="시험 구분">${groups.map(group => `<button type="button" data-rs-period="${group.period}" class="${period === group.period ? 'on' : ''}" aria-pressed="${period === group.period}">${group.label}</button>`).join('')}</div>` : ''}
-      <div class="rs-codes">${shown.map(code => `<button type="button" data-rs-code="${esc(code)}" class="${B.ranges.has(code) ? 'on' : ''}" aria-pressed="${B.ranges.has(code)}"><b>${esc(rangeLabel(A.data.profile.school, code))}</b><span>${counts.get(code) || 0}단어</span></button>`).join('') || '<p class="yb-muted">학습할 단어 범위가 없어요.</p>'}</div>
+      ${kinds}<div class="rs-codes">${shown.map(code => `<button type="button" data-rs-code="${esc(code)}" class="${B.ranges.has(code) ? 'on' : ''}" aria-pressed="${B.ranges.has(code)}"><b>${esc(rangeLabel(A.data.profile.school, code))}</b><span>${counts2.get(code) || 0}단어</span></button>`).join('') || '<p class="yb-muted">학습할 단어 범위가 없어요.</p>'}</div>
       <div class="rs-friend"><b>친구 단어</b><div class="ya-seg" role="group" aria-label="친구 단어">${[['each', '각자 내 범위'], ['same', '같은 범위로']].map(([key, label]) => `<button type="button" data-rs-mode="${key}" class="${rangeMode() === key ? 'on' : ''}" aria-pressed="${rangeMode() === key}">${label}</button>`).join('')}</div></div>
       <p class="yl-hint rs-hint">${rangeMode() === 'each' ? '친구는 친구가 외우는 단어, 나는 내 단어가 나와요.' : '친구도 내가 고른 단어로 겨뤄요.'}</p>
       <button type="button" class="yl-cta" data-rs-done ${ok ? '' : 'disabled'}>${ok ? `${esc(rangesText(codes.filter(code => B.ranges.has(code))))} · ${num(total())}단어로 대결` : `${num(total())}단어 · 8단어 이상 골라 주세요`}</button>`;
@@ -443,6 +459,8 @@ function openRangeSheet() {
   const sheet = openSheet(draw(), '단어 범위', { className: 'rs-sheet', onClose: () => { if (B === cur) lobby(); } });
   const redraw = focus => { sheet.set(draw()); if (focus) sheet.box.querySelector(focus)?.focus(); };
   sheet.box.addEventListener('click', event => {
+    const kindButton = event.target.closest('[data-rs-kind]');
+    if (kindButton && !kindButton.disabled) { setKind(A, kindButton.dataset.rsKind); return redraw(`[data-rs-kind="${kindButton.dataset.rsKind}"]`); } // V13.253
     const periodButton = event.target.closest('[data-rs-period]');
     if (periodButton) { period = periodButton.dataset.rsPeriod; return redraw(`[data-rs-period="${period}"]`); }
     const codeButton = event.target.closest('[data-rs-code]');
@@ -497,7 +515,7 @@ function myRecord(h) {
 async function createRoom(button) {
   button.disabled = true;
   try {
-    const room = await api('/battle/rooms', { stake: B.stake, range_codes: [...B.ranges], mode: B.mode, range_mode: rangeMode() });
+    const room = await api('/battle/rooms', { stake: B.stake, range_codes: myRanges(), mode: B.mode, range_mode: rangeMode() });
     enterRoom({ ...room, host: true });
   } catch (err) { toast(err.message); button.disabled = false; }
 }
@@ -518,7 +536,7 @@ async function pickFriend(button) {
     empty: `${whoCanBattle()}가 아직 없어요. 아래 로보와 먼저 겨뤄 봐요!`,
     onPick: async (f, ui) => {
       try {
-        const room = await api('/battle/challenge', { friend_id: f.id, stake: B.stake, range_codes: [...B.ranges], mode: B.mode, range_mode: rangeMode() });
+        const room = await api('/battle/challenge', { friend_id: f.id, stake: B.stake, range_codes: myRanges(), mode: B.mode, range_mode: rangeMode() });
         ui.close();
         if (B === cur) enterRoom({ ...room, host: true });
       } catch (err) { toast(err.message); ui.reset(); }
@@ -591,8 +609,9 @@ function meAsPlayer() {
 // play without a reward.
 async function startBotMatch(button) {
   const A = B.A, cur = B;
-  const { words } = getRanges(A, A.school, A.data.profile.class_name);
-  const questions = practiceQuestions(words.filter(word => B.ranges.has(word.range_code)), B.mode);
+  let picked; try { picked = await pickedWords([...B.ranges]); } catch (error) { return toast(error.message || '단어를 불러오지 못했어요.'); }
+  if (B !== cur) return;
+  const questions = practiceQuestions(picked, B.mode);
   if (questions.length < 8) return toast('뜻이 서로 다른 단어가 부족해요. 범위를 더 골라주세요.');
   const setup = { ranges: [...B.ranges], level: B.botLevel, mode: B.mode };
   buttonBusy(button);
@@ -731,7 +750,7 @@ function monsterTab() {
     <section class="ya-panel ms-words${B.monsterWordsOpen || !w.ok ? ' open' : ''}" aria-label="싸울 단어">
       <div class="ms-words-row"><span class="ms-words-k">싸울 단어</span><b class="${w.ok ? 'ok' : 'need'}">${w.picked.length ? `${esc(rangesText(w.picked))} · ${num(w.n)}단어` : '아직 안 골랐어요'}</b><button type="button" class="btn small" data-yb="monster-words" aria-expanded="${!!(B.monsterWordsOpen || !w.ok)}">${B.monsterWordsOpen || !w.ok ? '접기' : '바꾸기'}</button></div>
       ${B.monsterWordsOpen || !w.ok ? `<p class="ms-words-tip">야차전·연습 대결과 같은 범위예요. 지금 외우는 번호를 골라요.</p>
-      ${periodFolders(A, w.codes, { wrap: 'ya-ranges', selected: [...B.ranges], count: c => w.counts.get(c) || 0, option: c => `<button type="button" class="ya-chip ${B.ranges.has(c) ? 'on' : ''}" data-yb="range" data-code="${esc(c)}" aria-pressed="${B.ranges.has(c)}" aria-label="${esc(rangeLabel(A.data.profile.school, c))} ${w.counts.get(c) || 0}단어">${esc(rangeLabel(A.data.profile.school, c))}<small>${w.counts.get(c) || 0}</small></button>` })}
+      ${periodFolders(A, w.codes, { wrap: 'ya-ranges', selected: [...B.ranges], count: c => w.counts.get(c) || 0, kinds: { attr: 'data-kind', extra: 'data-yb="kind"' }, option: c => `<button type="button" class="ya-chip ${B.ranges.has(c) ? 'on' : ''}" data-yb="range" data-code="${esc(c)}" aria-pressed="${B.ranges.has(c)}" aria-label="${esc(rangeLabel(A.data.profile.school, c))} ${w.counts.get(c) || 0}단어">${esc(rangeLabel(A.data.profile.school, c))}<small>${w.counts.get(c) || 0}</small></button>` })}
       <div class="ya-picked ${w.ok ? 'ok' : 'need'}" aria-live="polite">${w.picked.length ? `${w.ok ? icon('check') : '!'}<span><b>${esc(rangesText(w.picked))}</b> · ${num(w.n)}단어${w.ok ? '로 싸워요' : ' — 8단어 이상이 되게 더 골라 주세요'}</span>` : '!<span>단어장 번호를 하나 이상 눌러 주세요</span>'}</div>` : ''}
     </section>
     <div class="ms-list">
@@ -793,11 +812,13 @@ function askMonster(stage, level) {
 async function startMonster(stage, level, button) {
   const A = B.A, cur = B, L = stageLevel(stage, level), w = monsterWords();
   if (!L) return toast('몬스터를 찾지 못했어요.');
-  const { words } = getRanges(A, A.school, A.data.profile.class_name);
-  const questions = practiceQuestions(words.filter(x => w.picked.includes(String(x.range_code))), L.mode);
+  let picked; try { picked = await pickedWords(w.picked); } catch (error) { return toast(error.message || '단어를 불러오지 못했어요.'); }
+  if (B !== cur) return;
+  const questions = practiceQuestions(picked, L.mode);
   if (questions.length < 8) return toast('뜻이 서로 다른 단어가 부족해요. 범위를 더 골라 주세요.');
   // V13.101: registered before the fight (see startBotMatch).
   buttonBusy(button);
+  w.picked = withKind(A, w.picked); // V13.253 공용 단원은 'DAY 01@h'처럼 유형을 붙여 서버가 다시 거른다
   const reg = await registerStart('/monster/start', { stage, level, range_codes: w.picked });
   buttonBusy(button, false);
   if (B !== cur) return;

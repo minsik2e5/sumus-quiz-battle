@@ -51,7 +51,7 @@ export async function partyCreateModal(A, onOpen) {
   </form>`, '교실 게임 열기');
   const form = $('#pg-form');
   const fill = () => {
-    const target = $('#pg-target').value, info = getRanges(A, A.school, middle ? target : null);
+    const target = $('#pg-target').value, info = getRanges(A, A.school, middle ? target : null, { shared: false });
     $('#pg-ranges').innerHTML = periodFolders(A, info.codes, { wrap: 'teacher-range', bare: true, selected: info.codes.slice(0, 2), count: code => info.words.filter(w => w.range_code === code).length, option: code => `<label class="range-option"><input type="checkbox" name="range" value="${esc(code)}" ${info.codes.indexOf(code) < 2 ? 'checked' : ''}><span>${esc(middle ? `${code}과` : rangeLabel(A.school, code))}<small>${info.words.filter(w => w.range_code === code).length}개 단어</small></span></label>` }) || '<p class="tiny muted">단어 범위가 없어요.</p>';
   };
   // V13.199 학교별 단어: 학년 전체 게임이면 맡은 다른 학교(같은 부)도 함께, 학교마다 범위(/teacher/tournament-pool).

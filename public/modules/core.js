@@ -490,7 +490,8 @@ export function meaningAccepted(raw, aliases = []) {
 }
 export function grade(type, answer, word) {
   if (typeof answer !== 'string' || !answer.trim()) return false;
-  if (type === 'write_en' || ['spell', 'scramble', 'vowelblank', 'initial'].includes(type)) return englishAccepted(word.word).includes(normalizeEnglish(answer));
+  // V13.253 미국/영국 표기가 둘 다 있는 단어(dialogue(dialog), behavior(behaviour))는 다른 표기(alt_spellings)도 정답.
+  if (type === 'write_en' || ['spell', 'scramble', 'vowelblank', 'initial'].includes(type)) return [...englishAccepted(word.word), ...(Array.isArray(word.alt_spellings) ? word.alt_spellings.map(normalizeEnglish) : [])].includes(normalizeEnglish(answer));
   if (type === 'write_meaning') {
     const accepted = new Set(meaningAccepted(word.meaning, word.accepted_meanings));
     const input = normalizeMeaning(answer);

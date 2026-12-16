@@ -4,6 +4,7 @@ import { EXAM_TYPES, PRACTICE_TYPES, CHARACTERS, practiceDurationSec, levelInfo,
 import { avatar } from './character.js';
 import { playSound } from './sound.js';
 import { getRanges, activePeriod, inPeriod } from './student.js';
+import { withKind, isSharedCode, sharedWords } from './common-book.js';
 import { uiArt, artOr } from './emblems.js';
 import { EXAM_XP_PER_ANSWER, EXAM_COINS, STUDY_COINS } from './rewards.js';
 import { rewardEventResult } from './reward-events-ui.js';
@@ -354,10 +355,10 @@ export async function startPractice(options = {}) {
   const payload = options.dailyQuest
     ? { school: A.school, mode: 'write_meaning', target: 20, daily_quest: true, run_mode: 'practice' }
     : Array.isArray(options.wordIds) && options.wordIds.length
-      ? { school: A.school, mode: options.mode || A.mode || 'write_meaning', word_ids: options.wordIds, target: options.target === 'all' ? undefined : options.target, cover_all: options.target === undefined || options.target === 'all', run_mode: options.runMode || 'practice', exam_style: !!options.examStyle }
+      ? { school: A.school, mode: options.mode || A.mode || 'write_meaning', word_ids: options.wordIds, ...(options.wordKind ? { word_kind: options.wordKind } : {}), target: options.target === 'all' ? undefined : options.target, cover_all: options.target === undefined || options.target === 'all', run_mode: options.runMode || 'practice', exam_style: !!options.examStyle }
       : A.data.profile.division === 'middle'
         ? { school: A.school, mode: A.mode, word_ids: A.middleWordIds || [], cover_all: true, run_mode: options.runMode || A.practiceRunMode || 'practice' }
-        : { school: A.school, range_codes: selectedHighRanges, mode: A.mode, target: A.target === 'all' ? undefined : A.target, cover_all: A.target === 'all', assignment_id: A.assignmentId, run_mode: options.runMode || A.practiceRunMode || 'practice', exam_style: !!options.examStyle };
+        : { school: A.school, range_codes: withKind(A, selectedHighRanges), mode: A.mode, target: A.target === 'all' ? undefined : A.target, cover_all: A.target === 'all', assignment_id: A.assignmentId, run_mode: options.runMode || A.practiceRunMode || 'practice', exam_style: !!options.examStyle };
   const old = A.data.active_practice;
   if (old) {
     const active = await api(`/practice/${old}`);
@@ -372,7 +373,7 @@ export async function startPractice(options = {}) {
   if (payload.run_mode === 'test' && !options.confirmed) {
     const scopedCount = Array.isArray(payload.word_ids) && payload.word_ids.length
       ? payload.word_ids.length
-      : A.data.books.flatMap(book => book.words || []).filter(word => (payload.range_codes || []).map(String).includes(String(word.range_code))).length;
+      : (payload.range_codes || []).reduce((n, code) => n + getRanges(A).count(String(code)), 0); // V13.253 공용 단원은 첫 화면의 개수(유형 반영)
     const target = payload.cover_all ? scopedCount : Math.min(scopedCount, Number(payload.target || scopedCount));
     const ranges = Array.isArray(payload.word_ids) && payload.word_ids.length
       ? (A.data.profile.division === 'middle' ? String(A.middleRange || '') + (/^\d+일$/.test(String(A.middleRange || '')) ? '' : '과') : '직접 선택')
@@ -966,13 +967,16 @@ function finishPracticeView() {
       if (A.data.profile.division === 'middle') {
         // V13.150 중학생도 단어 학습의 '오늘 외울 단어'로 그 판의 단어를 고른다.
         const code = String(x.range_codes?.[0] || A.middleRange || ''), ids = new Set((x.word_ids || []).filter(Boolean));
-        const lessonWords = A.data.books.flatMap(book => book.words || []).filter(word => String(word.range_code) === code);
+        const lessonWords = isSharedCode(A, code) ? sharedWords(A, code) : A.data.books.flatMap(book => book.words || []).filter(word => String(word.range_code) === code);
         A.middleRange = code; A.memorizeRange = code;
         A.highWordIds = { ...(A.highWordIds || {}), [code]: lessonWords.filter(word => ids.has(word.id)).map(word => word.id) };
         A.memorizeFilter = 'all'; A.memRevealed = [];
       } else {
         A.school = x.school || A.school;
-        A.ranges[A.school] = [...(x.range_codes || [])];
+        // V13.253 공용 단원 'DAY 01@h'는 범위 'DAY 01' + 표제어만으로 되돌린다.
+        const kinds = (x.range_codes || []).map(code => /@([hd])$/.exec(String(code))?.[1]).filter(Boolean);
+        if (kinds.length) A.wordKind = kinds[0];
+        A.ranges[A.school] = [...new Set((x.range_codes || []).map(code => String(code).replace(/@[hd]$/, '')))];
         A.target = [10,20,30].includes(Number(x.target)) ? Number(x.target) : 'all';
       }
       await refresh();
