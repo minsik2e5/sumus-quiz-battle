@@ -11,7 +11,7 @@ import { gradeKo, gradeEn, norm, meaningsOverlap, firstMask } from './grade.js';
 import { normAvatar, FREE_ITEMS } from '../public/shared/catalog.js';
 import { TILE, FRESH, STEPPED, planStack, makeRng, roundRng, placeStart, moveTimes, moveOptions, checkMove, resolveRound, reviveCell, isOver, freshTl, countState } from './tile.js';
 import { stackBoard } from '../public/shared/hex.js';
-import { HEX, LEVEL_IDS, PRACTICE_MS, teamAlive, planHex, createWorld, stepWorld, setInput, stopInput, packPlayers, tlString, aliveCount as hexAlive, elapsedMs as hexMs } from './hexrun.js';
+import { HEX, LEVEL_IDS, PRACTICE_MS, teamAlive, addPlayer, planHex, createWorld, stepWorld, setInput, stopInput, packPlayers, tlString, aliveCount as hexAlive, elapsedMs as hexMs } from './hexrun.js';
 
 export const MAX_PLAYERS = 60;
 export const LOBBY_LEAVE_MS = 45000;   // 로비에서 끊긴 뒤 이 시간 지나면 명단에서 뺌
@@ -1354,7 +1354,7 @@ export class Game {
       }
       if (this.phase !== 'lobby') {
         if (this.isBell) Object.assign(p, { lives: 0, out: true, outAt: -1, revived: 0 });   // 늦게 온 친구는 관객석부터
-        if (this.isHex) Object.assign(p, { out: true, outAt: -1 });   // 땅 없애기: 늦게 온 친구는 구경만
+        if (this.isHex && !this._hexAddLate(p)) Object.assign(p, { out: true, outAt: -1 });   // 땅 없애기: 연습 중·출발 20초 안에 온 친구는 선수로, 그 뒤엔 구경만
         if (this.isTile) Object.assign(p, { out: true, outAt: -1, revived: 0, cell: null, run: 0, ticket: false });   // 사라지는 땅도 관객석부터 (부활 켜면 연속 정답으로 합류)
         this.rankAll();
         if (p.boardRank == null) p.boardRank = p.rank;
@@ -1884,6 +1884,22 @@ export class Game {
   }
 
   _hexLive() { return this.phase === 'hex' || (this.phase === 'countdown' && !!this.hex && this.hex.w.practice); }
+
+  /** 늦게 온 친구를 선수로 받는다: 연습 중(카운트다운 단계) 또는 출발 후 20초 안. 받았으면 true */
+  _hexAddLate(p) {
+    const h = this.hex;
+    if (!h || h.session?.between || this.paused) return false;
+    const w = h.w, live = (this.phase === 'countdown' && w.practice) || (this.phase === 'hex' && !w.over && hexMs(w) < 20000);
+    if (!live || h.idx.has(p.pid)) return false;
+    const rng = () => this.random();
+    const i = addPlayer(w, p.pid, rng, this.isTeam ? p.team : null);
+    if (i < 0) return false;
+    h.idx.set(p.pid, i);
+    Object.assign(p, { out: false, outAt: null, outLayer: null, score: p.score || 0, answered: 1 });
+    const m = { t: 'hexRoster', roster: w.players.map((hp) => hp.pid), crew: w.players.map((hp) => { const q = this.players.get(hp.pid); return q ? { name: q.name, avatar: q.avatar } : { name: '', avatar: null }; }), team: this.isTeam ? { of: w.players.map((hp) => hp.team), alive: teamAlive(w), count: this.config.teamCount } : null, start: w.start, alive: hexAlive(w), i };
+    this._emit('host', m); this._emit('players', m);
+    return true;
+  }
 
   _hexSchedule() {
     const h = this.hex;

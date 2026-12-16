@@ -294,7 +294,7 @@ test('중간 종료 규칙: 예정 시간의 절반 미만에서 교사가 끝�
 test('늦게 들어온 친구는 구경만, 일시정지·이어하기는 시계를 멈춘다', () => {
   const S = startGame({ n: 2, sec: 60 });
   const { g, advance } = S;
-  advance(3000 + 1000);
+  advance(3000); keepAlive(S, 25000);   // 출발 후 20초가 지난 뒤 입장 → 구경만
   const late = g.join({ name: '조은비' });
   assert.equal(g.players.get(late.pid).out, true);
   const t0 = g.hex.w.tick;
@@ -502,7 +502,7 @@ test('여러 판 중간 결과: hexRound.nextAt 이 다음 판 시작 시각(약
 test('늦게 들어온 친구는 그 판엔 구경만, "한 번 더"·다음 판부터는 선수로 들어간다', () => {
   const S = startGame({ n: 2, sec: 30, extra: { hexRounds: 3 } });
   const { g, sent, advance } = S;
-  advance(3000 + 1000);
+  advance(3000); keepAlive(S, 25000);
   const late = g.join({ name: '조은비' }).pid;
   assert.equal(g.players.get(late).out, true);
   assert.equal(g.hex.idx.has(late), false, '이번 판 명단엔 없음');
@@ -511,4 +511,36 @@ test('늦게 들어온 친구는 그 판엔 구경만, "한 번 더"·다음 판
   assert.equal(g.hex.session.round, 2);
   assert.equal(g.hex.idx.has(late), true, '다음 판부터 선수');
   assert.equal(g.players.get(late).out, false);
+});
+
+test('늦은 입장: 연습 중·출발 후 10초 안에 들어오면 바로 선수(명단 갱신 방송·유예), 25초 뒤면 구경', () => {
+  // 연습 중 입장
+  const A = startGame({ n: 2, extra: { hexPractice: true } });
+  A.advance(5000);
+  const ra = A.g.join({ name: '조은비' }); A.sent.push(...(ra.out || []));
+  const a = ra.pid;
+  assert.equal(A.g.players.get(a).out, false);
+  assert.ok(A.g.hex.idx.get(a) >= 2, '새 번호');
+  const rm = last(A.sent, 'hexRoster', 'host');
+  assert.ok(rm && rm.roster.includes(a) && rm.crew.length === rm.roster.length && rm.start === 3);
+  assert.ok(A.sent.some((o) => o.to === 'players' && o.msg.t === 'hexRoster'));
+  const wel = last(A.sent.filter((o) => o.to === a), 'welcome');
+  assert.ok(wel.hex.you.i >= 2, '본인 welcome 에 선수 번호');
+  A.g.player(a, { t: 'in', x: 100, y: 0, j: 0 });
+  A.advance(1500);
+  assert.ok(A.g.hex.w.players[A.g.hex.idx.get(a)].b.vx > 0 || A.g.hex.w.players[A.g.hex.idx.get(a)].b.x !== 0, '연습 중 입력이 먹는다');
+  A.advance(9000);
+  assert.equal(A.g.phase, 'hex', '연습·3-2-1 뒤 출발');
+  // 출발 후 10초 입장
+  const B = startGame({ n: 2, sec: 60 });
+  B.advance(3000); keepAlive(B, 10000);
+  const b = B.g.join({ name: '김하나2' }).pid;
+  assert.equal(B.g.players.get(b).out, false);
+  const hp = B.g.hex.w.players[B.g.hex.idx.get(b)];
+  assert.ok(hp.safeT > 0, '착지 직후와 같은 유예');
+  // 25초 뒤 입장 → 구경
+  const C = startGame({ n: 2, sec: 60 });
+  C.advance(3000); keepAlive(C, 25000);
+  const c = C.g.join({ name: '이두리2' }).pid;
+  assert.equal(C.g.players.get(c).out, true);
 });

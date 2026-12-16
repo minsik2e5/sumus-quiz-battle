@@ -142,6 +142,7 @@ export async function createHexrun(container, opts = {}) {
     show() { sc.start(); hud(true); },
     hide() { sc.stop(); },
     countdown, go, restore,
+    roster(m) { if (m.roster) sc.setRoster(m.roster); if (m.start) H.start = m.start; if (m.alive != null) H.alive = m.alive; if (m.team && H.team) H.team.of = m.team.of; sideKey = hudKey = ''; },
     tick(m) { sc.applyTick(m); if (m && m.alive != null) H.alive = m.alive; if (m && m.ta && H.team) H.team.alive = m.ta; },
     pause(on, hx) {
       if (on) { if (!H.paused) { H.paused = true; H.pausedAt = srvNow(); } pauseEl.hidden = false; sc.setPaused(true); }

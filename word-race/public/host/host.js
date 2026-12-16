@@ -1027,6 +1027,9 @@ function onMsg0(m) {
       if (hex) hex.go(m); else showHex('restore');
       playSfx('go'); bgm('game');
       return renderCtrl();
+    case 'hexRoster':   // 늦게 들어온 친구가 선수로 들어옴
+      if (state.hex && hex) { hex.roster(m); state.hex.start = m.start; if (m.alive != null) state.hex.alive = m.alive; }
+      return;
     case 'hexTick':
       if (state.hex && hex) { hex.tick(m); if (m.alive != null) state.hex.alive = m.alive; }
       return;

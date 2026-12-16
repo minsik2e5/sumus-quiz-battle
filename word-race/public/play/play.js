@@ -705,6 +705,7 @@ const H = {
   // 땅 없애기: 시작 · 서버 위치(100ms마다)
   hexGo(m) { if (S.style !== 'hexrun') return; S.phase = 'hex'; HX.go(m); show('s-hex'); HX.enter(); },
   hexTick(m) { if (S.style === 'hexrun') HX.tick(m); },
+  hexRoster(m) { if (S.style === 'hexrun') HX.roster(m); },
   cheer(m) { if (S.style === 'hexrun') HX.cheer(m); },
   hexRound(m) { if (S.style === 'hexrun') HX.round(m); },   // 땅 없애기 여러 판: 판 사이 중간 결과   // 땅 없애기: 탈락한 친구의 응원 (머리 위 이모티콘)
   // 골든벨: 선생님이 패자부활전을 열거나 닫음 (you = 내가 탈락한 친구)

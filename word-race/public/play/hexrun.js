@@ -1179,5 +1179,15 @@ export function createHexrun(ctx) {
   }
 
   try { if (window.__hexDbg) window.__hexFinal = final; } catch { /* 점검용 */ }
-  return { round, boardRestore, cheer, pre: () => !!H.pre, reset, take, tick, go, paused, resumed, enter, stop, countHtml, final, H };
+  /** 늦게 들어온 친구가 선수로 추가됨 → 명단·이름·캐릭터를 갱신하고 장면에 새 친구를 만든다 */
+  function roster(m) {
+    if (!m || !Array.isArray(m.roster)) return;
+    H.roster = m.roster.slice();
+    if (Array.isArray(m.crew)) H.crew = m.crew;
+    if (m.team && H.team) H.team = { ...H.team, of: m.team.of };
+    if (m.start) H.start = m.start;
+    if (S.pid != null && H.me < 0) { const k = H.roster.indexOf(S.pid); if (k >= 0) H.me = k; }
+    if (H.ready) syncScene(false);
+  }
+  return { roster, round, boardRestore, cheer, pre: () => !!H.pre, reset, take, tick, go, paused, resumed, enter, stop, countHtml, final, H };
 }

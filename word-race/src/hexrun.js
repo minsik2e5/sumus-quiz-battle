@@ -106,6 +106,22 @@ export function teamAlive(w) {
 }
 
 export const worldSb = (w) => stackBoard(w.radii);
+
+/** 늦게 들어온 친구를 판에 세운다 (연습 중이거나 출발 직후): 살아 있는(멀쩡한) 칸 중 임의의 칸, 가장 위층부터. 착지 직후와 같은 유예(safeT)를 준다. → 새 번호 i */
+export function addPlayer(w, pid, rng, team = null) {
+  const sb = worldSb(w), { cx, cy } = cellCenters(sb);
+  let cell = -1;
+  for (let l = 0; l < sb.L && cell < 0; l++) {
+    const lo = sb.off[l], fresh = [];
+    for (let c = lo; c < lo + sb.layers[l].n; c++) if (w.st[c] === FRESH) fresh.push(c);
+    if (fresh.length) { cell = fresh[Math.floor(rng() * fresh.length)]; }
+  }
+  if (cell < 0) return -1;   // 설 땅이 없음
+  const i = w.players.length, layer = sb.cells[cell].layer;
+  w.players.push({ pid, i, team, b: newBody(cx[cell], cy[cell]), layer, mode: 'run', fallT: 0, safeT: (w.safeMs || HEX.SAFE_LAND_MS) / 1000, outAt: -1, outLayer: -1, steps: 0, inp: { x: 0, y: 0 }, jn: 0 });
+  w.start++;
+  return i;
+}
 export const elapsedMs = (w) => w.tick * HEX.TICK_MS;
 export const aliveCount = (w) => w.players.reduce((n, p) => n + (p.mode === 'out' ? 0 : 1), 0);
 export function freshCount(w) { let n = 0; for (let i = 0; i < w.st.length; i++) if (w.st[i] === FRESH) n++; return n; }
