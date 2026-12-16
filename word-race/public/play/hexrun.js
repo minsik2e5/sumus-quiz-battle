@@ -517,6 +517,8 @@ export function createHexrun(ctx) {
     const dtms = clamp(ts - (lastTs || ts), 0, 100);
     lastTs = ts;
     if (!S.paused) clk += dtms;
+    // 손가락이 없을 때도 조이스틱(링+노브)을 왼쪽 아래에 늘 보이게 둔다 — 연습·3-2-1·본 게임 모두 (화면 크기가 바뀌어도 따라가도록 주기적으로 자리 갱신)
+    if (ST.pid == null && E.stickZone && (ts - (ST.idleAt || 0) > 400)) { ST.idleAt = ts; placeBase(null); moveKnob(0, 0); }
     DG.fps = DG.fps * 0.95 + (1000 / Math.max(8, dtms)) * 0.05;
     if (H.ready && live() && clk - DG.at >= 500) { DG.at = clk; pushSample(); }
     if (S.paused !== wasPaused) { wasPaused = S.paused; if (S.paused) releaseAll(false); }
@@ -645,7 +647,7 @@ export function createHexrun(ctx) {
     let rule = '', cnt = '';
     if (pre) {
       const t = now();
-      if (t < H.practiceUntil) rule = `<b>연습 ${Math.ceil((H.practiceUntil - t) / 1000)}초</b><span>밟은 땅은 사라져요 · 가만히 서 있지 마요 · 점프로 구멍을 건너요</span>`;
+      if (t < H.practiceUntil) rule = `<b>연습 ${Math.ceil((H.practiceUntil - t) / 1000)}초</b><span>밟으면 사라져요 · 서 있지 마요 · 점프로 건너요</span>`;
       else { const left = H.goAt - t; cnt = left > 0 ? String(Math.min(3, Math.ceil(left / 1000))) : '시작!'; }
     }
     if (rule !== cache.rule) { cache.rule = rule; E.hxRule.hidden = !rule; E.hxRule.innerHTML = rule; }
