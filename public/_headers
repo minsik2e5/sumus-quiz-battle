@@ -20,5 +20,9 @@
 /*.css
   Cache-Control: no-cache
 
+# V13.254 글꼴: 파일 이름에 버전이 있어(SUIT-Variable-2.0.5.woff2) 바뀌지 않는다. 새 버전은 새 이름으로 넣는다.
+/assets/fonts/*
+  Cache-Control: public, max-age=31536000, immutable
+
 /*.svg
   Cache-Control: public, max-age=86400, stale-while-revalidate=604800

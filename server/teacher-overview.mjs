@@ -1,0 +1,115 @@
+// V13.252 선생님 "전체 보기"(GET /api/teacher/overview). 선생님이 맡은 모든 학교(중등 + 고등)를 한 번에 본다.
+// 선생님 첫 화면(/bootstrap)은 지금 고른 학교 하나만 보내므로, 전체 보기는 가벼운 요약만 따로 보낸다.
+//   - schools: 학교마다 한 줄(학생 수 · 오늘 공부 · 이번 주 맞힌 단어 · 평균 정답률 · 처리할 일).
+//   - students: 학생마다 표에 쓰는 칸만(이름 · 학교 · 반 · 최근 활동 · 오늘 · 이번 주 · 정답률).
+//   - totals: 학교 줄의 합(전체 숫자 = 학교별 합).
+// 숫자는 학교 하나를 고른 화면(public/modules/teacher.js todayNumbers)과 같은 기준으로 센다:
+//   오늘 공부 = 오늘 연습 · 오늘 시험 응시 · 오늘 어법 학습 · 오늘 활동(active_at) 중 하나라도 있는 활성 학생,
+//   이번 주 맞힌 단어 = 활성 학생 stats.week_correct 합(같은 부의 전 학교 연습 포함),
+//   평균 정답률 = 연습한 활성 학생 stats.accuracy(최근 20판) 평균,
+//   처리할 일 = 검토 대기 이의제기 + 최근 7일 새 가입 + 오늘 끝난 실전시험.
+// 보기 전용 GET이고 아무것도 쓰지 않는다. 전체 기록을 훑으므로 선생님마다 1분 캐시를 둔다(docs/performance-rules.md 1 · 4번).
+const DAY = 86400000;
+export const OVERVIEW_CACHE_MS = 60000, OVERVIEW_CACHE_MAX = 50;
+const cache = new Map();
+export const clearOverviewCache = () => cache.clear();
+
+const recentAccuracy = list => {
+  const recent = list.sort((a, b) => b.created_at - a.created_at).slice(0, 20);
+  const total = recent.reduce((n, s) => n + Number(s.total || 0), 0), correct = recent.reduce((n, s) => n + Number(s.correct || 0), 0);
+  return total ? Math.round(correct / total * 100) : 0;
+};
+
+// deps: { schools: 선생님이 맡은 학교(중등 먼저, sort_order 순), sameSchool, dayKey, weekStart(now) → { start, end }, lastActiveAt }
+export function teacherOverview(state, teacher, deps, now = Date.now()) {
+  const today = deps.dayKey(now);
+  const key = `${teacher.id}|${deps.schools.map(s => s.id).join(',')}|${today}`;
+  const hit = cache.get(key);
+  if (hit && now - hit.at < OVERVIEW_CACHE_MS) return hit.value;
+  const value = computeOverview(state, deps, now, today);
+  cache.set(key, { at: now, value });
+  if (cache.size > OVERVIEW_CACHE_MAX) cache.delete(cache.keys().next().value);
+  return value;
+}
+
+function computeOverview(state, { schools, sameSchool, dayKey, weekStart, lastActiveAt }, now, today) {
+  const week = weekStart(now), signupFrom = now - 7 * DAY;
+  const rows = new Map(); // 학생 id → 계산 칸
+  const bySchool = new Map(schools.map(s => [s.id, { school: s, students: [] }]));
+  for (const x of state.profiles) {
+    if (x.role !== 'student' || x.preview_owner_id) continue;
+    const school = schools.find(s => s.division === x.division && sameSchool(x, s));
+    if (!school) continue;
+    const r = { p: x, school, today: false, today_total: 0, week_correct: 0, week_total: 0, week_count: 0, practice_count: 0, stat: [], last: 0, tests_today: 0 };
+    rows.set(x.id, r);
+    bySchool.get(school.id).students.push(r);
+  }
+  // 연습 기록 한 번 훑기. 학교 기록(그 학교에서 한 것)과 통계 기록(같은 부의 전 학교, 선생님 첫 화면 statSessions와 같음).
+  for (const s of state.sessions) {
+    const r = rows.get(s.student_id);
+    if (!r || s.division !== r.school.division) continue;
+    const own = sameSchool(s, r.school);
+    if (!own && !s.school_id) continue;
+    const t = Number(s.created_at || 0), isToday = dayKey(t) === today;
+    if (own) {
+      if (t > r.last) r.last = t;
+      if (isToday) { r.today = true; if (s.run_mode === 'test') r.tests_today++; }
+      if (t >= week.start) { r.week_count++; r.week_total += Number(s.total || 0); }
+    }
+    r.practice_count++;
+    r.stat.push(s);
+    if (isToday) r.today_total += Number(s.total || 0);
+    if (t >= week.start && t < week.end) r.week_correct += Number(s.correct || 0);
+  }
+  // 시험 응시(그 학교 시험) · 어법 학습 · 활동 시각.
+  const examSchool = new Map(state.exams.map(e => [e.id, e]));
+  for (const a of state.examAttempts || []) {
+    const r = rows.get(a.student_id), e = examSchool.get(a.exam_id);
+    if (!r || !e || e.division !== r.school.division || !sameSchool(e, r.school)) continue;
+    const t = Number(a.submitted_at || a.started_at || 0);
+    if (t > r.last) r.last = t;
+    if (dayKey(t) === today) r.today = true;
+  }
+  for (const r of rows.values()) {
+    for (const item of Object.values(state.grammarProgress?.[r.p.id] || {})) {
+      const t = Number(item?.updated_at || 0);
+      if (t > r.last) r.last = t;
+      if (t && dayKey(t) === today) r.today = true;
+    }
+    const active = Number(lastActiveAt(r.p) || 0);
+    if (active > r.last) r.last = active;
+    if (active && dayKey(active) === today) r.today = true;
+    r.accuracy = recentAccuracy(r.stat);
+    r.stat = null;
+  }
+  const pendingBySchool = new Map();
+  for (const d of state.meaningDisputes || []) if (d.status === 'pending') pendingBySchool.set(`${d.school_id}|${d.division}`, (pendingBySchool.get(`${d.school_id}|${d.division}`) || 0) + 1);
+  const schoolRows = [...bySchool.values()].map(({ school, students }) => {
+    const active = students.filter(r => r.p.active);
+    const practiced = active.filter(r => r.practice_count > 0);
+    return {
+      id: school.id, name: school.name, division: school.division,
+      students: active.length,
+      today: active.filter(r => r.today).length,
+      week_correct: active.reduce((n, r) => n + r.week_correct, 0),
+      accuracy: practiced.length ? Math.round(practiced.reduce((n, r) => n + r.accuracy, 0) / practiced.length) : 0,
+      disputes: pendingBySchool.get(`${school.id}|${school.division}`) || 0,
+      signups: students.filter(r => r.p.self_signup && Number(r.p.created_at || 0) >= signupFrom).length,
+      tests: students.reduce((n, r) => n + r.tests_today, 0)
+    };
+  });
+  const sum = key => schoolRows.reduce((n, s) => n + s[key], 0);
+  const practicedAll = [...rows.values()].filter(r => r.p.active && r.practice_count > 0);
+  const totals = {
+    students: sum('students'), today: sum('today'), week_correct: sum('week_correct'),
+    accuracy: practicedAll.length ? Math.round(practicedAll.reduce((n, r) => n + r.accuracy, 0) / practicedAll.length) : 0,
+    disputes: sum('disputes'), signups: sum('signups'), tests: sum('tests')
+  };
+  const students = [...rows.values()].map(r => ({
+    id: r.p.id, name: r.p.display_name, username: r.p.username, school_id: r.school.id, class_name: r.p.class_name || '',
+    active: !!r.p.active, avatar_key: r.p.avatar_key || null, last: r.last || 0, today: r.today, today_total: r.today_total,
+    week_total: r.week_total, week_count: r.week_count, accuracy: r.accuracy, practice_count: r.practice_count,
+    ...(r.p.self_signup && Number(r.p.created_at || 0) >= signupFrom ? { new: true } : {})
+  }));
+  return { schools: schoolRows, totals, students, week_start: week.start, at: now };
+}

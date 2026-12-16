@@ -12,7 +12,7 @@
 @media (max-width:360px){.lk-machine{height:250px}.lk-machine-art,.lk-machine-lit{width:296px;height:296px;margin-left:-148px;bottom:-22px}}
 
 /* V13.90 펫 교감: a student with several pets can care for each one once a day. */
-.pet-care-more-v1390{display:flex;align-items:center;justify-content:center;gap:6px;width:100%;margin:-2px 0 8px;padding:7px 10px;border:0;border-radius:12px;background:rgba(255,255,255,.6);color:#55616d;font:inherit;font-size:12px;font-weight:700;cursor:pointer}
+.pet-care-more-v1390{display:flex;align-items:center;justify-content:center;gap:6px;width:100%;min-height:44px;margin:-2px 0 8px;padding:7px 10px;border:0;border-radius:12px;background:rgba(255,255,255,.6);color:#55616d;font:inherit;font-size:12px;font-weight:700;cursor:pointer}
 .pet-care-more-v1390 b{color:#07815f}
 .pet-care-more-v1390>span{min-width:0;text-align:center;word-break:keep-all}
 .pet-care-more-v1390.all{color:#07815f}

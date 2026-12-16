@@ -87,7 +87,9 @@ export const RESPONSE_BUDGET_KB = {
   teacher_student_detail: 20,   // GET /api/teacher/student-detail/:id: 학생 기록 창(최근 연습 5개 · 시험범위 정복)
   // V13.253 공용 단어장(능률VOCA 어원편 3,001단어): 첫 화면에는 단원 목록 · 개수만(약 3KB), 단어는 단원을 고를 때 이 GET으로 하나씩.
   // 상태(state)에 새 묶음을 만들지 않는다(책은 코드에 있음). 단원 답은 단원마다 한 번 만들어 둔다(server/shared-books.mjs).
-  shared_unit: 20               // GET /api/shared-words?book=&unit=: 단원 하나(가장 큰 DAY 약 61단어)
+  shared_unit: 20,              // GET /api/shared-words?book=&unit=: 단원 하나(가장 큰 DAY 약 61단어)
+  // V13.252 GET /api/teacher/overview: 전체 보기(학교별 숫자 + 학생마다 표 칸 약 0.25KB). 상태에 저장하지 않는 1분 캐시(선생님마다, 50개 상한).
+  teacher_overview: 120
 };
 
 // 화면이 서버에 자동으로 묻는 간격(setInterval 안에서 api 호출)의 하한(ms).

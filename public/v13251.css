@@ -1,0 +1,75 @@
+/* V13.251 학생 화면 정리: 지금 색 · 글꼴 · 카드는 그대로 두고, 겹치는 것 · 빈 곳만 줄인다. 선생님 화면 선택자는 없다. */
+
+/* 1. 학습 첫 화면: 카드를 낮게, 영어 꼬리표 자리에 진도 한 줄 */
+.student-app .study-hub-tidy-v13251 .study-hub-card{min-height:104px!important;padding:16px 18px!important}
+.student-app .study-hub-tidy-v13251 .study-hub-card>div{display:flex;flex-direction:column;gap:4px;min-width:0}
+.student-app .study-hub-tidy-v13251 .study-hub-card>div h2{margin:0;font-size:22px!important}
+.study-hub-tidy-v13251 .study-hub-progress{display:block;color:#53635d;font-size:13px;font-weight:700;line-height:1.35;word-break:keep-all;overflow-wrap:anywhere}
+@media (max-width:420px){
+  .student-app .study-hub-tidy-v13251 .study-hub-card{min-height:92px!important;padding:14px 16px!important}
+}
+
+/* 2. 단어 학습 범위: 접힌 '범위' 한 줄 + 펼치면 [시험·종류 칩 → 범위 칩] */
+.vr-pick-v13251{margin:0 0 4px;border:1px solid #d6efe5;border-radius:18px;background:#fff}
+.vr-pick-v13251 .vr-summary{display:flex;align-items:center;gap:10px;min-height:52px;padding:10px 14px;cursor:pointer;list-style:none}
+.vr-pick-v13251 .vr-summary::-webkit-details-marker{display:none}
+.vr-pick-v13251 .vr-summary span{flex:none;padding:3px 9px;border-radius:999px;background:#e8f8ef;color:#12805c;font-size:12px;font-weight:800}
+.vr-pick-v13251 .vr-summary b{flex:1 1 auto;min-width:0;color:#172a23;font-size:16px;font-weight:850;word-break:keep-all;overflow-wrap:anywhere}
+.vr-pick-v13251 .vr-summary i{flex:none;font-style:normal;padding:7px 12px;border-radius:999px;background:#f1f5f3;color:#2c4a40;font-size:13px;font-weight:800}
+.vr-pick-v13251[open] .vr-summary i{background:#12805c;color:#fff}
+.vr-pick-v13251[open] .vr-summary i{font-size:0}
+.vr-pick-v13251[open] .vr-summary i::after{content:'닫기';font-size:13px}
+.vr-pick-v13251 .vr-body{padding:0 12px 12px}
+.vr-pick-v13251 .vr-body .memorize-range-strip{margin:8px 0 0}
+.vr-combos-v13251{display:flex;flex-wrap:wrap;gap:6px}
+.vr-combos-v13251 button{min-height:44px;padding:0 14px;border:1px solid #dfe7e3;border-radius:999px;background:#f7faf9;color:#53635d;font:inherit;font-size:14px;font-weight:800;cursor:pointer;word-break:keep-all}
+.vr-combos-v13251 button.selected{border-color:#12805c;background:#e8f8ef;color:#0f6b4d}
+/* 펼친 동안에는 아래 묶음 카드가 숨어서 보이는 고르기 줄이 두 겹을 넘지 않는다. */
+.vr-pick-v13251[open] ~ .hp-card-v13127{display:none}
+.vr-pick-v13251.single .vr-summary{cursor:default}
+
+/* 3. 야차전: 대결 탭이 아닌 곳의 위쪽 카드는 작은 한 줄 */
+.yl-hero h1 span{word-break:keep-all;overflow-wrap:anywhere}
+.yl-hero.yl-hero-slim{gap:10px;padding:8px 12px;border-radius:16px}
+.yl-hero.yl-hero-slim .yl-hero-pet{width:36px;height:36px;border-radius:12px}
+.yl-hero.yl-hero-slim .yl-hero-pet .avatar-art{width:36px;height:36px}
+.yl-hero.yl-hero-slim .yl-hero-copy{flex-direction:row;align-items:center;gap:10px}
+.yl-hero.yl-hero-slim h1{min-width:0;font-size:15px;white-space:nowrap}
+.yl-hero.yl-hero-slim h1 span{overflow:hidden;text-overflow:ellipsis}
+.yl-hero.yl-hero-slim h1 .yl-q{display:none}
+.yl-hero.yl-hero-slim .yl-record{flex:none;gap:8px;white-space:nowrap}
+.yl-hero.yl-hero-slim .yl-record span:last-child{display:none}
+.yl-hero.yl-hero-slim .yl-record b{font-size:14px}
+.yl-hero.yl-hero-slim .yl-league{padding:5px 9px}
+
+/* 4. 놀이터: 하위 화면 제목 줄의 '오늘 n판' · 알 상점 한 겹 · 코인 뽑기 안 상자 한 겹 */
+.pg-left-pill{white-space:nowrap}
+.egg-stand.flat-v13251{padding:0;overflow:visible;border-radius:0;background:none;box-shadow:none;margin-top:18px}
+.egg-stand.flat-v13251::before{display:none}
+.egg-stand.flat-v13251 .egg-stand-head h2{color:#172a23}
+.egg-stand.flat-v13251 .egg-stand-lead{color:#53635d}
+.egg-stand.flat-v13251 .egg-stand-lead b{color:#12805c}
+.egg-stand.flat-v13251>.lk-note{color:#53635d}
+.lk-card .lk-legend-status,.lk-card .lk-epic-status{margin:4px 0;padding:10px 2px;border:0;border-top:1px solid rgba(255,255,255,.16);border-radius:0;background:none;box-shadow:none}
+.lk-card .lk-legend-status b{color:#ffe08a}
+.lk-card .lk-epic-status b{color:#e3d6ff}
+.lk-card .lk-legend-status small,.lk-card .lk-epic-status small{color:rgba(255,255,255,.8)}
+.lk-card .lk-legend-status.owned{background:none}
+
+/* 5. 랭킹: 기간 칩 + 접힌 '학년 · 기준' */
+.rank-tidy-v13251{display:flex;flex-wrap:wrap;align-items:flex-start;gap:8px;margin:0 0 8px}
+.rank-tidy-v13251 .rank-period-chips{display:flex;gap:6px}
+.rank-tidy-v13251 .rank-period-chips button{min-height:44px;padding:0 16px;border:1px solid #dfe7e3;border-radius:999px;background:#fff;color:#53635d;font:inherit;font-size:14px;font-weight:800;cursor:pointer}
+.rank-tidy-v13251 .rank-period-chips button.selected{border-color:#12805c;background:#e8f8ef;color:#0f6b4d}
+.rank-more-v13251{flex:1 1 150px;min-width:0}
+.rank-more-v13251>summary{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:44px;padding:0 6px 0 14px;border:1px solid #dfe7e3;border-radius:999px;background:#fff;color:#263630;font-size:14px;font-weight:800;cursor:pointer;list-style:none}
+.rank-more-v13251>summary::-webkit-details-marker{display:none}
+.rank-more-v13251>summary span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rank-more-v13251>summary i{flex:none;font-style:normal;padding:6px 10px;border-radius:999px;background:#f1f5f3;color:#2c4a40;font-size:12px}
+.rank-more-v13251[open]>summary i{background:#12805c;color:#fff}
+.rank-more-v13251 .rank-filter-bar.two{grid-template-columns:repeat(2,minmax(0,1fr));margin:8px 0 0}
+.rank-tidy-v13251:has(.rank-more-v13251[open]) .rank-more-v13251{flex-basis:100%}
+
+/* 6. 나: 메뉴 하나(제목 없이) */
+.me-menu-one-v13251{padding-top:12px}
+@media (min-width:700px){.student-app .me-menu-one-v13251 .me-menu-grid{grid-template-columns:repeat(5,minmax(0,1fr))!important}}

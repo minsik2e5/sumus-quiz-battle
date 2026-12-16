@@ -7,6 +7,7 @@ import { openFlashcards } from './modules/flashcards.js';
 import { setKind, isSharedCode, sharedWords, loadedSharedWords, withKind } from './modules/common-book.js';
 import { teacherPage, collectExamForm, updateExamSummary, studentFiltered, vocabTable, moreVocab, onTeacherGrammarLoaded, tournamentPanel, careIds } from './modules/teacher.js';
 import { onTeacherRecordsLoaded, markTeacherRecordsStale, clearTeacherRecords, teacherStudentDetail, forgetStudentDetail } from './modules/teacher-records.js';
+import { onTeacherOverviewLoaded, clearTeacherOverview } from './modules/teacher-overview.js';
 import { configureSessions, openExam, openResult, openPracticeRecord, sessionWithDetails, startPractice, resumeActivePractice, leaveSession } from './modules/sessions.js';
 import { maybePetMoment, maybeLegendEggMoment, openPetNameModal, openEggShop, buyEgg, petJosa } from './modules/pet-moments.js';
 import { maybeCardLevelUp } from './modules/card-levelup.js';
@@ -268,6 +269,18 @@ onTeacherRecordsLoaded(() => {
   renderKeepScroll();
   if (typing) { const next = $('#results-search'); if (next) { next.focus(); next.setSelectionRange(at, at); } }
 });
+// V13.252 선생님 전체 보기 요약(GET /teacher/overview)이 오면 다시 그린다. 학생 검색 칸에 쓰는 중이면 커서 자리를 지킨다.
+onTeacherOverviewLoaded(() => {
+  if (A.data?.profile?.role !== 'teacher' || !A.teacherAll || A.screen || document.querySelector('#modal-root .modal')) return;
+  const box = $('#student-search'), typing = box && document.activeElement === box, at = box?.selectionStart ?? 0;
+  if (!typing && ['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName)) return;
+  renderKeepScroll();
+  if (typing) { const next = $('#student-search'); if (next) { next.focus(); next.setSelectionRange(at, at); } }
+});
+// V13.252 선생님 위쪽 더보기 · 만들기 메뉴: 메뉴 밖을 누르거나 메뉴 안 버튼을 누르면 닫는다.
+document.addEventListener('click', event => {
+  for (const pop of document.querySelectorAll('.tt-pop[open]')) if (!pop.contains(event.target) || event.target.closest?.('.tt-menu button')) pop.open = false;
+});
 onTeacherGrammarLoaded(() => { if (A.data?.profile?.role === 'teacher' && !A.screen && !document.querySelector('#modal-root .modal') && !['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName)) renderKeepScroll(); });
 // V13.243.2 놀이터 교실 게임 방 번호 칸: Enter는 '들어가기'와 같다. 전에는 인라인 onsubmit이 보안 정책(CSP)에 막혀 콘솔 오류가 나고 Enter에 화면이 새로고침됐다.
 document.addEventListener('submit', event => { const form = event.target.closest?.('.ag-join'); if (!form) return; event.preventDefault(); form.querySelector('[data-action="arcade-party"]')?.click(); });
@@ -329,7 +342,7 @@ function signupView(division = A.division) {
   $('#app').innerHTML = `<div class="auth auth-v1327"><form class="auth-form auth-card-v1327 signup-card-v1332" id="signup-form">
     <div class="auth-hero-v1330"><img src="/sumus-logo-green.svg" alt="SUMUS VOCA"><h1>SUMUS <em>VOCA</em></h1><p>나만의 학습 계정을 만들어요</p></div>
     <button type="button" class="auth-back-student" data-back-login>← 로그인으로</button>
-    <div class="auth-title-v1327"><span>JOIN SUMUS</span><h1>학생 회원가입</h1><p>선생님께 받은 가입 코드를 넣어 주세요.</p></div>
+    <div class="auth-title-v1327"><h1>학생 회원가입</h1><p>선생님께 받은 가입 코드를 넣어 주세요.</p></div>
     <div class="signup-code-v13141">
       <label class="field"><span>가입 코드</span><div class="signup-code-row"><input name="code" required maxlength="12" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="예: K7M2QX"><button type="button" class="btn" id="signup-code-check">확인</button></div></label>
       <div class="signup-code-result" id="signup-code-result" aria-live="polite"></div>
@@ -379,7 +392,7 @@ function loginView(role = A.role, division = A.division) {
   const showcaseHtml = `<aside class="auth-show-v1364" aria-hidden="true"><div class="auth-show-in"><span class="auth-show-kicker">${showcase.kicker}</span><h2>${showcase.title}</h2><ul>${showcase.items.map(([i, t, d]) => `<li><span>${icon(i)}</span><div><b>${t}</b><small>${d}</small></div></li>`).join('')}</ul><div class="auth-show-pets">${[1, 2, 3].map(f => `<img src="/assets/pets/dog-${f}.webp" alt="" loading="lazy" decoding="async" width="512" height="512">`).join('')}</div><p class="auth-show-foot">Better Words, A Brighter You</p></div></aside>`;
   $('#app').innerHTML = `<div class="auth auth-v1327 auth-v1364${teacher ? ' is-teacher' : ''}">${showcaseHtml}<form class="auth-form auth-card-v1327" id="login-form">
     <div class="auth-hero-v1330"><span class="auth-motto">Better Words<br>A Brighter You</span><img src="/sumus-logo-green.svg" alt="SUMUS VOCA"><h1>SUMUS <em>VOCA</em></h1><p>매일 쌓이는 나의 영어 성장</p><div class="auth-pet-mini">${avatar("dog")}</div></div>
-    ${teacher ? `<button type="button" class="auth-back-student" data-login-student>← 학생 로그인</button><div class="auth-title-v1327"><span>TEACHER</span><h1>선생님 로그인</h1><p>학생 학습과 시험을 관리하는 전용 화면입니다.</p></div>` : `<div class="division-segment auth-division-v1327"><button type="button" data-division="middle" class="${division === 'middle' ? 'selected' : ''}">중등부</button><button type="button" data-division="high" class="${division === 'high' ? 'selected' : ''}">고등부</button></div><div class="auth-title-v1327"><span>STUDENT</span><h1>로그인</h1><p>${divisionName} 계정으로 시작하세요.</p></div>`}
+    ${teacher ? `<button type="button" class="auth-back-student" data-login-student>← 학생 로그인</button><div class="auth-title-v1327"><h1>선생님 로그인</h1><p>학생 학습과 시험을 관리하는 전용 화면입니다.</p></div>` : `<div class="division-segment auth-division-v1327"><button type="button" data-division="middle" class="${division === 'middle' ? 'selected' : ''}">중등부</button><button type="button" data-division="high" class="${division === 'high' ? 'selected' : ''}">고등부</button></div><div class="auth-title-v1327"><h1>로그인</h1><p>${divisionName} 계정으로 시작하세요.</p></div>`}
     <div class="auth-fields-v1327"><label class="field"><span>아이디</span><input name="username" autocomplete="username" placeholder="아이디" required maxlength="80" autocapitalize="off"></label><label class="field"><span>비밀번호</span><div class="password-wrap"><input name="password" type="password" autocomplete="current-password" placeholder="비밀번호" required maxlength="128"><button type="button" id="toggle-password" aria-label="비밀번호 보기">보기</button></div></label></div>
     <div class="form-error" id="login-error" role="alert"></div>
     <button class="btn primary full auth-submit-v1327" type="submit">${teacher ? '선생님 로그인' : divisionName + ' 로그인'} ${icon('arrow')}</button>
@@ -758,12 +771,23 @@ $('#app').addEventListener('pointerout', event => {
   card.style.setProperty('--rx', '0deg');
   card.style.setProperty('--ry', '0deg');
 });
+// V13.251 단어 학습 '범위' 줄: 펼침 상태를 기억해서 다시 그려도(별표 · 뜻 보기) 그대로 둔다.
+$('#app').addEventListener('toggle', event => {
+  if (event.target.matches?.('[data-vocab-range-pick]')) A.vocabPickOpen = event.target.open;
+}, true);
 $('#app').addEventListener('click', async event => {
   const b = event.target.closest('button'); if (!b || b.disabled || !A.data || A.screen) return;
   // V13.68: the yacha lobby inside its tab answers its own buttons (battle.js).
   if (b.closest('#yacha-host')) return;
   const d = b.dataset; if (!Object.keys(d).length) return; event.preventDefault();
   try {
+    // V13.252 선생님 보는 범위(전체 · 학교 칩), 반 칩, 학교가 필요한 기능은 학교부터(전체 보기).
+    if (A.data.profile.role === 'teacher') {
+      if (d.scope !== undefined) return chooseTeacherScope(d.scope);
+      if (d.scopeClass !== undefined) { A.scopeClass = d.scopeClass; A.resultsLimit = 30; A.vocabLimit = 0; A.vocabRange = ''; renderKeepScroll(); return; }
+      if (d.scopeStudent) { const [school, id] = d.scopeStudent.split('|'); return chooseTeacherScope(school, () => studentModal(id)); }
+      if (d.pickSchool) return pickSchoolModal(d.pickSchool);
+    }
     if (d.go) {
       if (d.go === 'ranking') A.rankFrom = d.from || 'home';
       // V13.71: the 나 tile shows the grade's weekly rank, so open the ranking on that view.
@@ -804,6 +828,23 @@ $('#app').addEventListener('click', async event => {
       if (d.study === 'grammar') { buttonBusy(b); await ensureGrammarData(); }
       A.studyView = d.study; A.tab = 'practice'; A.practiceRunMode = 'practice'; render(); window.scrollTo(0, 0); return;
     }
+    // V13.251 단어 학습: 시험 구분 + 종류 한 줄 칩(예: "기말 모의고사"). 기말/중간 탭 → 모의고사/교과서 탭을 차례로 누른 것과 같은 결과.
+    if (d.memorizeCombo) {
+      const [period, type] = d.memorizeCombo.split(':');
+      const info = getRanges(A);
+      if (period !== 'all' && period !== A.rangePeriod) {
+        A.rangePeriod = period;
+        const inP = info.codes.filter(code => inPeriod(A, period, code)), mock = inP.filter(code => !/^L\d+$/i.test(String(code)));
+        A.highRangeType = mock.length ? 'mock' : 'textbook';
+        A.ranges[info.key] = info.selected.filter(code => inP.includes(code));
+        if (!A.ranges[info.key].length) A.ranges[info.key] = inP.slice(0, 2);
+        A.target = 20;
+      }
+      A.memorizeRangeType = type === 'textbook' ? 'textbook' : 'mock';
+      const codes = info.codes.filter(code => inPeriod(A, activePeriod(A, info.codes), code) && (A.memorizeRangeType === 'textbook' ? /^L\d+$/i.test(String(code)) : !/^L\d+$/i.test(String(code))));
+      A.memorizeRange = String(codes[0] || '');
+      A.vocabPickOpen = true; A.memRevealed = []; A.memorizeFilter = 'all'; savePreferences(); renderKeepScroll(); return;
+    }
     if (d.memorizeRangeType) {
       A.memorizeRangeType = d.memorizeRangeType;
       const info = getRanges(A);
@@ -824,7 +865,7 @@ $('#app').addEventListener('click', async event => {
       if (!A.ranges[info.key].length) A.ranges[info.key] = codes.slice(0, 2);
       A.memRevealed = []; A.memorizeFilter = 'all'; A.target = 20; savePreferences(); renderKeepScroll(); return;
     }
-    if (d.memorizeRange) { A.memorizeRange = d.memorizeRange; if (A.data.profile.division === 'middle') A.middleRange = d.memorizeRange; A.memRevealed = []; A.memorizeFilter = 'all'; savePreferences(); renderKeepScroll(); return; }
+    if (d.memorizeRange) { A.memorizeRange = d.memorizeRange; A.vocabPickOpen = false; if (A.data.profile.division === 'middle') A.middleRange = d.memorizeRange; A.memRevealed = []; A.memorizeFilter = 'all'; savePreferences(); renderKeepScroll(); return; }
     if (d.memorizeFilter) { A.memorizeFilter = d.memorizeFilter === 'starred' ? 'starred' : 'all'; savePreferences(); render(); return; }
     if (d.memorizeRevealAll) { A.memorizeShowAll = d.memorizeRevealAll === 'show'; render(); return; }
     if (d.memorizeWord) {
@@ -915,7 +956,7 @@ $('#app').addEventListener('click', async event => {
     // V13.75 teacher screens: 챙겨야 할 학생 tabs, student filters and sorting, result views, ranges.
     if (d.careTab) {
       A.careTab = d.careTab; A.careAll = false; renderKeepScroll();
-      if (b.classList.contains('kpi')) setTimeout(() => $('#care-panel')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 60);
+      if (b.classList.contains('kpi') || b.classList.contains('tt-num')) setTimeout(() => $('#care-panel')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 60);
       return;
     }
     if (d.careAll !== undefined) { A.careAll = !A.careAll; renderKeepScroll(); return; }
@@ -1008,7 +1049,7 @@ $('#app').addEventListener('click', async event => {
     if (d.disputeGlobal) { await resolveDispute(d.disputeGlobal, 'approve_global', b); return; }
     if (d.disputeOnce) { await resolveDispute(d.disputeOnce, 'approve_once', b); return; }
     if (d.disputeReject) { await resolveDispute(d.disputeReject, 'reject', b); return; }
-    if (d.action === 'refresh') { buttonBusy(b); await refresh(); render(); toast('최신 기록으로 업데이트했어요.'); }
+    if (d.action === 'refresh') { buttonBusy(b); clearTeacherOverview(); await refresh(); render(); toast('최신 기록으로 업데이트했어요.'); }
     if (d.action === 'start-exam-run') {
       const runMode = A.examKind === 'test' ? 'test' : 'practice';
       A.practiceRunMode = runMode; savePreferences(); buttonBusy(b);
@@ -1099,7 +1140,7 @@ $('#app').addEventListener('click', async event => {
     if (d.action === 'class-tv') { A.screen = 'class-tv'; window.scrollTo(0, 0); return openClassTv(A, async () => { A.screen = null; try { await refresh(); } catch {} render(); }); }
     if (d.action === 'class-tv-link') return classTvLink();
     // V13.149 교실 게임(보물 사냥 · 반 전체 낚시): 만들면 바로 TV 화면.
-    if (d.action === 'party-new') return partyCreateModal(A, party => { window.scrollTo(0, 0); openPartyTv(A, party, async () => { A.screen = null; try { await refresh(); } catch {} render(); }); });
+    if (d.action === 'party-new') return partyNew();
     if (d.action === 'tournament-cancel') return cancelTournament(d.id, b);
     if (d.action === 'battle-cross-school') return toggleCrossSchool(b);
     if (d.action === 'trim-check') return trimCheck(b);
@@ -1133,12 +1174,13 @@ $('#app').addEventListener('change', event => {
   if (input.dataset.rankModeSelect !== undefined) { A.rankMode = input.value; savePreferences(); render(); }
 });
 
-async function performTeacherContextSwitch(kind, value) {
+async function performTeacherContextSwitch(kind, value, after = null) {
   const generation = ++contextGeneration;
   const endpoint = kind === 'division' ? '/teacher/division' : '/teacher/school';
   const payload = kind === 'division' ? { division: value } : { school_id: value };
   const selectors = $$('#teacher-division,#teacher-school');
   selectors.forEach(select => select.disabled = true);
+  $$('[data-scope]').forEach(chip => chip.disabled = true); // V13.252 보는 범위 칩
   try {
     await api(endpoint, payload, 'PATCH');
     if (generation !== contextGeneration) return;
@@ -1153,11 +1195,33 @@ async function performTeacherContextSwitch(kind, value) {
     toast(kind === 'division'
       ? `${A.data.profile.active_division === 'middle' ? '중등부' : '고등부'} 관리 화면으로 변경했어요.`
       : `${A.data.profile.active_school} 관리 화면으로 변경했어요.`);
+    after?.();
   } catch (error) {
     if (generation !== contextGeneration) return;
     render();
     toast(error.message);
   }
+}
+// V13.252 선생님 보는 범위: 'all'이면 전체 보기(맡은 모든 학교 요약), 학교 id면 그 학교(다른 부 학교면 부도 함께 바뀐다).
+// after: 학교로 바꾼 뒤 할 일(학생 기록 열기 · 학교가 필요한 기능 열기). 고른 범위는 이 폰에 기억한다.
+function setTeacherAll(on) { A.teacherAll = !!on; try { localStorage.setItem('sumus:teacher-all:' + A.data.profile.id, on ? '1' : '0'); } catch {} }
+function chooseTeacherScope(value, after = null) {
+  $$('.tt-pop[open]').forEach(pop => pop.open = false);
+  if (value === 'all') { setTeacherAll(true); A.scopeClass = ''; A.search = ''; render(); window.scrollTo(0, 0); return; }
+  setTeacherAll(false);
+  if (value === A.data.profile.active_school_id) { render(); after?.(); return; }
+  A.scopeClass = ''; A.search = '';
+  return performTeacherContextSwitch('school', value, after);
+}
+const partyNew = () => partyCreateModal(A, party => { window.scrollTo(0, 0); openPartyTv(A, party, async () => { A.screen = null; try { await refresh(); } catch {} render(); }); });
+const SCHOOL_ACTIONS = { 'add-student': ['학생 등록', () => addStudent()], notice: ['공지 보내기', () => noticeModal()], gift: ['코인 선물', () => giftModal([])], 'party-new': ['교실 게임', () => partyNew()] };
+// 전체 보기에서 학교가 필요한 기능(학생 등록 · 공지 · 코인 선물 · 교실 게임): 학교를 고르면 그 학교 화면으로 가서 바로 연다.
+function pickSchoolModal(action) {
+  const [label, run] = SCHOOL_ACTIONS[action] || [];
+  if (!run) return;
+  const schools = A.data.all_schools?.length ? A.data.all_schools : A.data.schools;
+  const close = modal(`<h2>어느 학교에서 할까요?</h2><p>${esc(label)}: 학교마다 따로 해요. 학교를 고르면 그 학교 화면으로 가서 바로 열려요.</p><div class="tt-pick-list">${schools.map(s => `<button type="button" data-pick-go="${esc(s.id)}"><b>${esc(s.name)}</b><small>${s.division === 'middle' ? '중등' : '고등'}</small>${icon('chevron')}</button>`).join('')}</div>`, label);
+  $$('[data-pick-go]').forEach(btn => btn.onclick = () => { close(); chooseTeacherScope(btn.dataset.pickGo, run); });
 }
 function requestTeacherContextSwitch(kind, value, input) {
   const currentValue = kind === 'division' ? A.data.profile.active_division : A.data.profile.active_school_id;
@@ -1230,7 +1294,7 @@ function bindPageForms() {
     };
   }
 }
-async function logout() { await api('/logout', {}); clearInterval(poll); leaveSession(); A.data = null; A.ranges = {}; A.style = null; A.examForm = null; A.examFormDirty = false; $('#modal-root').innerHTML = ''; loginView(); }
+async function logout() { await api('/logout', {}); clearInterval(poll); leaveSession(); A.data = null; A.ranges = {}; A.style = null; A.examForm = null; A.examFormDirty = false; A.teacherAll = undefined; A.scopeClass = ''; clearTeacherOverview(); $('#modal-root').innerHTML = ''; loginView(); }
 async function resolveDispute(id, action, button) {
   const messages = {
     approve_global: '이 표현을 모든 학생의 정답으로 인정할까요? 허용 뜻 DB에 저장되고 같은 이의제기가 자동 재채점됩니다.',

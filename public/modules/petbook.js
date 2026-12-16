@@ -40,7 +40,7 @@ function soonCard(key) {
   const c = CHARACTERS[key], tier = c.series ? (c.group === 'bug' ? '곤충' : '공룡') : c.mythic ? '신화' : c.epic ? '영웅' : ZODIAC_PET_KEYS.includes(key) ? '12지' : '기본';
   const lock = c.mythic ? 'pet-legend-locked' : c.epic ? 'pet-epic-locked' : 'pet-locked';
   return `<article class="pb-card pb-soon ${c.mythic ? 'mythic' : c.epic ? 'epic' : ''} unmet" style="--pc:${c.color};--pl:${c.light};--ps:${c.soft}" aria-label="곧 만나는 펫">
-    <header><span class="pb-no">NEW</span><b>???</b><span class="pb-type">${esc(c.type)}</span><span class="pb-soon-tag">${tier}</span></header>
+    <header><span class="pb-no">새 펫</span><b>???</b><span class="pb-type">${esc(c.type)}</span><span class="pb-soon-tag">${tier}</span></header>
     <div class="pb-soon-art"><img src="/assets/ui/${lock}.webp" alt="" width="96" height="96" loading="lazy" decoding="async" draggable="false"></div>
     <footer><span class="pb-skill lock">${icon('lock')}곧 만나요</span><small>그림을 그리고 있어요. 그림이 오면 ${c.series ? `${esc(SERIES_EGG.name)}에서` : c.mythic ? '모든 알에서 아주 낮은 확률로' : c.epic ? '영웅 알에서' : '랜덤 알에서'} 만날 수 있어요</small></footer>
   </article>`;
@@ -54,7 +54,7 @@ export function petBookPage(A) {
   const metOf = keys => keys.filter(mine).length;
   const pct = Math.round(met / all.length * 100);
   return `<button type="button" class="page-back-v1368" data-go="me">${icon('back')}나</button>
-    <div class="page-heading pb-head"><span class="premium-eyebrow">PET DEX</span><h1>펫 도감</h1><p>만난 펫은 자란 모습까지, 아직 못 만난 펫은 그림자로 보여요.</p></div>
+    <div class="page-heading pb-head"><h1>펫 도감</h1><p>만난 펫은 자란 모습까지, 아직 못 만난 펫은 그림자로 보여요.</p></div>
     <section class="pb-progress" aria-label="도감 진행">
       <div><b>${num(met)}</b><span>/ ${num(all.length)} 마리 만났어요</span></div>
       <i style="--p:${pct}%" aria-hidden="true"></i>

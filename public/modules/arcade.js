@@ -57,7 +57,7 @@ const tierTag = tier => `<span class="ga-tier t-${tier}">${GACHA_TIERS[tier].nam
 export function arcadePage(A) {
   // V13.206 테스트 앱 · 로컬은 학습 탭 같은 메뉴(playground-menu.js). 화면 전체를 draw()가 그린다.
   if (pgMenuOn()) return '<div data-arcade data-arcade-view="menu" data-arcade-menu="1"></div>';
-  return `<div class="page-heading arcade-head">${uiArt('arcade', 'arcade-head-art')}<span class="premium-eyebrow">COIN ARCADE</span><h1>놀이터</h1><p>낚시 · 짝 맞추기 · 벽 통과 · 펫 아레나 · 몬스터 사냥 · 인형뽑기 · 10초 맞추기, 모은 코인으로 뽑기와 알 상점, 그리고 교실 게임.</p></div>
+  return `<div class="page-heading arcade-head">${uiArt('arcade', 'arcade-head-art')}<h1>놀이터</h1><p>낚시 · 짝 맞추기 · 벽 통과 · 펫 아레나 · 몬스터 사냥 · 인형뽑기 · 10초 맞추기, 모은 코인으로 뽑기와 알 상점, 그리고 교실 게임.</p></div>
     <button type="button" class="arcade-wallet" data-action="coins" aria-label="코인 지갑 열기"><span>${coin()}<b id="ga-balance">${num(A.data.stats?.points_balance || 0)}</b> 코인</span><small>코인 지갑 ${icon('chevron')}</small></button>
     ${gamesSection(A, { fishing: FISHING_ART, match: MATCH_ART, hunt: HUNT_ART, claw: CLAW_ART })}
     <div data-arcade></div>
@@ -66,7 +66,7 @@ export function arcadePage(A) {
 // V13.68: decorations pulled from the retired capsule machine, under 나 (only for their owners).
 export function gachaBookPage() {
   return `<button type="button" class="page-back-v1368" data-go="me">${icon('back')}나</button>
-    <div class="page-heading arcade-head"><span class="premium-eyebrow">MY COLLECTION</span><h1>모은 꾸미기</h1><p>예전 뽑기 머신에서 모은 오라와 칭호예요. 눌러서 착용해요.</p></div>
+    <div class="page-heading arcade-head"><h1>모은 꾸미기</h1><p>예전 뽑기 머신에서 모은 오라와 칭호예요. 눌러서 착용해요.</p></div>
     <div data-arcade data-arcade-view="book"></div>`;
 }
 // V13.107 알 상점: a stand on the page like the capsule machine and 가위바위보, the two eggs side by
@@ -122,7 +122,7 @@ function seriesSlot(A) {
   return `<div class="egg-slot series${se.done ? ' done' : ''}">
     <div class="egg-slot-art" aria-hidden="true">${uiArt(SERIES_EGG_ART)}</div>
     <div class="egg-season-text">
-      <span class="egg-slot-tag">🦕 곤충 · 공룡 시리즈${seriesEggNew(se) ? '<em class="egg-tab-new">NEW</em>' : ''}</span>
+      <span class="egg-slot-tag">🦕 곤충 · 공룡 시리즈${seriesEggNew(se) ? '<em class="egg-tab-new">새 알</em>' : ''}</span>
       <b class="egg-slot-name">곤충 · 공룡 알</b>
       <small class="egg-slot-sub">${se.done ? '곤충 · 공룡 친구를 다 모았어요' : `못 만난 친구 ${num(se.left)}마리 · 중복 없음`}</small>
       <em class="egg-series-prog">곤충 ${num(se.bug.owned)}/${num(se.bug.total)} · 공룡 ${num(se.dino.owned)}/${num(se.dino.total)}${legend && !se.done ? ` · 전설 렉스 ${legend}%` : ''}${se.done ? '' : ` · 다 모으면 특별 테두리 + ${num(se.reward?.coins || 0)}코인`}</em>
@@ -151,8 +151,9 @@ function legendSlot(A) {
   </div>`;
 }
 function shopHtml(A) {
-  return `<section class="egg-stand" id="egg-stand">
-    <div class="egg-stand-head"><div><small>PET EGG SHOP</small><h2>알 상점</h2></div><span class="egg-stand-wallet">${coin()}<b>${num(A.data.stats?.points_balance || 0)}</b></span></div>
+  // V13.251 알 상점은 한 겹(바깥 초록 카드 없이 알 카드만). 코인은 위쪽 코인 칩 한 곳에만 둔다.
+  return `<section class="egg-stand flat-v13251" id="egg-stand">
+    <div class="egg-stand-head"><div><h2>알 상점</h2></div></div>
     <p class="egg-stand-lead">새 알은 바로 파트너가 되고, 함께 공부하면 <b>Lv.3</b>에 태어나요.</p>
     ${seasonSlot(A)}
     ${seriesSlot(A)}

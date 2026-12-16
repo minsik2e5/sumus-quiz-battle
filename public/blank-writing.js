@@ -69,7 +69,7 @@ function addStyles() {
     .bw-tool:disabled{opacity:.35}
     .bw-tool.on{background:#fff7e8;border-color:#f5d9a0;color:#9a5b09}
     .bw-hintline{margin-top:12px;padding:10px 12px;border-radius:12px;background:#fff7e8;color:#8b5b13;font-size:14px;font-weight:750;line-height:1.7;word-break:break-all}
-    .bw-hintline b{letter-spacing:.04em;font-family:ui-monospace,SFMono-Regular,Menlo,monospace}
+    .bw-hintline b{letter-spacing:.04em;font-family:var(--font)}
     .bw-area{width:100%;min-height:128px;padding:13px 14px;border:2px solid #cfd8ec;border-radius:15px;background:#fff;color:#172033;font-size:17px;line-height:1.6;font-weight:600;resize:vertical;outline:none;box-sizing:border-box}
     .bw-area:focus{border-color:#3f6df3;box-shadow:0 0 0 3px rgba(63,109,243,.16)}
     .bw-area.ok{border-color:#12b76a;background:#ecfdf3}

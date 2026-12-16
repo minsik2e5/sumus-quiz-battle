@@ -208,9 +208,14 @@ export async function runNeEtymChecks(assert, expectStatus) {
   const ui = source('../public/modules/common-book.js'), studentUi = source('../public/modules/student.js'), app = source('../public/app.js'), battleUi = source('../public/modules/battle.js');
   assert(ui.includes('/shared-words?book=') && ui.includes('표제어만') && ui.includes('파생어만') && ui.includes('disabled') && /kindChipsShown[^\n]*'d'\) > 0/.test(ui),
     'V13.253 화면: 단원은 GET /shared-words로 받고, [전체] [표제어만] [파생어만] 칩은 파생어가 없으면 숨기고 0개 유형은 누를 수 없다');
-  assert(studentUi.includes("['final', 'midterm', SHARED_PERIOD]") && studentUi.includes('unitKindRow(A, activeCode)') && studentUi.includes('sel.kindChips') && studentUi.includes('kinds: true')
+  assert(studentUi.includes("['final', 'midterm', SHARED_PERIOD]") && (studentUi.match(/unitKindRow\(A, active\)/g) || []).length === 2 /* V13.257 #321 범위 고르기 두 겹(접힌 줄 · 한 범위) 아래 */ && studentUi.includes('sel.kindChips') && studentUi.includes('kinds: true')
     && app.includes("data-assign-kind") && app.includes('withKind(A, getRanges(A, A.school, examRangeGrade') && battleUi.includes("data-rs-kind") && battleUi.includes('data-yb="kind"'),
   'V13.253 칩 자리: 단어 학습(카드 외우기 포함) · 연습 문제 · 범위 고르기 · 선생님 시험 · 과제 만들기 · 야차전 범위');
+  // V13.257 #321 단어 학습 범위 고르기(시험 · 종류 한 줄 칩)와 합침: 공용 단어장 묶음은 종류로 나누지 않고 책 이름 칩 한 칸,
+  // 중학생도 공용 단어장이 같이 보이면 [학교 책] [능률VOCA 어원편] 칩, 범위 칩 숫자는 공용 단원 개수(lessonCounts).
+  assert(studentUi.includes('if (middle && groups.length < 2) return') && studentUi.includes('if (middle || group.period === SHARED_PERIOD) return [{') && studentUi.includes('c.whole || c.type === A.memorizeRangeType')
+    && /function vocabRangePicker[\s\S]*?lessonCounts\(A, code, state\.words\)/.test(studentUi),
+  'V13.257 단어 학습 범위 고르기 칩에 공용 단어장 묶음이 한 칸으로 들어가고, 중학생도 묶음을 바꿀 수 있다');
   assert(source('./build-assets.mjs').includes('"v13253.css"') && source('../public/v13253.css').includes('.word-kind-chips-v13253') && source('../public/v13253.css').includes('.ne-head-v13253'),
     'V13.253 칩 · 표제어 줄 CSS(v13253.css)가 CSS 묶음에 들어 있다');
   for (const [file, text] of [['dungeon', source('../public/modules/dungeon.js')], ['arcade-games', source('../public/modules/arcade-games.js')], ['party-tv', source('../public/modules/party-tv.js')]]) {

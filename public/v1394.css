@@ -7,7 +7,7 @@
   background:radial-gradient(120% 70% at 18% 100%,rgba(127,224,184,.22),transparent 60%),radial-gradient(90% 60% at 100% 0,rgba(244,198,79,.18),transparent 55%),linear-gradient(160deg,var(--ya-ink) 0%,var(--ya-night) 58%,var(--ya-moss) 100%);
   box-shadow:0 18px 40px -22px rgba(6,24,20,.85),inset 0 1px 0 rgba(255,255,255,.08)}
 .ya-hero-sky{position:absolute;inset:0;z-index:-1;pointer-events:none}
-.ya-hero-sky b{position:absolute;right:-6px;top:38px;writing-mode:vertical-rl;font-size:86px;line-height:1;font-weight:900;letter-spacing:6px;color:rgba(255,255,255,.045);font-family:"Noto Serif KR","Nanum Myeongjo",serif}
+.ya-hero-sky b{position:absolute;right:-6px;top:38px;writing-mode:vertical-rl;font-size:86px;line-height:1;font-weight:900;letter-spacing:6px;color:rgba(255,255,255,.045);font-family:var(--font)}
 .ya-hero-sky i{position:absolute;width:3px;height:3px;border-radius:50%;background:#fff;opacity:.55;box-shadow:0 0 6px #fff}
 .ya-hero-sky i:nth-child(1){left:62%;top:16%}.ya-hero-sky i:nth-child(2){left:84%;top:46%;opacity:.35}.ya-hero-sky i:nth-child(3){left:44%;top:9%;opacity:.4}
 .ya-hero-head{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:34px}
