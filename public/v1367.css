@@ -42,7 +42,7 @@
 .yb-q-word.meaning{font-size:22px;letter-spacing:0;word-break:keep-all}
 .yb-spell{display:flex;flex-direction:column;gap:10px}
 .yb-spell-slots{display:flex;flex-wrap:wrap;justify-content:center;gap:5px;min-height:44px;padding:4px 0}
-.yb-slot{width:30px;height:40px;border-radius:9px;display:grid;place-items:center;font-size:21px;font-weight:900;text-transform:lowercase;background:#fff;border:2px solid #dfe7e4;color:#1d2b27;font-family:ui-rounded,system-ui,sans-serif}
+.yb-slot{width:30px;height:40px;border-radius:9px;display:grid;place-items:center;font-size:21px;font-weight:900;text-transform:lowercase;background:#fff;border:2px solid #dfe7e4;color:#1d2b27;font-family:var(--font)}
 .yb-slot.gap{width:10px;border:0;background:none}
 .yb-slot.fixed{background:#eef4f2;color:#51736a;border-color:#eef4f2}
 .yb-slot.typed{border-color:#26b39a;animation:v67-pop .14s ease-out}

@@ -121,7 +121,7 @@ export function createStage(field, host) {
   if (typeof window.__arenaTierFix === 'number') { tier = clamp(window.__arenaTierFix | 0, 0, 3); auto = false; }
   T = TIERS[tier];
   let W = 360, H = 400, S = 1, raf = 0, dead = false, last = 0, drawnAt = 0, frac = 1;
-  const family = (() => { try { return getComputedStyle(field).fontFamily || 'system-ui, sans-serif'; } catch { return 'system-ui, sans-serif'; } })();
+  const family = (() => { try { return getComputedStyle(field).fontFamily || 'SUIT, sans-serif'; } catch { return 'SUIT, sans-serif'; } })();
   const stats = { tier, tierLog: [], frames: 0, fxMax: 0, bitsMax: 0, sparksMax: 0, glowsMax: 0, smokeMax: 0, debrisMax: 0, ringsMax: 0, numsMax: 0, textsMax: 0, scars: 0, heals: 0, events: 0, fightAt: 0 };
   const reduced = () => !!host.reduced?.();
 
@@ -332,7 +332,7 @@ export function createStage(field, host) {
   function atlas(style, el) {
     const key = style + (style === 'skill' ? el : ''); let a = digits.get(key); if (a) return a;
     const [size, fill, stroke, lw] = NUM[style], fs = size * S * 1.4, cw = Math.ceil(fs * .68), ch = Math.ceil(fs * 1.3), c = mk(cw * 10, ch), g = c.getContext('2d');
-    g.font = `900 ${fs}px ${family}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round';
+    g.font = `800 ${fs}px ${family}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round';
     for (let d = 0; d < 10; d++) {
       const x = d * cw + cw / 2, y = ch / 2;
       g.fillStyle = 'rgba(0,0,0,.5)'; g.fillText(String(d), x, y + 2 * S * 1.4);
@@ -353,7 +353,7 @@ export function createStage(field, host) {
   function textSprite2(text, style) {
     const [kind, arg] = style.split('|');
     if (kind === 'tag2') {
-      const fs = 15 * S, font = `900 ${fs}px ${family}`, m = mk(4, 4).getContext('2d'); m.font = font;
+      const fs = 15 * S, font = `800 ${fs}px ${family}`, m = mk(4, 4).getContext('2d'); m.font = font;
       const bw = 2 * S, padX = 10 * S, w = Math.ceil(m.measureText(text).width + padX * 2 + bw * 2), h = Math.ceil(fs * 1.7), c = mk(w, h), g = c.getContext('2d');
       g.font = font; g.textAlign = 'center'; g.textBaseline = 'middle';
       g.beginPath(); if (g.roundRect) g.roundRect(bw / 2, bw / 2, w - bw, h - bw, (h - bw) / 2); else g.rect(bw / 2, bw / 2, w - bw, h - bw);
@@ -361,7 +361,7 @@ export function createStage(field, host) {
       g.fillStyle = '#fff'; g.fillText(text, w / 2, h / 2 + S * .5);
       return { c, w: w / S, h: h / S };
     }
-    const shout = kind === 'shout', fs = (shout ? 34 : 17) * S, font = `${shout ? 'italic ' : ''}900 ${fs}px ${family}`, m = mk(4, 4).getContext('2d'); m.font = font;
+    const shout = kind === 'shout', fs = (shout ? 34 : 17) * S, font = `${shout ? 'italic ' : ''}800 ${fs}px ${family}`, m = mk(4, 4).getContext('2d'); m.font = font;
     const lw = (shout ? 3.2 : 1.6) * S, w = Math.ceil(m.measureText(text).width + lw * 2 + fs * .3), h = Math.ceil(fs * 1.5), c = mk(w, h), g = c.getContext('2d');
     g.font = font; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round';
     g.fillStyle = 'rgba(0,0,0,.5)'; g.fillText(text, w / 2, h / 2 + 2.5 * S);
@@ -374,7 +374,7 @@ export function createStage(field, host) {
   function textSprite(text, style) {
     const key = style + '|' + text; let s = texts.get(key); if (s) return s;
     if (style.startsWith('tag2|') || style.startsWith('shout|') || style === 'status') { s = textSprite2(text, style); if (texts.size > 160) texts.clear(); texts.set(key, s); return s; }
-    const [size, fill, stroke, lw, bg, flat] = POP[style] || POP.base, fs = size * S, font = `900 ${fs}px ${family}`;
+    const [size, fill, stroke, lw, bg, flat] = POP[style] || POP.base, fs = size * S, font = `800 ${fs}px ${family}`;
     const m = mk(4, 4).getContext('2d'); m.font = font;
     const tw = m.measureText(text).width, px = bg ? (style.startsWith('tag') ? 6 : style.startsWith('emote') ? 11 : 9) * S : 4 * S, w = Math.ceil(tw + px * 2 + (lw || 0) * 2 * S), h = Math.ceil(fs * (bg ? 1.55 : 1.45));
     const c = mk(w, h), g = c.getContext('2d'); g.font = font; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round';
