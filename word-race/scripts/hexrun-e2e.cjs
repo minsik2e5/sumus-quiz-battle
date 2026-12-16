@@ -69,10 +69,12 @@ const FAKE = ['홍길동', '김하나', '이두리', '박세찬', '강바다', '
       const edge = [];
       await tpS('touchStart', [{ x: 2, y: vwh[1] - 3, id: 1 }]); await sleep(900); let q8 = await rdIn(); await tpS('touchEnd', []); await sleep(200);
       edge.push({ name: '8 화면 왼쪽·아래 가장자리에서 시작해 가만히', in: q8, pass: q8.x === 0 && q8.y === 0 });
-      await tpS('touchStart', [{ x: sx, y: sy, id: 1, radiusX: 50, radiusY: 50 }]); await tpS('touchMove', [{ x: sx + 60, y: sy, id: 1, radiusX: 50, radiusY: 50 }]); await sleep(300); let q9 = await rdIn(); await tpS('touchEnd', []); await sleep(200);
-      edge.push({ name: '9 큰 접촉(손바닥) 무시', in: q9, pass: q9.x === 0 && q9.y === 0 });
+      await tpS('touchStart', [{ x: 6, y: sy, id: 1, radiusX: 60, radiusY: 60 }]); await tpS('touchMove', [{ x: 12, y: sy, id: 1, radiusX: 60, radiusY: 60 }]); await sleep(300); let q9 = await rdIn(); await tpS('touchEnd', []); await sleep(200);
+      edge.push({ name: '9 왼쪽 끝에 닿은 큰 접촉(손바닥, 폭 120) 무시', in: q9, pass: q9.x === 0 && q9.y === 0 });
+      await tpS('touchStart', [{ x: sx, y: sy, id: 1, radiusX: 30, radiusY: 30 }]); await tpS('touchMove', [{ x: sx + 55, y: sy - 10, id: 1, radiusX: 30, radiusY: 30 }]); await sleep(300); let q9b = await rdIn(); await tpS('touchEnd', []); await sleep(200);
+      edge.push({ name: '9b 안드로이드처럼 큰 엄지(반지름 30)도 가운데면 반응', in: q9b, pass: Math.abs(q9b.x) + Math.abs(q9b.y) > 20 });
       await tpS('touchStart', [{ x: sx, y: sy, id: 1 }]); await tpS('touchMove', [{ x: sx + 55, y: sy - 10, id: 1 }]); await sleep(300); let q10 = await rdIn(); await tpS('touchEnd', []); await sleep(200);
-      edge.push({ name: '10 정상 중앙 터치-드래그는 그대로', in: q10, pass: q10.x > 20 });
+      edge.push({ name: '10 정상 중앙 터치-드래그는 그대로', in: q10, pass: Math.abs(q10.x) + Math.abs(q10.y) > 20 });
       await tpS('touchStart', [{ x: 31, y: vwh[1] - 31, id: 1 }]); await sleep(900); let q11 = await rdIn(); await tpS('touchEnd', []); await sleep(200);
       edge.push({ name: '11 안전선 바로 안쪽에서 시작해도 시작 편향 0', in: q11, pass: q11.x === 0 && q11.y === 0 });
       R.edgeScenarios = edge; R.edgeAllPass = edge.every((x) => x.pass);

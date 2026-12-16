@@ -1710,3 +1710,15 @@ html.season-winter .tcell.step .face { stroke: #EAF3FF; }
 .hl-top { display: flex; align-items: center; justify-content: space-between; font-size: 15px; }
 .hl-top button { padding: 6px 12px; border-radius: 12px; background: var(--soft); font-weight: 800; }
 .hx-log pre { flex: 1; overflow: auto; font: 11px/1.45 ui-monospace, Menlo, monospace; white-space: pre-wrap; word-break: break-all; margin: 0; -webkit-user-select: text; user-select: text; }
+
+/* 늦게 들어와 구경만 하는 친구: 패드를 그냥 지우지 않고 큰 안내로 */
+.hx-note.big { top: 64px; max-width: 86%; white-space: normal; text-align: center; font-size: 18px; line-height: 1.35; padding: 12px 18px; border-radius: 22px; background: #fff; color: var(--ink); box-shadow: 0 0 0 3px var(--pink) inset, var(--sh); }
+
+/* 안내 글자·카드는 터치를 가로채지 않는다 (조이스틱 영역 위에 떠 있어도 손가락이 조이스틱에 닿게) */
+.hx-note, .hx-rule, .hx-count, .hx-msg, .hx-me, .hx-corner, .hx-emos { pointer-events: none; }
+
+/* 가로 화면(3D): 조이스틱 영역도 왼쪽 절반 전체, 점프는 오른쪽 아래 */
+@media (orientation: landscape) and (max-height: 560px) {
+  #s-hex.hx-3d .hx-stick { position: fixed; left: 0; top: 44px; bottom: 0; width: 50vw; height: auto; grid-area: auto; }
+  #s-hex.hx-3d .hx-jumpz { position: fixed; right: 0; bottom: 0; width: 50vw; height: 56%; grid-area: auto; }
+}

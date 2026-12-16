@@ -498,3 +498,17 @@ test('여러 판 중간 결과: hexRound.nextAt 이 다음 판 시작 시각(약
   for (let k = 0; k < 60 && !hr; k++) { S.advance(1000); hr = last(S.sent, 'hexRound', 'host'); }
   assert.ok(hr && hr.nextAt > S.now() && hr.nextAt - S.now() <= 9000);
 });
+
+test('늦게 들어온 친구는 그 판엔 구경만, "한 번 더"·다음 판부터는 선수로 들어간다', () => {
+  const S = startGame({ n: 2, sec: 30, extra: { hexRounds: 3 } });
+  const { g, sent, advance } = S;
+  advance(3000 + 1000);
+  const late = g.join({ name: '조은비' }).pid;
+  assert.equal(g.players.get(late).out, true);
+  assert.equal(g.hex.idx.has(late), false, '이번 판 명단엔 없음');
+  for (let k = 0; k < 60 && !last(sent, 'hexRound', 'host'); k++) advance(1000);
+  advance(9500);   // 다음 판 시작
+  assert.equal(g.hex.session.round, 2);
+  assert.equal(g.hex.idx.has(late), true, '다음 판부터 선수');
+  assert.equal(g.players.get(late).out, false);
+});

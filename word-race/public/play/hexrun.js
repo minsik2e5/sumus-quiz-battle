@@ -222,6 +222,14 @@ export function createHexrun(ctx) {
       return;
     }
     DG.srv = { x: sx, y: sy };
+    // 진단: 서버가 '땅 위를 달리는 중'(mode 0)이라는데 그 아래 칸이 화면상 사라진 상태가 500ms 넘게 이어지면 기록 (바닥을 뚫고 가는 것처럼 보이는 원인 추적용)
+    if (mode === 0 && H.sb && H.st) {
+      const cid = cellOf(layer, sx, sy);
+      if (cid >= 0 && H.st[cid] === 2) {
+        if (!DG.holeT0) DG.holeT0 = clk;
+        else if (clk - DG.holeT0 > 500 && !DG.holeCnt) { DG.holes = (DG.holes || 0) + 1; DG.holeLast = { x: +sx.toFixed(2), y: +sy.toFixed(2), layer, k: H.k ?? null, cell: cid }; DG.holeCnt = true; }
+      } else { DG.holeT0 = 0; DG.holeCnt = false; }
+    }
     if (hard) { H.camSnap = true; snap(layer, sx, sy, svx, svy); return; }
     if (layer !== H.layer) { snap(layer, sx, sy, svx, svy); return; }
     // 서버 위치는 왕복 시간만큼 늦다: 그만큼 전의 내 위치와 비교한다
@@ -393,16 +401,10 @@ export function createHexrun(ctx) {
     const z = E.stickZone;
     const guard = (e) => e.preventDefault();
     for (const el of [E.hxPad, E.hxCard]) { el.addEventListener('contextmenu', guard); el.addEventListener('touchstart', guard, { passive: false }); el.addEventListener('touchmove', guard, { passive: false }); }
-    z.addEventListener('pointerdown', (e) => {
-      if (!canPlay() || ST.pid != null) return;
-      e.preventDefault();
-      DG.ptr = { x: Math.round(e.clientX), y: Math.round(e.clientY), w: Math.round(e.width || 0), h: Math.round(e.height || 0), t: e.pointerType || '' };
-      // 손바닥·화면 가장자리에 닿은 쥐는 손은 조이스틱으로 보지 않는다 (가장자리 약 28px 안, 접촉 면적이 큰 터치)
-      const EDGE = 28, bigTouch = (e.pointerType === 'touch' || e.pointerType === 'pen') && (e.width >= 40 || e.height >= 40);
-      if (e.clientX < EDGE || e.clientX > window.innerWidth - EDGE || e.clientY > window.innerHeight - EDGE || bigTouch) { DG.palm = (DG.palm || 0) + 1; return; }
-      ST.pid = e.pointerId; ST.lastEv = performance.now(); ST.moving = false;
+    // 조이스틱 시작: 원점은 손가락이 닿은 바로 그 점 (안쪽으로 밀어 넣지 않는다 → 처음부터 한쪽으로 기우는 일이 없음). 링 그림만 화면 안으로 보정
+    const startStick = (e) => {
+      ST.pid = e.pointerId; ST.lastEv = performance.now(); ST.moving = false; ST.rej = null;
       try { z.setPointerCapture(e.pointerId); } catch { /* */ }
-      // 원점은 손가락이 닿은 바로 그 점 (안쪽으로 밀어 넣지 않는다 → 처음부터 한쪽으로 기우는 일이 없음). 링 그림만 화면 안으로 보정
       ST.ox = e.clientX; ST.oy = e.clientY;
       const r = z.getBoundingClientRect(), m = ST.R + 6;
       ST.bx = r.width > m * 2 ? clamp(ST.ox, r.left + m, r.right - m) : r.left + r.width / 2;
@@ -410,6 +412,30 @@ export function createHexrun(ctx) {
       z.classList.add('on');
       placeBase({ x: ST.bx, y: ST.by });
       dragStick(e);
+    };
+    // 손바닥으로만 거른다: 화면 가장자리(약 16px 안)에 닿았고 + 접촉이 아주 클 때(≥110px) = 쥐는 손. 작은 접촉은 가장자리여도 '가장자리' 로만 보류했다가
+    // 손가락이 안쪽(28px 밖)으로 들어오면 그때부터 조이스틱으로 인정한다. 접촉 크기만으로는 거르지 않는다(안드로이드는 평범한 엄지도 폭 40px 이상으로 잡힘)
+    const EDGE = 16, INNER = 28, PALM = 110;
+    const insideSafe = (x, y) => x >= INNER && x <= window.innerWidth - INNER && y <= window.innerHeight - INNER;
+    const nearEdge = (x, y) => x < EDGE || x > window.innerWidth - EDGE || y > window.innerHeight - EDGE;
+    const bigContact = (e) => (e.pointerType === 'touch' || e.pointerType === 'pen') && ((e.width || 0) >= PALM || (e.height || 0) >= PALM);
+    z.addEventListener('pointerdown', (e) => {
+      if (!canPlay()) return;
+      if (ST.pid != null) {   // 이전 손가락이 풀리지 않고 남은 경우(400ms 넘게 소식 없음)는 정리하고 새 터치를 받는다
+        if (performance.now() - ST.lastEv <= 400) return;
+        DG.stale = (DG.stale || 0) + 1; releaseAll(true);
+      }
+      e.preventDefault();
+      DG.ptr = { x: Math.round(e.clientX), y: Math.round(e.clientY), w: Math.round(e.width || 0), h: Math.round(e.height || 0), t: e.pointerType || '' };
+      const edge = nearEdge(e.clientX, e.clientY), big = bigContact(e);
+      if (edge && big) { DG.palm = (DG.palm || 0) + 1; DG.last = 'palm'; ST.rej = { id: e.pointerId, why: 'palm' }; return; }
+      if (edge) { DG.edge = (DG.edge || 0) + 1; DG.last = 'edge'; ST.rej = { id: e.pointerId, why: 'edge' }; return; }
+      if ((e.width || 0) >= 260 || (e.height || 0) >= 260) { DG.size = (DG.size || 0) + 1; DG.last = 'size'; ST.rej = { id: e.pointerId, why: 'size' }; return; }
+      startStick(e);
+    });
+    // 보류한 터치(가장자리 시작)가 안쪽으로 들어오면 그 지점을 원점으로 시작
+    z.addEventListener('pointermove', (e) => {
+      if (ST.pid == null && ST.rej && e.pointerId === ST.rej.id && canPlay() && ST.rej.why !== 'palm' && ST.rej.why !== 'size' && insideSafe(e.clientX, e.clientY) && !bigContact(e)) { e.preventDefault(); DG.late = (DG.late || 0) + 1; startStick(e); }
     });
     z.addEventListener('pointermove', (e) => { if (e.pointerId === ST.pid) { e.preventDefault(); ST.lastEv = performance.now(); dragStick(e); } });
     const up = (e) => { if (e.pointerId === ST.pid) { releaseAll(true); } };
@@ -483,8 +509,8 @@ export function createHexrun(ctx) {
   }
   function diagText() {
     const rows = DG.samples.slice(-14).map((r) => `${r[0]}s 입력(${r[1]},${r[2]},j${r[3]}) 내(${r[4]},${r[5]}) 서버(${r[6]},${r[7]}) 속도${r[13]} 보정${r[8]}회/${r[9]} fps${r[10]} q${r[11]} ${r[12]}`);
-    const pt = DG.ptr ? `\n손가락 (${DG.ptr.x},${DG.ptr.y}) 원점 (${DG.ptr.ox ?? '-'},${DG.ptr.oy ?? '-'}) 접촉 ${DG.ptr.w}×${DG.ptr.h} ${DG.ptr.t} 기울기 ${DG.ptr.mag ?? '-'} · 손바닥/가장자리 무시 ${DG.palm || 0}회 · 화면 ${window.innerWidth}×${window.innerHeight}` : '';
-    return `보정 ${DG.corrN}회 (합 ${DG.corrSum.toFixed(2)}, 최대 ${DG.corrMax.toFixed(2)}) · 순간이동 ${DG.snaps} · 무시 ${DG.ignored} · 유령입력 ${DG.ghost || 0}${pt}\n품질 ${R3.q} · fps ${Math.round(DG.fps)} · ${S.status || '-'} · 난이도 ${H.level || '-'}\n` + rows.join('\n');
+    const pt = DG.ptr ? `\n손가락 (${DG.ptr.x},${DG.ptr.y}) 원점 (${DG.ptr.ox ?? '-'},${DG.ptr.oy ?? '-'}) 접촉 ${DG.ptr.w}×${DG.ptr.h} ${DG.ptr.t} 기울기 ${DG.ptr.mag ?? '-'} · 거른 터치 palm ${DG.palm || 0} / edge ${DG.edge || 0} / size ${DG.size || 0} · 늦게 인정 ${DG.late || 0} · 묵은 손가락 정리 ${DG.stale || 0} · 화면 ${window.innerWidth}×${window.innerHeight}` : '';
+    return `보정 ${DG.corrN}회 (합 ${DG.corrSum.toFixed(2)}, 최대 ${DG.corrMax.toFixed(2)}) · 순간이동 ${DG.snaps} · 무시 ${DG.ignored} · 유령입력 ${DG.ghost || 0}${pt}\n땅 없는 곳 서있음(서버 기준 500ms↑) ${DG.holes || 0}회${DG.holeLast ? ` 마지막 (${DG.holeLast.x},${DG.holeLast.y}) 층${DG.holeLast.layer} 틱${DG.holeLast.k}` : ''}\n품질 ${R3.q} · fps ${Math.round(DG.fps)} · ${S.status || '-'} · 난이도 ${H.level || '-'}\n` + rows.join('\n');
   }
   function bindDiag() {
     const chip = E.hxTime.parentNode;
@@ -630,15 +656,16 @@ export function createHexrun(ctx) {
       if (cq !== cache.cheerCd) { cache.cheerCd = cq; E.hxCheers.style.setProperty('--cd', String(cq)); E.hxCheers.classList.toggle('cool', cq < 1); }
     }
     // 입력이 안 되는 이유 / 연결 상태 한 줄
-    let note = '', bad = false;
+    let note = '', bad = false, big = false;
     if (S.joined && S.status && S.status !== 'open' && S.status !== 'idle') { note = '연결이 끊겼어요, 다시 연결 중…'; bad = true; }
     else if (S.paused) note = '선생님이 잠깐 멈췄어요';
+    else if (out && H.joinedLate) { note = '지금 판은 구경만 해요 · 다음 판부터 같이 해요'; big = true; }
     else if (out && R3.on) note = H.joinedLate ? '구경 중이에요 · 친구를 응원해요' : `${Math.round((H.lastedMs || 0) / 1000)}초 버텼어요 · 친구를 응원해요`;
     else if (H.pre && !out) note = now() < H.practiceUntil ? '연습 중이에요 — 마음껏 달려 보세요' : '곧 시작해요! 준비하세요';
     else if (!H.running && !H.over) note = '곧 시작해요! 준비하세요';
     else if (H.fall && !out) note = '떨어지는 중이라 움직일 수 없어요';
-    const nk = note + (bad ? '!' : '');
-    if (nk !== cache.note) { cache.note = nk; E.hxNote.hidden = !note; E.hxNote.textContent = note; E.hxNote.classList.toggle('bad', bad); }
+    const nk = note + (bad ? '!' : '') + (big ? '#' : '');
+    if (nk !== cache.note) { cache.note = nk; E.hxNote.hidden = !note; E.hxNote.textContent = note; E.hxNote.classList.toggle('bad', bad); E.hxNote.classList.toggle('big', big); }
   }
 
   /** 연습(10초) 동안은 한 줄 규칙 카드 + 남은 초, 연습이 끝나면 3-2-1 큰 숫자 (조이스틱은 계속 움직임) */
