@@ -54,7 +54,7 @@ export const SCENES = [
   // 학생: 학습 · 시험 · 기록
   S('s-practice', 'ts2', 'go:practice'),
   S('s-vocab', 'ts2', 'go:practice;sel:[data-study=vocab]'),
-  S('s-vocab-textbook', 'ts2', 'go:practice;sel:[data-study=vocab];sel:[data-memorize-range-type=textbook]'),
+  S('s-vocab-textbook', 'ts2', 'go:practice;sel:[data-study=vocab];sel:[data-vocab-range-pick] summary;sel:[data-memorize-combo$=textbook]'), // V13.251 범위 줄을 펼쳐 '기말 교과서' 칩
   S('s-flashcards', 'ts2', 'go:practice;sel:[data-study=vocab];sel:[data-flashcards]'),
   S('s-quick-practice', 'ts4', 'go:practice;sel:[data-quick-practice]'),
   S('s-grammar', 'ts2', 'go:practice;sel:[data-study=grammar]'),

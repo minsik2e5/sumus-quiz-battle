@@ -115,8 +115,8 @@ function wordQuestMeta(state) {
   const achievement = Number(state.achievement_accuracy ?? state.accuracy ?? 0);
   const recentReady = state.achievement_source === 'recent30';
   const scoreLabel = recentReady ? `최근 성취 ${achievement}%` : `정답률 ${achievement}%`;
-  if (state.status === 'perfect') return { label: 'PERFECT MASTER', cls: 'perfect', detail: scoreLabel };
-  if (state.status === 'master') return { label: 'WORD MASTER', cls: 'master', detail: scoreLabel };
+  if (state.status === 'perfect') return { label: '완벽 정복', cls: 'perfect', detail: scoreLabel };
+  if (state.status === 'master') return { label: '정복 완료', cls: 'master', detail: scoreLabel };
   if (state.status === 'needs_work') return { label: '수련 필요', cls: 'needs-work', detail: scoreLabel };
   if (state.status === 'quest') return { label: '깨야 할 퀘스트', cls: 'quest', detail: '아직 미도전' };
   return { label: '정복 진행 중', cls: 'progressing', detail: `${state.attempted}/${state.total} 단어 · ${scoreLabel}` };
@@ -148,12 +148,12 @@ function todayWordQuest(A, goal = 20) {
   return `<div class="section-title compact-home-title"><h2>오늘의 단어 퀘스트</h2><span class="tiny muted">오늘 ${done} / ${goal}</span></div>
     <section class="today-word-quest">
       <div class="today-word-top">
-        <div><span class="eyebrow">WORD QUEST</span><h2>${esc(school)} 시험범위 정복</h2></div>
+        <div><h2>${esc(school)} 시험범위 정복</h2></div>
         <strong class="today-word-percent">${conquest}%</strong>
       </div>
       <div class="today-word-progress"><i style="width:${conquest}%"></i></div>
       <div class="today-word-stats">
-        <span><b>${mastered} / ${totalRanges}</b><small>MASTER</small></span>
+        <span><b>${mastered} / ${totalRanges}</b><small>정복</small></span>
         <span><b>${num(g.today_total || 0)}</b><small>오늘 학습</small></span>
         <span><b>+${num(g.today_xp || 0)}</b><small>오늘 경험치</small></span>
       </div>
@@ -360,7 +360,7 @@ function partnerCard(A) {
     <div class="partner-tools">
       <button type="button" data-go="studio">${icon('user')}내 펫 ${owned}/${total}</button>
       <button type="button" class="partner-titles-btn" data-go="titles" aria-label="칭호 도감 ${titleCount(A)}">${icon('star')}칭호 ${titleCount(A)}${(t.fresh || []).length ? '<i class="partner-new" aria-label="새 칭호">N</i>' : ''}</button>
-      <button type="button" class="partner-shop" data-action="egg-shop" aria-label="알 상점 열기, 가진 코인 ${num(g.points_balance ?? 0)}개">알 상점${seriesEggNew(A.data.series_egg) ? '<em class="egg-tab-new">NEW</em>' : ''}</button>
+      <button type="button" class="partner-shop" data-action="egg-shop" aria-label="알 상점 열기, 가진 코인 ${num(g.points_balance ?? 0)}개">알 상점${seriesEggNew(A.data.series_egg) ? '<em class="egg-tab-new">새 알</em>' : ''}</button>
     </div>
   </section>`;
 }
@@ -499,7 +499,7 @@ function homeRecommendations(A) {
 }
 function home(A) {
   const p = A.data.profile;
-  return `<div class="home-context home-context-v1327"><div><span>SUMUS VOCA</span><b>${esc(p.school || A.school || '학교 미설정')} · ${esc(p.class_name || '')}</b></div></div>
+  return `<div class="home-context home-context-v1327"><div><b>${esc(p.school || A.school || '학교 미설정')} · ${esc(p.class_name || '')}</b></div></div>
     ${rewardEventBanner(A)}${noticeBanner(A)}${legendBanner(A)}${pushPrompt(A)}
     ${noWordsYet(A) ? wordsComingCard(A) : ''}${compactGrowth(A)}${schoolLeagueCard(A)}`;
 }
@@ -555,10 +555,16 @@ function pushPrompt(A) {
 // V13.91 an empty list with its drawn picture (asset list 08-8) once it is in ART_READY.
 const emptyArt = (art, name, title, sub = '') => `<div class="empty-state">${artOr(art, icon(name), 'empty-art')}<h3>${title}</h3>${sub ? `<p>${sub}</p>` : ''}</div>`;
 // V13.91 나 메뉴판: everything else the student can open, as one grid of app-style icons.
-function meMenu(A, { gachaHave, att }) {
+// V13.251 큰 카드 4개(내 펫 · 랭킹 · 칭호 도감 · 펫 도감)와 메뉴 아이콘 줄을 메뉴 하나로 합쳤다(같은 곳으로 가는 길이 한 번만 나온다).
+function meMenu(A, { gachaHave, att, owned = 0, t = titleState(A) }) {
   const s = pushSupport(), stars = (A.memStars || []).length;
   const item = (attrs, art, label, note = '') => `<button type="button" class="me-menu-item" ${attrs}><span class="me-menu-art">${art}</span><b>${label}</b>${note ? `<small>${note}</small>` : ''}</button>`;
+  const myGrade = esc((A.data.ranking || []).find(r => r.is_me)?.grade || '');
   const items = [
+    item('data-go="studio"', artOr('me-pets', icon('user')), '내 펫·꾸미기', `펫 ${owned}/${ACTIVE_PET_KEYS.length}`),
+    item(`data-go="ranking" data-from="me" data-rank-grade="${myGrade}"`, artOr('me-ranking', icon('ranking')), '랭킹', myRankLine(A)),
+    item('data-go="titles"', artOr('me-titles', icon('star')), '칭호 도감', `${titleCount(A)}${(t.fresh || []).length ? ' · <i class="me-new">새 칭호</i>' : ''}`),
+    item('data-go="petbook"', artOr('me-petbook', icon('sparkle')), '펫 도감', `${owned}/${ACTIVE_PET_KEYS.length}마리`),
     item('data-go="records"', artOr('me-records', icon('records')), '내 기록'),
     att.done ? item('data-go="home"', artOr('me-attendance', uiArt('attendance')), '출석 도장', att.streak >= 2 ? `${att.streak}일 연속` : '오늘 완료') : item('data-action="attend"', artOr('me-attendance', uiArt('attendance')), '출석 도장', '<i class="me-menu-dot">오늘 아직</i>'),
     item('data-action="me-stars"', artOr('me-stars', uiArt('star-word')), '어려운 단어', stars ? `★ ${num(stars)}개` : ''),
@@ -567,7 +573,7 @@ function meMenu(A, { gachaHave, att }) {
     !s.installed ? `<a class="me-menu-item" href="/install"><span class="me-menu-art">${artOr('me-install', uiArt('install'))}</span><b>앱 설치</b></a>` : '',
     item('data-action="account"', artOr('me-settings', icon('shield')), '계정·설정')
   ].filter(Boolean);
-  return `<section class="me-menu-v1391" aria-label="메뉴"><h2>메뉴</h2><div class="me-menu-grid">${items.join('')}</div></section>`;
+  return `<section class="me-menu-v1391 me-menu-one-v13251" aria-label="메뉴"><div class="me-menu-grid">${items.join('')}</div></section>`;
 }
 function meNotify(A) {
   const s = pushSupport(), push = A.data.push || {};
@@ -603,7 +609,7 @@ const BLANK_STEP_HINT = { 1: '보기를 눌러 빈칸을 채워요', 2: '빈칸�
 // 빈칸영작 학습 화면: 교과서 탭 → 과 탭 → 본문 목록 → Step 1 ~ 5 고르기. 연습 화면은 public/blank-writing.js.
 // V13.196 교과서 두 벌(data.sets = BLANK_BOOKS): 중2 학생은 YBM(박준언), 중3 학생은 동아(윤정미)가 먼저 열린다(어법 선택형과 같은 방식).
 function blankStudy(A) {
-  const head = `<div class="study-subhead"><button class="study-back" data-blank-back="true">${icon('back')} ${A.blankGroup ? '본문 목록' : '학습'}</button><span class="pill">WRITING</span></div>`;
+  const head = `<div class="study-subhead"><button class="study-back" data-blank-back="true">${icon('back')} ${A.blankGroup ? '본문 목록' : '학습'}</button></div>`;
   const data = A.blankData;
   if (!data) return `${head}<section class="grammar-empty-school"><div><b>빈칸영작 자료를 불러오고 있어요.</b><p>잠시만 기다려주세요.</p></div></section>`;
   if (middleTextbookOff(A)) return `${head}${wordsComingCard(A, '그동안 단어 학습을 해 주세요.', '빈칸영작 자료')}`; // V13.249
@@ -626,7 +632,7 @@ function blankStudy(A) {
       <div class="grammar-set-list compact-v1339 blank-steps-v13177">${[1, 2, 3, 4, 5].map(step => {
         const key = `${group.id}:${step}`, ok = Boolean(done[key]), pct = rate[key];
         return `<button class="grammar-set-card premium gx-card ${ok ? 'mastered' : ''}" data-blank-step="${step}" aria-label="Step ${step} ${esc(set.steps[step])} ${ok ? '다시 풀기' : '시작하기'}">
-          <span class="gx-tile"><small>STEP</small><b>${step}</b></span>
+          <span class="gx-tile"><small>단계</small><b>${step}</b></span>
           <span class="gx-body"><b class="gx-title">${esc(set.steps[step].replace(/^Step \d · /, ''))}</b>
             <span class="gx-meta"><span class="gx-chip">${esc(blankStepHint(set, step))}</span>${ok ? `<span class="gx-chip state master">완료${pct != null ? ` · 정답률 ${pct}%` : ''}</span>` : ''}</span></span>
           <span class="gx-go" aria-hidden="true">${ok ? icon('check') : icon('arrow')}</span>
@@ -648,29 +654,55 @@ function blankStudy(A) {
       return `<button class="grammar-set-card premium gx-card ${all ? 'mastered' : ''}" data-blank-group="${esc(group.id)}" aria-label="${esc(group.number)} ${esc(group.title)}">
         <span class="gx-tile${t.main.length > 3 ? ' long' : ''}">${t.top ? `<small>${esc(t.top)}</small>` : ''}<b>${esc(t.main)}</b></span>
         <span class="gx-body"><b class="gx-title">${esc(group.title)}</b>
-          <span class="gx-meta"><span class="gx-chip">${set.items(lesson, group).length}문항</span><span class="gx-chip state ${all ? 'master' : ''}">${all ? 'ALL CLEAR' : `${n}/5 단계`}</span></span>
+          <span class="gx-meta"><span class="gx-chip">${set.items(lesson, group).length}문항</span><span class="gx-chip state ${all ? 'master' : ''}">${all ? '모두 완료' : `${n}/5 단계`}</span></span>
           <span class="blank-dots-v13177" aria-hidden="true">${[1, 2, 3, 4, 5].map(step => `<i class="${done[`${group.id}:${step}`] ? 'on' : ''}"></i>`).join('')}</span></span>
         <span class="gx-go" aria-hidden="true">${all ? icon('check') : icon('arrow')}</span>
       </button>`;
     }).join('')}</div>`;
 }
+// V13.251 학습 첫 화면: 영어 꼬리표(LEARNING · VOCAB · GRAMMAR · WRITING) 대신 카드마다 진도 한 줄, 카드는 낮게(한 화면에 할 일이 보이게).
+export function studyHubProgress(A) {
+  let vocab = '범위를 골라 외워요';
+  if (noWordsYet(A)) vocab = '새 단어 준비 중이에요';
+  else {
+    // 단어 학습 화면과 같은 범위(시험 · 종류 칩이 고른 범위)를 보여 준다.
+    const { state, active } = vocabRangeChoices(A);
+    const lessonWords = state.words.filter(word => String(word.range_code) === active);
+    if (active && lessonWords.length) {
+      const known = knownWords(A.data.profile.id), done = lessonWords.filter(word => known.has(word.id)).length;
+      vocab = `${lessonLabel(A, active)} · 외운 단어 ${done}/${lessonWords.length}`;
+    }
+  }
+  const passages = grammarPassagesForSchool(A);
+  const doneIds = Object.entries(A.data.grammar_progress || {}).filter(([, v]) => v?.mastered).map(([id]) => id);
+  let grammar = doneIds.length ? `완료한 지문 ${doneIds.length}개` : '지문을 골라 어법을 풀어요';
+  if (passages.length) {
+    const next = passages.find(p => !savedGrammarProgress(A, p)?.mastered);
+    const mastered = passages.filter(p => savedGrammarProgress(A, p)?.mastered).length;
+    grammar = next ? `다음 ${passageNumberLabel(next)} · 완료 ${mastered}/${passages.length}` : `모두 완료 ${mastered}/${passages.length}`;
+  }
+  const blankDone = Object.keys(A.data.rewards?.blank?.done || {}).length;
+  const blank = blankDone ? `완료한 단계 ${blankDone}개` : '본문을 5단계로 써 봐요';
+  return { vocab, grammar, blank };
+}
 function studyHub(A) {
-  return `<div class="page-heading study-simple-heading premium-page-heading"><span class="premium-eyebrow">LEARNING</span><h1>학습</h1></div>
+  const line = studyHubProgress(A);
+  return `<div class="page-heading study-simple-heading premium-page-heading"><h1>학습</h1></div>
   ${studyDailyCard(A)}
-  <div class="study-hub-grid study-hub-simple${blankVisible(A) ? ' three' : ''}">
+  <div class="study-hub-grid study-hub-simple study-hub-tidy-v13251${blankVisible(A) ? ' three' : ''}">
     <button class="study-hub-card vocab" data-study="vocab">
       <span class="study-hub-icon">${artOr('study-vocab', icon('practice'), 'hub-art')}</span>
-      <div><span class="pill green">VOCAB</span><h2>단어 학습</h2></div>
+      <div><h2>단어 학습</h2><small class="study-hub-progress">${esc(line.vocab)}</small></div>
       <span class="study-hub-arrow">${icon('arrow')}</span>
     </button>
     <button class="study-hub-card grammar" data-study="grammar">
       <span class="study-hub-icon">${artOr('study-grammar', icon('records'), 'hub-art')}</span>
-      <div><span class="pill">GRAMMAR</span><h2>어법·어휘</h2></div>
+      <div><h2>어법·어휘</h2><small class="study-hub-progress">${esc(line.grammar)}</small></div>
       <span class="study-hub-arrow">${icon('arrow')}</span>
     </button>
     ${blankVisible(A) ? `<button class="study-hub-card blank" data-study="blank">
       <span class="study-hub-icon">${artOr('study-blank', icon('exam'), 'hub-art')}</span>
-      <div><span class="pill">WRITING</span><h2>빈칸영작</h2></div>
+      <div><h2>빈칸영작</h2><small class="study-hub-progress">${esc(line.blank)}</small></div>
       <span class="study-hub-arrow">${icon('arrow')}</span>
     </button>` : ''}
   </div>
@@ -694,7 +726,7 @@ function grammarCards(A, passages) {
       <span class="gx-tile${tile.main.length > 3 ? ' long' : ''}">${tile.top ? `<small>${esc(tile.top)}</small>` : ''}<b>${esc(tile.main)}</b></span>
       <span class="gx-body">
         <b class="gx-title">${esc(p.subtitle)}</b>
-        <span class="gx-meta"><span class="gx-chip">${p.sentences.length}문장</span><span class="gx-chip state ${mastered ? 'master' : ''}">${mastered ? 'MASTER' : '어법 선택형'}</span></span>
+        <span class="gx-meta"><span class="gx-chip">${p.sentences.length}문장</span><span class="gx-chip state ${mastered ? 'master' : ''}">${mastered ? '완료' : '어법 선택형'}</span></span>
       </span>
       <span class="gx-go" aria-hidden="true">${mastered ? icon('check') : icon('arrow')}</span>
     </button>`;
@@ -705,7 +737,7 @@ function grammarStudy(A) {
   const school = A.data.profile.school || A.school || '';
   const middle = A.data.profile.division === 'middle';
   const data = A.grammarData;
-  if (!data) return `<div class="study-subhead"><button class="study-back" data-study="hub">${icon('back')} 학습</button><span class="pill green">GRAMMAR</span></div><section class="grammar-empty-school"><div><b>어법 자료를 불러오고 있어요.</b><p>잠시만 기다려주세요.</p></div></section>`;
+  if (!data) return `<div class="study-subhead"><button class="study-back" data-study="hub">${icon('back')} 학습</button></div><section class="grammar-empty-school"><div><b>어법 자료를 불러오고 있어요.</b><p>잠시만 기다려주세요.</p></div></section>`;
   const isDanwon = school === '단원고';
   const isSeonbu = school === '선부고';
   const isGangseo = school === '강서고';
@@ -714,7 +746,7 @@ function grammarStudy(A) {
   const old = data.old || [];
   const byLesson = data.byLesson || {};
 
-  return `<div class="study-subhead"><button class="study-back" data-study="hub">${icon('back')} 학습</button><span class="pill green">GRAMMAR</span></div>
+  return `<div class="study-subhead"><button class="study-back" data-study="hub">${icon('back')} 학습</button></div>
   <div class="page-heading grammar-heading"><h1>어법·어휘</h1></div>
   <section class="study-school-card locked"><div><span class="tiny muted">현재 학교</span><strong>${esc(school)}</strong></div><span class="school-fixed">${icon('shield')} 선생님 관리</span></section>
   ${middle && middleTextbookOff(A) ? wordsComingCard(A, '그동안 단어 학습을 해 주세요.', '어법 자료') : middle ? (() => {
@@ -864,8 +896,8 @@ function highPickCard(A, { scope, code, lessonWords, ids, open }) {
       <div class="hp-head-actions"><button type="button" ${attrs} data-high-all="true" ${k === n ? 'disabled' : ''}>전체</button><button type="button" ${attrs} data-high-all="false" ${k ? '' : 'disabled'}>비우기</button></div>
     </div>
     <div class="hp-meter-v13127" aria-hidden="true"><i style="width:${n ? Math.round(k / n * 100) : 0}%"></i></div>
-    <div class="hp-tiles-v13127" role="group" aria-label="20개씩 고르기">${tiles.join('')}</div>
-    <p class="hp-hint-v13127">${k ? '칸을 누르면 그 20개를 더하고, 다 찬 칸을 다시 누르면 빼요.' : '칸을 눌러 단어를 골라요. 1~20부터 시작해 보세요!'}</p>
+    ${scope === 'memo' && n <= HIGH_PICK_CHUNK ? '' /* V13.251 묶음이 하나뿐이면 칸 줄을 숨긴다(전체 · 비우기로 고른다). */ : `<div class="hp-tiles-v13127" role="group" aria-label="20개씩 고르기">${tiles.join('')}</div>
+    <p class="hp-hint-v13127">${k ? '칸을 누르면 그 20개를 더하고, 다 찬 칸을 다시 누르면 빼요.' : '칸을 눌러 단어를 골라요. 1~20부터 시작해 보세요!'}</p>`}
     <div class="middle-direct-picker-v1343 hp-direct-v13127">
       <button type="button" class="hp-direct-toggle" data-high-pick-toggle="${scope}" aria-expanded="${open}"><span><strong>직접 고르기</strong><small>${preview}</small></span><i aria-hidden="true">${open ? '접기' : '펼치기'}</i></button>
       ${open ? `<div class="middle-direct-list-v1343 hp-list-v13127" data-high-list="${scope}">${lessonWords.map((word, index) => `<label class="middle-direct-word-v1343 ${chosen.has(word.id) ? 'selected' : ''}">
@@ -884,6 +916,44 @@ function flashcardEntry(A, visible) {
   const pct = Math.round(done / visible.length * 100);
   return `<button type="button" class="fc-entry-v1390" data-flashcards="true"><span class="fc-entry-art" aria-hidden="true">${artOr('flash-deck', '<i></i><i></i><i></i>')}</span><span class="fc-entry-text"><small>뜻을 가리고 한 장씩</small><strong>카드로 외우기</strong><em>${done ? `외운 단어 ${done}/${visible.length}` : `${visible.length}장 · 커버를 내려서 확인해요`}</em>${done ? `<span class="fc-entry-bar" aria-hidden="true"><i style="width:${pct}%"></i></span>` : ''}</span><b>${icon('arrow')}</b></button>`;
 }
+// V13.251 단어 학습 범위 고르기(두 겹 이하).
+// - 시험 구분(기말 · 중간)과 종류(모의고사 · 교과서)를 한 줄 칩으로 합친다(한 가지뿐이면 줄을 숨긴다).
+// - 범위가 하나뿐이면 범위 칩 줄도 숨긴다.
+// - 평소에는 접힌 '범위' 한 줄(지금 범위 · 바꾸기)과 그 범위의 20개 묶음 카드만 보인다. 펼치면 묶음 카드는 숨는다(CSS).
+// 고른 결과(A.rangePeriod · A.memorizeRangeType · A.memorizeRange · A.ranges)와 서버 요청은 그대로다.
+const PERIOD_SHORT = { final: '기말', midterm: '중간' };
+const isBookCode = code => /^L\d+$/i.test(String(code));
+export function vocabRangeChoices(A) {
+  const middle = A.data.profile.division === 'middle';
+  const state = highSchoolMemorizeState(A);
+  const codes = state.codes.map(String);
+  if (middle) return { state, combos: [], combo: null, codes, active: String(state.code) };
+  const groups = periodGroups(A, codes);
+  const period = activePeriod(A, codes);
+  const combos = groups.flatMap(group => [['mock', '모의고사'], ['textbook', '교과서']].map(([type, label]) => {
+    const list = group.codes.filter(code => type === 'textbook' ? isBookCode(code) : !isBookCode(code));
+    return list.length ? { key: `${group.period || 'all'}:${type}`, period: group.period, type, label: group.period ? `${PERIOD_SHORT[group.period]} ${label}` : label, codes: list.map(String) } : null;
+  })).filter(Boolean);
+  const inCombo = combos.filter(c => c.period === period || !c.period);
+  if (!inCombo.some(c => c.type === A.memorizeRangeType)) A.memorizeRangeType = inCombo.find(c => c.codes.includes(String(state.code)))?.type || inCombo[0]?.type || 'mock';
+  const combo = inCombo.find(c => c.type === A.memorizeRangeType) || inCombo[0] || null;
+  const visible = combo ? combo.codes : codes;
+  if (visible.length && !visible.includes(String(state.code))) A.memorizeRange = String(visible[0]);
+  return { state, combos, combo, codes: visible, active: String(A.memorizeRange || visible[0] || '') };
+}
+function vocabRangePicker(A) {
+  const { state, combos, combo, codes, active } = vocabRangeChoices(A);
+  if (!codes.length) return '';
+  const comboRow = combos.length > 1 ? `<div class="vr-combos-v13251" role="group" aria-label="시험 · 종류">${combos.map(c => `<button type="button" data-memorize-combo="${esc(c.key)}" class="${combo?.key === c.key ? 'selected' : ''}" aria-pressed="${combo?.key === c.key}">${esc(c.label)}</button>`).join('')}</div>` : '';
+  const rangeRow = codes.length > 1 ? `<div class="memorize-range-strip hp-strip-v13127" role="tablist" aria-label="학습 범위">${codes.map(code => {
+    const lessonWords = state.words.filter(word => String(word.range_code) === code);
+    const ids = A.highWordIds?.[code], chosen = new Set(Array.isArray(ids) ? ids : []);
+    return highLessonChip(A, { code, total: lessonWords.length, picked: lessonWords.filter(word => chosen.has(word.id)).length, on: code === active, attr: 'data-memorize-range' });
+  }).join('')}</div>` : '';
+  const what = [combos.length > 1 && combo ? combo.label : '', lessonLabel(A, active)].filter(Boolean).join(' · ');
+  if (!comboRow && !rangeRow) return `<div class="vr-pick-v13251 single" data-vocab-range-pick><div class="vr-summary"><span>범위</span><b>${esc(what)}</b></div></div>`;
+  return `<details class="vr-pick-v13251" data-vocab-range-pick${A.vocabPickOpen ? ' open' : ''}><summary class="vr-summary"><span>범위</span><b>${esc(what)}</b><i aria-hidden="true">바꾸기</i></summary><div class="vr-body">${comboRow}${rangeRow}</div></details>`;
+}
 function memorizationPanel(A) {
   const middle = A.data.profile.division === 'middle';
   const stars = new Set(A.memStars || []);
@@ -891,35 +961,8 @@ function memorizationPanel(A) {
   const starredOnly = A.memorizeFilter === 'starred';
   const known = knownWords(A.data.profile.id);
   const allShown = A.memorizeShowAll === true;
-  const rangeUi = middle
-    ? (() => {
-        // V13.150 중학생도 고등학생과 같은 과 칩(고른 개수 · 진행 막대)과 고르기 카드.
-        const state = highSchoolMemorizeState(A);
-        return `<div class="memorize-range-strip hp-strip-v13127" role="tablist" aria-label="학습 범위">${state.codes.map(range => {
-          const code = String(range), lessonWords = state.words.filter(word => String(word.range_code) === code);
-          const ids = A.highWordIds?.[code], chosen = new Set(Array.isArray(ids) ? ids : []);
-          return highLessonChip(A, { code, total: lessonWords.length, picked: lessonWords.filter(word => chosen.has(word.id)).length, on: code === state.code, attr: 'data-memorize-range' });
-        }).join('')}</div>`;
-      })()
-    : (() => {
-        const state = highSchoolMemorizeState(A);
-        // V13.112: 기말고사 / 중간고사 first, then 모의고사 / 교과서 within it.
-        const period = activePeriod(A, state.codes), periodCodes = state.codes.filter(code => inPeriod(A, period, code));
-        const textbookCodes = periodCodes.filter(code => /^L\d+$/i.test(String(code)));
-        const mockCodes = periodCodes.filter(code => !/^L\d+$/i.test(String(code)));
-        const availableTypes = [['mock','모의고사',mockCodes],['textbook','교과서',textbookCodes]].filter(([, , codes]) => codes.length);
-        if (!availableTypes.some(([key]) => key === A.memorizeRangeType)) A.memorizeRangeType = textbookCodes.includes(state.code) ? 'textbook' : (availableTypes[0]?.[0] || 'mock');
-        const visibleCodes = A.memorizeRangeType === 'textbook' ? textbookCodes : mockCodes;
-        if (visibleCodes.length && !visibleCodes.includes(state.code)) A.memorizeRange = String(visibleCodes[0]);
-        const activeCode = String(A.memorizeRange || visibleCodes[0] || '');
-        const tabs = availableTypes.length > 1 ? `<div class="segment exam-source-tabs memorize-source-tabs">${availableTypes.map(([key,label]) => `<button data-memorize-range-type="${key}" class="${A.memorizeRangeType === key ? 'selected' : ''}">${label}</button>`).join('')}</div>` : '';
-        return schoolSwitch(A) + periodTabs(A, state.codes, 'data-memorize-period') + tabs + `<div class="memorize-range-strip hp-strip-v13127" role="tablist" aria-label="학습 범위">${visibleCodes.map(range => {
-          const code = String(range);
-          const lessonWords = state.words.filter(word => String(word.range_code) === code);
-          const ids = A.highWordIds?.[code], chosen = new Set(Array.isArray(ids) ? ids : []);
-          return highLessonChip(A, { code, total: lessonWords.length, picked: lessonWords.filter(word => chosen.has(word.id)).length, on: code === activeCode, attr: 'data-memorize-range' });
-        }).join('')}</div>`;
-      })();
+  // V13.251 범위 고르기는 두 겹: [시험·종류 한 줄 칩 → 범위 칩]은 접힌 '범위' 줄 안에, 펼치지 않으면 [범위 한 줄 → 20개 묶음 카드].
+  const rangeUi = vocabRangePicker(A);
   // 과 칩이 과를 바꿀 수 있으니 단어는 그 뒤에 고른다.
   const { words, starPool } = memorizationScope(A);
   const visible = starredOnly ? starPool.filter(word => stars.has(word.id)) : words;
@@ -930,8 +973,8 @@ function memorizationPanel(A) {
     const ids = state.pickedWords.map(word => word.id);
     return highPickCard(A, { scope: 'memo', code: state.code, lessonWords: state.lessonWords, ids, open: A.highPickOpen === true });
   })();
-  return `<div class="study-subhead"><button class="study-back" data-study="hub">${icon('back')} 학습</button><span class="pill green">VOCAB</span></div>
-    <div class="page-heading memorize-heading premium-page-heading"><span class="premium-eyebrow">VOCABULARY</span><h1>단어 학습</h1></div>
+  return `<div class="study-subhead"><button class="study-back" data-study="hub">${icon('back')} 학습</button></div>
+    <div class="page-heading memorize-heading premium-page-heading"><h1>단어 학습</h1></div>
     <section class="setup-section"><div class="step-label"><span>01</span>범위 · 오늘 외울 단어</div>${noWordsYet(A) ? wordsComingCard(A, '단어가 올라오면 여기에서 범위를 골라 외울 수 있어요.') : rangeUi + pickUi}</section>
     <section class="memorize-shell">
       <div class="memorize-toolbar">
@@ -1006,18 +1049,12 @@ function mePage(A) {
   // Decorations from the retired capsule machine: a tile only for students who have some.
   const att = A.data.rewards?.attendance || {}, battle = g.battle || {};
   const owned = (g.pets || []).length;
-  return `<div class="page-heading me-head-v1368"><span class="premium-eyebrow">MY SUMUS</span><h1>나</h1></div>
+  return `<div class="page-heading me-head-v1368"><h1>나</h1></div>
     <section class="me-profile-v1368">
       <span class="me-pet">${pet ? avatar(pet.key, { form: Math.max(1, pet.form), accessory: p.avatar_accessory, frame: p.avatar_frame }) : ''}</span>
       <div class="me-who"><strong>${esc(p.display_name)}</strong><small>${esc(p.school || '')} · ${esc(p.class_name || '')} · Lv.${num(g.level || 1)}</small>${titleBadge(t.equipped, { size: 'sm' })}</div>
     </section>
-    <div class="me-tiles-v1368 four">
-      <button type="button" class="me-tile pet" data-go="studio"><span class="me-ico">${artOr('me-pets', icon('user'))}</span><b>내 펫·꾸미기</b><small>펫 ${owned}/${ACTIVE_PET_KEYS.length}</small></button>
-      <button type="button" class="me-tile rank" data-go="ranking" data-from="me" data-rank-grade="${esc((A.data.ranking || []).find(r => r.is_me)?.grade || '')}"><span class="me-ico">${artOr('me-ranking', icon('ranking'))}</span><b>랭킹</b><small>${myRankLine(A)}</small></button>
-      <button type="button" class="me-tile titles" data-go="titles"><span class="me-ico">${artOr('me-titles', icon('star'))}</span><b>칭호 도감</b><small>${titleCount(A)}${(t.fresh || []).length ? ' · <i class="me-new">NEW</i>' : ''}</small></button>
-      <button type="button" class="me-tile petbook" data-go="petbook"><span class="me-ico">${artOr('me-petbook', icon('sparkle'))}</span><b>펫 도감</b><small>${owned}/${ACTIVE_PET_KEYS.length}마리</small></button>
-    </div>
-    ${meMenu(A, { gachaHave, att })}
+    ${meMenu(A, { gachaHave, att, owned, t })}
     <section class="me-stats-v1368" aria-label="내 기록">
       <div><b>${num(g.streak || 0)}<small>일</small></b><span>연속 학습</span></div>
       <div><b>${num(att.total || 0)}<small>번</small></b><span>출석</span></div>
@@ -1055,10 +1092,10 @@ function examWritingPicker(A) {
 }
 function exam(A) {
   if (!A.examKind) {
-    return `${studyTabs(A)}<div class="page-heading exam-choice-heading premium-page-heading"><span class="premium-eyebrow">TEST</span><h1>시험</h1></div>
+    return `${studyTabs(A)}<div class="page-heading exam-choice-heading premium-page-heading"><h1>시험</h1></div>
       <div class="exam-kind-grid">
-        <button class="exam-kind-card practice" data-exam-kind="practice"><span class="square-icon">${artOr('exam-practice', icon('practice'), 'hub-art')}</span><div><span class="pill green">PRACTICE</span><h2>연습시험</h2><p>문제마다 바로 채점</p></div>${icon('arrow')}</button>
-        <button class="exam-kind-card test" data-exam-kind="test"><span class="square-icon">${artOr('exam-test', icon('exam'), 'hub-art')}</span><div><span class="pill">TEST</span><h2>실전시험</h2><p>마지막에 한꺼번에 채점</p></div>${icon('arrow')}</button>
+        <button class="exam-kind-card practice" data-exam-kind="practice"><span class="square-icon">${artOr('exam-practice', icon('practice'), 'hub-art')}</span><div><h2>연습시험</h2><p>문제마다 바로 채점</p></div>${icon('arrow')}</button>
+        <button class="exam-kind-card test" data-exam-kind="test"><span class="square-icon">${artOr('exam-test', icon('exam'), 'hub-art')}</span><div><h2>실전시험</h2><p>마지막에 한꺼번에 채점</p></div>${icon('arrow')}</button>
       </div>`;
   }
   if (!['write_meaning','spell','eng2mean','mean2eng'].includes(A.mode)) A.mode = 'write_meaning';
@@ -1131,15 +1168,20 @@ function ranking(A) {
   // V13.247 단원고2(고2) 학생이 있으면 고2도, V13.249 원일중 예비고1 학생이 있으면 예비고1도 고른다.
   const has = g => all.some(p => p.grade === g) || scope === g;
   const scopeOptions = [['all','전체'],['중2','중2'],['중3','중3'], ...(has('예비고1') ? [['예비고1','예비고1']] : []),['고1','고1'], ...(has('고2') ? [['고2','고2']] : [])];
+  // V13.251 자주 쓰는 기간은 칩으로 바로 고르고, 학년 · 기준은 접힌 줄을 펼칠 때만 보인다. (지난 주 순위는 서버가 따로 주지 않아 칩에 없다.)
   const periodOptions = [['week','이번 주'],['all','통합']];
   const showPodium = items.length >= 3 && Number(items[2][metric] || 0) > 0;
   const rows = showPodium ? items.slice(3) : items;
   const modeNote = mode === 'coins' ? '모은 코인: 학습 보상 + 야차전에서 딴 코인 + 대회 상금 (쓴 코인·잃은 코인은 빼지 않아요)' : '';
   return `${head}
-    <div class="rank-filter-bar" aria-label="랭킹 필터">
-      <label><span>학년</span><select data-rank-scope-select>${scopeOptions.map(([k,label]) => `<option value="${k}" ${scope === k ? 'selected' : ''}>${label}</option>`).join('')}</select></label>
-      <label><span>기간</span><select data-rank-period-select>${periodOptions.map(([k,label]) => `<option value="${k}" ${period === k ? 'selected' : ''}>${label}</option>`).join('')}</select></label>
-      <label><span>기준</span><select data-rank-mode-select>${RANK_MODES.map(([k,label]) => `<option value="${k}" ${mode === k ? 'selected' : ''}>${label}</option>`).join('')}</select></label>
+    <div class="rank-tidy-v13251" aria-label="랭킹 필터">
+      <div class="rank-period-chips" role="group" aria-label="기간">${periodOptions.map(([k, label]) => `<button type="button" data-rank-period="${k}" class="${period === k ? 'selected' : ''}" aria-pressed="${period === k}">${label}</button>`).join('')}</div>
+      <details class="rank-more-v13251"${scope !== 'all' || mode !== 'xp' ? ' data-changed' : ''}><summary><span>${esc(scopeLabel)} · ${esc(RANK_MODES.find(([k]) => k === mode)?.[1] || '')}</span><i aria-hidden="true">바꾸기</i></summary>
+        <div class="rank-filter-bar two">
+          <label><span>학년</span><select data-rank-scope-select>${scopeOptions.map(([k,label]) => `<option value="${k}" ${scope === k ? 'selected' : ''}>${label}</option>`).join('')}</select></label>
+          <label><span>기준</span><select data-rank-mode-select>${RANK_MODES.map(([k,label]) => `<option value="${k}" ${mode === k ? 'selected' : ''}>${label}</option>`).join('')}</select></label>
+        </div>
+      </details>
     </div>
     <p class="rank-period-caption">${esc(periodTitle)} · ${esc(periodRange)}</p>
     ${period === 'week' && mode === 'xp' ? `<div class="rank-award-v1366">${titleEmblem('weekly1', { size: 'sm' })}<span>이번 주 <b>학년별 경험치 1~3위</b>는 다음 주 내내 <b>한정 칭호</b>를 달아요!</span></div>` : ''}
@@ -1183,7 +1225,7 @@ function records(A) {
     const a = row.item, e = A.data.exams.find(exam => exam.id === a.exam_id);
     return `<button class="record-row full" style="width:100%;text-align:left" data-result="${a.id}"><span class="square-icon">${icon('exam')}</span><div class="grow"><strong>${esc(e?.title || '실전시험')}</strong><p>${EXAM_TYPES[e?.exam_type]?.label || ''}${a.result_visibility === 'visible' && a.correct !== undefined ? ' · ' + a.correct + '/' + a.total + ' 정답' : ' · 제출 완료'}</p><p>${date(a.submitted_at)}</p></div><div class="result">${a.result_visibility === 'visible' && a.score !== undefined ? a.score + '점' : '공개 대기'}<small>${a.result_visibility === 'visible' ? (disputeState(a.id).replace(/^ · /,'') || (a.grading_status === 'provisional' ? '임시 점수' : '시험 기록')) : '선생님 공개 대기'}</small></div></button>`;
   };
-  return `${studyTabs(A)}<div class="page-heading records-heading-v1327"><span class="premium-eyebrow">MY RECORD</span><h1>내 기록</h1><p>점수보다 중요한 건 꾸준히 쌓인 학습이에요.</p></div>
+  return `${studyTabs(A)}<div class="page-heading records-heading-v1327"><h1>내 기록</h1><p>점수보다 중요한 건 꾸준히 쌓인 학습이에요.</p></div>
     <section class="record-summary-v1327"><div class="record-summary-main"><span>이번 주 평균</span><strong>${weeklyAvg === null ? '—' : weeklyAvg}<small>${weeklyAvg === null ? '' : '점'}</small></strong><p>${weeklyScores.length}회 학습 기록</p></div><div class="record-summary-side"><div><span>최고 점수</span><b>${best === null ? '—' : best + '점'}</b></div><div><span>누적 학습</span><b>${combined.length}회</b></div><div><span>누적 문제</span><b>${num(totalQuestions)}</b></div></div></section>
     <section class="record-achievements-v1327">${achievementSection(A, true)}</section>
     <div class="segment record-filter-v1327"><button data-record-tab="all" class="${tab === 'all' ? 'selected' : ''}">전체</button><button data-record-tab="selftest" class="${tab === 'selftest' ? 'selected' : ''}">실전</button><button data-record-tab="practice" class="${tab === 'practice' ? 'selected' : ''}">연습</button></div>
@@ -1192,7 +1234,7 @@ function records(A) {
 // First pet: chosen once. It starts with all the XP the student has already earned.
 function petPicker(A) {
   const g = A.data.stats, startForm = Math.max(1, petForm(g.level));
-  return `<div class="page-heading studio-page-heading pet-pick-heading"><span class="premium-eyebrow">NEW SUMUS PETS</span><h1>함께할 첫 친구를 골라주세요</h1><p>펫이 새로워졌어요! 지금까지 쌓은 <b>경험치 ${num(g.points || 0)}</b>로 바로 자라요.</p></div>
+  return `<div class="page-heading studio-page-heading pet-pick-heading"><h1>함께할 첫 친구를 골라주세요</h1><p>펫이 새로워졌어요! 지금까지 쌓은 <b>경험치 ${num(g.points || 0)}</b>로 바로 자라요.</p></div>
     <ul class="pet-pick-rules"><li><b>한 번 고르면 바꿀 수 없어요.</b> 신중하게 골라요.</li><li>다른 친구는 <b>상점의 랜덤 알(${num(EGG_PRICE)}코인)</b>로 만날 수 있어요.</li><li>능력은 모두 같아요. 마음이 가는 친구를 골라요.</li></ul>
     <div class="character-grid pet-choice-grid">${STANDARD_PET_KEYS.map(key => [key, CHARACTERS[key]]).map(([key, c]) => `<button data-action="choose-pet" data-key="${key}" class="character-option">${avatar(key, { form: startForm })}<b>${c.ko}</b><small>${c.type}</small></button>`).join('')}</div>`;
 }
