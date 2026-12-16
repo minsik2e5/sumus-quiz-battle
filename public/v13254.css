@@ -1,0 +1,13 @@
+/* V13.254 글꼴 하나로(1단계 기반): SUIT(@sun-typeface/suit 2.0.5, SIL OFL 1.1, 예약 이름 "SUIT", 전문 /assets/fonts/SUIT-OFL.txt).
+   제작자 가변 파일(fonts/variable/woff2/SUIT-Variable.woff2)을 자르거나 고치지 않고 그대로 쓴다. 파일 이름에 버전이 있어 1년 캐시(_headers).
+   font-family는 모두 var(--font)만 쓴다(server/font-check.mjs). SUIT에 없는 드문 한글(약 2,668자 밖)은 뒤의 기기 고딕으로 보인다.
+   크기 6단계 · 굵기 3단계 변수. 화면마다 맞추는 일은 다음 PR(학생 홈 · 학습 → 야차전 · 놀이터 → 선생님). 40px 넘는 게임 연출 크기는 그대로. */
+@font-face{font-family:"SUIT";font-style:normal;font-weight:400 800;font-display:swap;src:url("/assets/fonts/SUIT-Variable-2.0.5.woff2") format("woff2")}
+:root{
+  --font:"SUIT","Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic",sans-serif;
+  --fs-1:12px;--fs-2:14px;--fs-3:16px;--fs-4:20px;--fs-5:26px;--fs-6:34px;
+  --fw-1:400;--fw-2:600;--fw-3:800;
+}
+html{font-family:var(--font)}
+/* i · l · I · 1 구분(ss17), 숫자는 같은 폭(점수 · 코인 · 타이머가 흔들리지 않게) */
+body{font-feature-settings:"ss17";font-variant-numeric:tabular-nums}

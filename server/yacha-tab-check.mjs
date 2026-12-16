@@ -61,7 +61,7 @@ export function runYachaTabChecks(assert) {
   assert(!battle.includes('친구가 다른 번호를 외우고 있다면?') && !battle.includes('class="ya-explain"') && !battle.includes('class="ya-rules"') && !battle.includes('class="ya-hint"') && !play.includes('연습 상대 난이도"><b>'), 'V13.132 설정 카드에 긴 설명 문장이 그대로 놓여 있지 않다');
 
   /* ---------- 톤: 초록 #0E8A5F 하나 + 회색, 버튼 52/40px, 글자 19/15/12 ---------- */
-  assert(css.includes('--yl-g:#0E8A5F') && css.includes('--yl-t1:19px;--yl-t2:15px;--yl-t3:12px'), 'V13.132 톤 값: 초록 #0E8A5F, 글자 19 · 15 · 12px');
+  assert(css.includes('--yl-g:#0E8A5F') && css.includes('--yl-t1:var(--fs-4);--yl-t2:var(--fs-2);--yl-t3:var(--fs-1)'), 'V13.132 톤 값: 초록 #0E8A5F, 글자 3단계(V13.254 전체 크기 변수 20 · 14 · 12px에 연결)');
   const hex = [...new Set(css.match(/#[0-9a-fA-F]{6}\b|#[0-9a-fA-F]{3}\b/g) || [])];
   assert(hex.length > 10 && hex.every(greenOrGray), `V13.132 색은 초록과 회색뿐(로보 보라 · 판돈 노란 배경 없음): ${hex.filter(h => !greenOrGray(h)).join(' ')}`);
   const sizes = [...css.matchAll(/font-size:([^;}]+)/g)].map(m => m[1].trim());

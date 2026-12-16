@@ -10,10 +10,12 @@
   <link rel="apple-touch-icon" href="/icons/apple-touch-icon-180.png">
   <link rel="manifest" href="/manifest.webmanifest">
   <style>
+    @font-face{font-family:"SUIT";font-style:normal;font-weight:400 800;font-display:swap;src:url("/assets/fonts/SUIT-Variable-2.0.5.woff2") format("woff2")}
+    :root{--font:"SUIT","Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic",sans-serif}
     :root{--ink:#16241f;--sub:#5d6f68;--line:#dfe9e5;--green:#10b981;--deep:#07815f;--soft:#eafaf3;--bg:#f3f6f5;--card:#fff;--warn:#c2410c}
     *{box-sizing:border-box}
     html{-webkit-text-size-adjust:100%}
-    body{margin:0;background:var(--bg);color:var(--ink);font-family:"Pretendard",system-ui,-apple-system,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;line-height:1.5;padding:env(safe-area-inset-top,0) 16px calc(28px + env(safe-area-inset-bottom,0))}
+    body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--font);font-feature-settings:"ss17";font-variant-numeric:tabular-nums;line-height:1.5;padding:env(safe-area-inset-top,0) 16px calc(28px + env(safe-area-inset-bottom,0))}
     main{max-width:520px;margin:0 auto}
     .top{display:flex;align-items:center;gap:12px;padding:22px 0 8px}
     .top img{width:52px;height:52px;border-radius:15px;box-shadow:0 6px 16px rgba(7,129,95,.25)}

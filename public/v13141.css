@@ -1,7 +1,7 @@
 /* V13.141 반별 가입 코드: 가입 화면의 코드 칸, 선생님 학생 관리의 코드 표, 첫 화면의 "새로 가입한 학생". */
 .signup-code-v13141 { margin: 4px 0 6px; }
 .signup-code-row { display: flex; gap: 8px; }
-.signup-code-row input { flex: 1; min-width: 0; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 18px; font-weight: 800; letter-spacing: .18em; text-transform: uppercase; }
+.signup-code-row input { flex: 1; min-width: 0; font-family: var(--font); font-size: 18px; font-weight: 800; letter-spacing: .18em; text-transform: uppercase; }
 .signup-code-row input::placeholder { letter-spacing: .04em; font-weight: 600; font-family: inherit; font-size: 15px; }
 .signup-code-row .btn { flex: none; min-width: 72px; }
 .signup-code-result { min-height: 22px; margin-top: 6px; font-size: 14px; font-weight: 800; }
@@ -12,7 +12,7 @@
 .signup-codes-v13141 { margin-top: 16px; }
 .signup-code-table td { vertical-align: middle; }
 .signup-code-table tr.off td { color: #9aa8a3; }
-.signup-code { display: inline-block; padding: 4px 10px; border-radius: 8px; background: #f2f6f4; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 17px; font-weight: 800; letter-spacing: .14em; color: #16242f; user-select: all; }
+.signup-code { display: inline-block; padding: 4px 10px; border-radius: 8px; background: #f2f6f4; font-family: var(--font); font-size: 17px; font-weight: 800; letter-spacing: .14em; color: #16242f; user-select: all; }
 .signup-code-table tr.off .signup-code { text-decoration: line-through; color: #9aa8a3; }
 .signup-code-switch { display: inline-flex; align-items: center; gap: 8px; padding: 4px 10px 4px 4px; border: 1px solid #e3e9e6; border-radius: 999px; background: #fff; font: inherit; font-size: 13px; font-weight: 800; color: #6f7f7a; cursor: pointer; }
 .signup-code-switch i { position: relative; width: 34px; height: 20px; border-radius: 999px; background: #d5ddda; transition: background .15s; }
