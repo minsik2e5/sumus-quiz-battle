@@ -6,8 +6,11 @@ export const date = n => new Date(n).toLocaleString('ko-KR', { month: 'numeric',
 export const time = n => `${Math.floor(Math.max(0, n) / 60)}:${String(Math.floor(Math.max(0, n) % 60)).padStart(2, '0')}`;
 // V13.249 예비고1 단어장 범위('1일' … '60일')는 이름 그대로 보인다.
 export const isDayRange = code => /^\d+일$/.test(String(code));
-export const rangeLabel = (school, code) => isDayRange(code) ? String(code) : /^L\d+$/.test(String(code)) ? `${String(code).slice(1)}과` : school === '선부고' ? `외부 ${code}` : `${code}번`;
-export const recordRangeLabel = (context, code) => isDayRange(code) ? String(code) : context?.division === 'middle' ? `${code}과` : rangeLabel(context?.school, code);
+// V13.253 공용 단어장(능률VOCA 어원편) 범위 'DAY 01' · '혼동 1'도 이름 그대로. 유형을 붙인 이름('DAY 01@h')은 'DAY 01 표제어'.
+export const isBookRange = code => /^(DAY \d+|혼동 \d+)(@[hd])?$/.test(String(code));
+const bookRangeLabel = code => String(code).replace(/@h$/, ' 표제어').replace(/@d$/, ' 파생어');
+export const rangeLabel = (school, code) => isBookRange(code) ? bookRangeLabel(code) : isDayRange(code) ? String(code) : /^L\d+$/.test(String(code)) ? `${String(code).slice(1)}과` : school === '선부고' ? `외부 ${code}` : `${code}번`;
+export const recordRangeLabel = (context, code) => isBookRange(code) ? bookRangeLabel(code) : isDayRange(code) ? String(code) : context?.division === 'middle' ? `${code}과` : rangeLabel(context?.school, code);
 export const scope = e => (e.range_codes || []).map(c => recordRangeLabel(e, c)).join(' · ');
 const paths = {
   home: '<path d="m3 10 9-7 9 7v10H4V10"/><path d="M9 20v-7h6v7"/>',

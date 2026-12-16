@@ -84,7 +84,10 @@ export const VIEW_LIKE_POST_EXCEPTIONS = {
 export const RESPONSE_BUDGET_KB = {
   teacher_bootstrap: 400,       // GET /api/bootstrap(선생님): 학생 목록(필요한 칸만) · 오늘 기록 · 학생별 숫자 · 단어장
   teacher_records: 40,          // GET /api/teacher/records: 결과 분석 한 쪽(30개, 최대 100개)
-  teacher_student_detail: 20    // GET /api/teacher/student-detail/:id: 학생 기록 창(최근 연습 5개 · 시험범위 정복)
+  teacher_student_detail: 20,   // GET /api/teacher/student-detail/:id: 학생 기록 창(최근 연습 5개 · 시험범위 정복)
+  // V13.253 공용 단어장(능률VOCA 어원편 3,001단어): 첫 화면에는 단원 목록 · 개수만(약 3KB), 단어는 단원을 고를 때 이 GET으로 하나씩.
+  // 상태(state)에 새 묶음을 만들지 않는다(책은 코드에 있음). 단원 답은 단원마다 한 번 만들어 둔다(server/shared-books.mjs).
+  shared_unit: 20               // GET /api/shared-words?book=&unit=: 단원 하나(가장 큰 DAY 약 61단어)
 };
 
 // 화면이 서버에 자동으로 묻는 간격(setInterval 안에서 api 호출)의 하한(ms).

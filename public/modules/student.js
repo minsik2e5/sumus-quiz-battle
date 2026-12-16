@@ -1,5 +1,6 @@
 import { CHARACTERS, lookTier, seriesEggNew, ACTIVE_PET_KEYS, STANDARD_PET_KEYS, LEGENDARY_PET_KEYS, ACCESSORIES, FRAMES, PRACTICE_TYPES, EXAM_TYPES, PRACTICE_SECONDS_PER_QUESTION, PET_FORMS, PET_FORM_LEVELS, EGG_PRICE, petForm, unlocked, levelInfo, dayKey, cardTier, testDurationSec, TEST_LEAVE_LIMIT } from './core.js';
-import { icon, esc, num, date, rangeLabel, recordRangeLabel, scope, empty, $, $$ } from './ui.js';
+import { icon, esc, num, date, rangeLabel, recordRangeLabel, scope, empty, $, $$, isBookRange } from './ui.js';
+import { SHARED_PERIOD, sharedUnitCodes, isSharedCode, sharedCount, sharedWords, isUnitLoaded, ensureUnit, hasSharedUnits, sharedPeriodLabel, sharedUnitDesc, kindChips, effectiveKind, withKind, kindTotal, splitCode, headLine, loadingCard } from './common-book.js';
 import { avatar, petKey, RUN_SHEETS } from './character.js';
 import { knownWords } from './flashcards.js';
 import { petDisplayName, petJosa } from './pet-moments.js';
@@ -37,6 +38,7 @@ export function studentPage(A) {
 // V13.112 시험 구분: a range belongs to 중간고사 (midterm) or 기말고사 (final) by the book it is in
 // (books without exam_period are 중간고사). Where a school has both, the range pickers show two
 // folders (기말고사 first, open); a school with only one kind shows the plain list as before.
+// V13.253 공용 단어장(능률VOCA 어원편)은 시험 묶음과 섞이지 않게 세 번째 묶음 'etym'(폴더 · 탭 이름 "능률VOCA 어원편")으로 맨 뒤에.
 const PERIOD_LABEL = { final: '기말고사', midterm: '중간고사' };
 const periodMaps = new WeakMap();
 function codePeriods(A) {
@@ -52,10 +54,12 @@ function codePeriods(A) {
   }
   return map;
 }
-export const periodOfCode = (A, code) => codePeriods(A).get(String(code)) || 'midterm';
+export const periodOfCode = (A, code) => isSharedCode(A, code) ? SHARED_PERIOD : codePeriods(A).get(String(code)) || 'midterm';
+const periodLabel = (A, period) => period === SHARED_PERIOD ? sharedPeriodLabel(A) : PERIOD_LABEL[period];
 export function periodGroups(A, codes) {
-  const groups = ['final', 'midterm'].map(period => ({ period, label: PERIOD_LABEL[period], codes: codes.filter(code => periodOfCode(A, code) === period) })).filter(group => group.codes.length);
-  return groups.length > 1 ? groups : [{ period: null, label: '', codes }];
+  const groups = ['final', 'midterm', SHARED_PERIOD].map(period => ({ period, label: periodLabel(A, period), codes: codes.filter(code => periodOfCode(A, code) === period) })).filter(group => group.codes.length);
+  // 공용 단어장뿐이어도(학교 책이 없는 예비고1) 그 폴더 · 묶음으로 보인다.
+  return groups.length > 1 || groups[0]?.period === SHARED_PERIOD ? groups : [{ period: null, label: '', codes }];
 }
 // `option(code)` makes one range; `wrap` is the class of the box that holds them.
 // The pickers that already have 모의고사 / 교과서 tabs (단어 학습, 시험 설정, 연습 시작) get 기말고사 / 중간고사
@@ -70,20 +74,26 @@ export function activePeriod(A, codes) {
 export const inPeriod = (A, period, code) => !period || periodOfCode(A, code) === period;
 export function periodTabs(A, codes, attr = 'data-range-period') {
   const groups = periodGroups(A, codes), active = activePeriod(A, codes);
-  return groups[0].period ? `<div class="segment exam-source-tabs period-tabs" role="group" aria-label="시험 구분">${groups.map(group => `<button type="button" ${attr}="${group.period}" class="${active === group.period ? 'selected' : ''}" aria-pressed="${active === group.period}">${group.label}</button>`).join('')}</div>` : '';
+  // V13.253 공용 단어장뿐인 학생(학교 책이 없는 예비고1)은 탭 대신 책 이름 한 줄.
+  if (groups.length === 1 && groups[0].period === SHARED_PERIOD) return `<div class="ne-book-title-v13253"><b>${esc(groups[0].label)}</b><small>${groups[0].codes.length}개 단원</small></div>`;
+  return groups.length > 1 ? `<div class="segment exam-source-tabs period-tabs" role="group" aria-label="시험 구분">${groups.map(group => `<button type="button" ${attr}="${group.period}" class="${active === group.period ? 'selected' : ''}" aria-pressed="${active === group.period}">${group.label}</button>`).join('')}</div>` : '';
 }
 // `bare`: the caller already has the box around the list, so a school with one kind gets the plain options.
-export function periodFolders(A, codes, { wrap, option, selected = [], count = () => 0, bare = false }) {
+// V13.253 kinds: 공용 단어장 폴더에 [전체] [표제어만] [파생어만] 줄을 넣는다(true면 data-word-kind, 객체면 { attr }).
+export function periodFolders(A, codes, { wrap, option, selected = [], count = () => 0, bare = false, kinds = null }) {
   const groups = periodGroups(A, codes), chosen = new Set(selected.map(String));
   if (!groups[0].period) return bare ? codes.map(option).join('') : `<div class="${wrap}">${codes.map(option).join('')}</div>`;
   return `<div class="range-folders">${groups.map(group => {
     const words = group.codes.reduce((n, code) => n + count(code), 0), open = group.period === 'final' || group.codes.some(code => chosen.has(String(code)));
-    return `<details class="range-folder ${group.period}" data-period="${group.period}"${open ? ' open' : ''}><summary><b>${group.label}</b><small>${group.codes.length}개 범위 · ${words}단어</small></summary><div class="${wrap}">${group.codes.map(option).join('')}</div></details>`;
+    // V13.253 공용 단어장 폴더: 고른 범위에 파생어가 있으면 [전체] [표제어만] [파생어만] 한 줄.
+    const chips = kinds && group.period === SHARED_PERIOD ? kindChips(A, selected, kinds === true ? {} : kinds) : '';
+    return `<details class="range-folder ${group.period}" data-period="${group.period}"${open ? ' open' : ''}><summary><b>${group.label}</b><small>${group.codes.length}개 범위 · ${words}단어</small></summary>${chips}<div class="${wrap}">${group.codes.map(option).join('')}</div></details>`;
   }).join('')}</div>`;
 }
 // V13.249 학년 책이 하나도 없는 학생(원일중 예비고1, 새 단어가 오기 전): 화면이 깨지지 않게 "새 단어 준비 중" 안내를 보인다.
 // 새 단어는 grade: '예비고1' 책 하나를 더하면 바로 보인다(server/service.mjs allBooks, 학생 첫 화면은 b.grade === class_name).
-export const noWordsYet = A => A.data?.profile?.role === 'student' && !(A.data.books || []).some(book => (book.words || []).length);
+// V13.253 공용 단어장(능률VOCA 어원편)이 보이면 단어가 있는 것이다(단원중 예비고1 등).
+export const noWordsYet = A => A.data?.profile?.role === 'student' && !(A.data.books || []).some(book => (book.words || []).length) && !hasSharedUnits(A);
 // 중등 교과서 어법 · 빈칸영작(중2 YBM · 중3 동아)도 예비고1에게는 안 보인다(중1~3 학생만).
 // V13.250 이 자료는 원일중 교과서라 다른 중학교(단원중)에도 안 보이고 "자료 준비 중" 안내가 나온다(school-classes.js MIDDLE_TEXTBOOK_SCHOOLS).
 export const middleTextbookOff = A => A.data?.profile?.division === 'middle' && (!/^중[1-3]/.test(String(A.data.profile.class_name || '')) || !middleTextbookSchool(A.data.profile));
@@ -91,24 +101,35 @@ export function wordsComingCard(A, more = '', what = '단어') {
   const grade = A.data?.profile?.class_name || '';
   return `<section class="words-coming-v13249" data-words-coming role="status"><span aria-hidden="true">📚</span><div><b>${esc(grade)} 새 ${esc(what)} 준비 중이에요</b><p>선생님이 곧 ${esc(grade)} ${esc(what)}를 올려 주실 거예요. ${more || '그동안 펫 돌보기 · 출석 · 놀이터 코인 게임은 그대로 할 수 있어요.'}</p></div></section>`;
 }
-export function getRanges(A, school = A.school, grade = null) {
+// V13.253 공용 단어장 범위는 학교 범위 뒤에 온다(shared: false면 빼고: 던전 · 놀이터 · 교실 게임 · 대회 · 선생님 단어장 탭).
+// words에는 학교 책 단어와 이미 받은 공용 단원 단어만 있다. 범위의 단어 수는 count(code)로 센다(공용은 첫 화면의 개수).
+export function getRanges(A, school = A.school, grade = null, { shared = true } = {}) {
   const books = A.data.books.filter(book => !grade || !book.grade || book.grade === grade);
-  const words = books.flatMap(book => book.words || []);
-  const codes = [...new Set(words.map(w => w.range_code))];
+  const own = books.flatMap(book => book.words || []);
+  const ownCodes = [...new Set(own.map(w => w.range_code))];
+  const sharedCodes = shared ? sharedUnitCodes(A, A.data.profile?.role === 'teacher' ? grade : null).filter(code => !ownCodes.includes(code)) : [];
+  const codes = [...ownCodes, ...sharedCodes];
+  const words = sharedCodes.length ? [...own, ...sharedCodes.flatMap(code => sharedWords(A, code))] : own;
   const key = grade ? school + '::' + grade : school;
   // V13.112: while the final exam (기말고사) words are there, a student who has not picked yet starts with those.
   const finalCodes = codes.filter(code => periodOfCode(A, code) === 'final');
   A.ranges[key] ??= (finalCodes.length ? finalCodes : codes).slice(0, 2);
-  A.ranges[key] = A.ranges[key].filter(code => codes.includes(code));
-  return { words, codes, selected: A.ranges[key], key };
+  // 공용 범위를 빼고 부른 화면이 고른 공용 범위를 지우지 않게 둔다.
+  A.ranges[key] = A.ranges[key].filter(code => codes.includes(code) || (!shared && isSharedCode(A, code)));
+  const ownCount = new Map(); for (const w of own) ownCount.set(w.range_code, (ownCount.get(w.range_code) || 0) + 1);
+  const count = code => isSharedCode(A, code) ? sharedCount(A, code) : ownCount.get(code) || 0;
+  return { words, codes, selected: shared ? A.ranges[key] : A.ranges[key].filter(code => codes.includes(code)), key, count };
 }
-export function selectedCount(A, grade = null) { const { words, selected } = getRanges(A, A.school, grade); return words.filter(w => selected.includes(w.range_code)).length; }
+// 고른 범위의 단어 수: 공용 단원은 표제어만 · 파생어만을 반영한다.
+export function selectedCount(A, grade = null) { const { selected, count } = getRanges(A, A.school, grade); return kindTotal(A, selected, count); }
+// 서버에 보낼 범위 이름(공용 단원에 @h · @d).
+export const selectedRangeCodes = (A, grade = null) => withKind(A, getRanges(A, A.school, grade).selected);
 export function schoolSwitch(A) {
   const school = A.data.profile.school || A.school || '학교 미설정';
   return `<section class="study-school-card compact locked"><div><span class="tiny muted">내 학교</span><strong>${esc(school)}</strong></div><span class="school-fixed">${icon('shield')} 선생님 관리</span></section>`;
 }
 function wordQuestState(A, code) {
-  return A.data.word_mastery?.ranges?.[String(code)] || null;
+  return A.data.word_mastery?.ranges?.[String(code)] || A.sharedMastery?.[splitCode(code).base] || null;
 }
 function wordQuestMeta(state) {
   if (!state) return { label: '깨야 할 퀘스트', cls: 'quest', detail: '아직 미도전' };
@@ -163,14 +184,14 @@ function todayWordQuest(A, goal = 20) {
     </section>`;
 }
 export function rangePicker(A, teacher = false, grade = null) {
-  const { words, codes, selected } = getRanges(A, A.school, grade);
+  const { codes, selected, count } = getRanges(A, A.school, grade);
   if (!teacher && !codes.length && noWordsYet(A)) return wordsComingCard(A, '단어가 올라오면 여기에서 범위를 고를 수 있어요.'); // V13.249
   const option = c => {
     const state = !teacher ? wordQuestState(A, c) : null;
     const meta = !teacher ? wordQuestMeta(state) : null;
-    return `<label class="range-option ${meta ? 'quest-range ' + meta.cls : ''}"><input type="checkbox" data-range="${c}" ${grade ? `data-range-grade="${esc(grade)}"` : ''} ${selected.includes(c) ? 'checked' : ''} aria-label="${esc(rangeLabel(A.school, c))}"><span>${esc(rangeLabel(A.school, c))}<small>${words.filter(w => w.range_code === c).length}개 단어${meta ? ' · ' + meta.detail : ''}</small>${meta ? `<em class="quest-status ${meta.cls}">${meta.label}</em>` : ''}</span></label>`;
+    return `<label class="range-option ${meta ? 'quest-range ' + meta.cls : ''}"><input type="checkbox" data-range="${c}" ${grade ? `data-range-grade="${esc(grade)}"` : ''} ${selected.includes(c) ? 'checked' : ''} aria-label="${esc(rangeLabel(A.school, c))}"><span>${esc(rangeLabel(A.school, c))}<small>${count(c)}개 단어${sharedUnitDesc(A, c) ? ' · ' + esc(sharedUnitDesc(A, c)) : ''}${meta ? ' · ' + meta.detail : ''}</small>${meta ? `<em class="quest-status ${meta.cls}">${meta.label}</em>` : ''}</span></label>`;
   };
-  return `${periodFolders(A, codes, { wrap: teacher ? 'teacher-range' : 'range-grid', option, selected, count: c => words.filter(w => w.range_code === c).length })}<div class="scope-tools"><span id="scope-count">${selected.length}개 범위 · ${selectedCount(A, grade)}개 단어</span><div><button data-range-all="true">전체 선택</button><button data-range-all="false">해제</button></div></div>`;
+  return `${periodFolders(A, codes, { wrap: teacher ? 'teacher-range' : 'range-grid', option, selected, count, kinds: true })}<div class="scope-tools"><span id="scope-count">${selected.length}개 범위 · ${selectedCount(A, grade)}개 단어</span><div><button data-range-all="true">전체 선택</button><button data-range-all="false">해제</button></div></div>`;
 }
 function grammarPassagesForSchool(A) {
   return Array.isArray(A.grammarData?.passages) ? A.grammarData.passages : [];
@@ -789,6 +810,7 @@ export function highLessonPick(A, scope, code, lessonWords) {
   return A[store][key];
 }
 // 시험 화면 과 칩·요약: 아직 열지 않은 과는 0개(열 때 처음 값이 정해진다).
+const sharedOrOwn = (lesson, A) => lesson.shared ? sharedWords(A, lesson.code) : lesson.lessonWords;
 function highExamPicked(A, code, lessonWords) {
   const ids = A.highExamWordIds?.[String(code)];
   if (!Array.isArray(ids)) return [];
@@ -803,15 +825,33 @@ function highSchoolMemorizeState(A) {
   const middleFirst = A.data.profile.division === 'middle' && normalized.includes(String(A.middleRange || '')) ? String(A.middleRange) : '';
   if (!normalized.includes(String(A.memorizeRange || ''))) A.memorizeRange = middleFirst || selectedFirst || normalized[0] || '';
   const code = String(A.memorizeRange || '');
-  const lessonWords = words.filter(word => String(word.range_code) === code);
-  const chosen = new Set(highLessonPick(A, 'memo', code, lessonWords));
+  // V13.253 공용 단어장 단원: 그 단원 단어를 처음 열 때 받는다(받는 동안 loaded: false). 표제어만 · 파생어만이면
+  // 고르기 칸도 그 유형 것(pickCode = 'DAY 01@h')이라 유형마다 고른 단어가 따로 남는다.
+  const shared = isSharedCode(A, code);
+  const loaded = !shared || ensureUnit(A, code, A.redraw);
+  const pickCode = shared ? sharedPickCode(A, code) : code;
+  const lessonWords = shared ? sharedWords(A, pickCode) : words.filter(word => String(word.range_code) === code);
+  const chosen = new Set(loaded ? highLessonPick(A, 'memo', pickCode, lessonWords) : []);
   return {
     words,
     codes,
     code,
+    pickCode,
+    loaded,
     lessonWords,
     pickedWords: lessonWords.filter(word => chosen.has(word.id))
   };
+}
+// V13.253 공용 단원의 고르기 이름: 유형 칩이 걸려 있으면 'DAY 01@h'. 범위 칩(총 개수 · 고른 수)도 이것으로 센다.
+const sharedPickCode = (A, code) => withKind(A, [code])[0] || String(code);
+function lessonCounts(A, code, words) {
+  if (!isSharedCode(A, code)) {
+    const lessonWords = words.filter(word => String(word.range_code) === String(code));
+    const chosen = new Set(Array.isArray(A.highWordIds?.[code]) ? A.highWordIds[code] : []);
+    return { total: lessonWords.length, picked: lessonWords.filter(word => chosen.has(word.id)).length };
+  }
+  const pick = sharedPickCode(A, code), ids = A.highWordIds?.[pick];
+  return { total: sharedCount(A, pick), picked: Array.isArray(ids) ? ids.length : 0 };
 }
 // V13.124: 고등은 고른 단어만 목록·카드에 나온다(★ 어려운 단어 보기는 그 과의 별표 전체). V13.150 중학생도 같다.
 function memorizationScope(A) {
@@ -835,7 +875,7 @@ export function toggleHighChunk(lessonWords, ids, from) {
   return lessonWords.filter(word => set.has(word.id)).map(word => word.id);
 }
 // V13.150 과 이름: 중학생은 'N과'(고등 rangeLabel은 '5번'이 된다).
-const lessonLabel = (A, code) => A.data.profile.division === 'middle' && !/^\d+일$/.test(String(code)) ? `${code}과` : rangeLabel(A.school, code);
+const lessonLabel = (A, code) => A.data.profile.division === 'middle' && !/^\d+일$/.test(String(code)) && !isBookRange(code) ? `${code}과` : rangeLabel(A.school, code);
 // V13.127 과 칩: 고른 개수와 얇은 진행 막대.
 function highLessonChip(A, { code, total, picked, on, attr }) {
   const pct = total ? Math.round(picked / total * 100) : 0;
@@ -872,7 +912,7 @@ function highPickCard(A, { scope, code, lessonWords, ids, open }) {
         <input type="checkbox" ${attrs} data-high-word="${esc(word.id)}" ${chosen.has(word.id) ? 'checked' : ''}>
         <span class="middle-direct-check-v1343"></span>
         <span class="middle-direct-number-v1343">${index + 1}</span>
-        <span class="middle-direct-copy-v1343"><b>${esc(word.word)}</b><small>${esc(word.meaning)}</small></span>
+        <span class="middle-direct-copy-v1343">${headLine(word)}<b>${esc(word.word)}</b><small>${esc(word.meaning)}</small></span>
       </label>`).join('')}</div>` : ''}
     </div>
   </div>`;
@@ -884,6 +924,12 @@ function flashcardEntry(A, visible) {
   const pct = Math.round(done / visible.length * 100);
   return `<button type="button" class="fc-entry-v1390" data-flashcards="true"><span class="fc-entry-art" aria-hidden="true">${artOr('flash-deck', '<i></i><i></i><i></i>')}</span><span class="fc-entry-text"><small>뜻을 가리고 한 장씩</small><strong>카드로 외우기</strong><em>${done ? `외운 단어 ${done}/${visible.length}` : `${visible.length}장 · 커버를 내려서 확인해요`}</em>${done ? `<span class="fc-entry-bar" aria-hidden="true"><i style="width:${pct}%"></i></span>` : ''}</span><b>${icon('arrow')}</b></button>`;
 }
+// V13.253 공용 단원 한 개를 볼 때: 단원 설명(혼동 1 → 원래 이름)과 [전체] [표제어만] [파생어만](파생어가 없는 단원은 숨김).
+function unitKindRow(A, code) {
+  if (!isSharedCode(A, code)) return '';
+  const desc = sharedUnitDesc(A, code);
+  return `${desc ? `<p class="ne-unit-desc-v13253">${esc(code)} · ${esc(desc)}</p>` : ''}${kindChips(A, [code])}`;
+}
 function memorizationPanel(A) {
   const middle = A.data.profile.division === 'middle';
   const stars = new Set(A.memStars || []);
@@ -894,12 +940,14 @@ function memorizationPanel(A) {
   const rangeUi = middle
     ? (() => {
         // V13.150 중학생도 고등학생과 같은 과 칩(고른 개수 · 진행 막대)과 고르기 카드.
+        // V13.253 예비고1처럼 공용 단어장(능률VOCA 어원편)이 함께 보이면 [학교 책] [능률VOCA 어원편] 묶음 탭.
         const state = highSchoolMemorizeState(A);
-        return `<div class="memorize-range-strip hp-strip-v13127" role="tablist" aria-label="학습 범위">${state.codes.map(range => {
-          const code = String(range), lessonWords = state.words.filter(word => String(word.range_code) === code);
-          const ids = A.highWordIds?.[code], chosen = new Set(Array.isArray(ids) ? ids : []);
-          return highLessonChip(A, { code, total: lessonWords.length, picked: lessonWords.filter(word => chosen.has(word.id)).length, on: code === state.code, attr: 'data-memorize-range' });
-        }).join('')}</div>`;
+        const period = activePeriod(A, state.codes), visibleCodes = state.codes.filter(code => inPeriod(A, period, code)).map(String);
+        if (visibleCodes.length && !visibleCodes.includes(state.code)) A.memorizeRange = visibleCodes[0];
+        const activeCode = String(A.memorizeRange || visibleCodes[0] || '');
+        return periodTabs(A, state.codes, 'data-memorize-period') + `<div class="memorize-range-strip hp-strip-v13127" role="tablist" aria-label="학습 범위">${visibleCodes.map(code => {
+          return highLessonChip(A, { code, ...lessonCounts(A, code, state.words), on: code === activeCode, attr: 'data-memorize-range' });
+        }).join('')}</div>${unitKindRow(A, activeCode)}`;
       })()
     : (() => {
         const state = highSchoolMemorizeState(A);
@@ -915,10 +963,8 @@ function memorizationPanel(A) {
         const tabs = availableTypes.length > 1 ? `<div class="segment exam-source-tabs memorize-source-tabs">${availableTypes.map(([key,label]) => `<button data-memorize-range-type="${key}" class="${A.memorizeRangeType === key ? 'selected' : ''}">${label}</button>`).join('')}</div>` : '';
         return schoolSwitch(A) + periodTabs(A, state.codes, 'data-memorize-period') + tabs + `<div class="memorize-range-strip hp-strip-v13127" role="tablist" aria-label="학습 범위">${visibleCodes.map(range => {
           const code = String(range);
-          const lessonWords = state.words.filter(word => String(word.range_code) === code);
-          const ids = A.highWordIds?.[code], chosen = new Set(Array.isArray(ids) ? ids : []);
-          return highLessonChip(A, { code, total: lessonWords.length, picked: lessonWords.filter(word => chosen.has(word.id)).length, on: code === activeCode, attr: 'data-memorize-range' });
-        }).join('')}</div>`;
+          return highLessonChip(A, { code, ...lessonCounts(A, code, state.words), on: code === activeCode, attr: 'data-memorize-range' });
+        }).join('')}</div>${unitKindRow(A, activeCode)}`;
       })();
   // 과 칩이 과를 바꿀 수 있으니 단어는 그 뒤에 고른다.
   const { words, starPool } = memorizationScope(A);
@@ -926,9 +972,10 @@ function memorizationPanel(A) {
   const starredInScope = starPool.filter(word => stars.has(word.id));
   const pickUi = (() => {
     const state = highSchoolMemorizeState(A);
+    if (!state.loaded) return loadingCard();
     if (!state.lessonWords.length) return '';
     const ids = state.pickedWords.map(word => word.id);
-    return highPickCard(A, { scope: 'memo', code: state.code, lessonWords: state.lessonWords, ids, open: A.highPickOpen === true });
+    return highPickCard(A, { scope: 'memo', code: state.pickCode, lessonWords: state.lessonWords, ids, open: A.highPickOpen === true });
   })();
   return `<div class="study-subhead"><button class="study-back" data-study="hub">${icon('back')} 학습</button><span class="pill green">VOCAB</span></div>
     <div class="page-heading memorize-heading premium-page-heading"><span class="premium-eyebrow">VOCABULARY</span><h1>단어 학습</h1></div>
@@ -946,7 +993,7 @@ function memorizationPanel(A) {
         const front = show ? word.meaning : word.word;
         return `<div class="memorize-row ${show ? 'revealed' : ''} ${star ? 'starred' : ''} ${known.has(word.id) ? 'known-v1390' : ''}">
           <button class="memorize-star" data-memorize-star="${esc(word.id)}" aria-label="${star ? '어려운 단어 해제' : '어려운 단어 표시'}">${star ? '★' : '☆'}</button>
-          <button class="memorize-word" data-memorize-word="${esc(word.id)}" aria-label="${esc(word.word)} ${show ? '영어 보기' : '뜻 보기'}"><span class="memorize-no">${index + 1}</span><strong>${esc(front)}</strong></button>
+          <button class="memorize-word" data-memorize-word="${esc(word.id)}" aria-label="${esc(word.word)} ${show ? '영어 보기' : '뜻 보기'}"><span class="memorize-no">${index + 1}</span><strong>${show ? '' : headLine(word)}${esc(front)}</strong></button>
           <button class="memorize-sound" data-memorize-speak="${esc(word.id)}" aria-label="${esc(word.word)} 발음 듣기">${icon('sound')}</button>
         </div>`;
       }).join('') : `<div class="memorize-empty">${artOr('word-empty', '', 'empty-art')}${starredOnly ? '이 범위에 ★ 표시한 단어가 없어요. 헷갈리는 단어의 ☆를 눌러 모아 두세요.' : '오늘 외울 단어를 위에서 골라 주세요.'}</div>`}</div>
@@ -1030,19 +1077,28 @@ function mePage(A) {
 // V13.150 중학생도 같다(시험 구분 · 모의고사/교과서 탭 없이 모든 과).
 export function highExamSelection(A) {
   const state = getRanges(A), middle = A.data.profile.division === 'middle';
-  const period = middle ? null : activePeriod(A, state.codes), periodCodes = state.codes.filter(code => inPeriod(A, period, code));
+  // V13.253 중학생도 공용 단어장이 함께 보이면(예비고1) 묶음 탭으로 나눈다(학교 책 한 갈래뿐이면 전과 같이 null).
+  const period = activePeriod(A, state.codes), periodCodes = state.codes.filter(code => inPeriod(A, period, code));
   const textbookCodes = periodCodes.filter(code => /^L\d+$/i.test(String(code)));
   const mockCodes = periodCodes.filter(code => !/^L\d+$/i.test(String(code)));
   const availableTypes = [['mock','모의고사',mockCodes],['textbook','교과서',textbookCodes]].filter(([, , codes]) => codes.length);
   if (!availableTypes.some(([key]) => key === A.highRangeType)) A.highRangeType = availableTypes[0]?.[0] || 'mock';
   const visibleCodes = middle ? periodCodes : A.highRangeType === 'textbook' ? textbookCodes : mockCodes;
-  const lessons = visibleCodes.map(code => {
-    const lessonWords = state.words.filter(word => String(word.range_code) === String(code));
-    return { code: String(code), lessonWords, picked: highExamPicked(A, code, lessonWords) };
+  // V13.253 공용 단원: 표제어만 · 파생어만이면 그 유형이 있는 단원만, 이름은 'DAY 01@h'(고른 단어도 유형마다 따로).
+  // 단원 단어는 열린 단원과 이미 고른 단어가 있는 단원만 받는다.
+  const sharedCodes = visibleCodes.filter(code => isSharedCode(A, code)), kind = effectiveKind(A, sharedCodes);
+  const lessons = withKind(A, visibleCodes).map(code => {
+    if (!isSharedCode(A, code)) {
+      const lessonWords = state.words.filter(word => String(word.range_code) === String(code));
+      return { code: String(code), lessonWords, total: lessonWords.length, picked: highExamPicked(A, code, lessonWords), loaded: true };
+    }
+    const stored = A.highExamWordIds?.[code], loaded = isUnitLoaded(A, code) || (Array.isArray(stored) && stored.length ? ensureUnit(A, code, A.redraw) : false);
+    const lessonWords = sharedWords(A, code);
+    return { code, lessonWords, total: sharedCount(A, code), picked: highExamPicked(A, code, lessonWords), loaded, shared: true };
   });
   const parts = lessons.filter(lesson => lesson.picked.length);
   const wordIds = parts.flatMap(lesson => lesson.picked.map(word => word.id));
-  return { state, availableTypes: middle ? [] : availableTypes, lessons, parts, wordIds };
+  return { state, availableTypes: middle ? [] : availableTypes, lessons, parts, wordIds, kind, kindChips: sharedCodes.length ? kindChips(A, sharedCodes) : '' };
 }
 function examWritingPicker(A) {
   const items = [
@@ -1071,16 +1127,17 @@ function exam(A) {
     // V13.150 중학생도 같은 화면(처음 여는 과는 마지막으로 본 과).
     let sel = highExamSelection(A);
     if (!sel.lessons.some(lesson => lesson.code === String(A.highExamOpen || ''))) A.highExamOpen = (middle && sel.lessons.some(lesson => lesson.code === String(A.middleRange || '')) ? String(A.middleRange) : sel.lessons[0]?.code) || '';
-    const openLesson = sel.lessons.find(lesson => lesson.code === String(A.highExamOpen));
-    if (openLesson) { highLessonPick(A, 'exam', openLesson.code, openLesson.lessonWords); sel = highExamSelection(A); }
+    let openLesson = sel.lessons.find(lesson => lesson.code === String(A.highExamOpen));
+    const openReady = !openLesson?.shared || ensureUnit(A, openLesson.code, A.redraw); // V13.253 공용 단원은 열 때 받는다
+    if (openLesson && openReady) { highLessonPick(A, 'exam', openLesson.code, sharedOrOwn(openLesson, A)); sel = highExamSelection(A); openLesson = sel.lessons.find(lesson => lesson.code === String(A.highExamOpen)); }
     const { state, availableTypes, lessons, parts } = sel;
     count = sel.wordIds.length;
     over = count > HIGH_EXAM_MAX;
     scopeLabel = parts.length ? `${parts.map(lesson => `${lessonLabel(A, lesson.code)} ${lesson.picked.length}`).join(' + ')} = ${count}개` : '단어 미선택';
     const typeTabs = availableTypes.length > 1 ? `<div class="segment exam-source-tabs">${availableTypes.map(([key,label]) => `<button data-high-range-type="${key}" class="${A.highRangeType === key ? 'selected' : ''}">${label}</button>`).join('')}</div>` : '';
-    const chips = `<div class="memorize-range-strip hp-strip-v13127" role="tablist" aria-label="시험 볼 과">${lessons.map(lesson => highLessonChip(A, { code: lesson.code, total: lesson.lessonWords.length, picked: lesson.picked.length, on: lesson.code === String(A.highExamOpen), attr: 'data-high-exam-lesson' })).join('')}</div>`;
-    const picker = openLesson ? highPickCard(A, { scope: 'exam', code: openLesson.code, lessonWords: openLesson.lessonWords, ids: A.highExamWordIds[openLesson.code], open: A.highExamPickOpen !== false }) : '';
-    scopeUi = middle ? chips + picker : schoolSwitch(A) + periodTabs(A, state.codes, 'data-high-period') + typeTabs + chips + picker;
+    const chips = `<div class="memorize-range-strip hp-strip-v13127" role="tablist" aria-label="시험 볼 과">${lessons.map(lesson => highLessonChip(A, { code: lesson.code, total: lesson.total, picked: lesson.picked.length, on: lesson.code === String(A.highExamOpen), attr: 'data-high-exam-lesson' })).join('')}</div>`;
+    const picker = !openLesson ? '' : openReady ? highPickCard(A, { scope: 'exam', code: openLesson.code, lessonWords: openLesson.lessonWords, ids: A.highExamWordIds[openLesson.code] || [], open: A.highExamPickOpen !== false }) : loadingCard();
+    scopeUi = middle ? periodTabs(A, state.codes, 'data-high-period') + sel.kindChips + chips + picker : schoolSwitch(A) + periodTabs(A, state.codes, 'data-high-period') + typeTabs + sel.kindChips + chips + picker;
   }
   const target = count;
   return `<div class="exam-mode-switch segment"><button data-exam-kind="practice" class="${!testMode ? 'selected' : ''}">연습시험</button><button data-exam-kind="test" class="${testMode ? 'selected' : ''}">실전시험</button></div>

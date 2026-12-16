@@ -16,7 +16,7 @@ const writePref = (key, value) => { try { localStorage.setItem(key, value); } ca
 
 // 게임 단어: 저장한 범위(8단어 이상) → 학습 범위 → 8단어가 넘는 첫 과. battle.js lobbyRanges와 같은 순서.
 export function arcadeWords(A) {
-  const { words, codes, selected } = getRanges(A, A.school, A.data.profile.class_name);
+  const { words, codes, selected } = getRanges(A, A.school, A.data.profile.class_name, { shared: false });
   const counts = new Map(); for (const w of words) counts.set(w.range_code, (counts.get(w.range_code) || 0) + 1);
   let saved = []; try { saved = JSON.parse(readPref(rangesKey(A), '[]')); } catch {}
   const known = list => (Array.isArray(list) ? list : []).map(String).filter(code => codes.includes(code));

@@ -19,7 +19,7 @@ function choiceQuestion(word, pool) {
 }
 function spellQuestion(word) {
   const text = normalizeEnglish(word.word);
-  return { word_id: word.id, kind: 'spell', prompt: String(word.meaning).trim(), hint: spellHint(text), text, accept: englishAccepted(word.word) };
+  return { word_id: word.id, kind: 'spell', prompt: String(word.meaning).trim(), hint: spellHint(text), text, accept: [...englishAccepted(word.word), ...(Array.isArray(word.alt_spellings) ? word.alt_spellings.map(normalizeEnglish) : [])] }; // V13.253 영국식 표기도 정답
 }
 export function battleQuestions(words, mode = 'speed', limit = 40) {
   const pool = words.filter(word => word?.id && word.meaning);
