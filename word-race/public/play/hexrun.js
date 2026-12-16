@@ -396,13 +396,19 @@ export function createHexrun(ctx) {
     z.addEventListener('pointerdown', (e) => {
       if (!canPlay() || ST.pid != null) return;
       e.preventDefault();
-      ST.pid = e.pointerId; ST.lastEv = performance.now();
+      DG.ptr = { x: Math.round(e.clientX), y: Math.round(e.clientY), w: Math.round(e.width || 0), h: Math.round(e.height || 0), t: e.pointerType || '' };
+      // 손바닥·화면 가장자리에 닿은 쥐는 손은 조이스틱으로 보지 않는다 (가장자리 약 28px 안, 접촉 면적이 큰 터치)
+      const EDGE = 28, bigTouch = (e.pointerType === 'touch' || e.pointerType === 'pen') && (e.width >= 40 || e.height >= 40);
+      if (e.clientX < EDGE || e.clientX > window.innerWidth - EDGE || e.clientY > window.innerHeight - EDGE || bigTouch) { DG.palm = (DG.palm || 0) + 1; return; }
+      ST.pid = e.pointerId; ST.lastEv = performance.now(); ST.moving = false;
       try { z.setPointerCapture(e.pointerId); } catch { /* */ }
+      // 원점은 손가락이 닿은 바로 그 점 (안쪽으로 밀어 넣지 않는다 → 처음부터 한쪽으로 기우는 일이 없음). 링 그림만 화면 안으로 보정
+      ST.ox = e.clientX; ST.oy = e.clientY;
       const r = z.getBoundingClientRect(), m = ST.R + 6;
-      ST.ox = r.width > m * 2 ? clamp(e.clientX, r.left + m, r.right - m) : r.left + r.width / 2;
-      ST.oy = r.height > m * 2 ? clamp(e.clientY, r.top + m, r.bottom - m) : r.top + r.height / 2;
+      ST.bx = r.width > m * 2 ? clamp(ST.ox, r.left + m, r.right - m) : r.left + r.width / 2;
+      ST.by = r.height > m * 2 ? clamp(ST.oy, r.top + m, r.bottom - m) : r.top + r.height / 2;
       z.classList.add('on');
-      placeBase({ x: ST.ox, y: ST.oy });
+      placeBase({ x: ST.bx, y: ST.by });
       dragStick(e);
     });
     z.addEventListener('pointermove', (e) => { if (e.pointerId === ST.pid) { e.preventDefault(); ST.lastEv = performance.now(); dragStick(e); } });
@@ -453,12 +459,18 @@ export function createHexrun(ctx) {
     if (len > ST.R * 1.6) {
       const k = (len - ST.R * 1.6) / len;
       ST.ox += dx * k; ST.oy += dy * k;
-      placeBase({ x: ST.ox, y: ST.oy });
+      ST.bx += dx * k; ST.by += dy * k;
+      placeBase({ x: ST.bx, y: ST.by });
     }
     const dx2 = e.clientX - ST.ox, dy2 = e.clientY - ST.oy, l2 = Math.hypot(dx2, dy2) || 1;
-    const mag = Math.min(1, l2 / ST.R);
-    moveKnob((dx2 / l2) * Math.min(l2, ST.R), (dy2 / l2) * Math.min(l2, ST.R));
-    const DEAD = 0.14;
+    const mag = Math.min(1, l2 / ST.R);   // 입력은 진짜 원점 기준, 반경에서 포화
+    // 노브 그림은 보이는 링 중심 기준으로 반경 안에 가둔다 (링과 늘 이어져 보임)
+    const kx = e.clientX - ST.bx, ky = e.clientY - ST.by, kl = Math.hypot(kx, ky) || 1;
+    moveKnob((kx / kl) * Math.min(kl, ST.R), (ky / kl) * Math.min(kl, ST.R));
+    // 데드존 + 히스테리시스: 처음엔 반경의 19% 넘게 움직여야 달리기 시작, 한 번 달린 뒤엔 12% 아래로 내려가야 멈춤
+    const DEAD = ST.moving ? 0.12 : 0.19;
+    ST.moving = mag >= DEAD;
+    DG.ptr = { ...(DG.ptr || {}), ox: Math.round(ST.ox), oy: Math.round(ST.oy), mag: +mag.toFixed(2) };
     const m = mag < DEAD ? 0 : (mag - DEAD) / (1 - DEAD);
     setStick(Math.round((dx2 / l2) * m * 100), Math.round((dy2 / l2) * m * 100));
   }
@@ -471,7 +483,8 @@ export function createHexrun(ctx) {
   }
   function diagText() {
     const rows = DG.samples.slice(-14).map((r) => `${r[0]}s 입력(${r[1]},${r[2]},j${r[3]}) 내(${r[4]},${r[5]}) 서버(${r[6]},${r[7]}) 속도${r[13]} 보정${r[8]}회/${r[9]} fps${r[10]} q${r[11]} ${r[12]}`);
-    return `보정 ${DG.corrN}회 (합 ${DG.corrSum.toFixed(2)}, 최대 ${DG.corrMax.toFixed(2)}) · 순간이동 ${DG.snaps} · 무시 ${DG.ignored} · 유령입력 ${DG.ghost || 0}\n품질 ${R3.q} · fps ${Math.round(DG.fps)} · ${S.status || '-'} · 난이도 ${H.level || '-'}\n` + rows.join('\n');
+    const pt = DG.ptr ? `\n손가락 (${DG.ptr.x},${DG.ptr.y}) 원점 (${DG.ptr.ox ?? '-'},${DG.ptr.oy ?? '-'}) 접촉 ${DG.ptr.w}×${DG.ptr.h} ${DG.ptr.t} 기울기 ${DG.ptr.mag ?? '-'} · 손바닥/가장자리 무시 ${DG.palm || 0}회 · 화면 ${window.innerWidth}×${window.innerHeight}` : '';
+    return `보정 ${DG.corrN}회 (합 ${DG.corrSum.toFixed(2)}, 최대 ${DG.corrMax.toFixed(2)}) · 순간이동 ${DG.snaps} · 무시 ${DG.ignored} · 유령입력 ${DG.ghost || 0}${pt}\n품질 ${R3.q} · fps ${Math.round(DG.fps)} · ${S.status || '-'} · 난이도 ${H.level || '-'}\n` + rows.join('\n');
   }
   function bindDiag() {
     const chip = E.hxTime.parentNode;

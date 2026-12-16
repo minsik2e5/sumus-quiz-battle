@@ -63,6 +63,19 @@ const FAKE = ['홍길동', '김하나', '이두리', '박세찬', '강바다', '
       // 7) blur
       await stickDown(); await p.evaluate(() => window.dispatchEvent(new Event('blur'))); sc7.push(await zero('7 blur')); await tpS('touchEnd', []).catch(() => { });
       R.scenarios = sc7; R.scenariosAllPass = sc7.every((x) => x.lastSentZero && x.inputZero && x.uiClear);
+      // ───── 가장자리·손바닥 시나리오 4개 (쌤 폰 녹화에서 확인된 원인: 가장자리에 닿은 손이 조이스틱을 최대로 기울임) ─────
+      const vwh = await p.evaluate(() => [window.innerWidth, window.innerHeight]);
+      const rdIn = () => p.evaluate(() => ({ x: window.__hexDbg.in.x, y: window.__hexDbg.in.y }));
+      const edge = [];
+      await tpS('touchStart', [{ x: 2, y: vwh[1] - 3, id: 1 }]); await sleep(900); let q8 = await rdIn(); await tpS('touchEnd', []); await sleep(200);
+      edge.push({ name: '8 화면 왼쪽·아래 가장자리에서 시작해 가만히', in: q8, pass: q8.x === 0 && q8.y === 0 });
+      await tpS('touchStart', [{ x: sx, y: sy, id: 1, radiusX: 50, radiusY: 50 }]); await tpS('touchMove', [{ x: sx + 60, y: sy, id: 1, radiusX: 50, radiusY: 50 }]); await sleep(300); let q9 = await rdIn(); await tpS('touchEnd', []); await sleep(200);
+      edge.push({ name: '9 큰 접촉(손바닥) 무시', in: q9, pass: q9.x === 0 && q9.y === 0 });
+      await tpS('touchStart', [{ x: sx, y: sy, id: 1 }]); await tpS('touchMove', [{ x: sx + 55, y: sy - 10, id: 1 }]); await sleep(300); let q10 = await rdIn(); await tpS('touchEnd', []); await sleep(200);
+      edge.push({ name: '10 정상 중앙 터치-드래그는 그대로', in: q10, pass: q10.x > 20 });
+      await tpS('touchStart', [{ x: 31, y: vwh[1] - 31, id: 1 }]); await sleep(900); let q11 = await rdIn(); await tpS('touchEnd', []); await sleep(200);
+      edge.push({ name: '11 안전선 바로 안쪽에서 시작해도 시작 편향 0', in: q11, pass: q11.x === 0 && q11.y === 0 });
+      R.edgeScenarios = edge; R.edgeAllPass = edge.every((x) => x.pass);
       // ───── 가만히 있는 폰: 연습·3-2-1·유예 동안 총 이동 / 보정 횟수 / 카메라 이동 ─────
       const meas = () => p.evaluate(() => { const H = window.__hexDbg, c = H.r3 && H.r3.sc && H.r3.sc.cam; return { x: H.b.x, y: H.b.y, cx: c ? c.position.x : 0, cy: c ? c.position.y : 0, cz: c ? c.position.z : 0, corr: H.diag.corrN, snaps: H.diag.snaps, ign: H.diag.ignored, fall: !!H.fall, out: H.out, pre: !!H.pre, run: H.running, layer: H.layer }; });
       // 점프가 끝나 멈출 때까지 잠깐 기다린 뒤(서버와 위치가 맞을 시간 포함) 측정 시작
