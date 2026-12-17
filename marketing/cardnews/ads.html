@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@500;700;900&display=swap">
+<style>
+/* 광고 소재 틀: 1200x628(가로) / 1080x1080(정사각). 글만 바꿔서 A/B 테스트용으로 쓴다. */
+:root{--blue:#2F6FF0;--blue-2:#6FA3FF;--blue-4:#E6EFFF;--navy:#101C33;--ink:#141B26;--hl:#FFE45C}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:#ccc;font-family:"Noto Sans KR",sans-serif;letter-spacing:-.04em}
+.ad{position:relative;overflow:hidden;color:#fff;display:flex;flex-direction:column;justify-content:space-between;margin-bottom:20px}
+.ad.wide{width:1200px;height:628px;padding:54px 72px}
+.ad.sq{width:1080px;height:1080px;padding:84px 88px}
+.ad.a{background:var(--blue)} .ad.b{background:var(--navy)} .ad.c{background:#fff;color:var(--ink);border:2px solid #E3E7EC}
+.top{display:flex;justify-content:space-between;align-items:center;position:relative;z-index:1}
+.logo{display:flex;align-items:center;gap:12px;font-weight:900;font-size:30px;letter-spacing:.02em}
+.mark{width:40px;height:40px;border-radius:12px;background:#fff;position:relative}
+.mark::after{content:"";position:absolute;width:16px;height:16px;border-radius:50%;background:var(--hl);right:6px;top:6px}
+.b .mark{background:var(--blue)} .c .mark{background:var(--blue)}
+.tag{font-weight:900;font-size:26px;padding:10px 22px;border-radius:999px;background:rgba(255,255,255,.18)}
+.b .tag{background:rgba(255,255,255,.1);color:var(--blue-2)} .c .tag{background:var(--blue-4);color:var(--blue)}
+.mid{position:relative;z-index:1}
+h1{font-weight:900;word-break:keep-all;letter-spacing:-.05em;line-height:1.18}
+.wide h1{font-size:84px} .sq h1{font-size:112px}
+.hl{background:linear-gradient(transparent 58%,var(--hl) 58%,var(--hl) 92%,transparent 92%);padding:0 6px;margin:0 -6px;color:var(--ink)}
+.a .hl,.b .hl{background:none;color:var(--hl);padding:0;margin:0}
+.sub{margin-top:22px;font-weight:500;opacity:.88;word-break:keep-all}
+.wide .sub{font-size:32px} .sq .sub{font-size:40px;margin-top:30px}
+.bottom{display:flex;justify-content:space-between;align-items:center;position:relative;z-index:1}
+.where{font-weight:700;font-size:26px;opacity:.8} .sq .where{font-size:32px}
+.cta{font-weight:900;font-size:30px;padding:16px 32px;border-radius:999px;background:#fff;color:var(--blue)} .sq .cta{font-size:38px;padding:22px 42px}
+.b .cta{background:var(--blue);color:#fff} .c .cta{background:var(--blue);color:#fff}
+.deco{position:absolute;right:-40px;bottom:-60px;font-weight:900;line-height:.8;color:rgba(255,255,255,.09);letter-spacing:-.06em;z-index:0}
+.wide .deco{font-size:420px} .sq .deco{font-size:640px}
+.c .deco{color:rgba(47,111,240,.07)}
+</style></head><body>
+<script>
+// 소재 3종: A 시의성(고입 배정) / B 지역(선부동) / C 문의 유도(상담·레벨테스트)
+// B·C 문구는 실제로 하는 서비스인지 원장님 확인 후 사용. 가격·실적·순위 표현은 쓰지 않는다.
+const ADS = {
+  a: { tag:'안산 중3·예비고1', h:'고입 배정 <span class="hl">1월 22일</span>,<br>그 전에 준비할 것', sub:'일정 · 배정 방식 · 해야 할 일 정리', where:'선부동 썸어스학원', cta:'자세히 보기', deco:'22' },
+  b: { tag:'선부동 초·중·고', h:'우리 아이,<br><span class="hl">지금 어디쯤</span>일까요?', sub:'학년별 상담으로 현재 위치부터 짚어요', where:'선부동 썸어스학원', cta:'상담 문의', deco:'?' },
+  c: { tag:'상담·레벨테스트', h:'먼저 <span class="hl">상담</span> 받고<br>결정하세요', sub:'선부동 초·중·고 · 방문 전 문의 환영', where:'선부동 썸어스학원', cta:'문의하기', deco:'Q' }
+};
+for (const k of Object.keys(ADS)) for (const s of ['wide','sq']) {
+  const d = ADS[k], el = document.createElement('div');
+  el.className = `ad ${s} ${k}`; el.id = `${k}-${s}`;
+  el.innerHTML = `<div class="deco">${d.deco}</div>
+    <div class="top"><div class="logo"><span class="mark"></span>썸어스</div><span class="tag">${d.tag}</span></div>
+    <div class="mid"><h1>${d.h}</h1><p class="sub">${d.sub}</p></div>
+    <div class="bottom"><span class="where">${d.where}</span><span class="cta">${d.cta}</span></div>`;
+  document.body.appendChild(el);
+}
+document.body.dataset.ready = '1';
+</script></body></html>
