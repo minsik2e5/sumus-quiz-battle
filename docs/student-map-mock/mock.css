@@ -1,0 +1,79 @@
+/* SUMUS 섬 지도 시안 — 공통 규칙. 움직임은 transform · opacity만 쓴다(렉 방지). */
+@font-face { font-family: Jua; src: url(../../public/assets/fonts/jua-korean.woff2) format('woff2'); font-display: swap; }
+@font-face { font-family: Jua; src: url(../../public/assets/fonts/jua-latin.woff2) format('woff2'); unicode-range: U+0000-00FF; font-display: swap; }
+
+:root {
+  --ink: #2b2140;          /* 외곽선 · 진한 글자 */
+  --ink-soft: #5d5378;     /* 보조 글자 */
+  --sky-1: #d9d2ff;        /* 연보라 */
+  --sky-2: #bfe6ff;        /* 하늘 */
+  --paper: #fffaf0;        /* 종이 */
+  --grid: #e7ecf7;         /* 모눈 */
+  --yellow: #ffd23f; --yellow-d: #e8a600;
+  --mint: #2fbf8f; --mint-d: #1d8f69;  /* SUMUS 초록 */
+  --blue: #3d6dff; --blue-d: #2747c2;
+  --coral: #ff6b6b; --violet: #7a4fd6;
+  --night: #2b2350;        /* 자원 줄 · 배지 판 */
+  --night-2: #3b3270;
+  --line: 3px;             /* 큰 그림 · 판 외곽선 */
+  --line-s: 2.5px;         /* 작은 칩 · 아이콘 */
+  --r-s: 12px; --r-m: 16px; --r-l: 24px;
+  --lift: 0 4px 0 var(--ink); /* 도톰한 두께(아래로 4px) */
+}
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+html, body { margin: 0; background: #1d1838; }
+body { font-family: Jua, 'Pretendard', system-ui, sans-serif; color: var(--ink); display: flex; justify-content: center; }
+.phone { position: relative; width: 390px; height: 844px; overflow: hidden; background: linear-gradient(180deg, var(--sky-1) 0%, #cbdcff 45%, var(--sky-2) 100%); }
+.num { font-variant-numeric: tabular-nums; letter-spacing: .01em; }
+button { font: inherit; color: inherit; border: 0; background: none; padding: 0; cursor: pointer; }
+
+/* 도톰한 버튼: 누르면 4px 내려간다 */
+.chunky { position: relative; border: var(--line) solid var(--ink); box-shadow: var(--lift); transition: transform .08s ease-out; will-change: transform; }
+.chunky:active, .chunky.is-press { transform: translateY(4px); box-shadow: none; }
+
+/* 맨 위 자원 줄 */
+.topbar { position: absolute; z-index: 20; left: 12px; right: 12px; top: 12px; height: 50px; border-radius: 999px; background: var(--night); border: var(--line) solid var(--ink); box-shadow: 0 4px 0 rgba(43,33,64,.35); display: grid; grid-template-columns: 1fr 64px 1fr 44px; align-items: center; padding: 0 6px 0 8px; color: #fff; }
+.res { display: flex; align-items: center; gap: 6px; height: 34px; padding: 0 10px 0 4px; border-radius: 999px; background: var(--night-2); font-size: 17px; }
+.res img { width: 30px; height: 30px; }
+.res small { font-size: 12px; color: #c9c2ff; }
+.me { position: relative; justify-self: center; width: 60px; height: 60px; margin-top: 8px; border-radius: 50%; background: #fff3c4; border: var(--line) solid var(--ink); box-shadow: 0 3px 0 var(--ink); }
+.me .face { position: absolute; inset: 0; border-radius: 50%; overflow: hidden; }
+.me img { width: 120%; margin: -4px 0 0 -10%; }
+.me-lv { position: absolute; left: 50%; bottom: -12px; transform: translateX(-50%); z-index: 2; background: var(--yellow); border: var(--line-s) solid var(--ink); border-radius: 999px; font-size: 11px; padding: 1px 7px; color: var(--ink); white-space: nowrap; }
+.bell { justify-self: end; position: relative; width: 38px; height: 38px; border-radius: 50%; background: var(--night-2); display: grid; place-items: center; }
+.bell img { width: 30px; }
+.dot { position: absolute; top: 0; right: 0; width: 12px; height: 12px; border-radius: 50%; background: var(--coral); border: 2px solid var(--night); }
+
+/* 아래 탭(얇은 선 아이콘) */
+.nav { position: absolute; z-index: 20; left: 0; right: 0; bottom: 0; height: 76px; background: var(--paper); border-top: var(--line) solid var(--ink); display: grid; grid-template-columns: repeat(5, 1fr); padding: 6px 6px 14px; }
+.nav button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; font-size: 12px; color: var(--ink-soft); border-radius: var(--r-s); transition: transform .12s; }
+.nav button:active { transform: scale(.92); }
+.nav svg { width: 26px; height: 26px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.nav .on { color: var(--ink); }
+.nav .on svg { stroke-width: 2.4; }
+.nav .home { position: relative; }
+.nav .home .disc { width: 54px; height: 54px; margin-top: -26px; border-radius: 50%; background: var(--yellow); border: var(--line) solid var(--ink); display: grid; place-items: center; box-shadow: 0 3px 0 var(--ink); color: var(--ink); }
+.nav .home .disc svg { stroke-width: 2.4; }
+
+/* 떠 있는 배지 */
+.badge { position: absolute; z-index: 10; width: 70px; padding: 6px 4px 5px; border-radius: var(--r-m); background: var(--night); border: var(--line) solid var(--ink); color: #fff; text-align: center; box-shadow: 0 4px 0 rgba(43,33,64,.35); animation: bob 3.2s ease-in-out infinite; will-change: transform; }
+.badge .ico { width: 38px; height: 38px; margin: -18px auto 0; display: block; filter: drop-shadow(0 2px 0 rgba(0,0,0,.25)); }
+.badge b { display: block; font-weight: 400; font-size: 13px; line-height: 1.15; }
+.badge .t { display: inline-block; margin-top: 3px; padding: 1px 6px; border-radius: 999px; background: #120e26; color: var(--yellow); font-size: 12px; }
+.badge .t.red { color: #ff9a9a; }
+.badge .pip { position: absolute; top: -7px; right: -7px; min-width: 20px; height: 20px; border-radius: 999px; background: var(--coral); border: 2px solid var(--ink); font-size: 11px; line-height: 16px; }
+@keyframes bob { 0%, 100% { transform: translateY(0) } 50% { transform: translateY(-6px) } }
+.d1 { animation-delay: -.8s } .d2 { animation-delay: -1.6s } .d3 { animation-delay: -2.4s }
+
+/* 이름표: 물결 가장자리 종이 띠 */
+.tag { position: absolute; z-index: 5; transform: translate(-50%, 0); padding: 2px 10px 3px; font-size: 13px; white-space: nowrap; background: var(--paper); border: var(--line-s) solid var(--ink); border-radius: 8px; box-shadow: 0 2px 0 var(--ink); transition: transform .1s; }
+.tag.hot { background: var(--yellow); }
+.tag .new { position: absolute; top: -9px; right: -10px; background: var(--coral); color: #fff; font-size: 10px; padding: 0 5px; border-radius: 999px; border: 2px solid var(--ink); }
+.wavy { --w: 8px; -webkit-mask: radial-gradient(var(--w) at 50% calc(100% + var(--w) * .45), #0000 98%, #000) 50% calc(100% - var(--w)) / calc(var(--w) * 2) 100% repeat-x; }
+
+.paper-grid { background-color: var(--paper); background-image: linear-gradient(var(--grid) 1px, transparent 1px), linear-gradient(90deg, var(--grid) 1px, transparent 1px); background-size: 18px 18px; }
+.mock-note { position: absolute; z-index: 30; left: 0; right: 0; bottom: 78px; text-align: center; font: 10px/1 system-ui, sans-serif; color: rgba(43,33,64,.55); pointer-events: none; }
+.mock-note.top { top: 122px; bottom: auto; text-align: right; padding-right: 14px; }
+.screen-enter { animation: enter .35s cubic-bezier(.2,.8,.2,1) both; }
+@keyframes enter { from { opacity: 0; transform: translateY(16px) } to { opacity: 1; transform: none } }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition: none !important; } }

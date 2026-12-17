@@ -1,0 +1,195 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 390 500" width="390" height="500">
+<!-- 시안용 임시 그림: SUMUS 섬 지도. 실제 그림은 docs/student-map-mock/README.md의 그림 목록대로 교체한다.
+     규칙: 외곽선 #2b2140, 큰 그림 3px · 작은 장식 2.5px, 납작한 색 + 흰 하이라이트 1개, 그림자는 아래 타원. -->
+<defs>
+  <path id="isl" d="M70 172 C58 124 150 104 200 112 C262 100 352 118 360 182 C378 244 372 330 330 386 C290 432 200 442 140 426 C70 410 22 360 26 292 C28 232 40 202 70 172 Z"/>
+  <path id="mini" d="M28 70 C26 52 54 44 78 46 C104 44 122 54 120 70 C118 86 96 92 74 92 C50 92 30 86 28 70 Z"/>
+  <g id="bush"><circle cx="-7" cy="-6" r="8" fill="#5cb85c" stroke="#2b2140" stroke-width="2.5"/><circle cx="6" cy="-8" r="9" fill="#6cc96a" stroke="#2b2140" stroke-width="2.5"/><circle cx="4" cy="-11" r="2.5" fill="#a6e79a"/></g>
+  <g id="tree"><rect x="-3" y="-12" width="6" height="12" rx="2" fill="#a0673e" stroke="#2b2140" stroke-width="2.5"/><circle cx="0" cy="-22" r="12" fill="#4fae55" stroke="#2b2140" stroke-width="2.5"/><circle cx="-4" cy="-26" r="3.5" fill="#8ed989"/></g>
+  <clipPath id="islClip"><use href="#isl"/></clipPath>
+  <g id="flower"><circle r="3" fill="#fff" stroke="#2b2140" stroke-width="1.5"/><circle r="1.3" fill="#ffc83d"/></g>
+</defs>
+
+<!-- 구름(섬 아래) -->
+<g opacity=".9">
+  <path d="M8 452 a22 22 0 0 1 38 -14 a26 26 0 0 1 46 6 a18 18 0 0 1 20 18 H8 Z" fill="#fff"/>
+  <path d="M268 470 a20 20 0 0 1 34 -12 a24 24 0 0 1 42 6 a16 16 0 0 1 18 16 H268 Z" fill="#fff"/>
+</g>
+
+<!-- 작은 섬: 기말 대비 시계탑 -->
+<g>
+  <g stroke="#2b2140" stroke-width="6" stroke-linejoin="round" fill="#2b2140">
+    <use href="#mini"/><use href="#mini" y="4"/><use href="#mini" y="8"/><use href="#mini" y="12"/><use href="#mini" y="16"/>
+  </g>
+  <g fill="#8a5634"><use href="#mini" y="8"/><use href="#mini" y="12"/><use href="#mini" y="16"/></g>
+  <g fill="#c98a54"><use href="#mini" y="2"/><use href="#mini" y="5"/></g>
+  <use href="#mini" fill="#7fd36e" stroke="#2b2140" stroke-width="3"/>
+  <path d="M30 70 C50 82 100 82 118 70" fill="none" stroke="#5bb54e" stroke-width="3" stroke-linecap="round"/>
+  <g transform="translate(74 74)">
+    <ellipse cx="0" cy="2" rx="22" ry="5" fill="#2b2140" opacity=".18"/>
+    <rect x="-13" y="-40" width="26" height="40" rx="3" fill="#fff4dc" stroke="#2b2140" stroke-width="3"/>
+    <path d="M-17 -38 L0 -58 L17 -38 Z" fill="#5b7cfa" stroke="#2b2140" stroke-width="3" stroke-linejoin="round"/>
+    <circle cy="-26" r="8" fill="#fff" stroke="#2b2140" stroke-width="2.5"/>
+    <path d="M0 -31 V-26 L4 -24" fill="none" stroke="#2b2140" stroke-width="2" stroke-linecap="round"/>
+    <rect x="-5" y="-12" width="10" height="12" rx="5" fill="#2b2140"/>
+    <path d="M0 -58 V-68" stroke="#2b2140" stroke-width="2.5"/><path d="M0 -68 L12 -64 L0 -60 Z" fill="#ff6b6b" stroke="#2b2140" stroke-width="2" stroke-linejoin="round"/>
+  </g>
+</g>
+
+<!-- 큰 섬: 흙 단면(겹친 복사본으로 외곽선 한 줄) -->
+<g stroke="#2b2140" stroke-width="7" stroke-linejoin="round" fill="#2b2140">
+  <use href="#isl"/><use href="#isl" y="6"/><use href="#isl" y="12"/><use href="#isl" y="18"/><use href="#isl" y="24"/><use href="#isl" y="30"/>
+</g>
+<g fill="#8a5634"><use href="#isl" y="16"/><use href="#isl" y="22"/><use href="#isl" y="30"/></g>
+<g fill="#c98a54"><use href="#isl" y="2"/><use href="#isl" y="7"/><use href="#isl" y="12"/></g>
+<!-- 흙 속 돌 -->
+<g fill="#6e4229"><ellipse cx="60" cy="392" rx="6" ry="3"/><ellipse cx="150" cy="446" rx="7" ry="3"/><ellipse cx="300" cy="430" rx="6" ry="3"/><ellipse cx="358" cy="330" rx="4" ry="5"/></g>
+<g fill="#e2a46b"><ellipse cx="100" cy="428" rx="5" ry="2.5"/><ellipse cx="250" cy="447" rx="6" ry="2.5"/><ellipse cx="340" cy="398" rx="5" ry="2.5"/></g>
+<!-- 매달린 뿌리 -->
+<g fill="none" stroke="#2b2140" stroke-width="2.5" stroke-linecap="round"><path d="M118 452 q-2 10 4 16"/><path d="M226 458 q3 9 -2 15"/><path d="M318 432 q4 8 0 14"/></g>
+
+<!-- 풀 윗면 -->
+<use href="#isl" fill="#86d872" stroke="#2b2140" stroke-width="3.5"/>
+<path d="M40 300 C60 380 130 418 200 424 C270 428 330 400 352 330" fill="none" stroke="#6cc35d" stroke-width="10" stroke-linecap="round" opacity=".7"/>
+<path d="M96 140 C130 120 180 118 200 120" fill="none" stroke="#b6eea2" stroke-width="5" stroke-linecap="round"/>
+
+<!-- 강 + 펫 대행진 다리 -->
+<g clip-path="url(#islClip)">
+<path d="M10 316 C70 330 92 352 110 378 C122 396 130 420 136 446" fill="none" stroke="#2b2140" stroke-width="22" stroke-linecap="round"/>
+<path d="M10 316 C70 330 92 352 110 378 C122 396 130 420 136 446" fill="none" stroke="#7fd0ff" stroke-width="16" stroke-linecap="round"/>
+<path d="M40 324 C66 330 82 342 94 356" fill="none" stroke="#d8f2ff" stroke-width="3" stroke-linecap="round" stroke-dasharray="6 8"/>
+</g>
+
+<!-- 길(점선): 경기장 둘레 + 구역 사이 -->
+<g fill="none" stroke-linecap="round" stroke-linejoin="round">
+  <g stroke="#f4e3b2" stroke-width="11">
+    <ellipse cx="200" cy="262" rx="74" ry="40"/>
+    <path d="M150 230 C130 200 110 190 96 180"/><path d="M250 230 C270 205 290 190 300 175"/>
+    <path d="M274 268 C300 280 316 300 330 316"/><path d="M128 272 C104 290 92 300 80 312"/>
+    <path d="M220 302 C228 330 240 350 250 360"/><path d="M180 302 C172 330 160 360 150 372"/>
+    <path d="M200 222 V160"/>
+  </g>
+  <g stroke="#fff" stroke-width="2.5" stroke-dasharray="5 7">
+    <ellipse cx="200" cy="262" rx="74" ry="40"/>
+    <path d="M150 230 C130 200 110 190 96 180"/><path d="M250 230 C270 205 290 190 300 175"/>
+    <path d="M274 268 C300 280 316 300 330 316"/><path d="M128 272 C104 290 92 300 80 312"/>
+    <path d="M220 302 C228 330 240 350 250 360"/><path d="M180 302 C172 330 160 360 150 372"/>
+    <path d="M200 222 V160"/>
+  </g>
+</g>
+
+<!-- 장식: 나무 · 덤불 · 꽃 -->
+<use href="#tree" x="58" y="236"/><use href="#tree" x="342" y="232"/><use href="#tree" x="196" y="146"/>
+<use href="#tree" x="300" y="402"/><use href="#tree" x="186" y="414"/>
+<use href="#bush" x="160" y="186"/><use href="#bush" x="244" y="186"/><use href="#bush" x="80" y="396"/>
+<use href="#bush" x="330" y="358"/><use href="#bush" x="54" y="290"/><use href="#bush" x="200" y="336"/>
+<use href="#flower" x="140" y="160"/><use href="#flower" x="150" y="168"/><use href="#flower" x="262" y="150"/>
+<use href="#flower" x="350" y="276"/><use href="#flower" x="222" y="396"/><use href="#flower" x="92" y="250"/>
+<use href="#flower" x="280" y="318"/><use href="#flower" x="118" y="334"/>
+
+<!-- ① 단어 도서관 (110,196) -->
+<g transform="translate(108 196)">
+  <ellipse cy="2" rx="44" ry="8" fill="#2b2140" opacity=".18"/>
+  <rect x="-36" y="-40" width="72" height="40" rx="4" fill="#fff4dc" stroke="#2b2140" stroke-width="3"/>
+  <g stroke="#2b2140" stroke-width="2.5" fill="#ffe6a8"><rect x="-30" y="-34" width="8" height="30" rx="2"/><rect x="22" y="-34" width="8" height="30" rx="2"/></g>
+  <path d="M-10 0 V-18 a10 10 0 0 1 20 0 V0 Z" fill="#7a4fd6" stroke="#2b2140" stroke-width="3"/>
+  <!-- 펼친 책 지붕 -->
+  <path d="M-44 -38 C-30 -50 -10 -50 0 -42 C10 -50 30 -50 44 -38 L40 -58 C28 -68 10 -66 0 -58 C-10 -66 -28 -68 -40 -58 Z" fill="#ff7a7a" stroke="#2b2140" stroke-width="3" stroke-linejoin="round"/>
+  <path d="M0 -42 V-58" stroke="#2b2140" stroke-width="2.5"/>
+  <path d="M-34 -52 C-24 -58 -12 -58 -6 -54 M34 -52 C24 -58 12 -58 6 -54" fill="none" stroke="#fff" stroke-width="2.5" stroke-linecap="round"/>
+  <circle cy="-72" r="9" fill="#ffd23f" stroke="#2b2140" stroke-width="2.5"/>
+  <text y="-68.5" text-anchor="middle" font-family="Jua, sans-serif" font-size="10" fill="#2b2140">A</text>
+</g>
+
+<!-- ② 어법 연구소 (276,190) -->
+<g transform="translate(278 192)">
+  <ellipse cy="2" rx="40" ry="8" fill="#2b2140" opacity=".18"/>
+  <rect x="-30" y="-32" width="60" height="32" rx="4" fill="#d8ccff" stroke="#2b2140" stroke-width="3"/>
+  <path d="M-32 -30 a32 30 0 0 1 64 0 Z" fill="#5fd0cf" stroke="#2b2140" stroke-width="3" stroke-linejoin="round"/>
+  <path d="M-4 -58 L4 -58 L6 -32 L-6 -32 Z" fill="#2b2140"/>
+  <path d="M-20 -44 a24 22 0 0 1 12 -12" fill="none" stroke="#c8f5f3" stroke-width="3" stroke-linecap="round"/>
+  <!-- 망원경 -->
+  <rect x="2" y="-72" width="26" height="9" rx="4" transform="rotate(-28 2 -60)" fill="#ffd23f" stroke="#2b2140" stroke-width="2.5"/>
+  <rect x="-8" y="-20" width="16" height="20" rx="3" fill="#2b2140"/>
+  <circle cx="-19" cy="-16" r="5" fill="#fff" stroke="#2b2140" stroke-width="2.5"/>
+  <circle cx="19" cy="-16" r="5" fill="#fff" stroke="#2b2140" stroke-width="2.5"/>
+  <!-- 플라스크 -->
+  <g transform="translate(40 0)"><path d="M-4 -22 V-14 L-11 -2 a3 3 0 0 0 3 4 H8 a3 3 0 0 0 3 -4 L4 -14 V-22 Z" fill="#a6f08f" stroke="#2b2140" stroke-width="2.5" stroke-linejoin="round"/><circle cx="-1" cy="-6" r="1.6" fill="#fff"/><circle cx="3" cy="-30" r="2.5" fill="#fff" stroke="#2b2140" stroke-width="1.5"/></g>
+</g>
+
+<!-- ③ 야차전 경기장 (200,262) -->
+<g transform="translate(200 280)">
+  <ellipse cy="6" rx="60" ry="10" fill="#2b2140" opacity=".2"/>
+  <path d="M-54 -22 V2 a54 16 0 0 0 108 0 V-22" fill="#ffb24d" stroke="#2b2140" stroke-width="3" stroke-linejoin="round"/>
+  <g fill="#8a4b1f" stroke="#2b2140" stroke-width="2"><path d="M-42 4 v-12 a5 5 0 0 1 10 0 v14"/><path d="M-22 8 v-12 a5 5 0 0 1 10 0 v14"/><path d="M12 9 v-12 a5 5 0 0 1 10 0 v12"/><path d="M32 6 v-12 a5 5 0 0 1 10 0 v10"/></g>
+  <path d="M-8 10 v-16 a8 8 0 0 1 16 0 v16 Z" fill="#2b2140"/>
+  <ellipse cy="-22" rx="54" ry="16" fill="#ffd27a" stroke="#2b2140" stroke-width="3"/>
+  <ellipse cy="-21" rx="38" ry="9" fill="#f6e2b0" stroke="#2b2140" stroke-width="2.5"/>
+  <path d="M-48 -14 a54 16 0 0 0 30 10" fill="none" stroke="#ffe7b0" stroke-width="3" stroke-linecap="round"/>
+  <!-- 깃발 -->
+  <g stroke="#2b2140" stroke-width="2.5" stroke-linejoin="round">
+    <path d="M-50 -24 V-56" fill="none"/><path d="M-50 -56 L-30 -50 L-50 -44 Z" fill="#ff6b6b"/>
+    <path d="M50 -24 V-56" fill="none"/><path d="M50 -56 L30 -50 L50 -44 Z" fill="#5b7cfa"/>
+    <path d="M0 -30 V-62" fill="none"/><path d="M0 -62 L18 -57 L0 -52 Z" fill="#ffd23f"/>
+  </g>
+  <!-- 엇갈린 칼 -->
+  <g stroke="#2b2140" stroke-width="2.5" stroke-linecap="round"><path d="M-10 -30 L10 -14"/><path d="M10 -30 L-10 -14"/></g>
+</g>
+
+<!-- ④ 놀이터: 관람차 (304,314) -->
+<g transform="translate(306 318)">
+  <ellipse cy="2" rx="38" ry="7" fill="#2b2140" opacity=".18"/>
+  <path d="M-18 0 L0 -46 L18 0" fill="none" stroke="#2b2140" stroke-width="4" stroke-linejoin="round"/>
+  <path d="M-18 0 L0 -46 L18 0" fill="none" stroke="#ff9ec7" stroke-width="1.6" stroke-linejoin="round"/>
+  <circle cy="-46" r="30" fill="none" stroke="#2b2140" stroke-width="3"/>
+  <circle cy="-46" r="30" fill="none" stroke="#fff" stroke-width="1.2" stroke-dasharray="3 4"/>
+  <g stroke="#2b2140" stroke-width="2"><path d="M0 -76 V-16 M-30 -46 H30 M-21 -67 L21 -25 M21 -67 L-21 -25"/></g>
+  <circle cy="-46" r="5" fill="#ffd23f" stroke="#2b2140" stroke-width="2.5"/>
+  <g stroke="#2b2140" stroke-width="2.5">
+    <rect x="-6" y="-84" width="12" height="10" rx="3" fill="#ff6b6b"/><rect x="24" y="-52" width="12" height="10" rx="3" fill="#5b7cfa"/>
+    <rect x="-6" y="-20" width="12" height="10" rx="3" fill="#ffd23f"/><rect x="-36" y="-52" width="12" height="10" rx="3" fill="#7ed36b"/>
+    <rect x="15" y="-75" width="12" height="10" rx="3" fill="#b18cff"/><rect x="-27" y="-29" width="12" height="10" rx="3" fill="#5fd0cf"/>
+  </g>
+  <!-- 작은 천막 -->
+  <g transform="translate(-34 0)"><path d="M-14 0 V-14 L0 -26 L14 -14 V0 Z" fill="#fff" stroke="#2b2140" stroke-width="2.5" stroke-linejoin="round"/><path d="M-14 -14 L0 -26 L14 -14 Z" fill="#ff6b6b" stroke="#2b2140" stroke-width="2.5" stroke-linejoin="round"/><path d="M-4 0 v-7 a4 4 0 0 1 8 0 v7" fill="#2b2140"/></g>
+</g>
+
+<!-- ⑤ 펫 집 (96,316) -->
+<g transform="translate(94 320)">
+  <ellipse cy="2" rx="34" ry="7" fill="#2b2140" opacity=".18"/>
+  <rect x="-26" y="-30" width="52" height="30" rx="4" fill="#ffc9a8" stroke="#2b2140" stroke-width="3"/>
+  <path d="M-34 -26 L0 -56 L34 -26 Z" fill="#ff8f6b" stroke="#2b2140" stroke-width="3" stroke-linejoin="round"/>
+  <path d="M-24 -30 L0 -50" stroke="#ffd0bf" stroke-width="3" stroke-linecap="round"/>
+  <rect x="14" y="-56" width="9" height="16" rx="2" fill="#c97a54" stroke="#2b2140" stroke-width="2.5"/>
+  <path d="M-8 0 v-12 a8 8 0 0 1 16 0 v12 Z" fill="#7a4fd6" stroke="#2b2140" stroke-width="2.5"/>
+  <circle cx="-17" cy="-16" r="5" fill="#fff8d6" stroke="#2b2140" stroke-width="2.5"/>
+  <circle cx="17" cy="-16" r="5" fill="#fff8d6" stroke="#2b2140" stroke-width="2.5"/>
+  <!-- 발자국 간판 -->
+  <circle cy="-36" r="7" fill="#fff" stroke="#2b2140" stroke-width="2.5"/>
+  <g fill="#ff6b8a"><ellipse cy="-34.5" rx="3" ry="2.4"/><circle cx="-3" cy="-39" r="1.3"/><circle cx="0" cy="-40" r="1.3"/><circle cx="3" cy="-39" r="1.3"/></g>
+  <path d="M20 -64 c-3 -4 2 -7 3 -3 c1 -4 6 -1 3 3 l-3 3 Z" fill="#ff6b8a" stroke="#2b2140" stroke-width="1.5"/>
+</g>
+
+<!-- ⑥ 던전 동굴 (252,386) -->
+<g transform="translate(254 390)">
+  <ellipse cy="2" rx="40" ry="7" fill="#2b2140" opacity=".2"/>
+  <path d="M-38 0 C-40 -22 -26 -42 -6 -44 C14 -48 34 -34 38 -14 C40 -6 39 -2 38 0 Z" fill="#9a90b8" stroke="#2b2140" stroke-width="3" stroke-linejoin="round"/>
+  <path d="M-26 -30 C-18 -38 -8 -40 0 -40" fill="none" stroke="#c9c1e3" stroke-width="3" stroke-linecap="round"/>
+  <g fill="#7b7199"><ellipse cx="24" cy="-24" rx="5" ry="3"/><ellipse cx="-28" cy="-12" rx="4" ry="2.5"/></g>
+  <path d="M-14 0 V-12 a14 14 0 0 1 28 0 V0 Z" fill="#2b2140"/>
+  <g fill="#ffd23f"><ellipse cx="-4" cy="-9" rx="2" ry="2.6"/><ellipse cx="5" cy="-9" rx="2" ry="2.6"/></g>
+  <g stroke="#2b2140" stroke-width="2.5"><path d="M-22 0 V-16" /><path d="M22 0 V-16"/></g>
+  <path d="M-22 -16 c-5 -4 -2 -10 0 -13 c2 3 5 9 0 13 Z" fill="#ff8a3d" stroke="#2b2140" stroke-width="2" stroke-linejoin="round"/>
+  <path d="M22 -16 c-5 -4 -2 -10 0 -13 c2 3 5 9 0 13 Z" fill="#ff8a3d" stroke="#2b2140" stroke-width="2" stroke-linejoin="round"/>
+</g>
+
+<!-- ⑦ 펫 대행진 다리 (108,388) -->
+<g transform="translate(106 382)">
+  <path d="M-30 6 C-14 -16 14 -16 30 6" fill="none" stroke="#2b2140" stroke-width="12" stroke-linecap="round"/>
+  <path d="M-30 6 C-14 -16 14 -16 30 6" fill="none" stroke="#e98a4c" stroke-width="6" stroke-linecap="round"/>
+  <g stroke="#2b2140" stroke-width="2.5"><path d="M-24 0 V-24"/><path d="M24 0 V-24"/></g>
+  <path d="M-24 -22 C-10 -14 10 -14 24 -22" fill="none" stroke="#2b2140" stroke-width="2"/>
+  <g stroke="#2b2140" stroke-width="1.5" stroke-linejoin="round"><path d="M-17 -19 l3 8 l3 -7 Z" fill="#ff6b6b"/><path d="M-6 -16 l3 8 l3 -8 Z" fill="#ffd23f"/><path d="M5 -16 l3 8 l3 -8 Z" fill="#5b7cfa"/><path d="M15 -18 l3 7 l3 -8 Z" fill="#7ed36b"/></g>
+  <circle cx="-24" cy="-26" r="3.5" fill="#ffd23f" stroke="#2b2140" stroke-width="2"/><circle cx="24" cy="-26" r="3.5" fill="#ffd23f" stroke="#2b2140" stroke-width="2"/>
+</g>
+</svg>

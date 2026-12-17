@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>① 홈 — SUMUS 섬 지도 시안</title>
+<link rel="stylesheet" href="mock.css">
+<style>
+  .cloud { position: absolute; z-index: 1; height: 26px; border-radius: 999px; background: #fff; opacity: .85; animation: drift 18s ease-in-out infinite alternate; will-change: transform; }
+  .cloud::before, .cloud::after { content: ''; position: absolute; bottom: 8px; border-radius: 50%; background: #fff; }
+  .cloud::before { left: 14%; width: 40%; aspect-ratio: 1; }
+  .cloud::after { left: 42%; width: 34%; aspect-ratio: 1; }
+  @keyframes drift { to { transform: translateX(26px) } }
+  .map { position: absolute; z-index: 2; left: 0; top: 110px; width: 390px; height: 500px; }
+  .zone { position: absolute; z-index: 4; border-radius: 50%; }
+  .zone:active + .tag, .tag:active { transform: translate(-50%, 3px); }
+  .balloon { position: absolute; z-index: 9; right: 30px; top: 96px; width: 74px; animation: bob 4s ease-in-out infinite; will-change: transform; }
+  .balloon svg { display: block; width: 74px; overflow: visible; }
+  .walker { position: absolute; z-index: 6; left: 150px; top: 446px; width: 42px; animation: hop 1.8s ease-in-out infinite; will-change: transform; filter: drop-shadow(0 3px 0 rgba(43,33,64,.25)); }
+  @keyframes hop { 0%, 100% { transform: translateY(0) } 40% { transform: translateY(-5px) rotate(-3deg) } }
+  .dock { position: absolute; z-index: 15; left: 14px; right: 14px; top: 662px; display: flex; gap: 10px; align-items: stretch; }
+  .listbtn { width: 64px; height: 66px; border-radius: var(--r-m); background: var(--yellow); display: grid; place-items: center; }
+  .listbtn svg { width: 30px; height: 30px; fill: none; stroke: var(--ink); stroke-width: 2.6; stroke-linecap: round; }
+  .play { flex: 1; height: 66px; border-radius: 999px; background: var(--yellow); display: flex; align-items: center; justify-content: center; gap: 10px; overflow: hidden; }
+  .play::after { content: ''; position: absolute; inset: 0; border-radius: inherit; background: linear-gradient(105deg, transparent 35%, rgba(255,255,255,.65) 50%, transparent 65%); transform: translateX(-120%); animation: sheen 3.6s ease-in-out infinite 1s; }
+  @keyframes sheen { 0%, 55% { transform: translateX(-120%) } 85%, 100% { transform: translateX(120%) } }
+  .play .big { font-size: 24px; line-height: 1; }
+  .play .sub { display: block; font-size: 12px; color: #6b4a00; margin-top: 3px; }
+  .play .ring { width: 42px; height: 42px; border-radius: 50%; background: #fff; border: var(--line-s) solid var(--ink); display: grid; place-items: center; font-size: 13px; position: relative; }
+  .play .ring i { position: relative; z-index: 1; font-style: normal; font-size: 12px; }
+  .play .ring::before { content: ''; position: absolute; inset: 3px; border-radius: 50%; background: conic-gradient(var(--mint) 0 15%, #e9e4d4 0); -webkit-mask: radial-gradient(circle, transparent 11px, #000 12px); }
+</style></head>
+<body><div class="phone">
+  <div class="cloud" style="left:-20px;top:90px;width:92px"></div>
+  <div class="cloud" style="left:250px;top:600px;width:110px;animation-delay:-6s"></div>
+  <div class="cloud" style="left:180px;top:84px;width:70px;opacity:.6;animation-delay:-11s"></div>
+
+  <!-- 맨 위 자원 줄: 연속 공부일 · 대표 펫 · 코인 · 공지 -->
+  <header class="topbar">
+    <div class="res"><img src="../../public/assets/ui/streak.webp" alt=""><span class="num">12</span><small>일 연속</small></div>
+    <div class="me"><span class="face"><img src="../../public/assets/pets/cat-2-happy.webp" alt="대표 펫 나비"></span><span class="me-lv">Lv.7</span></div>
+    <div class="res" style="justify-self:end"><img src="../../public/assets/ui/coin.webp" alt=""><span class="num">1,950</span></div>
+    <div class="bell"><img src="../../public/assets/ui/bell.webp" alt="알림"><span class="dot"></span></div>
+  </header>
+
+  <img class="map" src="art/island.svg" alt="SUMUS 섬 지도">
+
+  <!-- 누르는 곳 + 이름표 -->
+  <button class="zone" style="left:56px;top:226px;width:104px;height:84px" data-href="#"></button><span class="tag" style="left:108px;top:312px">단어 도서관</span>
+  <button class="zone" style="left:232px;top:222px;width:96px;height:84px"></button><span class="tag" style="left:278px;top:308px">어법 연구소</span>
+  <button class="zone" style="left:142px;top:330px;width:116px;height:78px"></button><span class="tag hot" style="left:200px;top:404px">야차전 경기장</span>
+  <button class="zone" data-href="02-zone.html" id="z-playground" style="left:262px;top:340px;width:88px;height:90px"></button><span class="tag" style="left:306px;top:432px">놀이터<span class="new">NEW</span></span>
+  <button class="zone" style="left:60px;top:366px;width:70px;height:64px"></button><span class="tag" style="left:94px;top:434px">펫 집</span>
+  <button class="zone" style="left:214px;top:454px;width:80px;height:50px"></button><span class="tag" style="left:254px;top:504px">던전 동굴</span>
+  <button class="zone" style="left:74px;top:460px;width:66px;height:40px"></button><span class="tag" style="left:106px;top:504px">펫 대행진 다리</span>
+  <button class="zone" style="left:46px;top:116px;width:60px;height:80px"></button><span class="tag" style="left:74px;top:212px">기말 대비</span>
+
+  <img class="walker" src="../../public/assets/pets/cat-2.webp" alt="">
+
+  <!-- 떠 있는 배지 -->
+  <div class="badge" style="left:128px;top:128px"><img class="ico" src="../../public/assets/ui/exam-test.webp" alt=""><b>기말고사</b><span class="t red num">D-12</span></div>
+  <div class="badge d1" style="left:4px;top:240px"><img class="ico" src="../../public/assets/ui/monster-stage-boss.webp" alt=""><b>반 보스</b><span class="t num">05:42:10</span></div>
+  <div class="badge d2" style="right:4px;top:232px"><img class="ico" src="../../public/assets/ui/attendance.webp" alt=""><b>오늘의 미션</b><span class="t num">1/3</span><span class="pip">!</span></div>
+  <button class="badge d3" id="b-guide" data-href="05-guide.html" style="right:6px;top:478px"><img class="ico" src="../../public/assets/ui/study-daily.webp" alt=""><b>7일 성장<br>가이드</b><span class="t num">2일차</span></button>
+
+  <!-- 공지 열기구 -->
+  <div class="balloon"><svg viewBox="0 0 74 104">
+    <path d="M37 3C18 3 6 17 6 34c0 18 16 30 24 40h14c8-10 24-22 24-40C68 17 56 3 37 3Z" fill="#ff8fb1" stroke="#2b2140" stroke-width="3"/>
+    <path d="M37 3c-9 0-14 15-14 31s6 28 9 40M37 3c9 0 14 15 14 31s-6 28-9 40" fill="#ffd23f" stroke="#2b2140" stroke-width="2.5"/>
+    <path d="M16 22c3-7 8-11 14-13" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round"/>
+    <rect x="13" y="30" width="48" height="20" rx="6" fill="#fffaf0" stroke="#2b2140" stroke-width="2.5"/>
+    <text x="37" y="45" text-anchor="middle" font-family="Jua" font-size="14" fill="#2b2140">공지</text>
+    <path d="M30 74l2 12M44 74l-2 12" stroke="#2b2140" stroke-width="2"/>
+    <rect x="28" y="86" width="18" height="13" rx="3" fill="#b9793f" stroke="#2b2140" stroke-width="2.5"/>
+  </svg></div>
+
+  <!-- 큰 버튼 -->
+  <div class="dock">
+    <button class="listbtn chunky" id="b-list" data-href="03-list.html" aria-label="게임 목록"><svg viewBox="0 0 24 24"><path d="M8 6h12M8 12h12M8 18h12"/><circle cx="4" cy="6" r=".6"/><circle cx="4" cy="12" r=".6"/><circle cx="4" cy="18" r=".6"/></svg></button>
+    <button class="play chunky"><span class="ring num"><i>3/20</i></span><span><span class="big">오늘 공부하기</span><span class="sub">오늘의 단어 20개 · 약 6분</span></span></button>
+  </div>
+
+  <p class="mock-note">임시 그림 — 그림 주문서로 교체</p>
+</div>
+<script type="module">import { mountNav } from './nav.js'; mountNav('home');</script>
+</body></html>

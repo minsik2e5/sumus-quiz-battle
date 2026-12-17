@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>④ 랭킹 — SUMUS 섬 지도 시안</title>
+<link rel="stylesheet" href="mock.css">
+<style>
+  .page { position: absolute; inset: 0 0 150px; padding: 84px 14px 0; overflow: hidden; }
+  .ribbon { position: relative; margin: 6px 26px 0; height: 48px; display: grid; place-items: center; font-size: 24px; color: #fff; background: var(--mint); border: var(--line) solid var(--ink); border-radius: 10px; box-shadow: var(--lift); text-shadow: 0 2px 0 var(--mint-d); }
+  .ribbon::before, .ribbon::after { content: ''; position: absolute; top: 12px; width: 22px; height: 32px; background: var(--mint-d); border: var(--line) solid var(--ink); z-index: -1; }
+  .ribbon::before { left: -18px; clip-path: polygon(0 0, 100% 0, 100% 100%, 0 100%, 40% 50%); }
+  .ribbon::after { right: -18px; clip-path: polygon(0 0, 100% 0, 60% 50%, 100% 100%, 0 100%); }
+  .sub { text-align: center; font: 13px system-ui, sans-serif; color: var(--ink-soft); margin: 8px 0 10px; }
+  .tabs { position: relative; display: grid; grid-template-columns: repeat(3, 1fr); height: 42px; padding: 4px; border-radius: 14px; background: var(--night); border: var(--line) solid var(--ink); }
+  .tabs button { position: relative; z-index: 1; color: #c9c2ff; font-size: 15px; transition: color .2s; }
+  .tabs button.on { color: var(--ink); }
+  .tabs .pill { position: absolute; z-index: 0; left: 4px; top: 4px; bottom: 4px; width: calc((100% - 8px) / 3); border-radius: 10px; background: var(--yellow); border: 2px solid var(--ink); transition: transform .28s cubic-bezier(.3,1.3,.5,1); will-change: transform; }
+  .hof { position: relative; margin-top: 12px; padding: 12px 10px 10px; border-radius: var(--r-l); background: linear-gradient(180deg, #3b3270, #2b2350); border: var(--line) solid var(--ink); color: #fff; box-shadow: var(--lift); }
+  .hof h3 { margin: 0; text-align: center; font-weight: 400; font-size: 15px; color: var(--yellow); }
+  .podium { display: grid; grid-template-columns: 1fr 1.2fr 1fr; align-items: end; gap: 6px; margin-top: 30px; }
+  .pod { text-align: center; }
+  .frame { position: relative; margin: 0 auto; border-radius: 50%; border: var(--line) solid var(--ink); background: #fff3c4; }
+  .frame img { position: absolute; inset: 0; width: 100%; height: 100%; border-radius: 50%; object-fit: cover; }
+  .p1 .frame { width: 86px; height: 86px; background: #ffe58a; box-shadow: 0 0 0 4px var(--yellow); }
+  .p2 .frame, .p3 .frame { width: 66px; height: 66px; }
+  .p2 .frame { box-shadow: 0 0 0 3px #cfd8e6; } .p3 .frame { box-shadow: 0 0 0 3px #e8a46b; }
+  .crown { position: absolute; left: 50%; top: -26px; width: 40px; transform: translateX(-50%) rotate(-6deg); animation: crown 2.4s ease-in-out infinite; }
+  @keyframes crown { 50% { transform: translateX(-50%) rotate(6deg) translateY(-3px) } }
+  .laurel { position: absolute; left: 50%; bottom: -10px; width: 120%; transform: translateX(-50%); }
+  .medal { position: absolute; right: -6px; bottom: -4px; z-index: 2; width: 26px; height: 26px; border-radius: 50%; border: 2px solid var(--ink); display: grid; place-items: center; font-size: 14px; color: var(--ink); }
+  .m1, .rk.m1 { background: var(--yellow) } .m2, .rk.m2 { background: #dfe6f0 } .m3, .rk.m3 { background: #f0b07a }
+  .pod b { display: block; margin-top: 12px; font-weight: 400; font-size: 15px; }
+  .pod small { font-size: 12px; color: #c9c2ff; }
+  .step { margin-top: 6px; border-radius: 10px 10px 4px 4px; border: var(--line-s) solid var(--ink); background: #4a3f8f; font-size: 13px; color: var(--yellow); }
+  .p1 .step { height: 30px; line-height: 26px; background: #5b4fb0; } .p2 .step { height: 22px; line-height: 18px; } .p3 .step { height: 18px; line-height: 14px; }
+  h2 { margin: 14px 2px 8px; font-weight: 400; font-size: 17px; display: flex; align-items: center; gap: 8px; }
+  h2 .line { flex: 1; height: 0; border-top: 2px dashed #c9c2e6; }
+  h2 small { font-size: 12px; color: var(--ink-soft); }
+  .rows { display: flex; flex-direction: column; gap: 7px; }
+  .row { display: grid; grid-template-columns: 30px 40px 1fr auto; gap: 9px; align-items: center; padding: 6px 10px 6px 8px; border-radius: 14px; background: #fff; border: var(--line-s) solid var(--ink); animation: enter .35s cubic-bezier(.2,.8,.2,1) both; }
+  .row:nth-child(2) { animation-delay: .05s } .row:nth-child(3) { animation-delay: .1s } .row:nth-child(4) { animation-delay: .15s } .row:nth-child(5) { animation-delay: .2s }
+  .rk { width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; font-size: 15px; border: 2px solid var(--ink); background: #f1eefc; }
+  .av { width: 40px; height: 40px; border-radius: 50%; border: 2px solid var(--ink); background: #fff3c4 center / 120% no-repeat; }
+  .row b { font-weight: 400; font-size: 16px; } .row small { display: block; font: 12px system-ui, sans-serif; color: var(--ink-soft); }
+  .pts { min-width: 78px; text-align: right; padding: 3px 9px; border-radius: 9px; background: var(--night); color: var(--yellow); font-size: 14px; }
+  .mine { position: absolute; z-index: 19; left: 10px; right: 10px; bottom: 84px; display: grid; grid-template-columns: auto 40px 1fr auto; gap: 10px; align-items: center; padding: 8px 12px; border-radius: 16px; background: var(--yellow); border: var(--line) solid var(--ink); box-shadow: var(--lift); }
+  .mine .no { font-size: 13px; line-height: 1; text-align: center; } .mine .no b { display: block; font-weight: 400; font-size: 22px; }
+  .mine .pts { background: var(--ink); }
+  .mine small { font: 12px system-ui, sans-serif; color: #6b4a00; display: block; }
+</style></head>
+<body><div class="phone paper-grid">
+  <header class="topbar">
+    <div class="res"><img src="../../public/assets/ui/streak.webp" alt=""><span class="num">12</span><small>일 연속</small></div>
+    <div class="me"><span class="face"><img src="../../public/assets/pets/cat-2-happy.webp" alt=""></span><span class="me-lv">Lv.7</span></div>
+    <div class="res" style="justify-self:end"><img src="../../public/assets/ui/coin.webp" alt=""><span class="num">1,950</span></div>
+    <div class="bell"><img src="../../public/assets/ui/bell.webp" alt=""><span class="dot"></span></div>
+  </header>
+  <main class="page">
+    <div class="ribbon">주간 랭킹</div>
+    <p class="sub">야차 리그 점수 · 3일 뒤 새 시즌</p>
+    <div class="tabs" id="tabs"><span class="pill"></span><button class="on">우리 반</button><button id="t-school">학교</button><button>명예의 전당</button></div>
+
+    <section class="hof">
+      <h3>지난 주 명예의 전당</h3>
+      <div class="podium">
+        <div class="pod p2"><div class="frame"><img src="../../public/assets/pets/fox-2-happy.webp" alt=""><span class="medal m2">2</span></div><b>정서윤</b><small class="num">3,820점</small><div class="step">2</div></div>
+        <div class="pod p1"><div class="frame">
+          <svg class="crown" viewBox="0 0 40 28"><path d="M4 24 2 6l10 8 8-12 8 12 10-8-2 18Z" fill="#ffd23f" stroke="#2b2140" stroke-width="2.5" stroke-linejoin="round"/><circle cx="20" cy="16" r="3" fill="#ff6b6b" stroke="#2b2140" stroke-width="1.5"/></svg>
+          <img src="../../public/assets/pets/dragon-2-cheer.webp" alt="">
+          <svg class="laurel" viewBox="0 0 120 40"><g fill="#7ed36b" stroke="#2b2140" stroke-width="1.8"><path d="M30 34c-12-2-20-12-22-24"/><ellipse cx="10" cy="14" rx="4" ry="7" transform="rotate(-30 10 14)"/><ellipse cx="14" cy="24" rx="4" ry="7" transform="rotate(-55 14 24)"/><ellipse cx="22" cy="31" rx="4" ry="7" transform="rotate(-75 22 31)"/><path d="M90 34c12-2 20-12 22-24"/><ellipse cx="110" cy="14" rx="4" ry="7" transform="rotate(30 110 14)"/><ellipse cx="106" cy="24" rx="4" ry="7" transform="rotate(55 106 24)"/><ellipse cx="98" cy="31" rx="4" ry="7" transform="rotate(75 98 31)"/></g></svg>
+          <span class="medal m1">1</span></div><b>한도윤</b><small class="num">4,410점</small><div class="step">1</div></div>
+        <div class="pod p3"><div class="frame"><img src="../../public/assets/pets/rabbit-2-happy.webp" alt=""><span class="medal m3">3</span></div><b>오지민</b><small class="num">3,150점</small><div class="step">3</div></div>
+      </div>
+    </section>
+
+    <h2>이번 주<span class="line"></span><small>고1 · 3반</small></h2>
+    <div class="rows">
+      <div class="row"><span class="rk m1">1</span><span class="av" style="background-image:url(../../public/assets/pets/dragon-2-s.webp)"></span><span><b>한도윤</b><small>골드 리그</small></span><span class="pts num">2,180</span></div>
+      <div class="row"><span class="rk m2">2</span><span class="av" style="background-image:url(../../public/assets/pets/penguin-2-s.webp)"></span><span><b>이하린</b><small>골드 리그</small></span><span class="pts num">1,960</span></div>
+      <div class="row"><span class="rk m3">3</span><span class="av" style="background-image:url(../../public/assets/pets/fox-2-s.webp)"></span><span><b>정서윤</b><small>실버 리그</small></span><span class="pts num">1,720</span></div>
+      <div class="row"><span class="rk">4</span><span class="av" style="background-image:url(../../public/assets/pets/hamster-2-s.webp)"></span><span><b>박준서</b><small>실버 리그</small></span><span class="pts num">1,505</span></div>
+      <div class="row"><span class="rk">5</span><span class="av" style="background-image:url(../../public/assets/pets/rabbit-2-s.webp)"></span><span><b>오지민</b><small>실버 리그</small></span><span class="pts num">1,390</span></div>
+    </div>
+  </main>
+  <div class="mine"><span class="no">내 순위<b class="num">14</b></span><span class="av" style="background-image:url(../../public/assets/pets/cat-2-s.webp)"></span><span>나비 · 김수무<small>13위까지 85점 남았어요</small></span><span class="pts num">1,240</span></div>
+</div>
+<script type="module">
+  import { mountNav } from './nav.js'; mountNav('rank');
+  const tabs = document.getElementById('tabs'), pill = tabs.querySelector('.pill'), btns = [...tabs.querySelectorAll('button')];
+  btns.forEach((b, i) => b.addEventListener('click', () => { btns.forEach(x => x.classList.toggle('on', x === b)); pill.style.transform = `translateX(${i * 100}%)`; }));
+</script>
+</body></html>
