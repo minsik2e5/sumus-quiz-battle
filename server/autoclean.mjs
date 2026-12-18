@@ -57,6 +57,7 @@ export const PRUNE_RULES = {
   storageAutoTrim: { kind: 'fixed', label: '옛 자동 정리 표시', note: '한 줄.' },
   sessionArchive: { kind: 'fixed', label: '옮기기 기록', note: '한 줄.' },
   autoclean: { kind: 'fixed', label: '자동 정리 내역', note: '최근 20줄.' },
+  teacherLog: { kind: 'fixed', label: '선생님 작업 기록', note: '최근 200줄(teacher-roles.mjs가 쓸 때마다 자름).' },
   schema_version: { kind: 'fixed', label: '버전 숫자', note: '숫자 하나.' },
   test_seed: { kind: 'fixed', label: '테스트 앱', note: '테스트 앱에서만.' },
   test_gifts: { kind: 'fixed', label: '테스트 앱', note: '테스트 앱에서만.' },

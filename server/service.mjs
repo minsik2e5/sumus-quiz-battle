@@ -70,6 +70,7 @@ import { arenaPeers, arenaInviteFor, myLiveRoom, liveOpen, liveInvite, liveJoin,
 import { elementOf } from '../public/modules/battle-fx.js';
 import { openParties, newPartyCode, partyTicket, tidyParties, partyPlayer, partyPlaysLeft, settleParty, partyReportPending, undoParty } from './party.mjs';
 import { PARTY } from './party-engine.mjs';
+import { teacherGate, recordTeacherAction, isAdmin, teacherAccountsView, createTeacherAccount, updateTeacherAccount, resetTeacherPassword } from './teacher-roles.mjs';
 import { STREAK_GUARD, guardDayKeys, guardView, guardPlan, studyDayNums } from '../public/modules/streak-guard.js';
 export const APP_VERSION = packageInfo.version;
 export const builtinBooks = builtinBooksData;
@@ -1312,7 +1313,15 @@ export async function preauthenticateLogin(state, body) {
 // Routes that change state. GET requests run against the live snapshot outside
 // the durable queue, so they must never reach these handlers.
 const MUTATING_WITHOUT_METHOD_CHECK = /^\/(?:logout|practice\/[^/]+\/(?:answer|next|finish|leave|pass))$/;
+// V13.258 선생님 요청의 문(server/teacher-roles.mjs): 권한(관리자 · 선생님) · 처음 비밀번호 바꾸기를 모든 선생님 요청에서 확인하고,
+// 성공한 쓰기는 누가 했는지 기록(teacherLog, 최근 200줄)에 남긴다. 학생 요청은 그대로 지나간다.
 export async function service(state, method, path, body, token, options = {}) {
+  const gate = teacherGate(state, method, path, token);
+  const out = await serviceRoutes(state, method, path, body, token, options);
+  if (gate) recordTeacherAction(state, gate, { method, path, body, out });
+  return out;
+}
+async function serviceRoutes(state, method, path, body, token, options = {}) {
   if (method === 'GET' && MUTATING_WITHOUT_METHOD_CHECK.test(path)) fail('요청 방식을 확인해주세요.', 405);
   if (path === '/health') return { ok: true, version: APP_VERSION, schema_version: state.schema_version, ready: state.profiles.some(p => p.role === 'teacher') || process.env.AUTH_PROVIDER === 'supabase' };
   // V13.134: 이 브라우저에 지금 로그인된 계정(화면이 다른 탭 때문에 바뀌었는지 확인용). 자기 세션만 알려 준다.
@@ -1362,14 +1371,19 @@ export async function service(state, method, path, body, token, options = {}) {
       if (!(await verifyPassword(password, p?.password_hash))) fail('아이디 또는 비밀번호를 확인해주세요.', 401);
     }
     if (p.role === 'teacher') {
-      if (!Array.isArray(p.school_ids) || !p.school_ids.length) p.school_ids = state.schools.filter(s => s.active !== false).map(s => s.id);
+      // V13.258 관리자는 지금처럼 모든 학교. 선생님 권한은 맡은 학교만(관리자가 정한 school_ids)이고, 로그인 화면에서 고른 부가
+      // 맡은 부가 아니면 맡은 부로 들어간다(중등만 맡은 선생님이 고등부 로그인을 눌러도).
+      if (isAdmin(p) && (!Array.isArray(p.school_ids) || !p.school_ids.length)) p.school_ids = state.schools.filter(s => s.active !== false).map(s => s.id);
+      if (!isAdmin(p) && !(p.school_ids || []).length) fail('맡은 학교가 없는 계정이에요. 관리자 선생님께 학교를 정해 달라고 해 주세요.', 403);
       p.division_ids = Array.isArray(p.division_ids) && p.division_ids.length ? p.division_ids : ['middle','high'];
-      const requestedDivision = DIVISIONS.includes(body.division) ? body.division : activeTeacherDivision(p);
+      const wantedDivision = DIVISIONS.includes(body.division) ? body.division : activeTeacherDivision(p);
+      const requestedDivision = p.division_ids.includes(wantedDivision) || isAdmin(p) ? wantedDivision : p.division_ids[0];
       if (!p.division_ids.includes(requestedDivision)) fail('담당 부서를 확인해주세요.', 403);
       p.active_division = requestedDivision;
       const selectedTeacherSchool = activeTeacherSchool(state, p);
       if (!selectedTeacherSchool) fail('이 부서에 등록된 학교가 없습니다.', 409);
       p.active_school_id = selectedTeacherSchool.id;
+      p.last_login_at = Date.now();
     }
     if (p.role === 'student') {
       const school = schoolForProfile(state, p);
@@ -1457,7 +1471,7 @@ export async function service(state, method, path, body, token, options = {}) {
       assignment_id: activePractice.assignment_id || null,
       daily_quest: !!activePractice.daily_quest
     } : null;
-    return { profile, divisions: teacher ? ['middle','high'] : [selectedDivision], schools, all_schools: allSchools, books, shared_books: sharedBooks, stats: stats(state, p, statSessions(p.id, sessions)), mastery: state.mastery[p.id] || {}, word_mastery: wordMastery, daily_quest: dailyQuest ? { target: dailyQuest.target, mix: dailyQuest.mix, range_codes: dailyQuest.range_codes, ...dailyQuestProgress(sessions, activePractice, dailyQuest.target) } : null, battle_invite: p.role === 'student' ? battleInviteFor(state, p, Date.now()) : null, arena_invite: p.role === 'student' ? arenaInviteFor(state, p, schoolForProfile(state, p), Date.now()) : null, grammar_progress: grammarProgress, meaning_aliases: teacher ? state.meaningAliases : {}, meaning_alias_meta: teacher ? state.meaningAliasMeta : {}, meaning_disputes: meaningDisputes,
+    return { profile, divisions: teacher ? DIVISIONS.filter(d => isAdmin(p) || (p.division_ids || []).includes(d)) : [selectedDivision], schools, all_schools: allSchools, books, shared_books: sharedBooks, stats: stats(state, p, statSessions(p.id, sessions)), mastery: state.mastery[p.id] || {}, word_mastery: wordMastery, daily_quest: dailyQuest ? { target: dailyQuest.target, mix: dailyQuest.mix, range_codes: dailyQuest.range_codes, ...dailyQuestProgress(sessions, activePractice, dailyQuest.target) } : null, battle_invite: p.role === 'student' ? battleInviteFor(state, p, Date.now()) : null, arena_invite: p.role === 'student' ? arenaInviteFor(state, p, schoolForProfile(state, p), Date.now()) : null, grammar_progress: grammarProgress, meaning_aliases: teacher ? state.meaningAliases : {}, meaning_alias_meta: teacher ? state.meaningAliasMeta : {}, meaning_disputes: meaningDisputes,
       // V13.215 선생님: 학생 목록은 화면이 쓰는 칸만, 연습 기록은 오늘 것 + 최근 실전시험 6개만(server/teacher-home.mjs).
       // 학생별 이번 주 · 지난주 · 마지막 학습은 session_digest, 전체 기록은 결과 분석 탭의 GET /teacher/records.
       profiles: teacher ? studentProfiles.map(s => ({ ...teacherStudentRow(s, stats(state, s, statSessions(s.id, sessionsByStudent.get(s.id) || []), battlesByStudent)), active_at: lastActiveAt(s) })) : [],
@@ -1527,6 +1541,18 @@ export async function service(state, method, path, body, token, options = {}) {
     const payload = sharedUnitPayload(book, unit);
     if (!payload) fail('단원을 찾을 수 없어요.', 404);
     return teacher ? payload : { ...payload, mastery: rangeMasteryState(unit, payload.words, state.mastery?.[p.id] || {}) };
+  }
+  // V13.258 선생님 계정 관리(관리자만, teacherGate가 먼저 막는다): 목록 · 최근 기록(GET) · 만들기 · 바꾸기(켜기/끄기 · 권한 · 학교) ·
+  // 비밀번호 초기화. 계정은 지우지 않고 끈다. 비밀번호는 응답 · 기록 어디에도 싣지 않는다.
+  if (path === '/teacher/accounts' || path.startsWith('/teacher/accounts/')) {
+    requireRole(p, 'teacher');
+    if (!isAdmin(p)) fail('관리자만 할 수 있는 일이에요.', 403);
+    if (path === '/teacher/accounts' && method === 'GET') return teacherAccountsView(state, p);
+    if (path === '/teacher/accounts' && method === 'POST') return await createTeacherAccount(state, p, body);
+    const m = /^\/teacher\/accounts\/([^/]{1,80})(\/password)?$/.exec(path);
+    if (m && !m[2] && method === 'PATCH') return updateTeacherAccount(state, p, decodeURIComponent(m[1]), body);
+    if (m && m[2] && method === 'POST') return await resetTeacherPassword(state, p, decodeURIComponent(m[1]), body);
+    fail('요청 방식을 확인해주세요.', 405);
   }
   // V13.252 선생님 전체 보기: 맡은 모든 학교의 학교별 숫자 + 학생 목록 최소 칸(server/teacher-overview.mjs). 보기 전용 GET, 1분 캐시.
   if (path === '/teacher/overview') {
@@ -1636,6 +1662,8 @@ export async function service(state, method, path, body, token, options = {}) {
     if (nextPassword.length < 8 || nextPassword.length > 128) fail('새 비밀번호는 8~128자로 입력해주세요.');
     if (await verifyPassword(nextPassword, p.password_hash)) fail('현재 비밀번호와 다른 새 비밀번호를 입력해주세요.');
     p.password_hash = await passwordHash(nextPassword);
+    // V13.258 처음 비밀번호(관리자가 만든 · 초기화한 비밀번호)를 바꾸면 다른 화면도 쓸 수 있다.
+    if (p.must_change_password) delete p.must_change_password;
     state.tokens = state.tokens.filter(item => item.user_id !== p.id || item === auth);
     return { ok: true };
   }

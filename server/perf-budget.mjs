@@ -39,6 +39,8 @@ export const STATE_BUDGET_KB = {
                             //   학생별 진행(별 · 오늘 코인 · 열린 판 · 오늘의 도전 최고 · 이번/지난주 내 피해 · 받은 보상 주)은 프로필 games.runner 안(약 0.35KB, 쌓이는 목록 없음).
   arenaInvites: 20,         // V13.230 펫 아레나 친구 대전 방(방 코드 · 초대): 대기 5분 · 사람이 찬 방 30분 지나면 지움 · 최대 120개(한 줄 약 0.15KB).
   signupCodes: 20,
+  teacherLog: 40,           // V13.258 누가 했는지 기록(server/teacher-roles.mjs): 최근 200줄만 { at, by, name, act, target?, school? }(한 줄 약 0.15KB).
+                            //   쓸 때마다 200줄 넘으면 앞에서 자르고, 시작할 때도 자른다. 비밀번호 같은 비밀 값은 넣지 않는다.
   storageAutoTrim: 10,
   sessionArchive: 2,        // V13.216 옮기기 기록(마지막 차례 · 합계만).
   autoclean: 5,             // V13.244 자동 정리 내역(server/autoclean.mjs): 최근 20줄 { at, d: [{ k, n, kb, t }] } + 합계(한 줄 약 0.1~0.2KB, 20줄 고정).

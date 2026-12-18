@@ -1,6 +1,7 @@
 import { hashToken } from './auth.mjs';
 import { meaningReviewCandidate } from './meaning-review.mjs';
 import { attemptTotal } from './storage-trim.mjs';
+import { teacherGate, recordTeacherAction } from './teacher-roles.mjs';
 
 const fail = (message, status = 400) => { throw Object.assign(new Error(message), { status }); };
 
@@ -133,8 +134,16 @@ function roster(state, exam) {
   };
 }
 
+// V13.258 시험 운영 요청도 같은 선생님 문(server/teacher-roles.mjs)을 지나고, 성공한 쓰기는 누가 했는지 기록에 남긴다.
+// 맡지 않은 학교의 시험은 examForTeacher가 막는다(선생님 권한은 school_ids가 맡은 학교만).
 export async function examAdmin(state, method, path, body, token) {
   if (!path.startsWith('/admin/exams/')) return undefined;
+  const gate = teacherGate(state, method, path, token);
+  const out = await examAdminRoutes(state, method, path, body, token);
+  if (gate) recordTeacherAction(state, gate, { method, path, body, out });
+  return out;
+}
+async function examAdminRoutes(state, method, path, body, token) {
   const teacher = teacherFromToken(state, token);
   const parts = path.split('/').filter(Boolean);
   const examId = parts[2];

@@ -29,7 +29,7 @@ const repo = await repository(dbPath);
     console.log('[auth] Teacher password reset completed');
   } else if (!teacher && process.env.ADMIN_PASSWORD) {
     if (process.env.ADMIN_PASSWORD.length < 12) throw Error('ADMIN_PASSWORD must contain at least 12 characters');
-    state.profiles.push({ id: randomUUID(), username: adminUsername, display_name: 'SUMUS 선생님', class_name: '고1A', role: 'teacher', active: true, password_hash: await passwordHash(process.env.ADMIN_PASSWORD), school_ids: state.schools.filter(school => school.active !== false).map(school => school.id), active_school_id: state.schools[0].id });
+    state.profiles.push({ id: randomUUID(), username: adminUsername, display_name: 'SUMUS 선생님', class_name: '고1A', role: 'teacher', teacher_role: 'admin', owner: true, active: true, password_hash: await passwordHash(process.env.ADMIN_PASSWORD), school_ids: state.schools.filter(school => school.active !== false).map(school => school.id), active_school_id: state.schools[0].id });
     await repo.commit(state, revision);
   }
 }

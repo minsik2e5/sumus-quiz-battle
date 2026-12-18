@@ -1,4 +1,5 @@
 import { seedSignupCodes } from './signup.mjs';
+import { migrateTeacherAccounts, normalizeTeacherScope } from './teacher-roles.mjs';
 
 export const DEFAULT_SCHOOLS = [
   { id: 'wonil-middle', name: '원일중', full_name: '원일중학교', division: 'middle', active: true, sort_order: 5 },
@@ -46,7 +47,7 @@ export function stateSizeReport(state) {
 }
 
 export function emptyState() {
-  const state = { schema_version: 18, schools: structuredClone(DEFAULT_SCHOOLS), profiles: [], tokens: [], sessions: [], mastery: {}, grammarProgress: {}, meaningAliases: {}, meaningAliasMeta: {}, meaningDisputes: [], assignments: [], exams: [], examAttempts: [], practices: [], extraBooks: [], battles: [], tournaments: [], rewardEvents: [], battleSettings: { cross_school: true } };
+  const state = { schema_version: 18, schools: structuredClone(DEFAULT_SCHOOLS), profiles: [], tokens: [], sessions: [], mastery: {}, grammarProgress: {}, meaningAliases: {}, meaningAliasMeta: {}, meaningDisputes: [], assignments: [], exams: [], examAttempts: [], practices: [], extraBooks: [], battles: [], tournaments: [], rewardEvents: [], battleSettings: { cross_school: true }, teacherLog: [] };
   seedSignupCodes(state);
   return state;
 }
@@ -101,6 +102,8 @@ export function migrateState(state) {
       normalizeSchool(school.full_name) === normalized
     );
   };
+  // V13.258 원래 관리자(처음 만든 교사 계정)에 owner · 관리자 표시를 붙인다(한 번). 학생 · 기록은 바꾸지 않는다.
+  if (migrateTeacherAccounts(state)) changed = true;
   for (const profile of state.profiles) {
     if (profile.role === 'student') {
       const school = byRef(profile.school_id) || byRef(profile.school);
@@ -112,23 +115,8 @@ export function migrateState(state) {
       const division = school?.division || (/^중/.test(profile.class_name || '') ? 'middle' : 'high');
       if (profile.division !== division) { profile.division = division; changed = true; }
     }
-    if (profile.role === 'teacher') {
-      const allSchoolIds = state.schools.filter(school => school.active !== false).map(school => school.id);
-      const normalizedIds = [...new Set((Array.isArray(profile.school_ids) ? profile.school_ids : []).map(value => byRef(value)?.id).filter(Boolean))];
-      for (const schoolId of allSchoolIds) if (!normalizedIds.includes(schoolId)) normalizedIds.push(schoolId);
-      if (JSON.stringify(profile.school_ids || []) !== JSON.stringify(normalizedIds)) { profile.school_ids = normalizedIds; changed = true; }
-      if (!Array.isArray(profile.division_ids) || !profile.division_ids.includes('middle') || !profile.division_ids.includes('high')) { profile.division_ids = ['middle','high']; changed = true; }
-      if (!['middle','high'].includes(profile.active_division)) { profile.active_division = 'high'; changed = true; }
-      const currentSchool = byRef(profile.active_school_id);
-      const divisionSchools = state.schools.filter(school => school.active !== false && school.division === profile.active_division && profile.school_ids.includes(school.id));
-      if (!currentSchool || !divisionSchools.some(school => school.id === currentSchool.id)) {
-        profile.active_school_id = divisionSchools[0]?.id || state.schools.find(school => profile.school_ids.includes(school.id))?.id;
-        changed = true;
-      } else if (profile.active_school_id !== currentSchool.id) {
-        profile.active_school_id = currentSchool.id;
-        changed = true;
-      }
-    }
+    // V13.258 선생님 계정 · 권한(server/teacher-roles.mjs): 관리자는 지금처럼 모든 학교 · 두 부, 선생님은 맡은 학교와 그 부만.
+    if (profile.role === 'teacher' && normalizeTeacherScope(state, profile)) changed = true;
   }
   for (const key of ['assignments', 'exams', 'sessions', 'practices']) {
     for (const record of state[key]) {
