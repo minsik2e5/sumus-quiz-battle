@@ -10,6 +10,7 @@ import { coin } from './emblems.js';
 import { teacherPetDex } from './petbook.js';
 import { activityFold } from './teacher-activity.js';
 import { teacherRecords, RECORDS_PAGE } from './teacher-records.js';
+import { teacherAdminPage } from './teacher-admin.js';
 import { teacherOverview } from './teacher-overview.js';
 // V13.76 실전시험: how often the student left the test screen (the third time hands it in).
 function leaveNote(s) {
@@ -43,7 +44,9 @@ export function onTeacherGrammarLoaded(callback) { grammarLoaded = callback; }
 // 펫 도감은 더보기. 예전 탭 이름(tournaments · disputes · petdex)은 그대로 열려서 다른 화면의 data-go가 계속 동작한다.
 const tabs = [['dashboard', '오늘', 'home'], ['students', '학생', 'user'], ['results', '결과', 'ranking'], ['books', '단어', 'practice']];
 export const TEACHER_TABS = tabs.map(t => t[0]);
-const TAB_GROUP = { dashboard: 'dashboard', students: 'students', results: 'results', tournaments: 'results', books: 'books', disputes: 'books', petdex: 'petdex' };
+const TAB_GROUP = { dashboard: 'dashboard', students: 'students', results: 'results', tournaments: 'results', books: 'books', disputes: 'books', petdex: 'petdex', admin: 'admin' };
+// V13.258 권한: 관리자(원래 관리자 포함 · 옛 교사 계정) / 선생님(맡은 학교만). 서버가 모든 요청에서 다시 확인한다(server/teacher-roles.mjs).
+export const isAdminTeacher = A => { const p = A.data?.profile; return p?.role === 'teacher' && (p.owner === true || p.teacher_role !== 'teacher'); };
 const ALL_CLASSES = '__ALL__';
 const targetLabel = value => value === ALL_CLASSES ? '학교 전체' : value;
 const targetMatches = (target, profile) => target === ALL_CLASSES || profile.class_name === target;
@@ -83,6 +86,7 @@ function moreMenu(A, all) {
     : `<div class="tt-menu-preview"><label><span>학생 화면</span><select id="preview-grade" aria-label="학생 미리보기 학년/반">${schoolClasses(activeSchoolRef(A)).map(c => `<option value="${esc(c)}" ${c === scopeClass(A) ? 'selected' : ''}>${esc(c)}</option>`).join('')}</select></label><button type="button" class="btn small secondary" data-action="student-preview">미리보기</button></div>`;
   return `<details class="tt-pop tt-more"><summary class="tt-more-btn" aria-label="더보기">더보기</summary><div class="tt-menu" role="menu">
     ${preview}
+    ${isAdminTeacher(A) ? `<button type="button" role="menuitem" data-go="admin">${icon('shield')}<span>관리</span><small class="tt-menu-tag">관리자</small></button>` : ''}
     <button type="button" role="menuitem" data-go="petdex">${icon('sparkle')}<span>펫 도감</span></button>
     <button type="button" role="menuitem" data-action="install-qr">${icon('download')}<span>앱 설치 QR</span></button>
     <button type="button" role="menuitem" data-action="account">${icon('user')}<span>내 계정</span></button>
@@ -91,32 +95,38 @@ function moreMenu(A, all) {
 }
 // "오늘" 화면의 만들기(메뉴 하나): 공지 · 코인 선물 · 보상 이벤트 · 교실 게임 · 10초 챌린지.
 // 학교가 필요한 것(공지 · 코인 선물 · 교실 게임)은 전체 보기에서 학교를 먼저 고르게 한다(data-pick-school).
-function makeMenu(all) {
+function makeMenu(all, admin = true) {
   const pick = (action, label) => `<button type="button" role="menuitem" class="tt-menu-2" data-pick-school="${action}"><span>${label}</span><small>학교를 먼저 골라요</small></button>`;
   const school = all ? `${pick('notice', '공지 보내기')}${pick('gift', '코인 선물')}${pick('party-new', '교실 게임')}`
     : `<button type="button" role="menuitem" data-action="notice"><span>공지 보내기</span></button><button type="button" role="menuitem" data-action="gift"><span>코인 선물</span></button><button type="button" role="menuitem" data-action="party-new"><span>교실 게임</span></button>`;
   return `<details class="tt-pop tt-make"><summary class="btn primary">${icon('plus')} 만들기</summary><div class="tt-menu" role="menu">
     ${school}
     <button type="button" role="menuitem" class="tt-menu-2" data-action="reward-events"><span>학습 보상 이벤트</span><small>코인 · 경험치 1.5배 · 2배</small></button>
-    <button type="button" role="menuitem" class="tt-menu-2" data-action="timing-daily"><span>10초 맞추기 챌린지</span><small>날짜별 목표 시간</small></button>
+    ${admin ? '<button type="button" role="menuitem" class="tt-menu-2" data-action="timing-daily"><span>10초 맞추기 챌린지</span><small>날짜별 목표 시간</small></button>' : ''}
   </div></details>`;
+}
+// 왼쪽 아래 이름 밑 한 줄: 관리자 · 6개 학교 / 선생님 · 원일중 · 단원중.
+function teacherRoleLine(A) {
+  const list = allSchools(A);
+  return isAdminTeacher(A) ? `${A.data.profile.owner ? '원래 관리자' : '관리자'} · ${num(list.length)}개 학교` : `선생님 · ${list.map(s => esc(s.name)).join(' · ')}`;
 }
 const pendingCount = A => teacherAllView(A) ? Number(teacherOverview().data?.totals?.disputes || 0) : (A.data.meaning_disputes || []).filter(item => item.status === 'pending').length;
 export function teacherPage(A) {
   const all = teacherAllView(A);
   const group = TAB_GROUP[A.tab] || 'dashboard';
   const pending = pendingCount(A);
-  const pages = { dashboard, students, books, disputes, results, tournaments, petdex: teacherPetDex };
+  // V13.258 관리(더보기 → 관리, 관리자만). 선생님 권한이면 오늘 화면으로.
+  const pages = { dashboard, students, books, disputes, results, tournaments, petdex: teacherPetDex, ...(isAdminTeacher(A) ? { admin: teacherAdminPage } : {}) };
   const content = (pages[A.tab] || dashboard)(A);
   const navButtons = cls => tabs.map(([id, label, i]) => `<button data-go="${id}" class="${cls} ${group === id ? 'active' : ''}" ${group === id ? 'aria-current="page"' : ''}>${icon(i)}<span>${label}</span>${id === 'books' && pending ? `<em class="nav-count" aria-label="처리할 이의제기 ${pending}건">${pending}</em>` : ''}</button>`).join('');
   // V13.252: 위쪽은 한 줄(보는 범위 칩 + 새로고침 · 더보기). 학교를 고르면 반 칩 한 줄. 폰에서는 칩 줄을 가로로 밀어서 본다.
-  return `<div class="teacher-app tv2 tt"><aside class="sidebar"><div class="brand"><img src="/sumus-logo-green.svg" alt=""><div>SUMUS <span>VOCA</span></div></div><nav aria-label="교사 메뉴">${navButtons('')}</nav><footer><b>${esc(A.data.profile.display_name)}</b></footer></aside>
+  return `<div class="teacher-app tv2 tt"><aside class="sidebar"><div class="brand"><img src="/sumus-logo-green.svg" alt=""><div>SUMUS <span>VOCA</span></div></div><nav aria-label="교사 메뉴">${navButtons('')}</nav><footer><b>${esc(A.data.profile.display_name)}</b><small class="tt-role">${teacherRoleLine(A)}</small></footer></aside>
     <main class="teacher-main">
       <header class="tv2-top tt-top">
         ${scopeBar(A, all)}
         <div class="tt-tools"><button class="icon-button" data-action="refresh" aria-label="새로고침" title="새로고침">${icon('refresh')}</button>${moreMenu(A, all)}</div>
       </header>
-      ${all ? '' : classBar(A)}
+      ${all || A.tab === 'admin' ? '' : classBar(A)}
       ${content}
     </main>
     <nav class="tv2-bottom-nav" aria-label="교사 메뉴">${navButtons('tv2-tab')}</nav>
@@ -362,7 +372,7 @@ export function serverAutoclean(d) {
 function todayHead(A, all) {
   const today = new Date().toLocaleDateString('ko-KR', { month: 'long', day: 'numeric', weekday: 'short', timeZone: 'Asia/Seoul' });
   const where = all ? '맡은 학교 전체' : `${esc(A.data.profile.active_school)}${scopeClass(A) ? ` · ${esc(scopeClass(A))}` : ''}`;
-  return `<div class="tt-page-head"><div><h2>오늘</h2><small>${today} · ${where}</small></div>${makeMenu(all)}</div>`;
+  return `<div class="tt-page-head"><div><h2>오늘</h2><small>${today} · ${where}</small></div>${makeMenu(all, isAdminTeacher(A))}</div>`;
 }
 // V13.252 전체 보기의 "오늘": 숫자 3개(학교별 합) · 챙겨 볼 학생(학교 · 반) · 학교별 한 줄 표(누르면 그 학교로).
 function dashboardAll(A) {
@@ -498,6 +508,7 @@ function students(A) {
 // V13.249 반 전체 학년 올리기: 지금 고른 학교의 한 반 학생을 모두 다른 반으로(예: 원일중 중3 → 예비고1, 기말 뒤 중2 → 중3).
 // 미리보기(GET /teacher/class-move)로 "중3 12명 → 예비고1"을 먼저 보고, 옮기기 버튼 → 한 번 더 확인 → POST.
 function classMovePanel(A) {
+  if (!isAdminTeacher(A)) return ''; // V13.258 반 전체 학년 올리기는 관리자만(서버도 막는다)
   const classes = divisionClasses(A);
   if (classes.length < 2) return '';
   const form = A.classMove ||= { from: classes[classes.length - 2], to: classes[classes.length - 1] };
@@ -582,7 +593,7 @@ function books(A) {
   const middle = A.data.profile.active_division === 'middle';
   // 중등 학년(중2 · 중3 …)은 위쪽 반 칩으로 고른다.
   A.vocabGrade = middle ? scopeClass(A) : '';
-  const importButton = middle ? `<button class="btn primary" data-action="vocab-import">${icon('plus')} 단어 파일 등록</button>` : '';
+  const importButton = middle && isAdminTeacher(A) ? `<button class="btn primary" data-action="vocab-import">${icon('plus')} 단어 파일 등록</button>` : '';
   return `${booksTabs(A)}<div class="toolbar books-toolbar-v1375"><div class="search">${icon('search')}<input id="vocab-search" aria-label="단어 검색" placeholder="영어 또는 뜻 검색" value="${esc(A.vocabSearch || '')}"></div>${importButton}</div><section class="panel" id="vocab-table">${vocabTable(A)}</section>`;
 }
 function disputes(A) {
@@ -673,6 +684,7 @@ function results(A) {
 }
 // V13.131 오래된 기록 정리: 대상 보기 → 보관 파일(JSON) 내려받기 → 정리하기. 받은 파일과 같을 때만 서버가 지운다.
 function trimPanel(A) {
+  if (!isAdminTeacher(A)) return ''; // V13.258 데이터 정리는 관리자만(서버도 막는다)
   const t = A.storageTrim, saved = A.storageArchived;
   const count = t ? `<p>정리할 기록: 연습 기록 <b>${num(t.sessions)}</b>개 · 시험 응시 <b>${num(t.attempts)}</b>개 · 약 <b>${num(t.kb)}</b>KB</p>` : '';
   const done = saved ? `<p>보관 파일을 받았어요(연습 ${num(saved.sessions)}개 · 시험 ${num(saved.attempts)}개). 파일이 저장된 것을 확인한 뒤 정리하기를 눌러 주세요.</p>` : '';
@@ -708,7 +720,7 @@ function tournaments(A) {
     <div class="tt-page-head"><div><h2>학원 야차 대회</h2><small>같은 학년끼리 토너먼트 · 학생은 홈 화면의 대회 알림에서 경기를 시작해요</small></div><button class="btn primary" data-action="tournament-new">${icon('plus')} 대회 만들기</button></div>
     <section class="panel xs-switch-v13125">
       <div class="xs-copy"><h2>다른 학교와 야차전 허용</h2><p>켜 두면 학교가 달라도 <b>같은 부·같은 학년</b>(예: 강서고 고1과 단원고 고1)이면 친구 목록·도전장·방 코드로 겨뤄요. 단어는 각자 자기 학교 범위로 나와요. 끄면 같은 학교끼리만 해요. 대회·주간 리그·랭킹은 학교별 그대로예요.</p></div>
-      <button type="button" class="xs-toggle-v13125 ${cross ? 'on' : ''}" role="switch" aria-checked="${cross}" aria-label="다른 학교와 야차전 허용" data-action="battle-cross-school"><i aria-hidden="true"></i><span>${cross ? '켜짐' : '꺼짐'}</span></button>
+      <button type="button" class="xs-toggle-v13125 ${cross ? 'on' : ''}" role="switch" aria-checked="${cross}" aria-label="다른 학교와 야차전 허용" ${isAdminTeacher(A) ? 'data-action="battle-cross-school"' : 'disabled title="관리자만 바꿀 수 있어요"'}><i aria-hidden="true"></i><span>${cross ? '켜짐' : '꺼짐'}</span></button>
     </section>
     ${active.length ? active.map(tournamentPanel).join('') : emptyLine('진행 중인 대회가 없어요.', '판돈 없이 겨루고, 우승하면 챔피언 칭호와 상금을 받아요.')}
     ${past.length ? `<details class="tn-past" ${A.tnPastOpen ? 'open' : ''}><summary>지난 대회 ${past.length}개</summary>${past.map(tournamentPanel).join('')}</details>` : ''}`;

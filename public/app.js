@@ -5,7 +5,8 @@ import { avatar, showPose } from './modules/character.js';
 import { studentPage, getRanges, periodFolders, activePeriod, inPeriod, updateRangeSummary, starredWords, pushSupport, memorizeDeck, highExamSelection, HIGH_PICK_STORES, HIGH_EXAM_MAX, toggleHighChunk } from './modules/student.js';
 import { openFlashcards } from './modules/flashcards.js';
 import { setKind, isSharedCode, sharedWords, loadedSharedWords, withKind } from './modules/common-book.js';
-import { teacherPage, collectExamForm, updateExamSummary, studentFiltered, vocabTable, moreVocab, onTeacherGrammarLoaded, tournamentPanel, careIds } from './modules/teacher.js';
+import { teacherPage, collectExamForm, updateExamSummary, studentFiltered, vocabTable, moreVocab, onTeacherGrammarLoaded, tournamentPanel, careIds, isAdminTeacher } from './modules/teacher.js';
+import { bindTeacherAdmin, onTeacherAdminChange, clearTeacherAdmin } from './modules/teacher-admin.js';
 import { onTeacherRecordsLoaded, markTeacherRecordsStale, clearTeacherRecords, teacherStudentDetail, forgetStudentDetail } from './modules/teacher-records.js';
 import { onTeacherOverviewLoaded, clearTeacherOverview } from './modules/teacher-overview.js';
 import { configureSessions, openExam, openResult, openPracticeRecord, sessionWithDetails, startPractice, resumeActivePractice, leaveSession } from './modules/sessions.js';
@@ -284,8 +285,35 @@ document.addEventListener('click', event => {
 onTeacherGrammarLoaded(() => { if (A.data?.profile?.role === 'teacher' && !A.screen && !document.querySelector('#modal-root .modal') && !['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName)) renderKeepScroll(); });
 // V13.243.2 놀이터 교실 게임 방 번호 칸: Enter는 '들어가기'와 같다. 전에는 인라인 onsubmit이 보안 정책(CSP)에 막혀 콘솔 오류가 나고 Enter에 화면이 새로고침됐다.
 document.addEventListener('submit', event => { const form = event.target.closest?.('.ag-join'); if (!form) return; event.preventDefault(); form.querySelector('[data-action="arcade-party"]')?.click(); });
+// V13.258 관리자가 만든 · 초기화한 처음 비밀번호로 들어오면 새 비밀번호부터 바꾼다(서버도 그 전에는 다른 선생님 요청을 막는다).
+function mustChangePassword() {
+  const p = A.data.profile;
+  $('#app').innerHTML = `<div class="auth auth-v1327"><form class="auth-form auth-card-v1327 must-change-v13258" id="must-change-form" autocomplete="off">
+    <div class="auth-hero-v1330"><img src="/sumus-logo-green.svg" alt="SUMUS VOCA"><h1>SUMUS <em>VOCA</em></h1><p>${esc(p.display_name)} 선생님, 반가워요</p></div>
+    <div class="auth-title-v1327"><h1>새 비밀번호 정하기</h1><p>처음 받은 비밀번호는 한 번만 써요. 나만 아는 새 비밀번호로 바꿔 주세요.</p></div>
+    <label class="field"><span>처음 받은 비밀번호</span><input name="current_password" type="password" autocomplete="current-password" required maxlength="128"></label>
+    <label class="field"><span>새 비밀번호</span><input name="new_password" type="password" autocomplete="new-password" minlength="8" maxlength="128" required placeholder="8자 이상"></label>
+    <label class="field"><span>새 비밀번호 확인</span><input name="confirm_password" type="password" autocomplete="new-password" minlength="8" maxlength="128" required></label>
+    <p class="form-error" id="must-change-error" role="alert"></p>
+    <button class="btn primary full" type="submit">바꾸고 시작하기</button>
+    <button class="text-button full" type="button" id="must-change-logout">로그아웃</button>
+  </form></div>`;
+  $('#must-change-logout').onclick = logout;
+  $('#must-change-form').onsubmit = async event => {
+    event.preventDefault();
+    const form = event.currentTarget, values = Object.fromEntries(new FormData(form)), error = $('#must-change-error'), button = $('[type="submit"]', form);
+    error.textContent = '';
+    if (values.new_password !== values.confirm_password) { error.textContent = '새 비밀번호 확인이 같지 않아요.'; return; }
+    buttonBusy(button);
+    try { await api('/profile/password', { current_password: values.current_password, new_password: values.new_password }, 'PATCH'); form.reset(); await refresh(); A.tab = 'dashboard'; render(); toast('새 비밀번호로 바꿨어요.'); }
+    catch (err) { error.textContent = err.message; buttonBusy(button, false); }
+  };
+}
+bindTeacherAdmin();
+onTeacherAdminChange(() => { if (A.data?.profile?.role === 'teacher' && A.tab === 'admin' && !A.screen) renderKeepScroll(); });
 function render() {
   if (!A.data || A.screen) return;
+  if (A.data.profile.role === 'teacher' && A.data.profile.must_change_password) return mustChangePassword();
   // Every student picks a first pet (once) before using the app.
   if (A.data.profile.role === 'student' && A.data.stats?.needs_pet_pick) A.tab = 'studio';
   $('#app').innerHTML = A.data.profile.role === 'teacher' ? teacherPage(A) : studentPage(A);
@@ -1294,7 +1322,7 @@ function bindPageForms() {
     };
   }
 }
-async function logout() { await api('/logout', {}); clearInterval(poll); leaveSession(); A.data = null; A.ranges = {}; A.style = null; A.examForm = null; A.examFormDirty = false; A.teacherAll = undefined; A.scopeClass = ''; clearTeacherOverview(); $('#modal-root').innerHTML = ''; loginView(); }
+async function logout() { await api('/logout', {}); clearInterval(poll); clearTeacherAdmin(); leaveSession(); A.data = null; A.ranges = {}; A.style = null; A.examForm = null; A.examFormDirty = false; A.teacherAll = undefined; A.scopeClass = ''; clearTeacherOverview(); $('#modal-root').innerHTML = ''; loginView(); }
 async function resolveDispute(id, action, button) {
   const messages = {
     approve_global: '이 표현을 모든 학생의 정답으로 인정할까요? 허용 뜻 DB에 저장되고 같은 이의제기가 자동 재채점됩니다.',
@@ -1448,16 +1476,19 @@ function meaningAliasModal(wordId) {
   const aliases = A.data.meaning_aliases?.[wordId] || [];
   const meta = A.data.meaning_alias_meta?.[wordId] || [];
   const sourceLabel = source => source === 'appeal' ? '학생 이의제기로 추가' : source === 'teacher' ? '선생님 추가' : '기존 허용답';
+  // V13.258 허용 뜻(모든 학생 채점에 쓰는 단어 데이터)은 관리자만 바꾼다. 선생님은 보기 + 이의제기 처리.
+  const canEditAliases = isAdminTeacher(A);
   const aliasRows = aliases.map(alias => {
     const info = meta.find(item => String(item.value) === String(alias));
-    return `<div class="meaning-alias-row"><div><strong>${esc(alias)}</strong><small>${esc(sourceLabel(info?.source || 'legacy'))}${info?.created_at ? ' · ' + date(info.created_at) : ''}</small></div><button class="text-button danger-text" data-alias-remove="${encodeURIComponent(alias)}">삭제</button></div>`;
+    return `<div class="meaning-alias-row"><div><strong>${esc(alias)}</strong><small>${esc(sourceLabel(info?.source || 'legacy'))}${info?.created_at ? ' · ' + date(info.created_at) : ''}</small></div>${canEditAliases ? `<button class="text-button danger-text" data-alias-remove="${encodeURIComponent(alias)}">삭제</button>` : ''}</div>`;
   }).join('');
   const close = modal(`<h2>${esc(word.word)}</h2><p>원본 뜻: <b>${esc(word.meaning)}</b></p>
     <div class="sumus-detail-section"><h3>기본 유효답</h3><p class="sumus-account-note">같은 품사의 안전한 형태·동의 표현은 자동 판정합니다. 원본 뜻은 변경하지 않아요.</p></div>
     <div class="sumus-detail-section"><h3>추가 허용 뜻</h3><div class="meaning-alias-list detailed">${aliasRows || '<p class="tiny muted">추가로 승인된 허용 뜻이 없어요.</p>'}</div></div>
-    <form id="meaning-alias-form"><label class="field"><span>새로 인정할 뜻</span><input name="alias" maxlength="80" placeholder="예: 인식하다" required></label><div id="meaning-alias-error" class="form-error"></div><button class="btn primary full" type="submit">선생님 허용 뜻으로 추가</button></form>
-    ${aliases.length ? '<button class="text-button full" id="meaning-alias-clear" style="width:100%;margin-top:10px">추가 허용 뜻 전체 초기화</button>' : ''}`, '허용 뜻 관리');
-  $('#meaning-alias-form').onsubmit = async event => {
+    ${canEditAliases ? '' : '<p class="sumus-account-note">허용 뜻은 관리자 선생님이 바꿔요. 학생 이의제기는 단어 → 뜻 이의제기에서 처리할 수 있어요.</p>'}
+    ${canEditAliases ? `<form id="meaning-alias-form"><label class="field"><span>새로 인정할 뜻</span><input name="alias" maxlength="80" placeholder="예: 인식하다" required></label><div id="meaning-alias-error" class="form-error"></div><button class="btn primary full" type="submit">선생님 허용 뜻으로 추가</button></form>` : ''}
+    ${aliases.length && canEditAliases ? '<button class="text-button full" id="meaning-alias-clear" style="width:100%;margin-top:10px">추가 허용 뜻 전체 초기화</button>' : ''}`, '허용 뜻 관리');
+  if ($('#meaning-alias-form')) $('#meaning-alias-form').onsubmit = async event => {
     event.preventDefault(); const button = $('[type="submit"]', event.currentTarget); buttonBusy(button);
     try { await api('/meaning-aliases/' + encodeURIComponent(wordId), { alias: new FormData(event.currentTarget).get('alias') }, 'POST'); close(); await refresh(); render(); toast('선생님 허용 뜻으로 추가했어요.'); }
     catch (err) { $('#meaning-alias-error').textContent = err.message; buttonBusy(button, false); }
@@ -1573,7 +1604,7 @@ async function studentModal(id) {
   const wordMastery = detail?.word_mastery || A.data.word_mastery?.[id] || {};
   const schoolOptions = A.data.schools.map(s => `<option value="${esc(s.id)}" ${s.id === p.school_id ? 'selected' : ''}>${esc(s.name)}</option>`).join('');
   const classOptions = [...new Set([...schoolClasses({ id: p.school_id || A.data.profile.active_school_id, division: A.data.profile.active_division }), p.class_name].filter(Boolean))].map(c => `<option value="${esc(c)}" ${c === p.class_name ? 'selected' : ''}>${esc(c)}</option>`).join('');
-  const close = modal(`<h2>${esc(p.display_name)}</h2><p>${esc(p.class_name)} · ${p.school} · ${esc(p.username)}</p><div class="detail-grid"><div><b>${p.stats.today_total}문제</b><small>오늘 학습량</small></div><div><b>${p.stats.accuracy}%</b><small>연습 정답률</small></div><div><b>${p.stats.weak}개</b><small>취약 단어</small></div><div><b>${attempts.length}회</b><small>실전시험 응시</small></div></div><div class="sumus-detail-section"><h3>시험범위 정복</h3><div class="detail-grid"><div><b>${wordMastery.mastered || 0}/${wordMastery.total_ranges || 0}</b><small>단어 MASTER</small></div><div><b>${wordMastery.conquest || 0}%</b><small>단어 정복도</small></div><div><b>${grammarMastered}</b><small>어법 MASTER</small></div><div><b>${grammarItems.length}</b><small>어법 학습 지문</small></div></div><p class="sumus-account-note">${grammarRecent ? `최근 어법 학습 ${date(grammarRecent.updated_at)}` : '어법·어휘 학습 기록 없음'}</p></div><form id="student-update"><label class="field"><span>이름</span><input name="display_name" value="${esc(p.display_name)}" required maxlength="40"></label><label class="field"><span>학교 변경</span><select name="school_id">${schoolOptions}</select></label><label class="field"><span>반 변경</span><select name="class_name" required>${classOptions}</select></label><label class="field"><span>새 비밀번호 (변경할 때만)</span><input name="password" type="password" minlength="8" autocomplete="new-password" placeholder="8자 이상"></label><label class="checkbox-line"><input type="checkbox" name="active" ${p.active ? 'checked' : ''}>계정 활성화</label><div class="form-error" id="update-error" role="alert"></div><button class="btn primary full" type="submit">변경 저장</button><div class="sumus-account-actions"><button class="btn" type="button" id="student-quick-reset">비밀번호 12345678로 재설정</button><button class="btn sumus-danger" type="button" id="student-quick-delete">학생 계정 삭제</button></div></form>`, '학생 정보');
+  const close = modal(`<h2>${esc(p.display_name)}</h2><p>${esc(p.class_name)} · ${p.school} · ${esc(p.username)}</p><div class="detail-grid"><div><b>${p.stats.today_total}문제</b><small>오늘 학습량</small></div><div><b>${p.stats.accuracy}%</b><small>연습 정답률</small></div><div><b>${p.stats.weak}개</b><small>취약 단어</small></div><div><b>${attempts.length}회</b><small>실전시험 응시</small></div></div><div class="sumus-detail-section"><h3>시험범위 정복</h3><div class="detail-grid"><div><b>${wordMastery.mastered || 0}/${wordMastery.total_ranges || 0}</b><small>단어 MASTER</small></div><div><b>${wordMastery.conquest || 0}%</b><small>단어 정복도</small></div><div><b>${grammarMastered}</b><small>어법 MASTER</small></div><div><b>${grammarItems.length}</b><small>어법 학습 지문</small></div></div><p class="sumus-account-note">${grammarRecent ? `최근 어법 학습 ${date(grammarRecent.updated_at)}` : '어법·어휘 학습 기록 없음'}</p></div><form id="student-update"><label class="field"><span>이름</span><input name="display_name" value="${esc(p.display_name)}" required maxlength="40"></label><label class="field"><span>학교 변경</span><select name="school_id">${schoolOptions}</select></label><label class="field"><span>반 변경</span><select name="class_name" required>${classOptions}</select></label><label class="field"><span>새 비밀번호 (변경할 때만)</span><input name="password" type="password" minlength="8" autocomplete="new-password" placeholder="8자 이상"></label><label class="checkbox-line"><input type="checkbox" name="active" ${p.active ? 'checked' : ''}>계정 활성화</label><div class="form-error" id="update-error" role="alert"></div><button class="btn primary full" type="submit">변경 저장</button><div class="sumus-account-actions"><button class="btn" type="button" id="student-quick-reset">비밀번호 12345678로 재설정</button>${isAdminTeacher(A) ? '<button class="btn sumus-danger" type="button" id="student-quick-delete">학생 계정 삭제</button>' : ''}</div></form>`, '학생 정보');
   // V13.247 학교를 바꾸면 반 목록도 그 학교 것으로(단원고2는 고2).
   const updForm = $('#student-update');
   updForm.elements.school_id?.addEventListener('change', event => {
@@ -1582,7 +1613,7 @@ async function studentModal(id) {
   });
   $('#student-update').onsubmit = async e => { e.preventDefault(); const v = Object.fromEntries(new FormData(e.currentTarget)); try { await api('/students/' + id, { ...v, active: v.active === 'on' }, 'PATCH'); close(); await refresh(); render(); toast('학생 정보를 저장했어요.'); } catch (err) { $('#update-error').textContent = err.message; } };
   $('#student-quick-reset').onclick = async e => { if (!confirm(p.display_name + ' 학생의 비밀번호를 12345678로 재설정할까요?')) return; buttonBusy(e.currentTarget); try { await api('/students/' + id, { password: '12345678' }, 'PATCH'); toast('비밀번호를 12345678로 재설정했어요.'); } catch (err) { toast(err.message); } finally { buttonBusy(e.currentTarget, false); } };
-  $('#student-quick-delete').onclick = async e => { if (!confirm(p.display_name + ' 학생 계정을 삭제할까요?\n연습 기록과 시험 기록도 함께 삭제됩니다.')) return; buttonBusy(e.currentTarget); try { await api('/students/' + id, {}, 'DELETE'); close(); await refresh(); render(); toast('학생 계정을 삭제했어요.'); } catch (err) { toast(err.message); buttonBusy(e.currentTarget, false); } };
+  if ($('#student-quick-delete')) $('#student-quick-delete').onclick = async e => { if (!confirm(p.display_name + ' 학생 계정을 삭제할까요?\n연습 기록과 시험 기록도 함께 삭제됩니다.')) return; buttonBusy(e.currentTarget); try { await api('/students/' + id, {}, 'DELETE'); close(); await refresh(); render(); toast('학생 계정을 삭제했어요.'); } catch (err) { toast(err.message); buttonBusy(e.currentTarget, false); } };
 }
 function addAssignment() {
   const classes = activeClassOptions();
