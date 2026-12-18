@@ -24,6 +24,7 @@ import { runSweepBattleChecks } from './sweep-battle-check.mjs';
 import { runSweepTeacherChecks } from './sweep-teacher-check.mjs';
 import { runTeacherHomeChecks } from './teacher-home-check.mjs';
 import { runTeacherTidyChecks } from './teacher-tidy-check.mjs';
+import { runTeacherTodayChecks } from './teacher-today-check.mjs';
 import { runTeacherRolesChecks } from './teacher-roles-check.mjs';
 import { runBattleFxChecks } from './battle-fx-check.mjs';
 import { runDungeonChecks } from './dungeon-check.mjs';
@@ -180,7 +181,7 @@ export async function runReleaseCheck() {
     assert(studentUiSource.includes('data-memorize-range='), 'vocabulary range numbers are interactive');
     assert(!studentUiSource.includes('data-middle-word=') && studentUiSource.includes('data-high-word='), 'V13.150 middle-school test setup uses the same word picker as high school');
     assert(!studentUiSource.includes('data-middle-start-picker=') && !studentUiSource.includes('data-middle-chunk-size=') && !studentUiSource.includes('data-middle-range-move='), 'middle-school start/chunk/range navigation UI is removed');
-    assert(indexSource.includes('/app.bundle.css?v=13.258.0') && bundleCss.includes('--sumus-primary') && bundleCss.includes('.home-focus-v1326') && bundleCss.includes('.practice-saving-v1345'), 'V13.46 production CSS bundle contains feedback styles');
+    assert(indexSource.includes('/app.bundle.css?v=13.259.0') && bundleCss.includes('--sumus-primary') && bundleCss.includes('.home-focus-v1326') && bundleCss.includes('.practice-saving-v1345'), 'V13.46 production CSS bundle contains feedback styles');
     assert(typeof openGrammarChoiceSample === 'function', 'grammar learning module parses as a browser module');
     const runtimeBooks = allBooks({ extraBooks: [] });
     const allWords = runtimeBooks.flatMap(book => book.words || []);
@@ -1285,16 +1286,18 @@ export async function runReleaseCheck() {
     {
       const css1375 = readFileSync(publicRoot + 'v1375.css', 'utf8'), app1375 = readFileSync(publicRoot + 'app.js', 'utf8'), build1375 = readFileSync(fileURLToPath(new URL('./build-assets.mjs', import.meta.url)), 'utf8');
       const dash = teacherModule.slice(teacherModule.indexOf('function dashboard(A)'), teacherModule.indexOf('// V13.75 학생 관리'));
-      assert(dash.includes('${numbersRow(todayNumbers(d, cls))}') && dash.includes('${carePanel(A, care)}') && dash.includes('classLeaguePanel(d.class_league)') && dash.includes('grammar-fold-v1375') && !dash.includes('studentTable(') && teacherModule.includes("['today', '오늘 안 함'], ['week', '이번 주 미접속'], ['quiet', '3일 이상 쉼']") && teacherModule.includes('data-go="disputes"') && teacherModule.includes("['tournaments', '야차 대회']"), 'V13.75 (V13.252 숫자 3개) the teacher dashboard: numbers, one 챙겨야 할 학생 list with tabs, the class race, grammar folded away, no duplicate student table');
+      // V13.259 선생님 화면 2.0 ②: 오늘 = 할 일 카드 + 숫자, 반 대항전 · 진행 중 시험은 수업, 어법 분석은 결과 → 어법 · 어휘, 챙겨 볼 학생은 할 일 카드 + 학생 빠른 필터(n일 넘게 쉼).
+      const todayUi = readFileSync(publicRoot + 'modules/teacher-today.js', 'utf8');
+      assert(dash.includes('todayPage(A, {') && teacherModule.includes('classLeaguePanel(A.data.class_league)') && teacherModule.slice(teacherModule.indexOf('function grammarPage(A)')).slice(0, 2500).includes('grammar-fold-v1375') && !dash.includes('studentTable(') && teacherModule.includes("['idle', '']") && teacherModule.includes("['today', '오늘 안 함'], ['week', '이번 주 미접속']") && todayUi.includes('data-todo-dispute=') && teacherModule.includes("['tournaments', '야차 대회']"), 'V13.75 (V13.259) the teacher today screen: to-do cards + numbers; class race in 수업, grammar in 결과, 챙겨 볼 학생 as quick filters, no duplicate student table');
       assert(teacherModule.includes('data-student-quick=') && teacherModule.includes('data-student-sort=') && teacherModule.includes('data-gift-to=') && teacherModule.includes('st-table-v1375') && app1375.includes('if (d.studentSort)') && app1375.includes('if (d.giftTo) return giftModal([d.giftTo])') && app1375.includes("d.action === 'gift-care'"), 'V13.75 학생 관리 filters (today, this week, low accuracy, paused), sorts by column and sends coins from each row');
       assert(teacherModule.includes("['week', '이번 주 요약']") && teacherModule.includes('이번 주 학생별 요약') && teacherModule.includes('지난주 대비') && app1375.includes('if (d.resultsView)') && teacherModule.includes('data-vocab-range=') && app1375.includes('if (d.vocabRange !== undefined)') && build1375.includes('"v1375.css"') && css1375.includes('.st-table-v1375') && css1375.includes('.kpi-v1375'), 'V13.75 results open on a weekly summary per student; the word list picks one range at a time');
       assert((teacherModule.match(/data-action="tournament-new"/g) || []).length === 1, 'V13.75 the tournament tab has one 대회 만들기 button');
     }
-    assert(teacherModule.includes('tv2-today') && teacherModule.includes('오늘 확인 필요') && teacherModule.includes('많이 틀린 어법 포인트'), 'V13.6 teacher operations dashboard is present');
+    assert(readFileSync(publicRoot + 'modules/teacher-today.js', 'utf8').includes('class="t2-todos"') && readFileSync(publicRoot + 'modules/teacher-today.js', 'utf8').includes('오늘 할 일 끝') && teacherModule.includes('많이 틀린 어법 포인트'), 'V13.6 (V13.259) teacher operations dashboard is present (오늘 할 일 · 어법 분석)');
     {
       const css1364 = readFileSync(publicRoot + 'v1364.css', 'utf8');
       const appLogin = readFileSync(publicRoot + 'app.js', 'utf8');
-      assert(teacherModule.includes('class="tv2-top tt-top"') && teacherModule.includes('data-scope="all"') && teacherModule.includes('id="preview-grade"') && teacherModule.includes('data-action="student-preview"') && !teacherModule.includes('TODAY CONTROL'), 'V13.64 (V13.252) teacher header: one line of 보는 범위 chips, preview kept in 더보기');
+      assert(teacherModule.includes('class="tv2-top tt-top t2-top"') && teacherModule.includes('data-scope="all"') && teacherModule.includes('id="preview-grade"') && teacherModule.includes('data-action="student-preview"') && !teacherModule.includes('TODAY CONTROL'), 'V13.64 (V13.252) teacher header: one line of 보는 범위 chips, preview kept in 더보기');
       assert(teacherModule.includes('tv2-bottom-nav') && css1364.includes('.teacher-app.tv2 .tv2-bottom-nav{display:grid') && css1364.includes('@media (max-width:860px)') && css1364.includes('content:attr(data-label)') && teacherModule.includes('data-label="정답률"'), 'V13.64 phones get a bottom tab bar and tables become labelled cards');
       assert(teacherModule.includes('id="results-search"') && teacherModule.includes('A.resultsClass = scopeClass(A)') && teacherModule.includes('data-results-more') && appLogin.includes("input.id === 'results-class'") && appLogin.includes('d.resultsMore !== undefined'), 'V13.64 results can be filtered by name and class and load 30 rows at a time');
       assert(appLogin.includes('auth-show-v1364') && appLogin.includes('loading="lazy"') && css1364.includes('.auth-show-v1364{display:none}') && css1364.includes('@media (min-width:900px)'), 'V13.64 wide screens show a brand panel next to the login card; phones skip its images');
@@ -1340,7 +1343,7 @@ export async function runReleaseCheck() {
     assert(teacherModule.includes('단어 파일 등록') && teacherModule.includes('meaning_alias_meta') && teacherModule.includes('학생 이의제기'), 'V13.13 teacher vocabulary UI exposes import and alias provenance');
     assert(appJs.includes('/vocab-import/preview') && appJs.includes('/vocab-import/commit') && appJs.includes('data-alias-remove'), 'V13.13 teacher UI supports previewed import and single-alias deletion');
     assert(practiceEnhancements.includes('sumusCalmFeedback') && !practiceEnhancements.includes('floatGain(feedback); celebrateCorrect(session, feedback)'), 'calm practice feedback layer remains active');
-    assert(indexHtml.includes('/app.js?v=13.258.0') && indexHtml.includes('/app.bundle.css?v=13.258.0') && sw.includes('"/app.bundle.css"') && /const ASSET_HASH = '[0-9a-f]{16}';/.test(sw), 'V13.50 page version and a build-generated service worker asset hash are active');
+    assert(indexHtml.includes('/app.js?v=13.259.0') && indexHtml.includes('/app.bundle.css?v=13.259.0') && sw.includes('"/app.bundle.css"') && /const ASSET_HASH = '[0-9a-f]{16}';/.test(sw), 'V13.50 page version and a build-generated service worker asset hash are active');
     {
       const precache = JSON.parse(sw.match(/const PRECACHE = (\[.*\]);/)[1]);
       assert(precache.includes('/') && !precache.includes('/index.html') && sw.includes("caches.match('/', { cacheName: CACHE })") && sw.includes('!cached.redirected'), 'page is precached as / (Cloudflare redirects /index.html; a redirected response cannot answer a navigation)');
@@ -1361,7 +1364,7 @@ export async function runReleaseCheck() {
     }
     assert(!sw.includes('"/danwongo-grammar-data.js"') && !sw.includes('"/teacher-enhancements.js"') && !sw.includes('"/exam-ops.js"'), 'service worker precache excludes teacher tools and grammar data (cached on first use)');
     assert(sessionsModule.includes("prefetch_next: x.run_mode !== 'test'"), 'practice answers prefetch the next question for faster transitions');
-    assert(indexHtml.match(/rel="stylesheet"/g)?.length === 1 && indexHtml.includes('/app.bundle.css?v=13.258.0'), 'browser loads one production stylesheet instead of layered CSS requests');
+    assert(indexHtml.match(/rel="stylesheet"/g)?.length === 1 && indexHtml.includes('/app.bundle.css?v=13.259.0'), 'browser loads one production stylesheet instead of layered CSS requests');
     assert(sw.includes('"/app.bundle.css"') && !sw.includes('"/v1341.css"'), 'service worker precaches the CSS bundle instead of legacy style layers');
     assert(uiModule.includes("const attempts = requestMethod === 'GET' ? 2 : 1"), 'transient GET requests retry once for reconnect stability');
     assert(sessionsModule.includes('if (!firstError?.transient) throw firstError') && sessionsModule.includes('await new Promise(resolve => setTimeout(resolve, 260))'), 'practice answer retries once after a transient network failure');
@@ -1394,7 +1397,7 @@ export async function runReleaseCheck() {
     assert(teacherModule.includes('학생별 연습 기록') && teacherModule.includes('실전시험 결과') && teacherModule.includes('data-practice-record') && appJs.includes('openPracticeRecord'), 'teacher can inspect practice history and student-shared real-test results');
     assert(studentModule.includes('첫 100점') && studentModule.includes('3회 연속 90점+') && studentModule.includes('영어쓰기 100점') && studentModule.includes('achievementSection'), 'student achievement badges remain present');
     assert(studentModule.includes("result_visibility === 'visible'") && studentModule.includes("filter(Number.isFinite)") && studentModule.includes("'공개 대기'"), 'legacy assigned-exam visibility remains safe in historical records');
-    assert(teacherModule.includes('const selfTests = finishedSelfTests(d.sessions)') && teacherModule.includes("filter(item => item.run_mode === 'test').sort((a, b) => testEndedAt(b) - testEndedAt(a))") && !teacherModule.includes('shared_to_teacher_at') && teacherModule.includes('<h2>실전시험 결과</h2>'), 'V13.123 the teacher dashboard lists every finished 실전시험, newest finish first, sent or not');
+    assert(teacherModule.includes("filter(item => item.run_mode === 'test').sort((a, b) => testEndedAt(b) - testEndedAt(a))") && !teacherModule.includes('shared_to_teacher_at') && teacherModule.includes('<h2>실전시험 결과</h2>') && readFileSync(publicRoot + 'modules/teacher-today.js', 'utf8').includes('data-results-view="sent"'), 'V13.123 (V13.259) every finished 실전시험 is in 결과 → 실전시험 결과 (newest finish first, sent or not); 오늘 links there');
     assert(uiModule.includes('recordRangeLabel') && studentModule.includes('recordRangeLabel(s, code)') && sessionsModule.includes('recordRangeLabel'), 'middle and high range labels stay consistent');
     assert(sessionsModule.includes('미응답') && sessionsModule.includes('data-finish-practice-dispute'), 'saved exam results separate unanswered answers and keep meaning disputes');
     assert(sessionsModule.includes('이미 진행 중인 학습이 있어요') && sessionsModule.includes('기존 연습 저장 후 새 설정 시작'), 'active session mismatch still warns before reuse');
@@ -1489,7 +1492,7 @@ export async function runReleaseCheck() {
     assert(sessionsModule.includes('선생님이 이 결과를 바로 확인해요') && sessionsModule.includes('animateTestResult'), 'V13.123 real exam result tells the student the teacher sees it and keeps result impact');
     {
       const rd123 = f => readFileSync(fileURLToPath(new URL(f, import.meta.url)), 'utf8');
-      assert(rd123('../public/v13123.css').includes('.self-test-auto-note-v13123') && rd123('../public/app.bundle.css').includes('.self-test-auto-note-v13123') && rd123('../public/app.js').includes("d.go === 'results' && d.resultsView") && teacherModule.includes('data-go="results" data-results-view="sent"'), 'V13.123 the note style is bundled and the dashboard opens the 실전시험 tab');
+      assert(rd123('../public/v13123.css').includes('.self-test-auto-note-v13123') && rd123('../public/app.bundle.css').includes('.self-test-auto-note-v13123') && rd123('../public/app.js').includes("d.go === 'results' && d.resultsView") && rd123('../public/modules/teacher-today.js').includes('data-go="results" data-results-view="sent"'), 'V13.123 the note style is bundled and the dashboard opens the 실전시험 tab');
     }
     assert(sessionsModule.includes('answerImpact') && v1321Css.includes('.answer-impact-check') && v1321Css.includes('.perfect-impact'), 'practice correct answers and perfect real exams keep short impact effects');
     assert(v1322Css.includes('.study-hub-simple') && v1322Css.includes('.memorize-sound') && v1322Css.includes('.exam-kind-grid') && v1322Css.includes('.question-timer.danger'), 'V13.22 final learning, pronunciation, exam selector, and tension timer styles are loaded');
@@ -1687,6 +1690,7 @@ await runPlaygroundMenuChecks(assert);
     runFontChecks(assert); // V13.254 글꼴 하나로(SUIT)
     const teacherHome = await runTeacherHomeChecks(assert, expectStatus);
     await runTeacherTidyChecks(assert, expectStatus); // V13.252 선생님 화면 정리(탭 4개 · 보는 범위 칩 · 전체 보기 GET 캐시)
+    await runTeacherTodayChecks(assert, expectStatus); // V13.259 선생님 화면 2.0 틀 + 오늘 할 일(GET 1분 캐시 · 처리함 · 응원 코인 · 기준 3·5·7일)
     await runTeacherRolesChecks(assert, expectStatus); // V13.258 선생님 계정 · 권한(요청 표 · 서버 문 · 기록 상한 · 맡은 학교만)
     console.log(`[teacher-home] 선생님 첫 화면 ${teacherHome.bootKb}KB(${teacherHome.bootMs}ms) · 결과 분석 한 쪽 ${teacherHome.pageKb}KB · 학생 기록 창 ${teacherHome.detailKb}KB · 학생 첫 화면 ${teacherHome.studentKb}KB`);
 

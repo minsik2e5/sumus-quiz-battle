@@ -40,7 +40,7 @@ function computeOverview(state, { schools, sameSchool, dayKey, weekStart, lastAc
     if (x.role !== 'student' || x.preview_owner_id) continue;
     const school = schools.find(s => s.division === x.division && sameSchool(x, s));
     if (!school) continue;
-    const r = { p: x, school, today: false, today_total: 0, week_correct: 0, week_total: 0, week_count: 0, practice_count: 0, stat: [], last: 0, tests_today: 0 };
+    const r = { p: x, school, today: false, today_total: 0, week_correct: 0, week_total: 0, week_count: 0, practice_count: 0, stat: [], last: 0, tests_today: 0, wd: [0, 0, 0, 0, 0, 0, 0], wt: 0, ws: 0 };
     rows.set(x.id, r);
     bySchool.get(school.id).students.push(r);
   }
@@ -55,11 +55,13 @@ function computeOverview(state, { schools, sameSchool, dayKey, weekStart, lastAc
       if (t > r.last) r.last = t;
       if (isToday) { r.today = true; if (s.run_mode === 'test') r.tests_today++; }
       if (t >= week.start) { r.week_count++; r.week_total += Number(s.total || 0); }
+      // V13.259 "오늘" 아래 숫자: 이번 주 실전시험(그 학교에서 한 것) 수 · 점수 합.
+      if (t >= week.start && t < week.end && s.run_mode === 'test') { r.wt++; r.ws += Number(s.score ?? (s.total ? Math.round(s.correct / s.total * 100) : 0)); }
     }
     r.practice_count++;
     r.stat.push(s);
     if (isToday) r.today_total += Number(s.total || 0);
-    if (t >= week.start && t < week.end) r.week_correct += Number(s.correct || 0);
+    if (t >= week.start && t < week.end) { r.week_correct += Number(s.correct || 0); r.wd[Math.min(6, Math.floor((t - week.start) / DAY))] += Number(s.correct || 0); }
   }
   // 시험 응시(그 학교 시험) · 어법 학습 · 활동 시각.
   const examSchool = new Map(state.exams.map(e => [e.id, e]));
@@ -109,6 +111,8 @@ function computeOverview(state, { schools, sameSchool, dayKey, weekStart, lastAc
     id: r.p.id, name: r.p.display_name, username: r.p.username, school_id: r.school.id, class_name: r.p.class_name || '',
     active: !!r.p.active, avatar_key: r.p.avatar_key || null, last: r.last || 0, today: r.today, today_total: r.today_total,
     week_total: r.week_total, week_count: r.week_count, accuracy: r.accuracy, practice_count: r.practice_count,
+    // V13.259 오늘 화면 숫자: 이번 주 맞힌 단어(합 · 요일별) · 이번 주 실전시험 수 · 점수 합(학교 · 반 칩으로 화면이 더한다).
+    week_correct: r.week_correct, ...(r.week_correct ? { wd: r.wd } : {}), ...(r.wt ? { wt: r.wt, ws: r.ws } : {}),
     ...(r.p.self_signup && Number(r.p.created_at || 0) >= signupFrom ? { new: true } : {})
   }));
   return { schools: schoolRows, totals, students, week_start: week.start, at: now };

@@ -73,20 +73,10 @@ function drawer(data) {
     </form>
   </aside>`;
 }
-function otherCards() {
-  const card = (go, ic, title, sub) => `<button type="button" class="adm-card" data-go="${go}">${icon(ic)}<b>${title}</b><small>${sub}</small></button>`;
-  return `<h3 class="adm-sub">다른 관리 <small>지금 자리에 그대로 있어요</small></h3><div class="adm-cards">
-    ${card('students', 'user', '가입 코드', '학생 → 반별 가입 코드')}
-    ${card('students', 'arrow', '학년 올리기', '학생 → 반 전체 학년 올리기')}
-    ${card('books', 'practice', '단어장', '단어 → 단어 데이터 · 파일 등록')}
-    ${card('results', 'download', '데이터 정리', '결과 → 오래된 기록 정리')}
-  </div>`;
-}
-export function teacherAdminPage(A) {
+// V13.259 관리 메뉴(왼쪽 메뉴 5번째)의 첫 탭. head = 제목 + 관리 작은 탭(가입 코드 · 학년 올리기 · 단어장 · 데이터 정리 · 설정)은 teacher.js가 만든다.
+export function teacherAdminPage(A, head) {
   if (!adm.data && !adm.error) load();
   const data = adm.data;
-  const head = `<div class="tt-page-head"><div><h2>관리</h2><small>관리자만 보여요</small></div><button type="button" class="btn primary" data-adm="add">${icon('plus')} 선생님 추가</button></div>
-    <div class="tt-seg" role="tablist"><button type="button" role="tab" aria-selected="true" class="on">선생님 계정</button></div>`;
   if (!data) return `${head}<section class="panel"><p class="tt-empty">${adm.error ? `${esc(adm.error)} <button type="button" class="btn secondary" data-adm="reload">다시 불러오기</button>` : '선생님 계정을 불러오는 중이에요…'}</p></section>`;
   const on = data.accounts.filter(a => a.active).length;
   return `${head}
@@ -98,7 +88,6 @@ export function teacherAdminPage(A) {
     </section>
     <p class="tt-note">켜진 계정 ${num(on)}개. 원래 관리자는 끌 수 없어요. 끈 계정은 바로 로그아웃되고 로그인할 수 없으며, 만든 시험 · 기록은 그대로 남아요. 선생님은 맡은 학교만 보여요.</p>
     <section class="panel"><div class="panel-head"><div><h2>최근 기록</h2><span>누가 무엇을 했는지 최근 ${num(data.log.length)}개(서버는 최근 200개만 보관)</span></div></div>${logList(data.log)}</section>
-    ${otherCards()}
     ${drawer(data)}`;
 }
 

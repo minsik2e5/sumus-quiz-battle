@@ -156,7 +156,7 @@ export async function runActivityChecks(assert) {
   {
     const mod = source('../public/modules/teacher-activity.js'), t = source('../public/modules/teacher.js'), e = source('../public/teacher-enhancements.js'), build = source('./build-assets.mjs');
     assert(mod.includes("api('/teacher/activity')") && mod.includes("'/teacher/activity/'") && mod.includes('이 기능이 켜진 뒤부터 쌓여요') && mod.includes('act-hours') && mod.includes('act-cols') && mod.includes('data-act-range')
-      && t.includes('activityFold(d)') && e.includes('loadStudentActivity(id,') && build.includes('"v13173.css"') && source('../public/v13173.css').includes('@media (max-width:720px)'),
+      && (t.includes('activityFold(d)') || t.includes('activityFold(A.data)')) && e.includes('loadStudentActivity(id,') && build.includes('"v13173.css"') && source('../public/v13173.css').includes('@media (max-width:720px)'),
       'V13.173 선생님 화면: 대시보드의 접는 "학생 활동 · 인기" 카드(인기 막대 · 레벨 분포 · 접속 시간대)와 학생별 "오늘 뭘 했나", "켜진 뒤부터 쌓여요" 안내, 폰 폭 CSS');
     const clientKeys = [...mod.match(/ACT_MODES = \{([\s\S]*?)\n\};/)[1].matchAll(/(\w+): \['/g)].map(m => m[1]).sort().join();
     assert(clientKeys === Object.keys(ACTIVITY_MODES).sort().join(), 'V13.173 화면의 모드 목록이 서버 목록과 같다');

@@ -39,6 +39,9 @@ export const TEACHER_ROUTES = [
   // 보는 학교 고르기 · 둘러보기(맡은 학교 안에서만, 각 요청이 school_ids로 확인)
   ['PATCH', '/teacher/division', 'teacher'], ['PATCH', '/teacher/school', 'teacher'],
   ['GET', '/teacher/overview', 'teacher'], ['GET', '/teacher/records', 'teacher'], ['GET', /^\/teacher\/student-detail\/[^/]+$/, 'teacher'],
+  // V13.259 오늘 할 일(보기 GET · 처리 표시 · 응원 코인, 맡은 학교만). 처리 표시는 내 프로필만 바꾼다.
+  ['GET', '/teacher/todo', 'teacher'], ['POST', '/teacher/todo/done', 'teacher', body => body?.kind === 'tests' ? '끝난 시험 확인' : body?.kind === 'signups' ? '새 가입 반 확인' : '쉰 학생 확인'],
+  ['POST', '/teacher/todo/cheer', 'teacher', '응원 코인'], ['GET', '/teacher/settings', 'teacher'],
   ['GET', '/teacher/activity', 'teacher'], ['GET', /^\/teacher\/activity\/[^/]+$/, 'teacher'],
   ['GET', '/shared-words', 'teacher'], ['GET', /^\/sessions\/[^/]+$/, 'teacher'],
   ['GET', /^\/attempts\/[^/]+$/, 'teacher'],
@@ -70,6 +73,7 @@ export const TEACHER_ROUTES = [
   // ---- 관리자만 ----
   ['POST', '/teacher/timing-daily', 'admin', '10초 챌린지 바꾸기'],          // 모든 학교에 걸리는 설정
   ['POST', '/teacher/battle-settings', 'admin', '다른 학교 대결 설정'],      // 모든 학교에 걸리는 설정
+  ['POST', '/teacher/settings', 'admin', '안 들어온 학생 기준 바꾸기'],  // V13.259 모든 선생님 오늘 할 일에 걸리는 설정
   ['GET', '/teacher/class-move', 'admin'], ['POST', '/teacher/class-move', 'admin', '반 전체 학년 올리기'],
   ['DELETE', /^\/students\/[^/]+$/, 'admin', '학생 계정 지우기'],
   ['POST', '/vocab-import/preview', 'admin'], ['POST', '/vocab-import/commit', 'admin', '단어 파일 등록'],

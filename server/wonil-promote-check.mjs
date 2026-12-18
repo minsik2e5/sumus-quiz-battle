@@ -203,8 +203,8 @@ export async function runWonilPromoteChecks(assert, expectStatus) {
 
   /* ---------- 화면 ---------- */
   const teacherUi = source('../public/modules/teacher.js'), app = source('../public/app.js'), studentUi = source('../public/modules/student.js'), battle = source('../public/modules/battle.js'), dungeon = source('../public/modules/dungeon.js'), arcade = source('../public/modules/arcade-games.js');
-  assert(teacherUi.includes('${classMovePanel(A)}${signupCodePanel(A)}') && teacherUi.includes('반 전체 학년 올리기') && teacherUi.includes('data-class-move-preview-btn') && teacherUi.includes('data-class-move-go'),
-    'V13.249 학생 관리 화면에 "반 전체 학년 올리기"(미리보기 → 옮기기)');
+  assert(teacherUi.includes("['admin-move', '학년 올리기']") && teacherUi.includes('${classMovePanel(A) ||') && teacherUi.includes('반 전체 학년 올리기') && teacherUi.includes('data-class-move-preview-btn') && teacherUi.includes('data-class-move-go'),
+    'V13.249(V13.259 관리 → 학년 올리기) "반 전체 학년 올리기"(미리보기 → 옮기기)');
   assert(app.includes("api(`/teacher/class-move?from=${encodeURIComponent(A.classMove.from)}&to=${encodeURIComponent(A.classMove.to)}`)") && app.includes("confirm(`${v.school} ${v.from} 학생 ${v.count}명을 모두 ${v.to}(으)로 옮길까요?") && app.includes("api('/teacher/class-move', { from: v.from, to: v.to, count: v.count })"),
     'V13.249 미리보기는 GET, 옮기기는 한 번 더 확인한 뒤 미리보기 수와 함께 POST');
   assert(studentUi.includes('${noWordsYet(A) ? wordsComingCard(A) : \'\'}') && studentUi.includes("if (!teacher && !codes.length && noWordsYet(A)) return wordsComingCard(") && studentUi.includes('middleTextbookOff(A)')

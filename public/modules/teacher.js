@@ -12,6 +12,7 @@ import { activityFold } from './teacher-activity.js';
 import { teacherRecords, RECORDS_PAGE } from './teacher-records.js';
 import { teacherAdminPage } from './teacher-admin.js';
 import { teacherOverview } from './teacher-overview.js';
+import { todayPage, todoLeft, teacherTodoData } from './teacher-today.js';
 // V13.76 실전시험: how often the student left the test screen (the third time hands it in).
 function leaveNote(s) {
   const n = Number(s.leave_count || 0);
@@ -42,9 +43,17 @@ let grammarLoaded = null;
 export function onTeacherGrammarLoaded(callback) { grammarLoaded = callback; }
 // V13.252 선생님 화면 정리: 탭 7개 → 4개(오늘 · 학생 · 결과 · 단어). 야차 대회는 결과 안, 뜻 이의제기는 단어 안(위쪽 작은 탭),
 // 펫 도감은 더보기. 예전 탭 이름(tournaments · disputes · petdex)은 그대로 열려서 다른 화면의 data-go가 계속 동작한다.
-const tabs = [['dashboard', '오늘', 'home'], ['students', '학생', 'user'], ['results', '결과', 'ranking'], ['books', '단어', 'practice']];
-export const TEACHER_TABS = tabs.map(t => t[0]);
-const TAB_GROUP = { dashboard: 'dashboard', students: 'students', results: 'results', tournaments: 'results', books: 'books', disputes: 'books', petdex: 'petdex', admin: 'admin' };
+// V13.259 선생님 화면 2.0 ②: 메뉴 5개(오늘 · 학생 · 수업 · 결과 · 관리). 관리는 관리자에게만 보인다.
+//   수업 = 진행 중(반 대항전 · 진행 중 실전시험) · 교실 게임 · 야차 대회 · 그 밖에(공지 · 코인 선물 · 보상 이벤트 · 10초 챌린지).
+//   결과 = 결과 분석 · 어법 · 어휘(오늘에 있던 접힌 분석). 관리 = 선생님 계정 · 가입 코드 · 학년 올리기 · 단어장 · 데이터 정리 · 설정.
+//   단어장(단어 데이터 · 뜻 이의제기) · 가입 코드는 선생님 권한도 쓰므로, 관리 메뉴가 없는 선생님 권한은 단어장을 수업 안에, 가입 코드를 학생 안에 둔다.
+// 예전 탭 이름(books · disputes · tournaments · petdex)은 그대로 열려서 다른 화면의 data-go가 계속 동작한다.
+const NAV = [['dashboard', '오늘', 'check'], ['students', '학생', 'users'], ['class', '수업', 'book'], ['results', '결과', 'ranking'], ['admin', '관리', 'cog']];
+const navFor = A => NAV.filter(([id]) => id !== 'admin' || isAdminTeacher(A));
+export const TEACHER_TABS = NAV.map(t => t[0]);
+const ADMIN_TABS = [['admin', '선생님 계정'], ['admin-codes', '가입 코드'], ['admin-move', '학년 올리기'], ['books', '단어장'], ['admin-trim', '데이터 정리'], ['admin-settings', '설정']];
+const TAB_GROUP = { dashboard: 'dashboard', students: 'students', class: 'class', tournaments: 'class', results: 'results', grammar: 'results', petdex: 'petdex', admin: 'admin', 'admin-codes': 'admin', 'admin-move': 'admin', 'admin-trim': 'admin', 'admin-settings': 'admin' };
+const tabGroup = A => ['books', 'disputes'].includes(A.tab) ? (isAdminTeacher(A) ? 'admin' : 'class') : TAB_GROUP[A.tab] || 'dashboard';
 // V13.258 권한: 관리자(원래 관리자 포함 · 옛 교사 계정) / 선생님(맡은 학교만). 서버가 모든 요청에서 다시 확인한다(server/teacher-roles.mjs).
 export const isAdminTeacher = A => { const p = A.data?.profile; return p?.role === 'teacher' && (p.owner === true || p.teacher_role !== 'teacher'); };
 const ALL_CLASSES = '__ALL__';
@@ -80,30 +89,33 @@ function classBar(A) {
   if (classes.length < 2) return '';
   return `<div class="tt-classes" role="group" aria-label="반 고르기"><button type="button" data-scope-class="" class="${cur ? '' : 'on'}" aria-pressed="${!cur}">전체 반</button>${classes.map(c => `<button type="button" data-scope-class="${esc(c)}" class="${cur === c ? 'on' : ''}" aria-pressed="${cur === c}">${esc(c)}</button>`).join('')}</div>`;
 }
-// 오른쪽 위 더보기: 새로고침 · 학생 화면 미리보기 · 펫 도감 · 앱 설치 QR · 내 계정 · 로그아웃.
+// 더보기: 학생 화면 미리보기 · 펫 도감 · 앱 설치 QR · 내 계정 · 로그아웃.
+// V13.259 PC는 왼쪽 아래 이름 옆 [더보기]가 이 메뉴를 연다(메뉴는 왼쪽 아래에 뜬다). 폰은 맨 위 검색 칸 오른쪽 [더보기] 아이콘.
 function moreMenu(A, all) {
   const preview = all ? '<p class="tt-menu-note">학생 화면 미리보기는 학교를 고르면 쓸 수 있어요.</p>'
     : `<div class="tt-menu-preview"><label><span>학생 화면</span><select id="preview-grade" aria-label="학생 미리보기 학년/반">${schoolClasses(activeSchoolRef(A)).map(c => `<option value="${esc(c)}" ${c === scopeClass(A) ? 'selected' : ''}>${esc(c)}</option>`).join('')}</select></label><button type="button" class="btn small secondary" data-action="student-preview">미리보기</button></div>`;
-  return `<details class="tt-pop tt-more"><summary class="tt-more-btn" aria-label="더보기">더보기</summary><div class="tt-menu" role="menu">
+  return `<details class="tt-pop tt-more"><summary class="tt-more-btn" aria-label="더보기"><span class="t2-more-ic">${icon('more')}</span><span class="t2-more-tx">더보기</span></summary><div class="tt-menu" role="menu">
     ${preview}
-    ${isAdminTeacher(A) ? `<button type="button" role="menuitem" data-go="admin">${icon('shield')}<span>관리</span><small class="tt-menu-tag">관리자</small></button>` : ''}
     <button type="button" role="menuitem" data-go="petdex">${icon('sparkle')}<span>펫 도감</span></button>
     <button type="button" role="menuitem" data-action="install-qr">${icon('download')}<span>앱 설치 QR</span></button>
     <button type="button" role="menuitem" data-action="account">${icon('user')}<span>내 계정</span></button>
     <button type="button" role="menuitem" data-action="logout">${icon('logout')}<span>로그아웃</span></button>
   </div></details>`;
 }
-// "오늘" 화면의 만들기(메뉴 하나): 공지 · 코인 선물 · 보상 이벤트 · 교실 게임 · 10초 챌린지.
-// 학교가 필요한 것(공지 · 코인 선물 · 교실 게임)은 전체 보기에서 학교를 먼저 고르게 한다(data-pick-school).
-function makeMenu(all, admin = true) {
-  const pick = (action, label) => `<button type="button" role="menuitem" class="tt-menu-2" data-pick-school="${action}"><span>${label}</span><small>학교를 먼저 골라요</small></button>`;
-  const school = all ? `${pick('notice', '공지 보내기')}${pick('gift', '코인 선물')}${pick('party-new', '교실 게임')}`
-    : `<button type="button" role="menuitem" data-action="notice"><span>공지 보내기</span></button><button type="button" role="menuitem" data-action="gift"><span>코인 선물</span></button><button type="button" role="menuitem" data-action="party-new"><span>교실 게임</span></button>`;
-  return `<details class="tt-pop tt-make"><summary class="btn primary">${icon('plus')} 만들기</summary><div class="tt-menu" role="menu">
-    ${school}
-    <button type="button" role="menuitem" class="tt-menu-2" data-action="reward-events"><span>학습 보상 이벤트</span><small>코인 · 경험치 1.5배 · 2배</small></button>
-    ${admin ? '<button type="button" role="menuitem" class="tt-menu-2" data-action="timing-daily"><span>10초 맞추기 챌린지</span><small>날짜별 목표 시간</small></button>' : ''}
-  </div></details>`;
+// V13.259 맨 위 학생 이름 검색(PC는 / 키). 치면 맡은 모든 학교 학생 중 이름 · 아이디가 맞는 학생이 아래에 뜨고, 누르면 그 학생 기록 창이 열린다.
+// 목록은 전체 보기 요약(GET /teacher/overview, 1분 캐시)의 학생 칸으로 찾는다. Enter는 학생 메뉴에서 그 검색어로 거른다.
+function searchBox() {
+  return `<div class="t2-search" role="search"><label>${icon('search')}<input id="t2-search" type="search" autocomplete="off" placeholder="학생 이름 검색" aria-label="학생 이름 검색" aria-controls="t2-search-list"><kbd aria-hidden="true">/</kbd></label><div class="t2-search-list" id="t2-search-list" role="listbox" hidden></div></div>`;
+}
+export function searchMatches(A, q) {
+  q = String(q || '').trim().toLowerCase();
+  if (!q) return '';
+  const ov = teacherOverview().data;
+  if (!ov) return '<p class="t2-search-note">학생 목록을 불러오는 중…</p>';
+  const list = ov.students.filter(r => `${r.name} ${r.username}`.toLowerCase().includes(q)).sort((a, b) => Number(b.active) - Number(a.active) || a.name.localeCompare(b.name, 'ko')).slice(0, 8);
+  if (!list.length) return '<p class="t2-search-note">맞는 학생이 없어요.</p>';
+  const here = id => !teacherAllView(A) && id === A.data.profile.active_school_id;
+  return list.map(r => `<button type="button" role="option" ${here(r.school_id) ? `data-student="${esc(r.id)}"` : `data-scope-student="${esc(r.school_id)}|${esc(r.id)}"`}>${avatar(r.avatar_key, { size: 'mini' })}<span><b>${esc(r.name)}</b><small>${esc([schoolName(A, r.school_id), r.class_name, r.active ? '' : '일시 중지'].filter(Boolean).join(' · '))}</small></span></button>`).join('');
 }
 // 왼쪽 아래 이름 밑 한 줄: 관리자 · 6개 학교 / 선생님 · 원일중 · 단원중.
 function teacherRoleLine(A) {
@@ -112,21 +124,23 @@ function teacherRoleLine(A) {
 }
 const pendingCount = A => teacherAllView(A) ? Number(teacherOverview().data?.totals?.disputes || 0) : (A.data.meaning_disputes || []).filter(item => item.status === 'pending').length;
 export function teacherPage(A) {
-  const all = teacherAllView(A);
-  const group = TAB_GROUP[A.tab] || 'dashboard';
-  const pending = pendingCount(A);
-  // V13.258 관리(더보기 → 관리, 관리자만). 선생님 권한이면 오늘 화면으로.
-  const pages = { dashboard, students, books, disputes, results, tournaments, petdex: teacherPetDex, ...(isAdminTeacher(A) ? { admin: teacherAdminPage } : {}) };
+  const all = teacherAllView(A), admin = isAdminTeacher(A);
+  const group = tabGroup(A);
+  // V13.259 "오늘" 옆 빨간 숫자 = 남은 할 일 카드 수(GET /teacher/todo, 1분 캐시). 지금 고른 학교 · 반 기준.
+  const left = todoLeft(A, all, all ? '' : scopeClass(A));
+  const pages = { dashboard, students, class: classPage, books, disputes, results, grammar: grammarPage, tournaments, petdex: teacherPetDex,
+    ...(admin ? { admin: adminAccounts, 'admin-codes': adminCodes, 'admin-move': adminMove, 'admin-trim': adminTrim, 'admin-settings': adminSettings } : {}) };
   const content = (pages[A.tab] || dashboard)(A);
-  const navButtons = cls => tabs.map(([id, label, i]) => `<button data-go="${id}" class="${cls} ${group === id ? 'active' : ''}" ${group === id ? 'aria-current="page"' : ''}>${icon(i)}<span>${label}</span>${id === 'books' && pending ? `<em class="nav-count" aria-label="처리할 이의제기 ${pending}건">${pending}</em>` : ''}</button>`).join('');
-  // V13.252: 위쪽은 한 줄(보는 범위 칩 + 새로고침 · 더보기). 학교를 고르면 반 칩 한 줄. 폰에서는 칩 줄을 가로로 밀어서 본다.
-  return `<div class="teacher-app tv2 tt"><aside class="sidebar"><div class="brand"><img src="/sumus-logo-green.svg" alt=""><div>SUMUS <span>VOCA</span></div></div><nav aria-label="교사 메뉴">${navButtons('')}</nav><footer><b>${esc(A.data.profile.display_name)}</b><small class="tt-role">${teacherRoleLine(A)}</small></footer></aside>
+  const navButtons = cls => navFor(A).map(([id, label, i]) => `<button data-go="${id}" class="${cls} ${group === id ? 'active' : ''}" ${group === id ? 'aria-current="page"' : ''}>${icon(i)}<span>${label}</span>${id === 'dashboard' && left ? `<em class="nav-count" aria-label="남은 할 일 ${left}개">${left}</em>` : ''}${id === 'admin' && cls === '' ? '<small class="t2-tag">관리자</small>' : ''}</button>`).join('');
+  // V13.259 틀: 왼쪽 메뉴 5개(폰은 아래 탭) · 맨 위 학생 검색 + 학교 칩 한 줄 · 왼쪽 아래 이름 + 더보기. 새로고침 버튼은 없앰(화면을 열 때 · 1분 캐시 뒤 자동).
+  return `<div class="teacher-app tv2 tt t2"><aside class="sidebar"><div class="brand"><img src="/sumus-logo-green.svg" alt=""><div>SUMUS <span>VOCA</span></div></div><nav aria-label="교사 메뉴">${navButtons('')}</nav><footer><div class="t2-me"><b>${esc(A.data.profile.display_name)}</b><small class="tt-role">${teacherRoleLine(A)}</small></div><button type="button" class="t2-more-open" data-t2-more aria-label="더보기 열기">더보기</button></footer></aside>
     <main class="teacher-main">
-      <header class="tv2-top tt-top">
+      <header class="tv2-top tt-top t2-top">
+        ${searchBox()}
         ${scopeBar(A, all)}
-        <div class="tt-tools"><button class="icon-button" data-action="refresh" aria-label="새로고침" title="새로고침">${icon('refresh')}</button>${moreMenu(A, all)}</div>
+        <div class="tt-tools">${moreMenu(A, all)}</div>
       </header>
-      ${all || A.tab === 'admin' ? '' : classBar(A)}
+      ${all || group === 'admin' ? '' : classBar(A)}
       ${content}
     </main>
     <nav class="tv2-bottom-nav" aria-label="교사 메뉴">${navButtons('tv2-tab')}</nav>
@@ -300,22 +314,6 @@ function overviewCare(ov) {
   };
   return { active: rows, last, groups };
 }
-const CARE_TABS = [['today', '오늘 안 함'], ['week', '이번 주 미접속'], ['quiet', '3일 이상 쉼']];
-function carePanel(A, care, all = false) {
-  const tab = CARE_TABS.some(([k]) => k === A.careTab) ? A.careTab : 'today';
-  const list = care.groups[tab], shown = A.careAll ? list : list.slice(0, 12);
-  const empty = { today: '활성 학생 모두 오늘 학습했어요.', week: '이번 주 모든 학생이 한 번 이상 들어왔어요.', quiet: '3일 넘게 쉰 학생이 없어요.' }[tab];
-  // 전체 보기: 이름 옆에 학교 · 반, 누르면 그 학교로 가서 학생 기록을 연다. 코인 선물은 학교마다라 학교를 고른 뒤에.
-  const who = p => all
-    ? `<button type="button" class="care-who" data-scope-student="${esc(p.school_id)}|${esc(p.id)}">${avatar(p.avatar_key, { size: 'mini' })}<span><b>${esc(p.display_name)}</b><small>${esc(schoolName(A, p.school_id))} · ${esc(p.class_name || '')}</small></span></button>`
-    : `<button type="button" class="care-who" data-student="${p.id}">${avatar(p.avatar_key, { size: 'mini' })}<span><b>${esc(p.display_name)}</b><small>${esc(p.class_name || '')}</small></span></button>`;
-  return `<section class="panel care-v1375" id="care-panel">
-    <div class="panel-head"><div><h2>챙겨 볼 학생</h2><span>오늘 확인 필요 · 이름을 누르면 학생 기록이 열려요</span></div>${list.length && !all ? `<button type="button" class="btn small" data-action="gift-care" data-care="${tab}">${icon('gift')} ${list.length}명에게 응원 코인</button>` : ''}</div>
-    <div class="care-tabs" role="tablist">${CARE_TABS.map(([k, label]) => `<button type="button" role="tab" aria-selected="${k === tab}" class="${k === tab ? 'on' : ''}" data-care-tab="${k}">${label}<b>${care.groups[k].length}</b></button>`).join('')}</div>
-    <div class="care-list">${shown.length ? shown.map(p => `<div class="care-row">${who(p)}<span class="care-when ${Date.now() - (care.last.get(p.id) || 0) >= 3 * DAY ? 'late' : ''}">${agoLabel(care.last.get(p.id))}</span>${all ? '' : `<button type="button" class="care-gift" data-gift-to="${p.id}" aria-label="${esc(p.display_name)}에게 코인 선물">${icon('gift')}</button>`}</div>`).join('') : emptyLine(empty)}</div>
-    ${list.length > 12 ? `<button type="button" class="text-button v136-more" data-care-all>${A.careAll ? '접기' : `${list.length - 12}명 더 보기`} ${icon('chevron')}</button>` : ''}
-  </section>`;
-}
 // V13.252 "오늘" 맨 위 숫자 3개. 학교 보기는 첫 화면 자료로, 전체 보기는 서버 요약(학교별 합)으로 같은 기준으로 센다
 // (server/teacher-overview.mjs). 반 칩을 고르면 그 반 학생만.
 export function todayNumbers(d, cls = '', now = Date.now()) {
@@ -334,16 +332,6 @@ export function todayNumbers(d, cls = '', now = Date.now()) {
     tests: (d.sessions || []).filter(s => s.run_mode === 'test' && dayKey(s.created_at) === todayKey && ids.has(s.student_id)).length,
     questions: (d.sessions || []).filter(s => dayKey(s.created_at) === todayKey && ids.has(s.student_id)).reduce((n, s) => n + Number(s.total || 0), 0)
   };
-}
-function numbersRow(n, loading = false) {
-  const v = x => loading ? '–' : num(x);
-  const todo = Number(n.disputes || 0) + Number(n.signups || 0) + Number(n.tests || 0);
-  const pct = n.students ? Math.round(n.today / n.students * 100) : 0;
-  return `<section class="tv2-today tt-nums" aria-label="오늘 현황">
-    <button type="button" class="tt-num" data-care-tab="today"><small>오늘 공부한 학생</small><strong>${v(n.today)}<em>/${v(n.students)}명</em></strong><i>${loading ? '불러오는 중' : n.questions !== undefined ? `${pct}% · 오늘 푼 문제 ${num(n.questions)}` : `${pct}%`}</i></button>
-    <div class="tt-num"><small>이번 주 맞힌 단어</small><strong>${v(n.week_correct)}<em>개</em></strong><i>월요일부터${n.accuracy ? ` · 평균 정답률 ${num(n.accuracy)}%` : ''}</i></div>
-    <div class="tt-num ${todo ? 'warn' : ''}"><small>처리할 일</small><strong>${v(todo)}<em>건</em></strong><span class="tt-todo"><button type="button" data-go="disputes">이의신청 ${v(n.disputes)}</button><button type="button" data-go="students" data-student-quick="new">새 가입 ${v(n.signups)}</button><button type="button" data-go="results" data-results-view="sent">끝난 시험 ${v(n.tests)}</button></span></div>
-  </section>`;
 }
 function examPanel(d) {
   const rows = activeExamStatus(d);
@@ -369,61 +357,44 @@ export function serverAutoclean(d) {
   if (!w?.text) return '';
   return `<div class="server-autoclean-v13244" role="status"><small>${esc(w.text)} · 학생 기록 · 성적 · 펫 · 코인은 지우지 않아요.</small></div>`;
 }
-function todayHead(A, all) {
+// V13.259 "오늘" = 오늘 할 일(카드에서 바로 처리) + 아래 숫자 3개(modules/teacher-today.js).
+// 예전 오늘 화면의 반 대항전 · 진행 중 실전시험은 수업 → 진행 중, 실전시험 결과는 결과 → 실전시험 결과, 어법 · 어휘 분석은 결과 → 어법 · 어휘,
+// 학생 활동은 학생 메뉴 아래(③ 학생 상세 창 전까지 임시), 챙겨 볼 학생은 할 일 카드("n일 넘게 안 들어온 학생") + 학생 빠른 필터로 옮겼다.
+// 만들기 메뉴(공지 · 코인 선물 · 교실 게임 · 보상 이벤트 · 10초 챌린지)는 수업 화면의 카드로 옮겼다.
+function dashboard(A) {
+  const all = teacherAllView(A), cls = all ? '' : scopeClass(A);
   const today = new Date().toLocaleDateString('ko-KR', { month: 'long', day: 'numeric', weekday: 'short', timeZone: 'Asia/Seoul' });
-  const where = all ? '맡은 학교 전체' : `${esc(A.data.profile.active_school)}${scopeClass(A) ? ` · ${esc(scopeClass(A))}` : ''}`;
-  return `<div class="tt-page-head"><div><h2>오늘</h2><small>${today} · ${where}</small></div>${makeMenu(all, isAdminTeacher(A))}</div>`;
+  const where = all ? `전체 ${num(allSchools(A).length)}개 학교` : `${esc(A.data.profile.active_school)}${cls ? ` · ${esc(cls)}` : ''}`;
+  const head = `<div class="tt-page-head t2-head"><div><h2>오늘 할 일</h2><small>${today} · ${where}</small></div></div>`;
+  const d = A.data;
+  const warnings = `${serverWriteWarning(d)}${serverBackupWarning(d)}${serverAutoclean(d)}`;
+  return todayPage(A, { all, cls, where: all ? `${where} 합` : where, schoolName: id => schoolName(A, id), head, warnings, after: all ? schoolTable() : '' });
 }
-// V13.252 전체 보기의 "오늘": 숫자 3개(학교별 합) · 챙겨 볼 학생(학교 · 반) · 학교별 한 줄 표(누르면 그 학교로).
-function dashboardAll(A) {
-  const ov = teacherOverview(), data = ov.data;
-  const t = data?.totals || {};
-  const schools = data?.schools || [];
-  return `${serverWriteWarning(A.data)}${serverBackupWarning(A.data)}${serverAutoclean(A.data)}
-    ${todayHead(A, true)}
-    ${ov.error && !data ? `<p class="tt-empty" role="alert">${esc(ov.error)} 새로고침을 눌러 주세요.</p>` : ''}
-    ${numbersRow({ students: t.students || 0, today: t.today || 0, week_correct: t.week_correct || 0, accuracy: t.accuracy || 0, disputes: t.disputes || 0, signups: t.signups || 0, tests: t.tests || 0 }, !data)}
-    ${data ? carePanel(A, overviewCare(data), true) : ''}
+// 전체 보기의 학교별 한 줄 표(대응표 "빠짐 후보" — 이번에는 지우지 않고 오늘 숫자 아래에 접어 둔다).
+function schoolTable() {
+  const schools = teacherOverview().data?.schools || [];
+  if (!schools.length) return '';
+  return `<details class="t2-fold"><summary><b>학교별 숫자</b><small>${num(schools.length)}개 학교 · 줄을 누르면 그 학교로 가요</small>${icon('chevron')}</summary>
     <section class="panel tt-schools" aria-label="학교별 오늘">
       <div class="panel-head"><div><h2>학교별</h2><span>줄을 누르면 그 학교 화면으로 가요</span></div></div>
       <div class="tt-school-rows" role="table" aria-label="학교별 숫자">
         <div class="tt-school-row head" role="row"><span role="columnheader">학교</span><span role="columnheader">학생</span><span role="columnheader">오늘 공부</span><span role="columnheader">이번 주 단어</span><span role="columnheader">평균 정답률</span></div>
         ${schools.length ? schools.map(r => `<button type="button" class="tt-school-row" role="row" data-scope="${esc(r.id)}"><b role="cell">${esc(r.name)}<small>${r.division === 'middle' ? '중등' : '고등'}</small></b><span role="cell" data-label="학생">${num(r.students)}명</span><span role="cell" data-label="오늘 공부">${num(r.today)}명</span><span role="cell" data-label="이번 주 단어">${num(r.week_correct)}개</span><span role="cell" data-label="평균 정답률">${r.accuracy ? `${num(r.accuracy)}%` : '-'}</span></button>`).join('') : emptyLine(data ? '맡은 학교가 없어요.' : '불러오는 중…')}
       </div>
-    </section>`;
+    </section></details>`;
 }
-function dashboard(A) {
-  if (teacherAllView(A)) return dashboardAll(A);
+// V13.259 결과 → 어법 · 어휘(예전 오늘 화면 아래 접힌 "어법·어휘 분석"을 그대로 옮김).
+function grammarPage(A) {
+  if (teacherAllView(A)) return pickForResults(A);
   const d = A.data, cls = scopeClass(A);
   const care = careGroups(d, cls);
   const grammar = grammarSummary(d, A.school);
   const weak = grammarWeakness(d, A.school);
   const activeStudents = care.active;
-  const selfTests = finishedSelfTests(d.sessions).filter(item => inScope(A, d.profiles.find(p => p.id === item.student_id) || {}));
   const grammarAttention = [...grammar.studentRows].filter(row => inScope(A, row.student)).sort((a, b) => a.masters - b.masters || a.touched - b.touched).slice(0, 6);
   const grammarUsed = grammar.touched > 0 || weak.choices.length > 0;
-  // V13.252: 숫자 3개 → 챙겨 볼 학생(옆에 반 대항전 · 진행 중 시험) → 활동 · 실전시험 결과 · 어법 분석.
-  // 학습 보상 이벤트 · 10초 챌린지 색 배너와 새로 가입한 학생 띠는 '만들기' 메뉴와 '처리할 일'로 옮겼다.
-  return `
-    ${serverWriteWarning(d)}
-    ${serverBackupWarning(d)}
-    ${serverAutoclean(d)}
-    ${todayHead(A, false)}
-    ${numbersRow(todayNumbers(d, cls))}
-    <div class="dash-grid-v1375">
-      ${carePanel(A, care)}
-      <div class="dash-side-v1375">${classLeaguePanel(d.class_league)}${examPanel(d)}</div>
-    </div>
-    ${activityFold(d)}
-    ${selfTests.length ? `<section class="panel">
-      <div class="panel-head"><div><h2>실전시험 결과</h2><span>학생이 끝낸 실전시험 · 최근 끝난 순서</span></div><button class="text-button" data-go="results" data-results-view="sent">전체 결과</button></div>
-      <div class="v136-exam-list">${selfTests.slice(0,6).map(item => {
-        const student = d.profiles.find(profile => profile.id === item.student_id);
-        const ranges = (item.range_codes || []).map(code => recordRangeLabel(item, code)).join(' · ') || '선택 범위';
-        return `<div class="v136-exam-item"><div class="v136-exam-top"><div class="grow"><h3>${esc(student?.display_name || '학생')} · ${item.score ?? 0}점</h3><p>${esc(student?.class_name || item.grade || '')} · ${esc(ranges)} · ${esc(PRACTICE_TYPES[item.mode] || '쓰기')}</p></div><button class="text-button" data-practice-record="${item.id}">답안 보기</button></div><div class="v136-missing-names"><span>${date(testEndedAt(item))} 끝남</span><span>정답 ${item.correct ?? 0} / ${item.total ?? 0}</span>${passNote(item) ? `<span>${passNote(item)}</span>` : ''}${item.auto_submitted && !item.left_out ? '<span>시간 종료 자동 제출</span>' : ''}${leaveNote(item) ? `<span class="leave-note-v1376">${leaveNote(item)}</span>` : ''}</div></div>`;
-      }).join('')}</div>
-    </section>` : ''}
-    <details class="panel grammar-fold-v1375" ${A.grammarOpen ?? grammarUsed ? 'open' : ''}>
+  return `${resultsTabs(A)}
+    <details class="panel grammar-fold-v1375" open>
       <summary><span><b>어법·어휘 분석</b><small>${grammarUsed ? `완성 ${grammar.percent}% · 오답 ${weak.choices.reduce((n, item) => n + item.count, 0)}건` : '학생들이 어법·어휘를 공부하면 여기에 쌓여요'}</small></span>${icon('chevron')}</summary>
       <div class="v136-dashboard-grid">
         <section class="v136-grammar">
@@ -449,14 +420,26 @@ function dashboard(A) {
   `;
 }
 // V13.75 학생 관리: quick filters, sortable columns, one compact row per student.
-const QUICK = [['', '전체'], ['new', '새로 가입'], ['today', '오늘 안 함'], ['week', '이번 주 미접속'], ['low', '정답률 60% 미만'], ['off', '일시 중지']];
+// V13.259 빠른 필터에 "n일 넘게 쉼"(오늘 할 일 카드와 같은 기준, 관리 → 설정의 3 · 5 · 7일). 예전 오늘 화면 "챙겨 볼 학생"의 묶음과 응원 코인이 여기로 왔다.
+const idleDaysNow = () => Number(teacherTodoData().data?.idle_days || 0) || 5;
+const QUICK_BASE = [['', '전체'], ['new', '새로 가입'], ['today', '오늘 안 함'], ['week', '이번 주 미접속'], ['idle', ''], ['low', '정답률 60% 미만'], ['off', '일시 중지']];
+const quickList = () => QUICK_BASE.map(([k, label]) => [k, k === 'idle' ? `${idleDaysNow()}일 넘게 쉼` : label]);
+const CHEER_QUICK = ['today', 'week', 'idle'];
+// 빠른 필터가 "오늘 안 함 · 이번 주 미접속 · n일 넘게 쉼"이면 그 학생들에게 응원 코인(학교 보기는 코인 선물 창, 전체 보기는 응원 코인 창).
+const cheerButton = (A, ids, quick) => {
+  A.quickIds = CHEER_QUICK.includes(quick) ? ids : [];
+  return A.quickIds.length ? `<button type="button" class="btn small t2-pink st-cheer" data-action="cheer-quick">${icon('gift')} ${num(ids.length)}명에게 응원 코인</button>` : '';
+};
 const SORTS = { name: '이름', recent: '최근 활동', today: '오늘', week: '이번 주', accuracy: '정답률', weak: '취약 단어' };
 export function studentFiltered(A) {
   if (teacherAllView(A)) return studentFilteredAll(A);
   const d = A.data, q = (A.search || '').toLowerCase();
   const care = careGroups(d), work = weekWork(d);
   A.classFilter = scopeClass(A); // V13.252 반은 위쪽 반 칩으로 고른다(예전 반 고르기 칸 대신).
-  const sets = { today: new Set(care.groups.today.map(p => p.id)), week: new Set(care.groups.week.map(p => p.id)), new: new Set(newSignups(d).map(p => p.id)) };
+  const idleMs = idleDaysNow() * DAY, now = Date.now();
+  const sets = { today: new Set(care.groups.today.map(p => p.id)), week: new Set(care.groups.week.map(p => p.id)), new: new Set(newSignups(d).map(p => p.id)),
+    idle: new Set(care.active.filter(p => now - Math.max(care.last.get(p.id) || 0, Number(p.created_at || 0)) >= idleMs).map(p => p.id)) };
+  const QUICK = quickList();
   const quick = QUICK.some(([k]) => k === A.studentQuick) ? A.studentQuick : '';
   const pass = p => (!A.classFilter || p.class_name === A.classFilter) && `${p.display_name} ${p.username}`.toLowerCase().includes(q) && (
     !quick ? true : quick === 'off' ? !p.active : quick === 'low' ? p.active && p.stats.practice_count > 0 && p.stats.accuracy < 60 : sets[quick].has(p.id));
@@ -465,7 +448,7 @@ export function studentFiltered(A) {
   const value = p => ({ name: p.display_name, recent: care.last.get(p.id) || 0, today: p.stats.today_total || 0, week: work.get(p.id)?.total || 0, accuracy: p.stats.accuracy || 0, weak: p.stats.weak || 0 }[sort]);
   const list = d.profiles.filter(pass).sort((a, b) => { const x = value(a), y = value(b); return (typeof x === 'string' ? x.localeCompare(y, 'ko') * -dir : (x - y) * dir) || a.display_name.localeCompare(b.display_name, 'ko'); });
   const th = (key, label) => `<th${key === 'accuracy' ? ' class="num"' : ''}><button type="button" data-student-sort="${key}" class="${sort === key ? 'on' : ''}" aria-label="${label}로 정렬">${label}${sort === key ? (dir > 0 ? ' ↓' : ' ↑') : ''}</button></th>`;
-  const chips = `<div class="st-quick-v1375" role="group" aria-label="빠른 필터">${QUICK.map(([k, label]) => `<button type="button" data-student-quick="${k}" class="${quick === k ? 'on' : ''}">${label}<b>${count(k)}</b></button>`).join('')}</div>`;
+  const chips = `<div class="st-quick-v1375" role="group" aria-label="빠른 필터">${QUICK.map(([k, label]) => `<button type="button" data-student-quick="${k}" class="${quick === k ? 'on' : ''}">${label}<b>${count(k)}</b></button>`).join('')}${cheerButton(A, d.profiles.filter(pass).filter(p => p.active).map(p => p.id), quick)}</div>`;
   if (!d.profiles.length) return chips + emptyLine('등록된 학생이 없어요.', '학생 등록으로 첫 계정을 만들어 주세요.');
   if (!list.length) return chips + (quick === 'new' ? emptyLine('최근 7일에 새로 가입한 학생이 없어요.', '가입 코드로 가입한 학생이 여기에 나와요.') : emptyLine('조건에 맞는 학생이 없어요.', '다른 필터를 골라 보세요.'));
   // V13.141: 새로 가입한 학생은 이름·반을 이 자리에서 바로 고친다.
@@ -476,12 +459,13 @@ export function studentFiltered(A) {
   }).join('')}</tbody></table></div><p class="st-count-v1375">${num(list.length)}명 표시 · 이름을 누르면 기록과 계정 관리가 열려요</p>`;
 }
 // V13.252 전체 보기의 학생 표: 맡은 모든 학교 학생을 한 표로(학교 · 반 열 · 검색 · 빠른 필터). 서버 요약(GET /teacher/overview)의 칸만 쓴다.
-const QUICK_ALL = [['', '전체'], ['new', '새로 가입'], ['today', '오늘 안 함'], ['week', '이번 주 미접속'], ['low', '정답률 60% 미만'], ['off', '일시 중지']];
+
 function studentFilteredAll(A) {
   const ov = teacherOverview(), data = ov.data;
   if (!data) return ov.error ? `<p class="tt-empty" role="alert">${esc(ov.error)} 새로고침을 눌러 주세요.</p>` : emptyLine('학생 목록을 불러오는 중…');
   const q = (A.search || '').toLowerCase(), start = data.week_start || weekStart();
-  const tests = { new: r => r.new, today: r => r.active && !r.today, week: r => r.active && (r.last || 0) < start, low: r => r.active && r.practice_count > 0 && r.accuracy < 60, off: r => !r.active };
+  const idleMs = idleDaysNow() * DAY, now = Date.now(), QUICK_ALL = quickList();
+  const tests = { new: r => r.new, today: r => r.active && !r.today, week: r => r.active && (r.last || 0) < start, idle: r => r.active && !r.new && now - (r.last || 0) >= idleMs, low: r => r.active && r.practice_count > 0 && r.accuracy < 60, off: r => !r.active };
   const quick = QUICK_ALL.some(([k]) => k === A.studentQuick) ? A.studentQuick : '';
   const pass = r => (!quick || tests[quick](r)) && `${r.name} ${r.username} ${schoolName(A, r.school_id)} ${r.class_name}`.toLowerCase().includes(q);
   const sort = ['name', 'school', 'recent', 'today', 'week', 'accuracy'].includes(A.studentSort) ? A.studentSort : 'recent', dir = A.studentSortDir === 'asc' ? 1 : -1;
@@ -489,7 +473,7 @@ function studentFilteredAll(A) {
   const value = r => ({ name: r.name, school: (order.get(r.school_id) ?? 99) * 100, recent: r.last || 0, today: r.today_total, week: r.week_total, accuracy: r.accuracy }[sort]);
   const list = data.students.filter(pass).sort((a, b) => { const x = value(a), y = value(b); return (typeof x === 'string' ? x.localeCompare(y, 'ko') * -dir : (x - y) * dir) || (order.get(a.school_id) ?? 99) - (order.get(b.school_id) ?? 99) || a.class_name.localeCompare(b.class_name, 'ko') || a.name.localeCompare(b.name, 'ko'); });
   const th = (key, label, cls = '') => `<th${cls ? ` class="${cls}"` : ''}><button type="button" data-student-sort="${key}" class="${sort === key ? 'on' : ''}" aria-label="${label}로 정렬">${label}${sort === key ? (dir > 0 ? ' ↓' : ' ↑') : ''}</button></th>`;
-  const chips = `<div class="st-quick-v1375" role="group" aria-label="빠른 필터">${QUICK_ALL.map(([k, label]) => `<button type="button" data-student-quick="${k}" class="${quick === k ? 'on' : ''}">${label}<b>${num(k ? data.students.filter(tests[k]).length : data.students.length)}</b></button>`).join('')}</div>`;
+  const chips = `<div class="st-quick-v1375" role="group" aria-label="빠른 필터">${QUICK_ALL.map(([k, label]) => `<button type="button" data-student-quick="${k}" class="${quick === k ? 'on' : ''}">${label}<b>${num(k ? data.students.filter(tests[k]).length : data.students.length)}</b></button>`).join('')}${cheerButton(A, data.students.filter(pass).filter(r => r.active).map(r => r.id), quick)}</div>`;
   if (!list.length) return chips + emptyLine('조건에 맞는 학생이 없어요.', '다른 필터를 골라 보세요.');
   return `${chips}<div class="table-scroll"><table class="student-ops-table st-table-v1375 tt-all-table"><thead><tr>${th('name', '학생')}${th('school', '학교')}<th>반</th>${th('recent', '최근 활동')}${th('today', '오늘')}${th('week', '이번 주')}${th('accuracy', '정답률', 'num')}</tr></thead><tbody>${list.map(r => {
     const late = r.active && Date.now() - (r.last || 0) >= 3 * DAY;
@@ -502,8 +486,12 @@ function students(A) {
   const add = all ? `<button type="button" class="btn primary" data-pick-school="add-student">${icon('plus')} 학생 등록</button>` : `<button type="button" class="btn primary" data-action="add-student">${icon('plus')} 학생 등록</button>`;
   const gift = all ? '' : `<button type="button" class="btn secondary gift-btn-v1373" data-action="gift">${icon('gift')} 코인 선물</button>`;
   const toolbar = `<div class="toolbar st-toolbar-v1375"><div class="search">${icon('search')}<input id="student-search" aria-label="학생 검색" placeholder="${all ? '이름 · 아이디 · 학교 · 반 검색' : '이름 또는 아이디 검색'}" value="${esc(A.search || '')}"></div>${gift}${add}</div>`;
-  if (all) return `${toolbar}<section class="panel st-panel-v1375" id="student-table">${studentFiltered(A)}</section><p class="tt-note">반 전체 학년 올리기와 반별 가입 코드는 학교를 고르면 나와요.</p>`;
-  return `${toolbar}<section class="panel st-panel-v1375" id="student-table">${studentFiltered(A)}</section>${classMovePanel(A)}${signupCodePanel(A)}`;
+  // V13.259 반 전체 학년 올리기 · 반별 가입 코드는 관리 → 학년 올리기 · 가입 코드(관리자). 관리 메뉴가 없는 선생님 권한은 가입 코드를 여기 그대로 둔다.
+  // 학생 활동(예전 오늘 화면)은 ③ 학생 상세 창이 생기기 전까지 이 화면 아래에 둔다.
+  const head = `<div class="tt-page-head"><div><h2>학생</h2><small>${all ? '맡은 학교 전체' : esc(A.data.profile.active_school || '')}${!all && scopeClass(A) ? ` · ${esc(scopeClass(A))}` : ''}</small></div></div>`;
+  const admin = isAdminTeacher(A);
+  if (all) return `${head}${toolbar}<section class="panel st-panel-v1375" id="student-table">${studentFiltered(A)}</section>${admin ? '<p class="tt-note">반 전체 학년 올리기와 반별 가입 코드는 관리 메뉴에 있어요.</p>' : '<p class="tt-note">반별 가입 코드와 학생 활동은 학교를 고르면 나와요.</p>'}`;
+  return `${head}${toolbar}<section class="panel st-panel-v1375" id="student-table">${studentFiltered(A)}</section>${admin ? '' : signupCodePanel(A)}${activityFold(A.data)}`;
 }
 // V13.249 반 전체 학년 올리기: 지금 고른 학교의 한 반 학생을 모두 다른 반으로(예: 원일중 중3 → 예비고1, 기말 뒤 중2 → 중3).
 // 미리보기(GET /teacher/class-move)로 "중3 12명 → 예비고1"을 먼저 보고, 옮기기 버튼 → 한 번 더 확인 → POST.
@@ -586,10 +574,10 @@ export function moreVocab(A) { A.vocabLimit = vocabLimit(A) + VOCAB_STEP; }
 // V13.252 단어 탭 = 단어 데이터 + 뜻 이의제기(위쪽 작은 탭, 처리할 이의제기 수).
 // 전체 보기에서는 학교를 먼저 고른다: 범위 이름(예: 24번 · 1과)과 단어장이 학교마다 달라 섞으면 헷갈리고,
 // 모든 학교 단어장을 한꺼번에 받으면 첫 화면 예산(400KB)을 넘는다.
-const booksTabs = A => subTabs(A, [['books', '단어 데이터'], ['disputes', '뜻 이의제기', (A.data.meaning_disputes || []).filter(item => item.status === 'pending').length]]);
+const booksTabs = A => wordsHome(A) + subTabs(A, [['books', '단어 데이터'], ['disputes', '뜻 이의제기', (A.data.meaning_disputes || []).filter(item => item.status === 'pending').length]]);
 const pickForBooks = A => pickSchoolPage(A, { why: '단어장과 범위 이름(24번 · 1과 …)이 학교마다 달라서, 학교를 하나 골라서 봐요.', what: '숫자는 그 학교에서 처리할 뜻 이의제기예요.', count: r => r.disputes ? `이의제기 ${num(r.disputes)}건` : '' });
 function books(A) {
-  if (teacherAllView(A)) return pickForBooks(A);
+  if (teacherAllView(A)) return wordsHome(A) + pickForBooks(A);
   const middle = A.data.profile.active_division === 'middle';
   // 중등 학년(중2 · 중3 …)은 위쪽 반 칩으로 고른다.
   A.vocabGrade = middle ? scopeClass(A) : '';
@@ -597,7 +585,7 @@ function books(A) {
   return `${booksTabs(A)}<div class="toolbar books-toolbar-v1375"><div class="search">${icon('search')}<input id="vocab-search" aria-label="단어 검색" placeholder="영어 또는 뜻 검색" value="${esc(A.vocabSearch || '')}"></div>${importButton}</div><section class="panel" id="vocab-table">${vocabTable(A)}</section>`;
 }
 function disputes(A) {
-  if (teacherAllView(A)) return pickForBooks(A);
+  if (teacherAllView(A)) return wordsHome(A) + pickForBooks(A);
   const all = A.data.meaning_disputes || [];
   const pending = all.filter(item => item.status === 'pending');
   const groups = new Map();
@@ -632,7 +620,54 @@ function exams(A) {
   }).join('')}</tbody></table></div>` : empty('exam', '첫 실전시험을 만들어보세요', '영어쓰기와 뜻쓰기도 바로 만들 수 있어요.')}</section>`;
 }
 // V13.252 결과 탭 = 결과 분석 + 야차 대회(위쪽 작은 탭). 전체 보기에서는 학교를 먼저 고른다(범위 이름이 학교마다 달라 섞으면 헷갈린다).
-const resultsTabs = A => subTabs(A, [['results', '결과 분석'], ['tournaments', '야차 대회']]);
+const resultsTabs = A => subTabs(A, [['results', '결과 분석'], ['grammar', '어법 · 어휘']]);
+// V13.259 수업 메뉴 안 작은 탭: 진행 중 · 만들기 / 야차 대회 / (관리 메뉴가 없는 선생님 권한만) 단어장.
+const pendingDisputes = A => (A.data.meaning_disputes || []).filter(item => item.status === 'pending').length;
+const classTabs = A => subTabs(A, [['class', '진행 중 · 만들기'], ['tournaments', '야차 대회'], ...(isAdminTeacher(A) ? [] : [['books', '단어장', pendingDisputes(A)]])]);
+// V13.259 관리(관리자만) 안 작은 탭.
+const adminTabs = A => subTabs(A, ADMIN_TABS.map(([id, label]) => [id, label, id === 'books' ? pendingDisputes(A) : 0]));
+const adminHead = (A, sub, button = '') => `<div class="tt-page-head"><div><h2>관리</h2><small>${sub}</small></div>${button}</div>${adminTabs(A)}`;
+// 단어장(단어 데이터 · 뜻 이의제기)은 관리자면 관리 안, 선생님 권한이면 수업 안.
+const wordsHome = A => isAdminTeacher(A) ? adminHead(A, '단어장 · 뜻 이의제기') : `${classHead(A)}${classTabs(A)}`;
+const classHead = A => `<div class="tt-page-head"><div><h2>수업</h2><small>${teacherAllView(A) ? `맡은 학교 전체 · 학교가 필요한 것은 학교를 먼저 골라요` : esc(A.data.profile.active_school || '')}</small></div></div>`;
+function classPage(A) {
+  const all = teacherAllView(A), admin = isAdminTeacher(A);
+  const card = (attr, ic, title, sub) => `<button type="button" class="t2-make" ${attr}><span class="t2-make-ic" aria-hidden="true">${icon(ic)}</span><b>${title}</b><small>${sub}</small></button>`;
+  const now = all ? emptyLine('학교를 고르면 그 학교의 반 대항전과 진행 중인 실전시험이 보여요.') : `<div class="dash-side-v1375 t2-now">${classLeaguePanel(A.data.class_league)}${examPanel(A.data) || emptyLine('진행 중인 실전시험이 없어요.')}</div>`;
+  return `${classHead(A)}${classTabs(A)}
+    <div class="t2-makes">
+      ${card(all ? 'data-pick-school="party-new"' : 'data-action="party-new"', 'tv', '교실 게임', 'TV로 다 같이 단어 게임')}
+      ${card('data-go="tournaments"', 'battle', '야차 대회', '같은 학년 토너먼트')}
+      ${card(all ? 'data-pick-school="notice"' : 'data-action="notice"', 'sound', '공지 보내기', '학생 홈 화면에 한 줄')}
+      ${card(all ? 'data-pick-school="gift"' : 'data-action="gift"', 'gift', '코인 선물', '한 명 · 반 · 전체')}
+    </div>
+    <div class="t2-sec"><h2>진행 중</h2><small>반 대항전 · 실전시험</small></div>
+    ${now}
+    <div class="t2-sec"><h2>그 밖에</h2></div>
+    <div class="t2-makes small">
+      ${card('data-action="reward-events"', 'sparkle', '학습 보상 이벤트', '코인 · 경험치 1.5배 · 2배')}
+      ${admin ? card('data-action="timing-daily"', 'clock', '10초 맞추기 챌린지', '날짜별 목표 시간') : ''}
+    </div>`;
+}
+// ---- 관리(관리자만) ----
+function adminAccounts(A) { return teacherAdminPage(A, adminHead(A, '관리자만 보여요 · 선생님 계정', `<button type="button" class="btn primary" data-adm="add">${icon('plus')} 선생님 추가</button>`)); }
+function adminCodes(A) { return `${adminHead(A, '반별 가입 코드')}${signupCodePanel(A)}`; }
+function adminMove(A) {
+  if (teacherAllView(A)) return `${adminHead(A, '반 전체 학년 올리기')}${pickSchoolPage(A, { why: '반 목록이 학교마다 달라서, 학교를 하나 골라서 옮겨요.', what: '같은 학교 안에서만 옮겨요.' })}`;
+  return `${adminHead(A, '반 전체 학년 올리기')}${classMovePanel(A) || emptyLine('이 학교는 반이 하나라 옮길 반이 없어요.')}`;
+}
+function adminTrim(A) { return `${adminHead(A, '오래된 기록 정리')}${trimPanel(A)}`; }
+export const IDLE_DAY_CHOICES = [3, 5, 7];
+function adminSettings(A) {
+  const cur = Number(teacherTodoData().data?.idle_days || 0) || null;
+  return `${adminHead(A, '모든 선생님 화면에 걸리는 설정')}
+    <section class="panel t2-setting"><div class="panel-head"><div><h2>안 들어온 학생 기준</h2><span>오늘 할 일의 "n일 넘게 안 들어온 학생" 카드와 학생 빠른 필터에 쓰여요</span></div></div>
+      <div class="tt-seg t2-idle-seg" role="radiogroup" aria-label="안 들어온 학생 기준">${IDLE_DAY_CHOICES.map(n => `<button type="button" role="radio" data-idle-days="${n}" aria-checked="${cur === n}" class="${cur === n ? 'on' : ''}">${n}일</button>`).join('')}</div>
+      <p class="tt-note">${cur ? `지금 ${cur}일이에요.` : '불러오는 중…'} 마지막으로 공부 · 시험 · 놀이터 · 출석 중 하나라도 한 때부터 셉니다.</p>
+    </section>
+    <p class="tt-note">다른 학교와 야차전 허용은 수업 → 야차 대회에 그대로 있어요.</p>`;
+}
+
 const pickForResults = A => pickSchoolPage(A, { why: '시험 범위 이름(24번 · 1과 …)과 시험이 학교마다 달라서, 학교를 하나 골라서 봐요.', what: '숫자는 그 학교에서 오늘 끝난 실전시험이에요.', count: r => r.tests ? `끝난 시험 ${num(r.tests)}` : '' });
 function results(A) {
   if (teacherAllView(A)) return pickForResults(A);
@@ -679,8 +714,7 @@ function results(A) {
     ${tabsBar}
     ${filterBar}
     ${body}
-    ${legacyTable}
-    ${trimPanel(A)}`;
+    ${legacyTable}`;
 }
 // V13.131 오래된 기록 정리: 대상 보기 → 보관 파일(JSON) 내려받기 → 정리하기. 받은 파일과 같을 때만 서버가 지운다.
 function trimPanel(A) {
@@ -711,12 +745,12 @@ export function tournamentPanel(t) {
   </section>`;
 }
 function tournaments(A) {
-  if (teacherAllView(A)) return pickForResults(A);
+  if (teacherAllView(A)) return `${classHead(A)}${classTabs(A)}${pickSchoolPage(A, { why: '대회는 학교마다 따로 열어요.', what: '학교를 고르면 그 학교의 대회와 지난 대회가 나와요.' })}`;
   const list = A.data.tournaments || [];
   const active = list.filter(t => t.status === 'active'), past = list.filter(t => t.status !== 'active');
   // V13.125: 다른 학교와 야차전 허용 (one switch for the academy, on by default).
   const cross = A.data.battle_settings?.cross_school !== false;
-  return `${resultsTabs(A)}
+  return `${classHead(A)}${classTabs(A)}
     <div class="tt-page-head"><div><h2>학원 야차 대회</h2><small>같은 학년끼리 토너먼트 · 학생은 홈 화면의 대회 알림에서 경기를 시작해요</small></div><button class="btn primary" data-action="tournament-new">${icon('plus')} 대회 만들기</button></div>
     <section class="panel xs-switch-v13125">
       <div class="xs-copy"><h2>다른 학교와 야차전 허용</h2><p>켜 두면 학교가 달라도 <b>같은 부·같은 학년</b>(예: 강서고 고1과 단원고 고1)이면 친구 목록·도전장·방 코드로 겨뤄요. 단어는 각자 자기 학교 범위로 나와요. 끄면 같은 학교끼리만 해요. 대회·주간 리그·랭킹은 학교별 그대로예요.</p></div>

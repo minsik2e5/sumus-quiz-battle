@@ -44,6 +44,7 @@ export const PRUNE_RULES = {
   signupCodes: { kind: 'keep', label: '가입 코드', note: '반마다 하나.' },
   schools: { kind: 'keep', label: '학교', note: '설정.' },
   battleSettings: { kind: 'keep', label: '야차전 설정', note: '설정.' },
+  teacherSettings: { kind: 'keep', label: '선생님 화면 설정', note: 'V13.259 안 들어온 학생 기준(3 · 5 · 7일) 한 칸.' },
   market: { kind: 'keep', label: '문법 증권거래소', note: '설정 · 시세 씨앗(크기 고정).' },
   // ---- 선생님께 물을 것(지우지 않는다) ----
   dungeon_boards: { kind: 'ask', label: '던전 기록 보드', note: '역대 기록이 들어 있다. 보드마다 상위 줄만 남아 크기는 거의 고정.' },
