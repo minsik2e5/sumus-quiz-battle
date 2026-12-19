@@ -52,7 +52,9 @@ export const sameGradeBand = (a, b) => {
 // The grade group of the ranking tab. V13.247 단원고 고2 반은 '고2'(고1과 따로).
 export function rankGrade(profile) {
   const c = profile?.class_name || '';
-  return /^중2/.test(c) ? '중2' : /^중3/.test(c) ? '중3' : /^예비고1/.test(c) ? '예비고1' : /^고1/.test(c) ? '고1' : /^고2/.test(c) ? '고2' : (profile?.division === 'middle' ? '중등' : '고등');
+  // V13.262 학년 규칙 한 곳(school-classes.js): 초5 · 초6 · 예비중1 · 중1~3 · 예비고1 · 고1~3은 자기 학년끼리. 그 밖은 부 이름.
+  const g = gradeOfClass(c);
+  return GRADE_BAND.test(g) ? g : (profile?.division === 'elementary' ? '초등' : profile?.division === 'middle' ? '중등' : '고등');
 }
 const push = (map, key, value) => { if (!map.has(key)) map.set(key, []); map.get(key).push(value); };
 // KST calendar day and Monday-based week as plain numbers (KST has no daylight saving), so

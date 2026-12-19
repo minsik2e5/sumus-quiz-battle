@@ -31,10 +31,10 @@ export async function runWonilPromoteChecks(assert, expectStatus) {
   const state = emptyState();
   const school = id => state.schools.find(s => s.id === id);
   const wonil = school('wonil-middle');
-  assert(schoolClasses(wonil).join() === '중2,중3,예비고1' && wonil.division === 'middle' && wonil.name === '원일중', 'V13.249 원일중 반 목록은 중2 · 중3 · 예비고1(학교 원일중 · 중등부 그대로)');
+  assert(schoolClasses(wonil).join() === '중1,중2,중3,예비고1' && wonil.division === 'middle' && wonil.name === '원일중', 'V13.249 원일중 반 목록은 중2 · 중3 · 예비고1(학교 원일중 · 중등부 그대로), V13.262 중1을 앞에 더함');
   assert(schoolClasses(school('danwon-high')).join() === '고1A,고1B' && schoolClasses(school('danwon-high-2')).join() === '고2' && schoolClasses(school('seonbu-high')).join() === '고1A,고1B' && schoolClasses(school('gangseo-high')).join() === '고1A,고1B'
     && !schoolClassAllowed(school('danwon-high'), '예비고1') && schoolClasses({ id: 'other-middle', division: 'middle' }).join() === '중2,중3', 'V13.249 다른 학교(다른 중학교 기본 목록 포함) 반 목록은 그대로, 예비고1은 원일중에만');
-  assert(schoolGrades(wonil).join() === '중2,중3,예비고1' && JSON.stringify(gradeTargets(wonil)) === '[["중2","중2"],["중3","중3"],["예비고1","예비고1"]]', 'V13.249 대회 · 교실 게임 대상에 예비고1이 한 학년으로 나온다');
+  assert(schoolGrades(wonil).join() === '중1,중2,중3,예비고1' && JSON.stringify(gradeTargets(wonil)) === '[["중1","중1"],["중2","중2"],["중3","중3"],["예비고1","예비고1"]]' /* V13.262 중1 */, 'V13.249 대회 · 교실 게임 대상에 예비고1이 한 학년으로 나온다');
   const m3 = { division: 'middle', class_name: '중3' }, pre = { division: 'middle', class_name: '예비고1' }, h1 = { division: 'high', class_name: '고1A' };
   assert(gradeOf('예비고1') === '예비고1' && gradeOf('중3') === '중3' && gradeOf('고1A') === '고1' && rankGrade(pre) === '예비고1' && rankGrade(m3) === '중3' && rankGrade(h1) === '고1',
     'V13.249 gradeOf · 순위 학년: 예비고1은 예비고1(중3 · 고1과 따로)');
@@ -210,5 +210,5 @@ export async function runWonilPromoteChecks(assert, expectStatus) {
   assert(studentUi.includes('${noWordsYet(A) ? wordsComingCard(A) : \'\'}') && studentUi.includes("if (!teacher && !codes.length && noWordsYet(A)) return wordsComingCard(") && studentUi.includes('middleTextbookOff(A)')
     && battle.includes("wordsComingCard(A, '단어가 올라오면 친구와 야차전 대결을 할 수 있어요.')") && battle.includes("wordsComingCard(A, '단어가 올라오면 몬스터와 싸울 수 있어요.')") && dungeon.includes("wordsComingCard(A, '단어가 올라오면 친구와 던전에 들어갈 수 있어요.')") && arcade.includes("'새 단어 준비 중'"),
     'V13.249 책이 없으면 홈 · 단어 학습 · 어법 · 빈칸영작 · 야차전 · 몬스터 · 던전 · 놀이터에 "새 단어 준비 중" 안내');
-  assert(studentUi.includes("has('예비고1') ? [['예비고1','예비고1']] : []") && app.includes("match(/^(예비고1|중[1-3]|고[1-3])/)"), 'V13.249 순위 학년 고르기 · 대회 대상 화면에 예비고1');
+  assert(studentUi.includes("has('예비고1') ? [['예비고1','예비고1']] : []") && app.includes('const gradeOfClass = gradeOfClassRule;') && /예비고1\|초\[1-6\]\|중\[1-3\]\|고\[1-3\]/.test(source('../public/modules/school-classes.js')) /* V13.262 학년 규칙 한 곳 */, 'V13.249 순위 학년 고르기 · 대회 대상 화면에 예비고1');
 }

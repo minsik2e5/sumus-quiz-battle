@@ -1,6 +1,6 @@
 import { $, $$, api, esc, icon, toast, modal, buttonBusy, date, num, rangeLabel } from './modules/ui.js';
 import { CHARACTERS, EXAM_TYPES, PRACTICE_TYPES, CLASS_OPTIONS, petForm, GIFT_PET_KEYS, GIFT_PET_GROUPS, giftPetGroup, giftPetTier } from './modules/core.js';
-import { schoolClasses, gradeTargets, middleTextbookSchool } from './modules/school-classes.js';
+import { schoolClasses, gradeTargets, middleTextbookSchool, gradeBooks, divisionLabel, gradeOfClass as gradeOfClassRule, nextClassOf } from './modules/school-classes.js';
 import { avatar, showPose } from './modules/character.js';
 import { studentPage, getRanges, periodFolders, periodGroups, activePeriod, inPeriod, updateRangeSummary, starredWords, pushSupport, memorizeDeck, highExamSelection, HIGH_PICK_STORES, HIGH_EXAM_MAX, toggleHighChunk } from './modules/student.js';
 import { openFlashcards } from './modules/flashcards.js';
@@ -54,7 +54,7 @@ const examTargetMatches = (exam, profile) => exam?.class_name === ALL_CLASSES ||
 const examRangeGrade = value => value === ALL_CLASSES ? null : value;
 // V13.247 반 목록은 선생님이 고른 학교마다(단원고2는 고2 한 반, modules/school-classes.js).
 const activeSchoolRef = () => ({ id: A.data.profile.active_school_id, division: A.data.profile.active_division });
-const examTargetOptions = () => A.data.profile.active_division === 'middle' ? schoolClasses(activeSchoolRef()) : [ALL_CLASSES, ...schoolClasses(activeSchoolRef())];
+const examTargetOptions = () => A.data.profile.active_division !== 'high' ? schoolClasses(activeSchoolRef()) : [ALL_CLASSES, ...schoolClasses(activeSchoolRef())];
 let poll, rendering = false, contextGeneration = 0;
 function preferences() {
   try {
@@ -464,7 +464,7 @@ function signupView(division = A.division) {
 function loginView(role = A.role, division = A.division) {
   A.role = role; A.division = division;
   const teacher = role === 'teacher';
-  const divisionName = division === 'middle' ? '중등부' : '고등부';
+  const divisionName = divisionLabel(division); // V13.262 초등부 · 중등부 · 고등부
   // V13.64: on wide screens the login sits next to a brand panel (what the app does + the pet
   // growing up). Phones keep the single card; the panel's images are lazy so phones skip them.
   const showcase = teacher
@@ -473,7 +473,7 @@ function loginView(role = A.role, division = A.division) {
   const showcaseHtml = `<aside class="auth-show-v1364" aria-hidden="true"><div class="auth-show-in"><span class="auth-show-kicker">${showcase.kicker}</span><h2>${showcase.title}</h2><ul>${showcase.items.map(([i, t, d]) => `<li><span>${icon(i)}</span><div><b>${t}</b><small>${d}</small></div></li>`).join('')}</ul><div class="auth-show-pets">${[1, 2, 3].map(f => `<img src="/assets/pets/dog-${f}.webp" alt="" loading="lazy" decoding="async" width="512" height="512">`).join('')}</div><p class="auth-show-foot">Better Words, A Brighter You</p></div></aside>`;
   $('#app').innerHTML = `<div class="auth auth-v1327 auth-v1364${teacher ? ' is-teacher' : ''}">${showcaseHtml}<form class="auth-form auth-card-v1327" id="login-form">
     <div class="auth-hero-v1330"><span class="auth-motto">Better Words<br>A Brighter You</span><img src="/sumus-logo-green.svg" alt="SUMUS VOCA"><h1>SUMUS <em>VOCA</em></h1><p>매일 쌓이는 나의 영어 성장</p><div class="auth-pet-mini">${avatar("dog")}</div></div>
-    ${teacher ? `<button type="button" class="auth-back-student" data-login-student>← 학생 로그인</button><div class="auth-title-v1327"><h1>선생님 로그인</h1><p>학생 학습과 시험을 관리하는 전용 화면입니다.</p></div>` : `<div class="division-segment auth-division-v1327"><button type="button" data-division="middle" class="${division === 'middle' ? 'selected' : ''}">중등부</button><button type="button" data-division="high" class="${division === 'high' ? 'selected' : ''}">고등부</button></div><div class="auth-title-v1327"><h1>로그인</h1><p>${divisionName} 계정으로 시작하세요.</p></div>`}
+    ${teacher ? `<button type="button" class="auth-back-student" data-login-student>← 학생 로그인</button><div class="auth-title-v1327"><h1>선생님 로그인</h1><p>학생 학습과 시험을 관리하는 전용 화면입니다.</p></div>` : `<div class="division-segment auth-division-v1327 has-3"><button type="button" data-division="elementary" class="${division === 'elementary' ? 'selected' : ''}">초등부</button><button type="button" data-division="middle" class="${division === 'middle' ? 'selected' : ''}">중등부</button><button type="button" data-division="high" class="${division === 'high' ? 'selected' : ''}">고등부</button></div><div class="auth-title-v1327"><h1>로그인</h1><p>${divisionName} 계정으로 시작하세요.</p></div>`}
     <div class="auth-fields-v1327"><label class="field"><span>아이디</span><input name="username" autocomplete="username" placeholder="아이디" required maxlength="80" autocapitalize="off"></label><label class="field"><span>비밀번호</span><div class="password-wrap"><input name="password" type="password" autocomplete="current-password" placeholder="비밀번호" required maxlength="128"><button type="button" id="toggle-password" aria-label="비밀번호 보기">보기</button></div></label></div>
     <div class="form-error" id="login-error" role="alert"></div>
     <button class="btn primary full auth-submit-v1327" type="submit">${teacher ? '선생님 로그인' : divisionName + ' 로그인'} ${icon('arrow')}</button>
@@ -725,7 +725,9 @@ document.addEventListener('change', async event => {
 // V13.249 반 전체 학년 올리기: 반을 바꾸면 지난 미리보기는 지운다(새로 미리보기를 눌러야 옮기기 버튼이 나온다).
 document.addEventListener('change', event => {
   if (!['class-move-from', 'class-move-to'].includes(event.target?.id)) return;
-  A.classMove = { from: $('#class-move-from').value, to: $('#class-move-to').value };
+  const from = $('#class-move-from').value;
+  // V13.262 옮길 반을 바꾸면 새 반을 학년 순서의 다음 반으로 맞춘다(다른 반도 고를 수 있다).
+  A.classMove = { from, to: event.target.id === 'class-move-from' ? (nextClassOf(activeSchoolRef(), from) || $('#class-move-to').value) : $('#class-move-to').value };
   A.classMovePreview = null; renderKeepScroll();
 });
 navigator.serviceWorker?.addEventListener('message', event => {
@@ -895,7 +897,7 @@ $('#app').addEventListener('click', async event => {
       return navigate(d.go);
     }
     if (d.action === 'student-preview' && A.data.profile.role === 'teacher') {
-      const grade = $('#preview-grade')?.value || (A.data.profile.active_division === 'middle' ? '중3' : '고1A');
+      const grade = $('#preview-grade')?.value || ({ elementary: '예비중1', middle: '중3' }[A.data.profile.active_division] || '고1A');
       await api('/teacher/student-preview', { school_id: A.data.profile.active_school_id, grade });
       await refresh(); A.role = 'student'; A.tab = A.data.profile.avatar_key ? 'home' : 'studio'; render(); window.scrollTo(0, 0); return;
     }
@@ -962,7 +964,7 @@ $('#app').addEventListener('click', async event => {
       if (!A.ranges[info.key].length) A.ranges[info.key] = codes.slice(0, 2);
       A.memRevealed = []; A.memorizeFilter = 'all'; A.target = 20; savePreferences(); renderKeepScroll(); return;
     }
-    if (d.memorizeRange) { A.memorizeRange = d.memorizeRange; A.vocabPickOpen = false; if (A.data.profile.division === 'middle') A.middleRange = d.memorizeRange; A.memRevealed = []; A.memorizeFilter = 'all'; savePreferences(); renderKeepScroll(); return; }
+    if (d.memorizeRange) { A.memorizeRange = d.memorizeRange; A.vocabPickOpen = false; if (gradeBooks(A.data.profile.division)) A.middleRange = d.memorizeRange; A.memRevealed = []; A.memorizeFilter = 'all'; savePreferences(); renderKeepScroll(); return; }
     if (d.memorizeFilter) { A.memorizeFilter = d.memorizeFilter === 'starred' ? 'starred' : 'all'; savePreferences(); render(); return; }
     if (d.memorizeRevealAll) { A.memorizeShowAll = d.memorizeRevealAll === 'show'; render(); return; }
     if (d.memorizeWord) {
@@ -1032,7 +1034,7 @@ $('#app').addEventListener('click', async event => {
       if (d.highPickToggle === 'exam') A.highExamPickOpen = A.highExamPickOpen === false; else A.highPickOpen = A.highPickOpen !== true;
       renderKeepScroll(); return;
     }
-    if (d.highExamLesson) { A.highExamOpen = d.highExamLesson; if (A.data.profile.division === 'middle') A.middleRange = d.highExamLesson; A.highExamPickOpen = true; savePreferences(); renderKeepScroll(); return; }
+    if (d.highExamLesson) { A.highExamOpen = d.highExamLesson; if (gradeBooks(A.data.profile.division)) A.middleRange = d.highExamLesson; A.highExamPickOpen = true; savePreferences(); renderKeepScroll(); return; }
     if (d.middleGrammarSet) { A.middleGrammarSet = d.middleGrammarSet; A.middleGrammarLesson = 0; render(); window.scrollTo({ top: 0, behavior: 'smooth' }); return; }
     if (d.middleGrammarLesson) { A.middleGrammarLesson = Number(d.middleGrammarLesson); render(); window.scrollTo({ top: 0, behavior: 'smooth' }); return; }
     if (d.rankMode) { A.rankMode = d.rankMode; savePreferences(); render(); return; }
@@ -1121,7 +1123,7 @@ $('#app').addEventListener('click', async event => {
       A.mode = session.mode || 'write_meaning';
       A.practiceRunMode = session.run_mode === 'test' && ['write_meaning','spell'].includes(A.mode) ? 'test' : 'practice';
       A.assignmentId = null;
-      if (A.data.profile.division === 'middle') {
+      if (gradeBooks(A.data.profile.division)) {
         // V13.150 중학생도 단어 학습의 '오늘 외울 단어'로 그 기록의 단어를 고른다.
         const code = String(session.range_codes?.[0] || A.middleRange || '');
         const recordedIds = new Set((session.answer_records || []).map(item => item.word_id).filter(Boolean));
@@ -1289,7 +1291,7 @@ async function performTeacherContextSwitch(kind, value, after = null) {
     preferences();
     render();
     toast(kind === 'division'
-      ? `${A.data.profile.active_division === 'middle' ? '중등부' : '고등부'} 관리 화면으로 변경했어요.`
+      ? `${divisionLabel(A.data.profile.active_division)} 관리 화면으로 변경했어요.`
       : `${A.data.profile.active_school} 관리 화면으로 변경했어요.`);
     after?.();
   } catch (error) {
@@ -2085,9 +2087,9 @@ function openTournamentTv(id) {
 // V13.66 teacher: open an academy tournament for one grade (or class).
 // V13.247 대상: 중2 · 중3(V13.249 원일중은 예비고1도), 고1 전체 · 고1A · 고1B, 단원고2는 고2(school-classes.js gradeTargets).
 const tournamentTargets = school => gradeTargets(school);
-const gradeOfClass = value => String(value || '').match(/^(예비고1|중[1-3]|고[1-3])/)?.[1] || String(value || ''); // V13.249 예비고1도 한 학년
+const gradeOfClass = gradeOfClassRule; // V13.262 학년 규칙 한 곳(school-classes.js: 초1~6 · 예비중1 · 중1~3 · 예비고1 · 고1~3)
 function tournamentCreateModal() {
-  const middle = A.data.profile.active_division === 'middle';
+  const middle = A.data.profile.active_division !== 'high'; // V13.262 초등도 학년마다
   const targets = tournamentTargets(activeSchoolRef());
   const students = target => A.data.profiles.filter(p => p.active && !p.preview_owner_id && (target === gradeOfClass(target) && target.length === 2 ? gradeOfClass(p.class_name) === target : p.class_name === target)).sort((a, b) => a.display_name.localeCompare(b.display_name, 'ko'));
   const roundName = n => { let size = 2; while (size < n) size *= 2; return size === 2 ? '결승' : `${size}강`; };

@@ -3,9 +3,10 @@
 // 권한 검사는 서버(server/teacher-roles.mjs)가 한다. 이 화면은 관리자에게만 메뉴가 보일 뿐이다.
 // 처음 비밀번호는 보내기만 하고 화면 · 응답 · 기록 어디에도 남기지 않는다(보내면 칸을 비운다).
 import { api, esc, icon, num, toast, modal, buttonBusy, $ } from './ui.js';
+import { DIVISIONS, divisionShort } from './school-classes.js';
 
 const ROLE = { admin: '관리자', teacher: '선생님' };
-const DIV = [['middle', '중등'], ['high', '고등']];
+const DIV = DIVISIONS.map(d => [d, divisionShort(d)]); // V13.262 초등 · 중등 · 고등
 const blankForm = () => ({ username: '', display_name: '', role: 'teacher', school_ids: [], password: '' });
 const adm = { data: null, loading: false, error: '', drawer: null, form: blankForm(), busy: false };
 let rerender = () => {};

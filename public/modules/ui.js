@@ -10,7 +10,7 @@ export const isDayRange = code => /^\d+일$/.test(String(code));
 export const isBookRange = code => /^(DAY \d+|혼동 \d+)(@[hd])?$/.test(String(code));
 const bookRangeLabel = code => String(code).replace(/@h$/, ' 표제어').replace(/@d$/, ' 파생어');
 export const rangeLabel = (school, code) => isBookRange(code) ? bookRangeLabel(code) : isDayRange(code) ? String(code) : /^L\d+$/.test(String(code)) ? `${String(code).slice(1)}과` : school === '선부고' ? `외부 ${code}` : `${code}번`;
-export const recordRangeLabel = (context, code) => isBookRange(code) ? bookRangeLabel(code) : isDayRange(code) ? String(code) : context?.division === 'middle' ? `${code}과` : rangeLabel(context?.school, code);
+export const recordRangeLabel = (context, code) => isBookRange(code) ? bookRangeLabel(code) : isDayRange(code) ? String(code) : context?.division === 'middle' || context?.division === 'elementary' ? `${code}과` : rangeLabel(context?.school, code);
 export const scope = e => (e.range_codes || []).map(c => recordRangeLabel(e, c)).join(' · ');
 const paths = {
   home: '<path d="m3 10 9-7 9 7v10H4V10"/><path d="M9 20v-7h6v7"/>',

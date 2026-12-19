@@ -38,7 +38,8 @@ import { danwon2SepMockBook } from './danwon2-sep-mock.mjs';
 import { prehigh1Book } from './prehigh1-vocab.mjs'; // V13.249 원일중 예비고1 1800단어
 import { sharedRangeWords, sharedWordById, visibleSharedWord, visibleSharedBooks, allSharedWords, sharedBooksForClient, sharedUnitPayload, sharedBookById, isSharedCode, kindOf, keepKind, schoolHasPrehigh } from './shared-books.mjs'; // V13.253 공용 단어장(능률VOCA 어원편)
 import { danwonMiddleBooks } from './danwon-middle-vocab.mjs'; // V13.250 단원중 중2 기말 동아(윤정미) 7 · 8과
-import { schoolClassAllowed, schoolGrades, schoolClasses } from '../public/modules/school-classes.js';
+import { schoolClassAllowed, schoolGrades, schoolClasses, DIVISIONS, divisionLabel, crossDivisionMove } from '../public/modules/school-classes.js';
+import { bookForSchool } from './book-reach.mjs'; // V13.262 1800 단어장을 예비중1도 함께 본다(책 복사 없이)
 import { compactSession } from './state.mjs';
 import { trimSummary, trimArchive, trimRecords, attemptTotal, autoTrimSessions } from './storage-trim.mjs';
 import { isArchived, restoreSession, restoreInState } from './session-archive.mjs';
@@ -164,9 +165,8 @@ function normalizeImportRows(rawRows) {
   return { rows, issues };
 }
 const id = () => randomUUID();
-const DIVISIONS = ['middle', 'high'];
+// V13.262 부 목록 · 이름은 public/modules/school-classes.js 한 곳(초등부 · 중등부 · 고등부).
 const ALL_CLASSES = '__ALL__';
-const divisionLabel = division => division === 'middle' ? '중등부' : '고등부';
 // V13.247 반 목록은 학교마다(단원고2는 고2 한 반, public/modules/school-classes.js).
 const divisionClassAllowed = (school, className) => schoolClassAllowed(school, className);
 const examClassAllowed = (school, className) => school?.division === 'high' && className === ALL_CLASSES ? true : divisionClassAllowed(school, className);
@@ -318,9 +318,10 @@ function autoResolveMeaningDisputes(state) {
 }
 // V13.253 선생님이 고른 학교에 보이는 공용 단어(허용 뜻 더하기 · 빼기): 고등학교, 또는 예비고1 반이 있는 학교.
 const teacherSharedWord = (school, wordId) => visibleSharedWord(wordId, school, school?.division === 'high' ? null : schoolHasPrehigh(school) ? '예비고1' : '-');
+// V13.262 학교 책 + 다른 학교 책을 함께 보는 반(also_for, 지금은 1800 단어장의 SUMUS 초등 예비중1). server/book-reach.mjs.
 function booksForSchoolGrade(state, school, grade = null) {
   if (!school) return [];
-  return allBooks(state).filter(book => book.school_id === school.id && (!book.grade || !grade || book.grade === grade));
+  return allBooks(state).map(book => bookForSchool(book, school)).filter(book => book && (!book.grade || !grade || book.grade === grade));
 }
 function wordsForSchoolGrade(state, school, grade = null) {
   const map = new Map();
@@ -364,6 +365,13 @@ function moveStudentTo(state, student, nextSchool, nextClass) {
     student.school = nextSchool.name;
     state.tokens = state.tokens.filter(tokenItem => tokenItem.user_id !== student.id);
   }
+}
+// V13.262 부를 넘는 옮기기: 초등 예비중1 → 중등 중1만, 관리자만. 중등 ↔ 고등 · 다른 초등 반은 전처럼 막는다.
+export const CROSS_MOVE_MESSAGE = '부를 넘어서는 옮길 수 없어요. 초등 예비중1 → 중학교 중1만 옮길 수 있어요.';
+export const CROSS_MOVE_ADMIN_MESSAGE = '예비중1 → 중1 옮기기는 관리자만 할 수 있어요.';
+function checkCrossMove(teacher, fromSchool, fromClass, toSchool, toClass, extra = '') {
+  if (!crossDivisionMove(fromSchool.division, fromClass, toSchool.division, toClass)) fail(CROSS_MOVE_MESSAGE + (extra ? ' ' + extra : ''), 400);
+  if (!isAdmin(teacher)) fail(CROSS_MOVE_ADMIN_MESSAGE, 403);
 }
 function keepRangeTitles(state, student) {
   const school = schoolForProfile(state, student);
@@ -846,7 +854,7 @@ function dungeonQuestionsFor(state, p, rangeCodes) {
   const extra = words.filter(w => !picked.has(String(w.range_code)) && !earlierCodes.includes(String(w.range_code)));
   const mastery = state.mastery[p.id] || {};
   const wrong = words.filter(w => Number(mastery[w.id]?.wrong || 0) > 0);
-  const all = allBooks(state).filter(book => !book.school_id || schoolByRef(state, book.school_id)?.division === school.division).flatMap(book => book.words || []);
+  const all = allBooks(state).filter(book => !book.school_id || schoolByRef(state, book.school_id)?.division === school.division || bookForSchool(book, school)).flatMap(book => book.words || []);
   const built = dungeonQuestions({ own, earlier, extra, wrong, all });
   if (!built.ok) fail(`던전 문제 풀이 ${built.min}단어 이상이어야 해요. 지금 ${built.questions.length}단어예요. 범위를 더 골라 주세요.`, 409);
   return { ranges, ...built };
@@ -1027,7 +1035,7 @@ function rankingRows(state, ctx, p) {
     const pet = hidden ? null : petProgress(s.pets, records, s.avatar_key).find(x => x.active);
     return {
       id: hidden ? null : s.id, is_me: isMe, private: hidden, grade,
-      division: s.division || (grade.startsWith('중') ? 'middle' : 'high'),
+      division: s.division || (/^(초|예비중)/.test(grade) ? 'elementary' : grade.startsWith('중') ? 'middle' : 'high'),
       display_name: hidden ? '비공개 학생' : s.display_name,
       avatar_key: hidden ? 'lumi' : (s.avatar_key || 'lumi'),
       pet_name: pet?.name || '', pet_form: pet ? pet.form : 1,
@@ -1413,7 +1421,7 @@ async function serviceRoutes(state, method, path, body, token, options = {}) {
       // 맡은 부가 아니면 맡은 부로 들어간다(중등만 맡은 선생님이 고등부 로그인을 눌러도).
       if (isAdmin(p) && (!Array.isArray(p.school_ids) || !p.school_ids.length)) p.school_ids = state.schools.filter(s => s.active !== false).map(s => s.id);
       if (!isAdmin(p) && !(p.school_ids || []).length) fail('맡은 학교가 없는 계정이에요. 관리자 선생님께 학교를 정해 달라고 해 주세요.', 403);
-      p.division_ids = Array.isArray(p.division_ids) && p.division_ids.length ? p.division_ids : ['middle','high'];
+      p.division_ids = Array.isArray(p.division_ids) && p.division_ids.length ? p.division_ids : [...DIVISIONS];
       const wantedDivision = DIVISIONS.includes(body.division) ? body.division : activeTeacherDivision(p);
       const requestedDivision = p.division_ids.includes(wantedDivision) || isAdmin(p) ? wantedDivision : p.division_ids[0];
       if (!p.division_ids.includes(requestedDivision)) fail('담당 부서를 확인해주세요.', 403);
@@ -1425,7 +1433,7 @@ async function serviceRoutes(state, method, path, body, token, options = {}) {
     }
     if (p.role === 'student') {
       const school = schoolForProfile(state, p);
-      const division = p.division || school?.division || (/^중/.test(p.class_name || '') ? 'middle' : 'high');
+      const division = p.division || school?.division || (/^(초|예비중)/.test(p.class_name || '') ? 'elementary' : /^중/.test(p.class_name || '') ? 'middle' : 'high');
       p.division = division;
       if (school) { p.school_id = school.id; p.school = school.name; }
       if (DIVISIONS.includes(body.division) && body.division !== division) fail(`${divisionLabel(division)} 계정입니다. ${divisionLabel(division)}로 로그인해주세요.`, 403);
@@ -1477,7 +1485,7 @@ async function serviceRoutes(state, method, path, body, token, options = {}) {
     const attempts = state.examAttempts.filter(a => teacher ? visibleExamIds.has(a.exam_id) && !previewIds.has(a.student_id) : a.student_id === p.id);
     // V13.131: 학생마다 대결 목록 전체를 다시 훑지 않게 한 번 나눠 둔다.
     const battlesByStudent = teacher ? battleIndex(state) : null;
-    const books = allBooks(state).filter(b => sameSchool(b, selectedSchool) && (teacher || !b.grade || b.grade === p.class_name)).map(clientBook);
+    const books = allBooks(state).map(b => bookForSchool(b, selectedSchool, sameSchool)).filter(b => b && (teacher || !b.grade || b.grade === p.class_name)).map(clientBook);
     // V13.253 공용 단어장(능률VOCA 어원편): 단어 없이 단원 목록 · 단원별 표제어/파생어 개수만(약 3KB). 단어는 GET /shared-words.
     const sharedBooks = sharedBooksForClient(selectedSchool, { teacher, grade: p.class_name });
     const schools = (teacher ? teacherSchools(state, p, selectedDivision) : [selectedSchool]).filter(Boolean).map(s => ({ id: s.id, name: s.name, full_name: s.full_name, division: s.division }));
@@ -1490,7 +1498,7 @@ async function serviceRoutes(state, method, path, body, token, options = {}) {
       : (state.grammarProgress?.[p.id] || {});
     // V13.215 선생님 첫 화면에는 학생별 단어 숙련도를 싣지 않는다(학생 기록 창을 열 때 GET /teacher/student-detail/:id).
     const wordMastery = teacher ? null : wordRangeMastery(state, p.id, selectedSchool, p.class_name);
-    const dailyQuest = teacher || selectedDivision === 'middle' ? null : composeDailyQuest(state, p.id, selectedSchool, p.class_name, 20);
+    const dailyQuest = teacher || selectedDivision !== 'high' ? null : composeDailyQuest(state, p.id, selectedSchool, p.class_name, 20);
     const activePractice = teacher ? null : state.practices.find(x => x.student_id === p.id && !x.finished);
     const activePracticeSummary = activePractice ? {
       id: activePractice.id,
@@ -1639,7 +1647,7 @@ async function serviceRoutes(state, method, path, body, token, options = {}) {
       // 먼저 모두 확인하고(한 명이라도 안 되면 아무도 옮기지 않음) 그다음 옮긴다.
       const plan = targets.map(x => {
         const to = nextSchool || schoolForProfile(state, x);
-        if (to.division !== x.division) fail('중등 · 고등을 넘어서는 옮길 수 없어요. 같은 부 학생만 골라 주세요.');
+        if (to.division !== x.division) checkCrossMove(p, { division: x.division }, x.class_name, to, nextClass, '같은 부 학생만 골라 주세요.');
         if (!divisionClassAllowed(to, nextClass)) fail(`${to.name}에는 ${nextClass} 반이 없어요.`);
         return [x, to];
       });
@@ -3168,8 +3176,9 @@ async function serviceRoutes(state, method, path, body, token, options = {}) {
     const nextSchool = body.school_id || body.school ? schoolByRef(state, body.school_id || body.school) : currentSchool;
     if (!nextSchool) fail('옮길 학교를 확인해주세요.', 400);
     if (!teacherOwnsSchool(state, p, nextSchool)) fail(isAdmin(p) ? '현재 부서의 담당 학교를 확인해주세요.' : OTHER_SCHOOL_MESSAGE, 403);
-    if (nextSchool.division !== currentSchool.division) fail('중등 · 고등을 넘어서는 옮길 수 없어요.', 400);
     const nextClass = str(body.class_name, 30) || student.class_name;
+    // V13.262 부를 넘는 옮기기는 막는다. 초등 예비중1 → 중등 중1만 예외(관리자만).
+    if (nextSchool.division !== currentSchool.division) checkCrossMove(p, currentSchool, student.class_name, nextSchool, nextClass);
     if (!divisionClassAllowed(nextSchool, nextClass)) fail(`${divisionLabel(nextSchool.division)} 반을 선택해주세요.`);
     // V13.141: 새로 가입한 학생의 이름도 선생님이 바로 고친다.
     if (body.display_name !== undefined) {
@@ -3274,7 +3283,7 @@ async function serviceRoutes(state, method, path, body, token, options = {}) {
     requireRole(p, 'teacher');
     const wordId = decodeURIComponent(path.split('/')[2] || '');
     const school = activeTeacherSchool(state, p);
-    const word = allBooks(state).filter(book => sameSchool(book, school)).flatMap(book => book.words || []).find(item => item.id === wordId) || teacherSharedWord(school, wordId);
+    const word = booksForSchoolGrade(state, school).flatMap(book => book.words || []).find(item => item.id === wordId) || teacherSharedWord(school, wordId);
     if (!word) fail('현재 학교의 단어를 찾을 수 없습니다.', 404);
     const alias = str(body.alias, 80);
     const aliases = addMeaningAlias(state, wordId, alias, { source: 'teacher', created_by: p.id });
@@ -3296,7 +3305,7 @@ async function serviceRoutes(state, method, path, body, token, options = {}) {
     const wordId = decodeURIComponent(rawWordId || '');
     const alias = decodeURIComponent(rawAlias || '');
     const school = activeTeacherSchool(state, p);
-    const word = allBooks(state).filter(book => sameSchool(book, school)).flatMap(book => book.words || []).find(item => item.id === wordId) || teacherSharedWord(school, wordId);
+    const word = booksForSchoolGrade(state, school).flatMap(book => book.words || []).find(item => item.id === wordId) || teacherSharedWord(school, wordId);
     if (!word) fail('현재 학교의 단어를 찾을 수 없습니다.', 404);
     const aliases = removeMeaningAlias(state, wordId, alias);
     return { word_id: wordId, aliases, meta: state.meaningAliasMeta?.[wordId] || [] };
@@ -3544,7 +3553,7 @@ async function serviceRoutes(state, method, path, body, token, options = {}) {
     const selfTestModes = ['write_meaning','spell','eng2mean','mean2eng'];
     const runMode = requestedRunMode === 'test' && selfTestModes.includes(body.mode) ? 'test' : 'practice';
     const examStyle = body.exam_style === true && selfTestModes.includes(body.mode);
-    const isDailyQuest = body.daily_quest === true && school.division !== 'middle';
+    const isDailyQuest = body.daily_quest === true && school.division === 'high'; // V13.262 초등도 중등처럼 오늘의 추천 학습 없음
     const selectedWordIds = Array.isArray(body.word_ids)
       ? [...new Set(body.word_ids.map(value => String(value)).filter(Boolean))].slice(0, 200)
       : [];
