@@ -223,7 +223,7 @@ export async function runTeacherRolesChecks(assert, expectStatus) {
   const worker = source('../cloudflare/worker.mjs'), node = source('./index.mjs');
   assert(worker.includes("url.pathname === '/api/login'") && node.includes("url.pathname === '/api/login'"), 'V13.258 선생님 로그인도 같은 /api/login 시도 제한(5분에 10번)을 쓴다');
   const ui = source('../public/modules/teacher.js'), admin = source('../public/modules/teacher-admin.js'), app = source('../public/app.js');
-  assert(ui.includes('data-go="admin"') && ui.includes('isAdminTeacher'), 'V13.258 더보기 메뉴에 "관리"(관리자만)');
+  assert(ui.includes("['admin', '관리', 'cog']") && ui.includes("NAV.filter(([id]) => id !== 'admin' || isAdminTeacher(A))"), 'V13.258(V13.259 왼쪽 메뉴 5번째) "관리"는 관리자에게만');
   assert(admin.includes('선생님 계정') && admin.includes('최근 기록') && admin.includes('/teacher/accounts') && admin.includes('끌 수 없음') && admin.includes('비밀번호 초기화'), 'V13.258 관리 화면: 선생님 계정 목록 · 끌 수 없음 · 비밀번호 초기화 · 최근 기록');
   assert(admin.includes('아이디 (영문 · 숫자)') && admin.includes('맡은 부와 학교') && admin.includes('처음 비밀번호'), 'V13.258 선생님 추가 창: 아이디 · 이름 · 권한 · 맡은 부와 학교 · 처음 비밀번호');
   assert(app.includes('must_change_password') && app.includes('mustChangePassword'), 'V13.258 처음 로그인하면 비밀번호 바꾸기 화면');

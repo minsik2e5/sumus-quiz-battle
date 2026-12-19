@@ -1,0 +1,152 @@
+/* V13.259 선생님 화면 2.0 ② 틀 + 오늘. 색 · 카드 모양은 지금 선생님 화면 값(--t-bg · --t-green · 둥글기 18px · 흰 카드 + 옅은 그림자),
+   글꼴은 앱 그대로(var(--font), SUIT). 시안(PR #325)의 배치를 따른다: PC 왼쪽 메뉴 5개 · 폰 아래 탭 · 맨 위 검색 + 학교 칩 한 줄. */
+.teacher-app.tv2.t2{--t2-warn:#c2410c;--t2-warn-soft:#fff3ea;--t2-red:#e5484d;--t2-pink:#db2777;--t2-pink-soft:#fdf0f6;--t2-blue:#2563eb;--t2-blue-soft:#eef3ff;--t2-seg:#e8efec;font-family:var(--font)}
+
+/* 왼쪽 메뉴 */
+.teacher-app.tv2.t2 .sidebar nav button{position:relative}
+.teacher-app.tv2.t2 .sidebar nav .nav-count{margin-left:auto;min-width:22px;height:22px;padding:0 7px;border-radius:11px;background:var(--t2-red);color:#fff;font-size:12px;font-style:normal;font-weight:800;display:inline-grid;place-items:center}
+.teacher-app.tv2.t2 .sidebar nav .t2-tag{margin-left:auto;padding:1px 6px;border:1px solid var(--t-line);border-radius:6px;font-size:11px;font-weight:700;color:var(--t-sub)}
+.teacher-app.tv2.t2 .sidebar footer{display:flex;align-items:center;gap:10px}
+.teacher-app.tv2.t2 .sidebar footer .t2-me{display:grid;gap:2px;min-width:0}
+.teacher-app.tv2.t2 .sidebar footer .t2-me b{font-size:14px;color:var(--t-text);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.teacher-app.tv2.t2 .t2-more-open{margin-left:auto;flex:none;height:34px;padding:0 10px;border:1px solid var(--t-line);border-radius:10px;background:#fff;color:#44544f;font:inherit;font-size:12px;font-weight:700;cursor:pointer}
+.teacher-app.tv2.t2 .t2-more-open:hover{border-color:#9fdcc4;color:var(--t-green-deep)}
+
+/* 맨 위: 검색 + 학교 칩 + (폰) 더보기 */
+.teacher-app.tv2.t2 .t2-top{gap:12px}
+.t2-search{position:relative;flex:none;width:260px}
+.t2-search label{display:flex;align-items:center;gap:8px;height:42px;padding:0 12px;border:1px solid var(--t-line);border-radius:12px;background:#fff;color:var(--t-sub);cursor:text}
+.t2-search label:focus-within{border-color:#9fdcc4;box-shadow:0 0 0 3px rgba(18,184,134,.12)}
+.t2-search .icon{width:18px;height:18px;flex:none}
+.t2-search input{flex:1;min-width:0;height:100%;border:0;outline:0;background:none;font:inherit;font-size:14px;color:var(--t-text)}
+.t2-search input::-webkit-search-cancel-button{display:none}
+.t2-search kbd{font:600 11px var(--font);color:var(--t-sub);border:1px solid var(--t-line);border-radius:5px;padding:1px 6px}
+.t2-search-list{position:absolute;left:0;right:0;top:calc(100% + 6px);z-index:70;display:grid;gap:2px;padding:6px;background:#fff;border:1px solid var(--t-line);border-radius:14px;box-shadow:0 18px 40px rgba(16,40,32,.16)}
+.t2-search-list[hidden]{display:none}
+.t2-search-list button{display:flex;align-items:center;gap:10px;width:100%;padding:7px 8px;border:0;border-radius:10px;background:none;font:inherit;text-align:left;cursor:pointer;color:var(--t-text)}
+.t2-search-list button:hover,.t2-search-list button:focus-visible{background:var(--t-green-soft)}
+.t2-search-list button span{display:grid;min-width:0}
+.t2-search-list b{font-size:14px}
+.t2-search-list small{font-size:12px;color:var(--t-sub)}
+.t2-search-note{margin:6px 8px;font-size:13px;color:var(--t-sub)}
+.teacher-app.tv2.t2 .tt-more-btn .t2-more-ic{display:none}
+.teacher-app.tv2.t2 .tt-more-btn .t2-more-ic .icon{width:20px;height:20px}
+
+/* 화면 머리 · 작은 머리 */
+.teacher-app.tv2.t2 .t2-head h2{font-size:24px;letter-spacing:-.02em}
+.t2-sec{display:flex;align-items:baseline;justify-content:space-between;gap:10px;margin:22px 2px 10px}
+.t2-sec h2{margin:0;font-size:15px;font-weight:800;color:var(--t-text)}
+.t2-sec small{font-size:13px;font-weight:600;color:var(--t-sub)}
+
+/* 오늘: 진행 막대 + 할 일 카드 */
+.t2-progress,.t2-todo,.t2-done,.t2-num,.t2-make{background:#fff;border:1px solid var(--t-line);border-radius:18px;box-shadow:var(--t-card)}
+.t2-progress{display:flex;align-items:center;gap:16px;padding:14px 18px;margin:0 0 12px}
+.t2-progress b{flex:none;font-size:15px;font-weight:800}
+.t2-bar{flex:1;height:8px;border-radius:4px;background:#edf2f0;overflow:hidden}
+.t2-bar i{display:block;height:100%;border-radius:4px;background:var(--t-green);transition:width .4s ease}
+.t2-progress small{flex:none;font-size:13px;color:var(--t-sub);font-weight:500}
+.t2-todos{display:grid;gap:10px}
+.t2-todo{display:grid;grid-template-columns:44px minmax(0,1fr) auto;align-items:center;gap:14px;padding:16px 18px;animation:t2-in .3s ease both}
+@keyframes t2-in{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+.t2-ic{display:grid;place-items:center;width:44px;height:44px;border-radius:14px;background:var(--t-green-soft);color:var(--t-green-deep)}
+.t2-ic .icon{width:22px;height:22px}
+.t2-ic.warn{background:var(--t2-warn-soft);color:var(--t2-warn)}
+.t2-ic.blue{background:var(--t2-blue-soft);color:var(--t2-blue)}
+.t2-ic.pink{background:var(--t2-pink-soft);color:var(--t2-pink)}
+.t2-todo h3{margin:0;font-size:16px;font-weight:800;color:var(--t-text)}
+.t2-todo h3 em{font-style:normal;color:var(--t-green-deep)}
+.t2-todo p{margin:3px 0 0;color:var(--t-sub);font-size:13.5px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.t2-todo p b{color:var(--t-text);font-weight:700}
+.t2-faces{display:flex;align-items:center;margin-top:6px;min-width:0}
+.t2-faces .avatar,.t2-faces>*:not(span){margin-right:-6px;flex:none}
+.t2-faces span{margin-left:14px;font-size:13px;color:var(--t-sub);font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.t2-acts{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}
+.teacher-app.tv2.t2 .t2-acts .btn{border:1px solid var(--t-line);background:#fff;color:#2f3e3a;height:36px;min-height:36px;padding:0 13px;border-radius:10px;font-size:13px;display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+.t2-acts .icon{width:16px;height:16px}
+.teacher-app.tv2.t2 .btn.t2-soft{background:var(--t-green-soft);border-color:#bfe8d7;color:var(--t-green-deep)}
+.teacher-app.tv2.t2 .btn.t2-no{background:#fff;border-color:#f3d0d0;color:#9b2c2c}
+.teacher-app.tv2.t2 .btn.t2-ghost{background:none;border-color:transparent;color:var(--t-sub)}
+.teacher-app.tv2.t2 .btn.t2-pink,.t2-cheer-amt+.field~.btn.t2-pink{background:var(--t2-pink-soft);border-color:#f7d3e4;color:var(--t2-pink)}
+.t2-done{display:flex;align-items:center;gap:16px;padding:22px}
+.t2-ok{display:grid;place-items:center;flex:none;width:52px;height:52px;border-radius:50%;background:var(--t-green);color:#fff}
+.t2-ok .icon{width:26px;height:26px;stroke-width:2.6}
+.t2-done h3{margin:0;font-size:19px;font-weight:800}
+.t2-done p{margin:3px 0 0;color:var(--t-sub);font-weight:500}
+
+/* 아래 숫자 3개(폰 2개) */
+.t2-nums{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.t2-num{display:block;padding:16px 18px;text-align:left;font:inherit;color:var(--t-text)}
+button.t2-num{cursor:pointer}
+button.t2-num:hover{border-color:#bfe6d6}
+.t2-num small{display:block;font-size:13px;font-weight:700;color:var(--t-sub)}
+.t2-num strong{display:block;margin-top:4px;font-size:28px;font-weight:800;letter-spacing:-.02em}
+.t2-num strong em{font-style:normal;font-size:15px;font-weight:600;color:var(--t-sub);margin-left:3px}
+.t2-num>i{display:block;margin-top:2px;font-style:normal;font-size:13px;color:var(--t-sub);font-weight:500}
+.t2-spark{display:flex;align-items:flex-end;gap:4px;height:30px;margin-top:8px}
+.t2-spark i{flex:1;background:#cdeee0;border-radius:3px}
+.t2-spark i.on{background:var(--t-green)}
+.t2-spark i.later{background:#eef3f1}
+
+/* 학교별 숫자(접힘) */
+.t2-fold{margin-top:14px}
+.t2-fold>summary{display:flex;align-items:center;gap:10px;padding:12px 4px;cursor:pointer;list-style:none;color:var(--t-text)}
+.t2-fold>summary::-webkit-details-marker{display:none}
+.t2-fold>summary small{color:var(--t-sub);font-size:13px}
+.t2-fold>summary .icon{margin-left:auto;width:18px;height:18px;transition:transform .2s}
+.t2-fold[open]>summary .icon{transform:rotate(90deg)}
+
+/* 수업: 만들기 카드 */
+.t2-makes{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:4px 0 0}
+.t2-makes.small{grid-template-columns:repeat(4,minmax(0,1fr))}
+.t2-make{display:grid;justify-items:start;gap:4px;padding:16px 18px;font:inherit;text-align:left;cursor:pointer;color:var(--t-text)}
+.t2-make:hover{border-color:#9fdcc4}
+.t2-make-ic{display:grid;place-items:center;width:40px;height:40px;margin-bottom:6px;border-radius:12px;background:var(--t-green-soft);color:var(--t-green-deep)}
+.t2-make-ic .icon{width:21px;height:21px}
+.t2-make b{font-size:15px;font-weight:800}
+.t2-make small{font-size:13px;color:var(--t-sub)}
+
+/* 관리 → 설정 · 응원 코인 창 */
+.t2-now{display:grid;gap:12px}
+.t2-setting .t2-idle-seg,.t2-cheer-amt{margin:6px 0 10px}
+.t2-cheer-amt{display:flex;gap:6px}
+.t2-cheer-amt button{flex:1}
+.st-cheer{margin-left:auto}
+
+/* PC: 더보기 메뉴는 왼쪽 아래에서 열린다(위쪽 더보기 버튼은 폰에서만 보인다). */
+@media (min-width:861px){
+  .teacher-app.tv2.t2 .tt-tools .tt-more-btn{display:none}
+  .teacher-app.tv2.t2 .tt-tools .tt-menu{position:fixed;left:14px;right:auto;top:auto;bottom:74px;z-index:80}
+}
+@media (max-width:1100px) and (min-width:861px){
+  .t2-search{width:200px}
+  .t2-makes,.t2-makes.small{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+/* 폰: 아래 탭 5개(선생님 권한은 4개) · 맨 위는 검색 + 더보기 한 줄, 그 아래 학교 칩 한 줄 */
+@media (max-width:860px){
+  .teacher-app.tv2.t2 .t2-top{flex-wrap:wrap;gap:8px}
+  .t2-search{order:1;flex:1 1 0;width:auto}
+  .teacher-app.tv2.t2 .tt-tools{order:2}
+  .teacher-app.tv2.t2 .tt-scope{order:3;flex:1 1 100%}
+  .teacher-app.tv2.t2 .tt-more-btn{width:42px;height:42px;padding:0;justify-content:center}
+  .teacher-app.tv2.t2 .tt-more-btn .t2-more-ic{display:inline-flex}
+  .teacher-app.tv2.t2 .tt-more-btn .t2-more-tx{display:none}
+  .t2-search kbd{display:none}
+  .teacher-app.tv2.t2 .tv2-bottom-nav{grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr)}
+  .teacher-app.tv2.t2 .tv2-bottom-nav .tv2-tab{position:relative}
+  .teacher-app.tv2.t2 .tv2-bottom-nav .nav-count{position:absolute;top:2px;left:calc(50% + 4px);min-width:20px;height:20px;padding:0 6px;border-radius:10px;background:var(--t2-red);color:#fff;font-size:11px;font-style:normal;font-weight:800;display:grid;place-items:center}
+  .t2-progress{padding:12px 16px}
+  .t2-progress small{display:none}
+  .t2-todo{grid-template-columns:40px minmax(0,1fr);gap:10px 12px;padding:14px}
+  .t2-ic{width:40px;height:40px;border-radius:12px}
+  .t2-todo h3{font-size:15px}
+  .t2-todo p{white-space:normal}
+  .t2-acts{grid-column:1/-1;flex-wrap:nowrap}
+  .teacher-app.tv2.t2 .t2-acts .btn{flex:1;height:40px;justify-content:center}
+  .teacher-app.tv2.t2 .t2-acts .btn.t2-ghost{flex:0 0 auto}
+  .t2-nums{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+  .t2-num-3{display:none!important}
+  .t2-num{padding:14px}
+  .t2-num strong{font-size:24px}
+  .t2-makes,.t2-makes.small{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+  .t2-make{padding:14px}
+}

@@ -46,6 +46,7 @@ export const STATE_BUDGET_KB = {
   autoclean: 5,             // V13.244 자동 정리 내역(server/autoclean.mjs): 최근 20줄 { at, d: [{ k, n, kb, t }] } + 합계(한 줄 약 0.1~0.2KB, 20줄 고정).
   storageTrims: 30,
   battleSettings: 5,
+  teacherSettings: 2,       // V13.259 선생님 화면 설정 { idle_days: 3 | 5 | 7 }(관리자가 관리 → 설정에서 바꿈). 칸 하나라 크기가 정해져 있다.
   schools: 30,
   schema_version: 1,
   test_seed: 50,            // 테스트 앱(env.test)에서만.
@@ -91,7 +92,10 @@ export const RESPONSE_BUDGET_KB = {
   // 상태(state)에 새 묶음을 만들지 않는다(책은 코드에 있음). 단원 답은 단원마다 한 번 만들어 둔다(server/shared-books.mjs).
   shared_unit: 20,              // GET /api/shared-words?book=&unit=: 단원 하나(가장 큰 DAY 약 61단어)
   // V13.252 GET /api/teacher/overview: 전체 보기(학교별 숫자 + 학생마다 표 칸 약 0.25KB). 상태에 저장하지 않는 1분 캐시(선생님마다, 50개 상한).
-  teacher_overview: 120
+  teacher_overview: 120,
+  // V13.259 GET /api/teacher/todo: 오늘 할 일 네 가지(이의신청 30묶음 · 새 가입 60명 · 끝난 시험 40개 · 쉰 학생 300명 상한, 한 줄 약 0.1~0.2KB).
+  // 상태에 저장하지 않는 1분 캐시(선생님마다, 50개 상한). 처리 표시는 선생님 프로필의 학교별 작은 칸(profile.todo_marks, 학교 수만큼).
+  teacher_todo: 60
 };
 
 // 화면이 서버에 자동으로 묻는 간격(setInterval 안에서 api 호출)의 하한(ms).

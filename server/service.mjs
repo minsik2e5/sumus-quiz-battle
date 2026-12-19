@@ -70,6 +70,7 @@ import { arenaPeers, arenaInviteFor, myLiveRoom, liveOpen, liveInvite, liveJoin,
 import { elementOf } from '../public/modules/battle-fx.js';
 import { openParties, newPartyCode, partyTicket, tidyParties, partyPlayer, partyPlaysLeft, settleParty, partyReportPending, undoParty } from './party.mjs';
 import { PARTY } from './party-engine.mjs';
+import { teacherTodo, markTodo, setTeacherSettings, clearTodoCache, idleDays, CHEER_AMOUNTS, CHEER_MAX } from './teacher-todo.mjs';
 import { teacherGate, recordTeacherAction, isAdmin, teacherAccountsView, createTeacherAccount, updateTeacherAccount, resetTeacherPassword } from './teacher-roles.mjs';
 import { STREAK_GUARD, guardDayKeys, guardView, guardPlan, studyDayNums } from '../public/modules/streak-guard.js';
 export const APP_VERSION = packageInfo.version;
@@ -1559,6 +1560,42 @@ async function serviceRoutes(state, method, path, body, token, options = {}) {
     requireRole(p, 'teacher');
     if (method !== 'GET') fail('요청 방식을 확인해주세요.', 405);
     return { ...teacherOverview(state, p, { schools: teacherAllSchools(state, p), sameSchool, dayKey, weekStart: rankingWeek, lastActiveAt }), server_time: Date.now() };
+  }
+  // V13.259 선생님 화면 2.0 ② 오늘 할 일(server/teacher-todo.mjs). 보기는 GET(1분 캐시, 전체 보기 요약의 마지막 활동을 그대로 씀).
+  // 처리 POST는 이 선생님 프로필의 학교별 표시(todo_marks)만 바꾸거나, 고른 학생(300명까지)에게만 응원 코인을 준다. 전체 학생을 훑지 않는다.
+  if (path === '/teacher/todo' || path.startsWith('/teacher/todo/') || path === '/teacher/settings') {
+    requireRole(p, 'teacher');
+    const schools = teacherAllSchools(state, p);
+    if (path === '/teacher/todo') {
+      if (method !== 'GET') fail('요청 방식을 확인해주세요.', 405);
+      const overview = () => teacherOverview(state, p, { schools, sameSchool, dayKey, weekStart: rankingWeek, lastActiveAt });
+      return { ...teacherTodo(state, p, { schools, sameSchool, dayKey, overview }), server_time: Date.now() };
+    }
+    if (path === '/teacher/todo/done' && method === 'POST') return markTodo(p, schools, body, dayKey);
+    if (path === '/teacher/todo/cheer' && method === 'POST') {
+      const amount = Number(body.amount);
+      if (!CHEER_AMOUNTS.includes(amount)) fail(`응원 코인은 ${CHEER_AMOUNTS.join(' · ')}개 중에서 골라 주세요.`);
+      const ids = new Set((Array.isArray(body.student_ids) ? body.student_ids : []).map(value => str(value, 80)).filter(Boolean));
+      if (!ids.size) fail('응원 코인을 받을 학생을 골라 주세요.');
+      if (ids.size > CHEER_MAX) fail(`한 번에 ${CHEER_MAX}명까지 줄 수 있어요.`);
+      const mine = new Map(schools.map(s => [s.id, s]));
+      const targets = state.profiles.filter(x => ids.has(x.id) && isRankedStudent(x) && mine.get(schoolForProfile(state, x)?.id)?.division === x.division);
+      if (!targets.length) fail('맡은 학교 학생만 받을 수 있어요.', 403);
+      const now = Date.now(), note = str(body.note, 60) || '보고 싶어요! 다시 같이 공부해요';
+      for (const x of targets) giveGift(x, { id: randomUUID(), kind: 'coins', amount, note, from: p.id, fromName: p.display_name || '선생님', now });
+      const schoolIds = [...new Set(targets.map(x => schoolForProfile(state, x).id))];
+      const label = targets.length === 1 ? targets[0].display_name : `${targets[0].display_name} 외 ${targets.length - 1}명`;
+      p.gifts_sent = [...(p.gifts_sent || []), { at: now, amount, count: targets.length, label, note: note.slice(0, 40), school_id: schoolIds[0] }].slice(-30);
+      markTodo(p, schools, { kind: 'idle', school_ids: schoolIds }, dayKey, now);
+      return { sent: targets.length, amount, total: targets.length * amount, school_ids: schoolIds, display_name: label,
+        _push: [{ to: targets.map(x => x.id), title: `🎁 ${p.display_name || '선생님'}의 선물이 도착했어요`, body: `응원 코인 ${amount}개 · ${note}`, url: '/?go=home', tag: 'gift' }] };
+    }
+    if (path === '/teacher/settings' && method === 'GET') return { teacher_settings: { idle_days: idleDays(state) } };
+    if (path === '/teacher/settings' && method === 'POST') {
+      if (!isAdmin(p)) fail('관리자만 할 수 있는 일이에요.', 403);
+      return setTeacherSettings(state, body);
+    }
+    fail('요청 방식을 확인해주세요.', 405);
   }
   // V13.215 선생님 결과 분석 탭(연습 기록 · 실전시험 결과 30개씩)과 학생 기록 창. 보기 전용 GET, 맡은 학교 · 부서의 진짜 학생만
   // (미리보기 계정 제외, 첫 화면과 같은 거르기).
@@ -3227,8 +3264,10 @@ async function serviceRoutes(state, method, path, body, token, options = {}) {
     requireRole(p, 'teacher');
     const disputeId = path.split('/')[2];
     const dispute = state.meaningDisputes.find(item => item.id === disputeId);
-    const school = activeTeacherSchool(state, p);
-    if (!dispute || !school || dispute.school_id !== school.id || dispute.division !== activeTeacherDivision(p)) fail('현재 학교의 이의제기를 찾을 수 없습니다.', 404);
+    // V13.259 오늘 할 일 카드는 전체 보기(맡은 모든 학교)에서도 처리한다: 지금 고른 학교가 아니어도 맡은 학교 · 부의 이의제기면 된다.
+    const school = teacherAllSchools(state, p).find(s => s.id === dispute?.school_id && s.division === dispute?.division);
+    if (!dispute || !school) fail('맡은 학교의 이의제기를 찾을 수 없습니다.', 404);
+    clearTodoCache();
     if (dispute.status !== 'pending') return { dispute, resolved: 0 };
     const action = str(body.action, 24);
     const now = Date.now();

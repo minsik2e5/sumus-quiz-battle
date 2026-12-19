@@ -35,6 +35,14 @@ function addMultiSchool(state, now = Date.now()) {
   add('mx-w3', '이슬', wonil, 'middle', '중3', 'rabbit', [5], { self_signup: true, created_at: now - 2 * DAY });
   add('mx-b1', '노을', seonbu, 'high', '고1A', 'fox', [0, 1]);
   add('mx-b2', '새벽', seonbu, 'high', '고1B', 'bear', [4]);
+  // V13.259 오늘 할 일 사진용: 5일 넘게 쉰 학생 · 뜻 이의신청 1건 · 오늘 끝난 실전시험 1개, 선생님 2는 선생님 권한(원일중 · 선부고만).
+  add('mx-w4', '마루', wonil, 'middle', '중2', 'bear', [8]);
+  add('mx-b3', '바다', seonbu, 'high', '고1A', 'penguin', [7]);
+  state.sessions.push({ id: 'mx-test-b1', student_id: 'mx-b1', created_at: now - 2 * 3600000, ended_at: now - 2 * 3600000, run_mode: 'test', total: 25, correct: 23, answered_count: 25, xp: 100, reward_points: 50, range_codes: ['24'], mode: 'write_meaning', score: 92, division: 'high', school_id: seonbu.id, school: seonbu.name, grade: '고1A' });
+  state.meaningDisputes = state.meaningDisputes || [];
+  state.meaningDisputes.push({ id: 'mx-dispute-1', student_id: 'mx-b1', division: 'high', school_id: seonbu.id, school: seonbu.name, class_name: '고1A', source_type: 'practice', source_id: 'mx-b1-0', source_key: 'q0', word_id: 'mx-word-grant', word: 'grant', meaning: '주다, 수여하다', answer: '허락하다', answer_normalized: '허락하다', status: 'pending', created_at: now - 3 * 3600000 });
+  const t2 = state.profiles.find(p => p.id === 'test-teacher2');
+  if (t2) Object.assign(t2, { teacher_role: 'teacher', school_ids: [wonil.id, seonbu.id], division_ids: ['middle', 'high'], active_division: 'middle', active_school_id: wonil.id });
   for (const id of ['test-s1', 'test-s2']) state.sessions.push({ id: `mx-today-${id}`, student_id: id, created_at: now - 1800000, total: 20, correct: 17, answered_count: 20, xp: 100, reward_points: 50, range_codes: ['24'], mode: 'eng2mean', score: 85, division: 'high', school_id: 'danwon-high', school: '단원고', grade: '고1A' });
 }
 const BASE = `http://127.0.0.1:${PORT}`;
@@ -113,16 +121,22 @@ export const SCENES = [
   // 계정 · 미리보기 · 펫 도감은 "더보기" 메뉴 안. 전체 보기는 보는 범위 칩의 "전체".
   S('t-dashboard', 'tteacher', ''),
   S('t-today-all', 'tteacher', 'sel:[data-scope=all];wait:1500'),
-  S('t-make', 'tteacher', 'sel:.tt-make summary'),
+  S('t-make', 'tteacher', 'go:class'),
+  S('t-class-all', 'tteacher', 'sel:[data-scope=all];go:class;wait:1200'),
+  S('t-admin-settings', 'tteacher', 'go:admin-settings;wait:800'),
+  S('t-admin-codes', 'tteacher', 'go:admin-codes'),
+  S('t-grammar', 'tteacher', 'go:grammar'),
+  S('t-today-teacher-role', 'tteacher2', 'wait:1500'),
+  S('t-search', 'tteacher', 'sel:#t2-search;fill:#t2-search=테스트;wait:1200'),
   S('t-more', 'tteacher', 'sel:.tt-more summary'),
-  S('t-notice', 'tteacher', 'sel:.tt-make summary;act:notice'),
-  S('t-gift', 'tteacher', 'sel:.tt-make summary;act:gift'),
+  S('t-notice', 'tteacher', 'go:class;act:notice'),
+  S('t-gift', 'tteacher', 'go:class;act:gift'),
   S('t-account', 'tteacher', 'sel:.tt-more summary;act:account'),
-  S('t-reward-events', 'tteacher', 'sel:.tt-make summary;act:reward-events'),
-  S('t-timing-daily', 'tteacher', 'sel:.tt-make summary;act:timing-daily'),
+  S('t-reward-events', 'tteacher', 'go:class;act:reward-events'),
+  S('t-timing-daily', 'tteacher', 'go:class;act:timing-daily'),
   S('t-student-detail', 'tteacher', 'sel:[data-student=test-s2]'),
   S('t-class-tv', 'tteacher', 'act:class-tv;wait:1200'),
-  S('t-party-new', 'tteacher', 'sel:.tt-make summary;act:party-new'),
+  S('t-party-new', 'tteacher', 'go:class;act:party-new'),
   S('t-students', 'tteacher', 'sel:nav [data-go=students]'),
   S('t-students-all', 'tteacher', 'sel:[data-scope=all];sel:nav [data-go=students];wait:1500'),
   S('t-books', 'tteacher', 'go:books'),

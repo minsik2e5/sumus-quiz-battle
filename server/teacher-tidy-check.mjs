@@ -34,7 +34,7 @@ async function withBrowserStubs(run) {
 }
 
 // 운영 크기 상태(강서고 44명) + 맡은 학교 전체(중등 + 고등) 선생님 + 원일중 · 단원고 학생.
-function tidyState(now) {
+export function tidyState(now) {
   const state = teacherHomeState(now);
   const allIds = state.schools.filter(s => s.active !== false).map(s => s.id);
   state.profiles.push(
@@ -61,7 +61,7 @@ function tidyState(now) {
 export async function runTeacherTidyChecks(assert, expectStatus) {
   const now = Date.now();
   const state = tidyState(now);
-  const teacherSrc = source('../public/modules/teacher.js'), appSrc = source('../public/app.js'), css = source('../public/v13252.css'), service_ = source('./service.mjs');
+  const teacherSrc = source('../public/modules/teacher.js'), appSrc = source('../public/app.js'), css = source('../public/v13252.css') + source('../public/v13259.css'), service_ = source('./service.mjs');
 
   /* ---------- 서버: 전체 보기 요약 ---------- */
   clearOverviewCache();
@@ -106,6 +106,7 @@ export async function runTeacherTidyChecks(assert, expectStatus) {
   await withBrowserStubs(async stub => {
     const ui = await import('../public/modules/teacher.js');
     const overviewUi = await import('../public/modules/teacher-overview.js');
+    const todayUi = await import('../public/modules/teacher-today.js');
     // 학교마다 그 학교를 고른 화면의 숫자 = 전체 보기의 그 학교 줄.
     for (const row of fresh.schools) {
       await service(state, 'PATCH', '/teacher/school', { school_id: row.id }, 'tt-all-token');
@@ -120,30 +121,30 @@ export async function runTeacherTidyChecks(assert, expectStatus) {
     const b = await service(state, 'GET', '/bootstrap', {}, 'tt-all-token');
     const A = { data: b, tab: 'dashboard', school: b.profile.active_school, ranges: {}, teacherAll: false };
 
-    // 탭 4개 · 한 줄 글자 · 예전 탭 이름도 열린다.
-    assert(ui.TEACHER_TABS.join() === 'dashboard,students,results,books', 'V13.252 선생님 탭 4개: 오늘 · 학생 · 결과 · 단어');
-    const labels = [...teacherSrc.matchAll(/\['(dashboard|students|results|books)', '([^']+)', '[a-z]+'\]/g)].map(m => m[2]);
-    assert(labels.join() === '오늘,학생,결과,단어' && labels.every(l => l.length <= 2 && !/\s/.test(l)), 'V13.252 폰 아래 탭 글자는 두 글자 한 줄');
+    // V13.259 메뉴 5개(오늘 · 학생 · 수업 · 결과 · 관리), 관리는 관리자만. 글자는 두 글자 한 줄, 예전 탭 이름도 열린다.
+    assert(ui.TEACHER_TABS.join() === 'dashboard,students,class,results,admin', 'V13.259 선생님 메뉴 5개: 오늘 · 학생 · 수업 · 결과 · 관리');
+    const labels = [...teacherSrc.matchAll(/\['(dashboard|students|class|results|admin)', '([^']+)', '[a-z]+'\]/g)].map(m => m[2]);
+    assert(labels.join() === '오늘,학생,수업,결과,관리' && labels.every(l => l.length <= 2 && !/\s/.test(l)), 'V13.259 폰 아래 탭 글자는 두 글자 한 줄');
     const page = ui.teacherPage(A);
     const bottom = page.slice(page.indexOf('<nav class="tv2-bottom-nav"'));
-    assert((bottom.match(/data-go="/g) || []).length === 4 && (page.match(/<nav aria-label="교사 메뉴">[\s\S]*?<\/nav>/)?.[0].match(/data-go="/g) || []).length === 4, 'V13.252 옆 메뉴 · 폰 아래 탭 모두 4개');
-    assert(/\.tv2-bottom-nav\{grid-template-columns:repeat\(4,minmax\(0,1fr\)\)\}/.test(css) && /\.tv2-tab span\{white-space:nowrap/.test(css) && source('./build-assets.mjs').includes('"v13252.css"'), 'V13.252 폰 아래 탭 4칸, 글자는 줄을 바꾸지 않는다');
-    for (const tab of ['tournaments', 'disputes', 'petdex']) { A.tab = tab; assert(ui.teacherPage(A).includes('class="tv2-tab active"') || tab === 'petdex', `V13.252 예전 탭 ${tab}도 열리고 묶인 탭(결과 · 단어)이 켜진다`); }
+    assert((bottom.match(/data-go="/g) || []).length === 5 && (page.match(/<nav aria-label="교사 메뉴">[\s\S]*?<\/nav>/)?.[0].match(/data-go="/g) || []).length === 5, 'V13.259 관리자는 옆 메뉴 · 폰 아래 탭 모두 5개');
+    assert(/\.tv2-bottom-nav\{grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:minmax\(0,1fr\)\}/.test(css) && /\.tv2-tab span\{white-space:nowrap/.test(css) && source('./build-assets.mjs').includes('"v13259.css"'), 'V13.259 폰 아래 탭은 메뉴 수만큼 칸, 글자는 줄을 바꾸지 않는다');
+    for (const tab of ['tournaments', 'disputes', 'petdex']) { A.tab = tab; assert(ui.teacherPage(A).includes('class="tv2-tab active"') || tab === 'petdex', `V13.259 예전 탭 ${tab}도 열리고 묶인 메뉴(수업 · 관리)가 켜진다`); }
 
     // 위쪽 한 줄: 보는 범위 칩 · 반 칩 · 더보기. 중등/고등 스위치와 학교 고르기 칸은 없다.
     A.tab = 'dashboard';
     const top = ui.teacherPage(A);
     assert(top.includes('data-scope="all"') && b.all_schools.every(s => top.includes(`data-scope="${s.id}"`)) && top.includes('aria-label="중등"') && top.includes('aria-label="고등"') && !top.includes('data-teacher-division') && !top.includes('id="teacher-school"'), 'V13.252 위쪽은 보는 범위 칩 한 줄(전체 · 중등 · 고등 묶음), 중등/고등 스위치 없음');
     assert(top.includes('data-scope-class=""') && top.includes('data-scope-class="고1A"') && top.includes('class="tt-pop tt-more"') && top.includes('id="preview-grade"') && top.includes('data-action="logout"') && top.includes('data-action="account"') && top.includes('data-go="petdex"'), 'V13.252 학교를 고르면 반 칩, 계정 · 로그아웃 · 미리보기 · 펫 도감은 더보기');
-    assert(top.indexOf('class="tv2-today tt-nums"') < top.indexOf('id="care-panel"') && !top.includes('rev-entry-v13142') && !top.includes('tmd-entry-v13192') && top.includes('class="tt-pop tt-make"'), 'V13.252 오늘: 숫자 3개 → 챙겨 볼 학생, 색 배너 대신 만들기 메뉴');
-    assert((top.match(/class="tt-num/g) || []).length === 3 && top.includes('오늘 공부한 학생') && top.includes('이번 주 맞힌 단어') && top.includes('처리할 일'), 'V13.252 오늘 맨 위 숫자 3개');
+    assert(top.indexOf('class="t2-nums"') > 0 && !top.includes('id="care-panel"') && !top.includes('rev-entry-v13142') && !top.includes('tmd-entry-v13192') && !top.includes('class="tt-pop tt-make"') && /오늘 할 일을 모으는 중|class="t2-todos"|오늘 할 일 끝/.test(top), 'V13.259 오늘: 할 일 카드(또는 모으는 중 · 끝) → 숫자, 색 배너 · 만들기 메뉴는 수업으로');
+    assert((top.match(/class="t2-num[" ]/g) || []).length === 3 && top.includes('오늘 공부한 학생') && top.includes('이번 주 맞힌 단어') && top.includes('이번 주 시험'), 'V13.259 오늘 아래 숫자 3개(폰은 2개)');
     A.scopeClass = '고1A';
-    const cls = ui.teacherPage(A), n1a = ui.todayNumbers(b, '고1A');
-    assert(n1a.students === b.profiles.filter(p => p.active && p.class_name === '고1A').length && cls.includes(`/${n1a.students}명`), 'V13.252 반 칩을 고르면 숫자 · 챙겨 볼 학생이 그 반만');
+    const cls = ui.teacherPage(A), n1a = ui.todayNumbers(b, '고1A'), f1a = todayUi.todayFigures(A, false, '고1A', fresh);
+    assert(n1a.students === b.profiles.filter(p => p.active && p.class_name === '고1A').length && f1a.students === fresh.students.filter(r => r.active && r.school_id === 'gangseo-high' && r.class_name === '고1A').length && cls.includes('data-scope-class="고1A"'), 'V13.259 반 칩을 고르면 숫자 · 할 일이 그 반만');
     A.scopeClass = '';
 
     // 이모지 · 영어 라벨 없음, 큰 버튼은 화면마다 하나(펫 도감은 펫 그림 화면이라 뺀다).
-    for (const tab of ['dashboard', 'students', 'results', 'tournaments', 'books', 'disputes']) {
+    for (const tab of ['dashboard', 'students', 'class', 'results', 'grammar', 'tournaments', 'books', 'disputes', 'admin', 'admin-settings']) {
       A.tab = tab;
       const html = ui.teacherPage(A);
       assert(!EMOJI.test(html.replace(/<svg[\s\S]*?<\/svg>/g, '')), `V13.252 ${tab}: 이모지 없음`);
@@ -159,7 +160,8 @@ export async function runTeacherTidyChecks(assert, expectStatus) {
     ui.teacherPage(A);
     for (let i = 0; i < 20 && !overviewUi.teacherOverview().data; i++) await new Promise(r => setTimeout(r, 5));
     const allToday = ui.teacherPage(A);
-    assert(allToday.includes(`${fresh.totals.today}<em>/${fresh.totals.students}명`) && (allToday.match(/class="tt-school-row" role="row" data-scope="/g) || []).length === fresh.schools.length && allToday.includes('data-scope-student="') && !allToday.includes('data-scope-class='), 'V13.252 전체 보기 오늘: 숫자는 학교별 합, 학교별 한 줄(누르면 그 학교), 챙겨 볼 학생은 학교 · 반과 함께');
+    const fAll = todayUi.todayFigures(A, true, '', fresh);
+    assert(fAll.today === fresh.totals.today && fAll.students === fresh.totals.students && allToday.includes('class="t2-fold"') && (allToday.match(/class="tt-school-row" role="row" data-scope="/g) || []).length === fresh.schools.length && !allToday.includes('data-scope-class='), 'V13.259 전체 보기 오늘: 숫자는 학교별 합, 학교별 한 줄 표는 접어서 아래에(누르면 그 학교)');
     A.tab = 'students';
     const allStudents = ui.teacherPage(A);
     assert((allStudents.match(/<tr class="(off)?"><td class="tv2-cell-name">/g) || []).length === fresh.students.length && allStudents.includes('<th><button type="button" data-student-sort="school"') && allStudents.includes('data-label="학교"') && allStudents.includes('id="student-search"') && allStudents.includes('data-pick-school="add-student"'), 'V13.252 전체 보기 학생: 모든 학교 학생 한 표(학교 · 반 열 · 검색), 학생 등록은 학교부터');
@@ -168,8 +170,8 @@ export async function runTeacherTidyChecks(assert, expectStatus) {
       const html = ui.teacherPage(A);
       assert(html.includes('학교를 골라 주세요') && fresh.schools.every(s => html.includes(`data-scope="${s.id}"`)) && !html.includes('id="vocab-table"') && !html.includes('id="results-search"'), `V13.252 전체 보기 ${tab}: 범위 이름이 학교마다 달라 학교를 먼저 고른다`);
     }
-    A.tab = 'dashboard';
-    assert(ui.teacherPage(A).includes('data-pick-school="notice"') && ui.teacherPage(A).includes('data-pick-school="gift"') && ui.teacherPage(A).includes('data-pick-school="party-new"'), 'V13.252 전체 보기 만들기: 학교가 필요한 공지 · 코인 선물 · 교실 게임은 학교부터');
+    A.tab = 'class';
+    assert(ui.teacherPage(A).includes('data-pick-school="notice"') && ui.teacherPage(A).includes('data-pick-school="gift"') && ui.teacherPage(A).includes('data-pick-school="party-new"'), 'V13.259 전체 보기 수업: 학교가 필요한 공지 · 코인 선물 · 교실 게임은 학교부터');
     overviewUi.clearTeacherOverview();
   });
   assert(appSrc.includes('function chooseTeacherScope(') && appSrc.includes('function pickSchoolModal(') && appSrc.includes('if (d.scope !== undefined) return chooseTeacherScope(d.scope);') && appSrc.includes("localStorage.setItem('sumus:teacher-all:'") && appSrc.includes('clearTeacherOverview();'), 'V13.252 app.js: 칩으로 범위를 바꾸고(이 폰에 기억), 학교가 필요한 기능은 학교를 고른 뒤 연다');
