@@ -51,7 +51,7 @@ export async function runAppAuditFixChecks(assert) {
   {
     const dir = fileURLToPath(new URL('../public/modules/', import.meta.url));
     const files = [...readdirSync(dir).filter(f => f.endsWith('.js')).map(f => ['modules/' + f, readFileSync(dir + f, 'utf8')]),
-      ...['app.js', 'student-enhancements.js', 'teacher-enhancements.js', 'practice-enhancements.js', 'index.html'].map(f => [f, source('../public/' + f)])];
+      ...['app.js', 'student-enhancements.js', 'practice-enhancements.js', 'index.html'].map(f => [f, source('../public/' + f)])];
     const bad = files.filter(([, text]) => /<[a-z][^<>`]*\son(click|submit|error|load|input|change|keydown|keyup|focus|blur)\s*=\s*["'\\]/i.test(text)).map(([f]) => f);
     const app = source('../public/app.js');
     assert(!bad.length, `V13.243.2 화면 HTML에 인라인 이벤트 속성(onclick · onsubmit 등)을 쓰지 않는다: ${bad.join(', ')}`);

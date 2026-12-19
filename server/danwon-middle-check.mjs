@@ -180,8 +180,9 @@ export async function runDanwonMiddleChecks(assert, expectStatus) {
   const mvRow = (await boot('qa-dm-teacher')).profiles.find(x => x.id === 'qa-dm-mv');
   assert(mvRow?.class_name === '중2' && mvRow.stats.practice_count === mvBefore.stats.practice_count && mvRow.stats.points_balance === mvBefore.stats.points_balance, 'V13.250 선생님 단원중 학생 관리에 옮긴 학생이 연습 수 · 코인 그대로 보인다');
   // 학생 정보 창: 학교를 바꾸면 반 목록이 그 학교 것으로(app.js student-update school_id change → schoolClasses).
-  const app = source('../public/app.js');
-  assert(app.includes("updForm.elements.school_id?.addEventListener('change'") && app.includes('schoolClasses({ id: event.target.value, division: A.data.profile.active_division })')
+  // V13.261 옛 학생 정보 창은 지웠다: 학생 상세 창(teacher-students.js)의 학교 고르기 → 반 목록이 그 학교 것, 같은 반이 있으면 그대로.
+  const app = source('../public/app.js'), stUi = source('../public/modules/teacher-students.js');
+  assert(app.includes("if (input.id === 'st2-mv-school') { A.stMvSchool = input.value;") && stUi.includes('schoolClasses({ id: mvSchool, division })') && stUi.includes('classes.includes(s.class_name) ? s.class_name : classes[0]')
     && schoolClasses({ id: 'danwon-middle', division: 'middle' }).join() === '중2,중3,예비고1' && schoolClasses({ id: 'danwon-middle', division: 'middle' }).includes('중2'),
     'V13.250 학생 정보 창에서 학교를 단원중으로 바꾸면 반 목록이 단원중 것(중2 · 중3 · 예비고1)으로 바뀌고 중2는 그대로 남는다');
   await expectStatus(400, () => service(state, 'PATCH', '/students/qa-dm-b', { school_id: 'danwon-middle', class_name: '고1A' }, tt), 'V13.250 단원중에는 고1A 반이 없다');

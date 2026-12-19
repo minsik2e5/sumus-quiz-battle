@@ -128,15 +128,16 @@ export async function runTeacherHomeChecks(assert, expectStatus) {
 
   // 5. 화면 소스: 그 탭 · 창을 열 때 새 GET으로 받는다.
   const teacher = source('../public/modules/teacher.js'), records = source('../public/modules/teacher-records.js');
-  const enh = source('../public/teacher-enhancements.js'), app = source('../public/app.js'), sessions = source('../public/modules/sessions.js');
-  const resultsFn = teacher.slice(teacher.indexOf('function results(A)'), teacher.indexOf('function trimPanel(A)'));
+  const enh = source('../public/modules/teacher-students.js'), app = source('../public/app.js'), sessions = source('../public/modules/sessions.js');
+  const resultsFn = teacher.slice(teacher.indexOf('function resultsFlow(A)'), teacher.indexOf('function trimPanel(A)'));
   assert(resultsFn.includes('teacherRecords({') && !resultsFn.includes('A.data.sessions'), 'V13.215 결과 분석 탭은 GET /teacher/records(teacherRecords)로 받고 첫 화면 기록을 훑지 않는다');
   assert(records.includes("api('/teacher/records?") && records.includes("api('/teacher/student-detail/") && !/setInterval/.test(records) && /FRESH_MS = 60000/.test(records),
     'V13.215 새 GET은 탭을 열 때만 묻고(자동 반복 없음) 1분 동안 같은 조건을 다시 묻지 않는다(캐시)');
   assert(/session_digest\?\.students/.test(teacher.slice(teacher.indexOf('function lastActivityMap'), teacher.indexOf('export function agoLabel'))) && /session_digest\?\.students/.test(teacher.slice(teacher.indexOf('function weekWork'), teacher.indexOf('function careGroups'))),
     'V13.215 대시보드 · 학생 관리 · 이번 주 요약은 session_digest로 센다');
-  assert(enh.includes('await teacherStudentDetail(id)') && enh.includes('detail?.word_mastery') && enh.includes('detail?.recent') && app.includes('await teacherStudentDetail(id)'),
-    'V13.215 학생 기록 창은 열 때 GET /teacher/student-detail/:id로 최근 연습 · 시험범위 정복을 받는다');
+  // V13.261 옛 기록 창(teacher-enhancements.js)은 지웠다: 학생 이름은 어디서나 상세 창을 열고, 그 창은 GET /teacher/student-card/:id로 받는다.
+  assert(enh.includes("api('/teacher/student-card/' + encodeURIComponent(id))") && enh.includes('card.word_mastery?.mastered') && enh.includes('card.recent.length') && app.includes('if (d.student) return stOpen(d.student);'),
+    'V13.215 학생 기록 창은 열 때 GET(V13.261부터 /teacher/student-card/:id)으로 최근 연습 · 시험범위 정복을 받는다');
   assert(sessions.includes('findTeacherRecord(sessionId)') && /if \(!session \|\| session\.details_omitted\)|if \(session && !session\.details_omitted\) return session;/.test(sessions) /* v13.216부터 두 번째 모양 */, 'V13.215 결과 분석 탭의 기록도 답안 보기가 열린다(없으면 GET /sessions/:id)');
   assert(/markTeacherRecordsStale\(\)/.test(app.slice(app.indexOf('async function refresh()'), app.indexOf('async function refresh()') + 600)) && /clearTeacherRecords\(\);\s*await refresh\(\);/.test(app),
     'V13.215 첫 화면을 다시 받으면(재채점 · 학생 정보 변경) 결과 분석 기록도 다시 받고, 학교 · 부서를 바꾸면 비운다');

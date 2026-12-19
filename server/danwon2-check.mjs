@@ -170,9 +170,9 @@ export async function runDanwon2Checks(assert, expectStatus) {
   assert(/^\d{4}$/.test(party?.party?.code || ''), 'V13.247 교실 게임을 단원고2 고2 대상으로 연다');
 
   /* ---------- 화면 ---------- */
-  const app = source('../public/app.js'), teacher = source('../public/modules/teacher.js'), enh = source('../public/teacher-enhancements.js'), partyTv = source('../public/modules/party-tv.js'), studentUi = source('../public/modules/student.js');
+  const app = source('../public/app.js'), teacher = source('../public/modules/teacher.js'), enh = source('../public/modules/teacher-students.js'), partyTv = source('../public/modules/party-tv.js'), studentUi = source('../public/modules/student.js');
   assert(!/\['고1A',\s*'고1B'\]/.test(app + teacher + enh + partyTv) && !/\['고1A','고1B'\]/.test(app + teacher + enh + partyTv), 'V13.247 화면의 반 목록은 고1A · 고1B를 박아 두지 않고 학교별 목록(school-classes.js)을 쓴다');
-  assert(app.includes('schoolClasses(activeSchoolRef())') && teacher.includes('schoolClasses(activeSchoolRef(A)).map(c =>') && enh.includes('schoolClasses({ id: p.school_id') && partyTv.includes('gradeTargets({ id: A.data.profile.active_school_id') && app.includes('tournamentTargets(activeSchoolRef())'),
+  assert(app.includes('schoolClasses(activeSchoolRef())') && teacher.includes('schoolClasses(activeSchoolRef(A)).map(c =>') && enh.includes('schoolClasses({ id: mvSchool') && partyTv.includes('gradeTargets({ id: A.data.profile.active_school_id') && app.includes('tournamentTargets(activeSchoolRef())'),
     'V13.247 학생 등록 · 반 옮기기 · 미리보기 · 시험 대상 · 대회 · 교실 게임 대상이 학교별 반 목록을 쓴다');
   assert(studentUi.includes("['고2','고2']"), 'V13.247 순위 학년에 고2');
 }

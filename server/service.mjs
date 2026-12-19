@@ -72,6 +72,7 @@ import { elementOf } from '../public/modules/battle-fx.js';
 import { openParties, newPartyCode, partyTicket, tidyParties, partyPlayer, partyPlaysLeft, settleParty, partyReportPending, undoParty } from './party.mjs';
 import { PARTY } from './party-engine.mjs';
 import { teacherTodo, markTodo, setTeacherSettings, clearTodoCache, idleDays, CHEER_AMOUNTS, CHEER_MAX } from './teacher-todo.mjs';
+import { resultsList, resultItem, clearResultsCache } from './teacher-results.mjs';
 import { teacherGate, recordTeacherAction, isAdmin, teacherAccountsView, createTeacherAccount, updateTeacherAccount, resetTeacherPassword } from './teacher-roles.mjs';
 import { STREAK_GUARD, guardDayKeys, guardView, guardPlan, studyDayNums } from '../public/modules/streak-guard.js';
 export const APP_VERSION = packageInfo.version;
@@ -1355,6 +1356,7 @@ export async function service(state, method, path, body, token, options = {}) {
   const gate = teacherGate(state, method, path, token);
   const out = await serviceRoutes(state, method, path, body, token, options);
   if (gate) recordTeacherAction(state, gate, { method, path, body, out });
+  if (gate && method !== 'GET') clearResultsCache(); // V13.261 결과 화면(1분 캐시)이 선생님이 고친 것(재채점 · 이의제기 · 시험 만들기)을 바로 보이게
   return out;
 }
 async function serviceRoutes(state, method, path, body, token, options = {}) {
@@ -1688,6 +1690,28 @@ async function serviceRoutes(state, method, path, body, token, options = {}) {
       return setTeacherSettings(state, body);
     }
     fail('요청 방식을 확인해주세요.', 405);
+  }
+  // V13.261 선생님 화면 2.0 ④ 결과(server/teacher-results.mjs): 시험 · 과제별 목록과 고른 시험 한 개. 보기 전용 GET, 선생님마다 1분 캐시.
+  // 맡은 학교 것만(?school=all이면 맡은 모든 학교, 학교 id면 그 학교만 — 맡지 않은 학교면 403). 고른 시험이 맡지 않은 학교 것이면 404.
+  if (path === '/teacher/results' || path.startsWith('/teacher/results/')) {
+    requireRole(p, 'teacher');
+    if (method !== 'GET') fail('요청 방식을 확인해주세요.', 405);
+    const schools = teacherAllSchools(state, p);
+    const scope = str(body?.school, 80);
+    if (scope && scope !== 'all' && !schools.some(s => s.id === scope)) fail('맡은 학교의 결과만 볼 수 있어요.', 403);
+    let pending = null;
+    const deps = {
+      schools, sameSchool, weekStart: rankingWeek,
+      profilesOf: school => state.profiles.filter(x => x.role === 'student' && !x.preview_owner_id && x.division === school.division && sameSchool(x, school)),
+      disputesOf: id => {
+        if (!pending) { pending = new Map(); for (const d of state.meaningDisputes || []) if (d.status === 'pending' && d.source_type === 'practice') pending.set(d.source_id, (pending.get(d.source_id) || 0) + 1); }
+        return pending.get(id) || 0;
+      }
+    };
+    if (path === '/teacher/results') return { ...resultsList(state, p, deps, { school: scope || 'all' }), server_time: Date.now() };
+    const item = resultItem(state, p, deps, decodeURIComponent(path.slice('/teacher/results/'.length)));
+    if (!item) fail('시험 결과를 찾을 수 없어요.', 404);
+    return { ...item, server_time: Date.now() };
   }
   // V13.215 선생님 결과 분석 탭(연습 기록 · 실전시험 결과 30개씩)과 학생 기록 창. 보기 전용 GET, 맡은 학교 · 부서의 진짜 학생만
   // (미리보기 계정 제외, 첫 화면과 같은 거르기).

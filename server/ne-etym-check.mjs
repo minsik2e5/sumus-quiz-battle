@@ -209,7 +209,7 @@ export async function runNeEtymChecks(assert, expectStatus) {
   assert(ui.includes('/shared-words?book=') && ui.includes('표제어만') && ui.includes('파생어만') && ui.includes('disabled') && /kindChipsShown[^\n]*'d'\) > 0/.test(ui),
     'V13.253 화면: 단원은 GET /shared-words로 받고, [전체] [표제어만] [파생어만] 칩은 파생어가 없으면 숨기고 0개 유형은 누를 수 없다');
   assert(studentUi.includes("['final', 'midterm', SHARED_PERIOD]") && (studentUi.match(/unitKindRow\(A, active\)/g) || []).length === 2 /* V13.257 #321 범위 고르기 두 겹(접힌 줄 · 한 범위) 아래 */ && studentUi.includes('sel.kindChips') && studentUi.includes('kinds: true')
-    && app.includes("data-assign-kind") && app.includes('withKind(A, getRanges(A, A.school, examRangeGrade') && battleUi.includes("data-rs-kind") && battleUi.includes('data-yb="kind"'),
+    && source('../public/modules/teacher-class.js').includes("kindChips(A, r.selected, { attr: 'data-wz-kind' })") /* V13.261 과제 만들기는 수업 마법사 */ && source('../public/modules/teacher-class.js').includes('withKind(A, r.selected)') && source('../public/modules/teacher-class.js').includes('const range_codes = withKind(A, r.selected);') && battleUi.includes("data-rs-kind") && battleUi.includes('data-yb="kind"'),
   'V13.253 칩 자리: 단어 학습(카드 외우기 포함) · 연습 문제 · 범위 고르기 · 선생님 시험 · 과제 만들기 · 야차전 범위');
   // V13.257 #321 단어 학습 범위 고르기(시험 · 종류 한 줄 칩)와 합침: 공용 단어장 묶음은 종류로 나누지 않고 책 이름 칩 한 칸,
   // 중학생도 공용 단어장이 같이 보이면 [학교 책] [능률VOCA 어원편] 칩, 범위 칩 숫자는 공용 단원 개수(lessonCounts).

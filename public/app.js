@@ -2,15 +2,17 @@ import { $, $$, api, esc, icon, toast, modal, buttonBusy, date, num, rangeLabel 
 import { CHARACTERS, EXAM_TYPES, PRACTICE_TYPES, CLASS_OPTIONS, petForm, GIFT_PET_KEYS, GIFT_PET_GROUPS, giftPetGroup, giftPetTier } from './modules/core.js';
 import { schoolClasses, gradeTargets, middleTextbookSchool } from './modules/school-classes.js';
 import { avatar, showPose } from './modules/character.js';
-import { studentPage, getRanges, periodFolders, activePeriod, inPeriod, updateRangeSummary, starredWords, pushSupport, memorizeDeck, highExamSelection, HIGH_PICK_STORES, HIGH_EXAM_MAX, toggleHighChunk } from './modules/student.js';
+import { studentPage, getRanges, periodFolders, periodGroups, activePeriod, inPeriod, updateRangeSummary, starredWords, pushSupport, memorizeDeck, highExamSelection, HIGH_PICK_STORES, HIGH_EXAM_MAX, toggleHighChunk } from './modules/student.js';
 import { openFlashcards } from './modules/flashcards.js';
 import { setKind, isSharedCode, sharedWords, loadedSharedWords, withKind } from './modules/common-book.js';
-import { teacherPage, collectExamForm, updateExamSummary, vocabTable, moreVocab, onTeacherGrammarLoaded, tournamentPanel, careIds, isAdminTeacher, searchMatches, teacherAllView, scopeClass } from './modules/teacher.js';
+import { teacherPage, vocabTable, moreVocab, onTeacherGrammarLoaded, tournamentPanel, careIds, isAdminTeacher, searchMatches, teacherAllView, scopeClass } from './modules/teacher.js';
 import { onTeacherTodoLoaded, clearTeacherTodo, patchTodo, staleTodo, markTodoDone, scopedTodo } from './modules/teacher-today.js';
 import { bindTeacherAdmin, onTeacherAdminChange, clearTeacherAdmin } from './modules/teacher-admin.js';
-import { onTeacherRecordsLoaded, markTeacherRecordsStale, clearTeacherRecords, teacherStudentDetail, forgetStudentDetail } from './modules/teacher-records.js';
+import { onTeacherRecordsLoaded, markTeacherRecordsStale, clearTeacherRecords, forgetStudentDetail } from './modules/teacher-records.js';
 import { onTeacherOverviewLoaded, clearTeacherOverview, staleTeacherOverview } from './modules/teacher-overview.js';
 import { onStudentCardLoaded, forgetStudentCard, COIN_AMOUNTS as ST_COINS } from './modules/teacher-students.js';
+import { onResultsLoaded, forgetResults, CHEER_COINS } from './modules/teacher-results.js';
+import { wizardState, wizardPayload, wizardRanges, wizardGrade, targetOptions } from './modules/teacher-class.js';
 import { configureSessions, openExam, openResult, openPracticeRecord, sessionWithDetails, startPractice, resumeActivePractice, leaveSession } from './modules/sessions.js';
 import { maybePetMoment, maybeLegendEggMoment, openPetNameModal, openEggShop, buyEgg, petJosa } from './modules/pet-moments.js';
 import { maybeCardLevelUp } from './modules/card-levelup.js';
@@ -172,14 +174,14 @@ async function loadBootstrap() {
   if (!data?.profile) throw Object.assign(new Error('계정 정보를 받지 못했어요. 다시 로그인해 주세요. 계속 그러면 앱을 껐다 켜 주세요.'), { status: 0 });
   return data;
 }
-async function refresh() { A.data = await loadBootstrap(); A.loadedAt = Date.now(); globalThis.__SUMUS_BOOTSTRAP__ = A.data; if (A.data.profile.role === 'teacher') { A.school = A.data.profile.active_school; markTeacherRecordsStale(); forgetStudentDetail(); } else { if (Array.isArray(A.data.profile.stars) && !starsSaving) { let pending = []; try { pending = JSON.parse(localStorage.getItem('sumus:stars-pending:' + A.data.profile.id) || '[]'); } catch {} A.memStars = [...new Set([...A.data.profile.stars, ...pending])]; } checkPushHere(); } }
+async function refresh() { A.data = await loadBootstrap(); A.loadedAt = Date.now(); globalThis.__SUMUS_BOOTSTRAP__ = A.data; if (A.data.profile.role === 'teacher') { A.school = A.data.profile.active_school; markTeacherRecordsStale(); forgetStudentDetail(); forgetResults(); } else { if (Array.isArray(A.data.profile.stars) && !starsSaving) { let pending = []; try { pending = JSON.parse(localStorage.getItem('sumus:stars-pending:' + A.data.profile.id) || '[]'); } catch {} A.memStars = [...new Set([...A.data.profile.stars, ...pending])]; } checkPushHere(); } }
 globalThis.__SUMUS_APPLY_BOOTSTRAP__ = data => { A.data = data; A.loadedAt = Date.now(); globalThis.__SUMUS_BOOTSTRAP__ = data; if (data?.profile?.role === 'teacher') A.school = data.profile.active_school; if (!A.screen) render(); };
 let roleModules = { teacher: null, student: null };
 function ensureRoleEnhancements() {
   const role = A.data?.profile?.role;
   if (role === 'teacher' && !roleModules.teacher) {
+    // V13.261 옛 학생 기록 창(teacher-enhancements.js)은 지웠다: 학생 이름은 어디서나 ③의 상세 창(modules/teacher-students.js)을 연다.
     roleModules.teacher = Promise.all([
-      import('./teacher-enhancements.js'),
       import('./exam-ops.js')
     ]).catch(() => null);
   }
@@ -284,9 +286,15 @@ onTeacherOverviewLoaded(() => {
 });
 // V13.260 학생 상세 창 기록(GET /teacher/student-card/:id)이 오면 다시 그린다. 창 안 칸에 쓰는 중이면 기다린다.
 onStudentCardLoaded(id => {
-  if (A.data?.profile?.role !== 'teacher' || A.screen || A.tab !== 'students' || A.stOpen !== id || document.querySelector('#modal-root .modal')) return;
+  if (A.data?.profile?.role !== 'teacher' || A.screen || A.stOpen !== id || document.querySelector('#modal-root .modal')) return;
   if (document.activeElement?.id !== 'student-search' && ['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName)) return;
   rerenderKeepFocus();
+});
+// V13.261 결과 화면(GET /teacher/results · /teacher/results/:id)이 오면 다시 그린다. 창이 떠 있거나 쓰는 중이면 기다린다.
+onResultsLoaded(() => {
+  if (A.data?.profile?.role !== 'teacher' || A.screen || A.tab !== 'results' || document.querySelector('#modal-root .modal')) return;
+  if (['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName)) return;
+  renderKeepScroll();
 });
 // 다시 그려도 쓰던 칸(이름 검색 · 이유 · 공지)의 글자와 커서를 지킨다.
 function rerenderKeepFocus() {
@@ -404,7 +412,7 @@ function confirmFirstPet(key) {
 }
 configureSessions(A, render, refresh);
 function navigate(tab) {
-  collectExamForm(A); A.tab = tab;
+  A.tab = tab;
   if (tab === 'practice') { A.studyView = 'hub'; A.practiceRunMode = 'practice'; }
   if (tab === 'exam') { A.examKind = null; A.practiceRunMode = 'practice'; if (!['write_meaning','spell','eng2mean','mean2eng'].includes(A.mode)) A.mode = 'eng2mean'; }
   A.search = ''; A.classFilter = ''; A.style = null; A.vocabLimit = 0; render(); window.scrollTo(0, 0);
@@ -858,8 +866,9 @@ $('#app').addEventListener('click', async event => {
     if (A.data.profile.role === 'teacher') {
       if (d.scope !== undefined) return chooseTeacherScope(d.scope);
       if (d.scopeClass !== undefined) { A.scopeClass = d.scopeClass; A.resultsLimit = 30; A.vocabLimit = 0; A.vocabRange = ''; renderKeepScroll(); return; }
-      if (d.scopeStudent) { const [school, id] = d.scopeStudent.split('|'); return chooseTeacherScope(school, () => studentModal(id)); }
+      if (d.scopeStudent) { const [school, id] = d.scopeStudent.split('|'); return chooseTeacherScope(school, () => stOpen(id)); }
       if (Object.keys(d).some(k => k.startsWith('st'))) { const done = await studentsAction(b, d); if (done !== false) return; }
+      if (Object.keys(d).some(k => k.startsWith('wz') || k.startsWith('rs'))) { const done = await classResultsAction(b, d); if (done !== false) return; }
       if (d.pickSchool) return pickSchoolModal(d.pickSchool);
       // V13.259 맨 위 검색 목록에서 학생을 고르면 검색 칸을 비운다(기록 창은 아래 data-student · data-scope-student가 연다).
       if (b.closest('#t2-search-list')) { const box = $('#t2-search'); if (box) box.value = ''; $('#t2-search-list').hidden = true; }
@@ -977,7 +986,7 @@ $('#app').addEventListener('click', async event => {
     if (d.memorizeStar) { toggleStar(d.memorizeStar); render(); return; }
     if (d.memorizeSpeak) return speakWord([...A.data.books.flatMap(book => book.words || []), ...loadedSharedWords(A)].find(item => item.id === d.memorizeSpeak));
     // V13.253 [전체] [표제어만] [파생어만]: 학생 단어 학습 · 연습 문제 · 범위 고르기, 선생님 시험 · 과제 만들기가 같이 쓴다.
-    if (d.wordKind) { setKind(A, d.wordKind); A.memRevealed = []; if (A.data.profile.role === 'teacher') collectExamForm(A); renderKeepScroll(); return; }
+    if (d.wordKind) { setKind(A, d.wordKind); A.memRevealed = []; renderKeepScroll(); return; }
     if (d.flashcards) return openCards();
     if (d.examKind) {
       A.examKind = d.examKind === 'test' ? 'test' : 'practice';
@@ -999,8 +1008,8 @@ $('#app').addEventListener('click', async event => {
       await startPractice({ dailyQuest: !A.data.active_practice, runMode: 'practice' });
       return;
     }
-    if (d.school && A.data.profile.role === 'teacher') { collectExamForm(A); A.school = d.school; A.vocabRange = ''; A.assignmentId = null; savePreferences(); render(); return; }
-    if (d.rangeAll) { const { codes } = getRanges(A); A.ranges[A.school] = d.rangeAll === 'true' ? codes.filter(code => !isSharedCode(A, code)) : []; /* V13.253 전체 선택은 학교 책 범위만 */ $$('[data-range]').forEach(i => i.checked = d.rangeAll === 'true' && !isSharedCode(A, i.dataset.range)); updateRangeSummary(A); updateExamSummary(A); savePreferences(); return; }
+    if (d.school && A.data.profile.role === 'teacher') { A.school = d.school; A.vocabRange = ''; A.assignmentId = null; savePreferences(); render(); return; }
+    if (d.rangeAll) { const { codes } = getRanges(A); A.ranges[A.school] = d.rangeAll === 'true' ? codes.filter(code => !isSharedCode(A, code)) : []; /* V13.253 전체 선택은 학교 책 범위만 */ $$('[data-range]').forEach(i => i.checked = d.rangeAll === 'true' && !isSharedCode(A, i.dataset.range)); updateRangeSummary(A); savePreferences(); return; }
     if (d.mode) { A.mode = d.mode; savePreferences(); renderKeepScroll(); return; }
     if (d.practiceTarget) { A.target = d.practiceTarget === 'all' ? 'all' : Number(d.practiceTarget); $$('[data-practice-target]').forEach(e => { const selected = e === b; e.classList.toggle('selected', selected); e.setAttribute('aria-pressed', String(selected)); }); savePreferences(); render(); return; }
     if (d.highRangeType) { A.highRangeType = d.highRangeType; A.target = 20; savePreferences(); renderKeepScroll(); return; }
@@ -1126,12 +1135,11 @@ $('#app').addEventListener('click', async event => {
       }
       A.studyView = 'vocab'; A.tab = 'practice'; savePreferences(); render(); window.scrollTo(0,0); return;
     }
-    if (d.student) return studentModal(d.student);
+    if (d.student) return stOpen(d.student); // V13.261 옛 학생 기록 창 대신 ③의 상세 창
     if (d.assignment) { const task = A.data.assignments.find(a => a.id === d.assignment); A.school = task.school; /* V13.253 공용 단원 'DAY 06@d'는 범위 'DAY 06' + 파생어만으로 */ const kinds = (task.range_codes || []).map(code => /@([hd])$/.exec(String(code))?.[1]).filter(Boolean); if (kinds.length) A.wordKind = kinds[0]; A.ranges[task.school] = [...new Set((task.range_codes || []).map(code => String(code).replace(/@[hd]$/, '')))]; A.memorizeRange = String(A.ranges[task.school][0] || A.memorizeRange || ''); A.assignmentId = task.id; A.studyView = 'vocab'; A.tab = 'practice'; render(); window.scrollTo(0, 0); return; }
     if (d.release) { const e = A.data.exams.find(e => e.id === d.release); await api('/exams/' + e.id, { release_result: !e.release_result }, 'PATCH'); await refresh(); render(); toast(e.release_result ? '결과를 비공개로 바꿨어요.' : '학생에게 결과가 공개됐어요.'); return; }
     if (d.examActive) { const e = A.data.exams.find(e => e.id === d.examActive); await api('/exams/' + e.id, { active: !e.active }, 'PATCH'); await refresh(); render(); return; }
     if (d.examEdit) { examEditModal(d.examEdit); return; }
-    if (d.examStatus) { examStatusModal(d.examStatus); return; }
     if (d.examMenu) { examMenuModal(d.examMenu); return; }
     if (d.meaningAlias) { meaningAliasModal(d.meaningAlias); return; }
     if (d.disputeGlobal) { await resolveDispute(d.disputeGlobal, 'approve_global', b); return; }
@@ -1241,7 +1249,6 @@ $('#app').addEventListener('click', async event => {
     if (d.action === 'account') accountModal();
     if (d.action === 'logout') await logout();
     if (d.action === 'add-student') addStudent();
-    if (d.action === 'add-assignment') addAssignment();
     if (d.action === 'vocab-import') vocabImportModal();
     if (d.action === 'export-results') exportResults();
   } catch (err) { toast(err.message); buttonBusy(b, false); }
@@ -1273,6 +1280,7 @@ async function performTeacherContextSwitch(kind, value, after = null) {
     await api(endpoint, payload, 'PATCH');
     if (generation !== contextGeneration) return;
     A.examForm = null; A.examFormDirty = false; A.ranges = {}; A.search = ''; A.classFilter = '';
+    if (A.wz) Object.assign(A.wz, { step: 1, class_name: '', period: '' }); // V13.261 마법사는 학교가 바뀌면 대상부터 다시
     // V13.168 학교 · 부서를 바꾸면 결과 분석의 반 거르기와 단어 데이터의 범위 거르기도 처음으로(예전 반 · 범위가 남아 빈 표가 보였다).
     A.resultsClass = ''; A.resultsLimit = 30; A.vocabRange = ''; A.vocabLimit = 0;
     clearTeacherRecords();
@@ -1305,9 +1313,11 @@ function chooseTeacherScope(value, after = null) {
 // V13.260 선생님 화면 2.0 ③ 학생 메뉴(modules/teacher-students.js)의 버튼: 상세 창 열고 닫기 · 고르기 · 여러 명 처리 띠 · 창 안 계정 일.
 // 여러 명 처리와 창의 코인 주기는 POST /teacher/students/bulk 한 번(학생마다 요청하지 않음). 고친 뒤에는 요약 · 창 기록을 한 번 새로 받는다.
 const stSel = () => (A.stSel instanceof Set ? A.stSel : (A.stSel = new Set()));
-function stOpen(id) {
+// V13.261 학생 이름 누르기 통일: 결과 · 순위 · 어법 분석 등 어느 메뉴에서 눌러도 그 자리에 ③의 상세 창(PC 오른쪽 · 폰 아래 시트)이 열린다.
+// 맨 위 검색에서 고르면(go) 예전처럼 학생 메뉴로 가서 연다.
+function stOpen(id, { go = false } = {}) {
   A.stOpen = id; A.stMvSchool = ''; A.stMvClass = ''; A.stRename = ''; A.stFold = false;
-  if (A.tab !== 'students') { collectExamForm(A); A.tab = 'students'; render(); window.scrollTo(0, 0); } else renderKeepScroll();
+  if (go && A.tab !== 'students') { A.tab = 'students'; render(); window.scrollTo(0, 0); } else renderKeepScroll();
 }
 async function stChanged(ids, { boot = false } = {}) {
   for (const id of ids) forgetStudentCard(id);
@@ -1316,7 +1326,7 @@ async function stChanged(ids, { boot = false } = {}) {
   renderKeepScroll();
 }
 async function studentsAction(b, d) {
-  if (d.stOpen) { if (d.stGo) { const box = $('#t2-search'); if (box) box.value = ''; const l = $('#t2-search-list'); if (l) l.hidden = true; } stOpen(d.stOpen); return; }
+  if (d.stOpen) { if (d.stGo) { const box = $('#t2-search'); if (box) box.value = ''; const l = $('#t2-search-list'); if (l) l.hidden = true; } stOpen(d.stOpen, { go: !!d.stGo }); return; }
   if (d.stClose !== undefined) { A.stOpen = ''; renderKeepScroll(); return; }
   if (d.stClass !== undefined) { A.stClass = d.stClass; A.stLimit = 0; renderKeepScroll(); return; }
   if (d.stMore !== undefined) { A.stLimit = (Number(A.stLimit) || 50) + 50; renderKeepScroll(); return; }
@@ -1374,6 +1384,80 @@ async function studentsAction(b, d) {
   }
   return false;
 }
+// V13.261 선생님 화면 2.0 ④ 수업 마법사(modules/teacher-class.js) · 결과(modules/teacher-results.js)의 버튼.
+// 마법사는 예전 시험 만들기 · 과제 만들기와 같은 요청(POST /exams · /assignments)을 한 번 보낸다. 결과는 보기 GET만(1분 캐시),
+// 미응시 학생 응원 코인은 ③의 여러 명 처리(POST /teacher/students/bulk 한 번, 60명까지)를 쓴다.
+const CHEER_NOTE = '같이 시험 봐요! 선생님 응원 코인이에요';
+async function classResultsAction(b, d) {
+  if (d.wzOpen) { wizardState(A, d.wzOpen); if (A.tab !== 'class') { A.tab = 'class'; render(); window.scrollTo(0, 0); } else renderKeepScroll(); return; }
+  if (Object.keys(d).some(k => k.startsWith('wz')) && !A.wz) return false;
+  const w = A.wz;
+  const ranges = () => getRanges(A, A.school, wizardGrade(w));
+  if (d.wzStep) {
+    const n = Number(d.wzStep);
+    if (n >= 2 && !targetOptions(A, w).includes(w.class_name)) return toast('대상을 먼저 골라 주세요.');
+    if (n === 3 && !wizardRanges(A, w).selected.length) return toast('범위를 하나 이상 골라 주세요.');
+    w.step = n; renderKeepScroll(); $('#wz')?.scrollIntoView({ block: 'nearest' }); return;
+  }
+  if (d.wzSchool) { Object.assign(w, { step: 1, class_name: '', period: '' }); return chooseTeacherScope(d.wzSchool); }
+  if (d.wzClass !== undefined) { w.class_name = d.wzClass; w.period = ''; A.examFormDirty = true; renderKeepScroll(); return; }
+  if (d.wzPeriod !== undefined) { w.period = d.wzPeriod; renderKeepScroll(); return; }
+  if (d.wzRange || d.wzRanges) {
+    const info = ranges(), picked = new Set(info.selected);
+    if (d.wzRange) { if (picked.has(d.wzRange)) picked.delete(d.wzRange); else picked.add(d.wzRange); }
+    else {
+      const groups = periodGroups(A, info.codes), group = groups.find(g => g.period === (w.period || null)) || groups[0];
+      for (const code of group?.codes || []) { if (d.wzRanges === 'all') picked.add(code); else picked.delete(code); }
+    }
+    A.ranges[info.key] = info.codes.filter(code => picked.has(code));
+    A.examFormDirty = true; savePreferences(); renderKeepScroll(); return;
+  }
+  if (d.wzKind) { setKind(A, d.wzKind); renderKeepScroll(); return; }
+  if (d.wzCount) { w.question_count = d.wzCount; A.examFormDirty = true; renderKeepScroll(); return; }
+  if (d.wzTarget) { w.target_questions = Number(d.wzTarget); A.examFormDirty = true; renderKeepScroll(); return; }
+  if (d.wzType) { w.exam_type = d.wzType; A.examFormDirty = true; renderKeepScroll(); return; }
+  if (d.wzSubmit !== undefined) {
+    const { path, body } = wizardPayload(A, w);
+    const error = msg => { const box = $('#wz-error'); if (box) box.textContent = msg; else toast(msg); };
+    if (!body.range_codes.length) return error('범위를 하나 이상 골라 주세요.');
+    if (path === '/exams' && !(body.available_at < body.due_at)) return error('시작 시간은 마감 시간보다 빨라야 해요.');
+    buttonBusy(b);
+    try {
+      const made = await api(path, body);
+      A.wz = null; A.examFormDirty = false; forgetResults();
+      await refresh(); render();
+      toast(path === '/exams' ? `"${made.title}" 시험을 학생에게 배정했어요.` : `"${made.title}" 과제를 배정했어요.`);
+    } catch (err) { error(err.message); buttonBusy(b, false); }
+    return;
+  }
+  if (d.rsSel) { A.rsSel = d.rsSel; A.rsCheer = ''; renderKeepScroll(); if (matchMedia('(max-width:860px)').matches) $('.rs-main')?.scrollIntoView({ block: 'start' }); return; }
+  if (d.rsGo) { A.rsSel = d.rsGo; A.rsCheer = ''; A.tab = 'results'; render(); window.scrollTo(0, 0); return; }
+  if (d.rsCheer !== undefined) { A.rsCheer = d.rsCheer && A.rsCheer !== d.rsCheer ? d.rsCheer : ''; renderKeepScroll(); return; }
+  if (d.rsAmt) { A.rsCheerAmt = Number(d.rsAmt); renderKeepScroll(); return; }
+  if (d.rsSend) {
+    const ids = d.rsSend === '__absent' ? [...(A.rsAbsent || [])] : [d.rsSend];
+    if (!ids.length) return;
+    const amount = CHEER_COINS.includes(A.rsCheerAmt) ? A.rsCheerAmt : 30;
+    buttonBusy(b);
+    try {
+      const res = await api('/teacher/students/bulk', { action: 'coin', student_ids: ids, amount, note: CHEER_NOTE });
+      A.rsCheer = '';
+      toast(`${res.display_name}에게 응원 코인 ${res.amount}개를 보냈어요. 학생 홈 화면 선물 상자에 들어가요.`);
+      for (const id of res.ids || ids) forgetStudentCard(id);
+      staleTeacherOverview(); renderKeepScroll();
+    } catch (err) { toast(err.message); buttonBusy(b, false); }
+    return;
+  }
+  return false;
+}
+// 마법사 칸(이름 · 시간 · 기간 · 통과 점수 · 횟수 · 결과 공개 · 직접 적는 문제 수): 쓰는 동안은 기억만, 다 쓰면(change) 아래 합계를 다시 그린다.
+function bindWizardFields() {
+  for (const input of $$('[data-wz-field]')) {
+    const store = () => { if (!A.wz) return; A.wz[input.dataset.wzField] = input.type === 'checkbox' ? input.checked : input.value; A.examFormDirty = true; };
+    input.addEventListener('input', store);
+    input.addEventListener('change', () => { store(); if (input.dataset.wzField === 'target_questions') renderKeepScroll(); });
+  }
+}
 // 표의 줄(버튼 밖)을 눌러도 상세 창이 열리고, 폰 시트 뒤 어두운 곳을 누르면 닫힌다. "기록 더 보기" 펼침은 기억한다.
 $('#app').addEventListener('click', event => {
   if (A.data?.profile?.role !== 'teacher' || event.target.closest('button, a, input, select, textarea, summary, label')) return;
@@ -1383,7 +1467,7 @@ $('#app').addEventListener('click', event => {
   if (row) stOpen(row.dataset.stRow);
 });
 $('#app').addEventListener('toggle', event => { if (event.target.matches?.('[data-st-fold]')) A.stFold = event.target.open; }, true);
-document.addEventListener('keydown', event => { if (event.key === 'Escape' && A.stOpen && A.tab === 'students' && !document.querySelector('#modal-root .modal')) { A.stOpen = ''; renderKeepScroll(); } });
+document.addEventListener('keydown', event => { if (event.key === 'Escape' && A.stOpen && A.data?.profile?.role === 'teacher' && !document.querySelector('#modal-root .modal')) { A.stOpen = ''; renderKeepScroll(); } });
 const partyNew = () => partyCreateModal(A, party => { window.scrollTo(0, 0); openPartyTv(A, party, async () => { A.screen = null; try { await refresh(); } catch {} render(); }); });
 const SCHOOL_ACTIONS = { 'add-student': ['학생 등록', () => addStudent()], notice: ['공지 보내기', () => noticeModal()], gift: ['코인 선물', () => giftModal([])], 'party-new': ['교실 게임', () => partyNew()] };
 // 전체 보기에서 학교가 필요한 기능(학생 등록 · 공지 · 코인 선물 · 교실 게임): 학교를 고르면 그 학교 화면으로 가서 바로 연다.
@@ -1424,12 +1508,9 @@ $('#app').addEventListener('change', event => {
     A.ranges[info.key] = [...values];
     A.assignmentId = null;
     // V13.253 공용 단원을 넣거나 빼면 [전체] [표제어만] [파생어만] 줄이 생기거나 없어질 수 있어 다시 그린다.
-    if (isSharedCode(A, input.dataset.range)) { if (grade) collectExamForm(A); savePreferences(); renderKeepScroll(); return; }
-    if (grade) {
-      const count = selectedCount(A, grade);
-      if ($('#scope-count')) $('#scope-count').textContent = `${values.size}개 범위 · ${count}개 단어`;
-      updateExamSummary(A);
-    } else updateRangeSummary(A);
+    if (isSharedCode(A, input.dataset.range)) { savePreferences(); renderKeepScroll(); return; }
+    if (grade && $('#scope-count')) $('#scope-count').textContent = `${values.size}개 범위 · ${selectedCount(A, grade)}개 단어`;
+    else updateRangeSummary(A);
     savePreferences();
   }
   if (input.id === 'vocab-grade') { A.vocabGrade = input.value; A.vocabLimit = 0; $('#vocab-table').innerHTML = vocabTable(A); return; }
@@ -1453,23 +1534,7 @@ function bindPageForms() {
       const box = $('#results-search'); if (box) { box.focus(); box.setSelectionRange(box.value.length, box.value.length); }
     }, 180);
   });
-  const form = $('#exam-form');
-  if (form) {
-    form.oninput = () => { A.examFormDirty = true; updateExamSummary(A); };
-    form.onchange = event => {
-      A.examFormDirty = true;
-      collectExamForm(A);
-      if (event.target?.name === 'class_name') { getRanges(A, A.school, examRangeGrade(A.examForm.class_name)); render(); return; }
-      updateExamSummary(A);
-    };
-    form.onsubmit = async e => {
-      e.preventDefault(); collectExamForm(A); const v = A.examForm, b = $('[type="submit"]', form); buttonBusy(b); $('#exam-create-error').textContent = '';
-      try {
-        await api('/exams', { title: v.title, school: A.school, range_codes: withKind(A, getRanges(A, A.school, examRangeGrade(v.class_name)).selected), class_name: v.class_name, exam_type: v.exam_type, question_count: v.question_count === 'all' ? 'all' : Number(v.question_count), duration_sec: Number(v.minutes) * 60, passing_score: Number(v.passing_score), max_attempts: Number(v.max_attempts), available_at: new Date(v.available).getTime(), due_at: new Date(v.due).getTime(), release_result: v.release_result });
-        A.examForm = null; A.examFormDirty = false; await refresh(); A.tab = 'exams'; render(); toast('시험이 학생에게 배정됐어요.');
-      } catch (err) { $('#exam-create-error').textContent = err.message; buttonBusy(b, false); }
-    };
-  }
+  bindWizardFields(); // V13.261 시험 · 과제 마법사 칸(예전 #exam-form)
 }
 async function logout() { await api('/logout', {}); clearInterval(poll); clearTeacherAdmin(); leaveSession(); A.data = null; A.ranges = {}; A.style = null; A.examForm = null; A.examFormDirty = false; A.teacherAll = undefined; A.scopeClass = ''; clearTeacherOverview(); clearTeacherTodo(); A.todoDone = null; $('#modal-root').innerHTML = ''; loginView(); }
 // ---------- V13.259 오늘 할 일 카드에서 바로 처리 ----------
@@ -1582,20 +1647,6 @@ function accountModal() {
 function localDateTime(value) {
   const d = new Date(value);
   return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
-}
-function examStatusModal(id) {
-  const exam = A.data.exams.find(item => item.id === id);
-  if (!exam) return toast('시험을 찾을 수 없어요.');
-  const students = A.data.profiles.filter(p => p.active && examTargetMatches(exam, p));
-  const rows = students.map(student => {
-    const attempts = A.data.attempts.filter(a => a.exam_id === id && a.student_id === student.id);
-    const submitted = attempts.filter(a => a.status === 'submitted');
-    const active = attempts.some(a => a.status === 'active');
-    const label = submitted.length ? `완료 ${submitted.length}회` : active ? '응시 중' : '미응시';
-    const cls = submitted.length ? 'green' : active ? 'blue' : '';
-    return `<div class="exam-status-student"><button class="table-name" data-student="${student.id}"><strong>${esc(student.display_name)}</strong><small>${esc(student.class_name)} · ${esc(student.school)}</small></button><span class="pill ${cls}">${label}</span></div>`;
-  }).join('');
-  modal(`<h2>${esc(exam.title)}</h2><p>${esc(exam.school)} · ${esc(examTargetLabel(exam.class_name))} · ${exam.question_count}문제</p><div class="sumus-detail-section"><h3>응시 현황</h3><div class="exam-status-list">${rows || '<p class="tiny muted">대상 학생이 없어요.</p>'}</div></div>`, '시험 현황');
 }
 function examMenuModal(id) {
   const exam = A.data.exams.find(item => item.id === id);
@@ -1808,52 +1859,6 @@ function addStudent() {
   $('#student-form').onsubmit = async e => { e.preventDefault(); const b = $('[type="submit"]', e.currentTarget); buttonBusy(b); try { await api('/students', Object.fromEntries(new FormData(e.currentTarget))); close(); await refresh(); render(); toast('학생 계정을 등록했어요.'); } catch (err) { $('#student-error').textContent = err.message; buttonBusy(b, false); } };
 }
 // V13.214 시험범위 정복(단어 숙련도)은 첫 화면에 없어서 창을 열 때 GET /teacher/student-detail/:id로 받는다.
-async function studentModal(id) {
-  let detail = null;
-  try { detail = await teacherStudentDetail(id); } catch (err) { return toast(err.message); }
-  const p = A.data.profiles.find(p => p.id === id), attempts = A.data.attempts.filter(a => a.student_id === id && a.status === 'submitted');
-  const grammarItems = Object.values(A.data.grammar_progress?.[id] || {}).filter(item => !item.school_id || item.school_id === p.school_id);
-  const grammarMastered = grammarItems.filter(item => item.mastered).length;
-  const grammarRecent = [...grammarItems].sort((a, b) => Number(b.updated_at || 0) - Number(a.updated_at || 0))[0];
-  const wordMastery = detail?.word_mastery || A.data.word_mastery?.[id] || {};
-  const schoolOptions = A.data.schools.map(s => `<option value="${esc(s.id)}" ${s.id === p.school_id ? 'selected' : ''}>${esc(s.name)}</option>`).join('');
-  const classOptions = [...new Set([...schoolClasses({ id: p.school_id || A.data.profile.active_school_id, division: A.data.profile.active_division }), p.class_name].filter(Boolean))].map(c => `<option value="${esc(c)}" ${c === p.class_name ? 'selected' : ''}>${esc(c)}</option>`).join('');
-  const close = modal(`<h2>${esc(p.display_name)}</h2><p>${esc(p.class_name)} · ${p.school} · ${esc(p.username)}</p><div class="detail-grid"><div><b>${p.stats.today_total}문제</b><small>오늘 학습량</small></div><div><b>${p.stats.accuracy}%</b><small>연습 정답률</small></div><div><b>${p.stats.weak}개</b><small>취약 단어</small></div><div><b>${attempts.length}회</b><small>실전시험 응시</small></div></div><div class="sumus-detail-section"><h3>시험범위 정복</h3><div class="detail-grid"><div><b>${wordMastery.mastered || 0}/${wordMastery.total_ranges || 0}</b><small>단어 MASTER</small></div><div><b>${wordMastery.conquest || 0}%</b><small>단어 정복도</small></div><div><b>${grammarMastered}</b><small>어법 MASTER</small></div><div><b>${grammarItems.length}</b><small>어법 학습 지문</small></div></div><p class="sumus-account-note">${grammarRecent ? `최근 어법 학습 ${date(grammarRecent.updated_at)}` : '어법·어휘 학습 기록 없음'}</p></div><form id="student-update"><label class="field"><span>이름</span><input name="display_name" value="${esc(p.display_name)}" required maxlength="40"></label><label class="field"><span>학교 변경</span><select name="school_id">${schoolOptions}</select></label><label class="field"><span>반 변경</span><select name="class_name" required>${classOptions}</select></label><label class="field"><span>새 비밀번호 (변경할 때만)</span><input name="password" type="password" minlength="8" autocomplete="new-password" placeholder="8자 이상"></label><label class="checkbox-line"><input type="checkbox" name="active" ${p.active ? 'checked' : ''}>계정 활성화</label><div class="form-error" id="update-error" role="alert"></div><button class="btn primary full" type="submit">변경 저장</button><div class="sumus-account-actions"><button class="btn" type="button" id="student-quick-reset">비밀번호 12345678로 재설정</button>${isAdminTeacher(A) ? '<button class="btn sumus-danger" type="button" id="student-quick-delete">학생 계정 삭제</button>' : ''}</div></form>`, '학생 정보');
-  // V13.247 학교를 바꾸면 반 목록도 그 학교 것으로(단원고2는 고2).
-  const updForm = $('#student-update');
-  updForm.elements.school_id?.addEventListener('change', event => {
-    const classes = schoolClasses({ id: event.target.value, division: A.data.profile.active_division }), sel = updForm.elements.class_name, keep = classes.includes(sel.value) ? sel.value : classes[0];
-    sel.innerHTML = classes.map(c => `<option value="${esc(c)}" ${c === keep ? 'selected' : ''}>${esc(c)}</option>`).join('');
-  });
-  $('#student-update').onsubmit = async e => { e.preventDefault(); const v = Object.fromEntries(new FormData(e.currentTarget)); try { await api('/students/' + id, { ...v, active: v.active === 'on' }, 'PATCH'); close(); await refresh(); render(); toast('학생 정보를 저장했어요.'); } catch (err) { $('#update-error').textContent = err.message; } };
-  $('#student-quick-reset').onclick = async e => { if (!confirm(p.display_name + ' 학생의 비밀번호를 12345678로 재설정할까요?')) return; buttonBusy(e.currentTarget); try { await api('/students/' + id, { password: '12345678' }, 'PATCH'); toast('비밀번호를 12345678로 재설정했어요.'); } catch (err) { toast(err.message); } finally { buttonBusy(e.currentTarget, false); } };
-  if ($('#student-quick-delete')) $('#student-quick-delete').onclick = async e => { if (!confirm(p.display_name + ' 학생 계정을 삭제할까요?\n연습 기록과 시험 기록도 함께 삭제됩니다.')) return; buttonBusy(e.currentTarget); try { await api('/students/' + id, {}, 'DELETE'); close(); await refresh(); render(); toast('학생 계정을 삭제했어요.'); } catch (err) { toast(err.message); buttonBusy(e.currentTarget, false); } };
-}
-function addAssignment() {
-  const classes = activeClassOptions();
-  const defaultClass = classes[0];
-  const classOptions = classes.map(name => `<option value="${esc(name)}">${esc(name)}</option>`).join('');
-  // V13.253 공용 단어장 폴더에는 [전체] [표제어만] [파생어만](data-assign-kind, 이 창 안에서만 다시 그림).
-  const rangeHtml = (className, chosen = null) => {
-    const info = getRanges(A, A.school, className), picked = chosen || info.codes.slice(0, 2);
-    return periodFolders(A, info.codes, { wrap: 'range-grid', bare: true, selected: picked, count: info.count, kinds: { attr: 'data-assign-kind' }, option: code => `<label class="range-option"><input type="checkbox" value="${esc(code)}" ${picked.includes(code) ? 'checked' : ''}><span>${esc(code)}<small>${info.count(code)}개 단어</small></span></label>` });
-  };
-  const close = modal(`<h2>연습 과제 만들기</h2><p>${esc(A.school)}의 학년별 단어 범위를 선택해 배정하세요.</p><form id="assignment-form"><input type="hidden" name="school_id" value="${esc(A.data.profile.active_school_id)}"><label class="field"><span>과제명</span><input name="title" required placeholder="예: 중간고사 단어 복습"></label><div class="form-columns"><label class="field"><span>반</span><select id="assignment-class" name="class_name" required>${classOptions}</select></label><label class="field"><span>목표 문제 수</span><input name="target_questions" type="number" min="5" max="500" value="40" required></label></div><div class="locked-school">${icon('shield')}<div><b>${esc(A.school)}</b><small>현재 관리 중인 학교</small></div></div><div class="range-grid" id="assignment-ranges">${rangeHtml(defaultClass)}</div><label class="field" style="margin-top:18px"><span>마감일</span><input name="due" type="date" required></label><div class="form-error" id="assignment-error" role="alert"></div><button class="btn primary full" type="submit">과제 배정하기</button></form>`, '연습 과제 배정');
-  $('#assignment-class').addEventListener('change', event => { $('#assignment-ranges').innerHTML = rangeHtml(event.target.value); });
-  const box = $('#assignment-ranges'), redrawRanges = () => { box.innerHTML = rangeHtml($('#assignment-class').value, $$('input:checked', box).map(input => input.value)); };
-  box.addEventListener('click', event => { const chip = event.target.closest('[data-assign-kind]'); if (!chip) return; event.preventDefault(); event.stopPropagation(); setKind(A, chip.dataset.assignKind); redrawRanges(); });
-  box.addEventListener('change', event => { if (isSharedCode(A, event.target.value)) redrawRanges(); });
-  $('#assignment-form').onsubmit = async e => {
-    e.preventDefault();
-    const v = Object.fromEntries(new FormData(e.currentTarget));
-    const range_codes = withKind(A, $$('input:checked', $('#assignment-ranges')).map(input => input.value));
-    if (!range_codes.length) return $('#assignment-error').textContent = '과제 범위를 하나 이상 선택해주세요.';
-    try {
-      await api('/assignments', { ...v, range_codes, target_questions: Number(v.target_questions), due_at: new Date(v.due + 'T23:59:59').getTime() });
-      close(); await refresh(); render(); toast('연습 과제를 배정했어요.');
-    } catch (err) { $('#assignment-error').textContent = err.message; }
-  };
-}
 function exportResults() {
   const safe = value => '"' + String(value ?? '').replace(/^[=+@-]/, "'$&").replaceAll('"', '""') + '"';
   const rows = [['학생', '반', '시험', '유형', '점수', '정답 수', '전체', '제출 시간']];
