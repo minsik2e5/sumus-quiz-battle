@@ -38,7 +38,7 @@ export async function runDanwon2Checks(assert, expectStatus) {
 
   /* ---------- 학교 ---------- */
   const d2 = DEFAULT_SCHOOLS.find(s => s.id === 'danwon-high-2');
-  assert(d2?.name === '단원고2' && d2.full_name === '단원고등학교 2학년' && d2.division === 'high' && d2.active && DEFAULT_SCHOOLS.map(s => s.id).join() === 'wonil-middle,danwon-middle,danwon-high,danwon-high-2,seonbu-high,gangseo-high', 'V13.247 학교 단원고2(danwon-high-2)가 단원고 바로 다음에 있다(V13.250 단원중은 원일중 다음)');
+  assert(d2?.name === '단원고2' && d2.full_name === '단원고등학교 2학년' && d2.division === 'high' && d2.active && DEFAULT_SCHOOLS.map(s => s.id).join() === 'sumus-elementary,wonil-middle,danwon-middle,danwon-high,danwon-high-2,seonbu-high,gangseo-high' /* V13.262 초등이 맨 앞 */, 'V13.247 학교 단원고2(danwon-high-2)가 단원고 바로 다음에 있다(V13.250 단원중은 원일중 다음)');
   const old = emptyState();
   old.schools = old.schools.filter(s => s.id !== 'danwon-high-2');
   old.signupCodes = old.signupCodes.filter(r => r.school_id !== 'danwon-high-2');
@@ -54,9 +54,9 @@ export async function runDanwon2Checks(assert, expectStatus) {
   /* ---------- 반 목록: 단원고2만 고2 ---------- */
   const state = emptyState();
   const school = id => state.schools.find(s => s.id === id);
-  assert(schoolClasses(school('danwon-high-2')).join() === '고2' && schoolClasses(school('danwon-high')).join() === '고1A,고1B' && schoolClasses(school('seonbu-high')).join() === '고1A,고1B' && schoolClasses(school('gangseo-high')).join() === '고1A,고1B' && schoolClasses(school('wonil-middle')).join() === '중2,중3,예비고1',
+  assert(schoolClasses(school('danwon-high-2')).join() === '고2' && schoolClasses(school('danwon-high')).join() === '고1A,고1B' && schoolClasses(school('seonbu-high')).join() === '고1A,고1B' && schoolClasses(school('gangseo-high')).join() === '고1A,고1B' && schoolClasses(school('wonil-middle')).join() === '중1,중2,중3,예비고1' /* V13.262 중1 */,
     'V13.247 반 목록: 단원고2 고2, 단원고 · 선부고 · 강서고 고1A · 고1B 그대로, 원일중 중2 · 중3(V13.249 예비고1 더함)');
-  assert(schoolGrades(school('danwon-high-2')).join() === '고2' && schoolGrades(school('gangseo-high')).join() === '고1' && JSON.stringify(gradeTargets(school('danwon-high-2'))) === '[["고2","고2"]]' && JSON.stringify(gradeTargets(school('danwon-high'))) === '[["고1","고1 전체"],["고1A","고1A"],["고1B","고1B"]]' && JSON.stringify(gradeTargets(school('wonil-middle'))) === '[["중2","중2"],["중3","중3"],["예비고1","예비고1"]]',
+  assert(schoolGrades(school('danwon-high-2')).join() === '고2' && schoolGrades(school('gangseo-high')).join() === '고1' && JSON.stringify(gradeTargets(school('danwon-high-2'))) === '[["고2","고2"]]' && JSON.stringify(gradeTargets(school('danwon-high'))) === '[["고1","고1 전체"],["고1A","고1A"],["고1B","고1B"]]' && JSON.stringify(gradeTargets(school('wonil-middle'))) === '[["중1","중1"],["중2","중2"],["중3","중3"],["예비고1","예비고1"]]' /* V13.262 */,
     'V13.247 대회 · 교실 게임 대상: 단원고2 고2, 다른 고등학교 고1 전체 · 고1A · 고1B, 원일중 중2 · 중3');
   assert(gradeOf('고2') === '고2' && rankGrade({ class_name: '고2', division: 'high' }) === '고2' && rankGrade({ class_name: '고1A', division: 'high' }) === '고1' && !sameGradeBand({ division: 'high', class_name: '고2' }, { division: 'high', class_name: '고1A' }), 'V13.247 고2는 순위 · 야차전 학년이 고1과 따로(고2)');
   const codeRows = signupCodeRows(state, state.schools);
@@ -172,7 +172,7 @@ export async function runDanwon2Checks(assert, expectStatus) {
   /* ---------- 화면 ---------- */
   const app = source('../public/app.js'), teacher = source('../public/modules/teacher.js'), enh = source('../public/modules/teacher-students.js'), partyTv = source('../public/modules/party-tv.js'), studentUi = source('../public/modules/student.js');
   assert(!/\['고1A',\s*'고1B'\]/.test(app + teacher + enh + partyTv) && !/\['고1A','고1B'\]/.test(app + teacher + enh + partyTv), 'V13.247 화면의 반 목록은 고1A · 고1B를 박아 두지 않고 학교별 목록(school-classes.js)을 쓴다');
-  assert(app.includes('schoolClasses(activeSchoolRef())') && teacher.includes('schoolClasses(activeSchoolRef(A)).map(c =>') && enh.includes('schoolClasses({ id: mvSchool') && partyTv.includes('gradeTargets({ id: A.data.profile.active_school_id') && app.includes('tournamentTargets(activeSchoolRef())'),
+  assert(app.includes('schoolClasses(activeSchoolRef())') && teacher.includes('schoolClasses(activeSchoolRef(A)).map(c =>') && enh.includes('moveClasses(mvTarget, division)') && enh.includes(': schoolClasses(school);') /* V13.262 */ && partyTv.includes('gradeTargets({ id: A.data.profile.active_school_id') && app.includes('tournamentTargets(activeSchoolRef())'),
     'V13.247 학생 등록 · 반 옮기기 · 미리보기 · 시험 대상 · 대회 · 교실 게임 대상이 학교별 반 목록을 쓴다');
   assert(studentUi.includes("['고2','고2']"), 'V13.247 순위 학년에 고2');
 }

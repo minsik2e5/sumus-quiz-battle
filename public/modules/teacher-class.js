@@ -9,7 +9,7 @@
 // 보내는 요청은 예전과 같다: POST /api/exams · POST /api/assignments(서버가 맡은 학교 · 반 · 범위를 다시 확인한다).
 import { esc, num, icon, rangeLabel } from './ui.js';
 import { EXAM_TYPES } from './core.js';
-import { schoolClasses } from './school-classes.js';
+import { schoolClasses, DIVISIONS } from './school-classes.js';
 import { getRanges, periodGroups } from './student.js';
 import { kindChips, kindTotal, withKind } from './common-book.js';
 
@@ -70,7 +70,7 @@ const seg = (attr, items, cur, label) => `<div class="wz-seg" role="radiogroup" 
 function stepTarget(A, w, all, schools, cls) {
   const active = all ? '' : A.data.profile.active_school_id;
   const group = division => schools.filter(s => s.division === division);
-  const chips = ['middle', 'high'].map(d => group(d)).filter(list => list.length).map(list => `<div class="wz-chips">${list.map(s => `<button type="button" class="wz-chip ${s.id === active ? 'on' : ''}" data-wz-school="${esc(s.id)}" aria-pressed="${s.id === active}">${esc(s.name)}</button>`).join('')}</div>`).join('');
+  const chips = DIVISIONS.map(d => group(d)).filter(list => list.length).map(list => `<div class="wz-chips">${list.map(s => `<button type="button" class="wz-chip ${s.id === active ? 'on' : ''}" data-wz-school="${esc(s.id)}" aria-pressed="${s.id === active}">${esc(s.name)}</button>`).join('')}</div>`).join('');
   const classes = all ? '<p class="wz-note">학교를 먼저 골라 주세요. 단어장과 범위 이름(24번 · 1과 …)이 학교마다 달라요.</p>'
     : `<div class="wz-chips">${targetOptions(A, w).map(c => `<button type="button" class="wz-chip ${c === cls ? 'on' : ''}" data-wz-class="${esc(c)}" aria-pressed="${c === cls}">${esc(classLabel(c))}<small>${num(targetCount(A, c))}명</small></button>`).join('')}</div>`;
   const note = w.kind === 'exam' ? (A.data.profile.active_division === 'high' ? '고등부는 학교 전체 또는 반별로 배정할 수 있어요. 배정하면 바로 그 학생들에게 보여요.' : '반을 고르면 그 반 학생에게 바로 보여요.') : '과제는 반을 하나 골라 내요.';

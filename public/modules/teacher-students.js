@@ -8,7 +8,13 @@
 // - 자동 새로고침 없음(열 때 받고, 고친 뒤 한 번 다시 받는다).
 import { esc, num, date, icon, api } from './ui.js';
 import { avatar } from './character.js';
-import { schoolClasses } from './school-classes.js';
+import { schoolClasses, crossDivisionMove, gradeOfClass } from './school-classes.js';
+// V13.262 옮길 수 있는 학교: 같은 부 학교 + (관리자이고 모두 예비중1이면) 중학교 중1. 중등 ↔ 고등은 그대로 막는다(서버도 막는다).
+const moveSchools = (A, division, classNames) => allSchools(A).filter(x => x.division === division || (A.isAdmin && classNames.length && classNames.every(c => crossDivisionMove(division, c, x.division, '중1'))));
+// V13.262 반 칩 순서: 학년 순서(초1~6 → 예비중1 → 중1~3 → 예비고1 → 고1~3), 같은 학년 안은 이름 순.
+const GRADE_ORDER = ['초1', '초2', '초3', '초4', '초5', '초6', '예비중1', '중1', '중2', '중3', '예비고1', '고1', '고2', '고3'];
+const classRank = c => { const i = GRADE_ORDER.indexOf(gradeOfClass(c)); return i < 0 ? 99 : i; };
+const moveClasses = (school, division) => school.division && school.division !== division ? ['중1'] : schoolClasses(school);
 import { teacherOverview } from './teacher-overview.js';
 import { teacherTodoData } from './teacher-today.js';
 import { timelineHtml } from './teacher-activity.js';
@@ -62,7 +68,7 @@ export function studentRows(A) {
   if (!data) return { ov, data: null, base: [], rows: [], classes: [] };
   const base = isAll(A) ? data.students : data.students.filter(r => r.school_id === A.data.profile.active_school_id);
   const order = new Map(allSchools(A).map((s, i) => [s.id, i]));
-  const classes = [...new Set(base.map(r => r.class_name).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'ko', { numeric: true }));
+  const classes = [...new Set(base.map(r => r.class_name).filter(Boolean))].sort((a, b) => classRank(a) - classRank(b) || a.localeCompare(b, 'ko', { numeric: true })); // V13.262 학년 순서(초5 · 초6 · 예비중1 · 중1 …)
   if (A.stClass && !classes.includes(A.stClass)) A.stClass = '';
   const t = tests(data.week_start || 0);
   const quick = [...quickMain(), ...QUICK_MORE].some(([k]) => k === A.studentQuick) ? A.studentQuick : '';
@@ -174,16 +180,17 @@ function popHtml(A, picked, pop) {
   }
   if (pop === 'move') {
     const divs = [...new Set(picked.map(r => allSchools(A).find(s => s.id === r.school_id)?.division).filter(Boolean))];
-    if (divs.length > 1) return '<div class="st2-pop" role="dialog" aria-label="반 옮기기"><h3>반 옮기기</h3><p class="st2-note">중등 · 고등 학생이 섞여 있어요. 같은 부 학생만 골라 주세요.</p></div>';
-    const schools = allSchools(A).filter(s => s.division === divs[0]);
+    if (divs.length > 1) return '<div class="st2-pop" role="dialog" aria-label="반 옮기기"><h3>반 옮기기</h3><p class="st2-note">다른 부(초등 · 중등 · 고등) 학생이 섞여 있어요. 같은 부 학생만 골라 주세요.</p></div>';
+    const schools = moveSchools(A, divs[0], picked.map(r => r.class_name));
     const same = [...new Set(picked.map(r => r.school_id))];
     const school = schools.some(s => s.id === A.stMoveSchool) ? A.stMoveSchool : same.length === 1 ? same[0] : '';
-    const classes = school ? schoolClasses({ id: school, division: divs[0] }) : [...new Set(schools.flatMap(s => schoolClasses({ id: s.id, division: divs[0] })))];
+    const target = schools.find(s => s.id === school);
+    const classes = target ? moveClasses(target, divs[0]) : [...new Set(schools.filter(s => s.division === divs[0]).flatMap(s => schoolClasses(s)))];
     const cls = classes.includes(A.stMoveClass) ? A.stMoveClass : classes[0];
     return `<div class="st2-pop" role="dialog" aria-label="${n}명 반 옮기기"><h3>${n}명 반 옮기기</h3>
       <div class="st2-2col"><label class="st2-field"><span>학교</span><select id="st2-bulk-school">${same.length > 1 ? `<option value="" ${school ? '' : 'selected'}>지금 학교 그대로</option>` : ''}${schools.map(s => `<option value="${esc(s.id)}" ${s.id === school ? 'selected' : ''}>${esc(s.name)}</option>`).join('')}</select></label>
       <label class="st2-field"><span>반</span><select id="st2-bulk-class">${classes.map(c => `<option value="${esc(c)}" ${c === cls ? 'selected' : ''}>${esc(c)}</option>`).join('')}</select></label></div>
-      <p class="st2-note">학교를 바꾸면 단어장 · 시험 범위도 그 학교 것으로 바뀌어요.${A.isAdmin ? '' : ' 맡은 학교 안에서만 옮길 수 있어요.'}</p>
+      <p class="st2-note">학교를 바꾸면 단어장 · 시험 범위도 그 학교 것으로 바뀌어요.${A.isAdmin ? (target && target.division !== divs[0] ? ' 예비중1 → 중학교 중1로 옮겨요(펫 · 코인 · 기록은 그대로).' : '') : ' 맡은 학교 안에서만 옮길 수 있어요.'}</p>
       <button type="button" class="btn primary full" data-st-bulk="move">${n}명을 ${esc(cls || '')}(으)로 옮기기</button></div>`;
   }
   return `<div class="st2-pop" role="dialog" aria-label="${n}명에게 공지"><h3>${n}명에게 공지</h3>
@@ -204,9 +211,10 @@ function panelHtml(A, id, data) {
   const figures = [['이번 주 단어', num(card?.week_correct ?? row?.week_correct ?? 0)], ['정답률', card ? (card.practice_count ? `${num(card.accuracy)}%` : '-') : row ? pct(row) : '-'], ['코인', card ? num(card.coins) : row ? coinsOf(row) : '-']];
   const recent = card ? (card.recent.length ? card.recent.map(x => `<li><span>${esc(x.t)}</span><small>${esc(shortDate(x.at))}${x.r ? ` · ${esc(x.r)}` : ''}</small></li>`).join('') : '<li class="none">아직 기록이 없어요.</li>') : `<li class="none">${c.error ? esc(c.error) : '불러오는 중…'}</li>`;
   const division = allSchools(A).find(x => x.id === s.school_id)?.division || card?.student?.division;
-  const schools = allSchools(A).filter(x => x.division === division);
+  const schools = moveSchools(A, division, [s.class_name]);
   const mvSchool = schools.some(x => x.id === A.stMvSchool) ? A.stMvSchool : s.school_id;
-  const classes = [...new Set([...schoolClasses({ id: mvSchool, division }), ...(mvSchool === s.school_id ? [s.class_name] : [])].filter(Boolean))];
+  const mvTarget = schools.find(x => x.id === mvSchool) || { id: mvSchool, division };
+  const classes = [...new Set([...moveClasses(mvTarget, division), ...(mvSchool === s.school_id ? [s.class_name] : [])].filter(Boolean))];
   const mvClass = classes.includes(A.stMvClass) ? A.stMvClass : classes.includes(s.class_name) ? s.class_name : classes[0];   // 옮길 학교에 같은 반이 있으면 그대로
   const changed = mvSchool !== s.school_id || mvClass !== s.class_name;
   const amount = COIN_AMOUNTS.includes(A.stCoin) ? A.stCoin : 50;
@@ -230,7 +238,7 @@ function panelHtml(A, id, data) {
       <section><h4>반 · 학교 옮기기</h4>
         <div class="st2-2col"><label class="st2-field"><span class="sr-only">학교</span><select id="st2-mv-school" aria-label="학교">${schools.map(x => `<option value="${esc(x.id)}" ${x.id === mvSchool ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</select></label>
         <label class="st2-field"><span class="sr-only">반</span><select id="st2-mv-class" aria-label="반">${classes.map(x => `<option value="${esc(x)}" ${x === mvClass ? 'selected' : ''}>${esc(x)}</option>`).join('')}</select></label></div>
-        <p class="st2-note">학교를 바꾸면 단어장 · 시험 범위도 그 학교 것으로 바뀌어요.${A.isAdmin ? '' : ' 맡은 학교 안에서만 옮길 수 있어요.'}</p>
+        <p class="st2-note">학교를 바꾸면 단어장 · 시험 범위도 그 학교 것으로 바뀌어요.${A.isAdmin ? (mvTarget.division && mvTarget.division !== division ? ' 예비중1 → 중학교 중1로 옮겨요(펫 · 코인 · 기록은 그대로).' : '') : ' 맡은 학교 안에서만 옮길 수 있어요.'}</p>
         ${changed ? `<button type="button" class="btn primary full" data-st-move="${esc(id)}">${esc(schools.find(x => x.id === mvSchool)?.name || '')} ${esc(mvClass)}(으)로 옮기기</button>` : ''}</section>
       <section><h4>계정</h4>
         <div class="st2-acct"><button type="button" class="st2-btn" data-st-reset="${esc(id)}">${icon('key')} 비밀번호 초기화</button><button type="button" class="st2-btn" data-st-rename-open="${esc(id)}">${icon('pen')} 이름 바꾸기</button><button type="button" class="st2-link" data-st-active="${s.active ? 'off' : 'on'}" data-id="${esc(id)}">${s.active ? '숨기기' : '다시 보이기'}</button></div>

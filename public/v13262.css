@@ -1,0 +1,3 @@
+/* V13.262 초등부(SUMUS 초등): 로그인 부 고르기가 초등부 · 중등부 · 고등부 세 칸. 글꼴 · 색은 지금 앱 그대로. */
+.auth-division-v1327.has-3{grid-template-columns:repeat(3,1fr)!important}
+.division-segment.has-3{grid-template-columns:repeat(3,1fr)}

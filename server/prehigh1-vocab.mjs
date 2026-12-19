@@ -1819,6 +1819,8 @@ export const prehigh1Book = {
   school: '원일중',
   division: 'middle',
   grade: '예비고1',
+  // V13.262 SUMUS 초등 예비중1도 같은 책을 함께 본다(복사하지 않음, server/book-reach.mjs). 원일중 예비고1은 그대로.
+  also_for: [{ school_id: 'sumus-elementary', grade: '예비중1', title: '예비중1 · 뜯어먹는 중학영단어 1800(1~60일)' }],
   exam_period: 'midterm',
   client_slim: true,
   source: '뜯어먹는 중학영단어 1800',

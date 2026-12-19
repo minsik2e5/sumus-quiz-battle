@@ -23,6 +23,23 @@ const SHOTS = !!arg('shots', false), DUMP = !!arg('dump', false), LIST = !!arg('
 const PORT = Number(arg('port', 4391));
 // V13.252 --multi: 선생님 전체 보기 사진용으로 원일중 · 선부고 학생 몇 명과 오늘 기록을 덧붙인다(이 도구의 임시 DB에만, 테스트 데이터 파일은 그대로).
 const MULTI = !!arg('multi', false);
+// V13.262 --elementary: 초등부 사진용으로 SUMUS 초등 학생(초5 · 예비중1)과 예비중1 가입 코드(ELPM7Q)를 덧붙인다(이 도구의 임시 DB에만).
+//   학생 아이디가 el-로 시작하면 로그인 화면에서 초등부를 누르고 들어간다. 사용자 '-'는 로그인하지 않은 화면(가입 화면 사진용).
+const ELEMENTARY = !!arg('elementary', false);
+function addElementary(state, now = Date.now()) {
+  const base = state.profiles.find(p => p.id === 'test-s1'), DAY = 86400000;
+  const es = state.schools.find(s => s.id === 'sumus-elementary');
+  const add = (id, name, cls, pet, days) => {
+    state.profiles.push({ ...structuredClone(base), id, username: id, display_name: name, school_id: es.id, school: es.name, division: 'elementary', class_name: cls, avatar_key: pet, pets: [{ key: pet, first: true, acquired_at: now - 20 * DAY }], reel: {}, created_at: now - 20 * DAY });
+    for (const d of days) state.sessions.push({ id: `${id}-${d}`, student_id: id, created_at: now - d * DAY - 3600000, total: 20, correct: 16 + (d % 3), answered_count: 20, xp: 100, reward_points: 50, range_codes: cls === '예비중1' ? ['1일'] : [], mode: 'write_meaning', score: 85, division: 'elementary', school_id: es.id, school: es.name, run_mode: 'practice' });
+  };
+  add('el-pm1', '새싹', '예비중1', 'rabbit', [0, 1, 2]);
+  add('el-pm2', '봄비', '예비중1', 'cat', [0, 3]);
+  add('el-e5', '구름', '초5', 'dog', [1]);
+  add('el-e6', '햇살', '초6', 'fox', [0]);
+  state.signupCodes = (state.signupCodes || []).filter(r => !(r.school_id === es.id && r.class_name === '예비중1'));
+  state.signupCodes.push({ school_id: es.id, class_name: '예비중1', code: 'ELPM7Q', active: true, created_at: now, updated_at: now });
+}
 function addMultiSchool(state, now = Date.now()) {
   const base = state.profiles.find(p => p.id === 'test-s1'), DAY = 86400000;
   const add = (id, name, school, division, cls, pet, days, extra = {}) => {
@@ -292,6 +309,7 @@ async function startServer() {
   const repo = await repository(db), { revision } = await repo.read();
   const seed = await testSeedState();
   if (MULTI) addMultiSchool(seed);
+  if (ELEMENTARY) addElementary(seed);
   await repo.commit(seed, revision); repo.close();
   const child = spawn(process.execPath, ['--no-warnings', resolve(here, 'server/index.mjs')], { env: { ...process.env, DATA_PATH: db, PORT: String(PORT), HOST: '127.0.0.1' }, stdio: ['ignore', 'pipe', 'pipe'] });
   let log = ''; child.stdout.on('data', d => log += d); child.stderr.on('data', d => log += d);
@@ -303,10 +321,12 @@ async function startServer() {
 const TEACHERS = new Set(['tteacher', 'tteacher2']);
 async function login(browser, user) {
   const ctx = await browser.newContext({ viewport: { width: WIDTH, height: HEIGHT }, deviceScaleFactor: Number(arg('scale', SHOTS ? 2 : 1)), hasTouch: true, isMobile: WIDTH < 700, reducedMotion: 'reduce' });
+  if (user === '-') return ctx; // V13.262 로그인하지 않은 화면
   const page = await ctx.newPage();
   await page.goto(BASE + '/');
   await page.waitForSelector('input[name=username]');
   if (TEACHERS.has(user)) await page.click('.teacher-login-link');
+  else if (user.startsWith('el-')) await page.click('[data-division="elementary"]');
   await page.fill('input[name=username]', user); await page.fill('input[name=password]', 'test1234');
   await page.keyboard.press('Enter');
   await page.waitForSelector('[data-go]', { timeout: 15000, state: 'attached' });
@@ -355,9 +375,9 @@ async function runScene(ctx, scene) {
   let failed = '';
   try {
     await page.goto(BASE + '/');
-    await page.waitForSelector('[data-go]', { timeout: 15000, state: 'attached' });
+    await page.waitForSelector(scene.user === '-' ? 'input[name=username]' : '[data-go]', { timeout: 15000, state: 'attached' });
     await page.waitForTimeout(900);
-    await closePopups(page);
+    if (scene.user !== '-') await closePopups(page);
     for (const s of scene.steps) await step(page, s);
     await page.waitForTimeout(400);
   } catch (e) { failed = e.message.split('\n')[0].slice(0, 160) + ' | 화면: ' + (await page.evaluate(() => document.body.innerText.replace(/\s+/g, ' ').slice(0, 140)).catch(() => '')); }

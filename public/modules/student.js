@@ -14,7 +14,7 @@ import { petBookPage } from './petbook.js';
 import { ATTENDANCE_REWARDS, ATTENDANCE_TICKETS, GACHA_ITEMS, GACHA_TIERS } from './rewards.js';
 import { rewardEventBanner } from './reward-events-ui.js';
 import { streakCard } from './streak-guard-ui.js';
-import { middleTextbookSchool } from './school-classes.js';
+import { middleTextbookSchool, gradeBooks } from './school-classes.js';
 // V13.68 menu: what students do. 학습 holds word study, tests and records; 나 holds what they
 // collect. Pages without their own button light up the one they belong to.
 export const studentTabs = [['home', '홈', 'home'], ['practice', '학습', 'practice'], ['yacha', '야차전', 'battle'], ['arcade', '놀이터', 'arcade'], ['me', '나', 'user']];
@@ -276,7 +276,7 @@ function achievementBadges(A) {
     { key: 'english100', label: '영어쓰기 100점', detail: '영어 직접 쓰기 만점', earned: english100, icon: 'records', art: 'badge-english100' }
   ];
   const mastered = Object.values(A.data.word_mastery?.ranges || {}).filter(state => ['master','perfect'].includes(state.status)).sort((a,b) => String(a.range_code).localeCompare(String(b.range_code), 'ko', { numeric: true }));
-  for (const state of mastered) badges.push({ key: 'master-' + state.range_code, label: `${A.data.profile.division === 'middle' ? state.range_code + '과' : rangeLabel(A.school, state.range_code)} MASTER`, detail: state.status === 'perfect' ? '정답률 100% 완전 정복' : '최근 성취 95% 이상', earned: true, icon: 'check', art: 'badge-master' });
+  for (const state of mastered) badges.push({ key: 'master-' + state.range_code, label: `${gradeBooks(A.data.profile.division) ? state.range_code + '과' : rangeLabel(A.school, state.range_code)} MASTER`, detail: state.status === 'perfect' ? '정답률 100% 완전 정복' : '최근 성취 95% 이상', earned: true, icon: 'check', art: 'badge-master' });
   return badges;
 }
 function achievementSection(A, full = false) {
@@ -854,7 +854,7 @@ function highSchoolMemorizeState(A) {
   const normalized = codes.map(code => String(code));
   const selectedFirst = selected.map(code => String(code)).find(code => normalized.includes(code));
   // V13.150 중학생도 같은 고르기를 쓴다. 처음에는 마지막으로 본 과(middleRange)부터.
-  const middleFirst = A.data.profile.division === 'middle' && normalized.includes(String(A.middleRange || '')) ? String(A.middleRange) : '';
+  const middleFirst = gradeBooks(A.data.profile.division) && normalized.includes(String(A.middleRange || '')) ? String(A.middleRange) : '';
   if (!normalized.includes(String(A.memorizeRange || ''))) A.memorizeRange = middleFirst || selectedFirst || normalized[0] || '';
   const code = String(A.memorizeRange || '');
   // V13.253 공용 단어장 단원: 그 단원 단어를 처음 열 때 받는다(받는 동안 loaded: false). 표제어만 · 파생어만이면
@@ -907,7 +907,7 @@ export function toggleHighChunk(lessonWords, ids, from) {
   return lessonWords.filter(word => set.has(word.id)).map(word => word.id);
 }
 // V13.150 과 이름: 중학생은 'N과'(고등 rangeLabel은 '5번'이 된다).
-const lessonLabel = (A, code) => A.data.profile.division === 'middle' && !/^\d+일$/.test(String(code)) && !isBookRange(code) ? `${code}과` : rangeLabel(A.school, code);
+const lessonLabel = (A, code) => gradeBooks(A.data.profile.division) && !/^\d+일$/.test(String(code)) && !isBookRange(code) ? `${code}과` : rangeLabel(A.school, code);
 // V13.127 과 칩: 고른 개수와 얇은 진행 막대.
 function highLessonChip(A, { code, total, picked, on, attr }) {
   const pct = total ? Math.round(picked / total * 100) : 0;
@@ -970,7 +970,7 @@ function unitKindRow(A, code) {
 const PERIOD_SHORT = { final: '기말', midterm: '중간' };
 const isBookCode = code => /^L\d+$/i.test(String(code));
 export function vocabRangeChoices(A) {
-  const middle = A.data.profile.division === 'middle';
+  const middle = gradeBooks(A.data.profile.division);
   const state = highSchoolMemorizeState(A);
   const codes = state.codes.map(String);
   const groups = periodGroups(A, codes);
@@ -1004,7 +1004,7 @@ function vocabRangePicker(A) {
   return `<details class="vr-pick-v13251" data-vocab-range-pick${A.vocabPickOpen ? ' open' : ''}><summary class="vr-summary"><span>범위</span><b>${esc(what)}</b><i aria-hidden="true">바꾸기</i></summary><div class="vr-body">${comboRow}${rangeRow}</div></details>` + unitKindRow(A, active);
 }
 function memorizationPanel(A) {
-  const middle = A.data.profile.division === 'middle';
+  const middle = gradeBooks(A.data.profile.division);
   const stars = new Set(A.memStars || []);
   const revealed = new Set(A.memRevealed || []);
   const starredOnly = A.memorizeFilter === 'starred';
@@ -1116,7 +1116,7 @@ function mePage(A) {
 // V13.124 고등 시험: 보이는 과(시험·교과서/모의고사 탭)에서 고른 단어를 합친다. 개수 = 고른 단어 수.
 // V13.150 중학생도 같다(시험 구분 · 모의고사/교과서 탭 없이 모든 과).
 export function highExamSelection(A) {
-  const state = getRanges(A), middle = A.data.profile.division === 'middle';
+  const state = getRanges(A), middle = gradeBooks(A.data.profile.division);
   // V13.253 중학생도 공용 단어장이 함께 보이면(예비고1) 묶음 탭으로 나눈다(학교 책 한 갈래뿐이면 전과 같이 null).
   const period = activePeriod(A, state.codes), periodCodes = state.codes.filter(code => inPeriod(A, period, code));
   const textbookCodes = periodCodes.filter(code => /^L\d+$/i.test(String(code)));
@@ -1160,7 +1160,7 @@ function exam(A) {
   if (!['write_meaning','spell','eng2mean','mean2eng'].includes(A.mode)) A.mode = 'write_meaning';
   const testMode = A.examKind === 'test';
   A.practiceRunMode = testMode ? 'test' : 'practice';
-  const middle = A.data.profile.division === 'middle';
+  const middle = gradeBooks(A.data.profile.division);
   let scopeUi = '', count = 0, scopeLabel = '', over = false;
   {
     // V13.124: 과 칩을 누르면 그 과의 빠른 버튼과 체크 목록이 열리고, 여러 과에서 고른 단어가 합쳐진다.
@@ -1227,7 +1227,8 @@ function ranking(A) {
   const rankNo = item => Number(item[metric] || 0) > 0 ? items.findIndex(x => Number(x[metric] || 0) === Number(item[metric] || 0)) + 1 : '—';
   // V13.247 단원고2(고2) 학생이 있으면 고2도, V13.249 원일중 예비고1 학생이 있으면 예비고1도 고른다.
   const has = g => all.some(p => p.grade === g) || scope === g;
-  const scopeOptions = [['all','전체'],['중2','중2'],['중3','중3'], ...(has('예비고1') ? [['예비고1','예비고1']] : []),['고1','고1'], ...(has('고2') ? [['고2','고2']] : [])];
+  // V13.262 초5 · 초6 · 예비중1 · 중1 학생이 있으면 그 학년도(초등은 자기 학년끼리).
+  const scopeOptions = [['all','전체'], ...['초5', '초6', '예비중1', '중1'].filter(has).map(g => [g, g]),['중2','중2'],['중3','중3'], ...(has('예비고1') ? [['예비고1','예비고1']] : []),['고1','고1'], ...(has('고2') ? [['고2','고2']] : [])];
   // V13.251 자주 쓰는 기간은 칩으로 바로 고르고, 학년 · 기준은 접힌 줄을 펼칠 때만 보인다. (지난 주 순위는 서버가 따로 주지 않아 칩에 없다.)
   const periodOptions = [['week','이번 주'],['all','통합']];
   const showPodium = items.length >= 3 && Number(items[2][metric] || 0) > 0;

@@ -2,6 +2,9 @@ import { seedSignupCodes } from './signup.mjs';
 import { migrateTeacherAccounts, normalizeTeacherScope } from './teacher-roles.mjs';
 
 export const DEFAULT_SCHOOLS = [
+  // V13.262 초등부: 학원 반 방식의 학교 하나(반은 초5 · 초6 · 예비중1, public/modules/school-classes.js).
+  // 서버가 켜질 때 없으면 더하기만 한다(기존 학교 id · 순서 · 학생 · 기록은 그대로). sort_order 3이라 중등 학교 앞에 선다.
+  { id: 'sumus-elementary', name: 'SUMUS 초등', full_name: 'SUMUS 초등', division: 'elementary', active: true, sort_order: 3 },
   { id: 'wonil-middle', name: '원일중', full_name: '원일중학교', division: 'middle', active: true, sort_order: 5 },
   // V13.250 단원중(중학교, 반은 원일중과 같은 중2 · 중3 · 예비고1, public/modules/school-classes.js).
   { id: 'danwon-middle', name: '단원중', full_name: '단원중학교', division: 'middle', active: true, sort_order: 6 },
@@ -88,7 +91,7 @@ export function migrateState(state) {
     if (!state.schools.some(item => item.id === school.id || item.name === school.name)) { state.schools.push(structuredClone(school)); changed = true; }
   }
   for (const school of state.schools) {
-    const inferred = school.id?.includes('middle') || /중학교$/.test(school.full_name || '') ? 'middle' : 'high';
+    const inferred = school.id?.includes('elementary') || /초등/.test(school.full_name || '') ? 'elementary' : school.id?.includes('middle') || /중학교$/.test(school.full_name || '') ? 'middle' : 'high';
     if (!school.division) { school.division = inferred; changed = true; }
   }
   state.schools.sort((a, b) => (a.sort_order || 999) - (b.sort_order || 999));
@@ -112,7 +115,7 @@ export function migrateState(state) {
         profile.school = school.name;
         changed = true;
       }
-      const division = school?.division || (/^중/.test(profile.class_name || '') ? 'middle' : 'high');
+      const division = school?.division || (/^(초|예비중)/.test(profile.class_name || '') ? 'elementary' : /^중/.test(profile.class_name || '') ? 'middle' : 'high');
       if (profile.division !== division) { profile.division = division; changed = true; }
     }
     // V13.258 선생님 계정 · 권한(server/teacher-roles.mjs): 관리자는 지금처럼 모든 학교 · 두 부, 선생님은 맡은 학교와 그 부만.
