@@ -98,7 +98,12 @@ export const RESPONSE_BUDGET_KB = {
   teacher_todo: 60,
   // V13.260 GET /api/teacher/student-card/:id: 학생 상세 창 한 명(숫자 · 요일 막대 · 최근 3건 · 활동 30줄 · 최근 연습/시험 5개 · 시험범위 정복).
   // 학생 표는 새 요청 없이 위 teacher_overview의 학생 칸(코인 칸 하나 더, 학생마다 약 0.01KB)을 쓴다. 상태에 저장하지 않는다.
-  teacher_student_card: 20
+  teacher_student_card: 20,
+  // V13.261 결과 메뉴(server/teacher-results.mjs). 상태에 저장하지 않는 1분 캐시(선생님마다, 50개 상한) · 새 데이터 묶음 없음.
+  //   GET /api/teacher/results: 왼쪽 목록(이번 주 · 지난주, 60줄 상한, 한 줄 약 0.25KB)
+  //   GET /api/teacher/results/:id: 고른 시험 한 개(응시 · 평균 · 반 평균 흐름 6점 · 많이 틀린 단어 8개 · 결과표 120줄 상한, 한 줄 약 0.2KB)
+  teacher_results: 30,
+  teacher_result_item: 40
 };
 
 // 화면이 서버에 자동으로 묻는 간격(setInterval 안에서 api 호출)의 하한(ms).

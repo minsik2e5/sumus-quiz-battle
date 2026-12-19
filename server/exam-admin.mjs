@@ -2,6 +2,7 @@ import { hashToken } from './auth.mjs';
 import { meaningReviewCandidate } from './meaning-review.mjs';
 import { attemptTotal } from './storage-trim.mjs';
 import { teacherGate, recordTeacherAction } from './teacher-roles.mjs';
+import { clearResultsCache } from './teacher-results.mjs';
 
 const fail = (message, status = 400) => { throw Object.assign(new Error(message), { status }); };
 
@@ -141,6 +142,7 @@ export async function examAdmin(state, method, path, body, token) {
   const gate = teacherGate(state, method, path, token);
   const out = await examAdminRoutes(state, method, path, body, token);
   if (gate) recordTeacherAction(state, gate, { method, path, body, out });
+  if (gate && method !== 'GET') clearResultsCache(); // V13.261 재채점 · 연장 · 다시 보게 하기를 결과 화면(1분 캐시)에 바로
   return out;
 }
 async function examAdminRoutes(state, method, path, body, token) {

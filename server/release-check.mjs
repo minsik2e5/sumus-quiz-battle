@@ -26,6 +26,7 @@ import { runTeacherHomeChecks } from './teacher-home-check.mjs';
 import { runTeacherTidyChecks } from './teacher-tidy-check.mjs';
 import { runTeacherTodayChecks } from './teacher-today-check.mjs';
 import { runTeacherStudentsChecks } from './teacher-students-check.mjs';
+import { runTeacherClassResultsChecks } from './teacher-class-results-check.mjs';
 import { runTeacherRolesChecks } from './teacher-roles-check.mjs';
 import { runBattleFxChecks } from './battle-fx-check.mjs';
 import { runDungeonChecks } from './dungeon-check.mjs';
@@ -182,7 +183,7 @@ export async function runReleaseCheck() {
     assert(studentUiSource.includes('data-memorize-range='), 'vocabulary range numbers are interactive');
     assert(!studentUiSource.includes('data-middle-word=') && studentUiSource.includes('data-high-word='), 'V13.150 middle-school test setup uses the same word picker as high school');
     assert(!studentUiSource.includes('data-middle-start-picker=') && !studentUiSource.includes('data-middle-chunk-size=') && !studentUiSource.includes('data-middle-range-move='), 'middle-school start/chunk/range navigation UI is removed');
-    assert(indexSource.includes('/app.bundle.css?v=13.260.0') && bundleCss.includes('--sumus-primary') && bundleCss.includes('.home-focus-v1326') && bundleCss.includes('.practice-saving-v1345'), 'V13.46 production CSS bundle contains feedback styles');
+    assert(indexSource.includes('/app.bundle.css?v=13.261.0') && bundleCss.includes('--sumus-primary') && bundleCss.includes('.home-focus-v1326') && bundleCss.includes('.practice-saving-v1345'), 'V13.46 production CSS bundle contains feedback styles');
     assert(typeof openGrammarChoiceSample === 'function', 'grammar learning module parses as a browser module');
     const runtimeBooks = allBooks({ extraBooks: [] });
     const allWords = runtimeBooks.flatMap(book => book.words || []);
@@ -1246,7 +1247,9 @@ export async function runReleaseCheck() {
     const publicRoot = fileURLToPath(new URL('../public/', import.meta.url));
     const manifest = JSON.parse(readFileSync(publicRoot + 'manifest.webmanifest', 'utf8'));
     const sw = readFileSync(publicRoot + 'sw.js', 'utf8');
-    const teacherEnhancements = readFileSync(publicRoot + 'teacher-enhancements.js', 'utf8');
+    // V13.261 옛 학생 기록 창(teacher-enhancements.js)은 지웠다: 학교 · 반 옮기기 · 비밀번호 · 삭제는 학생 상세 창(teacher-students.js) + app.js.
+    const teacherEnhancements = readFileSync(publicRoot + 'modules/teacher-students.js', 'utf8') + readFileSync(publicRoot + 'app.js', 'utf8');
+    const teacherResultsUi = readFileSync(publicRoot + 'modules/teacher-results.js', 'utf8');
     const teacherModule = readFileSync(publicRoot + 'modules/teacher.js', 'utf8');
     const indexHtml = readFileSync(publicRoot + 'index.html', 'utf8');
     const dashboardCss = readFileSync(publicRoot + 'teacher-dashboard-v136.css', 'utf8');
@@ -1306,7 +1309,7 @@ export async function runReleaseCheck() {
       assert(css1364.includes('--t-green:#12b886') && css1364.includes('.teacher-app.tv2 .text-button{color:var(--t-green-deep)'), 'V13.64 the teacher screen uses the green brand colour');
       {
         const rd = f => readFileSync(fileURLToPath(new URL(f, import.meta.url)), 'utf8');
-        const teacherExtra = rd('../public/teacher-enhancements.js'), sessionsUi = rd('../public/modules/sessions.js'), teacherUi = rd('../public/modules/teacher.js'), appUi65 = rd('../public/app.js'), css1365 = rd('../public/v1365.css'), charUi = rd('../public/modules/character.js');
+        const teacherExtra = rd('../public/modules/teacher-students.js'), sessionsUi = rd('../public/modules/sessions.js'), teacherUi = rd('../public/modules/teacher.js'), appUi65 = rd('../public/app.js'), css1365 = rd('../public/v1365.css'), charUi = rd('../public/modules/character.js');
         // V13.75: the student list filters and shows the last activity itself; the old observer that
         // patched the table after every render (and could loop) is gone.
         assert(!teacherExtra.includes('MutationObserver') && !teacherExtra.includes('enhanceStudentsPage') && rd('../public/modules/teacher-students.js').includes('off: r => !r.active') && rd('../public/modules/teacher-students.js').includes('lastLabel(r.last)'), 'V13.75 (V13.260) the teacher student list filters by status and shows the last activity without a DOM observer');
@@ -1321,7 +1324,7 @@ export async function runReleaseCheck() {
     assert(bundleCss.includes('.v136-dashboard-grid') && !indexHtml.includes('teacher-dashboard.js'), 'dashboard styles are bundled and stale missing module is removed');
     assert(dashboardCss.includes('.v136-dashboard-grid') && dashboardCss.includes('@media(max-width:760px)'), 'teacher dashboard has responsive styles');
     assert(v137Css.includes('.exam-ops-table') && v137Css.includes('.word-conquest-card') && bundleCss.includes('.exam-ops-table'), 'V13.7 teacher proportions and word quest styles are bundled');
-    assert(teacherModule.includes('data-exam-edit') && teacherModule.includes('data-exam-status') && teacherModule.includes('data-exam-menu'), 'teacher exam list exposes edit status and operations');
+    assert(teacherResultsUi.includes('data-exam-edit') && teacherResultsUi.includes('data-exam-ops') && teacherResultsUi.includes('data-exam-menu') && teacherResultsUi.includes('data-release'), 'teacher exam list exposes edit status and operations (V13.261: 결과 → 시험 · 과제별)');
     assert(teacherModule.includes('data-meaning-alias') && appJs.includes('meaningAliasModal'), 'teacher can manage accepted meaning aliases');
     assert(studentModule.includes('깨야 할 퀘스트') && studentModule.includes('정복 완료') && studentModule.includes('완벽 정복') /* V13.251 영어 꼬리표를 한글로 */, 'student word mastery quest labels are present');
     assert(!appJs.includes("id=\"account-school\"") && studentModule.includes('선생님 관리'), 'student self-service school change is removed');
@@ -1345,7 +1348,7 @@ export async function runReleaseCheck() {
     assert(teacherModule.includes('단어 파일 등록') && teacherModule.includes('meaning_alias_meta') && teacherModule.includes('학생 이의제기'), 'V13.13 teacher vocabulary UI exposes import and alias provenance');
     assert(appJs.includes('/vocab-import/preview') && appJs.includes('/vocab-import/commit') && appJs.includes('data-alias-remove'), 'V13.13 teacher UI supports previewed import and single-alias deletion');
     assert(practiceEnhancements.includes('sumusCalmFeedback') && !practiceEnhancements.includes('floatGain(feedback); celebrateCorrect(session, feedback)'), 'calm practice feedback layer remains active');
-    assert(indexHtml.includes('/app.js?v=13.260.0') && indexHtml.includes('/app.bundle.css?v=13.260.0') && sw.includes('"/app.bundle.css"') && /const ASSET_HASH = '[0-9a-f]{16}';/.test(sw), 'V13.50 page version and a build-generated service worker asset hash are active');
+    assert(indexHtml.includes('/app.js?v=13.261.0') && indexHtml.includes('/app.bundle.css?v=13.261.0') && sw.includes('"/app.bundle.css"') && /const ASSET_HASH = '[0-9a-f]{16}';/.test(sw), 'V13.50 page version and a build-generated service worker asset hash are active');
     {
       const precache = JSON.parse(sw.match(/const PRECACHE = (\[.*\]);/)[1]);
       assert(precache.includes('/') && !precache.includes('/index.html') && sw.includes("caches.match('/', { cacheName: CACHE })") && sw.includes('!cached.redirected'), 'page is precached as / (Cloudflare redirects /index.html; a redirected response cannot answer a navigation)');
@@ -1356,7 +1359,7 @@ export async function runReleaseCheck() {
     assert(!appJs.includes("await api('/session')"), 'app start fetches bootstrap directly instead of a separate /session round trip');
     assert(!indexHtml.includes('/teacher-enhancements.js') && !indexHtml.includes('/exam-ops.js') && !indexHtml.includes('/student-enhancements.js') && !indexHtml.includes('/practice-enhancements.js') && !indexHtml.includes('/signup-ui.js'), 'noncritical role modules are removed from eager boot');
     assert(!/<script(?![^>]*\bsrc=)[^>]*>/.test(indexHtml) && !/\son[a-z]+=/.test(indexHtml) && indexHtml.includes('/boot-guard.js'), 'index.html has no inline scripts or handlers (CSP script-src self would block them)');
-    assert(appJs.includes("import('./teacher-enhancements.js')") && appJs.includes("import('./student-enhancements.js')") && appJs.includes("ensureRoleEnhancements"), 'teacher and student enhancements load only for the active role');
+    assert(appJs.includes("import('./exam-ops.js')") /* V13.261 teacher-enhancements.js는 지웠다 */ && !existsSync(publicRoot + 'teacher-enhancements.js') && appJs.includes("import('./student-enhancements.js')") && appJs.includes("ensureRoleEnhancements"), 'teacher and student enhancements load only for the active role');
     assert(!studentModule.includes('danwongo-grammar-data.js') && !studentModule.includes('seonbu-grammar-data.js') && appJs.includes('ensureGrammarData') && !/^import [^;]*grammar-data\.js/m.test(teacherModule), 'large grammar datasets are lazy-loaded (no static import in student or teacher modules)');
     {
       const { readdirSync } = await import('node:fs');
@@ -1366,7 +1369,7 @@ export async function runReleaseCheck() {
     }
     assert(!sw.includes('"/danwongo-grammar-data.js"') && !sw.includes('"/teacher-enhancements.js"') && !sw.includes('"/exam-ops.js"'), 'service worker precache excludes teacher tools and grammar data (cached on first use)');
     assert(sessionsModule.includes("prefetch_next: x.run_mode !== 'test'"), 'practice answers prefetch the next question for faster transitions');
-    assert(indexHtml.match(/rel="stylesheet"/g)?.length === 1 && indexHtml.includes('/app.bundle.css?v=13.260.0'), 'browser loads one production stylesheet instead of layered CSS requests');
+    assert(indexHtml.match(/rel="stylesheet"/g)?.length === 1 && indexHtml.includes('/app.bundle.css?v=13.261.0'), 'browser loads one production stylesheet instead of layered CSS requests');
     assert(sw.includes('"/app.bundle.css"') && !sw.includes('"/v1341.css"'), 'service worker precaches the CSS bundle instead of legacy style layers');
     assert(uiModule.includes("const attempts = requestMethod === 'GET' ? 2 : 1"), 'transient GET requests retry once for reconnect stability');
     assert(sessionsModule.includes('if (!firstError?.transient) throw firstError') && sessionsModule.includes('await new Promise(resolve => setTimeout(resolve, 260))'), 'practice answer retries once after a transient network failure');
@@ -1503,9 +1506,9 @@ export async function runReleaseCheck() {
     assert(studentModule.includes('premium-page-heading') && !studentModule.includes('grammar-set-meta"><span>'), 'V13.23 reduces secondary text and strengthens screen hierarchy');
     assert(appJs.includes("$$('#teacher-division,#teacher-school')"), 'teacher context selectors use the multi-element helper');
     assert(sw.includes("url.pathname.startsWith('/api/')"), 'service worker never caches API data');
-    assert(teacherEnhancements.includes('name="school_id"') && teacherEnhancements.includes('school_id: values.school_id'), 'teacher student modal submits school changes');
-    assert(teacherEnhancements.includes('student-reset-password') && teacherEnhancements.includes('12345678'), 'teacher can reset student password from the modal');
-    assert(teacherEnhancements.includes('student-delete-account') && teacherEnhancements.includes("'DELETE'"), 'teacher can delete a student account from the modal');
+    assert(teacherEnhancements.includes('id="st2-mv-school"') && teacherEnhancements.includes('data-st-move=') && teacherEnhancements.includes('return patch(d.stMove, { school_id, class_name }'), 'teacher student modal submits school changes');
+    assert(teacherEnhancements.includes('data-st-reset=') && teacherEnhancements.includes('12345678'), 'teacher can reset student password from the modal');
+    assert(teacherEnhancements.includes('data-st-delete=') && teacherEnhancements.includes("encodeURIComponent(d.stDelete), {}, 'DELETE'"), 'teacher can delete a student account from the modal');
 
     let storedCounter = 0;
     let storageRevision = 0;
@@ -1694,6 +1697,7 @@ await runPlaygroundMenuChecks(assert);
     await runTeacherTidyChecks(assert, expectStatus); // V13.252 선생님 화면 정리(탭 4개 · 보는 범위 칩 · 전체 보기 GET 캐시)
     await runTeacherTodayChecks(assert, expectStatus); // V13.259 선생님 화면 2.0 틀 + 오늘 할 일(GET 1분 캐시 · 처리함 · 응원 코인 · 기준 3·5·7일)
     await runTeacherStudentsChecks(assert, expectStatus); // V13.260 선생님 화면 2.0 ③ 학생 표 · 상세 창(GET) · 여러 명 처리(한 번에 · 60명 · 맡은 학교만)
+    await runTeacherClassResultsChecks(assert, expectStatus); // V13.261 선생님 화면 2.0 ④ 수업 마법사 · 결과(GET · 맡은 학교만 · 캐시는 보기에서만)
     await runTeacherRolesChecks(assert, expectStatus); // V13.258 선생님 계정 · 권한(요청 표 · 서버 문 · 기록 상한 · 맡은 학교만)
     console.log(`[teacher-home] 선생님 첫 화면 ${teacherHome.bootKb}KB(${teacherHome.bootMs}ms) · 결과 분석 한 쪽 ${teacherHome.pageKb}KB · 학생 기록 창 ${teacherHome.detailKb}KB · 학생 첫 화면 ${teacherHome.studentKb}KB`);
 

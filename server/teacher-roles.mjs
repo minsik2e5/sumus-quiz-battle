@@ -60,6 +60,8 @@ export const TEACHER_ROUTES = [
   ['GET', /^\/admin\/exams\/[^/]+\/roster$/, 'teacher'], ['GET', /^\/admin\/exams\/[^/]+\/attempt\/[^/]+$/, 'teacher'],
   ['POST', /^\/admin\/exams\/[^/]+\/regrade$/, 'teacher', '시험 재채점'], ['POST', /^\/admin\/exams\/[^/]+\/retry$/, 'teacher', '시험 다시 보게 하기'],
   ['POST', /^\/admin\/exams\/[^/]+\/extend$/, 'teacher', '시험 시간 연장'],
+  // V13.261 결과 메뉴(보기 GET): 시험 · 과제별 목록 · 고른 시험 한 개(맡은 학교 것만, server/teacher-results.mjs)
+  ['GET', '/teacher/results', 'teacher'], ['GET', /^\/teacher\/results\/[^/]+$/, 'teacher'],
   ['PATCH', /^\/meaning-disputes\/[^/]+\/resolve$/, 'teacher', '뜻 이의제기 처리'],
   // 교실 게임 · 대회 · 공지 · 선물 · 이벤트 · 반 대항전
   ['GET', '/teacher/party', 'teacher'], ['POST', '/teacher/party', 'teacher', '교실 게임 열기'], ['POST', '/teacher/party/close', 'teacher', '교실 게임 닫기'],

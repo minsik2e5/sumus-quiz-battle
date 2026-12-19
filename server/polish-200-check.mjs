@@ -22,9 +22,12 @@ export async function runPolish200Checks(assert) {
   assert(book.includes('신화 펫 <small>전설보다 위 · 모든 알에서 아주 낮은 확률 · 학생마다 1마리</small>') && book.includes('· 뽑기 확정은 없어요 · 학생마다 1마리'), 'V13.200 도감에 "학생마다 1마리" 안내');
 
   // ---- 5. 학생 관리 창: 계정 관리(이름 · 반 · 비밀번호)가 활동 기록보다 위
-  const te = source('../public/teacher-enhancements.js');
-  assert(te.indexOf('<h3>계정 관리</h3>') > 0 && te.indexOf('<h3>계정 관리</h3>') < te.indexOf('<h3>시험범위 정복</h3>') && te.indexOf('<h3>계정 관리</h3>') < te.indexOf('<h3>오늘 뭘 했나</h3>'),
-    'V13.200 학생 관리 창의 계정 관리(이름 칸 포함)는 시험범위 · 활동 기록보다 위에 있다');
+  // V13.261 옛 기록 창(teacher-enhancements.js)은 지웠다. 새 상세 창(teacher-students.js)은 시험범위 · 활동 기록을
+  // 처음엔 접힌 "기록 더 보기"(st2-fold) 안에 두어, 펼치지 않으면 계정(이름 바꾸기 · 비밀번호) 칸이 먼저 보인다.
+  const te = source('../public/modules/teacher-students.js');
+  const fold = te.indexOf('<details class="st2-fold" ${A.stFold ? \'open\' : \'\'}');
+  assert(fold > 0 && te.indexOf('<h4>오늘 뭘 했나</h4>') > fold && te.indexOf('<h4>계정</h4>') > 0 && te.includes('data-st-rename-open') && te.includes('data-st-reset'),
+    'V13.200 학생 관리 창의 계정 관리(이름 칸 포함)는 시험범위 · 활동 기록보다 먼저 보인다(기록은 접힌 칸)');
 
   // ---- 6. 시리즈 펫의 보이는 등급
   assert(lookTier('tyranno') === 'legendary' && lookTier('ptera') === 'epic' && lookTier('ladybug') === 'basic' && petTier('tyranno') === 'basic' && lookTier('haechi') === 'legendary' && lookTier('capybara') === 'epic',

@@ -207,7 +207,7 @@ function panelHtml(A, id, data) {
   const schools = allSchools(A).filter(x => x.division === division);
   const mvSchool = schools.some(x => x.id === A.stMvSchool) ? A.stMvSchool : s.school_id;
   const classes = [...new Set([...schoolClasses({ id: mvSchool, division }), ...(mvSchool === s.school_id ? [s.class_name] : [])].filter(Boolean))];
-  const mvClass = classes.includes(A.stMvClass) ? A.stMvClass : mvSchool === s.school_id ? s.class_name : classes[0];
+  const mvClass = classes.includes(A.stMvClass) ? A.stMvClass : classes.includes(s.class_name) ? s.class_name : classes[0];   // 옮길 학교에 같은 반이 있으면 그대로
   const changed = mvSchool !== s.school_id || mvClass !== s.class_name;
   const amount = COIN_AMOUNTS.includes(A.stCoin) ? A.stCoin : 50;
   const more = card ? `<details class="st2-fold" ${A.stFold ? 'open' : ''} data-st-fold><summary>기록 더 보기 <small>시험범위 정복 · 오늘 뭘 했나 · 최근 연습 · 시험</small></summary>
@@ -246,3 +246,6 @@ function shortDate(at) {
   const d = new Date(Number(at) + 9 * 3600000);
   return `${d.getUTCMonth() + 1}/${d.getUTCDate()}`;
 }
+
+// V13.261 학생 이름 누르기 통일: 학생 메뉴 밖(오늘 · 결과 · 수업 · 반 대항전)에서도 이 상세 창 하나가 열린다.
+export const studentPanel = (A, id) => panelHtml(A, id, teacherOverview().data);

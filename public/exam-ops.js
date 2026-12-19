@@ -170,6 +170,7 @@ async function openAnswer(examId, attemptId) {
       try {
         await api(`/admin/exams/${examId}/regrade`, { attempt_id: attemptId, number: Number(button.dataset.regrade), correct: button.dataset.correct === 'true' });
         cache.delete(examId);
+        window.dispatchEvent(new Event('sumus:exam-changed')); // V13.261 결과 화면 1분 캐시를 비운다
         toast(button.dataset.correct === 'true' ? '정답으로 인정했어요. 점수를 다시 계산했습니다.' : '오답으로 유지했어요.');
         close();
         await openAnswer(examId, attemptId);
@@ -184,6 +185,15 @@ document.addEventListener('click', event => {
   event.preventDefault();
   event.stopImmediatePropagation();
   openExamOps(button.dataset.examOps).catch(err => toast(err.message));
+}, true);
+
+// V13.261 결과 화면 결과표의 [답안 · 재채점] 버튼도 같은 답안 창(재채점 · 정답 인정)을 연다.
+document.addEventListener('click', event => {
+  const button = event.target.closest('button[data-exam-answer-open]');
+  if (!button || !document.querySelector('.teacher-app')) return;
+  event.preventDefault();
+  event.stopImmediatePropagation();
+  openAnswer(button.dataset.examId, button.dataset.examAnswerOpen).catch(err => toast(err.message));
 }, true);
 
 const observer = new MutationObserver(() => enhanceExamRows().catch(() => {}));

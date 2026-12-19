@@ -44,6 +44,21 @@ function addMultiSchool(state, now = Date.now()) {
   const t2 = state.profiles.find(p => p.id === 'test-teacher2');
   if (t2) Object.assign(t2, { teacher_role: 'teacher', school_ids: [wonil.id, seonbu.id], division_ids: ['middle', 'high'], active_division: 'middle', active_school_id: wonil.id });
   for (const id of ['test-s1', 'test-s2']) state.sessions.push({ id: `mx-today-${id}`, student_id: id, created_at: now - 1800000, total: 20, correct: 17, answered_count: 20, xp: 100, reward_points: 50, range_codes: ['24'], mode: 'eng2mean', score: 85, division: 'high', school_id: 'danwon-high', school: '단원고', grade: '고1A' });
+  // V13.261 결과 사진용: 단원고 고1A 선생님 시험 4번(지난주 2 · 이번 주 2, 마지막은 진행 중) · 학생 5명 응시(1명 미응시) · 틀린 단어.
+  const words = [['abandon', '버리다'], ['grant', '주다, 수여하다'], ['sustain', '지속하다'], ['imply', '암시하다'], ['evident', '분명한'], ['reluctant', '꺼리는'], ['vital', '필수적인'], ['obtain', '얻다']];
+  const danwon = state.schools.find(s => s.id === 'danwon-high');
+  state.exams ||= []; state.examAttempts ||= [];
+  [[9, 72], [6, 76], [2, 81], [-1, 84]].forEach(([d, base], k) => {
+    const due = now - d * DAY, id = `mx-exam-${k + 1}`;
+    state.exams.push({ id, title: `24번 · 25번 뜻쓰기 ${k + 1}차`, school_id: danwon.id, school: danwon.name, division: 'high', class_name: '고1A', range_codes: ['24'], exam_type: 'write_meaning', question_count: 20, duration_sec: 600, passing_score: 80, max_attempts: 1, available_at: due - 2 * DAY, due_at: due, release_result: true, active: true, created_at: due - 2 * DAY });
+    ['test-s1', 'test-s2', 'test-s3', 'test-s4', 'test-s5'].forEach((sid, i) => {
+      if (k === 3 && i === 4) return; // 진행 중 시험은 한 명 더 안 봤다
+      const score = Math.max(40, Math.min(100, base + [14, 6, -4, -12, 2][i]));
+      const wrongN = Math.round((100 - score) / 5);
+      const details = Array.from({ length: 20 }, (_, n) => { const [word, meaning] = words[(n + i) % words.length]; return { number: n + 1, word, meaning, answer: n < wrongN ? '' : meaning, correct: n >= wrongN }; });
+      state.examAttempts.push({ id: `${id}-${sid}`, exam_id: id, student_id: sid, status: 'submitted', score, correct: 20 - wrongN, total: 20, started_at: due - DAY - (300 + i * 70) * 1000, submitted_at: due - DAY, details });
+    });
+  });
 }
 const BASE = `http://127.0.0.1:${PORT}`;
 
@@ -146,6 +161,10 @@ export const SCENES = [
   S('t-books', 'tteacher', 'go:books'),
   S('t-books-all', 'tteacher', 'sel:[data-scope=all];go:books;wait:1500'),
   S('t-results', 'tteacher', 'sel:nav [data-go=results];wait:1200'),
+  // V13.261 ④ 수업 마법사 범위 단계 · 결과 시험 · 과제별 · 결과 위 학생 상세 창(--multi)
+  S('t-class-wizard', 'tteacher', 'sel:nav [data-go=class];wait:600;sel:[data-wz-class="고1A"];sel:[data-wz-step="2"];wait:800'),
+  S('t-results-items', 'tteacher', 'sel:nav [data-go=results];wait:1800'),
+  S('t-results-student', 'tteacher', 'sel:nav [data-go=results];wait:1800;sel:.rs-name;wait:1500'),
   S('t-results-all', 'tteacher', 'sel:[data-scope=all];sel:nav [data-go=results];wait:1500'),
   S('t-petdex', 'tteacher', 'go:petdex'),
   S('t-tournaments', 'tteacher', 'sel:nav [data-go=results];go:tournaments'),

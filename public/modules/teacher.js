@@ -1,10 +1,8 @@
-import { EXAM_TYPES, PRACTICE_TYPES, CLASS_OPTIONS, dayKey } from './core.js';
+import { PRACTICE_TYPES, dayKey } from './core.js';
 import { schoolClasses } from './school-classes.js';
-import { rewardEventEntry } from './reward-events-ui.js';
-import { timingDailyEntry } from './timing-daily-ui.js';
 import { icon, esc, num, date, recordRangeLabel, scope, empty, $, $$ } from './ui.js';
 import { avatar } from './character.js';
-import { rangePicker, selectedCount, getRanges, periodGroups } from './student.js';
+import { getRanges, periodGroups } from './student.js';
 import { bracketHtml } from './tournament-ui.js';
 import { coin } from './emblems.js';
 import { teacherPetDex } from './petbook.js';
@@ -13,7 +11,9 @@ import { teacherRecords, RECORDS_PAGE } from './teacher-records.js';
 import { teacherAdminPage } from './teacher-admin.js';
 import { teacherOverview } from './teacher-overview.js';
 import { todayPage, todoLeft, teacherTodoData } from './teacher-today.js';
-import { studentsPage } from './teacher-students.js';
+import { studentsPage, studentPanel } from './teacher-students.js';
+import { resultsItemsPage } from './teacher-results.js';
+import { wizardHtml, previewHtml } from './teacher-class.js';
 // V13.76 실전시험: how often the student left the test screen (the third time hands it in).
 function leaveNote(s) {
   const n = Number(s.leave_count || 0);
@@ -53,7 +53,7 @@ const NAV = [['dashboard', '오늘', 'check'], ['students', '학생', 'users'], 
 const navFor = A => NAV.filter(([id]) => id !== 'admin' || isAdminTeacher(A));
 export const TEACHER_TABS = NAV.map(t => t[0]);
 const ADMIN_TABS = [['admin', '선생님 계정'], ['admin-codes', '가입 코드'], ['admin-move', '학년 올리기'], ['books', '단어장'], ['admin-trim', '데이터 정리'], ['admin-settings', '설정']];
-const TAB_GROUP = { dashboard: 'dashboard', students: 'students', class: 'class', tournaments: 'class', results: 'results', grammar: 'results', petdex: 'petdex', admin: 'admin', 'admin-codes': 'admin', 'admin-move': 'admin', 'admin-trim': 'admin', 'admin-settings': 'admin' };
+const TAB_GROUP = { dashboard: 'dashboard', students: 'students', class: 'class', tournaments: 'class', results: 'results', 'results-flow': 'results', grammar: 'results', petdex: 'petdex', admin: 'admin', 'admin-codes': 'admin', 'admin-move': 'admin', 'admin-trim': 'admin', 'admin-settings': 'admin' };
 const tabGroup = A => ['books', 'disputes'].includes(A.tab) ? (isAdminTeacher(A) ? 'admin' : 'class') : TAB_GROUP[A.tab] || 'dashboard';
 // V13.258 권한: 관리자(원래 관리자 포함 · 옛 교사 계정) / 선생님(맡은 학교만). 서버가 모든 요청에서 다시 확인한다(server/teacher-roles.mjs).
 export const isAdminTeacher = A => { const p = A.data?.profile; return p?.role === 'teacher' && (p.owner === true || p.teacher_role !== 'teacher'); };
@@ -126,10 +126,11 @@ function teacherRoleLine(A) {
 const pendingCount = A => teacherAllView(A) ? Number(teacherOverview().data?.totals?.disputes || 0) : (A.data.meaning_disputes || []).filter(item => item.status === 'pending').length;
 export function teacherPage(A) {
   const all = teacherAllView(A), admin = isAdminTeacher(A);
+  A.isAdmin = admin; // V13.261 학생 상세 창은 어느 메뉴에서나 열린다(결과 · 순위의 학생 이름) — 삭제 칸은 관리자만
   const group = tabGroup(A);
   // V13.259 "오늘" 옆 빨간 숫자 = 남은 할 일 카드 수(GET /teacher/todo, 1분 캐시). 지금 고른 학교 · 반 기준.
   const left = todoLeft(A, all, all ? '' : scopeClass(A));
-  const pages = { dashboard, students, class: classPage, books, disputes, results, grammar: grammarPage, tournaments, petdex: teacherPetDex,
+  const pages = { dashboard, students, class: classPage, books, disputes, results: resultsItems, 'results-flow': resultsFlow, grammar: resultsFlow, tournaments, petdex: teacherPetDex,
     ...(admin ? { admin: adminAccounts, 'admin-codes': adminCodes, 'admin-move': adminMove, 'admin-trim': adminTrim, 'admin-settings': adminSettings } : {}) };
   const content = (pages[A.tab] || dashboard)(A);
   const navButtons = cls => navFor(A).map(([id, label, i]) => `<button data-go="${id}" class="${cls} ${group === id ? 'active' : ''}" ${group === id ? 'aria-current="page"' : ''}>${icon(i)}<span>${label}</span>${id === 'dashboard' && left ? `<em class="nav-count" aria-label="남은 할 일 ${left}개">${left}</em>` : ''}${id === 'admin' && cls === '' ? '<small class="t2-tag">관리자</small>' : ''}</button>`).join('');
@@ -141,8 +142,9 @@ export function teacherPage(A) {
         ${scopeBar(A, all)}
         <div class="tt-tools">${moreMenu(A, all)}</div>
       </header>
-      ${all || group === 'admin' || group === 'students' ? '' : classBar(A)}
+      ${all || group === 'admin' || group === 'students' || A.tab === 'results' || A.tab === 'class' ? '' : classBar(A)}
       ${content}
+      ${A.stOpen && group !== 'students' ? `<div class="st2 st2-open st2-float" data-st2>${studentPanel(A, A.stOpen)}</div>` : ''}
     </main>
     <nav class="tv2-bottom-nav" aria-label="교사 메뉴">${navButtons('tv2-tab')}</nav>
   </div>`;
@@ -334,11 +336,6 @@ export function todayNumbers(d, cls = '', now = Date.now()) {
     questions: (d.sessions || []).filter(s => dayKey(s.created_at) === todayKey && ids.has(s.student_id)).reduce((n, s) => n + Number(s.total || 0), 0)
   };
 }
-function examPanel(d) {
-  const rows = activeExamStatus(d);
-  if (!rows.length) return '';
-  return `<section class="panel exam-now-v1375"><div class="panel-head"><div><h2>진행 중인 실전시험</h2><span>마감 전 시험의 제출 현황</span></div></div>${rows.slice(0, 4).map(r => `<div class="exam-now-row"><b>${esc(r.exam.title)}</b><span class="exam-submit-state"><span class="done">완료 ${r.submitted.length}</span><span class="doing">응시 ${r.active.length}</span><span class="wait">미응시 ${r.missing.length}</span></span><small>${date(r.exam.due_at)} 마감</small></div>`).join('')}</section>`;
-}
 // V13.144: 오늘 서버 저장량(Cloudflare 무료 한도)이 70%를 넘으면 서버가 경고를 보낸다(90%면 급하지 않은 정리를 미룬다).
 export function serverWriteWarning(d) {
   const w = d?.server_write_warning;
@@ -394,8 +391,8 @@ function grammarPage(A) {
   const activeStudents = care.active;
   const grammarAttention = [...grammar.studentRows].filter(row => inScope(A, row.student)).sort((a, b) => a.masters - b.masters || a.touched - b.touched).slice(0, 6);
   const grammarUsed = grammar.touched > 0 || weak.choices.length > 0;
-  return `${resultsTabs(A)}
-    <details class="panel grammar-fold-v1375" open>
+  // V13.261 결과 → 학생별 흐름 탭 안(예전 결과 → 어법 · 어휘 작은 탭). 예전 탭 이름(grammar)으로 오면 펼쳐서 연다.
+  return `<details class="panel grammar-fold-v1375" id="grammar-fold" ${A.tab === 'grammar' || A.grammarOpen ? 'open' : ''}>
       <summary><span><b>어법·어휘 분석</b><small>${grammarUsed ? `완성 ${grammar.percent}% · 오답 ${weak.choices.reduce((n, item) => n + item.count, 0)}건` : '학생들이 어법·어휘를 공부하면 여기에 쌓여요'}</small></span>${icon('chevron')}</summary>
       <div class="v136-dashboard-grid">
         <section class="v136-grammar">
@@ -543,22 +540,17 @@ function disputes(A) {
   }).join('');
   return `${booksTabs(A)}<section class="panel"><div class="panel-head"><div><h2>뜻쓰기 이의제기</h2><span>${esc(A.school)} · 검토 대기 ${num(pending.length)}건 · ${groups.size}개 표현</span></div></div>${pending.length ? '<p class="tt-note"><b>전체 정답 인정</b>을 누르면 허용 뜻에 저장되고, 같은 답을 낸 학생이 다시 채점돼요.</p>' : ''}<div class="dispute-list">${cards || emptyLine('검토할 이의제기가 없어요.', '승인한 허용 뜻은 단어 데이터에 계속 저장돼요.')}</div></section>${history ? `<section class="panel"><div class="panel-head"><h2>최근 처리 기록</h2><span>최근 20건</span></div><div class="panel-body">${history}</div></section>` : ''}`;
 }
-function assignments(A) {
-  return `<section class="panel"><div class="panel-head"><h2>배정된 연습 과제</h2><span>${A.data.assignments.length}개 과제</span></div><div class="panel-body">${A.data.assignments.length ? A.data.assignments.map(a => { const sessions = A.data.sessions.filter(s => s.assignment_id === a.id); return `<div class="assignment-row"><div class="row between"><h3>${esc(a.title)}</h3><span class="pill ${a.due_at > Date.now() ? 'blue' : ''}">${a.due_at > Date.now() ? '진행 중' : '마감'}</span></div><p>${esc(a.class_name)} · ${a.school} · ${esc(scope(a))} · ${date(a.due_at)}까지</p><div class="row"><span class="pill">목표 ${a.target_questions}문제</span><span class="tiny muted">${new Set(sessions.map(s => s.student_id)).size}명 참여 · ${sessions.reduce((n, s) => n + s.total, 0)}문제 학습</span></div></div>`; }).join('') : empty('records', '배정된 연습 과제가 없어요', '학생은 과제 없이도 직접 범위를 골라 연습할 수 있어요.')}</div></section>`;
+// V13.261 선생님 화면 2.0 ④ 결과: 위 탭 [시험 · 과제별] [학생별 흐름] + 오른쪽 위 [내보내기](예전 "결과 내보내기" 그대로).
+//   시험 · 과제별 = modules/teacher-results.js(GET /teacher/results, 전체 보기에서도 맡은 모든 학교).
+//   학생별 흐름 = 예전 결과 분석(이번 주 요약 · 연습 기록 · 실전시험 결과 · 이전 배정시험) + 어법 · 어휘 분석(접는 칸) + 학생 활동 · 인기.
+//   전체 보기에서 학생별 흐름은 학교를 먼저 고른다(범위 이름이 학교마다 달라 섞으면 헷갈린다).
+const resultsTabs = A => subTabs({ tab: A.tab === 'results' ? 'results' : 'results-flow' }, [['results', '시험 · 과제별'], ['results-flow', '학생별 흐름']]);
+const resultsHead = A => `<div class="tt-page-head rs-page-head"><div><h2>결과</h2><small>시험 · 과제별 결과표와 학생별 흐름${teacherAllView(A) ? ' · 맡은 학교 전체' : ` · ${esc(A.data.profile.active_school || '')}`}</small></div><button type="button" class="btn secondary rs-export" data-action="export-results">${icon('download')} 내보내기</button></div>${resultsTabs(A)}`;
+function resultsItems(A) {
+  const all = teacherAllView(A), scope = all ? 'all' : A.data.profile.active_school_id;
+  const exams = new Set((A.data.exams || []).map(e => e.id));
+  return `${resultsHead(A)}${resultsItemsPage(A, { schools: allSchools(A), all, scope, examOps: id => !all && exams.has(id) })}`;
 }
-function exams(A) {
-  return `<section class="panel exam-ops-panel"><div class="panel-head"><div><h2>실전시험 목록</h2><span>학교·반 기준으로 정확하게 분리되어 표시됩니다.</span></div><span>총 ${A.data.exams.length}개</span></div>${A.data.exams.length ? `<div class="table-scroll"><table class="exam-ops-table"><thead><tr><th>시험명 / 범위</th><th>시험 유형</th><th>대상</th><th>문제 / 시간</th><th>제출 현황</th><th>결과</th><th>운영</th></tr></thead><tbody>${A.data.exams.map(e => {
-    const attempts = A.data.attempts.filter(a => a.exam_id === e.id);
-    const submitted = attempts.filter(a => a.status === 'submitted').length;
-    const active = attempts.filter(a => a.status === 'active').length;
-    const targetStudents = A.data.profiles.filter(p => p.active && targetMatches(e.class_name, p));
-    const attemptedIds = new Set(attempts.map(a => a.student_id));
-    const missing = targetStudents.filter(p => !attemptedIds.has(p.id)).length;
-    return `<tr><td><strong>${esc(e.title)}</strong><small>${e.school} · ${esc(scope(e))}</small><small>${date(e.due_at)} 마감</small></td><td>${EXAM_TYPES[e.exam_type].label}</td><td><strong>${esc(targetLabel(e.class_name))}</strong><small>${targetStudents.length}명 대상</small></td><td><strong>${e.question_count}문제</strong><small>${Math.round(e.duration_sec / 60)}분</small></td><td><div class="exam-submit-state"><span class="done">완료 ${submitted}</span><span class="doing">응시 ${active}</span><span class="wait">미응시 ${missing}</span></div></td><td><button class="text-button" data-release="${e.id}">${e.release_result ? '공개 중' : '비공개'}</button></td><td><div class="exam-op-actions"><button class="btn small" data-exam-edit="${e.id}">수정</button><button class="btn small secondary" data-exam-status="${e.id}">현황</button><button class="icon-button exam-more" data-exam-menu="${e.id}" aria-label="시험 더보기">⋯</button></div></td></tr>`;
-  }).join('')}</tbody></table></div>` : empty('exam', '첫 실전시험을 만들어보세요', '영어쓰기와 뜻쓰기도 바로 만들 수 있어요.')}</section>`;
-}
-// V13.252 결과 탭 = 결과 분석 + 야차 대회(위쪽 작은 탭). 전체 보기에서는 학교를 먼저 고른다(범위 이름이 학교마다 달라 섞으면 헷갈린다).
-const resultsTabs = A => subTabs(A, [['results', '결과 분석'], ['grammar', '어법 · 어휘']]);
 // V13.259 수업 메뉴 안 작은 탭: 진행 중 · 만들기 / 야차 대회 / (관리 메뉴가 없는 선생님 권한만) 단어장.
 const pendingDisputes = A => (A.data.meaning_disputes || []).filter(item => item.status === 'pending').length;
 const classTabs = A => subTabs(A, [['class', '진행 중 · 만들기'], ['tournaments', '야차 대회'], ...(isAdminTeacher(A) ? [] : [['books', '단어장', pendingDisputes(A)]])]);
@@ -568,24 +560,41 @@ const adminHead = (A, sub, button = '') => `<div class="tt-page-head"><div><h2>�
 // 단어장(단어 데이터 · 뜻 이의제기)은 관리자면 관리 안, 선생님 권한이면 수업 안.
 const wordsHome = A => isAdminTeacher(A) ? adminHead(A, '단어장 · 뜻 이의제기') : `${classHead(A)}${classTabs(A)}`;
 const classHead = A => `<div class="tt-page-head"><div><h2>수업</h2><small>${teacherAllView(A) ? `맡은 학교 전체 · 학교가 필요한 것은 학교를 먼저 골라요` : esc(A.data.profile.active_school || '')}</small></div></div>`;
+// V13.261 선생님 화면 2.0 ④ 수업(시안 "③ 수업"): 위 카드 4개(시험 만들기 · 과제 내기 · 교실 게임(TV) · 야차 대회),
+// 시험 · 과제는 그 아래 3단계 마법사(modules/teacher-class.js), 오른쪽에 문제 예시 미리보기 · 진행 중(시험 · 과제 · 반 대항전 · 대회) · 그 밖에(공지 · 코인 선물 · 학습 보상 이벤트 · 10초 맞추기).
 function classPage(A) {
   const all = teacherAllView(A), admin = isAdminTeacher(A);
-  const card = (attr, ic, title, sub) => `<button type="button" class="t2-make" ${attr}><span class="t2-make-ic" aria-hidden="true">${icon(ic)}</span><b>${title}</b><small>${sub}</small></button>`;
-  const now = all ? emptyLine('학교를 고르면 그 학교의 반 대항전과 진행 중인 실전시험이 보여요.') : `<div class="dash-side-v1375 t2-now">${classLeaguePanel(A.data.class_league)}${examPanel(A.data) || emptyLine('진행 중인 실전시험이 없어요.')}</div>`;
-  return `${classHead(A)}${classTabs(A)}
-    <div class="t2-makes">
-      ${card(all ? 'data-pick-school="party-new"' : 'data-action="party-new"', 'tv', '교실 게임', 'TV로 다 같이 단어 게임')}
-      ${card('data-go="tournaments"', 'battle', '야차 대회', '같은 학년 토너먼트')}
-      ${card(all ? 'data-pick-school="notice"' : 'data-action="notice"', 'sound', '공지 보내기', '학생 홈 화면에 한 줄')}
-      ${card(all ? 'data-pick-school="gift"' : 'data-action="gift"', 'gift', '코인 선물', '한 명 · 반 · 전체')}
-    </div>
-    <div class="t2-sec"><h2>진행 중</h2><small>반 대항전 · 실전시험</small></div>
-    ${now}
-    <div class="t2-sec"><h2>그 밖에</h2></div>
-    <div class="t2-makes small">
-      ${card('data-action="reward-events"', 'sparkle', '학습 보상 이벤트', '코인 · 경험치 1.5배 · 2배')}
-      ${admin ? card('data-action="timing-daily"', 'clock', '10초 맞추기 챌린지', '날짜별 목표 시간') : ''}
+  const make = ['exam', 'asg'].includes(A.wz?.kind) ? A.wz.kind : (A.wz = null, 'exam');
+  const card = (attr, ic, title, sub, on = false) => `<button type="button" class="t2-make cl2-card ${on ? 'on' : ''}" ${attr} ${on ? 'aria-pressed="true"' : ''}><span class="t2-make-ic" aria-hidden="true">${icon(ic)}</span><b>${title}</b><small>${sub}</small></button>`;
+  const cards = `<div class="cl2-cards">
+      ${card('data-wz-open="exam"', 'exam', '시험 만들기', '실전시험 · 범위와 문제 수', make === 'exam')}
+      ${card('data-wz-open="asg"', 'pen', '과제 내기', '연습 과제 · 목표 문제 수', make === 'asg')}
+      ${card(all ? 'data-pick-school="party-new"' : 'data-action="party-new"', 'tv', '교실 게임', 'TV로 크게 · 반 전체 같이')}
+      ${card('data-go="tournaments"', 'battle', '야차 대회', '대진표 · TV 중계')}
     </div>`;
+  const wizard = wizardHtml(A, { all, schools: allSchools(A) });
+  const side = `<aside class="cl2-side">
+      <section class="cl2-box cl2-prev"><h3>미리보기</h3><small>지금 고른 범위에서 나올 문제 예시</small>${all ? '<p class="wz-note">학교와 대상을 고르면 문제 예시가 보여요.</p>' : previewHtml(A)}</section>
+      <section class="cl2-box"><h3>진행 중</h3>${all ? '<p class="wz-note">학교를 고르면 그 학교의 진행 중인 시험 · 과제 · 반 대항전 · 대회가 보여요.</p>' : nowList(A)}</section>
+      <section class="cl2-box"><h3>그 밖에</h3><div class="cl2-etc">
+        <button type="button" ${all ? 'data-pick-school="notice"' : 'data-action="notice"'}>${icon('bell')}<span>공지</span></button>
+        <button type="button" ${all ? 'data-pick-school="gift"' : 'data-action="gift"'}>${icon('gift')}<span>코인 선물</span></button>
+        <button type="button" data-action="reward-events">${icon('sparkle')}<span>학습 보상 이벤트</span></button>
+        ${admin ? `<button type="button" data-action="timing-daily">${icon('clock')}<span>10초 맞추기</span></button>` : ''}
+      </div></section>
+    </aside>`;
+  return `${classHead(A)}${classTabs(A)}<div class="cl2-grid"><div class="cl2-main">${cards}${wizard}</div>${side}</div>`;
+}
+// 진행 중: 선생님 시험(제출 현황) · 연습 과제 · 반 대항전(펼치면 반별 막대 + TV) · 야차 대회. 줄을 누르면 결과 · 대회로 간다.
+function nowList(A) {
+  const d = A.data, now = Date.now();
+  const rows = [];
+  for (const r of activeExamStatus(d).slice(0, 4)) rows.push(`<button type="button" class="cl2-now" data-rs-go="exam~${esc(r.exam.id)}"><span><b>${esc(r.exam.title)}</b><small>${esc(targetLabel(r.exam.class_name))} · ~${date(r.exam.due_at)} · ${num(r.submitted.length)}/${num(r.targets.length)}명 응시${r.active.length ? ` · 응시 중 ${num(r.active.length)}` : ''}</small></span><em class="cl2-tag live">진행 중</em></button>`);
+  for (const a of (d.assignments || []).filter(a => a.active !== false && a.due_at > now).slice(0, 3)) rows.push(`<button type="button" class="cl2-now" data-rs-go="asg~${esc(a.id)}"><span><b>${esc(a.title)}</b><small>${esc(a.class_name)} · ${date(a.due_at)}까지 · 목표 ${num(a.target_questions)}문제</small></span><em class="cl2-tag">과제</em></button>`);
+  const league = d.class_league, lead = league?.classes?.[0];
+  if (league) rows.push(`<details class="cl2-now cl2-league"><summary><span><b>반 대항전</b><small>이번 주${lead?.xp ? ` · 1위 ${esc(lead.name)}` : ' · 아직 경험치 없음'}</small></span><em class="cl2-tag tv">TV 링크</em></summary>${classLeaguePanel(A.data.class_league)}</details>`);
+  for (const t of (d.tournaments || []).filter(t => t.status === 'active').slice(0, 2)) rows.push(`<button type="button" class="cl2-now" data-go="tournaments"><span><b>${esc(t.name)}</b><small>${esc(t.class_name || t.grade || '')} · ${num(t.players)}명</small></span><em class="cl2-tag wait">진행 중</em></button>`);
+  return rows.length ? `<div class="cl2-nows">${rows.join('')}</div>` : emptyLine('진행 중인 시험 · 과제 · 대회가 없어요.');
 }
 // ---- 관리(관리자만) ----
 function adminAccounts(A) { return teacherAdminPage(A, adminHead(A, '관리자만 보여요 · 선생님 계정', `<button type="button" class="btn primary" data-adm="add">${icon('plus')} 선생님 추가</button>`)); }
@@ -607,8 +616,8 @@ function adminSettings(A) {
 }
 
 const pickForResults = A => pickSchoolPage(A, { why: '시험 범위 이름(24번 · 1과 …)과 시험이 학교마다 달라서, 학교를 하나 골라서 봐요.', what: '숫자는 그 학교에서 오늘 끝난 실전시험이에요.', count: r => r.tests ? `끝난 시험 ${num(r.tests)}` : '' });
-function results(A) {
-  if (teacherAllView(A)) return pickForResults(A);
+function resultsFlow(A) {
+  if (teacherAllView(A)) return `${resultsHead(A)}${pickForResults(A)}`;
   A.resultsClass = scopeClass(A); // 반은 위쪽 반 칩으로 고른다.
   // V13.214 전체 기록은 이 탭을 열 때 GET /teacher/records로 30개씩 받는다(modules/teacher-records.js). 숫자 칸은 서버가 전체로 센 값.
   const views = [['week', '이번 주 요약'], ['practice', '연습 기록'], ['sent', '실전시험 결과']];
@@ -629,7 +638,7 @@ function results(A) {
     const regraded = disputes.some(d => String(d.status || '').startsWith('approved')) || s.regraded_at;
     return `<tr><td class="tv2-cell-name"><strong>${esc(p?.display_name || '학생')}</strong><small>${esc(p?.class_name || s.grade || '')}</small></td><td data-label="범위" class="tv2-cell-range">${(s.range_codes || []).map(code => esc(recordRangeLabel(s, code))).join(' · ') || '선택 범위'}</td><td data-label="방식">${esc(PRACTICE_TYPES[s.mode] || '연습')}<small>${sent ? '실전시험' : '연습 모드'}</small></td><td data-label="점수"><strong class="tv2-score ${score >= 90 ? 'hi' : score < 60 ? 'lo' : ''}">${score}점</strong>${pendingCount ? '<small>임시 · 이의제기 심사중</small>' : regraded ? '<small>재채점 완료</small>' : ''}</td><td data-label="정답">${s.correct} / ${s.total}</td><td data-label="시간">${sec(s.duration_sec)}</td><td data-label="${sent ? '끝난 시간' : '학습'}">${date(sent ? testEndedAt(s) : s.created_at)}${sent && passNote(s) ? `<small>${passNote(s)}</small>` : ''}${s.left_out ? '' : s.auto_submitted ? '<small>시간 종료 자동 제출</small>' : ''}${leaveNote(s) ? `<small class="leave-note-v1376">${leaveNote(s)}</small>` : ''}</td><td class="tv2-cell-action"><button class="text-button" data-practice-record="${s.id}">답안 보기</button></td></tr>`;
   }).join('')}</tbody></table></div>${rec.total > Math.min(limit, rows.length) ? `<button class="tv2-more" data-results-more ${rec.loading ? 'aria-busy="true"' : ''}>${rec.loading && rows.length < Math.min(limit, rec.total) ? '불러오는 중…' : `${num(rec.total - Math.min(limit, rows.length))}개 더 보기`}</button>` : ''}` : loadingNote || emptyLine(q || A.resultsClass ? '조건에 맞는 기록이 없어요.' : sent ? '실전시험 결과가 아직 없어요.' : '완료된 연습 기록이 아직 없어요.'); };
-  const filterBar = `<div class="toolbar tv2-results-filter"><div class="search">${icon('search')}<input id="results-search" aria-label="학생 이름으로 기록 찾기" placeholder="학생 이름 또는 아이디" value="${esc(A.resultsQuery || '')}"></div><button class="btn secondary" data-action="export-results">${icon('download')} 결과 내보내기</button></div>`;
+  const filterBar = `<div class="toolbar tv2-results-filter"><div class="search">${icon('search')}<input id="results-search" aria-label="학생 이름으로 기록 찾기" placeholder="학생 이름 또는 아이디" value="${esc(A.resultsQuery || '')}"></div></div>`; // 내보내기는 맨 위 오른쪽(V13.261)
   const legacyTable = legacyAttempts.length ? `<details class="legacy-results"><summary>이전 선생님 배정시험 기록 ${legacyAttempts.length}회</summary><div class="table-scroll"><table><thead><tr><th>학생</th><th>시험</th><th>점수</th><th>일시</th></tr></thead><tbody>${legacyAttempts.slice(0,100).map(a => { const e=A.data.exams.find(exam=>exam.id===a.exam_id), p=A.data.profiles.find(profile=>profile.id===a.student_id); return `<tr><td>${esc(p?.display_name || '학생')}</td><td>${esc(e?.title || '이전 시험')}</td><td>${a.score}점</td><td>${date(a.submitted_at)}</td></tr>`; }).join('')}</tbody></table></div></details>` : '';
   // V13.75: a weekly summary per student comes first; the full logs sit behind tabs.
   const count = k => m ? ` ${num(k === 'practice' ? m.practices : m.tests)}` : '';
@@ -647,12 +656,13 @@ function results(A) {
   } else {
     body = `<section class="panel"><div class="panel-head"><div><h2>학생별 연습 기록</h2><span>암기 후 문제 연습 과정에서 저장된 기록</span></div><span>${num(rec.total)}회</span></div>${table(false)}</section>`;
   }
-  return `${resultsTabs(A)}
+  return `${resultsHead(A)}
     ${metrics([['실전시험', m?.tests ?? 0, '회'], ['실전 평균', m?.test_avg ?? 0, '점'], ['연습 평균', m?.practice_avg ?? 0, '점'], ['누적 문제', m?.questions ?? 0, '문제']])}
     ${tabsBar}
     ${filterBar}
     ${body}
     ${legacyTable}
+    ${grammarPage(A)}
     ${activityFold(A.data)}`; // V13.260 학교 전체의 학생 활동 · 인기(예전 학생 화면 맨 아래 접는 칸). 학생 한 명의 활동은 학생 상세 창 "기록 더 보기".
 }
 // V13.131 오래된 기록 정리: 대상 보기 → 보관 파일(JSON) 내려받기 → 정리하기. 받은 파일과 같을 때만 서버가 지운다.
@@ -698,33 +708,6 @@ function tournaments(A) {
     ${active.length ? active.map(tournamentPanel).join('') : emptyLine('진행 중인 대회가 없어요.', '판돈 없이 겨루고, 우승하면 챔피언 칭호와 상금을 받아요.')}
     ${past.length ? `<details class="tn-past" ${A.tnPastOpen ? 'open' : ''}><summary>지난 대회 ${past.length}개</summary>${past.map(tournamentPanel).join('')}</details>` : ''}`;
 }
-const localDate = n => { const d = new Date(n); return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16); };
-export function examDefaults(A) { return A.examForm ??= { title: '', class_name: A.data.profile.active_division === 'middle' ? (A.data.profiles[0]?.class_name || '중3') : ALL_CLASSES, exam_type: 'write_meaning', question_count: 20, minutes: 10, passing_score: 80, max_attempts: 1, available: localDate(Date.now()), due: localDate(Date.now() + 3 * 86400000), release_result: true }; }
-const field = (label, name, value, type = 'text', extra = '') => `<label class="field"><span>${label}</span><input name="${name}" value="${esc(value)}" type="${type}" required ${extra}></label>`;
-const divisionClasses = A => schoolClasses(activeSchoolRef(A));
-const classSelect = (A, label, name, value) => {
-  const options = [...new Set([...divisionClasses(A), value].filter(v => v && v !== ALL_CLASSES))];
-  const allOption = A.data.profile.active_division === 'high'
-    ? `<option value="${ALL_CLASSES}" ${value === ALL_CLASSES ? 'selected' : ''}>학교 전체</option>`
-    : '';
-  return `<label class="field"><span>${label}</span><select name="${name}" required>${allOption}${options.map(c => `<option value="${esc(c)}" ${String(value) === c ? 'selected' : ''}>${esc(c)}</option>`).join('')}</select></label>`;
-};
-const questionCountSelect = (value) => `<label class="field"><span>문제 수</span><select name="question_count" required><option value="10" ${String(value) === '10' ? 'selected' : ''}>10문제</option><option value="20" ${String(value) === '20' ? 'selected' : ''}>20문제</option><option value="30" ${String(value) === '30' ? 'selected' : ''}>30문제</option><option value="all" ${String(value) === 'all' ? 'selected' : ''}>단어 전체</option></select></label>`;
-function examForm(A) {
-  const f = examDefaults(A);
-  return `<form id="exam-form" class="teacher-form"><div><section class="form-section"><h2>1. 시험과 범위</h2>${field('시험 이름', 'title', f.title, 'text', `placeholder="예: ${esc(A.school)} 중간고사 핵심 단어" maxlength="120"`)}<div class="step-label">학교</div><div class="locked-school">${icon('shield')}<div><b>${esc(A.school)}</b><small>상단 학교 변경에서 전환할 수 있어요.</small></div></div><div class="step-label" style="margin-top:22px">시험 범위</div>${rangePicker(A, true, examRangeGrade(f.class_name))}</section><section class="form-section"><h2>2. 시험 유형</h2><div class="exam-type-grid">${Object.entries(EXAM_TYPES).map(([k, t]) => `<label class="exam-type-option"><input type="radio" name="exam_type" value="${k}" ${f.exam_type === k ? 'checked' : ''}><div><b>${t.label}</b><small>${t.help}</small></div></label>`).join('')}</div><p class="form-footnote">선택한 한 가지 유형으로만 모든 문제가 출제됩니다.</p></section><section class="form-section"><h2>3. 응시 설정</h2><div class="form-columns">${classSelect(A, '대상', 'class_name', f.class_name)}${questionCountSelect(f.question_count)}${field('제한시간 (분)', 'minutes', f.minutes, 'number', 'min="1" max="180"')}${field('통과 점수', 'passing_score', f.passing_score, 'number', 'min="0" max="100"')}${field('시작 시간', 'available', f.available, 'datetime-local')}${field('마감 시간', 'due', f.due, 'datetime-local')}${field('응시 가능 횟수', 'max_attempts', f.max_attempts, 'number', 'min="1" max="10"')}</div></section></div><aside class="form-section publish-summary"><span class="pill blue">배정 미리보기</span><h2 class="summary-title" id="summary-title">${esc(f.title || '새 실전시험')}</h2><div id="exam-summary">${summary(A)}</div><label class="checkbox-line"><input type="checkbox" name="release_result" ${f.release_result ? 'checked' : ''}><span>제출 후 결과 공개<br><span class="muted">점수와 정답을 학생이 확인할 수 있어요.</span></span></label><div id="exam-create-error" class="form-error" role="alert"></div><button type="submit" class="btn primary full">시험 배정하기 ${icon('arrow')}</button><button type="button" class="text-button full" data-go="exams" style="width:100%">목록으로 돌아가기</button><p class="form-footnote">고등부는 학교 전체 또는 반별로 배정할 수 있어요. 배정 즉시 선택한 대상에게 표시됩니다.</p></aside></form>`;
-}
-function summary(A) {
-  const f = examDefaults(A);
-  const grade = examRangeGrade(f.class_name);
-  const ranges = getRanges(A, A.school, grade);
-  const selectedWords = selectedCount(A, grade);
-  const count = String(f.question_count) === 'all' ? `단어 전체 (${selectedWords}문제)` : `${f.question_count}문제`;
-  const target = `${targetLabel(f.class_name)} · ${targetCount(A, f.class_name)}명`;
-  return [['학교', A.school], ['선택 범위', `${ranges.selected.length}개 범위 · ${selectedWords}단어`], ['시험 유형', EXAM_TYPES[f.exam_type].label], ['문제 / 시간', `${count} · ${f.minutes}분`], ['대상', target]].map(([label, value]) => `<div class="summary-line"><span>${label}</span><b>${esc(value)}</b></div>`).join('');
-}
-export function collectExamForm(A) {
-  const form = $('#exam-form'); if (!form) return;
-  const values = Object.fromEntries(new FormData(form)); A.examForm = { ...values, release_result: values.release_result === 'on' };
-}
-export function updateExamSummary(A) { collectExamForm(A); if ($('#summary-title')) $('#summary-title').textContent = A.examForm.title || '새 실전시험'; if ($('#exam-summary')) $('#exam-summary').innerHTML = summary(A); }
+// V13.261 예전 시험 만들기 화면(examForm · 배정 미리보기)과 시험 목록 · 과제 목록(exams · assignments)은 수업 → 시험 만들기 · 과제 내기 마법사
+// (modules/teacher-class.js)와 결과 → 시험 · 과제별(modules/teacher-results.js)로 옮겼다. 칸은 하나도 빼지 않았다.
+const divisionClasses = A => schoolClasses(activeSchoolRef(A));   // 지금 고른 학교의 반 목록(맨 위 반 칩 · 학생 등록)

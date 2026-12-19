@@ -165,7 +165,11 @@ export async function runTeacherTidyChecks(assert, expectStatus) {
     A.tab = 'students';
     const allStudents = ui.teacherPage(A);
     assert((allStudents.match(/<tr class="[^"]*" data-st-row="/g) || []).length === Math.min(50, fresh.students.length) && allStudents.includes('data-student-sort="school"') && allStudents.includes('class="c-school"') && allStudents.includes('id="student-search"') && allStudents.includes('data-pick-school="add-student"'), 'V13.252 (V13.260) 전체 보기 학생: 모든 학교 학생 한 표(학교 · 반 열 · 검색, 50명씩), 학생 등록은 학교부터');
-    for (const tab of ['results', 'tournaments', 'books', 'disputes']) {
+    // V13.261 결과 → 시험 · 과제별은 맡은 학교 전체의 시험을 한 목록으로(시험마다 학교 이름이 붙는다). 학생별 흐름(예전 결과)은 그대로 학교를 먼저 고른다.
+    A.tab = 'results';
+    const allItems = ui.teacherPage(A);
+    assert(!allItems.includes('학교를 골라 주세요') && !allItems.includes('id="results-search"') && allItems.includes('시험 · 과제별') && allItems.includes('data-action="export-results"'), 'V13.261 전체 보기 결과 → 시험 · 과제별은 맡은 학교 전체 목록(학교를 고르지 않아도 됨)');
+    for (const tab of ['results-flow', 'tournaments', 'books', 'disputes']) {
       A.tab = tab;
       const html = ui.teacherPage(A);
       assert(html.includes('학교를 골라 주세요') && fresh.schools.every(s => html.includes(`data-scope="${s.id}"`)) && !html.includes('id="vocab-table"') && !html.includes('id="results-search"'), `V13.252 전체 보기 ${tab}: 범위 이름이 학교마다 달라 학교를 먼저 고른다`);
