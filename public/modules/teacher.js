@@ -13,6 +13,7 @@ import { teacherRecords, RECORDS_PAGE } from './teacher-records.js';
 import { teacherAdminPage } from './teacher-admin.js';
 import { teacherOverview } from './teacher-overview.js';
 import { todayPage, todoLeft, teacherTodoData } from './teacher-today.js';
+import { studentsPage } from './teacher-students.js';
 // V13.76 실전시험: how often the student left the test screen (the third time hands it in).
 function leaveNote(s) {
   const n = Number(s.leave_count || 0);
@@ -102,7 +103,7 @@ function moreMenu(A, all) {
     <button type="button" role="menuitem" data-action="logout">${icon('logout')}<span>로그아웃</span></button>
   </div></details>`;
 }
-// V13.259 맨 위 학생 이름 검색(PC는 / 키). 치면 맡은 모든 학교 학생 중 이름 · 아이디가 맞는 학생이 아래에 뜨고, 누르면 그 학생 기록 창이 열린다.
+// V13.259 맨 위 학생 이름 검색(PC는 / 키). 치면 맡은 모든 학교 학생 중 이름 · 아이디가 맞는 학생이 아래에 뜨고, 누르면 학생 메뉴의 상세 창이 열린다(V13.260).
 // 목록은 전체 보기 요약(GET /teacher/overview, 1분 캐시)의 학생 칸으로 찾는다. Enter는 학생 메뉴에서 그 검색어로 거른다.
 function searchBox() {
   return `<div class="t2-search" role="search"><label>${icon('search')}<input id="t2-search" type="search" autocomplete="off" placeholder="학생 이름 검색" aria-label="학생 이름 검색" aria-controls="t2-search-list"><kbd aria-hidden="true">/</kbd></label><div class="t2-search-list" id="t2-search-list" role="listbox" hidden></div></div>`;
@@ -114,8 +115,8 @@ export function searchMatches(A, q) {
   if (!ov) return '<p class="t2-search-note">학생 목록을 불러오는 중…</p>';
   const list = ov.students.filter(r => `${r.name} ${r.username}`.toLowerCase().includes(q)).sort((a, b) => Number(b.active) - Number(a.active) || a.name.localeCompare(b.name, 'ko')).slice(0, 8);
   if (!list.length) return '<p class="t2-search-note">맞는 학생이 없어요.</p>';
-  const here = id => !teacherAllView(A) && id === A.data.profile.active_school_id;
-  return list.map(r => `<button type="button" role="option" ${here(r.school_id) ? `data-student="${esc(r.id)}"` : `data-scope-student="${esc(r.school_id)}|${esc(r.id)}"`}>${avatar(r.avatar_key, { size: 'mini' })}<span><b>${esc(r.name)}</b><small>${esc([schoolName(A, r.school_id), r.class_name, r.active ? '' : '일시 중지'].filter(Boolean).join(' · '))}</small></span></button>`).join('');
+  // V13.260 고르면 학생 메뉴로 가서 그 학생 상세 창이 바로 열린다(다른 학교 학생이어도 학교를 바꾸지 않고).
+  return list.map(r => `<button type="button" role="option" data-st-open="${esc(r.id)}" data-st-go="students">${avatar(r.avatar_key, { size: 'mini' })}<span><b>${esc(r.name)}</b><small>${esc([schoolName(A, r.school_id), r.class_name, r.active ? '' : '일시 중지'].filter(Boolean).join(' · '))}</small></span></button>`).join('');
 }
 // 왼쪽 아래 이름 밑 한 줄: 관리자 · 6개 학교 / 선생님 · 원일중 · 단원중.
 function teacherRoleLine(A) {
@@ -140,7 +141,7 @@ export function teacherPage(A) {
         ${scopeBar(A, all)}
         <div class="tt-tools">${moreMenu(A, all)}</div>
       </header>
-      ${all || group === 'admin' ? '' : classBar(A)}
+      ${all || group === 'admin' || group === 'students' ? '' : classBar(A)}
       ${content}
     </main>
     <nav class="tv2-bottom-nav" aria-label="교사 메뉴">${navButtons('tv2-tab')}</nav>
@@ -419,79 +420,16 @@ function grammarPage(A) {
     </details>
   `;
 }
-// V13.75 학생 관리: quick filters, sortable columns, one compact row per student.
-// V13.259 빠른 필터에 "n일 넘게 쉼"(오늘 할 일 카드와 같은 기준, 관리 → 설정의 3 · 5 · 7일). 예전 오늘 화면 "챙겨 볼 학생"의 묶음과 응원 코인이 여기로 왔다.
-const idleDaysNow = () => Number(teacherTodoData().data?.idle_days || 0) || 5;
-const QUICK_BASE = [['', '전체'], ['new', '새로 가입'], ['today', '오늘 안 함'], ['week', '이번 주 미접속'], ['idle', ''], ['low', '정답률 60% 미만'], ['off', '일시 중지']];
-const quickList = () => QUICK_BASE.map(([k, label]) => [k, k === 'idle' ? `${idleDaysNow()}일 넘게 쉼` : label]);
-const CHEER_QUICK = ['today', 'week', 'idle'];
-// 빠른 필터가 "오늘 안 함 · 이번 주 미접속 · n일 넘게 쉼"이면 그 학생들에게 응원 코인(학교 보기는 코인 선물 창, 전체 보기는 응원 코인 창).
-const cheerButton = (A, ids, quick) => {
-  A.quickIds = CHEER_QUICK.includes(quick) ? ids : [];
-  return A.quickIds.length ? `<button type="button" class="btn small t2-pink st-cheer" data-action="cheer-quick">${icon('gift')} ${num(ids.length)}명에게 응원 코인</button>` : '';
-};
-const SORTS = { name: '이름', recent: '최근 활동', today: '오늘', week: '이번 주', accuracy: '정답률', weak: '취약 단어' };
-export function studentFiltered(A) {
-  if (teacherAllView(A)) return studentFilteredAll(A);
-  const d = A.data, q = (A.search || '').toLowerCase();
-  const care = careGroups(d), work = weekWork(d);
-  A.classFilter = scopeClass(A); // V13.252 반은 위쪽 반 칩으로 고른다(예전 반 고르기 칸 대신).
-  const idleMs = idleDaysNow() * DAY, now = Date.now();
-  const sets = { today: new Set(care.groups.today.map(p => p.id)), week: new Set(care.groups.week.map(p => p.id)), new: new Set(newSignups(d).map(p => p.id)),
-    idle: new Set(care.active.filter(p => now - Math.max(care.last.get(p.id) || 0, Number(p.created_at || 0)) >= idleMs).map(p => p.id)) };
-  const QUICK = quickList();
-  const quick = QUICK.some(([k]) => k === A.studentQuick) ? A.studentQuick : '';
-  const pass = p => (!A.classFilter || p.class_name === A.classFilter) && `${p.display_name} ${p.username}`.toLowerCase().includes(q) && (
-    !quick ? true : quick === 'off' ? !p.active : quick === 'low' ? p.active && p.stats.practice_count > 0 && p.stats.accuracy < 60 : sets[quick].has(p.id));
-  const count = key => d.profiles.filter(p => (!A.classFilter || p.class_name === A.classFilter) && (key === 'off' ? !p.active : key === 'low' ? p.active && p.stats.practice_count > 0 && p.stats.accuracy < 60 : key ? sets[key].has(p.id) : true)).length;
-  const sort = SORTS[A.studentSort] ? A.studentSort : 'recent', dir = A.studentSortDir === 'asc' ? 1 : -1;
-  const value = p => ({ name: p.display_name, recent: care.last.get(p.id) || 0, today: p.stats.today_total || 0, week: work.get(p.id)?.total || 0, accuracy: p.stats.accuracy || 0, weak: p.stats.weak || 0 }[sort]);
-  const list = d.profiles.filter(pass).sort((a, b) => { const x = value(a), y = value(b); return (typeof x === 'string' ? x.localeCompare(y, 'ko') * -dir : (x - y) * dir) || a.display_name.localeCompare(b.display_name, 'ko'); });
-  const th = (key, label) => `<th${key === 'accuracy' ? ' class="num"' : ''}><button type="button" data-student-sort="${key}" class="${sort === key ? 'on' : ''}" aria-label="${label}로 정렬">${label}${sort === key ? (dir > 0 ? ' ↓' : ' ↑') : ''}</button></th>`;
-  const chips = `<div class="st-quick-v1375" role="group" aria-label="빠른 필터">${QUICK.map(([k, label]) => `<button type="button" data-student-quick="${k}" class="${quick === k ? 'on' : ''}">${label}<b>${count(k)}</b></button>`).join('')}${cheerButton(A, d.profiles.filter(pass).filter(p => p.active).map(p => p.id), quick)}</div>`;
-  if (!d.profiles.length) return chips + emptyLine('등록된 학생이 없어요.', '학생 등록으로 첫 계정을 만들어 주세요.');
-  if (!list.length) return chips + (quick === 'new' ? emptyLine('최근 7일에 새로 가입한 학생이 없어요.', '가입 코드로 가입한 학생이 여기에 나와요.') : emptyLine('조건에 맞는 학생이 없어요.', '다른 필터를 골라 보세요.'));
-  // V13.141: 새로 가입한 학생은 이름·반을 이 자리에서 바로 고친다.
-  if (quick === 'new') return `${chips}<div class="table-scroll"><table class="student-ops-table new-signup-table-v13141"><thead><tr><th>이름</th><th>반</th><th>아이디</th><th>가입</th><th></th></tr></thead><tbody>${list.map(p => `<tr data-new-row="${p.id}"><td><input class="new-name" aria-label="${esc(p.display_name)} 이름" value="${esc(p.display_name)}" maxlength="40"></td><td><select class="new-class" aria-label="${esc(p.display_name)} 반">${[...new Set([...divisionClasses(A), p.class_name])].map(c => `<option ${c === p.class_name ? 'selected' : ''}>${esc(c)}</option>`).join('')}</select></td><td><small>${esc(p.username)}</small></td><td><small>${agoLabel(p.created_at)}</small></td><td class="st-act"><button type="button" class="btn small" data-new-student-save="${p.id}">저장</button></td></tr>`).join('')}</tbody></table></div><p class="st-count-v1375">최근 7일 동안 가입 코드로 가입한 학생 ${num(list.length)}명</p>`;
-  return `${chips}<div class="table-scroll"><table class="student-ops-table st-table-v1375"><thead><tr>${th('name', '학생')}<th>반</th>${th('recent', '최근 활동')}${th('today', '오늘')}${th('week', '이번 주')}${th('accuracy', '정답률')}${th('weak', '취약 단어')}<th></th></tr></thead><tbody>${list.map(p => {
-    const w = work.get(p.id), t = care.last.get(p.id) || 0, late = p.active && Date.now() - t >= 3 * DAY;
-    return `<tr class="${p.active ? '' : 'off'}"><td class="tv2-cell-name"><button class="table-name" data-student="${p.id}">${avatar(p.avatar_key, { size: 'mini' })}<div><strong>${esc(p.display_name)}</strong><small>Lv.${p.stats.level} · ${esc(p.username)}${p.active ? '' : ' · 일시 중지'}</small></div></button></td><td data-label="반">${esc(p.class_name)}</td><td data-label="최근 활동"><span class="st-when ${late ? 'late' : ''}">${agoLabel(t)}</span></td><td data-label="오늘"><strong>${num(p.stats.today_total)}</strong><small>문제</small></td><td data-label="이번 주"><strong>${num(w?.total || 0)}</strong><small>문제 · ${num(w?.count || 0)}회</small></td><td data-label="정답률" class="num"><div class="stat-bar"><div class="progress"><i style="width:${p.stats.accuracy}%"></i></div><span class="${p.stats.practice_count && p.stats.accuracy < 60 ? 'lo' : ''}">${p.stats.practice_count ? `${p.stats.accuracy}%` : '-'}</span></div></td><td data-label="취약 단어">${num(p.stats.weak)}개</td><td class="st-act"><button type="button" class="icon-button st-gift" data-gift-to="${p.id}" aria-label="${esc(p.display_name)}에게 코인 선물" title="코인 선물">${icon('gift')}</button></td></tr>`;
-  }).join('')}</tbody></table></div><p class="st-count-v1375">${num(list.length)}명 표시 · 이름을 누르면 기록과 계정 관리가 열려요</p>`;
-}
-// V13.252 전체 보기의 학생 표: 맡은 모든 학교 학생을 한 표로(학교 · 반 열 · 검색 · 빠른 필터). 서버 요약(GET /teacher/overview)의 칸만 쓴다.
-
-function studentFilteredAll(A) {
-  const ov = teacherOverview(), data = ov.data;
-  if (!data) return ov.error ? `<p class="tt-empty" role="alert">${esc(ov.error)} 새로고침을 눌러 주세요.</p>` : emptyLine('학생 목록을 불러오는 중…');
-  const q = (A.search || '').toLowerCase(), start = data.week_start || weekStart();
-  const idleMs = idleDaysNow() * DAY, now = Date.now(), QUICK_ALL = quickList();
-  const tests = { new: r => r.new, today: r => r.active && !r.today, week: r => r.active && (r.last || 0) < start, idle: r => r.active && !r.new && now - (r.last || 0) >= idleMs, low: r => r.active && r.practice_count > 0 && r.accuracy < 60, off: r => !r.active };
-  const quick = QUICK_ALL.some(([k]) => k === A.studentQuick) ? A.studentQuick : '';
-  const pass = r => (!quick || tests[quick](r)) && `${r.name} ${r.username} ${schoolName(A, r.school_id)} ${r.class_name}`.toLowerCase().includes(q);
-  const sort = ['name', 'school', 'recent', 'today', 'week', 'accuracy'].includes(A.studentSort) ? A.studentSort : 'recent', dir = A.studentSortDir === 'asc' ? 1 : -1;
-  const order = new Map(allSchools(A).map((x, i) => [x.id, i]));
-  const value = r => ({ name: r.name, school: (order.get(r.school_id) ?? 99) * 100, recent: r.last || 0, today: r.today_total, week: r.week_total, accuracy: r.accuracy }[sort]);
-  const list = data.students.filter(pass).sort((a, b) => { const x = value(a), y = value(b); return (typeof x === 'string' ? x.localeCompare(y, 'ko') * -dir : (x - y) * dir) || (order.get(a.school_id) ?? 99) - (order.get(b.school_id) ?? 99) || a.class_name.localeCompare(b.class_name, 'ko') || a.name.localeCompare(b.name, 'ko'); });
-  const th = (key, label, cls = '') => `<th${cls ? ` class="${cls}"` : ''}><button type="button" data-student-sort="${key}" class="${sort === key ? 'on' : ''}" aria-label="${label}로 정렬">${label}${sort === key ? (dir > 0 ? ' ↓' : ' ↑') : ''}</button></th>`;
-  const chips = `<div class="st-quick-v1375" role="group" aria-label="빠른 필터">${QUICK_ALL.map(([k, label]) => `<button type="button" data-student-quick="${k}" class="${quick === k ? 'on' : ''}">${label}<b>${num(k ? data.students.filter(tests[k]).length : data.students.length)}</b></button>`).join('')}${cheerButton(A, data.students.filter(pass).filter(r => r.active).map(r => r.id), quick)}</div>`;
-  if (!list.length) return chips + emptyLine('조건에 맞는 학생이 없어요.', '다른 필터를 골라 보세요.');
-  return `${chips}<div class="table-scroll"><table class="student-ops-table st-table-v1375 tt-all-table"><thead><tr>${th('name', '학생')}${th('school', '학교')}<th>반</th>${th('recent', '최근 활동')}${th('today', '오늘')}${th('week', '이번 주')}${th('accuracy', '정답률', 'num')}</tr></thead><tbody>${list.map(r => {
-    const late = r.active && Date.now() - (r.last || 0) >= 3 * DAY;
-    return `<tr class="${r.active ? '' : 'off'}"><td class="tv2-cell-name"><button class="table-name" data-scope-student="${esc(r.school_id)}|${esc(r.id)}">${avatar(r.avatar_key, { size: 'mini' })}<div><strong>${esc(r.name)}</strong><small>${esc(r.username)}${r.active ? '' : ' · 일시 중지'}</small></div></button></td><td data-label="학교">${esc(schoolName(A, r.school_id))}</td><td data-label="반">${esc(r.class_name)}</td><td data-label="최근 활동"><span class="st-when ${late ? 'late' : ''}">${agoLabel(r.last)}</span></td><td data-label="오늘"><strong>${num(r.today_total)}</strong><small>문제</small></td><td data-label="이번 주"><strong>${num(r.week_total)}</strong><small>문제 · ${num(r.week_count)}회</small></td><td data-label="정답률" class="num"><div class="stat-bar"><div class="progress"><i style="width:${r.accuracy}%"></i></div><span class="${r.practice_count && r.accuracy < 60 ? 'lo' : ''}">${r.practice_count ? `${r.accuracy}%` : '-'}</span></div></td></tr>`;
-  }).join('')}</tbody></table></div><p class="st-count-v1375">${num(list.length)}명 표시 · 이름을 누르면 그 학교로 가서 기록이 열려요</p>`;
-}
+// V13.260 선생님 화면 2.0 ③ 학생: 반 칩 · 이름 검색 · 빠른 필터(모두 · 오늘 안 함 · n일 넘게 쉼 · 새 가입 + 더보기) · 학생 등록(초록),
+// 표(체크 · 이름 · 학교 · 반 · 마지막 공부 · 이번 주 7칸 · 맞힌 단어 · 정답률 · 코인), 줄을 누르면 오른쪽 상세 창(폰은 아래 시트),
+// 여러 명을 고르면 아래 검은 띠(코인 주기 · 반 옮기기 · 공지 · 해제). 그리기는 modules/teacher-students.js, 데이터는 전체 보기 요약(GET, 1분 캐시).
+// 예전 자리: 응원 코인 → 빠른 필터 "n명 고르기" + 띠 코인 주기, 학생 기록 창 → 상세 창, 학생 활동 · 인기 → 결과 맨 아래, 코인 선물(알 · 펫) → 수업.
 function students(A) {
-  const all = teacherAllView(A);
-  // 학생 등록 · 코인 선물은 학교마다라 전체 보기에서는 학교를 먼저 고른다. 큰 버튼은 학생 등록 하나.
-  const add = all ? `<button type="button" class="btn primary" data-pick-school="add-student">${icon('plus')} 학생 등록</button>` : `<button type="button" class="btn primary" data-action="add-student">${icon('plus')} 학생 등록</button>`;
-  const gift = all ? '' : `<button type="button" class="btn secondary gift-btn-v1373" data-action="gift">${icon('gift')} 코인 선물</button>`;
-  const toolbar = `<div class="toolbar st-toolbar-v1375"><div class="search">${icon('search')}<input id="student-search" aria-label="학생 검색" placeholder="${all ? '이름 · 아이디 · 학교 · 반 검색' : '이름 또는 아이디 검색'}" value="${esc(A.search || '')}"></div>${gift}${add}</div>`;
-  // V13.259 반 전체 학년 올리기 · 반별 가입 코드는 관리 → 학년 올리기 · 가입 코드(관리자). 관리 메뉴가 없는 선생님 권한은 가입 코드를 여기 그대로 둔다.
-  // 학생 활동(예전 오늘 화면)은 ③ 학생 상세 창이 생기기 전까지 이 화면 아래에 둔다.
-  const head = `<div class="tt-page-head"><div><h2>학생</h2><small>${all ? '맡은 학교 전체' : esc(A.data.profile.active_school || '')}${!all && scopeClass(A) ? ` · ${esc(scopeClass(A))}` : ''}</small></div></div>`;
-  const admin = isAdminTeacher(A);
-  if (all) return `${head}${toolbar}<section class="panel st-panel-v1375" id="student-table">${studentFiltered(A)}</section>${admin ? '<p class="tt-note">반 전체 학년 올리기와 반별 가입 코드는 관리 메뉴에 있어요.</p>' : '<p class="tt-note">반별 가입 코드와 학생 활동은 학교를 고르면 나와요.</p>'}`;
-  return `${head}${toolbar}<section class="panel st-panel-v1375" id="student-table">${studentFiltered(A)}</section>${admin ? '' : signupCodePanel(A)}${activityFold(A.data)}`;
+  const all = teacherAllView(A), admin = isAdminTeacher(A);
+  A.isAdmin = admin;
+  // 반별 가입 코드: 관리자는 관리 → 가입 코드, 관리 메뉴가 없는 선생님 권한은 여기(학교를 고른 화면) 맨 아래.
+  const signupPanel = admin ? '' : all ? '<p class="tt-note">반별 가입 코드는 학교를 고르면 이 화면 아래에 나와요.</p>' : signupCodePanel(A);
+  return studentsPage(A, { signupPanel });
 }
 // V13.249 반 전체 학년 올리기: 지금 고른 학교의 한 반 학생을 모두 다른 반으로(예: 원일중 중3 → 예비고1, 기말 뒤 중2 → 중3).
 // 미리보기(GET /teacher/class-move)로 "중3 12명 → 예비고1"을 먼저 보고, 옮기기 버튼 → 한 번 더 확인 → POST.
@@ -714,7 +652,8 @@ function results(A) {
     ${tabsBar}
     ${filterBar}
     ${body}
-    ${legacyTable}`;
+    ${legacyTable}
+    ${activityFold(A.data)}`; // V13.260 학교 전체의 학생 활동 · 인기(예전 학생 화면 맨 아래 접는 칸). 학생 한 명의 활동은 학생 상세 창 "기록 더 보기".
 }
 // V13.131 오래된 기록 정리: 대상 보기 → 보관 파일(JSON) 내려받기 → 정리하기. 받은 파일과 같을 때만 서버가 지운다.
 function trimPanel(A) {

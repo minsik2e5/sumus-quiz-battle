@@ -50,6 +50,9 @@ export const TEACHER_ROUTES = [
   ['POST', '/students', 'teacher', '학생 등록'],
   ['PATCH', /^\/students\/[^/]+$/, 'teacher', studentPatchLabel],
   ['POST', '/teacher/signup-codes', 'teacher', '가입 코드 바꾸기'],
+  // V13.260 학생 상세 창(보기 GET) · 여러 명 처리(코인 주기 · 반 옮기기 · 공지, 맡은 학교 학생만 · BULK_MAX명까지, server/teacher-students.mjs)
+  ['GET', /^\/teacher\/student-card\/[^/]+$/, 'teacher'],
+  ['POST', '/teacher/students/bulk', 'teacher', body => body?.action === 'move' ? '여러 명 반 옮기기' : body?.action === 'notice' ? '여러 명 공지' : '여러 명 코인 주기'],
   // 시험 · 과제 · 결과
   ['POST', '/exams', 'teacher', '시험 만들기'], ['POST', '/assignments', 'teacher', '과제 만들기'],
   ['PATCH', /^\/exams\/[^/]+$/, 'teacher', '시험 바꾸기'], ['POST', /^\/exams\/[^/]+\/clone$/, 'teacher', '시험 복사'],

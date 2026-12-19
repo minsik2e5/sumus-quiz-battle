@@ -116,13 +116,13 @@ export async function runSignupCodeChecks(assert, expectStatus) {
   assert(cleared.signupCodes.length === 0, 'V13.141 이미 코드 목록이 있는 state(비어 있어도)는 다시 만들지 않는다');
 
   /* ---------- 화면 ---------- */
-  const app = source('../public/app.js'), teacherJs = source('../public/modules/teacher.js');
+  const app = source('../public/app.js'), teacherJs = source('../public/modules/teacher.js'), studentsJs = source('../public/modules/teacher-students.js');
   const view = app.slice(app.indexOf('function signupView('), app.indexOf('function loginView('));
   assert(!/danwon-high|seonbu-high|gangseo-high|wonil-middle|name="school_id"|name="class_name"/.test(view), 'V13.141 가입 화면에는 고정 학교 목록·학교·반 고르는 칸이 없다');
   const checkHandler = view.slice(view.indexOf("$('#signup-code-check').onclick"), view.indexOf("$('[data-back-login]')"));
   assert(checkHandler.includes('const button = e.currentTarget;') && checkHandler.includes('buttonBusy(button, false)') && !checkHandler.includes('buttonBusy(e.currentTarget'), 'V13.141 코드 확인 버튼은 확인이 끝나면 다시 눌린다(await 뒤 e.currentTarget은 비어 있음)');
   assert(view.includes('name="code"') && view.includes("api('/signup/check'") && view.includes('${found.school} · ${found.class_name}'), 'V13.141 가입 화면은 코드 칸과 확인(학교 · 반 표시)이 있다');
   assert(teacherJs.includes('function signupCodePanel(') && teacherJs.includes('data-signup-code-new') && teacherJs.includes('data-signup-code-toggle') && teacherJs.includes('새 코드 만들기'), 'V13.141 선생님 학생 관리에 반별 가입 코드 표(새 코드 만들기·켜기/끄기)');
-  assert(readFileSync(new URL('../public/modules/teacher-today.js', import.meta.url), 'utf8').includes('data-todo-names="new"') && teacherJs.includes("['new', '새로 가입']") && teacherJs.includes('data-new-student-save'), 'V13.141(V13.259 오늘 할 일 카드) 선생님 첫 화면의 "새로 가입한 학생" 카드 [명단]을 누르면 이름·반을 바로 고치는 목록');
+  assert(readFileSync(new URL('../public/modules/teacher-today.js', import.meta.url), 'utf8').includes('data-todo-names="new"') && studentsJs.includes("['new', '새 가입']") && studentsJs.includes('data-st-rename-open=') && studentsJs.includes('data-st-move='), 'V13.141(V13.260 학생 표) 선생님 첫 화면의 "새로 가입한 학생" 카드 [명단]을 누르면 새 가입 필터, 이름·반은 상세 창에서 고친다');
   assert(app.includes("api('/teacher/signup-codes'") && app.includes("if (d.go === 'students' && d.studentQuick !== undefined) A.studentQuick = d.studentQuick;"), 'V13.141 코드 표 버튼과 첫 화면 버튼이 연결돼 있다');
 }

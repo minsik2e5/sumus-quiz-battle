@@ -32,7 +32,7 @@ export function teacherOverview(state, teacher, deps, now = Date.now()) {
   return value;
 }
 
-function computeOverview(state, { schools, sameSchool, dayKey, weekStart, lastActiveAt }, now, today) {
+function computeOverview(state, { schools, sameSchool, dayKey, weekStart, lastActiveAt, coinExtra = null }, now, today) {
   const week = weekStart(now), signupFrom = now - 7 * DAY;
   const rows = new Map(); // 학생 id → 계산 칸
   const bySchool = new Map(schools.map(s => [s.id, { school: s, students: [] }]));
@@ -40,14 +40,16 @@ function computeOverview(state, { schools, sameSchool, dayKey, weekStart, lastAc
     if (x.role !== 'student' || x.preview_owner_id) continue;
     const school = schools.find(s => s.division === x.division && sameSchool(x, s));
     if (!school) continue;
-    const r = { p: x, school, today: false, today_total: 0, week_correct: 0, week_total: 0, week_count: 0, practice_count: 0, stat: [], last: 0, tests_today: 0, wd: [0, 0, 0, 0, 0, 0, 0], wt: 0, ws: 0 };
+    const r = { p: x, school, today: false, today_total: 0, week_correct: 0, week_total: 0, week_count: 0, practice_count: 0, stat: [], last: 0, tests_today: 0, wd: [0, 0, 0, 0, 0, 0, 0], wt: 0, ws: 0, rp: 0 };
     rows.set(x.id, r);
     bySchool.get(school.id).students.push(r);
   }
   // 연습 기록 한 번 훑기. 학교 기록(그 학교에서 한 것)과 통계 기록(같은 부의 전 학교, 선생님 첫 화면 statSessions와 같음).
   for (const s of state.sessions) {
     const r = rows.get(s.student_id);
-    if (!r || s.division !== r.school.division) continue;
+    if (!r) continue;
+    r.rp += Number(s.reward_points || 0); // V13.260 코인(연습 보상)은 학교 · 부와 상관없이 그 학생의 모든 연습
+    if (s.division !== r.school.division) continue;
     const own = sameSchool(s, r.school);
     if (!own && !s.school_id) continue;
     const t = Number(s.created_at || 0), isToday = dayKey(t) === today;
@@ -82,6 +84,9 @@ function computeOverview(state, { schools, sameSchool, dayKey, weekStart, lastAc
     if (active > r.last) r.last = active;
     if (active && dayKey(active) === today) r.today = true;
     r.accuracy = recentAccuracy(r.stat);
+    // V13.260 학생 표 "코인" 열: 지금 가진 코인(학생 화면 지갑과 같은 값). 연습 보상 합은 위에서 한 번 훑으며 모았고,
+    // 나머지(보너스 · 대회 상금 · 대결 · 쓴 코인)는 서비스가 학생 한 명 칸만 보고 더한다(coinExtra, 대결은 한 번 나눈 표).
+    r.coins = coinExtra ? Math.max(0, r.rp + Number(coinExtra(r.p) || 0)) : null;
     r.stat = null;
   }
   const pendingBySchool = new Map();
@@ -112,7 +117,7 @@ function computeOverview(state, { schools, sameSchool, dayKey, weekStart, lastAc
     active: !!r.p.active, avatar_key: r.p.avatar_key || null, last: r.last || 0, today: r.today, today_total: r.today_total,
     week_total: r.week_total, week_count: r.week_count, accuracy: r.accuracy, practice_count: r.practice_count,
     // V13.259 오늘 화면 숫자: 이번 주 맞힌 단어(합 · 요일별) · 이번 주 실전시험 수 · 점수 합(학교 · 반 칩으로 화면이 더한다).
-    week_correct: r.week_correct, ...(r.week_correct ? { wd: r.wd } : {}), ...(r.wt ? { wt: r.wt, ws: r.ws } : {}),
+    week_correct: r.week_correct, ...(r.week_correct ? { wd: r.wd } : {}), ...(r.coins !== null ? { coins: r.coins } : {}), ...(r.wt ? { wt: r.wt, ws: r.ws } : {}),
     ...(r.p.self_signup && Number(r.p.created_at || 0) >= signupFrom ? { new: true } : {})
   }));
   return { schools: schoolRows, totals, students, week_start: week.start, at: now };

@@ -164,7 +164,7 @@ export async function runTeacherTidyChecks(assert, expectStatus) {
     assert(fAll.today === fresh.totals.today && fAll.students === fresh.totals.students && allToday.includes('class="t2-fold"') && (allToday.match(/class="tt-school-row" role="row" data-scope="/g) || []).length === fresh.schools.length && !allToday.includes('data-scope-class='), 'V13.259 전체 보기 오늘: 숫자는 학교별 합, 학교별 한 줄 표는 접어서 아래에(누르면 그 학교)');
     A.tab = 'students';
     const allStudents = ui.teacherPage(A);
-    assert((allStudents.match(/<tr class="(off)?"><td class="tv2-cell-name">/g) || []).length === fresh.students.length && allStudents.includes('<th><button type="button" data-student-sort="school"') && allStudents.includes('data-label="학교"') && allStudents.includes('id="student-search"') && allStudents.includes('data-pick-school="add-student"'), 'V13.252 전체 보기 학생: 모든 학교 학생 한 표(학교 · 반 열 · 검색), 학생 등록은 학교부터');
+    assert((allStudents.match(/<tr class="[^"]*" data-st-row="/g) || []).length === Math.min(50, fresh.students.length) && allStudents.includes('data-student-sort="school"') && allStudents.includes('class="c-school"') && allStudents.includes('id="student-search"') && allStudents.includes('data-pick-school="add-student"'), 'V13.252 (V13.260) 전체 보기 학생: 모든 학교 학생 한 표(학교 · 반 열 · 검색, 50명씩), 학생 등록은 학교부터');
     for (const tab of ['results', 'tournaments', 'books', 'disputes']) {
       A.tab = tab;
       const html = ui.teacherPage(A);

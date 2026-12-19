@@ -139,6 +139,10 @@ export const SCENES = [
   S('t-party-new', 'tteacher', 'go:class;act:party-new'),
   S('t-students', 'tteacher', 'sel:nav [data-go=students]'),
   S('t-students-all', 'tteacher', 'sel:[data-scope=all];sel:nav [data-go=students];wait:1500'),
+  // V13.260 학생 표 + 상세 창 + 여러 명 처리(--multi로 여러 학교 학생): 상세 창 열기 · 4명 골라 코인 주기 창.
+  S('t-students-open', 'tteacher', 'sel:[data-scope=all];sel:nav [data-go=students];wait:1500;sel:[data-st-open=mx-w4];wait:1200'),
+  S('t-students-multi', 'tteacher', 'sel:[data-scope=all];sel:nav [data-go=students];wait:1500;sel:[data-st-check=mx-w4];sel:[data-st-check=mx-b3];sel:[data-st-check=mx-b2];sel:[data-st-check=mx-w2];sel:[data-st-pop=coin];wait:400'),
+  S('t-students-search', 'tteacher', 'sel:#t2-search;fill:#t2-search=마루;wait:1200;sel:#t2-search-list [data-st-open];wait:1200'),
   S('t-books', 'tteacher', 'go:books'),
   S('t-books-all', 'tteacher', 'sel:[data-scope=all];go:books;wait:1500'),
   S('t-results', 'tteacher', 'sel:nav [data-go=results];wait:1200'),

@@ -6,6 +6,8 @@ const FRESH_MS = 60000;
 let entry = { data: null, at: 0, error: null, failedAt: 0, promise: null }, loaded = null;
 export function onTeacherOverviewLoaded(callback) { loaded = callback; }
 export function clearTeacherOverview() { entry = { data: null, at: 0, error: null, failedAt: 0, promise: null }; }
+// V13.260 학생을 고친 뒤: 보던 요약은 그대로 두고(표가 비지 않게) 다음에 그릴 때 한 번 새로 받는다.
+export function staleTeacherOverview() { entry = { ...entry, at: 0 }; }
 
 export function teacherOverview() {
   const fresh = entry.at && Date.now() - entry.at < FRESH_MS;
