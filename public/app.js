@@ -5,11 +5,12 @@ import { avatar, showPose } from './modules/character.js';
 import { studentPage, getRanges, periodFolders, activePeriod, inPeriod, updateRangeSummary, starredWords, pushSupport, memorizeDeck, highExamSelection, HIGH_PICK_STORES, HIGH_EXAM_MAX, toggleHighChunk } from './modules/student.js';
 import { openFlashcards } from './modules/flashcards.js';
 import { setKind, isSharedCode, sharedWords, loadedSharedWords, withKind } from './modules/common-book.js';
-import { teacherPage, collectExamForm, updateExamSummary, studentFiltered, vocabTable, moreVocab, onTeacherGrammarLoaded, tournamentPanel, careIds, isAdminTeacher, searchMatches, teacherAllView, scopeClass } from './modules/teacher.js';
+import { teacherPage, collectExamForm, updateExamSummary, vocabTable, moreVocab, onTeacherGrammarLoaded, tournamentPanel, careIds, isAdminTeacher, searchMatches, teacherAllView, scopeClass } from './modules/teacher.js';
 import { onTeacherTodoLoaded, clearTeacherTodo, patchTodo, staleTodo, markTodoDone, scopedTodo } from './modules/teacher-today.js';
 import { bindTeacherAdmin, onTeacherAdminChange, clearTeacherAdmin } from './modules/teacher-admin.js';
 import { onTeacherRecordsLoaded, markTeacherRecordsStale, clearTeacherRecords, teacherStudentDetail, forgetStudentDetail } from './modules/teacher-records.js';
-import { onTeacherOverviewLoaded, clearTeacherOverview } from './modules/teacher-overview.js';
+import { onTeacherOverviewLoaded, clearTeacherOverview, staleTeacherOverview } from './modules/teacher-overview.js';
+import { onStudentCardLoaded, forgetStudentCard, COIN_AMOUNTS as ST_COINS } from './modules/teacher-students.js';
 import { configureSessions, openExam, openResult, openPracticeRecord, sessionWithDetails, startPractice, resumeActivePractice, leaveSession } from './modules/sessions.js';
 import { maybePetMoment, maybeLegendEggMoment, openPetNameModal, openEggShop, buyEgg, petJosa } from './modules/pet-moments.js';
 import { maybeCardLevelUp } from './modules/card-levelup.js';
@@ -277,12 +278,23 @@ onTeacherOverviewLoaded(() => {
   if (A.data?.profile?.role !== 'teacher' || A.screen || document.querySelector('#modal-root .modal')) return;
   const top = $('#t2-search');
   if (top && document.activeElement === top) return teacherSearchList(top.value);
-  if (!A.teacherAll && A.tab !== 'dashboard') return;
-  const box = $('#student-search'), typing = box && document.activeElement === box, at = box?.selectionStart ?? 0;
-  if (!typing && ['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName)) return;
-  renderKeepScroll();
-  if (typing) { const next = $('#student-search'); if (next) { next.focus(); next.setSelectionRange(at, at); } }
+  if (!A.teacherAll && !['dashboard', 'students'].includes(A.tab)) return;
+  if (document.activeElement?.id !== 'student-search' && ['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName)) return;
+  rerenderKeepFocus();
 });
+// V13.260 학생 상세 창 기록(GET /teacher/student-card/:id)이 오면 다시 그린다. 창 안 칸에 쓰는 중이면 기다린다.
+onStudentCardLoaded(id => {
+  if (A.data?.profile?.role !== 'teacher' || A.screen || A.tab !== 'students' || A.stOpen !== id || document.querySelector('#modal-root .modal')) return;
+  if (document.activeElement?.id !== 'student-search' && ['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName)) return;
+  rerenderKeepFocus();
+});
+// 다시 그려도 쓰던 칸(이름 검색 · 이유 · 공지)의 글자와 커서를 지킨다.
+function rerenderKeepFocus() {
+  const el = document.activeElement, id = el?.id, at = el && 'selectionStart' in el ? el.selectionStart : null;
+  renderKeepScroll();
+  const next = id && document.getElementById(id);
+  if (next && ['INPUT', 'TEXTAREA'].includes(next.tagName)) { next.focus(); try { if (at !== null) next.setSelectionRange(at, at); } catch {} }
+}
 // V13.259 오늘 할 일(GET /teacher/todo)이 오면 다시 그린다(왼쪽 "오늘" 옆 숫자 · 오늘 화면 카드). 무언가 쓰는 중이면 기다린다.
 onTeacherTodoLoaded(() => {
   if (A.data?.profile?.role !== 'teacher' || A.screen || document.querySelector('#modal-root .modal')) return;
@@ -847,6 +859,7 @@ $('#app').addEventListener('click', async event => {
       if (d.scope !== undefined) return chooseTeacherScope(d.scope);
       if (d.scopeClass !== undefined) { A.scopeClass = d.scopeClass; A.resultsLimit = 30; A.vocabLimit = 0; A.vocabRange = ''; renderKeepScroll(); return; }
       if (d.scopeStudent) { const [school, id] = d.scopeStudent.split('|'); return chooseTeacherScope(school, () => studentModal(id)); }
+      if (Object.keys(d).some(k => k.startsWith('st'))) { const done = await studentsAction(b, d); if (done !== false) return; }
       if (d.pickSchool) return pickSchoolModal(d.pickSchool);
       // V13.259 맨 위 검색 목록에서 학생을 고르면 검색 칸을 비운다(기록 창은 아래 data-student · data-scope-student가 연다).
       if (b.closest('#t2-search-list')) { const box = $('#t2-search'); if (box) box.value = ''; $('#t2-search-list').hidden = true; }
@@ -1067,10 +1080,10 @@ $('#app').addEventListener('click', async event => {
       try { await api('/students/' + d.newStudentSave, { display_name: $('.new-name', tr).value, class_name: $('.new-class', tr).value }, 'PATCH'); await refresh(); renderKeepScroll(); toast('학생 정보를 저장했어요.'); } catch (err) { toast(err.message); buttonBusy(b, false); }
       return;
     }
-    if (d.studentQuick !== undefined) { A.studentQuick = d.studentQuick; $('#student-table').innerHTML = studentFiltered(A); return; }
+    if (d.studentQuick !== undefined) { A.studentQuick = d.studentQuick; A.stLimit = 0; $$('.st2-qmore[open]').forEach(x => x.open = false); renderKeepScroll(); return; }
     if (d.studentSort) {
-      A.studentSortDir = A.studentSort === d.studentSort ? (A.studentSortDir === 'asc' ? 'desc' : 'asc') : (d.studentSort === 'name' ? 'asc' : 'desc');
-      A.studentSort = d.studentSort; $('#student-table').innerHTML = studentFiltered(A); return;
+      A.studentSortDir = A.studentSort === d.studentSort ? (A.studentSortDir === 'asc' ? 'desc' : 'asc') : (['name', 'school'].includes(d.studentSort) ? 'asc' : 'desc');
+      A.studentSort = d.studentSort; renderKeepScroll(); return;
     }
     if (d.resultsView) { A.resultsView = d.resultsView; A.resultsLimit = 30; renderKeepScroll(); return; }
     if (d.vocabRange !== undefined) { A.vocabRange = d.vocabRange; A.vocabLimit = 0; $('#vocab-table').innerHTML = vocabTable(A); return; }
@@ -1282,12 +1295,95 @@ async function performTeacherContextSwitch(kind, value, after = null) {
 function setTeacherAll(on) { A.teacherAll = !!on; try { localStorage.setItem('sumus:teacher-all:' + A.data.profile.id, on ? '1' : '0'); } catch {} }
 function chooseTeacherScope(value, after = null) {
   $$('.tt-pop[open]').forEach(pop => pop.open = false);
+  A.stClass = ''; A.stLimit = 0; if (A.stSel instanceof Set) A.stSel.clear(); A.stPop = ''; // V13.260 학생 표의 반 · 고른 학생은 학교를 바꾸면 처음부터
   if (value === 'all') { setTeacherAll(true); A.scopeClass = ''; A.search = ''; render(); window.scrollTo(0, 0); return; }
   setTeacherAll(false);
   if (value === A.data.profile.active_school_id) { render(); after?.(); return; }
   A.scopeClass = ''; A.search = '';
   return performTeacherContextSwitch('school', value, after);
 }
+// V13.260 선생님 화면 2.0 ③ 학생 메뉴(modules/teacher-students.js)의 버튼: 상세 창 열고 닫기 · 고르기 · 여러 명 처리 띠 · 창 안 계정 일.
+// 여러 명 처리와 창의 코인 주기는 POST /teacher/students/bulk 한 번(학생마다 요청하지 않음). 고친 뒤에는 요약 · 창 기록을 한 번 새로 받는다.
+const stSel = () => (A.stSel instanceof Set ? A.stSel : (A.stSel = new Set()));
+function stOpen(id) {
+  A.stOpen = id; A.stMvSchool = ''; A.stMvClass = ''; A.stRename = ''; A.stFold = false;
+  if (A.tab !== 'students') { collectExamForm(A); A.tab = 'students'; render(); window.scrollTo(0, 0); } else renderKeepScroll();
+}
+async function stChanged(ids, { boot = false } = {}) {
+  for (const id of ids) forgetStudentCard(id);
+  staleTeacherOverview(); staleTodo();
+  if (boot) { try { await refresh(); } catch {} }
+  renderKeepScroll();
+}
+async function studentsAction(b, d) {
+  if (d.stOpen) { if (d.stGo) { const box = $('#t2-search'); if (box) box.value = ''; const l = $('#t2-search-list'); if (l) l.hidden = true; } stOpen(d.stOpen); return; }
+  if (d.stClose !== undefined) { A.stOpen = ''; renderKeepScroll(); return; }
+  if (d.stClass !== undefined) { A.stClass = d.stClass; A.stLimit = 0; renderKeepScroll(); return; }
+  if (d.stMore !== undefined) { A.stLimit = (Number(A.stLimit) || 50) + 50; renderKeepScroll(); return; }
+  if (d.stCheck) {
+    const sel = stSel();
+    if (d.stCheck === '__page') {
+      const ids = $$('[data-st-row]').map(tr => tr.dataset.stRow);
+      if (ids.length && ids.every(id => sel.has(id))) ids.forEach(id => sel.delete(id)); else ids.slice(0, 60).forEach(id => sel.add(id));
+    } else if (sel.has(d.stCheck)) sel.delete(d.stCheck); else sel.add(d.stCheck);
+    if (!sel.size) A.stPop = '';
+    renderKeepScroll(); return;
+  }
+  if (d.stPick === 'quick') { const sel = stSel(); for (const id of A.stQuickIds || []) sel.add(id); A.stPop = 'coin'; renderKeepScroll(); return; }
+  if (d.stClear !== undefined) { stSel().clear(); A.stPop = ''; renderKeepScroll(); return; }
+  if (d.stPop) { A.stPop = A.stPop === d.stPop ? '' : d.stPop; renderKeepScroll(); return; }
+  if (d.stBulkCoin) { A.stBulkCoin = Number(d.stBulkCoin); renderKeepScroll(); return; }
+  if (d.stCoin) { A.stCoin = Number(d.stCoin); renderKeepScroll(); return; }
+  if (d.stBulk || d.stGive) {
+    const ids = d.stGive ? [d.stGive] : [...stSel()];
+    const action = d.stGive ? 'coin' : d.stBulk;
+    const body = { action, student_ids: ids };
+    if (action === 'coin') { body.amount = d.stGive ? (ST_COINS.includes(A.stCoin) ? A.stCoin : 50) : (ST_COINS.includes(A.stBulkCoin) ? A.stBulkCoin : 50); body.note = (d.stGive ? A.stCoinNote : A.stBulkNote) || ''; }
+    if (action === 'move') { body.class_name = $('#st2-bulk-class')?.value || ''; const sc = $('#st2-bulk-school')?.value; if (sc) body.school_id = sc; }
+    if (action === 'notice') { body.text = $('#st2-bulk-text')?.value || A.stBulkText || ''; if (!body.text.trim()) return toast('공지 내용을 적어 주세요.'); }
+    if (action === 'move' && !confirm(`${ids.length}명을 ${body.class_name}(으)로 옮길까요?`)) return;
+    buttonBusy(b);
+    try {
+      const res = await api('/teacher/students/bulk', body);
+      if (d.stGive) { A.stCoinNote = ''; toast(`${res.display_name}에게 ${res.amount}코인을 보냈어요. 학생 홈 화면 선물 상자에 들어가요.`); }
+      else {
+        stSel().clear(); A.stPop = ''; A.stBulkNote = ''; A.stBulkText = '';
+        toast(action === 'coin' ? `${res.count}명에게 ${res.amount}코인을 보냈어요.` : action === 'move' ? `${res.count}명을 ${res.class_name}(으)로 옮겼어요.` : `${res.count}명에게 공지를 보냈어요.`);
+      }
+      await stChanged(res.ids || ids, { boot: action === 'move' && !teacherAllView(A) });
+    } catch (err) { toast(err.message); buttonBusy(b, false); }
+    return;
+  }
+  const patch = async (id, body, msg) => {
+    buttonBusy(b);
+    try { await api('/students/' + encodeURIComponent(id), body, 'PATCH'); forgetStudentDetail(id); toast(msg); A.stRename = ''; await stChanged([id], { boot: !teacherAllView(A) }); }
+    catch (err) { toast(err.message); buttonBusy(b, false); }
+  };
+  if (d.stMove) { const school_id = $('#st2-mv-school')?.value, class_name = $('#st2-mv-class')?.value; A.stMvSchool = ''; A.stMvClass = ''; return patch(d.stMove, { school_id, class_name }, '반 · 학교를 옮겼어요.'); }
+  if (d.stReset) { if (!confirm('이 학생의 비밀번호를 처음 비밀번호(12345678)로 초기화할까요?\n열려 있던 로그인은 끊겨요.')) return; return patch(d.stReset, { password: '12345678' }, '비밀번호를 12345678로 초기화했어요.'); }
+  if (d.stPw) { const pw = $('#st2-pw')?.value || ''; if (pw.length < 8) return toast('비밀번호는 8자 이상으로 적어 주세요.'); return patch(d.stPw, { password: pw }, '비밀번호를 바꿨어요.'); }
+  if (d.stRenameOpen) { A.stRename = A.stRename === d.stRenameOpen ? '' : d.stRenameOpen; renderKeepScroll(); if (A.stRename) $('#st2-rename')?.focus(); return; }
+  if (d.stRename) { const name = ($('#st2-rename')?.value || '').trim(); if (name.length < 2) return toast('이름을 2자 이상 적어 주세요.'); return patch(d.stRename, { display_name: name }, '이름을 바꿨어요.'); }
+  if (d.stActive) { const on = d.stActive === 'on'; if (!on && !confirm('이 학생을 숨길까요?\n학생은 로그인할 수 없고, 기록은 그대로예요. 언제든 다시 보이게 할 수 있어요.')) return; return patch(d.id, { active: on }, on ? '다시 보이게 했어요.' : '학생을 숨겼어요.'); }
+  if (d.stDelete) {
+    if (!confirm('이 학생 계정을 삭제할까요?\n연습 기록과 시험 기록도 함께 삭제됩니다.')) return;
+    buttonBusy(b);
+    try { await api('/students/' + encodeURIComponent(d.stDelete), {}, 'DELETE'); stSel().delete(d.stDelete); A.stOpen = ''; toast('학생 계정을 삭제했어요.'); await stChanged([d.stDelete], { boot: !teacherAllView(A) }); }
+    catch (err) { toast(err.message); buttonBusy(b, false); }
+    return;
+  }
+  return false;
+}
+// 표의 줄(버튼 밖)을 눌러도 상세 창이 열리고, 폰 시트 뒤 어두운 곳을 누르면 닫힌다. "기록 더 보기" 펼침은 기억한다.
+$('#app').addEventListener('click', event => {
+  if (A.data?.profile?.role !== 'teacher' || event.target.closest('button, a, input, select, textarea, summary, label')) return;
+  const dim = event.target.closest('.st2-dim[data-st-close]');
+  if (dim) { A.stOpen = ''; renderKeepScroll(); return; }
+  const row = event.target.closest('tr[data-st-row]');
+  if (row) stOpen(row.dataset.stRow);
+});
+$('#app').addEventListener('toggle', event => { if (event.target.matches?.('[data-st-fold]')) A.stFold = event.target.open; }, true);
+document.addEventListener('keydown', event => { if (event.key === 'Escape' && A.stOpen && A.tab === 'students' && !document.querySelector('#modal-root .modal')) { A.stOpen = ''; renderKeepScroll(); } });
 const partyNew = () => partyCreateModal(A, party => { window.scrollTo(0, 0); openPartyTv(A, party, async () => { A.screen = null; try { await refresh(); } catch {} render(); }); });
 const SCHOOL_ACTIONS = { 'add-student': ['학생 등록', () => addStudent()], notice: ['공지 보내기', () => noticeModal()], gift: ['코인 선물', () => giftModal([])], 'party-new': ['교실 게임', () => partyNew()] };
 // 전체 보기에서 학교가 필요한 기능(학생 등록 · 공지 · 코인 선물 · 교실 게임): 학교를 고르면 그 학교 화면으로 가서 바로 연다.
@@ -1337,11 +1433,17 @@ $('#app').addEventListener('change', event => {
     savePreferences();
   }
   if (input.id === 'vocab-grade') { A.vocabGrade = input.value; A.vocabLimit = 0; $('#vocab-table').innerHTML = vocabTable(A); return; }
-  if (input.id === 'class-filter') { A.classFilter = input.value; $('#student-table').innerHTML = studentFiltered(A); }
+  // V13.260 학생 상세 창 · 띠의 고르기 칸: 고른 값을 기억하고 다시 그린다(학교를 바꾸면 반 목록도 그 학교 것으로).
+  if (input.id === 'st2-mv-school') { A.stMvSchool = input.value; A.stMvClass = ''; renderKeepScroll(); return; }
+  if (input.id === 'st2-mv-class') { A.stMvClass = input.value; renderKeepScroll(); return; }
+  if (input.id === 'st2-bulk-school') { A.stMoveSchool = input.value; A.stMoveClass = ''; renderKeepScroll(); return; }
+  if (input.id === 'st2-bulk-class') { A.stMoveClass = input.value; renderKeepScroll(); return; }
   if (input.id === 'results-class') { A.resultsClass = input.value; A.resultsLimit = 30; renderKeepScroll(); }
 });
 function bindPageForms() {
-  $('#student-search')?.addEventListener('input', e => { A.search = e.target.value; $('#student-table').innerHTML = studentFiltered(A); });
+  $('#student-search')?.addEventListener('input', e => { A.search = e.target.value; A.stLimit = 0; rerenderKeepFocus(); });
+  // V13.260 학생 상세 창 · 띠: 쓰는 글자는 기억만 한다(다시 그려도 남게).
+  for (const [sel, key] of [['#st2-coin-note', 'stCoinNote'], ['#st2-bulk-note', 'stBulkNote'], ['#st2-bulk-text', 'stBulkText']]) $(sel)?.addEventListener('input', e => { A[key] = e.target.value; });
   $('#vocab-search')?.addEventListener('input', e => { A.vocabSearch = e.target.value; A.vocabLimit = 0; $('#vocab-table').innerHTML = vocabTable(A); });
   $('#results-search')?.addEventListener('input', e => {
     A.resultsQuery = e.target.value; A.resultsLimit = 30;

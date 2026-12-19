@@ -20,10 +20,11 @@ import { schoolLeague, myTeamKey } from './school-league.mjs';
 import { createTournament, tournamentRanges, tournamentHasSchool, decideMatch, findMatch, playerMatch, eliminatedIn, roundLabel, tournamentPrizes, TOURNAMENT_MIN_PLAYERS, TOURNAMENT_MAX_PLAYERS, TOURNAMENT_PRIZES } from './tournament.mjs';
 import { passwordHash, verifyPassword, hashToken, publicProfile, supabaseLogin } from './auth.mjs';
 import { homeSessions, recordsPage, sessionDigest, teacherStudentRow } from './teacher-home.mjs';
-import { teacherOverview } from './teacher-overview.mjs';
+import { teacherOverview, clearOverviewCache } from './teacher-overview.mjs';
+import { studentCard, pickTargets, namesLabel, setStudentNotice, pickNotice, BULK_ACTIONS, BULK_COIN_AMOUNTS, BULK_NOTE_MAX, STUDENT_NOTICE_MAX, OTHER_SCHOOL_MESSAGE } from './teacher-students.mjs';
 import { signupCodeRows, updateSignupCode } from './signup.mjs';
 import { createVapidKeys } from './push.mjs';
-import { pushState, pushView, addSubscription, removeSubscription, postNotice, noticeFor, postLegend, legendFor, eveningReminders } from './notify.mjs';
+import { pushState, pushView, addSubscription, removeSubscription, postNotice, noticeFor, postLegend, legendFor, eveningReminders, NOTICE_SHOW_DAYS } from './notify.mjs';
 import { seonbu44Correction } from './seonbu44-correction.mjs';
 import { seonbuExternalFinalBook } from './seonbu-external-final.mjs';
 import { middleGrade3Books } from './middle-vocab.mjs';
@@ -189,6 +190,8 @@ const teacherSchools = (state, profile, division = activeTeacherDivision(profile
 // V13.252 선생님이 맡은 모든 학교(중등부 먼저, 학교 순서대로). 담당 부서(division_ids)에 있는 학교만.
 const teacherAllSchools = (state, profile) => DIVISIONS.filter(d => (profile.division_ids || DIVISIONS).includes(d)).flatMap(d => teacherSchools(state, profile, d));
 const activeTeacherSchool = (state, profile) => teacherSchools(state, profile).find(s => s.id === profile.active_school_id) || teacherSchools(state, profile)[0];
+// V13.260 선생님이 맡은 학교인가(지금 고른 부와 상관없이, 맡은 모든 학교 중). 학생 상세 창 · 여러 명 처리 · 학생 고치기가 쓴다.
+const teacherOwnsSchool = (state, profile, school) => !!school && teacherAllSchools(state, profile).some(s => s.id === school.id);
 const sameSchool = (record, school) => !!record && !!school && (
   record.school_id === school.id ||
   normalizedSchoolRef(record.school) === normalizedSchoolRef(school.name) ||
@@ -349,6 +352,18 @@ function studentRangeCounts(state, p) {
 }
 setRangeCounter(studentRangeCounts);
 // V13.249 반 · 학교를 옮기기 직전: 지금 학년 책으로 센 과 정복 · 시험 범위 칭호 수를 학생 프로필에 남긴다(연습이 끝날 때 남기는 것과 같은 칸).
+// V13.260 학생 한 명 반 · 학교 옮기기(학생 고치기 PATCH와 여러 명 처리 'move'가 같이 쓴다). 학교가 바뀌면 하던 연습을 끝내고 로그인을 끊는다.
+function moveStudentTo(state, student, nextSchool, nextClass) {
+  if (student.class_name !== nextClass || student.school_id !== nextSchool.id) keepRangeTitles(state, student); // V13.249
+  student.class_name = nextClass;
+  if (student.school_id !== nextSchool.id) {
+    for (const practice of state.practices.filter(item => item.student_id === student.id && !item.finished)) finishPractice(practice, state);
+    student.division = nextSchool.division;
+    student.school_id = nextSchool.id;
+    student.school = nextSchool.name;
+    state.tokens = state.tokens.filter(tokenItem => tokenItem.user_id !== student.id);
+  }
+}
 function keepRangeTitles(state, student) {
   const school = schoolForProfile(state, student);
   if (!school) return;
@@ -554,6 +569,26 @@ function lastActiveBefore(state, p, now = Date.now()) {
   return Math.max(0, ...times.filter(t => t && dayKey(t) !== today));
 }
 const coinBalance = (state, p) => pointsAndPets(state, p, xpSessions(state, p.id, p)).points_balance;
+// V13.260 선생님 학생 표 "코인" 열(server/teacher-overview.mjs): 연습 보상 합은 요약이 한 번 훑으며 모으고, 나머지는 여기서 학생 한 명 칸만 본다.
+// coinBalance와 같은 값(server/teacher-students-check.mjs가 비교). 대결 표는 요약을 계산할 때 한 번만 나눈다.
+function overviewCoinExtra(state) {
+  let index = null, prizes = null;
+  return p => {
+    index ||= battleIndex(state);
+    if (!prizes) { // tournamentPrizes와 같은 규칙(우승 상금 · 준우승 절반)을 대회 목록 한 번만 훑어서
+      prizes = new Map();
+      for (const t of state.tournaments || []) {
+        if (t.status !== 'finished' || !t.prize) continue;
+        if (t.champion) prizes.set(t.champion, (prizes.get(t.champion) || 0) + t.prize);
+        if (t.runner_up && t.runner_up !== t.champion) prizes.set(t.runner_up, (prizes.get(t.runner_up) || 0) + Math.floor(t.prize / 2));
+      }
+    }
+    const battle = battleRecord(state, p.id, index);
+    const bonusRows = bonusRecords(p).reduce((n, s) => n + Number(s.reward_points || 0), 0);
+    return bonusRows + (prizes.get(p.id) || 0) + rewardIncome(p) - Number(p.points_spent || 0) + battle.net - battle.held;
+  };
+}
+const overviewDeps = (state, p, schools = teacherAllSchools(state, p)) => ({ schools, sameSchool, dayKey, weekStart: rankingWeek, lastActiveAt, coinExtra: overviewCoinExtra(state) });
 // Coins (코인, stored as reward points) are earned per finished practice and as tournament
 // prizes, spent in the shop, and won or lost in yacha battles; pets grow separately with 경험치.
 function pointsAndPets(state, p, sessions, battles = null) {
@@ -1499,7 +1534,7 @@ async function serviceRoutes(state, method, path, body, token, options = {}) {
       rewards: teacher ? null : { attendance: attendanceView(p, now), gacha: gachaView(p), lucky: luckyView(p, now), rps: rpsFor(state, p, now), yabawi: yabawiView(p, now), market_open: marketOpen(state), bot: botView(p, now), monster: monsterView(p, now, monsterContext(state, p)), match: matchView(p, now, gameWeekKey(now)), wall: wallView(p, now), arena: arenaView(p, now), reel: reelView(p, now), hunt: huntView(p, now), claw: clawView(p, now), runner: runnerView(p, now, runnerCtx(state, p)), timing: timingView(p, now, dailyConfig(state, now)), blank: p.role === 'student' ? blankView(p, now) : null },
       care: teacher ? null : careView(p, lastActiveBefore(state, p, now), now, activePetKey(state, p.id)),
       push: teacher ? null : pushView(state, p),
-      notice: teacher ? null : noticeFor(state, p, studentSchool, now),
+      notice: teacher ? null : pickNotice(noticeFor(state, p, studentSchool, now), p, now, NOTICE_SHOW_DAYS), // V13.260 여러 명 처리 공지(학생 프로필 칸)도
       // V13.142 학습 보상 이벤트: 학생에게는 지금 자기에게 걸린 진행 중 이벤트 하나만.
       reward_event: teacher ? null : studentEventView(activeEventFor(state, p, now)),
       legend_news: teacher ? null : legendFor(state, studentSchool, now),
@@ -1559,7 +1594,64 @@ async function serviceRoutes(state, method, path, body, token, options = {}) {
   if (path === '/teacher/overview') {
     requireRole(p, 'teacher');
     if (method !== 'GET') fail('요청 방식을 확인해주세요.', 405);
-    return { ...teacherOverview(state, p, { schools: teacherAllSchools(state, p), sameSchool, dayKey, weekStart: rankingWeek, lastActiveAt }), server_time: Date.now() };
+    return { ...teacherOverview(state, p, overviewDeps(state, p)), server_time: Date.now() };
+  }
+  // V13.260 선생님 화면 2.0 ③ 학생 상세 창(server/teacher-students.mjs). 보기 전용 GET: 그 학생 한 명의 기록만 훑는다.
+  // 맡은 학교 학생이면 지금 고른 학교 · 부가 아니어도 연다(전체 보기 · 맨 위 검색). 아니면 404.
+  if (path.startsWith('/teacher/student-card/')) {
+    requireRole(p, 'teacher');
+    if (method !== 'GET') fail('요청 방식을 확인해주세요.', 405);
+    const student = state.profiles.find(x => x.id === decodeURIComponent(path.slice('/teacher/student-card/'.length)) && x.role === 'student' && !x.preview_owner_id);
+    const school = student && schoolForProfile(state, student);
+    if (!student || !school || !teacherOwnsSchool(state, p, school) || school.division !== student.division) fail('학생을 찾을 수 없어요.', 404);
+    const card = studentCard(state, student, {
+      school, sameSchool, dayKey, weekStart: rankingWeek, lastActiveAt, coins: x => coinBalance(state, x), activity: activityOf, sessionRow: sessionSummary,
+      wordMastery: x => wordRangeMastery(state, x.id, school, x.class_name)
+    });
+    return { ...card, server_time: Date.now() };
+  }
+  // V13.260 여러 명 처리(띠의 코인 주기 · 반 옮기기 · 공지, 상세 창 코인 주기): 고른 학생(BULK_MAX명까지)만 찾아서 한 번에.
+  // 맡지 않은 학교 학생이 하나라도 섞이면 아무것도 바꾸지 않고 403. 전체 학생 · 기록을 훑어 표 숫자를 다시 만들지 않는다.
+  if (path === '/teacher/students/bulk') {
+    requireRole(p, 'teacher');
+    if (method !== 'POST') fail('요청 방식을 확인해주세요.', 405);
+    const action = str(body.action, 20);
+    if (!BULK_ACTIONS.includes(action)) fail('처리할 일을 골라 주세요(코인 주기 · 반 옮기기 · 공지).');
+    const targets = pickTargets(state, body.student_ids, { schools: teacherAllSchools(state, p), schoolOf: x => schoolForProfile(state, x) });
+    const now = Date.now(), label = namesLabel(targets), from = p.display_name || '선생님';
+    if (action === 'coin') {
+      const amount = Number(body.amount);
+      if (!BULK_COIN_AMOUNTS.includes(amount)) fail(`코인은 ${BULK_COIN_AMOUNTS.join(' · ')}개 중에서 골라 주세요.`);
+      const note = str(body.note, BULK_NOTE_MAX) || '선생님이 주는 코인이에요';
+      for (const x of targets) giveGift(x, { id: randomUUID(), kind: 'coins', amount, note, from: p.id, fromName: from, now });
+      p.gifts_sent = [...(p.gifts_sent || []), { at: now, amount, count: targets.length, label, note: note.slice(0, 40), school_id: schoolForProfile(state, targets[0])?.id }].slice(-30);
+      return { action, count: targets.length, amount, total: targets.length * amount, display_name: label, ids: targets.map(x => x.id),
+        _push: [{ to: targets.map(x => x.id), title: `🎁 ${from}의 선물이 도착했어요`, body: `코인 ${amount}개 · ${note}`, url: '/?go=home', tag: 'gift' }] };
+    }
+    if (action === 'move') {
+      const nextClass = str(body.class_name, 30);
+      if (!nextClass) fail('옮길 반을 골라 주세요.');
+      const nextSchool = body.school_id ? schoolByRef(state, str(body.school_id, 80)) : null;
+      if (body.school_id && !nextSchool) fail('옮길 학교를 확인해주세요.');
+      if (nextSchool && !teacherOwnsSchool(state, p, nextSchool)) fail(isAdmin(p) ? '현재 부서의 담당 학교를 확인해주세요.' : OTHER_SCHOOL_MESSAGE, 403);
+      // 먼저 모두 확인하고(한 명이라도 안 되면 아무도 옮기지 않음) 그다음 옮긴다.
+      const plan = targets.map(x => {
+        const to = nextSchool || schoolForProfile(state, x);
+        if (to.division !== x.division) fail('중등 · 고등을 넘어서는 옮길 수 없어요. 같은 부 학생만 골라 주세요.');
+        if (!divisionClassAllowed(to, nextClass)) fail(`${to.name}에는 ${nextClass} 반이 없어요.`);
+        return [x, to];
+      });
+      for (const [x, to] of plan) moveStudentTo(state, x, to, nextClass);
+      clearOverviewCache();
+      return { action, count: targets.length, class_name: nextClass, school_id: nextSchool?.id || null, display_name: label, ids: targets.map(x => x.id),
+        students: targets.map(x => ({ id: x.id, school_id: x.school_id, class_name: x.class_name })) };
+    }
+    const text = str(body.text, STUDENT_NOTICE_MAX);
+    if (!text) fail('공지 내용을 적어 주세요.');
+    const id = randomUUID();
+    for (const x of targets) setStudentNotice(x, { text, from, now, id });
+    return { action, count: targets.length, display_name: label, ids: targets.map(x => x.id),
+      _push: [{ to: targets.map(x => x.id), title: `📢 ${from}`, body: text, url: '/?go=home', tag: 'notice' }] };
   }
   // V13.259 선생님 화면 2.0 ② 오늘 할 일(server/teacher-todo.mjs). 보기는 GET(1분 캐시, 전체 보기 요약의 마지막 활동을 그대로 씀).
   // 처리 POST는 이 선생님 프로필의 학교별 표시(todo_marks)만 바꾸거나, 고른 학생(300명까지)에게만 응원 코인을 준다. 전체 학생을 훑지 않는다.
@@ -1568,7 +1660,7 @@ async function serviceRoutes(state, method, path, body, token, options = {}) {
     const schools = teacherAllSchools(state, p);
     if (path === '/teacher/todo') {
       if (method !== 'GET') fail('요청 방식을 확인해주세요.', 405);
-      const overview = () => teacherOverview(state, p, { schools, sameSchool, dayKey, weekStart: rankingWeek, lastActiveAt });
+      const overview = () => teacherOverview(state, p, overviewDeps(state, p, schools));
       return { ...teacherTodo(state, p, { schools, sameSchool, dayKey, overview }), server_time: Date.now() };
     }
     if (path === '/teacher/todo/done' && method === 'POST') return markTodo(p, schools, body, dayKey);
@@ -3021,7 +3113,7 @@ async function serviceRoutes(state, method, path, body, token, options = {}) {
     if (!str(body.display_name) || !str(body.class_name)) fail('이름, 반, 학교를 확인해주세요.');
     if (!divisionClassAllowed(school, str(body.class_name, 30))) fail(`${divisionLabel(school.division)} 반을 선택해주세요.`);
     const student = { id: id(), role: 'student', username, password_hash: await passwordHash(body.password), display_name: str(body.display_name, 40), class_name: str(body.class_name, 30), division: school.division, school_id: school.id, school: school.name, active: true, created_at: Date.now() };
-    state.profiles.push(student); return publicProfile(student);
+    state.profiles.push(student); clearOverviewCache(); return publicProfile(student);
   }
   if (path === '/teacher/class-move' && method === 'GET') {
     requireRole(p, 'teacher');
@@ -3046,10 +3138,13 @@ async function serviceRoutes(state, method, path, body, token, options = {}) {
   if (/^\/students\/[^/]+$/.test(path) && method === 'PATCH') {
     requireRole(p, 'teacher'); const student = state.profiles.find(s => s.id === path.split('/')[2] && s.role === 'student' && !s.preview_owner_id);
     if (!student) fail('학생을 찾을 수 없습니다.', 404);
+    // V13.260 학생 상세 창은 전체 보기에서도 열리므로, 지금 고른 부가 아니어도 맡은 학교 학생이면 고친다(맡지 않은 학교 학생은 403).
     const currentSchool = schoolForProfile(state, student);
-    if (!currentSchool || !p.school_ids?.includes(currentSchool.id) || currentSchool.division !== activeTeacherDivision(p)) fail('현재 부서의 담당 학생만 변경할 수 있습니다.', 403);
+    if (!currentSchool || !teacherOwnsSchool(state, p, currentSchool) || currentSchool.division !== student.division) fail('맡은 학교 학생만 변경할 수 있습니다.', 403);
     const nextSchool = body.school_id || body.school ? schoolByRef(state, body.school_id || body.school) : currentSchool;
-    if (!nextSchool || !p.school_ids?.includes(nextSchool.id) || nextSchool.division !== activeTeacherDivision(p)) fail('현재 부서의 담당 학교를 확인해주세요.', 403);
+    if (!nextSchool) fail('옮길 학교를 확인해주세요.', 400);
+    if (!teacherOwnsSchool(state, p, nextSchool)) fail(isAdmin(p) ? '현재 부서의 담당 학교를 확인해주세요.' : OTHER_SCHOOL_MESSAGE, 403);
+    if (nextSchool.division !== currentSchool.division) fail('중등 · 고등을 넘어서는 옮길 수 없어요.', 400);
     const nextClass = str(body.class_name, 30) || student.class_name;
     if (!divisionClassAllowed(nextSchool, nextClass)) fail(`${divisionLabel(nextSchool.division)} 반을 선택해주세요.`);
     // V13.141: 새로 가입한 학생의 이름도 선생님이 바로 고친다.
@@ -3059,15 +3154,8 @@ async function serviceRoutes(state, method, path, body, token, options = {}) {
       student.display_name = displayName;
     }
     if (typeof body.active === 'boolean') student.active = body.active;
-    if (student.class_name !== nextClass || student.school_id !== nextSchool.id) keepRangeTitles(state, student); // V13.249
-    student.class_name = nextClass;
-    if (student.school_id !== nextSchool.id) {
-      for (const practice of state.practices.filter(item => item.student_id === student.id && !item.finished)) finishPractice(practice, state);
-      student.division = nextSchool.division;
-      student.school_id = nextSchool.id;
-      student.school = nextSchool.name;
-      state.tokens = state.tokens.filter(tokenItem => tokenItem.user_id !== student.id);
-    }
+    moveStudentTo(state, student, nextSchool, nextClass);
+    clearOverviewCache(); // V13.260 학생 표(1분 캐시)가 바뀐 이름 · 반 · 학교를 바로 보이게(계산은 다음 GET에서)
     if (body.password) { if (process.env.AUTH_PROVIDER === 'supabase') fail('기존 Supabase 계정 관리에서 변경해주세요.'); if (typeof body.password !== 'string' || body.password.length < 8 || body.password.length > 128) fail('비밀번호는 8~128자로 입력해주세요.'); student.password_hash = await passwordHash(body.password); state.tokens = state.tokens.filter(t => t.user_id !== student.id); }
     return publicProfile(student);
   }
@@ -3077,7 +3165,7 @@ async function serviceRoutes(state, method, path, body, token, options = {}) {
     const student = state.profiles.find(s => s.id === studentId && s.role === 'student' && !s.preview_owner_id);
     if (!student) fail('학생을 찾을 수 없습니다.', 404);
     const currentSchool = schoolForProfile(state, student);
-    if (!currentSchool || !p.school_ids?.includes(currentSchool.id) || currentSchool.division !== activeTeacherDivision(p)) fail('현재 부서의 담당 학생만 삭제할 수 있습니다.', 403);
+    if (!currentSchool || !teacherOwnsSchool(state, p, currentSchool)) fail('맡은 학교 학생만 삭제할 수 있습니다.', 403); // V13.260 전체 보기 상세 창에서도(관리자만, 표가 먼저 막는다)
     state.profiles = state.profiles.filter(item => item.id !== studentId);
     state.tokens = state.tokens.filter(item => item.user_id !== studentId);
     state.sessions = state.sessions.filter(item => item.student_id !== studentId);
@@ -3087,6 +3175,7 @@ async function serviceRoutes(state, method, path, body, token, options = {}) {
     if (state.grammarProgress) delete state.grammarProgress[studentId];
     state.meaningDisputes = state.meaningDisputes.filter(item => item.student_id !== studentId);
     if (state.push) { delete state.push.subs?.[studentId]; delete state.push.prefs?.[studentId]; delete state.push.reminded?.[studentId]; }
+    clearOverviewCache();
     return { ok: true, id: studentId };
   }
   if (path === '/vocab-import/preview' && method === 'POST') {
