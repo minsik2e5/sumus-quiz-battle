@@ -114,6 +114,7 @@ button{font:inherit;border:0;cursor:pointer}
 <section id="endv" class="hidden"><div><div class="big" id="eBig"></div><div class="sub" id="eSub"></div><div class="sc" id="eSc"></div></div></section>
 
 <script src="/socket.io/socket.io.js"></script>
+<script src="/clay/av.js"></script>
 <script src="/common.js"></script>
 <script>
 const $ = (s) => document.querySelector(s);
@@ -127,6 +128,7 @@ $('#nameIn').value = saved.name || '';
 let color = saved.color || COLORS[Math.floor(Math.random() * COLORS.length)];
 $('#sw').innerHTML = COLORS.map(c => `<button style="background:${c}" data-c="${c}" class="${c === color ? 'on' : ''}" aria-label="색 선택"></button>`).join('');
 $('#sw').onclick = (e) => { const c = e.target.dataset.c; if (!c) return; color = c; document.querySelectorAll('#sw button').forEach(b => b.classList.toggle('on', b.dataset.c === c)); };
+const myAv = AV.mine(); color = AV.colorOf(myAv); AV.mount($('#sw')); // 말랑 캐릭터 (/clay/av.js) — 색은 동물 색을 따라감
 if (urlPin && !saved.name) $('#nameIn').focus();
 
 const socket = io(); // 기본 방식(폴링으로 연결 후 웹소켓으로 전환)이 통신사·앱 내 브라우저에서 가장 안정적
@@ -152,7 +154,7 @@ function join(auto) {
   $('#joinBtn').disabled = true;
   if (!socket.connected && !auto) $('#jerr').textContent = '서버에 연결하는 중입니다. 잠시만 기다려 주세요…';
   const timer = setTimeout(() => { $('#joinBtn').disabled = false; if (!joined) { $('#jerr').textContent = '응답이 없습니다. 잠시 후 다시 눌러 주세요.'; report('join timeout connected=' + socket.connected); } }, 15000);
-  socket.emit('player:join', { pin, name, pid, color }, (r) => {
+  socket.emit('player:join', { pin, name, pid, color, av: myAv }, (r) => {
     clearTimeout(timer);
     $('#joinBtn').disabled = false; $('#jerr').textContent = '';
     if (r.redirect) { // 무궁화로 안내: 이름·색을 남겨 두어 다시 입력하지 않게
@@ -329,7 +331,7 @@ function frame(now) {
   }
   if (meE && (meE.alive || phase.mode === 'score')) {
     const [x, y] = IQ.proj(G, meE.x, meE.y);
-    IQ.drawChar(ctx, x, y, s * 1.5, me.color, t, meE.moving, meE.face, '나', { me: true, ring: '#ffe15a' });
+    IQ.drawChar(ctx, x, y, s * 1.5, me.color, t, meE.moving, meE.face, '나', { me: true, ring: '#ffe15a', av: me.av || myAv });
   }
   // 내가 서 있는 구역 표시
   const zi = zones && meE && meE.alive ? IQ.zoneOf(zones, meE.tx, meE.ty) : -1;

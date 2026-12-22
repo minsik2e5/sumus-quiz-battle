@@ -16,6 +16,7 @@
 - PART 2 무궁화 `/mg` · `/m` (server.js 안, 거리 설정 dist 1/1.5/2)
 - PART 3 단체 줄넘기 `/jr` · `/j` — 서버 `jr.js`, 공용 계산 `public/jr-common.js`, 규약 `docs/jr-protocol.md`
 - PART 4 바나나킥 `/bk` · `/b` — 서버 `bk.js`, 공용 계산 `public/bk-common.js`(서버·폰이 같은 골키퍼 계산), 규약 `docs/bk-protocol.md`
+- 캐릭터: 말랑 워드 레이스(`word-race` 브랜치)의 3D 클레이 동물을 `public/clay/` 에 복사해 씀. `public/clay/av.js`(AV.draw: three.js 로 자세별 그림을 한 번 만들어 2D 캔버스에 drawImage, 휴대폰 게임 중에는 lazy 로 새 그림 안 만듦), 꾸미기 화면 `/avatar`(public/avatar.html + clay/editor.js, 아이템 전부 열림), 학생 폰 localStorage `sumus-island-av` → 입장 때 `av` 로 보냄 → 서버 `avatar.js` cleanAv 로 정리해 roster·결과·리그에 실어 보냄(봇은 randomAv)
 - 공용: `public/common.js`(IQ.makeClock 서버 시계, 스냅샷 보간, drawChar), `public/session-bar.js`(게임 전환 막대), `public/ceremony.js`(공용 시상식 CEREMONY.show)
 - 오늘의 리그: server.js `setupLeague` + `public/league.js`(선생님) + `public/league-phone.js`(학생). 순위 점수 10/8/6/상위30% 4/참가 2, 중간에 멈춘 판은 기본 미반영
 - SUMUS RECORD: 게임별 역대 최고 기록, **선생님 PC 브라우저 localStorage `sumus-records`** 에 저장(학원 전체 하나). 다른 PC/브라우저로 옮길 때는 리그 창의 「💾 기록 백업」(JSON 파일) → 새 PC에서 「📂 불러오기」(기록은 더 좋은 쪽만 남김, 리그는 선택해서 덮어씀)
@@ -30,5 +31,5 @@
 서버 모듈(`jr.js`·`bk.js` 패턴) + `docs/*-protocol.md` 작성 → 선생님 화면/폰 화면을 서브에이전트 2개로 병렬 제작 → 통합·테스트. 테스트는 socket.io-client 스크립트로 서버 흐름 확인 + 브라우저 확인.
 
 ## 남은 계획 (2026-10 기준)
-- 공통 캐릭터 통합(게임마다 따로 그리는 캐릭터를 하나로), 게임 전환 타이틀 카드 연출, 게임별 배경음악(기본 작게, 끄기 가능), 퀴즈쇼·무궁화 연출 강화
+- 게임 전환 타이틀 카드 연출, 게임별 배경음악(기본 작게, 끄기 가능), 퀴즈쇼·무궁화 연출 강화
 - 사용자가 실제 수업에서 써 보고 줄 피드백 반영

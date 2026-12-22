@@ -127,6 +127,7 @@ button{font:inherit;cursor:pointer;border:0}
 <canvas id="fxc"></canvas>
 
 <script src="/socket.io/socket.io.js"></script>
+<script src="/clay/av.js"></script>
 <script src="/common.js"></script>
 <script src="/jr-common.js"></script>
 <script src="/ceremony.js"></script>
@@ -197,7 +198,7 @@ socket.on('jr:phase', (p) => {
   if (p.phase === 'ready') { readyAt = p.serverT + p.readyRemain; if (prev !== 'ready') { cdShown = null; goShown = false; } }
   applyPhase(prev);
 });
-socket.on('jr:roster', (l) => { roster = new Map(l.map(p => [p.id, p])); syncEnts(); renderRoster(); updateHud(); });
+socket.on('jr:roster', (l) => { roster = new Map(l.map(p => [p.id, p])); l.forEach(p => AV.warm(p.av, ['idle', 'wow', 'happy'])); syncEnts(); renderRoster(); updateHud(); });
 socket.on('jr:plan', (p) => {
   const isNew = !plan || plan.stage !== p.stage || plan.start !== p.start;
   plan = p;
@@ -330,7 +331,7 @@ function resize() {
   DPR = Math.min(2, devicePixelRatio || 1); if (W * H * DPR * DPR > 2560 * 1440) DPR = Math.sqrt(2560 * 1440 / (W * H));
   cv.width = Math.round(W * DPR); cv.height = Math.round(H * DPR);
   fxc.width = Math.round(W * DPR); fxc.height = Math.round(H * DPR);
-  gradCache.clear(); skyCache = null; measureLobby(); placeDots();
+  skyCache = null; measureLobby(); placeDots();
   crowdA = null; for (const e of ents.values()) if (!e.fall) e.x = null; // 창 크기가 바뀌면 바로 새 자리로
 }
 let lobbyR = 0;
@@ -762,74 +763,16 @@ function claw(x, y, G, ang, open) {
   ctx.restore();
 }
 
-/* ═════════ 학생 그리기 (IQ.drawChar 스타일 + 점프 포즈) ═════════ */
-const HAIR = ['#2a1b12', '#4a2e1b', '#16161d', '#7b4a22', '#3b2a4a'];
-const OL = 'rgba(30,20,20,.55)';
-const gradCache = new Map();
-function bodyGrad(color) { let g = gradCache.get(color); if (!g) { g = ctx.createLinearGradient(-0.4, -1.15, 0.4, -0.4); g.addColorStop(0, IQ.shade(color, 0.28)); g.addColorStop(1, IQ.shade(color, -0.12)); gradCache.set(color, g); } return g; }
-function headGrad(face) { const k = 'h' + face; let g = gradCache.get(k); if (!g) { const hx = face * 0.02, hy = -1.62; g = ctx.createRadialGradient(hx - 0.18, hy - 0.18, 0.06, hx, hy, 0.6); g.addColorStop(0, '#ffe8d2'); g.addColorStop(1, '#f6c9a2'); gradCache.set(k, g); } return g; }
+/* ═════════ 학생 그리기 (말랑 동물 /clay/av.js + 점프 포즈) ═════════ */
+// o: av, face, arms(0~1 팔 들기 → 기쁨), tuck(웅크림), sq(착지 찌그러짐), st(뛰어오를 때 늘어남), mouth('smile'|'o'|'x'|'yay'), rot, flail, alpha
 function rr(x, y, w, h, r) { IQ.roundRect(ctx, x, y, w, h, r); }
 function kid(x, y, s, color, seed, o) {
-  const style = seed % 4, hair = HAIR[(seed >>> 3) % HAIR.length], face = o.face || 1, arms = o.arms || 0, tuck = o.tuck || 0, sq = o.sq || 0, st = o.st || 0;
-  ctx.save(); ctx.translate(x, y); if (o.rot) ctx.rotate(o.rot);
-  ctx.scale(s * (1 + 0.18 * sq - 0.08 * st), s * (1 - 0.26 * sq + 0.14 * st));
-  if (o.alpha != null) ctx.globalAlpha = o.alpha;
-  ctx.lineJoin = 'round'; ctx.lineCap = 'round'; ctx.strokeStyle = OL; ctx.lineWidth = 0.07;
-  // 다리 + 신발 (점프 때 접힘)
-  for (const k of [-1, 1]) {
-    const lx = k * (0.17 + tuck * 0.06), lift = tuck * 0.2 + (o.kick ? Math.max(0, k * o.kick) * 0.2 : 0);
-    ctx.fillStyle = '#2c3446'; rr(lx - 0.1, -0.48, 0.2, 0.38 - lift * 0.55, 0.08); ctx.fill(); ctx.stroke();
-    ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.ellipse(lx + face * 0.04 + k * tuck * 0.04, -0.08 - lift, 0.15, 0.09, k * tuck * 0.4, 0, 7); ctx.fill(); ctx.stroke();
-  }
-  const arm = (k) => {
-    let ang = k * (0.15 + arms * 2.35);
-    if (o.flail) ang = k * (1.4 + Math.sin(o.flail * 30 + k) * 0.7);
-    ctx.save(); ctx.translate(k * 0.43, -0.98); ctx.rotate(-ang);
-    ctx.fillStyle = IQ.shade(color, -0.15); rr(-0.09, 0, 0.18, 0.4, 0.09); ctx.fill(); ctx.stroke();
-    ctx.fillStyle = '#ffd9bb'; ctx.beginPath(); ctx.arc(0, 0.42, 0.09, 0, 7); ctx.fill(); ctx.stroke();
-    ctx.restore();
-  };
-  // rotate(-ang): 오른팔(k=1) 위로 들면 오른쪽 위를 향함
-  arm(-face);
-  ctx.fillStyle = bodyGrad(color); rr(-0.4, -1.12, 0.8, 0.72, 0.26); ctx.fill(); ctx.stroke();
-  ctx.fillStyle = 'rgba(255,255,255,.35)'; rr(-0.1, -0.95, 0.2, 0.36, 0.08); ctx.fill();
-  arm(face);
-  // 머리
-  const hx = face * 0.02, hy = -1.62, hr = 0.6;
-  if (style === 2) { ctx.fillStyle = hair; ctx.beginPath(); ctx.ellipse(hx - face * hr * 0.75, hy + hr * 0.25 + tuck * 0.06, hr * 0.32, hr * 0.5, -face * 0.3 - tuck * 0.3 * face, 0, 7); ctx.fill(); }
-  ctx.fillStyle = headGrad(face); ctx.beginPath(); ctx.arc(hx, hy, hr, 0, 7); ctx.fill(); ctx.stroke();
-  ctx.fillStyle = style === 3 ? IQ.shade(color, -0.25) : hair;
-  ctx.beginPath();
-  if (style === 1) {
-    ctx.moveTo(hx - hr * 1.02, hy - hr * 0.05);
-    for (let k = 0; k <= 6; k++) { const a = Math.PI + k / 6 * Math.PI; const r2 = k % 2 ? hr * 1.28 : hr * 1.02; ctx.lineTo(hx + Math.cos(a) * r2, hy + Math.sin(a) * r2 * 0.95 - hr * 0.05); }
-    ctx.quadraticCurveTo(hx, hy - hr * 0.35, hx - hr * 1.02, hy - hr * 0.05);
-  } else if (style === 3) {
-    ctx.arc(hx, hy - hr * 0.08, hr * 1.04, Math.PI * 1.02, Math.PI * 1.98);
-    ctx.closePath(); ctx.fill(); ctx.stroke();
-    ctx.beginPath(); ctx.ellipse(hx + face * hr * 0.55, hy - hr * 0.12, hr * 0.62, hr * 0.15, 0, 0, 7);
-  } else {
-    ctx.arc(hx, hy - hr * 0.05, hr * 1.06, Math.PI * 0.98, Math.PI * 2.02);
-    ctx.quadraticCurveTo(hx + face * hr * 0.4, hy - hr * 0.2, hx - face * hr * 0.1, hy - hr * 0.42);
-    ctx.quadraticCurveTo(hx - face * hr * 0.6, hy - hr * 0.1, hx - hr * 1.04, hy + hr * (style === 2 ? 0.5 : 0.15));
-  }
-  ctx.closePath(); ctx.fill(); ctx.stroke();
-  // 얼굴
-  const ex = face * hr * 0.2, mouth = o.mouth || 'smile';
-  for (const k of [-1, 1]) {
-    const exx = hx + k * hr * 0.3 + ex, eyy = hy + hr * 0.15;
-    ctx.fillStyle = '#1d1d24';
-    if (mouth === 'x') { ctx.strokeStyle = '#1d1d24'; ctx.lineWidth = 0.06; ctx.beginPath(); ctx.moveTo(exx - 0.07, eyy - 0.07); ctx.lineTo(exx + 0.07, eyy + 0.07); ctx.moveTo(exx + 0.07, eyy - 0.07); ctx.lineTo(exx - 0.07, eyy + 0.07); ctx.stroke(); continue; }
-    if (o.blink || mouth === 'yay') { ctx.strokeStyle = '#1d1d24'; ctx.lineWidth = 0.055; ctx.beginPath(); ctx.arc(exx, eyy + 0.04, 0.07, Math.PI * 1.1, Math.PI * 1.9); ctx.stroke(); continue; }
-    ctx.beginPath(); ctx.ellipse(exx, eyy, hr * 0.11, hr * 0.16, 0, 0, 7); ctx.fill();
-    ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(exx + hr * 0.04, eyy - hr * 0.06, hr * 0.045, 0, 7); ctx.fill();
-  }
-  ctx.fillStyle = 'rgba(255,110,120,.35)';
-  for (const k of [-1, 1]) { ctx.beginPath(); ctx.ellipse(hx + k * hr * 0.52 + ex, hy + hr * 0.42, hr * 0.14, hr * 0.08, 0, 0, 7); ctx.fill(); }
-  ctx.strokeStyle = '#7a3b2a'; ctx.lineWidth = 0.05;
-  if (mouth === 'o' || mouth === 'x') { ctx.fillStyle = '#7a3b2a'; ctx.beginPath(); ctx.ellipse(hx + ex, hy + hr * 0.48, hr * 0.1, hr * 0.13, 0, 0, 7); ctx.fill(); }
-  else if (mouth === 'yay') { ctx.fillStyle = '#7a3b2a'; ctx.beginPath(); ctx.arc(hx + ex, hy + hr * 0.36, hr * 0.17, 0, Math.PI); ctx.fill(); }
-  else { ctx.beginPath(); ctx.arc(hx + ex, hy + hr * 0.38, hr * 0.14, 0.2 * Math.PI, 0.8 * Math.PI); ctx.stroke(); }
+  const face = o.face || 1, tuck = o.tuck || 0, sq = o.sq || 0, st = o.st || 0, mouth = o.mouth || 'smile';
+  const pose = mouth === 'x' ? 'sad' : mouth === 'o' ? 'wow' : (mouth === 'yay' || (o.arms || 0) > 0.6) ? 'happy' : 'idle';
+  const sx = 1 + 0.18 * sq - 0.08 * st + 0.06 * tuck, sy = 1 - 0.26 * sq + 0.14 * st - 0.1 * tuck;
+  let rot = o.rot || 0; if (o.flail) rot += Math.sin(o.flail * 30) * 0.12;
+  ctx.save(); if (o.alpha != null) ctx.globalAlpha = o.alpha;
+  AV.draw(ctx, o.av || AV.random(seed), x, y, s * 2.1, { pose, flip: face < 0, sx, sy, rot });
   ctx.restore();
 }
 function heart(x, y, r, c) { ctx.fillStyle = c; ctx.beginPath(); ctx.moveTo(x, y + r * 0.9); ctx.bezierCurveTo(x - r * 1.4, y - r * 0.1, x - r * 0.6, y - r * 1.1, x, y - r * 0.35); ctx.bezierCurveTo(x + r * 0.6, y - r * 1.1, x + r * 1.4, y - r * 0.1, x, y + r * 0.9); ctx.fill(); }
@@ -875,7 +818,7 @@ function drawCrowd(now, t, air, rest, tags) {
     // 그림자 (높이 뜰수록 작아짐)
     const shk = 1 - clamp(lift / (s * 2.2), 0, 0.6);
     ctx.fillStyle = `rgba(40,15,10,${0.3 * shk})`; ctx.beginPath(); ctx.ellipse(e.x, fy, s * 0.5 * shk, s * 0.16 * shk, 0, 0, 7); ctx.fill();
-    kid(e.x, fy - lift, s, info.color, e.seed, { face, arms, tuck, sq, st, mouth, rot, flail, alpha, blink: ((t + (e.seed % 50) / 10) % 4.2) < 0.12 });
+    kid(e.x, fy - lift, s, info.color, e.seed, { av: info.av, face, arms, tuck, sq, st, mouth, rot, flail, alpha, blink: ((t + (e.seed % 50) / 10) % 4.2) < 0.12 });
     if (ta2 >= 0 && ta2 < 900) stars(e.x, fy - lift - s * 2.5, s * 0.6, t);
     tags.push({ e, info, x: e.x, y: fy - lift - s * (2.3 - 0.26 * sq) * (1 + 0.12 * st), s, name: showNames || topCombo.includes(e) });
   }
@@ -922,7 +865,7 @@ function drawFallers(now, t) {
     if (alpha <= 0) continue;
     ctx.save();
     if (a > 1.0) { ctx.beginPath(); ctx.rect(0, 0, W, Lg.waterY + s * 0.2); ctx.clip(); }
-    kid(x, y, s, info.color, e.seed, { rot, flail, arms: 1, mouth: 'x', alpha, face: f.dir });
+    kid(x, y, s, info.color, e.seed, { av: info.av, rot, flail, arms: 1, mouth: 'x', alpha, face: f.dir });
     ctx.restore();
     if (a < 1.0) { const fs = Math.max(13, s * 0.45); ctx.font = `900 ${fs}px Pretendard,sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineWidth = fs * 0.2; ctx.strokeStyle = 'rgba(40,10,20,.7)'; ctx.strokeText('으앗!', x, y - s * 2.9); ctx.fillStyle = '#fff'; ctx.fillText('으앗!', x, y - s * 2.9); }
   }
@@ -1040,7 +983,7 @@ function showEnd(fresh) {
   const num = (n) => (+n || 0).toLocaleString('ko-KR');
   CEREMONY.show({
     badge: `PART 3 · 단체 줄넘기 · ${(r.mode || phase.mode) === 'life' ? '하트 3개' : '걸리면 탈락'}`, title, subtitle: sub,
-    ranking: rk.map(x => ({ id: x.id, name: x.name, color: x.color, main: stageLbl(x),
+    ranking: rk.map(x => ({ id: x.id, name: x.name, color: x.color, av: x.av, main: stageLbl(x),
       stats: [`${num(x.score)}점`, `PERFECT ${x.perfect}`, `최고 콤보 ${x.best}`, `점프 ${x.jumps}`] })),
     buttons: [{ label: '한 판 더', primary: true, onClick: playAgain }, { label: '설정 바꾸기', onClick: changeSettings }],
     sound: true, muted: () => muted, instant: !fresh,

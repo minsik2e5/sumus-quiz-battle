@@ -1,0 +1,294 @@
+/* 말랑 워드 레이스 — 디자인 토큰 v2 "말랑 캐릭터" (모든 화면 공통). 규칙: REDESIGN.md §8
+   - 검은 테두리·검은 오프셋 그림자 없음. 카드는 흰 바탕 + 은은한 그림자, 버튼은 아래쪽 입체(같은 색 진한 버전).
+   - 글꼴은 우리 서버에서 (/fonts, 한글 2,350자 + 영문·숫자·기호). 제목·숫자·버튼 = Ssurround, 본문 = Pretendard 500/700/800. */
+@font-face{font-family:Pretendard;font-weight:100 549;font-display:swap;src:url(/clay/fonts/Pretendard-Medium.woff2) format("woff2")}
+@font-face{font-family:Pretendard;font-weight:550 749;font-display:swap;src:url(/clay/fonts/Pretendard-Bold.woff2) format("woff2")}
+@font-face{font-family:Pretendard;font-weight:750 1000;font-display:swap;src:url(/clay/fonts/Pretendard-ExtraBold.woff2) format("woff2")}
+/* Ssurround 에 빈 글자(° × ÷ – — 화살표 ①-⑤ ■ ▲ ◆ ●)는 빼서 Pretendard 로 그린다 */
+@font-face{font-family:Ssurround;font-weight:100 1000;font-display:swap;src:url(/clay/fonts/Cafe24Ssurround.woff2) format("woff2");unicode-range:U+0-AF,U+B1-D6,U+D8-F6,U+F8-2012,U+2015-218F,U+2194-245F,U+2465-259F,U+25A1-25B1,U+25B3-25C5,U+25C7-25CE,U+25D0-10FFFF}
+
+:root{
+  /* 글꼴 */
+  --f-body:Pretendard,"Apple SD Gothic Neo","Malgun Gothic",system-ui,sans-serif;
+  --f-disp:Ssurround,Pretendard,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;
+  /* 바탕 */
+  --bg:#FFF5EA; --card:#FFFFFF; --paper:#FFF8F1; --soft:#F7EFE6; --line:#F1E6DA; --rule:#F1E6DA; --dot:#F1E6DA;
+  /* 글자 */
+  --ink:#3A3046; --sub:#8F849C; --muted:#8F849C; --faint:#BDB3C7;
+  /* 영역 색 (c / 옅은 t / 진한 d = 입체 아랫면·진한 글자) */
+  --word:#4FA3FF;  --word-t:#E3F0FF; --word-d:#2F7FDB;
+  --gram:#A98BFF;  --gram-t:#F0EBFF; --gram-d:#8667E6;
+  --pass:#22C39C;  --pass-t:#DDF7EF; --pass-d:#12A07E;
+  --quiz:#FFC23C;  --quiz-t:#FFF3D1; --quiz-d:#E5A00F;
+  --point:#F2A516; --point-t:#FFF2D6; --point-d:#B57A00;
+  --pink:#FF6FA0;  --pink-t:#FFE6EF; --pink-d:#E0507F;
+  --red:#FF6286;   --red-d:#E0416A;
+  --orange:#FF7A45; --orange-d:#E0562A;
+  /* 보기 4색 (● ▲ ■ ★) — 노랑 위 글자는 --a3-ink */
+  --a1:#FF6286; --a1-d:#E0416A; --a2:#4FA3FF; --a2-d:#2F7FDB; --a3:#FFC23C; --a3-d:#E5A00F; --a3-ink:#5B3B00; --a4:#22C39C; --a4-d:#12A07E;
+  /* 모양 (이 값만 쓴다) */
+  --r-xs:10px; --r-sm:14px; --r:20px; --r-lg:28px; --r-xl:34px;
+  --sh:0 1px 0 rgba(120,80,60,.04),0 10px 28px -12px rgba(160,100,70,.28);
+  --sh-lg:0 2px 0 rgba(120,80,60,.04),0 18px 44px -14px rgba(160,100,70,.32);
+  --lip:6px; --lip-c:#EFE2D4;
+  /* 예전 토큰 호환 (검은 선·검은 그림자 없애기) */
+  --bw:0px; --lift:0px;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%}
+body{
+  font-family:var(--f-body); font-weight:500; color:var(--ink);
+  background:
+    radial-gradient(900px 700px at -10% -15%, rgba(255,214,229,.55), transparent 65%),
+    radial-gradient(900px 760px at 110% 110%, rgba(213,235,255,.6), transparent 65%),
+    var(--bg);
+  background-attachment:fixed;
+  -webkit-font-smoothing:antialiased; letter-spacing:-0.01em;
+}
+.display{font-family:var(--f-disp);font-weight:400;letter-spacing:0}
+.num{font-variant-numeric:tabular-nums}
+.sub{color:var(--sub)}
+
+/* icons */
+.ic{width:1em;height:1em;flex:none;display:inline-block;vertical-align:-0.14em}
+
+/* 카드: 흰 바탕 + 은은한 그림자 */
+.card{background:var(--card);border:0;border-radius:var(--r-lg);box-shadow:var(--sh)}
+.card.flat{box-shadow:none;background:var(--paper)}
+
+/* 버튼: 말랑 입체 (색 버튼은 --c / --cd 로) */
+.btn{--c:#fff;--cd:var(--lip-c);--fg:var(--ink);
+  display:inline-flex;align-items:center;justify-content:center;gap:10px;min-height:48px;padding:0 20px;
+  font-family:var(--f-disp);font-weight:400;font-size:18px;color:var(--fg);letter-spacing:0;
+  background:var(--c);border:0;border-radius:var(--r);box-shadow:0 var(--lip) 0 var(--cd);cursor:pointer;white-space:nowrap;
+  transition:transform .08s, box-shadow .08s}
+.btn:active,.btn.pressed{transform:translateY(calc(var(--lip) - 2px));box-shadow:0 2px 0 var(--cd)}
+.btn:disabled,.btn.off{filter:saturate(.3) opacity(.6);cursor:default}
+.btn.pink{--c:var(--pink);--cd:var(--pink-d);--fg:#fff}
+.btn.mint,.btn.green{--c:var(--pass);--cd:var(--pass-d);--fg:#fff}
+.btn.sky,.btn.blue{--c:var(--word);--cd:var(--word-d);--fg:#fff}
+.btn.purple{--c:var(--gram);--cd:var(--gram-d);--fg:#fff}
+.btn.yellow{--c:var(--quiz);--cd:var(--quiz-d);--fg:var(--a3-ink)}
+.btn.red{--c:var(--red);--cd:var(--red-d);--fg:#fff}
+.btn.ghost{--c:var(--soft);--cd:transparent;box-shadow:none;font-family:var(--f-body);font-weight:700}
+
+/* 칩·태그 */
+.chip{display:inline-flex;align-items:center;gap:6px;font-weight:700;border:0;border-radius:999px;background:#fff;box-shadow:var(--sh);white-space:nowrap}
+.tag{display:inline-flex;align-items:center;gap:5px;font-weight:700;border-radius:999px;white-space:nowrap;background:var(--ct,var(--soft));color:var(--cd,var(--ink))}
+.kbd{display:inline-flex;align-items:center;justify-content:center;border:0;border-radius:var(--r-xs);background:#fff;box-shadow:0 3px 0 var(--lip-c);font-weight:800}
+
+/* 세그먼트 (여러 개 중 하나) */
+.seg{display:flex;gap:6px;padding:5px;background:var(--soft);border-radius:var(--r)}
+.seg>*{flex:1;min-height:44px;display:grid;place-items:center;border:0;border-radius:var(--r-sm);background:none;font:700 16px var(--f-body);color:var(--sub);cursor:pointer}
+.seg>.on,.seg>[aria-pressed="true"]{background:#fff;color:var(--ink);font-weight:800;box-shadow:0 2px 6px rgba(120,80,60,.12)}
+
+/* 스위치 */
+.switch{position:relative;width:52px;height:30px;flex:none;border-radius:99px;background:#E6DDD2;transition:background .15s}
+.switch::after{content:"";position:absolute;top:3px;left:3px;width:24px;height:24px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.18);transition:left .15s}
+.switch.on{background:var(--pass)}.switch.on::after{left:25px}
+
+.t-word{--c:var(--word);--ct:var(--word-t);--cd:var(--word-d)}
+.t-gram{--c:var(--gram);--ct:var(--gram-t);--cd:var(--gram-d)}
+.t-pass{--c:var(--pass);--ct:var(--pass-t);--cd:var(--pass-d)}
+.t-quiz{--c:var(--quiz);--ct:var(--quiz-t);--cd:var(--quiz-d)}
+.t-point{--c:var(--point);--ct:var(--point-t);--cd:var(--point-d)}
+.t-pink{--c:var(--pink);--ct:var(--pink-t);--cd:var(--pink-d)}
+
+/* brand mark (캐릭터 얼굴이 들어가는 분홍 둥근 칸) */
+.mark{display:inline-flex;align-items:center;justify-content:center;overflow:hidden;background:var(--pink-t);color:var(--pink-d);border:0;border-radius:30%;box-shadow:var(--sh)}
+
+/* =====================================================================================================
+   말랑 캔디 — 버튼·메뉴 공통 규칙 (v1)
+   눌러지는 모든 것은 아래 한 벌의 상태를 따른다:  쉴 때 · 마우스 올림(hover) · 누름(active) · 키보드 포커스 · 선택(on) · 비활성 · 불러오는 중
+     - 입체  : 면(부드러운 그라데이션) + 안쪽 위 하이라이트 + 같은 색 진한 아래 립(--lip-*) + 아래로 번지는 은은한 그림자
+     - 눌림  : translateY(립 − --press) 로 꾹 들어가고 립이 --press 만 남는다. 떼면 스프링(--spring)으로 톡 복귀
+     - 포커스: 키보드로 이동할 때만 --ring 링 (마우스·터치 클릭에는 안 보임)
+     - 비활성: 채도 낮춤 + 그림자 제거 + 움직임 없음
+     - 움직임은 transform 만. prefers-reduced-motion 이면 이동·스프링을 끄고 색 변화만.
+   켜는 법: <html data-ui="candy"> (빔 · 폰 · 내 기록). 선생님 화면은 일부러 켜지 않는다.
+   규칙은 :where([data-ui]) 로 감싸 특이도 0 — 화면 CSS 는 모양(크기·배치)과 선택색(--c/--cd)만 정한다.
+   ===================================================================================================== */
+:root {
+  /* 아래 립(입체) 높이: 작은 / 보통 / 큰 / 아주 큰 */
+  --lip-s: 4px; --lip-m: 5px; --lip-l: 6px; --lip-xl: 8px;
+  --press: 2px;                                  /* 눌렀을 때 남는 립 */
+  /* 면 */
+  --sheen: linear-gradient(180deg, rgba(255, 255, 255, .3) 0, rgba(255, 255, 255, .09) 46%, rgba(255, 255, 255, 0) 100%);     /* 색 버튼 */
+  --sheen-w: linear-gradient(180deg, rgba(255, 255, 255, .7) 0, rgba(255, 255, 255, 0) 45%, rgba(140, 100, 60, .05) 100%);              /* 흰 버튼 */
+  --hi: inset 0 2px 0 rgba(255, 255, 255, .5);                                                                                  /* 안쪽 위 하이라이트 (색 버튼) */
+  --hi-w: inset 0 -2px 0 rgba(120, 80, 60, .05);                                                                                /* 흰 면은 아래 그늘 */
+  --hov: rgba(255, 255, 255, .2);  --hov-w: rgba(255, 150, 90, .1);  --act: rgba(0, 0, 0, .07);                                  /* 올림 / 누름 때 덧칠 */
+  /* 움직임 */
+  --spring: cubic-bezier(.34, 1.56, .64, 1);
+  --t-out: .32s;                                                                                                                /* 눌렀다 뗄 때 복귀 */
+  /* 키보드 포커스 링 */
+  --ring: var(--word-d); --ring-w: 3px; --ring-o: 3px;
+  /* 비활성 */
+  --dis-sat: .25; --dis-op: .62;
+  /* 모양 */
+  --r-pill: 999px; --chk: 28px;                                                                                                 /* 체크 배지 지름 */
+  /* 슬라이더·스위치 */
+  --sw-w: 52px; --sw-h: 30px; --sw-pad: 3px;
+  --track-c: #EADFD2;
+  --lip-d: #E4D5C3;                                  /* 흰 카드 위에 놓이는 연한 면(--soft)의 립 */
+}
+html.season-winter { --track-c: #D5E2F0; --lip-d: #C6D5E6; }
+
+/* ---------- [0] 키보드 포커스 링: 눌러지는 것 전부 같은 모양 ---------- */
+:where([data-ui]) :is(button, a[href], [role="button"], [role="switch"], [role="tab"], select, summary, [tabindex="0"]):focus-visible,
+:where([data-ui]) input[type="range"]:focus-visible { outline: var(--ring-w) solid var(--ring); outline-offset: var(--ring-o); }
+:where([data-ui]) :is(button, a, [role="button"], label, summary) { -webkit-tap-highlight-color: transparent; }
+
+/* ---------- [1] .btn : 변형 × 상태 ---------- */
+:where([data-ui]) .btn {
+  --sheen-i: var(--sheen-w); --hi-s: var(--hi-w); --hovc: var(--hov-w);
+  position: relative; user-select: none; -webkit-user-select: none; touch-action: manipulation;
+  background-color: var(--c); background-image: var(--sheen-i);
+  box-shadow: 0 var(--lip) 0 var(--cd), var(--hi-s), 0 calc(var(--lip) + 8px) 16px -10px color-mix(in srgb, var(--cd) 55%, transparent);
+  transition: transform var(--t-out) var(--spring), box-shadow .16s ease-out, background-color .12s;
+}
+/* 색 변형 (--c 면 / --cd 립 / --fg 글자). 흰 버튼이 기본 */
+:where([data-ui]) .btn:is(.pink, .primary, .mint, .green, .sky, .blue, .purple, .yellow, .red, .danger, .dark) { --sheen-i: var(--sheen); --hi-s: var(--hi); --hovc: var(--hov); }
+:where([data-ui]) .btn.pink, :where([data-ui]) .btn.primary { --c: var(--pink); --cd: var(--pink-d); --fg: #fff; }
+:where([data-ui]) .btn.mint, :where([data-ui]) .btn.green { --c: var(--pass); --cd: var(--pass-d); --fg: #fff; }
+:where([data-ui]) .btn.sky, :where([data-ui]) .btn.blue { --c: var(--word); --cd: var(--word-d); --fg: #fff; }
+:where([data-ui]) .btn.purple { --c: var(--gram); --cd: var(--gram-d); --fg: #fff; }
+:where([data-ui]) .btn.yellow { --c: var(--quiz); --cd: var(--quiz-d); --fg: var(--a3-ink); }
+:where([data-ui]) .btn.red, :where([data-ui]) .btn.danger { --c: var(--red); --cd: var(--red-d); --fg: #fff; }
+:where([data-ui]) .btn.dark { --c: var(--ink); --cd: #221B2B; --fg: #fff; }
+/* 고스트: 립 없이 납작한 부드러운 면. 눌리면 1px 만 */
+:where([data-ui]) .btn.ghost { --c: var(--soft); --cd: transparent; --fg: var(--ink); --lip: 0px; --press: -1px; --sheen-i: none; --hi-s: inset 0 0 0 transparent; --hovc: rgba(120, 80, 60, .07); box-shadow: none; }
+
+/* 마우스를 올리면 살짝 떠오르고 밝아진다 (터치 기기에선 없음) */
+@media (hover: hover) and (pointer: fine) {
+  :where([data-ui]) .btn:hover:where(:not(:disabled, [disabled], .off, .is-loading, :active, .pressed)) {
+    background-image: linear-gradient(var(--hovc), var(--hovc)), var(--sheen-i); transform: translateY(-2px);
+    box-shadow: 0 calc(var(--lip) + 2px) 0 var(--cd), var(--hi-s), 0 calc(var(--lip) + 12px) 18px -10px color-mix(in srgb, var(--cd) 55%, transparent);
+  }
+  :where([data-ui]) .btn.ghost:hover:where(:not(:disabled, [disabled], .off, :active)) { transform: none; box-shadow: none; }
+}
+/* 누르면 꾹: 면이 (립−남는립) 만큼 내려가고 립이 줄어든다. 들어갈 땐 빠르게, 나올 땐 스프링 */
+:where([data-ui]) .btn:active:where(:not(:disabled, [disabled], .off, .is-loading)),
+:where([data-ui]) .btn.pressed:where(:not(:disabled, [disabled], .off, .is-loading)) {
+  background-image: linear-gradient(var(--act), var(--act)), var(--sheen-i);
+  transform: translateY(calc(var(--lip) - var(--press)));
+  box-shadow: 0 var(--press) 0 var(--cd), var(--hi-s), 0 6px 10px -8px color-mix(in srgb, var(--cd) 55%, transparent);
+  transition: transform 60ms ease-out, box-shadow 60ms ease-out, background-color 60ms;
+}
+/* 비활성 */
+:where([data-ui]) .btn:is(:disabled, [disabled], .off) { filter: saturate(var(--dis-sat)); opacity: var(--dis-op); box-shadow: none; background-image: none; transform: none; cursor: not-allowed; }
+/* 불러오는 중: 글자 대신 빙글 */
+:where([data-ui]) .btn:is(.is-loading, [aria-busy="true"]) { pointer-events: none; cursor: progress; color: transparent; }
+:where([data-ui]) .btn:is(.is-loading, [aria-busy="true"]) > * { opacity: 0; }
+:where([data-ui]) .btn:is(.is-loading, [aria-busy="true"])::after {
+  content: ""; position: absolute; left: 50%; top: 50%; width: 1.15em; height: 1.15em; margin: -.575em 0 0 -.575em; border-radius: 50%;
+  border: .17em solid color-mix(in srgb, var(--fg) 28%, transparent); border-top-color: var(--fg); animation: btn-spin .7s linear infinite;
+}
+@keyframes btn-spin { to { transform: rotate(360deg); } }
+
+/* ---------- [2] 올라온 타일·알약 (칩·탭·꾸미기 칸·스테퍼·목록 타일): 흰 면 + 립. 쉴 때·올림·누름·포커스·비활성이 .btn 과 같은 결 ----------
+   알약류(.rc .kc .cc .gtype .etab .esub)는 고르면 색 알약(--c 면 / --cd 립 / --on-fg 글자). 타일류의 선택 표시(체크 배지·링)는 화면 CSS 가 정한다. */
+:where([data-ui]) :is(.rc, .kc, .cc, .gtype, .etab, .esub, .lives-pick button, .stepper > button, .team-btn, .egrid .it, .item, .cls, .key, .tier) {
+  --l: var(--lip-s); position: relative; cursor: pointer; user-select: none; -webkit-user-select: none; touch-action: manipulation;
+  background-color: var(--face, #fff); background-image: var(--sheen-w);
+  box-shadow: 0 var(--l) 0 var(--lipc, var(--lip-c)), var(--hi-w);
+  transition: transform var(--t-out) var(--spring), box-shadow .16s ease-out, background-color .12s, color .12s;
+}
+:where([data-ui]) :is(.rc, .kc, .cc, .gtype, .etab, .esub) { border: 0; color: var(--ink); }
+:where([data-ui]) :is(.team-btn, .egrid .it, .item, .cls, .tier) { --l: var(--lip-m); }
+:where([data-ui]) :is(.key) { --l: var(--lip-m); }
+@media (hover: hover) and (pointer: fine) {
+  :where([data-ui]) :is(.rc, .kc, .cc, .gtype, .etab, .esub, .lives-pick button, .stepper > button, .team-btn, .egrid .it, .item, .cls, .key, .tier):hover:where(:not(:disabled, [disabled], .on, .mine, .lock, .off, .used, [aria-pressed="true"], :active)) {
+    background-color: var(--face-h, var(--paper)); transform: translateY(-1px); box-shadow: 0 calc(var(--l) + 1px) 0 var(--lipc, var(--lip-c)), var(--hi-w);
+  }
+}
+:where([data-ui]) :is(.rc, .kc, .cc, .gtype, .etab, .esub, .lives-pick button, .stepper > button, .team-btn, .egrid .it, .item, .cls, .key, .tier):active:where(:not(:disabled, [disabled], .lock, .off)) {
+  transform: translateY(calc(var(--l) - var(--press))); box-shadow: 0 var(--press) 0 var(--lipc, var(--lip-c)), var(--hi-w); transition: transform 60ms ease-out, box-shadow 60ms ease-out;
+}
+:where([data-ui]) :is(.rc, .kc, .cc, .gtype, .etab, .esub):is(.on, [aria-pressed="true"]) { background-color: var(--c, var(--word)); background-image: var(--sheen); color: var(--on-fg, #fff); box-shadow: 0 var(--l) 0 var(--cd, var(--word-d)), var(--hi); }
+:where([data-ui]) :is(.rc, .kc, .cc, .gtype, .etab, .esub):is(.on, [aria-pressed="true"]):active { box-shadow: 0 var(--press) 0 var(--cd, var(--word-d)), var(--hi); }
+:where([data-ui]) :is(.rc, .kc, .cc, .gtype, .etab, .esub, .lives-pick button, .stepper > button, .item, .key):is(:disabled, [disabled]) { filter: saturate(var(--dis-sat)); opacity: var(--dis-op); box-shadow: none; background-image: none; transform: none; cursor: not-allowed; }
+
+/* ---------- [2b] 선택 카드 (방식·교재·저장한 수업·문법 파트): 쉴 때 그림자 → 올림 떠오름 → 누름 꾹 → 고르면 색 링 + 체크 배지 ---------- */
+:where([data-ui]) :is(.cs, .nw, .modes .mc, .bk, .gpart) {
+  position: relative; cursor: pointer; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; touch-action: manipulation;
+  transition: transform var(--t-out) var(--spring), box-shadow .16s ease-out, background-color .12s, border-color .12s;
+}
+@media (hover: hover) and (pointer: fine) {
+  :where([data-ui]) :is(.cs, .nw, .modes .mc, .bk, .gpart):hover:where(:not(:active, :disabled)) { transform: translateY(-3px); }
+}
+:where([data-ui]) :is(.cs, .nw, .modes .mc, .bk, .gpart):active:where(:not(:disabled)) { transform: translateY(2px) scale(.985); transition: transform 60ms ease-out, box-shadow 60ms ease-out; }
+:where([data-ui]) :is(.cs, .nw, .modes .mc, .bk, .gpart):disabled { opacity: var(--dis-op); filter: saturate(var(--dis-sat)); cursor: not-allowed; box-shadow: none; }
+/* 체크 배지: 고른 카드의 오른쪽 위 동그라미 — 톡 튀어나온다 */
+@keyframes chk-pop { 0% { transform: scale(0) rotate(-40deg); } 70% { transform: scale(1.18) rotate(6deg); } 100% { transform: scale(1) rotate(0); } }
+
+/* ---------- [2c] 탭 (빔 고르기 창): 홈 판 위에서 쉴 땐 납작, 고르면 색 알약(립) ---------- */
+:where([data-ui]) .tab { position: relative; cursor: pointer; user-select: none; -webkit-user-select: none; touch-action: manipulation; transition: transform var(--t-out) var(--spring), box-shadow .16s ease-out, background-color .12s, color .12s; }
+@media (hover: hover) and (pointer: fine) { :where([data-ui]) .tab:hover:where(:not(.on, :active)) { background: rgba(255, 255, 255, .75); color: var(--ink); } }
+:where([data-ui]) .tab:active { transform: scale(.96); transition: transform 60ms ease-out; }
+:where([data-ui]) .tab.on { background-color: var(--c, var(--word)); background-image: var(--sheen); color: #fff; box-shadow: 0 var(--lip-s) 0 var(--cd, var(--word-d)), var(--hi); }
+:where([data-ui]) .tab.on:active { transform: translateY(calc(var(--lip-s) - var(--press))); box-shadow: 0 var(--press) 0 var(--cd, var(--word-d)), var(--hi); }
+
+/* ---------- [2d] 납작한 눌림 (목록 행 · 링크 버튼 · 작은 동그라미): 쉴 땐 화면 CSS 가 정한 색, 누르면 톡 작아졌다 스프링 복귀 ---------- */
+:where([data-ui]) :is(.tv-cat, .tv-q, .w, .snd-row, .ctrl button, .ah, .pk-link, .sx-save, .sx-extra, .bk.more, .cs .del, .ec-x, .sx-exx, .pz .pzb button, .more-row, .logout) {
+  cursor: pointer; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; touch-action: manipulation;
+  transition: transform var(--t-out) var(--spring), background-color .12s, color .12s, box-shadow .16s;
+}
+:where([data-ui]) :is(.tv-cat, .tv-q, .w, .snd-row, .ctrl button, .ah, .pk-link, .sx-save, .sx-extra, .bk.more, .cs .del, .ec-x, .sx-exx, .pz .pzb button, .more-row, .logout):active:where(:not(:disabled)) { transform: scale(.97); transition: transform 60ms ease-out, background-color 60ms; }
+:where([data-ui]) :is(.ctrl button, .ah, .pk-link, .sx-save, .sx-extra, .bk.more, .cs .del, .ec-x, .sx-exx, .pz .pzb button, .more-row, .logout):disabled { opacity: var(--dis-op); filter: saturate(var(--dis-sat)); cursor: not-allowed; }
+
+/* ---------- [3] 세그먼트 (여럿 중 하나): 홈 판 위에 흰 알맹이가 올라간다 ---------- */
+:where([data-ui]) :is(.seg, .auto-sec) { box-shadow: inset 0 2px 3px rgba(120, 80, 60, .1); }
+:where([data-ui]) :is(.seg, .auto-sec) > :is(button, a, [role="button"]) { position: relative; cursor: pointer; -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none; touch-action: manipulation;
+  transition: transform var(--t-out) var(--spring), background-color .12s, color .12s, box-shadow .16s; }
+@media (hover: hover) and (pointer: fine) {
+  :where([data-ui]) :is(.seg, .auto-sec) > :where(:not(.on, [aria-pressed="true"], :disabled)):hover { background: rgba(255, 255, 255, .7); color: var(--ink); }
+}
+:where([data-ui]) :is(.seg, .auto-sec) > :is(.on, [aria-pressed="true"]) { background: linear-gradient(180deg, #fff, #FFFBF6); box-shadow: 0 2px 0 var(--lip-c), 0 6px 10px -6px rgba(120, 80, 60, .35); }
+:where([data-ui]) :is(.seg, .auto-sec) > :active:where(:not(:disabled)) { transform: scale(.96); transition: transform 60ms ease-out; }
+:where([data-ui]) :is(.seg, .auto-sec) > :disabled { opacity: var(--dis-op); filter: saturate(var(--dis-sat)); cursor: not-allowed; box-shadow: none; }
+
+/* ---------- [4] 스위치 (.switch · .tog · 폰 소리 카드의 .sw): 같은 알맹이·같은 스프링 ---------- */
+:where([data-ui]) :is(.switch, .tog, .sw) {
+  --sw-k: calc(var(--sw-h) - 2 * var(--sw-pad)); position: relative; flex: none; width: var(--sw-w); height: var(--sw-h); border-radius: var(--r-pill); border: 0;
+  background: var(--track-c); box-shadow: inset 0 2px 4px rgba(120, 80, 60, .18); cursor: pointer; -webkit-tap-highlight-color: transparent; transition: background-color .15s;
+}
+:where([data-ui]) :is(.switch, .tog, .sw)::after {
+  content: ""; position: absolute; top: var(--sw-pad); left: var(--sw-pad); width: var(--sw-k); height: var(--sw-k); border-radius: 50%;
+  background: linear-gradient(180deg, #fff, #F6EFE8); box-shadow: 0 2px 0 rgba(120, 80, 60, .16), 0 3px 6px rgba(120, 80, 60, .2);
+  transform: translateX(0); transform-origin: 0 50%; transition: transform .26s var(--spring);
+}
+:where([data-ui]) :is(.switch.on, .tog.on, [aria-checked="true"] > .sw, [aria-checked="true"].sw) { background: var(--pass); }
+:where([data-ui]) :is(.switch.on, .tog.on, [aria-checked="true"] > .sw, [aria-checked="true"].sw)::after { left: var(--sw-pad); transform: translateX(calc(var(--sw-w) - var(--sw-k) - 2 * var(--sw-pad))); }
+:where([data-ui]) :is(.switch, .tog):active::after, :where([data-ui]) :is(button, [role="switch"]):active > .sw::after { transform: translateX(0) scaleX(1.18); }
+:where([data-ui]) :is(.switch.on, .tog.on):active::after, :where([data-ui]) [aria-checked="true"]:active > .sw::after { transform: translateX(calc(var(--sw-w) - var(--sw-k) - 2 * var(--sw-pad) - var(--sw-k) * .18)) scaleX(1.18); transform-origin: 100% 50%; }
+:where([data-ui]) :is(.switch, .tog)[aria-disabled="true"] { opacity: var(--dis-op); filter: saturate(var(--dis-sat)); cursor: not-allowed; }
+
+/* ---------- [5] 슬라이더 ---------- */
+:where([data-ui]) input[type="range"] { -webkit-appearance: none; appearance: none; background: transparent; cursor: pointer; min-width: 0; touch-action: pan-x; }
+:where([data-ui]) input[type="range"]::-webkit-slider-runnable-track { height: 12px; border-radius: 99px; background: var(--track-c); box-shadow: inset 0 2px 3px rgba(120, 80, 60, .18); }
+:where([data-ui]) input[type="range"]::-moz-range-track { height: 12px; border-radius: 99px; background: var(--track-c); box-shadow: inset 0 2px 3px rgba(120, 80, 60, .18); }
+:where([data-ui]) input[type="range"]::-webkit-slider-thumb {
+  -webkit-appearance: none; appearance: none; width: 28px; height: 28px; margin-top: -8px; border-radius: 50%; border: 0;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--accent, var(--pink)) 80%, #fff), var(--accent, var(--pink)));
+  box-shadow: 0 3px 0 color-mix(in srgb, var(--accent, var(--pink)) 72%, #000), inset 0 2px 0 rgba(255, 255, 255, .5); transition: transform .26s var(--spring);
+}
+:where([data-ui]) input[type="range"]::-moz-range-thumb {
+  width: 28px; height: 28px; border-radius: 50%; border: 0;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--accent, var(--pink)) 80%, #fff), var(--accent, var(--pink)));
+  box-shadow: 0 3px 0 color-mix(in srgb, var(--accent, var(--pink)) 72%, #000), inset 0 2px 0 rgba(255, 255, 255, .5);
+}
+:where([data-ui]) input[type="range"]:active::-webkit-slider-thumb { transform: translateY(2px) scale(1.06); }
+
+/* ---------- 움직임 줄이기: 이동·스프링을 끄고 색 변화만 ---------- */
+@media (prefers-reduced-motion: reduce) {
+  :where([data-ui]) :is(.btn, .rc, .kc, .cc, .gtype, .etab, .esub, .lives-pick button, .tab, .stepper > button, .team-btn, .egrid .it, .item, .cls, .key, .tier, .cs, .nw, .modes .mc, .bk, .gpart, .tv-cat, .tv-q, .w, .snd-row, .ctrl button, .ah, .pk-link, .sx-save, .sx-extra, .more-row, .seg > *, .auto-sec > *, .switch::after, .tog::after, .sw::after) { transition: background-color .12s, color .12s, box-shadow .12s !important; }
+  :where([data-ui]) :is(.btn, .rc, .kc, .cc, .gtype, .etab, .esub, .lives-pick button, .tab, .stepper > button, .team-btn, .egrid .it, .item, .cls, .key, .tier, .cs, .nw, .modes .mc, .bk, .gpart, .tv-cat, .tv-q, .w, .snd-row, .ctrl button, .ah, .pk-link, .sx-save, .sx-extra, .more-row):is(:hover, :active), :where([data-ui]) .btn.pressed { transform: none !important; }
+  :where([data-ui]) :is(.chk-pop, .mc em, .it .badge, .team-btn .tchk) { animation: none !important; }
+  :where([data-ui]) :is(.seg, .auto-sec) > :active { transform: none !important; }
+  :where([data-ui]) :is(.switch, .tog):active::after, :where([data-ui]) :is(button, [role="switch"]):active > .sw::after { transform: translateX(0) !important; }
+  :where([data-ui]) :is(.switch.on, .tog.on):active::after, :where([data-ui]) [aria-checked="true"]:active > .sw::after { transform: translateX(calc(var(--sw-w) - var(--sw-k) - 2 * var(--sw-pad))) !important; }
+  :where([data-ui]) input[type="range"]:active::-webkit-slider-thumb { transform: none; }
+  :where([data-ui]) .btn:is(.is-loading, [aria-busy="true"])::after { animation: btn-pulse 1.2s ease-in-out infinite; border-top-color: color-mix(in srgb, var(--fg) 28%, transparent); background: color-mix(in srgb, var(--fg) 40%, transparent); }
+}
+@keyframes btn-pulse { 50% { opacity: .35; } }

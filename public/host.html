@@ -280,6 +280,7 @@ code{background:#eef2f7;border-radius:6px;padding:1px 6px;font-size:13px}
 </div></div>
 
 <script src="/socket.io/socket.io.js"></script>
+<script src="/clay/av.js"></script>
 <script src="/common.js"></script>
 <script src="/ceremony.js"></script>
 <script>
@@ -494,7 +495,7 @@ socket.on('connect', () => {
   });
   else if (saved && room) socket.emit('host:resume', saved, (r) => { if (!r.ok) recreateRoom(); });
 });
-socket.on('roster', (list) => { rosterMap = new Map(list.map(p => [p.id, p])); renderRoster(); updateAlive(); });
+socket.on('roster', (list) => { rosterMap = new Map(list.map(p => [p.id, p])); list.forEach(p => AV.warm(p.av)); renderRoster(); updateAlive(); });
 socket.on('s', (arr, st) => IQ.applyState(players, arr, performance.now(), st));
 socket.on('phase', (p) => { const prev = phase; phase = p; phase.recvAt = performance.now(); onPhase(prev); });
 
@@ -593,7 +594,7 @@ function showEnd(fresh) { // 시상식: /ceremony.js
     parent: '#game',
     badge: `PART 1 · 퀴즈쇼 · ${survival ? '서바이벌' : '점수전'}`, title, subtitle,
     podium: survival ? Math.min(3, surv.length) : 3,
-    ranking: rk.map(x => ({ id: x.id, name: x.name, color: x.color, main: `${(+x.score || 0).toLocaleString('ko-KR')}점`,
+    ranking: rk.map(x => ({ id: x.id, name: x.name, color: x.color, av: x.av, main: `${(+x.score || 0).toLocaleString('ko-KR')}점`,
       tag: survival ? (sv.has(x.id) ? '생존' : '탈락') : '',
       stats: [x.correct != null ? `정답 ${x.correct}개` : ''] })),
     buttons: [
@@ -667,7 +668,7 @@ function frame(now) {
         x += Math.sin(t * 40) * s * 0.08; // 탈락 직전 흔들림
       }
     }
-    IQ.drawChar(ctx, x, y - lift, s, info.color, t + info.id.charCodeAt(0) * 0.37, e.moving && fall == null, e.face, info.name, { alpha });
+    IQ.drawChar(ctx, x, y - lift, s, info.color, t + info.id.charCodeAt(0) * 0.37, e.moving && fall == null, e.face, info.name, { alpha, av: info.av, pose: fall != null ? 'wow' : 'idle' });
   }
   for (const [x, y, u] of splashes) {
     ctx.save(); ctx.globalAlpha = Math.max(0, 1 - u / 0.9);

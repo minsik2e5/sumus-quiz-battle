@@ -140,6 +140,7 @@ button{font:inherit;cursor:pointer;border:0}
 <canvas id="fxc"></canvas>
 
 <script src="/socket.io/socket.io.js"></script>
+<script src="/clay/av.js"></script>
 <script src="/common.js"></script>
 <script src="/bk-common.js"></script>
 <script src="/bk-host-art.js"></script>
@@ -390,6 +391,7 @@ function syncEnts() {
     let e = ents.get(p.id);
     if (!e) { e = { id: p.id, seed: IQ.hash(p.id), spawn: firstRoster ? pn - 2000 : pn, px: null, vx: 0, ph: rnd() * 6, react: -1, reactT: -1e9, outT: 0, sprs: {} }; ents.set(p.id, e); }
     if (e.color !== p.color) { e.color = p.color; e.sock = IQ.shade(p.color, -0.35); e.sprs = {}; }
+    e.av = AV.of(p); AV.warm(e.av, ['idle', 'happy', 'sad']);
     e.slot = p.slot; e.row = ((p.slot % 3) + 3) % 3; e.name = p.name;
     if (e.outT) { e.outT = 0; e.spawn = pn; }
   }
@@ -401,27 +403,6 @@ function syncEnts() {
     ents.delete(id);
   }
 }
-// 골키퍼 스프라이트: 크기를 1.15배 간격으로 묶어 두고, 한 프레임에 몇 개씩만 새로 그림(60명이 한꺼번에 반응해도 끊김 없게).
-// 아직 없으면 기존 것을 늘리거나 줄여서 씀.
-const SQ = 1.15, LOGQ = Math.log(SQ), POSES = ['ready', 'yay', 'sad'];
-let buildBudget = 0;
-const sprBucket = (s) => Math.round(Math.log(Math.max(6, s * DPR)) / LOGQ);
-function mkSpr(e, pose, b) { const sz = Math.pow(SQ, b) / DPR, sp = A.goalieSprite(e.color || '#3d7bff', e.seed, pose, sz, DPR); sp.b = b; sp.s = sz; e.sprs[pose] = sp; return sp; }
-function spr(e, pose, s) {
-  const b = sprBucket(s); let sp = e.sprs[pose];
-  if (!sp || sp.b !== b) {
-    if (buildBudget > 0 || !e.sprs.ready) { buildBudget--; sp = mkSpr(e, pose, b); }
-    else if (!sp) sp = e.sprs.ready;
-  }
-  return sp;
-}
-function warmSprites() {
-  for (const e of ents.values()) {
-    if (buildBudget <= 0) return; if (e.s == null || e.outT) continue;
-    const b = sprBucket(e.s);
-    for (const p of POSES) if (!e.sprs[p] || e.sprs[p].b !== b) { if (buildBudget-- <= 0) return; mkSpr(e, p, b); }
-  }
-}
 let playMix = 1; const mix = { from: 1, to: 1, t0: 0 };
 const tags = [];
 function drawGoalies(vt, t, pn, dt) {
@@ -431,7 +412,7 @@ function drawGoalies(vt, t, pn, dt) {
   const mixT = phase.phase === 'lobby' ? 0 : 1;
   if (mixT !== mix.to) { mix.from = playMix; mix.to = mixT; mix.t0 = pn; }
   playMix = lerp(mix.from, mix.to, sstep((pn - mix.t0) / 1000));
-  const list = []; buildBudget = 4;
+  const list = [];
   // 대기실에서는 입장 순서대로 골대 앞에 넓게 늘어서서 몸풀기 (시작하면 진짜 위치로 모임)
   const order = playMix < 0.999 ? [...ents.values()].filter(e => !e.outT).sort((a, b) => a.slot - b.slot) : null;
   if (order) {
@@ -471,24 +452,29 @@ function drawGoalies(vt, t, pn, dt) {
     const bob = moving ? -Math.abs(Math.sin(e.ph)) * s * 0.06 : Math.sin(t * 2.4 + (e.seed % 97)) * s * 0.02;
     // 그림자
     ctx.globalAlpha = 0.75 * alpha; ctx.drawImage(shad, x - s * 0.75, fy - s * 0.18, s * 1.5, s * 0.36);
-    const sp = spr(e, pose, s);
     ctx.save(); ctx.translate(x, fy); if (lean) ctx.rotate(lean); ctx.globalAlpha = alpha;
     if (sq) ctx.scale(1 + sq * 0.08, 1 - sq * 0.12);
-    // 다리 (종종걸음)
-    ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.strokeStyle = e.sock; ctx.lineWidth = s * 0.17; ctx.beginPath();
-    ctx.moveTo(-0.16 * s, -0.36 * s); ctx.lineTo(-0.33 * s, -0.2 * s - l1 * 0.5); ctx.lineTo(-0.36 * s, -0.06 * s - l1);
-    ctx.moveTo(0.16 * s, -0.36 * s); ctx.lineTo(0.33 * s, -0.2 * s - l2 * 0.5); ctx.lineTo(0.36 * s, -0.06 * s - l2);
-    ctx.stroke();
-    ctx.fillStyle = '#1b2233'; ctx.beginPath();
-    ctx.moveTo(-0.24 * s, -0.04 * s - l1); ctx.ellipse(-0.4 * s, -0.04 * s - l1, 0.16 * s, 0.09 * s, 0, 0, 6.29);
-    ctx.moveTo(0.56 * s, -0.04 * s - l2); ctx.ellipse(0.4 * s, -0.04 * s - l2, 0.16 * s, 0.09 * s, 0, 0, 6.29); ctx.fill();
-    const ks = s / sp.s; ctx.drawImage(sp.c, -sp.ox * ks, -sp.oy * ks + bob - hop, sp.w * ks, sp.h * ks);
+    // 말랑 동물 골키퍼 (/clay/av.js) + 형광 장갑
+    AV.draw(ctx, e.av, 0, bob - hop, s * 2.1, { pose: pose === 'yay' ? 'happy' : pose === 'sad' ? 'sad' : 'idle', sy: moving ? 1 - Math.abs(Math.sin(e.ph)) * 0.05 : 1 });
+    keeperGloves(s, pose, bob - hop);
     ctx.restore();
     e.hx = x; e.hy = fy + bob - hop - s * 2.4 * (1 - sq * 0.12); e.s = s; e.drawn = pn;
     if (!e.outT) tags.push(e);
   }
   ctx.globalAlpha = 1;
-  warmSprites();
+}
+// 장갑: ready 양옆, yay 만세, sad 아래로 축
+const GLOVE_AT = { ready: [0.98, -1.0], yay: [0.7, -2.05], sad: [0.62, -0.42] };
+function keeperGloves(s, pose, dy) {
+  const [gx, gy] = GLOVE_AT[pose] || GLOVE_AT.ready;
+  for (const k of [-1, 1]) {
+    const x = k * gx * s, y = gy * s + dy, r = s * 0.2;
+    ctx.fillStyle = '#c8ff3c'; ctx.strokeStyle = 'rgba(20,40,10,.75)'; ctx.lineWidth = Math.max(1, s * 0.05);
+    ctx.beginPath(); ctx.ellipse(x, y, r * 0.95, r, k * 0.4, 0, 6.29); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#16233a'; ctx.fillRect(x - r * 0.7, y + r * 0.75, r * 1.4, r * 0.35);
+    ctx.strokeStyle = 'rgba(40,90,20,.55)'; ctx.lineWidth = Math.max(1, s * 0.03);
+    for (const f of [-0.35, 0, 0.35]) { ctx.beginPath(); ctx.moveTo(x + f * r, y - r * 0.85); ctx.lineTo(x + f * r, y - r * 0.2); ctx.stroke(); }
+  }
 }
 function drawTags(pn) {
   const n = tags.length, showAll = n <= 16;
@@ -886,7 +872,7 @@ function showEnd(fresh) {
   if (whistle) sfx('whistleEnd');
   CEREMONY.show({
     badge: `PART 4 · 바나나킥 · ${out ? '탈락전' : `점수전 ${(r.time || phase.time || 120) / 60}분`}`, title, subtitle: sub,
-    ranking: rk.map(x => ({ id: x.id, name: x.name, color: x.color, main: `${num(x.score)}점`,
+    ranking: rk.map(x => ({ id: x.id, name: x.name, color: x.color, av: x.av, main: `${num(x.score)}점`,
       tag: out ? (x.alive ? (r.why === 'stop' ? '생존' : '끝까지 생존') : `${mmss(x.survived)} 버팀`) : '', tagColor: x.alive ? '#1fa866' : '#c9405a',
       stats: [`선방 ${x.saves}`, `WOW ${x.perfect}`, `최고 콤보 ${x.best}`, `실점 ${x.goals}`] })),
     buttons: [{ label: '한 판 더', primary: true, onClick: playAgain }, { label: '설정 바꾸기', onClick: changeSettings }],

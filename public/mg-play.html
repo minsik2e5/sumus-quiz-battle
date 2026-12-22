@@ -84,6 +84,7 @@ button{font:inherit;border:0;cursor:pointer}
 <div id="toast" class="hidden"></div>
 
 <script src="/socket.io/socket.io.js"></script>
+<script src="/clay/av.js"></script>
 <script>
 const $ = (s) => document.querySelector(s);
 const SYL = ['무', '궁', '화', '꽃', '이', '피', '었', '습', '니', '다'];
@@ -96,6 +97,7 @@ $('#nameIn').value = saved.name || '';
 let color = saved.color || COLORS[Math.floor(Math.random() * COLORS.length)];
 $('#sw').innerHTML = COLORS.map(c => `<button style="background:${c}" data-c="${c}" class="${c === color ? 'on' : ''}"></button>`).join('');
 $('#sw').onclick = (e) => { const c = e.target.dataset.c; if (!c) return; color = c; document.querySelectorAll('#sw button').forEach(b => b.classList.toggle('on', b.dataset.c === c)); };
+const myAv = AV.mine(); color = AV.colorOf(myAv); AV.mount($('#sw')); // 말랑 캐릭터 (/clay/av.js) — 색은 동물 색을 따라감
 $('#syl').innerHTML = SYL.map(s => `<span>${s}</span>`).join('');
 
 const socket = io();
@@ -117,7 +119,7 @@ function join(auto) {
   const pid = saved.pin === pin ? saved.pid : null;
   $('#joinBtn').disabled = true;
   const timer = setTimeout(() => { $('#joinBtn').disabled = false; if (!joined) $('#jerr').textContent = '응답이 없습니다. 잠시 후 다시 눌러 주세요.'; }, 15000);
-  socket.emit('mg:join', { pin, name, pid, color }, (r) => {
+  socket.emit('mg:join', { pin, name, pid, color, av: myAv }, (r) => {
     clearTimeout(timer); $('#joinBtn').disabled = false;
     if (r.redirect) { keepMe(pin, name); location.href = r.redirect; return; }
     if (!r.ok) {

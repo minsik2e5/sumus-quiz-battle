@@ -3,6 +3,8 @@
 // 판정은 서버 시계 기준: 폰은 "버튼 상태가 바뀐 시각(ts)"만 보내고, 서버와 폰이 같은 계산(public/bk-common.js)으로 골키퍼 위치를 구한다.
 const BK = require('./public/bk-common.js');
 
+const { cleanAv, randomAv } = require('./avatar');
+
 module.exports = function createBK(ctx) {
   const { io, uid, rand, COLORS, linked, inactive, carryFrom, activeRedirect, removeFromPeers } = ctx;
   const rooms = new Map();
@@ -24,7 +26,7 @@ module.exports = function createBK(ctx) {
       phase: 'lobby', readyAt: 0, resetAt: Date.now(), playAt: 0, endsAt: 0, endAt: 0, shots: [], shotN: 0, nextKick: 0, lastArr: null, level: 0, lastShooter: null, startN: 0, slotN: 0, result: null, touched: Date.now() };
   }
   function pub(p) {
-    return { id: p.id, name: p.name, color: p.color, state: p.state, score: p.score, saves: p.saves, goals: p.goals, combo: p.combo, best: p.best, perfect: p.perfect, slot: p.slot, connected: p.connected || p.bot, bot: !!p.bot };
+    return { id: p.id, name: p.name, color: p.color, av: p.av, state: p.state, score: p.score, saves: p.saves, goals: p.goals, combo: p.combo, best: p.best, perfect: p.perfect, slot: p.slot, connected: p.connected || p.bot, bot: !!p.bot };
   }
   const rosterOf = (r) => [...r.players.values()].map(pub);
   const emitRoster = (r) => io.to(room(r)).emit('bk:roster', rosterOf(r));
@@ -114,7 +116,7 @@ module.exports = function createBK(ctx) {
     const rank = ps.slice().sort((a, b) => r.mode === 'out'
       ? (b.state === 'in') - (a.state === 'in') || (b.outAt || 0) - (a.outAt || 0) || b.score - a.score
       : b.score - a.score || b.saves - a.saves || a.goals - b.goals);
-    r.result = { why, mode: r.mode, time: r.time, ranking: rank.map(p => ({ id: p.id, name: p.name, color: p.color, alive: p.state === 'in', score: p.score, saves: p.saves, goals: p.goals, perfect: p.perfect, best: p.best,
+    r.result = { why, mode: r.mode, time: r.time, ranking: rank.map(p => ({ id: p.id, name: p.name, color: p.color, av: p.av, alive: p.state === 'in', score: p.score, saves: p.saves, goals: p.goals, perfect: p.perfect, best: p.best,
       survived: Math.max(0, Math.round(((p.state === 'in' ? now : p.outAt) - r.playAt) / 1000)), bot: !!p.bot })) };
     r.phase = 'end'; r.endAt = 0; emitPhase(r); emitRoster(r);
     ctx.onFinish && ctx.onFinish(r, 'bk');
@@ -212,7 +214,7 @@ module.exports = function createBK(ctx) {
       const r = hostRoom(); if (!r) return;
       const names = ['민준', '서연', '도윤', '하은', '시우', '지유', '예준', '수아', '주원', '지호', '서윤', '하준', '지안', '은우', '채원'];
       for (let i = 0; i < Math.min(30, n | 0); i++) {
-        const id = 'bot_' + uid(), p = { id, bot: true, skill: rand(0.72, 0.99), name: names[Math.floor(Math.random() * names.length)] + '(봇)', color: COLORS[r.players.size % COLORS.length], slot: r.slotN++ };
+        const id = 'bot_' + uid(), p = { id, bot: true, skill: rand(0.72, 0.99), name: names[Math.floor(Math.random() * names.length)] + '(봇)', color: COLORS[r.players.size % COLORS.length], av: randomAv(), slot: r.slotN++ };
         resetStats(r, p); if (r.phase === 'play' && r.mode === 'out') p.state = 'out';
         r.players.set(id, p);
       }
@@ -221,7 +223,7 @@ module.exports = function createBK(ctx) {
     on('bk:clearbots', () => { const r = hostRoom(); if (!r) return; for (const [id, p] of r.players) if (p.bot) r.players.delete(id); emitRoster(r); });
 
     on('bk:join', (d, ack) => {
-      let { pin, name, pid, color } = d || {}; pin = String(pin || '').trim();
+      let { pin, name, pid, color } = d || {}; let av = cleanAv(d && d.av); pin = String(pin || '').trim();
       const r = rooms.get(pin);
       const go = activeRedirect('bk', pin);
       if (go) return ack && ack({ ok: false, redirect: go });
@@ -229,15 +231,15 @@ module.exports = function createBK(ctx) {
       name = String(name || '').trim().slice(0, 8);
       let p = pid && r.players.get(pid);
       const carry = !p && pid && carryFrom(r, pid);
-      if (carry) { name = name || carry.name; if (!COLORS.includes(color)) color = carry.color; }
+      if (carry) { name = name || carry.name; if (!COLORS.includes(color)) color = carry.color; if (!av) av = carry.av; }
       if (!p) {
         if (!name) return ack && ack({ ok: false, error: '이름을 입력해 주세요.' });
         if (r.players.size >= 60) return ack && ack({ ok: false, error: '방이 가득 찼습니다.' });
-        p = { id: carry ? pid : uid(), name, color: COLORS.includes(color) ? color : COLORS[r.players.size % COLORS.length], slot: r.slotN++ };
+        p = { id: carry ? pid : uid(), name, color: COLORS.includes(color) ? color : COLORS[r.players.size % COLORS.length], av: av || randomAv(), slot: r.slotN++ };
         resetStats(r, p);
         if (r.phase === 'end' || (r.phase === 'play' && r.mode === 'out')) p.state = 'out'; // 탈락전 도중·종료 후 입장은 관전
         r.players.set(p.id, p);
-      } else { if (name) p.name = name; if (COLORS.includes(color)) p.color = color; }
+      } else { if (name) p.name = name; if (COLORS.includes(color)) p.color = color; if (av) p.av = av; }
       p.socketId = socket.id; p.connected = true; r.touched = Date.now();
       socket.join(room(r)); socket.data = { role: 'bkplayer', pin: r.pin, pid: p.id };
       console.log('[bk-join]', r.pin, p.name, 'players=' + r.players.size);

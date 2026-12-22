@@ -196,6 +196,7 @@ button{font:inherit;border:0;cursor:pointer}
 <section id="endv" class="hidden"></section>
 
 <script src="/socket.io/socket.io.js"></script>
+<script src="/clay/av.js"></script>
 <script src="/common.js"></script>
 <script src="/bk-common.js"></script>
 <script>
@@ -212,6 +213,7 @@ $('#nameIn').value = saved.name || '';
 let color = COLORS.includes(saved.color) ? saved.color : COLORS[Math.floor(Math.random() * COLORS.length)];
 $('#sw').innerHTML = COLORS.map(c => `<button style="background:${c}" data-c="${c}" class="${c === color ? 'on' : ''}" aria-label="색 선택"></button>`).join('');
 $('#sw').onclick = (e) => { const c = e.target.dataset.c; if (!c) return; color = c; document.querySelectorAll('#sw button').forEach(b => b.classList.toggle('on', b.dataset.c === c)); };
+const myAv = AV.mine(); color = AV.colorOf(myAv); AV.mount($('#sw')); AV.warm(myAv, ['idle', 'wow', 'happy', 'sad'], true); // 말랑 캐릭터 (/clay/av.js) — 색은 동물 색을 따라감
 const lsSet = (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} };
 
 const socket = io();
@@ -259,7 +261,7 @@ function join(auto) {
   $('#joinBtn').disabled = true;
   if (!socket.connected && !auto) $('#jerr').textContent = '서버에 연결하는 중입니다. 잠시만 기다려 주세요…';
   const timer = setTimeout(() => { $('#joinBtn').disabled = false; if (!joined) { $('#jerr').textContent = '응답이 없습니다. 잠시 후 다시 눌러 주세요.'; report('join timeout connected=' + socket.connected); } }, 15000);
-  socket.emit('bk:join', { pin, name, pid, color }, (r) => {
+  socket.emit('bk:join', { pin, name, pid, color, av: myAv }, (r) => {
     try {
       clearTimeout(timer); $('#joinBtn').disabled = false; r = r || {};
       if (r.redirect) { keepMe(pin, name); location.href = /auto=1/.test(r.redirect) ? r.redirect : r.redirect + '&auto=1'; return; }
@@ -330,6 +332,7 @@ on('bk:phase', (p) => {
 on('bk:roster', (l) => {
   if (!Array.isArray(l)) return;
   roster = new Map(l.map(p => [p.id, p]));
+  if (phase.phase === 'lobby' || phase.phase === 'end') l.forEach(p => AV.warm(AV.of(p))); // 친구 그림은 게임 밖에서만 만든다
   const i = me && roster.get(me.id);
   if (i) {
     if (!unresolved()) myCombo = i.combo || 0;
@@ -758,104 +761,44 @@ function burst(x, y, n, pal, power, grav, star) {
 }
 function starPath(x, y, r) { ctx.beginPath(); for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, rr = i % 2 ? r * 0.45 : r; ctx.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr); } ctx.closePath(); }
 
-/* ── 골키퍼 그리기 (IQ.drawChar 모양, 정면, 장갑, 팔 벌림) ── */
-const HAIRS = ['#2a1b12', '#4a2e1b', '#16161d', '#7b4a22', '#3b2a4a'];
-function drawKeeper(x, y, q, col, seed, t, o) {
-  const h = IQ.hash(seed), style = h % 4, hair = HAIRS[(h >>> 3) % HAIRS.length]; // >>> : 부호 없는 시프트 (>> 이면 이름의 절반이 음수 → 머리색 없음)
-  const OL = 'rgba(20,15,25,.6)', lw = Math.max(1, q * 0.07);
-  ctx.save(); ctx.translate(x, y);
-  if (o.alpha != null) ctx.globalAlpha = o.alpha;
-  ctx.lineJoin = 'round'; ctx.lineCap = 'round';
-  const mv = o.moving ? Math.sin(t * 24) : 0;          // 사이드 스텝
-  const bob = o.moving ? -Math.abs(mv) * q * 0.08 : Math.sin(t * 3 + h) * q * 0.02;
-  // 다리 (넓게 벌린 준비 자세)
+/* ── 골키퍼 그리기 (말랑 동물 /clay/av.js, 정면, 큰 장갑, 팔 벌림) ── */
+// o: av, moving(사이드 스텝), lean, reach(-1..1 손 뻗기), face('smile'|'o'|'happy'|'ouch'), look, catch, alpha
+function gloves(q, col, o) {
+  const OL = 'rgba(20,15,25,.6)', lw = Math.max(1, q * 0.07), arm = IQ.shade(col, -0.2);
   for (const k of [-1, 1]) {
-    const lift = Math.max(0, mv * k) * q * 0.16;
-    const hx = k * q * 0.2, hy = -q * 0.55 + bob, fx = k * q * 0.42 + (o.lean || 0) * q * 0.3, fy = -q * 0.06 - lift;
-    ctx.strokeStyle = OL; ctx.lineWidth = q * 0.26; ctx.beginPath(); ctx.moveTo(hx, hy); ctx.lineTo(fx, fy); ctx.stroke();
-    ctx.strokeStyle = '#f4f4f8'; ctx.lineWidth = q * 0.19; ctx.beginPath(); ctx.moveTo(hx + (fx - hx) * 0.45, hy + (fy - hy) * 0.45); ctx.lineTo(fx, fy); ctx.stroke(); // 양말
-    ctx.strokeStyle = '#1d2433'; ctx.beginPath(); ctx.moveTo(hx, hy); ctx.lineTo(hx + (fx - hx) * 0.45, hy + (fy - hy) * 0.45); ctx.stroke();
-    ctx.fillStyle = '#1b1b22'; ctx.strokeStyle = OL; ctx.lineWidth = lw;
-    ctx.beginPath(); ctx.ellipse(fx + k * q * 0.05, fy + q * 0.02, q * 0.17, q * 0.09, 0, 0, 7); ctx.fill(); ctx.stroke();
-  }
-  ctx.translate(0, bob);
-  ctx.rotate(o.lean || 0);
-  // 반바지
-  ctx.fillStyle = '#1d2433'; ctx.strokeStyle = OL; ctx.lineWidth = lw;
-  IQ.roundRect(ctx, -q * 0.4, -q * 0.74, q * 0.8, q * 0.28, q * 0.1); ctx.fill(); ctx.stroke();
-  // 팔 + 장갑
-  const arm = (k) => {
     const re = o.reach && Math.sign(o.reach) === k ? Math.abs(o.reach) : 0;
-    const sx = k * q * 0.36, sy = -q * 1.02;
-    const gx = k * q * (0.68 + re * 0.22), gy = -q * (0.64 + re * 0.25) - (o.catch || 0) * q * 0.1;
-    ctx.strokeStyle = OL; ctx.lineWidth = q * 0.22; ctx.beginPath(); ctx.moveTo(sx, sy); ctx.quadraticCurveTo(k * q * 0.6, sy + q * 0.02, gx, gy); ctx.stroke();
-    ctx.strokeStyle = IQ.shade(col, -0.15); ctx.lineWidth = q * 0.15; ctx.beginPath(); ctx.moveTo(sx, sy); ctx.quadraticCurveTo(k * q * 0.6, sy + q * 0.02, gx, gy); ctx.stroke();
-    // 장갑 (큼직하게)
-    const gr = q * (0.19 + re * 0.03);
+    const sx = k * q * 0.5, sy = -q * 0.95;
+    const gx = k * q * (0.95 + re * 0.3), gy = -q * (0.85 + re * 0.35) - (o.catch || 0) * q * 0.1;
+    ctx.lineCap = 'round';
+    ctx.strokeStyle = '#ffffff'; ctx.lineWidth = q * 0.24; ctx.beginPath(); ctx.moveTo(sx, sy); ctx.quadraticCurveTo(k * q * 0.8, sy + q * 0.05, gx, gy); ctx.stroke();
+    ctx.strokeStyle = arm; ctx.lineWidth = q * 0.15; ctx.beginPath(); ctx.moveTo(sx, sy); ctx.quadraticCurveTo(k * q * 0.8, sy + q * 0.05, gx, gy); ctx.stroke();
+    const gr = q * (0.22 + re * 0.03);
     ctx.fillStyle = '#ffffff'; ctx.strokeStyle = OL; ctx.lineWidth = lw;
     ctx.beginPath(); ctx.ellipse(gx, gy, gr * 0.95, gr, 0, 0, 7); ctx.fill(); ctx.stroke();
     ctx.fillStyle = '#ffe15a'; ctx.beginPath(); ctx.ellipse(gx, gy + gr * 0.35, gr * 0.8, gr * 0.42, 0, 0, Math.PI); ctx.fill();
     ctx.fillStyle = IQ.shade(col, 0.1); ctx.fillRect(gx - gr * 0.7, gy + gr * 0.55, gr * 1.4, gr * 0.3); // 손목 밴드
     ctx.strokeStyle = 'rgba(0,0,0,.25)'; ctx.lineWidth = Math.max(1, q * 0.03);
     for (const f of [-0.35, 0, 0.35]) { ctx.beginPath(); ctx.moveTo(gx + f * gr, gy - gr * 0.85); ctx.lineTo(gx + f * gr, gy - gr * 0.25); ctx.stroke(); }
-  };
-  // 몸통 (내 색 유니폼)
-  const bg2 = ctx.createLinearGradient(-q * 0.42, -q * 1.2, q * 0.42, -q * 0.6);
-  bg2.addColorStop(0, IQ.shade(col, 0.3)); bg2.addColorStop(1, IQ.shade(col, -0.15));
-  ctx.fillStyle = bg2; ctx.strokeStyle = OL; ctx.lineWidth = lw;
-  IQ.roundRect(ctx, -q * 0.44, -q * 1.18, q * 0.88, q * 0.52, q * 0.22); ctx.fill(); ctx.stroke();
-  ctx.fillStyle = 'rgba(255,255,255,.85)'; ctx.font = `900 ${q * 0.32}px Pretendard, sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-  ctx.fillText('1', 0, -q * 0.9);
-  arm(-1); arm(1);
-  // 머리
-  const hy = -q * 1.62, hr = q * 0.6;
-  if (style === 2) { ctx.fillStyle = hair; ctx.beginPath(); ctx.ellipse(-hr * 0.85, hy + hr * 0.3, hr * 0.3, hr * 0.5, -0.3, 0, 7); ctx.fill(); ctx.beginPath(); ctx.ellipse(hr * 0.85, hy + hr * 0.3, hr * 0.3, hr * 0.5, 0.3, 0, 7); ctx.fill(); }
-  const hg = ctx.createRadialGradient(-hr * 0.3, hy - hr * 0.3, hr * 0.1, 0, hy, hr);
-  hg.addColorStop(0, '#ffe8d2'); hg.addColorStop(1, '#f6c9a2');
-  ctx.fillStyle = hg; ctx.strokeStyle = OL; ctx.lineWidth = lw;
-  ctx.beginPath(); ctx.arc(0, hy, hr, 0, 7); ctx.fill(); ctx.stroke();
-  ctx.fillStyle = style === 3 ? IQ.shade(col, -0.25) : hair;
-  ctx.beginPath();
-  if (style === 1) {
-    ctx.moveTo(-hr * 1.02, hy - hr * 0.05);
-    for (let k = 0; k <= 6; k++) { const a = Math.PI + k / 6 * Math.PI, rr = k % 2 ? hr * 1.28 : hr * 1.02; ctx.lineTo(Math.cos(a) * rr, hy + Math.sin(a) * rr * 0.95 - hr * 0.05); }
-    ctx.quadraticCurveTo(0, hy - hr * 0.35, -hr * 1.02, hy - hr * 0.05);
-  } else if (style === 3) { // 모자 (정면이라 챙이 가운데)
-    ctx.arc(0, hy - hr * 0.08, hr * 1.04, Math.PI * 1.02, Math.PI * 1.98); ctx.closePath(); ctx.fill(); ctx.stroke();
-    ctx.beginPath(); ctx.ellipse(0, hy - hr * 0.12, hr * 0.8, hr * 0.14, 0, 0, 7);
-  } else {
-    ctx.arc(0, hy - hr * 0.05, hr * 1.06, Math.PI * 0.98, Math.PI * 2.02);
-    ctx.quadraticCurveTo(hr * 0.5, hy - hr * 0.25, 0, hy - hr * 0.42);
-    ctx.quadraticCurveTo(-hr * 0.5, hy - hr * 0.25, -hr * 1.04, hy + hr * (style === 2 ? 0.4 : 0.12));
   }
-  ctx.closePath(); ctx.fill(); ctx.stroke();
-  // 얼굴
-  const face = o.face || 'smile', look = (o.look || 0) * hr * 0.1, blink = face === 'smile' && ((t + (h % 50) / 10) % 4.2) < 0.12;
-  for (const k of [-1, 1]) {
-    const ex = k * hr * 0.3 + look, ey = hy + hr * 0.15;
-    ctx.fillStyle = '#1d1d24'; ctx.strokeStyle = '#1d1d24';
-    if (face === 'happy') { ctx.lineWidth = Math.max(1.5, q * 0.07); ctx.beginPath(); ctx.arc(ex, ey + hr * 0.05, hr * 0.12, Math.PI * 1.1, Math.PI * 1.9); ctx.stroke(); continue; }
-    if (face === 'ouch') { ctx.lineWidth = Math.max(1.5, q * 0.06); ctx.beginPath(); ctx.moveTo(ex - hr * 0.1, ey - hr * 0.08); ctx.lineTo(ex + hr * 0.1, ey + hr * 0.08); ctx.moveTo(ex + hr * 0.1, ey - hr * 0.08); ctx.lineTo(ex - hr * 0.1, ey + hr * 0.08); ctx.stroke(); continue; }
-    if (blink) { ctx.fillRect(ex - hr * 0.1, ey, hr * 0.2, hr * 0.04); continue; }
-    ctx.beginPath(); ctx.ellipse(ex, ey, hr * 0.11, hr * 0.16, 0, 0, 7); ctx.fill();
-    ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(ex + hr * 0.04, ey - hr * 0.06, hr * 0.045, 0, 7); ctx.fill();
-  }
-  ctx.fillStyle = 'rgba(255,110,120,.4)';
-  for (const k of [-1, 1]) { ctx.beginPath(); ctx.ellipse(k * hr * 0.52, hy + hr * 0.42, hr * 0.14, hr * 0.08, 0, 0, 7); ctx.fill(); }
-  ctx.strokeStyle = '#7a3b2a'; ctx.fillStyle = '#7a3b2a'; ctx.lineWidth = Math.max(1, q * 0.05);
-  ctx.beginPath();
-  if (face === 'o' || face === 'ouch') { ctx.ellipse(look, hy + hr * 0.5, hr * 0.1, hr * 0.13, 0, 0, 7); ctx.fill(); }
-  else if (face === 'happy') { ctx.arc(look, hy + hr * 0.36, hr * 0.2, 0.1 * Math.PI, 0.9 * Math.PI); ctx.closePath(); ctx.fill(); }
-  else { ctx.arc(look, hy + hr * 0.38, hr * 0.14, 0.2 * Math.PI, 0.8 * Math.PI); ctx.stroke(); }
+}
+function drawKeeper(x, y, q, col, seed, t, o) {
+  const h = IQ.hash(seed);
+  const mv = o.moving ? Math.sin(t * 24) : 0;          // 사이드 스텝
+  const bob = o.moving ? Math.abs(mv) * q * 0.12 : 0;
+  const pose = o.face === 'o' ? 'wow' : o.face === 'happy' ? 'happy' : o.face === 'ouch' ? 'sad' : 'idle';
+  ctx.save(); ctx.translate(x, y);
+  if (o.alpha != null) ctx.globalAlpha = o.alpha;
+  ctx.fillStyle = 'rgba(0,0,0,.25)'; ctx.beginPath(); ctx.ellipse(0, 0, q * 0.62, q * 0.16, 0, 0, 7); ctx.fill();
+  ctx.translate(0, -bob); ctx.rotate(o.lean || 0);
+  const br = o.moving ? 0 : Math.sin(t * 2.6 + h) * 0.025;
+  AV.draw(ctx, o.av || myAv, 0, 0, q * 2.1, { pose, sx: 1 - br, sy: 1 + br, front: true, lazy: !!o.lazy });
+  gloves(q, col, o);
   ctx.restore();
 }
-// 다른 학생 골키퍼 (작고 단순하게 — 60명이어도 가볍게)
-function drawGhost(x, y, q, col) {
-  ctx.fillStyle = '#1d2433'; ctx.fillRect(x - q * 0.36, y - q * 0.62, q * 0.22, q * 0.58); ctx.fillRect(x + q * 0.14, y - q * 0.62, q * 0.22, q * 0.58);
-  ctx.strokeStyle = col; ctx.lineWidth = q * 0.16; ctx.beginPath(); ctx.moveTo(x - q * 0.66, y - q * 0.62); ctx.lineTo(x - q * 0.3, y - q * 1.0); ctx.lineTo(x + q * 0.3, y - q * 1.0); ctx.lineTo(x + q * 0.66, y - q * 0.62); ctx.stroke();
-  ctx.fillStyle = col; IQ.roundRect(ctx, x - q * 0.42, y - q * 1.16, q * 0.84, q * 0.6, q * 0.2); ctx.fill();
-  ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(x - q * 0.68, y - q * 0.6, q * 0.17, 0, 7); ctx.arc(x + q * 0.68, y - q * 0.6, q * 0.17, 0, 7); ctx.fill();
-  ctx.fillStyle = '#f6c9a2'; ctx.beginPath(); ctx.arc(x, y - q * 1.6, q * 0.56, 0, 7); ctx.fill();
+// 다른 학생 골키퍼 (작게 — 게임 중에는 새 그림을 만들지 않는다)
+function drawGhost(x, y, q, col, av) {
+  AV.draw(ctx, av, x, y, q * 2.0, { lazy: true });
+  ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(x - q * 0.85, y - q * 0.8, q * 0.2, 0, 7); ctx.arc(x + q * 0.85, y - q * 0.8, q * 0.2, 0, 7); ctx.fill();
 }
 
 /* ── 슈터 (섬 마스코트, 뒤에서 본 모습) ── */
@@ -1097,7 +1040,7 @@ function draw() {
     ctx.globalAlpha = out ? 0.55 : 0.22;
     for (const [id, e] of ghosts) {
       if (id === me.id || !e.alive || e.x == null) continue;
-      const p = roster.get(id); drawGhost(PX(e.x, 1.08), gy, gq, (p && p.color) || '#9ab');
+      const p = roster.get(id); drawGhost(PX(e.x, 1.08), gy, gq, (p && p.color) || '#9ab', AV.of(p || { id }));
     }
     ctx.globalAlpha = 1;
   }

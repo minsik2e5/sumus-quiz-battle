@@ -7,6 +7,7 @@ const fs = require('fs');
 const QRCode = require('qrcode');
 const { Server } = require('socket.io');
 const createJR = require('./jr');
+const { cleanAv, randomAv } = require('./avatar');
 const createBK = require('./bk');
 
 const PORT = process.env.PORT || 3000;
@@ -37,6 +38,7 @@ app.get('/b', (_, res) => res.type('html').send(fileOr('', 'bk-play.html')));
 app.get('/host-remote.js', (_, res) => res.type('js').send(fileOr('F_HOSTREMOTE', 'host-remote.js')));
 app.use(express.static(path.join(__dirname, 'public')));
 app.get('/', (_, res) => res.sendFile(path.join(__dirname, 'public', 'index.html')));
+app.get('/avatar', (_, res) => res.sendFile(path.join(__dirname, 'public', 'avatar.html')));
 app.get('/play', (_, res) => res.sendFile(path.join(__dirname, 'public', 'play.html')));
 
 function lanIPs() {
@@ -166,7 +168,7 @@ function teleport(p, pos) {
   if (p.socketId) io.to(p.socketId).emit('tp', { x: p.x, y: p.y, ep: p.ep });
 }
 function publicPlayer(p) {
-  return { id: p.id, name: p.name, color: p.color, alive: p.alive, score: p.score, connected: p.connected || p.bot, bot: !!p.bot };
+  return { id: p.id, name: p.name, color: p.color, av: p.av, alive: p.alive, score: p.score, connected: p.connected || p.bot, bot: !!p.bot };
 }
 function roster(room) { return [...room.players.values()].map(publicPlayer); }
 
@@ -253,7 +255,7 @@ function finish(room, why) {
   const ps = [...room.players.values()];
   const survivors = ps.filter(p => p.alive);
   const ranking = ps.slice().sort((a, b) => (b.alive - a.alive) * (room.mode === 'survival' ? 1 : 0) || b.score - a.score)
-    .map(p => ({ id: p.id, name: p.name, color: p.color, score: p.score, alive: p.alive, correct: Math.round(p.score / 100), bot: !!p.bot }));
+    .map(p => ({ id: p.id, name: p.name, color: p.color, av: p.av, score: p.score, alive: p.alive, correct: Math.round(p.score / 100), bot: !!p.bot }));
   room.result = { why: why || 'done', mode: room.mode, survivors: survivors.map(p => p.id), ranking };
   room.phase = 'end';
   emitPhase(room);
@@ -454,7 +456,7 @@ function setup(socket, on) {
     const names = ['민준', '서연', '도윤', '하은', '시우', '지유', '예준', '수아', '주원', '지호', '서윤', '하준', '지안', '은우', '채원'];
     for (let i = 0; i < Math.min(30, n | 0); i++) {
       const id = 'bot_' + uid();
-      r.players.set(id, { id, bot: true, seed: rand(0, 6.28), name: names[Math.floor(Math.random() * names.length)] + '(봇)', color: COLORS[r.players.size % COLORS.length], alive: r.phase === 'lobby' || r.mode === 'score', score: 0, ix: 0, iy: 0, face: 1, ...spawnPos(r) });
+      r.players.set(id, { id, bot: true, seed: rand(0, 6.28), name: names[Math.floor(Math.random() * names.length)] + '(봇)', color: COLORS[r.players.size % COLORS.length], av: randomAv(), alive: r.phase === 'lobby' || r.mode === 'score', score: 0, ix: 0, iy: 0, face: 1, ...spawnPos(r) });
     }
     emitRoster(r);
   });
@@ -465,7 +467,7 @@ function setup(socket, on) {
   });
 
   on('player:join', (d, ack) => {
-    let { pin, name, pid, color } = d || {};
+    let { pin, name, pid, color } = d || {}; let av = cleanAv(d && d.av);
     pin = String(pin || '').trim();
     let room = rooms.get(pin);
     const go = activeRedirect('quiz', pin);
@@ -480,17 +482,18 @@ function setup(socket, on) {
     let p = pid && room.players.get(pid);
     // 같은 수업 방의 다른 게임에서 넘어온 학생: 이름·색·번호 그대로
     const carry = !p && pid && carryFrom(room, pid);
-    if (carry) { name = name || carry.name; if (!COLORS.includes(color)) color = carry.color; }
+    if (carry) { name = name || carry.name; if (!COLORS.includes(color)) color = carry.color; if (!av) av = carry.av; }
     if (!p) {
       if (!name) return ack && ack({ ok: false, error: '이름을 입력해 주세요.' });
       if (room.players.size >= 60) return ack && ack({ ok: false, error: '방이 가득 찼습니다.' });
       const id = carry ? pid : uid();
-      p = { id, name, color: COLORS.includes(color) ? color : COLORS[room.players.size % COLORS.length], score: 0, streak: 0, ix: 0, iy: 0, face: 1,
+      p = { id, name, color: COLORS.includes(color) ? color : COLORS[room.players.size % COLORS.length], av: av || randomAv(), score: 0, streak: 0, ix: 0, iy: 0, face: 1,
         alive: room.phase === 'lobby' || room.mode === 'score', ...spawnPos(room) };
       room.players.set(id, p);
     } else {
       if (name) p.name = name;
       if (COLORS.includes(color)) p.color = color;
+      if (av) p.av = av;
     }
     p.socketId = socket.id; p.connected = true;
     socket.join(room.pin); socket.data = { role: 'player', pin: room.pin, pid: p.id };
@@ -571,7 +574,7 @@ function mgNewRoom(pin, cfg) {
     startLevel: lv, level: lv, dist: mgDist(cfg.dist), phase: 'lobby', cycle: 0, main: 'back', crab: 'off', syl: 0, finN: 0, touched: Date.now() };
 }
 
-function mgPublic(p) { return { id: p.id, name: p.name, color: p.color, state: p.state, order: p.order || 0, backs: p.backs || 0, connected: p.connected || p.bot, bot: !!p.bot }; }
+function mgPublic(p) { return { id: p.id, name: p.name, color: p.color, av: p.av, state: p.state, order: p.order || 0, backs: p.backs || 0, connected: p.connected || p.bot, bot: !!p.bot }; }
 function mgRoster(r) { return [...r.players.values()].map(mgPublic); }
 function mgPhaseMsg(r) {
   return { phase: r.phase, mode: r.mode, level: r.level, timeLimit: r.time, remain: r.endsAt ? Math.max(0, r.endsAt - Date.now()) : 0,
@@ -626,7 +629,7 @@ function mgFinish(r, why) {
   for (const p of ps) if (p.state === 'run') { p.state = 'out'; p.timeout = true; }
   const fin = ps.filter(p => p.state === 'fin').sort((a, b) => a.order - b.order);
   const rest = ps.filter(p => p.state !== 'fin').sort((a, b) => b.z - a.z);
-  r.result = { why, dist: r.dist, ranking: [...fin, ...rest].map(p => ({ id: p.id, name: p.name, color: p.color, fin: p.state === 'fin', order: p.order || 0, z: Math.round(p.z * 100), backs: p.backs || 0, timeout: !!p.timeout, t: p.state === 'fin' && p.finT ? Math.round(p.finT * 10) / 10 : null, bot: !!p.bot })) };
+  r.result = { why, dist: r.dist, ranking: [...fin, ...rest].map(p => ({ id: p.id, name: p.name, color: p.color, av: p.av, fin: p.state === 'fin', order: p.order || 0, z: Math.round(p.z * 100), backs: p.backs || 0, timeout: !!p.timeout, t: p.state === 'fin' && p.finT ? Math.round(p.finT * 10) / 10 : null, bot: !!p.bot })) };
   r.phase = 'end'; r.endsAt = 0; r.main = 'back'; r.crab = 'off';
   mgEmitPhase(r); mgEmitWatch(r); mgEmitRoster(r);
   leagueAdd(r, 'mg', r.result);
@@ -704,11 +707,11 @@ function setupMG(socket, on) {
   on('mg:kick', (id) => { const r = hostRoom(); if (!r) return; const p = r.players.get(id); if (!p) return; removeFromPeers(r, id, 'mg'); });
   on('mg:bots', (n) => { const r = hostRoom(); if (!r) return;
     const names = ['민준', '서연', '도윤', '하은', '시우', '지유', '예준', '수아', '주원', '지호', '서윤', '하준', '지안', '은우', '채원'];
-    for (let i = 0; i < Math.min(30, n | 0); i++) { const id = 'bot_' + uid(); r.players.set(id, { id, bot: true, name: names[Math.floor(Math.random() * names.length)] + '(봇)', color: COLORS[r.players.size % COLORS.length], x: mgLane(r), z: 0, state: r.phase === 'lobby' ? 'run' : 'out', run: false }); }
+    for (let i = 0; i < Math.min(30, n | 0); i++) { const id = 'bot_' + uid(); r.players.set(id, { id, bot: true, name: names[Math.floor(Math.random() * names.length)] + '(봇)', color: COLORS[r.players.size % COLORS.length], av: randomAv(), x: mgLane(r), z: 0, state: r.phase === 'lobby' ? 'run' : 'out', run: false }); }
     mgEmitRoster(r); });
   on('mg:clearbots', () => { const r = hostRoom(); if (!r) return; for (const [id, p] of r.players) if (p.bot) r.players.delete(id); mgEmitRoster(r); });
   on('mg:join', (d, ack) => {
-    let { pin, name, pid, color } = d || {}; pin = String(pin || '').trim();
+    let { pin, name, pid, color } = d || {}; let av = cleanAv(d && d.av); pin = String(pin || '').trim();
     const r = mgRooms.get(pin);
     const go = activeRedirect('mg', pin) || (!r && otherKindRedirect('mg', pin));
     if (go) return ack && ack({ ok: false, redirect: go });
@@ -717,13 +720,13 @@ function setupMG(socket, on) {
     let p = pid && r.players.get(pid);
     // 같은 수업 방의 다른 게임에서 넘어온 학생: 이름·색·번호 그대로
     const carry = !p && pid && carryFrom(r, pid);
-    if (carry) { name = name || carry.name; if (!COLORS.includes(color)) color = carry.color; }
+    if (carry) { name = name || carry.name; if (!COLORS.includes(color)) color = carry.color; if (!av) av = carry.av; }
     if (!p) {
       if (!name) return ack && ack({ ok: false, error: '이름을 입력해 주세요.' });
       if (r.players.size >= 60) return ack && ack({ ok: false, error: '방이 가득 찼습니다.' });
-      p = { id: carry ? pid : uid(), name, color: COLORS.includes(color) ? color : COLORS[r.players.size % COLORS.length], x: mgLane(r), z: 0, state: r.phase === 'lobby' || r.phase === 'ready' ? 'run' : 'out', run: false };
+      p = { id: carry ? pid : uid(), name, color: COLORS.includes(color) ? color : COLORS[r.players.size % COLORS.length], av: av || randomAv(), x: mgLane(r), z: 0, state: r.phase === 'lobby' || r.phase === 'ready' ? 'run' : 'out', run: false };
       r.players.set(p.id, p);
-    } else { if (name) p.name = name; if (COLORS.includes(color)) p.color = color; }
+    } else { if (name) p.name = name; if (COLORS.includes(color)) p.color = color; if (av) p.av = av; }
     p.socketId = socket.id; p.connected = true; r.touched = Date.now();
     socket.join('mg' + r.pin); socket.data = { role: 'mgplayer', pin: r.pin, pid: p.id };
     console.log('[mg-join]', r.pin, p.name, 'players=' + r.players.size);
@@ -788,7 +791,7 @@ function leagueAdd(r, kind, result) {
   if (!linked(r) || !result || !Array.isArray(result.ranking) || !result.ranking.length) return;
   const L = leagueOf(r.pin), n = result.ranking.length;
   L.rounds.push({ id: ++L.seq, kind, name: KIND_NAME[kind], label: roundLabel(kind, r, result), at: Date.now(), why: result.why || 'done', counted: result.why !== 'stop',
-    entries: result.ranking.map((e, i) => ({ id: e.id, name: e.name, color: e.color, bot: !!e.bot, rank: i + 1, pts: leaguePts(i + 1, n) })) });
+    entries: result.ranking.map((e, i) => ({ id: e.id, name: e.name, color: e.color, av: e.av, bot: !!e.bot, rank: i + 1, pts: leaguePts(i + 1, n) })) });
   emitLeague(r.pin);
 }
 function standings(L) {
@@ -796,8 +799,8 @@ function standings(L) {
   for (const rd of L.rounds) {
     if (!rd.counted) continue;
     for (const e of rd.entries) {
-      const s = m.get(e.id) || { id: e.id, name: e.name, color: e.color, bot: e.bot, total: 0, played: 0, golds: 0, by: {} };
-      s.name = e.name; s.color = e.color; s.total += e.pts; s.played++; if (e.rank === 1) s.golds++; s.by[rd.id] = e.pts;
+      const s = m.get(e.id) || { id: e.id, name: e.name, color: e.color, av: e.av, bot: e.bot, total: 0, played: 0, golds: 0, by: {} };
+      s.name = e.name; s.color = e.color; if (e.av) s.av = e.av; s.total += e.pts; s.played++; if (e.rank === 1) s.golds++; s.by[rd.id] = e.pts;
       m.set(e.id, s);
     }
   }
@@ -816,7 +819,7 @@ function setupLeague(socket, on) {
     const h = hostL(); if (!h || !d || !Array.isArray(d.rounds)) return typeof ack === 'function' && ack({ ok: false });
     if (h.L.rounds.length === 0 && d.rounds.length) {
       h.L.rounds = d.rounds.slice(0, 200).map(rd => ({ id: rd.id | 0, kind: String(rd.kind || ''), name: String(rd.name || '').slice(0, 30), label: String(rd.label || '').slice(0, 30), at: Number(rd.at) || 0, why: String(rd.why || ''), counted: !!rd.counted,
-        entries: (Array.isArray(rd.entries) ? rd.entries : []).slice(0, 80).map(e => ({ id: String(e.id), name: String(e.name || '').slice(0, 8), color: COLORS.includes(e.color) ? e.color : COLORS[0], bot: !!e.bot, rank: e.rank | 0, pts: Math.max(0, Math.min(10, e.pts | 0)) })) }));
+        entries: (Array.isArray(rd.entries) ? rd.entries : []).slice(0, 80).map(e => ({ id: String(e.id), name: String(e.name || '').slice(0, 8), color: COLORS.includes(e.color) ? e.color : COLORS[0], av: cleanAv(e.av) || undefined, bot: !!e.bot, rank: e.rank | 0, pts: Math.max(0, Math.min(10, e.pts | 0)) })) }));
       h.L.seq = Math.max(0, ...h.L.rounds.map(x => x.id));
       emitLeague(h.pin);
     }

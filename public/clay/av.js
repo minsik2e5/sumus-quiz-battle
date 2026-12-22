@@ -1,0 +1,183 @@
+// SUMUS ISLAND 말랑 캐릭터 (말랑 워드 레이스의 3D 클레이 동물을 2D 캔버스용 그림으로)
+// - 학생 캐릭터 스펙 v2 { animal, color, hat, face, outfit, hand, fx, eyes, mouth, pattern, back, shoes, pet, vestColor, vestNum }
+//   는 휴대폰 localStorage 'sumus-island-av' 에 저장하고, 입장할 때 서버로 보낸다(av).
+// - 그림은 /clay/clay.js(three.js)가 자세별로 한 장씩 만들고(처음 한 번), 게임은 그 그림을 drawImage 로 그린다.
+//   그림이 아직 없으면 동그란 동물 색 얼굴로 대신 그린다.
+// 사용: AV.draw(ctx, spec, x, y, h, { pose, flip, alpha, sx, sy, rot })  — (x, y) = 발 위치, h = 캐릭터 키(px)
+window.AV = (() => {
+  const KEY = 'sumus-island-av';
+  const ANIMALS = ['bear', 'bunny', 'cat', 'penguin', 'chick', 'frog', 'pig', 'panda', 'fox', 'hamster', 'koala', 'tiger'];
+  const NAMES = { bear: '곰', bunny: '토끼', cat: '고양이', penguin: '펭귄', chick: '병아리', frog: '개구리', pig: '돼지', panda: '판다', fox: '여우', hamster: '햄스터', koala: '코알라', tiger: '호랑이' };
+  const PALETTE = ['#ff9cbb', '#ffb35c', '#ffd85a', '#8edb75', '#5fd3be', '#72b8ff', '#a99bff', '#c69472', '#b8bfcc', '#fff3e0'];
+  // 동물 색 → SUMUS 표시 색(이름표 테두리·순위 점 등. 서버 COLORS 와 같은 목록)
+  const SUMUS = ['#ff4d6d', '#3d7bff', '#22c55e', '#ffb020', '#a855f7', '#14b8a6', '#f97316', '#ec4899', '#64748b', '#0ea5e9'];
+  const TO_SUMUS = ['#ec4899', '#f97316', '#ffb020', '#22c55e', '#14b8a6', '#0ea5e9', '#a855f7', '#ff4d6d', '#64748b', '#3d7bff'];
+  // 자세: 그림 한 장 = (표정, 몸 방향)
+  const POSES = {
+    idle: { mood: 'idle' },
+    back: { rotY: 2.8 },             // 뒷모습 (무궁화: 술래 쪽으로 달려감)
+    happy: { mood: 'happy' },
+    wow: { mood: 'wow' },
+    sad: { mood: 'sad' },
+  };
+
+  function hash(str) { let h = 2166136261; for (const c of String(str)) { h ^= c.charCodeAt(0); h = Math.imul(h, 16777619); } return h >>> 0; }
+  const isSpec = (s) => !!(s && typeof s === 'object' && ANIMALS.includes(s.animal));
+  const hexOf = (c) => (typeof c === 'number' ? PALETTE[c] || PALETTE[0] : /^#[0-9a-f]{6}$/i.test(String(c)) ? c : PALETTE[0]);
+
+  function load() { try { const s = JSON.parse(localStorage.getItem(KEY) || 'null'); return isSpec(s) ? s : null; } catch (e) { return null; } }
+  function save(s) { try { localStorage.setItem(KEY, JSON.stringify(s)); } catch (e) { } }
+  function random(seed) {
+    const r = seed != null ? hash(seed) : Math.floor(Math.random() * 1e9);
+    return { animal: ANIMALS[r % ANIMALS.length], color: (r >>> 5) % PALETTE.length };
+  }
+  /** 내 캐릭터 (없으면 하나 골라서 저장) */
+  function mine() { let s = load(); if (!s) { s = random(); save(s); } return s; }
+  /** 캐릭터가 없는 사람(예전 화면·봇)은 이름으로 정해진 동물 */
+  const of = (p) => (p && isSpec(p.av) ? p.av : random((p && (p.id || p.name)) || 'x'));
+  /** SUMUS 표시 색 (이름표 테두리 등) */
+  function colorOf(s) {
+    if (!isSpec(s)) return SUMUS[0];
+    if (typeof s.color === 'number') return TO_SUMUS[s.color] || SUMUS[0];
+    const n = parseInt(hexOf(s.color).slice(1), 16), r = n >> 16, g = n >> 8 & 255, b = n & 255;
+    let best = 0, bd = 1e9;
+    PALETTE.forEach((p, i) => { const m = parseInt(p.slice(1), 16), d = (r - (m >> 16)) ** 2 + (g - (m >> 8 & 255)) ** 2 + (b - (m & 255)) ** 2; if (d < bd) { bd = d; best = i; } });
+    return TO_SUMUS[best];
+  }
+
+  // ── 그림 만들기 (한 번에 하나씩, 화면이 멈칫하지 않게 사이사이 쉬면서) ──
+  const SIZE = 128;                 // 그림 기본 크기(px, 화면 배율 2 이면 256)
+  const sigOf = (s) => JSON.stringify(s);
+  const CACHE = new Map();          // key → { img, bx, by, bw, bh } | 'wait' | 'fail'
+  const queue = []; let busy = false, clayP = null;
+  const loadClay = () => (clayP ||= import('/clay/clay.js').catch((e) => { console.warn('[AV] clay.js', e); return null; }));
+  function keyOf(s, pose) { return sigOf(s) + '|' + pose; }
+  function request(s, pose, front) {
+    const k = keyOf(s, pose);
+    if (CACHE.has(k)) return;
+    CACHE.set(k, 'wait');
+    (front ? queue.unshift : queue.push).call(queue, { k, s, pose });
+    pump();
+  }
+  function pump() {
+    if (busy || !queue.length) return;
+    busy = true;
+    const job = queue.shift();
+    loadClay().then(async (clay) => {
+      if (!clay) throw new Error('no clay');
+      const url = await clay.avatarImage(job.s, SIZE, POSES[job.pose] || {});
+      const img = new Image(); img.decoding = 'async';
+      await new Promise((ok, no) => { img.onload = ok; img.onerror = no; img.src = url; });
+      CACHE.set(job.k, trim(img));
+    }).catch((e) => { CACHE.set(job.k, 'fail'); }).finally(() => { busy = false; setTimeout(pump, document.hidden ? 400 : 16); });
+  }
+  // 그림에서 실제로 칠해진 부분(투명 아닌 곳)의 상자 → 발 위치·키를 정확히 맞춘다
+  function trim(img) {
+    const w = img.naturalWidth, h = img.naturalHeight;
+    const c = document.createElement('canvas'); c.width = w; c.height = h;
+    const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(img, 0, 0);
+    let x0 = w, y0 = h, x1 = -1, y1 = -1;
+    try {
+      const d = g.getImageData(0, 0, w, h).data;
+      for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (d[(y * w + x) * 4 + 3] > 40) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+    } catch (e) { }
+    if (x1 < 0) { x0 = 0; y0 = 0; x1 = w - 1; y1 = h - 1; }
+    return { img: c, bx: x0, by: y0, bw: x1 - x0 + 1, bh: y1 - y0 + 1 };
+  }
+  /** 준비된 그림 (없으면 만들기 시작하고 null) */
+  function sprite(s, pose = 'idle', front = false, lazy = false) {
+    if (!isSpec(s)) return null;
+    if (!POSES[pose]) pose = 'idle';
+    const v = CACHE.get(keyOf(s, pose));
+    if (v && v.img) return v;
+    if (!v && !lazy) request(s, pose, front);
+    return null;
+  }
+  /** 미리 만들어 두기 (대기실 등) */
+  function warm(s, poses = ['idle'], front = false) { if (isSpec(s)) poses.forEach((p) => sprite(s, p, front)); }
+  /** 아직 만들 그림이 남았는지 */
+  const pending = () => queue.length + (busy ? 1 : 0);
+
+  // 그림이 없을 때: 몸 색 동그라미 + 점 눈 + 볼
+  function blob(ctx, s, x, y, h) {
+    const r = h * 0.42, cy = y - r * 1.02;
+    ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(x, cy, r + Math.max(2, h * 0.035), 0, 7); ctx.fill();
+    ctx.fillStyle = hexOf(s && s.color); ctx.beginPath(); ctx.arc(x, cy, r, 0, 7); ctx.fill();
+    ctx.fillStyle = '#1e1822'; for (const k of [-1, 1]) { ctx.beginPath(); ctx.ellipse(x + k * r * 0.32, cy - r * 0.05, r * 0.08, r * 0.11, 0, 0, 7); ctx.fill(); }
+    ctx.fillStyle = 'rgba(255,120,150,.55)'; for (const k of [-1, 1]) { ctx.beginPath(); ctx.arc(x + k * r * 0.58, cy + r * 0.2, r * 0.11, 0, 7); ctx.fill(); }
+  }
+
+  /**
+   * 캐릭터 그리기. (x, y) = 발 위치, h = 키(px).
+   * o: { pose, flip(좌우 뒤집기), alpha, sx/sy(늘이기·찌그러뜨리기, 발 기준), rot(기울기, 발 기준), front(먼저 그리기),
+   *      lazy(그림이 없어도 새로 만들지 않음 — 휴대폰 게임 중 박자가 밀리지 않게) }
+   * 돌려주는 값: 그린 그림의 위쪽 y (이름표 자리)
+   */
+  function draw(ctx, s, x, y, h, o = {}) {
+    s = isSpec(s) ? s : random(s);
+    const pose = o.pose || 'idle';
+    let sp = sprite(s, pose, o.front, o.lazy);
+    if (!sp && pose !== 'idle') sp = sprite(s, 'idle', o.front, o.lazy);   // 그 자세가 아직이면 기본 자세로
+    const sx = o.sx || 1, sy = o.sy || 1;
+    ctx.save();
+    if (o.alpha != null) ctx.globalAlpha *= o.alpha;
+    ctx.translate(x, y);
+    if (o.rot) ctx.rotate(o.rot);
+    ctx.scale(sx * (o.flip ? -1 : 1), sy);
+    if (sp) {
+      const k = h / sp.bh, w = sp.bw * k;
+      ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';
+      ctx.drawImage(sp.img, sp.bx, sp.by, sp.bw, sp.bh, -w / 2, -h, w, h);
+    } else blob(ctx, s, 0, 0, h);
+    ctx.restore();
+    return y - h * sy;
+  }
+  /** 그림 폭/키 비율 (그림이 없으면 1) */
+  function aspect(s, pose = 'idle') { const v = CACHE.get(keyOf(isSpec(s) ? s : random(s), pose)); return v && v.img ? v.bw / v.bh : 1; }
+
+  /** <img> 나 칸에 캐릭터 그림(정지)을 넣기 — 입장 화면 미리보기 */
+  async function fill(el, s, size = 160, pose = 'idle') {
+    if (!el || !isSpec(s)) return;
+    const sig = keyOf(s, pose) + size; el.dataset.av = sig;
+    const clay = await loadClay();
+    if (!clay || el.dataset.av !== sig) return;
+    try {
+      const url = await clay.avatarImage(s, size, POSES[pose] || {});
+      if (el.dataset.av !== sig) return;
+      el.innerHTML = `<img alt="" src="${url}" style="width:100%;height:100%;object-fit:contain;display:block">`;
+    } catch (e) { }
+  }
+
+  /**
+   * 입장 화면: 색 고르기 칸(el)을 "내 캐릭터 + 꾸미기 버튼" 카드로 바꾼다.
+   * 꾸미기를 누르면 지금 쓴 이름을 저장하고 /avatar 로 갔다가 같은 화면(방 번호 그대로)으로 돌아온다.
+   */
+  function mount(el) {
+    if (!el) return;
+    const s = mine();
+    const lbl = el.previousElementSibling; if (lbl && lbl.tagName === 'LABEL') lbl.textContent = '내 캐릭터';
+    el.className = 'av-card'; el.removeAttribute('id');
+    el.innerHTML = '<span class="av-pic"></span><span class="av-txt"><b></b><small>모자·옷·소품을 꾸밀 수 있어요</small></span><button type="button" class="av-go">꾸미기</button>';
+    el.querySelector('b').textContent = NAMES[s.animal] || '내 캐릭터';
+    if (!document.getElementById('av-card-css')) {
+      const st = document.createElement('style'); st.id = 'av-card-css';
+      st.textContent = '.av-card{display:flex;align-items:center;gap:10px;padding:8px 10px 8px 8px;border-radius:16px;background:#fff6ec;border:2px solid #f3e2cf;cursor:pointer}'
+        + '.av-pic{width:72px;height:72px;flex:none;display:grid;place-items:center}.av-pic i{width:56px;height:56px;border-radius:50%;display:block}'
+        + '.av-txt{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}.av-txt b{font-size:18px;font-weight:900;color:#3a3046}.av-txt small{font-size:12.5px;font-weight:700;color:#8f849c}'
+        + '.av-go{flex:none;height:44px;padding:0 16px;border-radius:14px;border:0;background:#ff6fa0;color:#fff;font:inherit;font-weight:900;font-size:16px;box-shadow:0 4px 0 #e0507f}'
+        + '.av-go:active{transform:translateY(3px);box-shadow:0 1px 0 #e0507f}';
+      document.head.appendChild(st);
+    }
+    const pic = el.querySelector('.av-pic');
+    pic.innerHTML = `<i style="background:${hexOf(s.color)}"></i>`;
+    fill(pic, s, 160);
+    el.onclick = () => {
+      const pin = (document.getElementById('pinIn') || {}).value || '', name = ((document.getElementById('nameIn') || {}).value || '').trim();
+      try { const k = 'sumus-island-player', o = JSON.parse(localStorage.getItem(k) || '{}') || {}; if (name) { o.name = name; localStorage.setItem(k, JSON.stringify(o)); } } catch (e) { }
+      const back = location.pathname + (/^\d{4}$/.test(pin.trim()) ? '?pin=' + pin.trim() : '');
+      location.href = '/avatar?back=' + encodeURIComponent(back);
+    };
+  }
+
+  return { KEY, ANIMALS, NAMES, PALETTE, POSES, isSpec, load, save, mine, random, of, colorOf, hexOf, sprite, warm, pending, draw, aspect, fill, mount, hash };
+})();

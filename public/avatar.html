@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="ko" data-ui="candy">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,maximum-scale=1,user-scalable=no">
+<meta name="theme-color" content="#FFF5EA">
+<title>캐릭터 꾸미기 · SUMUS ISLAND</title>
+<link rel="stylesheet" href="/clay/sticker.css">
+<link rel="stylesheet" href="/clay/plate.css">
+<link rel="stylesheet" href="/clay/editor.css">
+<style>
+body { background: var(--bg); color: var(--ink); font-family: var(--f-body); }
+.toast { position: fixed; left: 50%; bottom: calc(110px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); max-width: calc(100% - 32px);
+  background: rgba(58, 48, 70, .92); color: #fff; font-weight: 800; font-size: 15px; padding: 12px 18px; border-radius: 16px; z-index: 20; text-align: center;
+  opacity: 0; transition: opacity .2s; pointer-events: none; }
+.toast.on { opacity: 1; }
+</style>
+</head>
+<body>
+<div id="app">
+  <section class="scr ed on" id="s-join">
+    <header class="appbar">
+      <button class="btn ibtn" id="edBack" type="button" aria-label="뒤로"><i data-i="chevron-left"></i></button>
+      <h1 id="edTitle">내 캐릭터 꾸미기</h1>
+      <span style="width:48px;flex:none"></span>
+    </header>
+    <div class="ed-body scroll" id="edBody">
+      <div class="card stage">
+        <span class="floor"></span>
+        <div class="avatar-box stage-av" id="preview"></div>
+        <button class="btn dice" id="diceBtn" type="button" aria-label="랜덤"><i data-i="dice-5"></i></button>
+        <div class="who"><span class="who-np" id="edName"></span><span class="who-sub" id="edSub" hidden></span></div>
+      </div>
+      <nav class="etabs" id="edTabs" aria-label="꾸미기 묶음"></nav>
+      <nav class="esubs" id="edSubs" aria-label="꾸미기 칸"></nav>
+      <div class="sh"><b id="edSlotName">동물</b><span id="edCount"></span><span class="r" id="edHint"></span></div>
+      <div class="card vest" id="edVest" hidden>
+        <div class="vest-row"><span class="vl">조끼 색</span><div class="vest-colors" id="vestColors"></div></div>
+        <div class="vest-row"><span class="vl">등번호</span>
+          <div class="stepper">
+            <button class="btn sbtn" type="button" data-d="-1" aria-label="번호 빼기"><i data-i="minus"></i></button>
+            <input id="vestNum" class="vest-num num" type="text" inputmode="numeric" maxlength="2" autocomplete="off">
+            <button class="btn sbtn" type="button" data-d="1" aria-label="번호 더하기"><i data-i="plus"></i></button>
+          </div>
+        </div>
+      </div>
+      <div class="egrid" id="edGrid"></div>
+      <div class="ed-pad"></div>
+    </div>
+    <div class="ed-bottom">
+      <div class="ed-btns">
+        <button class="btn undo" id="edUndo" type="button" aria-label="되돌리기"><i data-i="arrow-back-up"></i></button>
+        <button class="btn pink save" id="saveBtn" type="button">이 캐릭터로 할래요</button>
+      </div>
+    </div>
+  </section>
+</div>
+<div class="toast" id="toast"></div>
+<script src="/clay/av.js"></script>
+<script type="module">
+import { initEditor, openEditor, getSpec } from '/clay/editor.js';
+import { ALL_ITEMS } from '/clay/catalog.js';
+import { hydrateIcons } from '/clay/icons.js';
+
+// 돌아갈 곳: ?back=/play?pin=1234 (우리 사이트 안 주소만)
+const back = (() => { const b = new URLSearchParams(location.search).get('back') || '/play'; return /^\/[a-z0-9-]*(\?[^#]*)?$/i.test(b) ? b : '/play'; })();
+let name = '';
+try { name = (JSON.parse(localStorage.getItem('sumus-island-player') || '{}') || {}).name || ''; } catch (e) { }
+
+let tt = 0;
+function toast(msg) { const t = document.getElementById('toast'); t.textContent = msg; t.classList.add('on'); clearTimeout(tt); tt = setTimeout(() => t.classList.remove('on'), 2200); }
+const vibrate = (ms) => { try { navigator.vibrate && navigator.vibrate(ms); } catch (e) { } };
+
+hydrateIcons();
+initEditor({ toast, vibrate, onChange: () => { } });
+openEditor({ spec: AV.load() || AV.random(), unlocked: ALL_ITEMS, name: name || '내 이름' });
+
+const done = (keep) => { if (keep) AV.save(getSpec()); location.href = back; };
+document.getElementById('saveBtn').onclick = () => done(true);
+document.getElementById('edBack').onclick = () => done(false);
+</script>
+</body>
+</html>

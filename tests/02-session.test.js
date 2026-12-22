@@ -8,7 +8,7 @@ const get = (p) => new Promise((resolve, reject) => {
 
 module.exports = [
   { name: 'HTTP pages and /api/info respond', async fn() {
-    for (const p of ['/', '/host', '/play', '/mg', '/m', '/jr', '/j', '/bk', '/b', '/control', '/bk-common.js', '/jr-common.js']) {
+    for (const p of ['/', '/host', '/play', '/mg', '/m', '/jr', '/j', '/bk', '/b', '/control', '/bk-common.js', '/jr-common.js', '/avatar', '/clay/av.js', '/clay/clay.js', '/clay/three.module.min.js']) {
       const r = await get(p);
       assert.equal(r.status, 200, p + ' → ' + r.status);
     }

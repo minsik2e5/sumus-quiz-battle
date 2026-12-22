@@ -139,7 +139,7 @@
     if (!confirm('최종 정산을 할까요? 프로젝터와 학생 폰에 오늘의 최종 순위가 나와요.')) return;
     socket.emit('league:final');
     ov.classList.remove('on');
-    const entries = st.map(s => ({ id: s.id, name: s.name, color: s.color, main: s.total + '점', stats: [s.golds ? `1등 ${s.golds}회` : null, `${s.played}판 참가`].filter(Boolean) }));
+    const entries = st.map(s => ({ id: s.id, name: s.name, color: s.color, av: s.av, main: s.total + '점', stats: [s.golds ? `1등 ${s.golds}회` : null, `${s.played}판 참가`].filter(Boolean) }));
     if (window.CEREMONY && CEREMONY.show) CEREMONY.show({ title: '오늘의 리그 최종 정산', subtitle: `${league.rounds.filter(r => r.counted).length}판 · ${st.length}명`, badge: 'SUMUS LEAGUE', ranking: entries, buttons: [{ label: '닫기', primary: true, onClick: () => CEREMONY.hide() }], muted });
     else { render(); ov.classList.add('on'); }
   };

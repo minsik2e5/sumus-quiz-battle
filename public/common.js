@@ -231,8 +231,52 @@ window.IQ = (() => {
   }
   const HAIR = ['#2a1b12', '#4a2e1b', '#16161d', '#7b4a22', '#3b2a4a'];
 
+  // 이름표: (x, top) = 캐릭터 머리 위 가운데
+  function nameTag(ctx, x, top, s, name, color, me) {
+    const fs = Math.max(11, s * 0.48);
+    ctx.font = `800 ${fs}px Pretendard, 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif`;
+    const tw = ctx.measureText(name).width + fs * 1.0, th2 = fs * 1.5;
+    const ty = top - th2 - s * 0.06;
+    ctx.fillStyle = 'rgba(0,0,0,.18)'; roundRect(ctx, x - tw / 2, ty + s * 0.06, tw, th2, th2 / 2); ctx.fill();
+    ctx.fillStyle = me ? '#0b2a4a' : '#ffffff';
+    roundRect(ctx, x - tw / 2, ty, tw, th2, th2 / 2); ctx.fill();
+    ctx.strokeStyle = me ? '#ffe15a' : color; ctx.lineWidth = Math.max(1.5, fs * 0.14); ctx.stroke();
+    ctx.fillStyle = me ? '#ffe15a' : '#1b2433'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText(name, x, ty + th2 / 2 + fs * 0.05);
+  }
+
+  // 말랑 캐릭터 (/clay/av.js 그림). 옛 캐릭터와 같은 자리·크기 약속: (x,y)=발, s=크기(키 ≈ 2.1s)
+  // opts: av(캐릭터 스펙), pose('idle'|'back'|'happy'|'wow'|'sad'), alpha, ring, me, scared, arms(→ happy), hop(점프 높이 px), noShadow
+  function drawAnimal(ctx, x, y, s, color, t, moving, face, name, opts) {
+    const spec = opts.av && AV.isSpec(opts.av) ? opts.av : AV.random(opts.seed != null ? opts.seed : (name || color));
+    const h = hash(opts.seed != null ? opts.seed : (name || color));
+    const H = s * 2.1;
+    const run = t * 13 + (h % 10);
+    const lift = (opts.hop || 0) + (moving ? Math.abs(Math.sin(run)) * s * 0.3 : 0);
+    const land = moving ? Math.max(0, Math.cos(run * 2)) : 0;                 // 땅에 닿는 순간 살짝 찌그러짐
+    const sy = moving ? 1 - land * 0.07 : 1 + Math.sin(t * 2.4 + h) * 0.025, sx = 2 - sy;
+    const pose = opts.pose || (opts.scared ? 'wow' : opts.arms ? 'happy' : 'idle');
+    ctx.save();
+    if (opts.alpha != null) ctx.globalAlpha = opts.alpha;
+    if (!opts.noShadow) {
+      const k = 1 - Math.min(0.5, lift / (s * 3));
+      ctx.fillStyle = 'rgba(70,45,10,.26)';
+      ctx.beginPath(); ctx.ellipse(x, y, s * 0.62 * k, s * 0.2 * k, 0, 0, 7); ctx.fill();
+    }
+    if (opts.ring) { ctx.strokeStyle = opts.ring; ctx.lineWidth = s * 0.13; ctx.beginPath(); ctx.ellipse(x, y, s * 0.9, s * 0.34, 0, 0, 7); ctx.stroke(); }
+    if (moving) for (let k = 0; k < 2; k++) {
+      const u = ((t * 2.2 + k * 0.5 + (h % 7) * 0.1) % 1);
+      ctx.fillStyle = `rgba(235,215,170,${0.6 * (1 - u)})`;
+      ctx.beginPath(); ctx.arc(x - face * s * (0.45 + u * 0.6), y - s * (0.05 + u * 0.2), s * (0.1 + u * 0.12), 0, 7); ctx.fill();
+    }
+    const top = AV.draw(ctx, spec, x, y - lift, H, { pose, flip: face < 0, sx, sy, rot: moving ? face * 0.07 : 0, front: !!opts.me });
+    if (name) nameTag(ctx, x, top - s * 0.04, s, name, color, opts.me);
+    ctx.restore();
+  }
+
   // 캐릭터: (x,y)=발 위치, s=크기
   function drawChar(ctx, x, y, s, color, t, moving, face, name, opts = {}) {
+    if (window.AV && !opts.legacy) return drawAnimal(ctx, x, y, s, color, t, moving, face, name, opts);
     const h = hash(opts.seed != null ? opts.seed : (name || color));
     const style = h % 4, hair = HAIR[(h >>> 3) % HAIR.length];
     const run = moving ? t * 15 : 0;
@@ -433,5 +477,5 @@ window.IQ = (() => {
     for (const e of map.values()) { if (e.bx == null) continue; const ox = e.alive ? (e.sx || 0) : 0, oy = e.alive ? (e.sy || 0) : 0; e.x = e.bx + ox; e.y = e.by + oy; }
   }
 
-  return { ZONE, hash, drawWater, geom, proj, drawIsland, drawZone, drawChar, roundRect, zoneOf, applyState, stepInterp, makeClock, shade, noteClock, sampleBuf };
+  return { ZONE, hash, drawWater, geom, proj, drawIsland, drawZone, drawChar, nameTag, roundRect, zoneOf, applyState, stepInterp, makeClock, shade, noteClock, sampleBuf };
 })();
