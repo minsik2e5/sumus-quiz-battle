@@ -1,0 +1,17 @@
+<!doctype html><html><head><meta charset="utf-8"></head><body>
+<script type="module">
+import * as T from '/clay/three.module.min.js';
+import { buildAvatar } from '/clay/clay.js';
+import { GLTFExporter } from '/GLTFExporter.js';
+window.exportAv = async (spec, mood='idle', rotY=-.35) => {
+  const av = buildAvatar(T, spec, {}); av.setMood(mood); av.tick(0, 0);
+  av.group.rotation.y = rotY; av.group.updateMatrixWorld(true);
+  av.group.traverse(m => { if (m.isMesh && (m.material.isShaderMaterial || m.userData.ol)) m.visible = false; });
+  av.group.traverse(m => { if (m.isMesh && m.visible) { m.name = (m.userData.item ? 'ITEM_' : 'BODY_') + (m.name || 'm'); m.userData = { item: !!m.userData.item }; } });
+  const ex = new GLTFExporter();
+  const buf = await ex.parseAsync(av.group, { binary: true, onlyVisible: true });
+  const b = new Uint8Array(buf); let s = ''; for (let i = 0; i < b.length; i += 0x8000) s += String.fromCharCode.apply(null, b.subarray(i, i + 0x8000));
+  return btoa(s);
+};
+window.READY = 1;
+</script></body></html>

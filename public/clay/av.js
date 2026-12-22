@@ -71,7 +71,7 @@ window.AV = (() => {
     const job = queue.shift();
     loadClay().then(async (clay) => {
       if (!clay) throw new Error('no clay');
-      const url = await clay.avatarImage(job.s, job.size, POSES[job.pose] || {});
+      const url = await clay.avatarImage(job.s, Math.round(job.size / clayDpr()), POSES[job.pose] || {});   // clay.js 가 화면 배율(최대 2)을 다시 곱하므로 나눠서 보냄
       const img = new Image(); img.decoding = 'async';
       await new Promise((ok, no) => { img.onload = ok; img.onerror = no; img.src = url; });
       const e = CACHE.get(job.k), t = trim(img); t.size = job.size;
@@ -102,6 +102,7 @@ window.AV = (() => {
     return e && e.best;
   }
   const dpr = () => Math.min(3, window.devicePixelRatio || 1);
+  const clayDpr = () => Math.min(2, Math.max(1, window.devicePixelRatio || 1));
   /** 미리 만들어 두기 (대기실 등). px = 화면에 그려질 키(CSS px) */
   function warm(s, poses = ['idle'], front = false, px = 110) { if (isSpec(s)) poses.forEach((p) => sprite(s, p, front, false, px * dpr())); }
   /** 아직 만들 그림이 남았는지 */
@@ -153,7 +154,7 @@ window.AV = (() => {
     const clay = await loadClay();
     if (!clay || el.dataset.av !== sig) return;
     try {
-      const url = await clay.avatarImage(s, Math.round(size * Math.min(2, dpr()) / 32) * 32, POSES[pose] || {});
+      const url = await clay.avatarImage(s, size, POSES[pose] || {});
       if (el.dataset.av !== sig) return;
       el.innerHTML = `<img alt="" src="${url}" style="width:100%;height:100%;object-fit:contain;display:block">`;
     } catch (e) { }
