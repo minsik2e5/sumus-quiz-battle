@@ -7,6 +7,7 @@ OUT = argv[0] if argv else '/tmp/octo.png'
 VIEW = argv[1] if len(argv) > 1 else 'front'
 SAMPLES = int(argv[2]) if len(argv) > 2 else 96
 SIZE = int(argv[3]) if len(argv) > 3 else 900
+PHASE = float(argv[4]) if len(argv) > 4 else 0.0   # 다리 흔들기 (0~2π)
 
 bpy.ops.wm.read_factory_settings(use_empty=True)
 sc = bpy.context.scene
@@ -62,6 +63,7 @@ es.links.new(em.outputs[0], es.nodes['Material Output'].inputs[0])
 
 # ── 머리 ──
 HZ, HR = 1.55, 1.0
+HZ += .04 * math.sin(PHASE * 2)
 ball('head', (0, 0, HZ), (HR * 1.02, HR * 0.95, HR * 0.92), body, lvl=3)
 # 머리 무늬(옅은 점)
 for (a, z, s) in [(-35, 2.15, .16), (20, 2.3, .12), (48, 1.95, .1), (-60, 1.8, .09), (150, 2.1, .15), (200, 1.9, .12), (110, 2.25, .1)]:
@@ -75,7 +77,8 @@ for i in range(8):
     def P(r, z): return Vector((c * r, s * r, z))
     curl = 1 if i % 2 else -1
     side = Vector((-s, c, 0)) * 0.12 * curl
-    pts = [P(.35, 1.05), P(.85, .55), P(1.25, .2), P(1.6, .22) + side, P(1.72, .42) + side * 1.6]
+    wv = math.sin(PHASE + i * 1.3)
+    pts = [P(.35, 1.05), P(.85, .55), P(1.25, .2 + .05 * wv), P(1.6, .22 + .14 * wv) + side * (1 + .5 * wv), P(1.72 + .05 * wv, .42 + .22 * wv) + side * (1.6 + .8 * wv)]
     tube('leg', pts, .34, .13, body)
     # 빨판 (다리 윗면 대신 앞쪽에 점 3개)
     for k, (r, z) in enumerate([(.95, .5), (1.2, .3), (1.42, .24)]):
