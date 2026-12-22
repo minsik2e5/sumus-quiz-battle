@@ -25,7 +25,7 @@ function later(fn, ms) { const cur = T; const t = setTimeout(() => { if (T === c
 export async function partyCreateModal(A, onOpen) {
   let open = null;
   try { open = (await api('/teacher/party')).party; } catch {}
-  const middle = A.data.profile.active_division === 'middle';
+  const middle = A.data.profile.active_division !== 'high'; // V13.262 초등도 학년마다 범위
   // V13.247 대상: 중2 · 중3, 고1 전체 · 고1A · 고1B, 단원고2는 고2(school-classes.js gradeTargets).
   const targets = gradeTargets({ id: A.data.profile.active_school_id, division: A.data.profile.active_division });
   const close = modal(`<form id="pg-form" class="pg-form">

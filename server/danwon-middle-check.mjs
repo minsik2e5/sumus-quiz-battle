@@ -62,7 +62,7 @@ export async function runDanwonMiddleChecks(assert, expectStatus) {
   /* ---------- 학교 ---------- */
   const dm = DEFAULT_SCHOOLS.find(s => s.id === 'danwon-middle');
   assert(dm?.name === '단원중' && dm.full_name === '단원중학교' && dm.division === 'middle' && dm.active && dm.sort_order === 6
-    && DEFAULT_SCHOOLS.map(s => s.id).join() === 'wonil-middle,danwon-middle,danwon-high,danwon-high-2,seonbu-high,gangseo-high', 'V13.250 학교 단원중(danwon-middle)이 원일중 바로 다음에 있다');
+    && DEFAULT_SCHOOLS.map(s => s.id).join() === 'sumus-elementary,wonil-middle,danwon-middle,danwon-high,danwon-high-2,seonbu-high,gangseo-high' /* V13.262 초등(SUMUS 초등)이 맨 앞, 나머지 순서 그대로 */, 'V13.250 학교 단원중(danwon-middle)이 원일중 바로 다음에 있다');
   // 운영 state(단원중이 없던 옛 state): 서버가 켜질 때 더해진다. 학생 · 가입 코드는 그대로.
   const old = emptyState();
   old.schools = old.schools.filter(s => s.id !== 'danwon-middle');
@@ -78,7 +78,7 @@ export async function runDanwonMiddleChecks(assert, expectStatus) {
   const codesBefore = JSON.stringify(old.signupCodes);
   migrateState(old);
   const op = id => old.profiles.find(p => p.id === id);
-  assert(old.schools.filter(s => s.id === 'danwon-middle').length === 1 && old.schools.map(s => s.id).join() === 'wonil-middle,danwon-middle,danwon-high,danwon-high-2,seonbu-high,gangseo-high'
+  assert(old.schools.filter(s => s.id === 'danwon-middle').length === 1 && old.schools.map(s => s.id).join() === 'sumus-elementary,wonil-middle,danwon-middle,danwon-high,danwon-high-2,seonbu-high,gangseo-high' /* V13.262 초등(SUMUS 초등)이 맨 앞, 나머지 순서 그대로 */
     && op('old-teacher').school_ids.includes('danwon-middle') && op('old-teacher').active_school_id === 'wonil-middle', 'V13.250 운영 state에도 단원중이 원일중 다음에 한 번만 더해지고 선생님 담당 학교에 들어간다(지금 고른 학교는 그대로)');
   assert(op('old-m2').school_id === 'wonil-middle' && op('old-m2').school === '원일중' && op('old-m2').class_name === '중2' && JSON.stringify(old.signupCodes) === codesBefore,
     'V13.250 기존 학생(원일중 중2)과 가입 코드는 옮기거나 바꾸지 않는다(황승우는 선생님이 직접 옮긴다)');
@@ -87,17 +87,17 @@ export async function runDanwonMiddleChecks(assert, expectStatus) {
   migrateState(old);
   assert(old.schools.filter(s => s.id === 'danwon-middle').length === 1, 'V13.250 서버가 다시 켜져도 단원중은 한 번만');
   const oldRows = signupCodeRows(old, old.schools).filter(r => r.school_id === 'danwon-middle');
-  assert(oldRows.map(r => r.class_name).join() === '중2,중3,예비고1' && oldRows.every(r => !r.code && !r.active), 'V13.250 운영 가입 코드 표에는 단원중 중2 · 중3 · 예비고1 줄이 "코드 없음"으로 보인다(선생님이 새 코드를 만든다)');
+  assert(oldRows.map(r => r.class_name).join() === '중1,중2,중3,예비고1' /* V13.262 중1 더함 */ && oldRows.every(r => !r.code && !r.active), 'V13.250 운영 가입 코드 표에는 단원중 중2 · 중3 · 예비고1 줄이 "코드 없음"으로 보인다(선생님이 새 코드를 만든다)');
 
   /* ---------- 반 목록 ---------- */
   const state = emptyState();
   const school = id => state.schools.find(s => s.id === id);
-  assert(schoolClasses(school('danwon-middle')).join() === '중2,중3,예비고1' && schoolClasses(school('wonil-middle')).join() === '중2,중3,예비고1'
+  assert(schoolClasses(school('danwon-middle')).join() === '중1,중2,중3,예비고1' /* V13.262 중1 더함 */ && schoolClasses(school('wonil-middle')).join() === '중1,중2,중3,예비고1' /* V13.262 중1 더함 */
     && schoolClasses(school('danwon-high')).join() === '고1A,고1B' && schoolClasses(school('danwon-high-2')).join() === '고2' && schoolClasses(school('seonbu-high')).join() === '고1A,고1B' && schoolClasses(school('gangseo-high')).join() === '고1A,고1B',
     'V13.250 반 목록: 단원중은 원일중과 같은 중2 · 중3 · 예비고1, 다른 학교는 그대로');
-  assert(schoolGrades(school('danwon-middle')).join() === '중2,중3,예비고1' && JSON.stringify(gradeTargets(school('danwon-middle'))) === '[["중2","중2"],["중3","중3"],["예비고1","예비고1"]]', 'V13.250 단원중 대회 · 교실 게임 대상: 중2 · 중3 · 예비고1');
+  assert(schoolGrades(school('danwon-middle')).join() === '중1,중2,중3,예비고1' /* V13.262 중1 더함 */ && JSON.stringify(gradeTargets(school('danwon-middle'))) === '[["중1","중1"],["중2","중2"],["중3","중3"],["예비고1","예비고1"]]', 'V13.250 단원중 대회 · 교실 게임 대상: 중2 · 중3 · 예비고1');
   const codeRows = signupCodeRows(state, state.schools);
-  assert(codeRows.filter(r => r.school_id === 'danwon-middle').map(r => r.class_name).join() === '중2,중3,예비고1' && codeRows.filter(r => r.school_id === 'danwon-middle').every(r => r.code && r.active), 'V13.250 새 state는 단원중 반마다 가입 코드를 만든다');
+  assert(codeRows.filter(r => r.school_id === 'danwon-middle').map(r => r.class_name).join() === '중1,중2,중3,예비고1' /* V13.262 중1 더함 */ && codeRows.filter(r => r.school_id === 'danwon-middle').every(r => r.code && r.active), 'V13.250 새 state는 단원중 반마다 가입 코드를 만든다');
   const code = state.signupCodes.find(r => r.school_id === 'danwon-middle' && r.class_name === '중2').code;
   await selfSignup(state, { username: 'qa_dm_join', password: 'QaDmJoin123!', display_name: '단원중가입', code });
   const joined = state.profiles.find(p => p.username === 'qa_dm_join');
@@ -123,7 +123,7 @@ export async function runDanwonMiddleChecks(assert, expectStatus) {
 
   /* ---------- 선생님이 단원중을 고른다 ---------- */
   const teacherMiddle = await boot('qa-dm-teacher');
-  assert(teacherMiddle.schools.map(s => s.id).join() === 'wonil-middle,danwon-middle' && teacherMiddle.signup_codes.filter(r => r.school_id === 'danwon-middle').length === 3, 'V13.250 선생님 중등 학교 목록 · 가입 코드 표에 단원중(중2 · 중3 · 예비고1)이 있다');
+  assert(teacherMiddle.schools.map(s => s.id).join() === 'wonil-middle,danwon-middle' && teacherMiddle.signup_codes.filter(r => r.school_id === 'danwon-middle').length === 4 /* V13.262 중1 · 중2 · 중3 · 예비고1 */, 'V13.250 선생님 중등 학교 목록 · 가입 코드 표에 단원중(중2 · 중3 · 예비고1)이 있다');
   assert(!teacherMiddle.books.some(b => b.school_id === 'danwon-middle') && !teacherMiddle.profiles.some(p => p.id === 'qa-dm-a'), 'V13.250 선생님이 원일중을 고르면 단원중 책 · 학생은 안 보인다');
   setTeacherSchool('danwon-middle');
   const teacherDm = await boot('qa-dm-teacher');
@@ -182,8 +182,8 @@ export async function runDanwonMiddleChecks(assert, expectStatus) {
   // 학생 정보 창: 학교를 바꾸면 반 목록이 그 학교 것으로(app.js student-update school_id change → schoolClasses).
   // V13.261 옛 학생 정보 창은 지웠다: 학생 상세 창(teacher-students.js)의 학교 고르기 → 반 목록이 그 학교 것, 같은 반이 있으면 그대로.
   const app = source('../public/app.js'), stUi = source('../public/modules/teacher-students.js');
-  assert(app.includes("if (input.id === 'st2-mv-school') { A.stMvSchool = input.value;") && stUi.includes('schoolClasses({ id: mvSchool, division })') && stUi.includes('classes.includes(s.class_name) ? s.class_name : classes[0]')
-    && schoolClasses({ id: 'danwon-middle', division: 'middle' }).join() === '중2,중3,예비고1' && schoolClasses({ id: 'danwon-middle', division: 'middle' }).includes('중2'),
+  assert(app.includes("if (input.id === 'st2-mv-school') { A.stMvSchool = input.value;") && stUi.includes('moveClasses(mvTarget, division)') /* V13.262 같은 부 학교는 schoolClasses, 예비중1 → 중학교는 중1만 */ && stUi.includes('classes.includes(s.class_name) ? s.class_name : classes[0]')
+    && schoolClasses({ id: 'danwon-middle', division: 'middle' }).join() === '중1,중2,중3,예비고1' /* V13.262 중1 더함 */ && schoolClasses({ id: 'danwon-middle', division: 'middle' }).includes('중2'),
     'V13.250 학생 정보 창에서 학교를 단원중으로 바꾸면 반 목록이 단원중 것(중2 · 중3 · 예비고1)으로 바뀌고 중2는 그대로 남는다');
   await expectStatus(400, () => service(state, 'PATCH', '/students/qa-dm-b', { school_id: 'danwon-middle', class_name: '고1A' }, tt), 'V13.250 단원중에는 고1A 반이 없다');
 

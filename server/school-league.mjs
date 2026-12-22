@@ -12,7 +12,8 @@ export function teamOf(state, p, schoolOf) {
   const school = schoolOf(state, p), grade = String(p?.class_name || '').match(GRADE_HEAD)?.[1] || ''; // V13.249 예비고1은 따로 한 팀
   if (!school || !grade) return null;
   // 중학교 팀은 학년 이름(중2 · 중3)으로 부르고 학교 이름은 작게 함께 보인다. 고등학교 팀은 학교 이름.
-  return school.division === 'middle' ? { key: `${school.id}:${grade}`, name: grade, school: school.name } : { key: school.id, name: school.name, school: '' };
+  // V13.262 초등(SUMUS 초등)도 중학교처럼 학년마다 한 팀(초5 · 초6 · 예비중1).
+  return school.division !== 'high' ? { key: `${school.id}:${grade}`, name: grade, school: school.name } : { key: school.id, name: school.name, school: '' };
 }
 export function schoolLeague(state, ctx, schoolOf, now = Date.now()) {
   const hit = cache.get(state);

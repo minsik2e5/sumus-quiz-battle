@@ -72,7 +72,7 @@ export async function runTeacherRolesChecks(assert, expectStatus) {
   migrateState(state);
   const owner = state.profiles.find(p => p.id === 'owner'), old2 = state.profiles.find(p => p.id === 'old2');
   assert(owner.owner === true && owner.teacher_role === 'admin' && !old2.owner && old2.teacher_role === 'admin', 'V13.258 시작 정리: 처음 만든 교사 계정 = 원래 관리자, 옛 교사 계정은 관리자(지금처럼)');
-  assert(owner.school_ids.length === state.schools.length && old2.school_ids.length === state.schools.length && owner.division_ids.join() === 'middle,high', 'V13.258 관리자는 지금처럼 모든 학교 · 두 부');
+  assert(owner.school_ids.length === state.schools.length && old2.school_ids.length === state.schools.length && owner.division_ids.join() === 'elementary,middle,high', 'V13.258 관리자는 지금처럼 모든 학교 · 모든 부(V13.262 초등 · 중등 · 고등)');
   assert(!migrateState(state), 'V13.258 시작 정리는 한 번만(다시 돌려도 바뀌는 것 없음)');
   const login = async (username, password, division = 'high') => (await service(state, 'POST', '/login', { username, password, division }, null))._cookie;
   const ownerToken = await login('teacher', 'Owner-pass-1234');

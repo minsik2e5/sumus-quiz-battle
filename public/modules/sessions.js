@@ -5,6 +5,7 @@ import { avatar } from './character.js';
 import { playSound } from './sound.js';
 import { getRanges, activePeriod, inPeriod } from './student.js';
 import { withKind, isSharedCode, sharedWords } from './common-book.js';
+import { gradeBooks } from './school-classes.js';
 import { uiArt, artOr } from './emblems.js';
 import { EXAM_XP_PER_ANSWER, EXAM_COINS, STUDY_COINS } from './rewards.js';
 import { rewardEventResult } from './reward-events-ui.js';
@@ -356,7 +357,7 @@ export async function startPractice(options = {}) {
     ? { school: A.school, mode: 'write_meaning', target: 20, daily_quest: true, run_mode: 'practice' }
     : Array.isArray(options.wordIds) && options.wordIds.length
       ? { school: A.school, mode: options.mode || A.mode || 'write_meaning', word_ids: options.wordIds, ...(options.wordKind ? { word_kind: options.wordKind } : {}), target: options.target === 'all' ? undefined : options.target, cover_all: options.target === undefined || options.target === 'all', run_mode: options.runMode || 'practice', exam_style: !!options.examStyle }
-      : A.data.profile.division === 'middle'
+      : gradeBooks(A.data.profile.division)
         ? { school: A.school, mode: A.mode, word_ids: A.middleWordIds || [], cover_all: true, run_mode: options.runMode || A.practiceRunMode || 'practice' }
         : { school: A.school, range_codes: withKind(A, selectedHighRanges), mode: A.mode, target: A.target === 'all' ? undefined : A.target, cover_all: A.target === 'all', assignment_id: A.assignmentId, run_mode: options.runMode || A.practiceRunMode || 'practice', exam_style: !!options.examStyle };
   const old = A.data.active_practice;
@@ -376,7 +377,7 @@ export async function startPractice(options = {}) {
       : (payload.range_codes || []).reduce((n, code) => n + getRanges(A).count(String(code)), 0); // V13.253 공용 단원은 첫 화면의 개수(유형 반영)
     const target = payload.cover_all ? scopedCount : Math.min(scopedCount, Number(payload.target || scopedCount));
     const ranges = Array.isArray(payload.word_ids) && payload.word_ids.length
-      ? (A.data.profile.division === 'middle' ? String(A.middleRange || '') + (/^\d+일$/.test(String(A.middleRange || '')) ? '' : '과') : '직접 선택')
+      ? (gradeBooks(A.data.profile.division) ? String(A.middleRange || '') + (/^\d+일$/.test(String(A.middleRange || '')) ? '' : '과') : '직접 선택')
       : (payload.range_codes || []).map(code => recordRangeLabel({ division: A.data.profile.division, school: A.school }, code)).join(' · ');
     const close = modal(`<span class="pill green">실전 모드</span><h2>${esc(ranges || '선택 범위')}</h2><div class="detail-grid"><div><b>${esc(PRACTICE_TYPES[payload.mode] || '쓰기')}</b><small>시험 방식</small></div><div><b>${target}문제</b><small>문항 수</small></div><div><b>마지막 공개</b><small>채점 시점</small></div></div><div class="test-start-rules"><p>정답은 시험이 끝난 뒤 공개돼요.</p><p>이전 문항으로 돌아갈 수 없어요.</p><p>⏳ 시험 전체 <b>${minSec(testDurationSec(payload.mode, target))}</b>이에요. 문제마다 재지 않으니 천천히 풀어요.</p><p>⏭ 헷갈리는 단어는 <b>PASS</b>로 넘기면 마지막에 다시 나와요(한 단어에 한 번).</p><p class="test-leave-rule-v1376">📵 시험 중에 다른 앱·탭으로 나가면 기록돼요. <b>${TEST_LEAVE_LIMIT}번째로 나가면 자동 제출</b>돼요.</p></div><button class="btn primary full" id="confirm-practice-test">실전 시작하기</button><button class="btn full" id="cancel-practice-test">설정으로 돌아가기</button>`, '실전 시작 확인');
     $('#cancel-practice-test').onclick = () => { close(); redraw(); };
@@ -964,7 +965,7 @@ function finishPracticeView() {
     try {
       leaveSession();
       A.studyView = 'vocab'; A.tab = 'practice'; A.mode = x.mode || 'write_meaning'; A.practiceRunMode = 'practice';
-      if (A.data.profile.division === 'middle') {
+      if (gradeBooks(A.data.profile.division)) {
         // V13.150 중학생도 단어 학습의 '오늘 외울 단어'로 그 판의 단어를 고른다.
         const code = String(x.range_codes?.[0] || A.middleRange || ''), ids = new Set((x.word_ids || []).filter(Boolean));
         const lessonWords = isSharedCode(A, code) ? sharedWords(A, code) : A.data.books.flatMap(book => book.words || []).filter(word => String(word.range_code) === code);

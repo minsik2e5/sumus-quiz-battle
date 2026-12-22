@@ -14,7 +14,8 @@ import { randomUUID } from 'node:crypto';
 import { hashToken, passwordHash, verifyPassword } from './auth.mjs';
 
 const fail = (message, status = 400) => { throw Object.assign(new Error(message), { status }); };
-const DIVISIONS = ['middle', 'high'];
+// V13.262 부 목록은 public/modules/school-classes.js 한 곳(초등 · 중등 · 고등).
+import { DIVISIONS } from '../public/modules/school-classes.js';
 export const ROLE_LABEL = { admin: '관리자', teacher: '선생님' };
 export const ADMIN_ONLY_MESSAGE = '관리자만 할 수 있는 일이에요. 관리자 선생님께 부탁해 주세요.';
 export const MUST_CHANGE_MESSAGE = '처음 비밀번호를 새 비밀번호로 바꾼 뒤에 쓸 수 있어요.';
@@ -163,7 +164,7 @@ export function normalizeTeacherScope(state, profile) {
   if (isAdmin(profile)) {
     for (const s of active) if (!ids.includes(s.id)) ids.push(s.id);
     profile.school_ids = ids;
-    if (!Array.isArray(profile.division_ids) || !profile.division_ids.includes('middle') || !profile.division_ids.includes('high')) profile.division_ids = ['middle', 'high'];
+    if (!Array.isArray(profile.division_ids) || DIVISIONS.some(d => !profile.division_ids.includes(d))) profile.division_ids = [...DIVISIONS];
     if (!DIVISIONS.includes(profile.active_division)) profile.active_division = 'high';
   } else {
     profile.school_ids = ids.filter(id => active.some(s => s.id === id));

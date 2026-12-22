@@ -1,5 +1,5 @@
 import { PRACTICE_TYPES, dayKey } from './core.js';
-import { schoolClasses } from './school-classes.js';
+import { schoolClasses, DIVISIONS, divisionShort, nextClassOf } from './school-classes.js';
 import { icon, esc, num, date, recordRangeLabel, scope, empty, $, $$ } from './ui.js';
 import { avatar } from './character.js';
 import { getRanges, periodGroups } from './student.js';
@@ -83,7 +83,7 @@ function scopeBar(A, all) {
     const items = list.filter(s => s.division === division);
     return items.length ? `<span class="tt-scope-group" role="group" aria-label="${label}"><small aria-hidden="true">${label}</small>${items.map(s => `<button type="button" data-scope="${esc(s.id)}" class="${!all && s.id === active ? 'on' : ''}" aria-pressed="${!all && s.id === active}">${esc(s.name)}</button>`).join('')}</span>` : '';
   };
-  return `<div class="tt-scope" role="group" aria-label="보는 범위"><button type="button" data-scope="all" class="${all ? 'on' : ''}" aria-pressed="${all}">전체</button>${group('middle', '중등')}${group('high', '고등')}</div>`;
+  return `<div class="tt-scope" role="group" aria-label="보는 범위"><button type="button" data-scope="all" class="${all ? 'on' : ''}" aria-pressed="${all}">전체</button>${DIVISIONS.map(d => group(d, divisionShort(d))).join('')}</div>`; // V13.262 초등 · 중등 · 고등
 }
 function classBar(A) {
   const classes = divisionClasses(A), cur = scopeClass(A);
@@ -159,7 +159,7 @@ const emptyLine = (title, sub = '') => `<p class="tt-empty">${title}${sub ? ` <s
 function pickSchoolPage(A, { what, why, count }) {
   const ov = teacherOverview(), rows = ov.data?.schools || allSchools(A).map(s => ({ id: s.id, name: s.name, division: s.division }));
   return `<section class="panel tt-pick"><div class="panel-head"><div><h2>학교를 골라 주세요</h2><span>${why}</span></div></div>
-    <div class="tt-pick-list">${rows.map(r => `<button type="button" data-scope="${esc(r.id)}"><b>${esc(r.name)}</b><small>${r.division === 'middle' ? '중등' : '고등'}</small>${count ? `<span>${count(r)}</span>` : ''}${icon('chevron')}</button>`).join('')}</div>
+    <div class="tt-pick-list">${rows.map(r => `<button type="button" data-scope="${esc(r.id)}"><b>${esc(r.name)}</b><small>${divisionShort(r.division)}</small>${count ? `<span>${count(r)}</span>` : ''}${icon('chevron')}</button>`).join('')}</div>
     ${ov.error ? `<p class="tt-empty" role="alert">${esc(ov.error)}</p>` : ''}
     <p class="tt-note">${what}</p></section>`;
 }
@@ -377,7 +377,7 @@ function schoolTable() {
       <div class="panel-head"><div><h2>학교별</h2><span>줄을 누르면 그 학교 화면으로 가요</span></div></div>
       <div class="tt-school-rows" role="table" aria-label="학교별 숫자">
         <div class="tt-school-row head" role="row"><span role="columnheader">학교</span><span role="columnheader">학생</span><span role="columnheader">오늘 공부</span><span role="columnheader">이번 주 단어</span><span role="columnheader">평균 정답률</span></div>
-        ${schools.length ? schools.map(r => `<button type="button" class="tt-school-row" role="row" data-scope="${esc(r.id)}"><b role="cell">${esc(r.name)}<small>${r.division === 'middle' ? '중등' : '고등'}</small></b><span role="cell" data-label="학생">${num(r.students)}명</span><span role="cell" data-label="오늘 공부">${num(r.today)}명</span><span role="cell" data-label="이번 주 단어">${num(r.week_correct)}개</span><span role="cell" data-label="평균 정답률">${r.accuracy ? `${num(r.accuracy)}%` : '-'}</span></button>`).join('') : emptyLine(data ? '맡은 학교가 없어요.' : '불러오는 중…')}
+        ${schools.length ? schools.map(r => `<button type="button" class="tt-school-row" role="row" data-scope="${esc(r.id)}"><b role="cell">${esc(r.name)}<small>${divisionShort(r.division)}</small></b><span role="cell" data-label="학생">${num(r.students)}명</span><span role="cell" data-label="오늘 공부">${num(r.today)}명</span><span role="cell" data-label="이번 주 단어">${num(r.week_correct)}개</span><span role="cell" data-label="평균 정답률">${r.accuracy ? `${num(r.accuracy)}%` : '-'}</span></button>`).join('') : emptyLine(data ? '맡은 학교가 없어요.' : '불러오는 중…')}
       </div>
     </section></details>`;
 }
@@ -434,9 +434,11 @@ function classMovePanel(A) {
   if (!isAdminTeacher(A)) return ''; // V13.258 반 전체 학년 올리기는 관리자만(서버도 막는다)
   const classes = divisionClasses(A);
   if (classes.length < 2) return '';
-  const form = A.classMove ||= { from: classes[classes.length - 2], to: classes[classes.length - 1] };
+  // V13.262 새 반은 학년 순서의 다음 반(초5 → 초6 → 예비중1, 중1 → 중2 → 중3 → 예비고1). 처음에는 맨 끝 바로 앞 반 → 맨 끝 반.
+  const ref = { id: A.data.profile.active_school_id, division: A.data.profile.active_division };
+  const form = A.classMove ||= { from: classes[classes.length - 2], to: nextClassOf(ref, classes[classes.length - 2]) || classes[classes.length - 1] };
   if (!classes.includes(form.from)) form.from = classes[classes.length - 2];
-  if (!classes.includes(form.to)) form.to = classes[classes.length - 1];
+  if (!classes.includes(form.to)) form.to = nextClassOf(ref, form.from) || classes[classes.length - 1];
   const counts = c => A.data.profiles.filter(p => p.class_name === c && !p.preview_owner_id).length;
   const opt = sel => classes.map(c => `<option value="${esc(c)}" ${c === sel ? 'selected' : ''}>${esc(c)} (${num(counts(c))}명)</option>`).join('');
   const v = A.classMovePreview && A.classMovePreview.from === form.from && A.classMovePreview.to === form.to && A.classMovePreview.school_id === A.data.profile.active_school_id ? A.classMovePreview : null;
@@ -454,7 +456,7 @@ function classMovePanel(A) {
       </ul>
       <button type="button" class="btn primary" data-class-move-go ${blocked ? 'disabled' : ''}>${esc(v.from)} ${num(v.count)}명을 ${esc(v.to)}(으)로 옮기기</button>
     </div>`;
-  return `<section class="panel class-move-v13249" id="class-move"><div class="panel-head"><div><h2>반 전체 학년 올리기</h2><span>${esc(A.school || '')} 한 반 학생을 한꺼번에 다른 반으로 옮겨요 · 같은 학교 안에서만</span></div></div>
+  return `<section class="panel class-move-v13249" id="class-move"><div class="panel-head"><div><h2>반 전체 학년 올리기</h2><span>${esc(A.school || '')} 한 반 학생을 한꺼번에 다른 반으로 옮겨요 · 같은 학교 안에서만 · 높은 반부터(예비중1 → 초6 → 초5, 예비고1 → 중3 → 중2 → 중1)</span></div></div>
     <div class="class-move-pick"><label class="field"><span>옮길 반</span><select id="class-move-from" aria-label="옮길 반">${opt(form.from)}</select></label><span class="class-move-arrow" aria-hidden="true">→</span><label class="field"><span>새 반</span><select id="class-move-to" aria-label="새 반">${opt(form.to)}</select></label><button type="button" class="btn secondary" data-class-move-preview-btn>미리보기</button></div>
     ${box}
   </section>`;
@@ -474,7 +476,7 @@ function signupCodePanel(A) {
 const aliasSourceLabel = source => source === 'appeal' ? '학생 이의제기' : source === 'teacher' ? '선생님 추가' : '기존 허용답';
 export function vocabTable(A) {
   const q = (A.vocabSearch || '').toLowerCase(), { words } = getRanges(A, A.school, null, { shared: false });
-  const middle = A.data.profile.active_division === 'middle';
+  const middle = A.data.profile.active_division !== 'high'; // V13.262 초등도 반(학년)마다 책이 갈린다
   const list = words.filter(w => {
     const searchMatch = `${w.word} ${w.meaning}`.toLowerCase().includes(q);
     const rangeMatch = !A.vocabRange || w.range_code === A.vocabRange;
@@ -513,10 +515,10 @@ const booksTabs = A => wordsHome(A) + subTabs(A, [['books', '단어 데이터'],
 const pickForBooks = A => pickSchoolPage(A, { why: '단어장과 범위 이름(24번 · 1과 …)이 학교마다 달라서, 학교를 하나 골라서 봐요.', what: '숫자는 그 학교에서 처리할 뜻 이의제기예요.', count: r => r.disputes ? `이의제기 ${num(r.disputes)}건` : '' });
 function books(A) {
   if (teacherAllView(A)) return wordsHome(A) + pickForBooks(A);
-  const middle = A.data.profile.active_division === 'middle';
+  const middle = A.data.profile.active_division !== 'high'; // V13.262 초등도 반(학년)마다 책이 갈린다
   // 중등 학년(중2 · 중3 …)은 위쪽 반 칩으로 고른다.
   A.vocabGrade = middle ? scopeClass(A) : '';
-  const importButton = middle && isAdminTeacher(A) ? `<button class="btn primary" data-action="vocab-import">${icon('plus')} 단어 파일 등록</button>` : '';
+  const importButton = A.data.profile.active_division === 'middle' && isAdminTeacher(A) ? `<button class="btn primary" data-action="vocab-import">${icon('plus')} 단어 파일 등록</button>` : '';
   return `${booksTabs(A)}<div class="toolbar books-toolbar-v1375"><div class="search">${icon('search')}<input id="vocab-search" aria-label="단어 검색" placeholder="영어 또는 뜻 검색" value="${esc(A.vocabSearch || '')}"></div>${importButton}</div><section class="panel" id="vocab-table">${vocabTable(A)}</section>`;
 }
 function disputes(A) {
