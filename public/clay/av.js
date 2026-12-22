@@ -46,17 +46,23 @@ window.AV = (() => {
   }
 
   // ── 그림 만들기 (한 번에 하나씩, 화면이 멈칫하지 않게 사이사이 쉬면서) ──
-  const SIZE = 128;                 // 그림 기본 크기(px, 화면 배율 2 이면 256)
+  // 크기 단계: 화면에 그려지는 실제 픽셀(키 × 캔버스 배율)에 맞는 단계로 만든다. 작은 그림을 늘리면 흐려지기 때문.
+  // 한 (캐릭터, 자세)에는 지금까지 필요했던 가장 큰 단계 하나만 남긴다(작게 그릴 때는 큰 그림을 줄여 씀).
+  const TIERS = [128, 256, 384], FILL = 0.72;   // FILL = 그림 칸에서 캐릭터가 차지하는 키 비율(대략)
+  const tierFor = (px) => TIERS.find((t) => t >= px) || TIERS[TIERS.length - 1];
   const sigOf = (s) => JSON.stringify(s);
-  const CACHE = new Map();          // key → { img, bx, by, bw, bh } | 'wait' | 'fail'
+  const CACHE = new Map();          // key → { best: { img, bx, by, bw, bh, size } | null, req: 요청한 가장 큰 단계, fail }
   const queue = []; let busy = false, clayP = null;
   const loadClay = () => (clayP ||= import('/clay/clay.js').catch((e) => { console.warn('[AV] clay.js', e); return null; }));
   function keyOf(s, pose) { return sigOf(s) + '|' + pose; }
-  function request(s, pose, front) {
-    const k = keyOf(s, pose);
-    if (CACHE.has(k)) return;
-    CACHE.set(k, 'wait');
-    (front ? queue.unshift : queue.push).call(queue, { k, s, pose });
+  function request(k, s, pose, size, front) {
+    let e = CACHE.get(k);
+    if (!e) CACHE.set(k, (e = { best: null, req: 0, fail: false }));
+    if (e.fail || e.req >= size) return;
+    e.req = size;
+    const job = { k, s, pose, size }, i = queue.findIndex((j) => j.k === k);
+    if (i >= 0) queue.splice(i, 1);   // 같은 그림의 작은 단계 요청은 버린다
+    (front ? queue.unshift : queue.push).call(queue, job);
     pump();
   }
   function pump() {
@@ -65,13 +71,14 @@ window.AV = (() => {
     const job = queue.shift();
     loadClay().then(async (clay) => {
       if (!clay) throw new Error('no clay');
-      const url = await clay.avatarImage(job.s, SIZE, POSES[job.pose] || {});
+      const url = await clay.avatarImage(job.s, job.size, POSES[job.pose] || {});
       const img = new Image(); img.decoding = 'async';
       await new Promise((ok, no) => { img.onload = ok; img.onerror = no; img.src = url; });
-      CACHE.set(job.k, trim(img));
-    }).catch((e) => { CACHE.set(job.k, 'fail'); }).finally(() => { busy = false; setTimeout(pump, document.hidden ? 400 : 16); });
+      const e = CACHE.get(job.k), t = trim(img); t.size = job.size;
+      if (e && (!e.best || e.best.size < job.size)) e.best = t;
+    }).catch((err) => { const e = CACHE.get(job.k); if (e && !e.best) e.fail = true; }).finally(() => { busy = false; setTimeout(pump, document.hidden ? 400 : 16); });
   }
-  // 그림에서 실제로 칠해진 부분(투명 아닌 곳)의 상자 → 발 위치·키를 정확히 맞춘다
+  // 그림에서 실제로 칠해진 부분(투명 아닌 곳)만 잘라 둔다 → 발 위치·키를 정확히 맞추고 메모리도 아낀다
   function trim(img) {
     const w = img.naturalWidth, h = img.naturalHeight;
     const c = document.createElement('canvas'); c.width = w; c.height = h;
@@ -82,19 +89,21 @@ window.AV = (() => {
       for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (d[(y * w + x) * 4 + 3] > 40) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
     } catch (e) { }
     if (x1 < 0) { x0 = 0; y0 = 0; x1 = w - 1; y1 = h - 1; }
-    return { img: c, bx: x0, by: y0, bw: x1 - x0 + 1, bh: y1 - y0 + 1 };
+    const bw = x1 - x0 + 1, bh = y1 - y0 + 1, out = document.createElement('canvas'); out.width = bw; out.height = bh;
+    out.getContext('2d').drawImage(c, x0, y0, bw, bh, 0, 0, bw, bh);
+    return { img: out, bx: 0, by: 0, bw, bh };
   }
-  /** 준비된 그림 (없으면 만들기 시작하고 null) */
-  function sprite(s, pose = 'idle', front = false, lazy = false) {
+  /** 준비된 그림 (모자라면 더 큰 그림을 만들기 시작). px = 화면에 그려질 키(실제 픽셀) */
+  function sprite(s, pose = 'idle', front = false, lazy = false, px = 128) {
     if (!isSpec(s)) return null;
     if (!POSES[pose]) pose = 'idle';
-    const v = CACHE.get(keyOf(s, pose));
-    if (v && v.img) return v;
-    if (!v && !lazy) request(s, pose, front);
-    return null;
+    const k = keyOf(s, pose), e = CACHE.get(k), size = tierFor(px / FILL);
+    if (!lazy && (!e || e.req < size)) request(k, s, pose, size, front);
+    return e && e.best;
   }
-  /** 미리 만들어 두기 (대기실 등) */
-  function warm(s, poses = ['idle'], front = false) { if (isSpec(s)) poses.forEach((p) => sprite(s, p, front)); }
+  const dpr = () => Math.min(3, window.devicePixelRatio || 1);
+  /** 미리 만들어 두기 (대기실 등). px = 화면에 그려질 키(CSS px) */
+  function warm(s, poses = ['idle'], front = false, px = 110) { if (isSpec(s)) poses.forEach((p) => sprite(s, p, front, false, px * dpr())); }
   /** 아직 만들 그림이 남았는지 */
   const pending = () => queue.length + (busy ? 1 : 0);
 
@@ -116,8 +125,10 @@ window.AV = (() => {
   function draw(ctx, s, x, y, h, o = {}) {
     s = isSpec(s) ? s : random(s);
     const pose = o.pose || 'idle';
-    let sp = sprite(s, pose, o.front, o.lazy);
-    if (!sp && pose !== 'idle') sp = sprite(s, 'idle', o.front, o.lazy);   // 그 자세가 아직이면 기본 자세로
+    const t = ctx.getTransform ? ctx.getTransform() : null, scale = t ? Math.hypot(t.a, t.b) : dpr();
+    const px = h * scale * Math.max(Math.abs(o.sx || 1), Math.abs(o.sy || 1));   // 실제로 그려질 픽셀 키
+    let sp = sprite(s, pose, o.front, o.lazy, px);
+    if (!sp && pose !== 'idle') sp = sprite(s, 'idle', o.front, o.lazy, px);   // 그 자세가 아직이면 기본 자세로
     const sx = o.sx || 1, sy = o.sy || 1;
     ctx.save();
     if (o.alpha != null) ctx.globalAlpha *= o.alpha;
@@ -133,7 +144,7 @@ window.AV = (() => {
     return y - h * sy;
   }
   /** 그림 폭/키 비율 (그림이 없으면 1) */
-  function aspect(s, pose = 'idle') { const v = CACHE.get(keyOf(isSpec(s) ? s : random(s), pose)); return v && v.img ? v.bw / v.bh : 1; }
+  function aspect(s, pose = 'idle') { const v = CACHE.get(keyOf(isSpec(s) ? s : random(s), pose)); return v && v.best ? v.best.bw / v.best.bh : 1; }
 
   /** <img> 나 칸에 캐릭터 그림(정지)을 넣기 — 입장 화면 미리보기 */
   async function fill(el, s, size = 160, pose = 'idle') {
@@ -142,7 +153,7 @@ window.AV = (() => {
     const clay = await loadClay();
     if (!clay || el.dataset.av !== sig) return;
     try {
-      const url = await clay.avatarImage(s, size, POSES[pose] || {});
+      const url = await clay.avatarImage(s, Math.round(size * Math.min(2, dpr()) / 32) * 32, POSES[pose] || {});
       if (el.dataset.av !== sig) return;
       el.innerHTML = `<img alt="" src="${url}" style="width:100%;height:100%;object-fit:contain;display:block">`;
     } catch (e) { }
