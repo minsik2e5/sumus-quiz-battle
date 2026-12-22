@@ -216,7 +216,7 @@ export const BOOKS = [
     ],
   },
   {
-    id: "h1-core-200", name: "고1 필수 어휘 200", level: "고1",
+    id: "h1-core-200", name: "고1 필수 어휘 200", level: "중3",
     words: [
       { n: 1, word: "achieve", pos: "동", meaning: "성취하다", pic: "🏔️🚩" },
       { n: 2, word: "acquire", pos: "동", meaning: "습득하다", pic: "🧠➕" },

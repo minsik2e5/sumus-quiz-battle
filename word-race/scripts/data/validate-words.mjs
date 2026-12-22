@@ -7,7 +7,7 @@ const err = (m) => errors.push(m);
 const POS = new Set(['동', '명', '형', '부', '']);
 const EXPECT = {
   'm3-basic-200': { count: 200, level: '중3', pos: true },
-  'h1-core-200': { count: 200, level: '고1', pos: true },
+  'h1-core-200': { count: 200, level: '중3', pos: true },
   'common-english2-ybm-park-2022': { count: 144, level: '고1', unit: true },
   'common-english2-ybm-kim-2022': { count: 180, level: '고1', unit: true },
   'incheon-g1-sep-2025-selected': { count: 214, level: '고1', unit: true },

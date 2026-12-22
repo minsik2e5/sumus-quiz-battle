@@ -52,7 +52,7 @@ word-race/
 export const BOOKS = [
   { id: 'm3-basic-200', name: '중3 기초 어휘 200', level: '중3',
     words: [ { n: 1, word: 'accept', pos: '동', meaning: '받아들이다', pic: '🤝' }, ... ] },
-  { id: 'h1-core-200', name: '고1 필수 어휘 200', level: '고1', words: [...] },
+  { id: 'h1-core-200', name: '고1 필수 어휘 200', level: '중3', words: [...] },
   ...(기존 voca 앱 교재들도 추가: ../data/v09-authoritative-books.json → 같은 형식, pos 없으면 '')
 ];
 ```

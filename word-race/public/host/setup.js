@@ -22,7 +22,7 @@ const DEFAULTS = {
   classId: '', prizes: { first: 30, second: 20, third: 10, join: 5 },
   gMode: 'off', gParts: [], gTypes: ['choose', 'concept', 'error', 'blank', 'classify', 'ox'], gEvery: 3, gCount: 15,
   // 이번 게임 구성: 단어 / 문법 / 지문 켜기 + 문제 수 + 섞는 순서
-  useWords: true, gOn: false, pOn: false, pCount: 10, pParts: [], pTypes: ['choose', 'ox', 'blank', 'concept'], mixOrder: 'mix', leftTab: 'words',
+  useWords: true, gOn: false, pOn: false, pCount: 10, pParts: [], pTypes: ['choose', 'ox', 'blank', 'concept'], mixOrder: 'mix', leftTab: 'words', gtab: '',
   // 게임 방식: classic(기본) | bell(골든벨: 목숨 lives 개, 개인전만, 중간 순위·상식 없음) | race(카트 레이스: 개인전만, 중간 순위·마지막 2배 없음)
   //          | boss(협동 보스전: 반 전체가 까먹구름 공격, 개인전으로 진행, 중간 순위·마지막 2배 없음)
   style: 'classic', lives: 2, revive: true,   // tile(사라지는 땅): 탈락 뒤 부활 가능 여부
@@ -108,6 +108,12 @@ export function createSetup(root, { books, trivia, triviaCats, defaultTime, onCh
         books.push(b);
       }
       S.pParts = (S.pParts || []).filter(k => pParts().some(pt => pt.key === k));
+      // 지난번에 고른 교재가 비공개 묶음이었으면 이제 받았으니 다시 고른다
+      if (!touched && wantBook && wantBook !== S.bookId && books.some(b => b.id === wantBook)) {
+        S.books = wantBooks.filter(id => books.some(b => b.id === id));
+        selectBook(wantBook);
+      }
+      wantBook = '';
       renderBooks(); renderLeft(); renderOpts(); changed();
     } catch (e) { console.warn('packs', e); }
   }
@@ -133,6 +139,8 @@ export function createSetup(root, { books, trivia, triviaCats, defaultTime, onCh
   const rosterOf = id => students.filter(s => s.classId === id).sort((a, b) => (parseInt(a.num, 10) || 0) - (parseInt(b.num, 10) || 0) || String(a.num).localeCompare(String(b.num)));
   const className = () => (tToken && S.classId ? classes.find(c => c.id === S.classId)?.name || '' : '');
 
+  // 지난번에 고른 교재가 로그인 후에 오는 비공개 교재면, 받은 뒤 되돌려 놓으려고 기억해 둔다
+  let wantBook = S.bookId, wantBooks = Array.isArray(S.books) ? [...S.books] : [];
   if (!books.some(b => b.id === S.bookId)) S.bookId = books[0]?.id || '';
   if (!Array.isArray(S.kinds) || !S.kinds.length) S.kinds = ['mc_en_ko'];
   // 합쳐서 낼 교재들 (범위는 교재마다 따로 저장)
@@ -146,7 +154,7 @@ export function createSetup(root, { books, trivia, triviaCats, defaultTime, onCh
   let book = null, sel = new Set(), sample = null, lastClickN = null;
   let room = { code: '', joinUrl: '', count: 0 };
   let view = 'new', viewAuto = true;       // home(시작 화면) | new(새 수업)
-  let advOpen = false, booksAll = false, pickerOpen = false, gridDirty = true;
+  let advOpen = false, pickerOpen = false, gridDirty = true;
   let touched = false;                     // 선생님이 만지기 전에는 기억 칸에 아무것도 쓰지 않는다 (처음 방문 = 바로 새 수업)
 
   const emit = debounce(() => onChange?.(buildConfig()), 450);
@@ -185,6 +193,7 @@ export function createSetup(root, { books, trivia, triviaCats, defaultTime, onCh
         <section class="card hexc" id="sHexc" hidden></section>
         <section class="card pickc" id="sPickc">
           <div class="eaten-card" id="sEaten" hidden></div>
+          <div class="gtrow"><div class="gtabs" id="sGrades" role="tablist" aria-label="학년"></div><div class="sx-also" id="sAlso" hidden></div></div>
           <div class="sx-books" id="sBooks"></div>
           <div class="sx-rng">
             <div class="rchips" id="sChips"></div>
@@ -231,18 +240,38 @@ export function createSetup(root, { books, trivia, triviaCats, defaultTime, onCh
   const pk = $('#sPicker', root);
 
   /* ---------------- 교재 ---------------- */
+  // 학년 탭: 중2 · 중3 · 고1 · 고2 · 교재(시중 단어장처럼 학년에 묶이지 않는 것)
+  const GTABS = ['중2', '중3', '고1', '고2', '교재'];
+  const tabOf = b => (GTABS.includes(b.tab) ? b.tab : GTABS.includes(b.level) ? b.level : '교재');
+  const curTab = () => (GTABS.includes(S.gtab) ? S.gtab : book ? tabOf(book) : '고1');
+  const bookMeta = b => {
+    const rest = b.name.split(' · ').slice(1).join(' · ');
+    const u = b.units ? (b.units.every(x => /^DAY\b/i.test(x)) ? `DAY ${b.units.length}` : `${b.units.length}단원`) : '';
+    return [rest, `${b.words.length.toLocaleString('ko-KR')}개`, u].filter(Boolean).join(' · ');
+  };
   function renderBooks() {
-    const vis = books.filter((b, i) => booksAll || i < 3 || S.books.includes(b.id));
-    const more = books.length > vis.length ? '+ 더 보기' : booksAll && books.length > 3 ? '접기' : '';
+    const tab = curTab();
+    $('#sGrades', root).innerHTML = GTABS.map(g => {
+      const k = books.filter(b => tabOf(b) === g && S.books.includes(b.id)).length;
+      return `<button class="gt ${g === tab ? 'on' : ''}" role="tab" aria-selected="${g === tab}" data-gtab="${g}">${g}${k ? `<i class="num" title="고른 교재 ${k}권">${k}</i>` : ''}</button>`;
+    }).join('');
+    const vis = books.filter(b => tabOf(b) === tab);
+    $('#sBooks', root).classList.toggle('many', vis.length > 6);
     $('#sBooks', root).innerHTML = vis.map(b => {
       const inc = S.books.includes(b.id);
       return `
       <button class="bk ${b.id === S.bookId ? 'on' : ''} ${inc ? 'inc' : ''}" data-book="${esc(b.id)}">
-        <small>${esc(b.level || '단어')}</small>
+        ${b.level && b.level !== tab ? `<small>${esc(b.level)}</small>` : ''}
         <b>${esc(b.name.split(' · ')[0])}</b>
+        <em>${esc(bookMeta(b))}</em>
         <span class="incb" data-inc="${esc(b.id)}" title="${inc ? '이 교재 빼기' : '이 교재도 합치기'}">${icon(inc ? 'check' : 'plus', '', 3)}</span>
       </button>`;
-    }).join('') + (more ? `<button class="bk more" data-act="booksMore">${more}</button>` : '');
+    }).join('') || `<div class="bk-empty">${!tToken && (tab === '교재' || tab === '고2') ? '선생님으로 로그인하면 올려 둔 교재가 보여요' : tToken && !packsLoaded ? '교재를 불러오는 중이에요' : tab === '교재' ? '아직 올려 둔 교재가 없어요' : `아직 ${esc(tab)} 교재가 없어요`}</div>`;
+    // 다른 탭에서 함께 고른 교재: 안 보이는 채로 섞여 나가지 않게 여기에 표시 (누르면 뺀다)
+    const also = books.filter(b => S.books.includes(b.id) && tabOf(b) !== tab);
+    const box = $('#sAlso', root);
+    box.hidden = !also.length;
+    box.innerHTML = also.length ? `<span>함께 내는 교재</span>` + also.map(b => `<button class="also" data-book="${esc(b.id)}" title="누르면 이 교재를 빼요"><span data-inc="${esc(b.id)}"><b>${esc(tabOf(b))}</b>${esc(b.name.split(' · ')[0])}${icon('x', '', 3)}</span></button>`).join('') : '';
   }
 
   books.forEach(b => {
@@ -271,6 +300,7 @@ export function createSetup(root, { books, trivia, triviaCats, defaultTime, onCh
     if (!S.books.includes(id)) S.books.push(id);
     book = books.find(b => b.id === id) || books[0];
     if (!book) return;
+    if (book.id === id) S.gtab = tabOf(book);   // 아직 안 받은(로그인 후 오는) 교재면 탭은 그대로 둔다
     const savedSel = lsGet('wr.sel.' + book.id, null);
     const nset = new Set(book.words.map(w => w.n));
     if (Array.isArray(savedSel)) sel = new Set(savedSel.filter(n => nset.has(n)));
@@ -348,7 +378,32 @@ export function createSetup(root, { books, trivia, triviaCats, defaultTime, onCh
 
   function renderChips() {
     const gs = chipGroups();
-    $('#sChips', root).innerHTML = gs.map((g, i) => `<button class="rc" data-chip="${i}">${esc(g.label)}</button>`).join('');
+    const box = $('#sChips', root);
+    if (bigUnits(gs)) {   // DAY 가 수십 개인 단어장: 칩 수십 개 대신 "DAY 20 ~ DAY 22" 범위 고르기
+      const picked = gs.map((g, i) => (g.ns.some(n => sel.has(n)) ? i : -1)).filter(i => i >= 0);
+      const a = picked.length ? picked[0] : 0, z = picked.length ? picked[picked.length - 1] : 0;
+      const opts = (cur) => gs.map((g, i) => `<option value="${i}"${i === cur ? ' selected' : ''}>${esc(g.label)}</option>`).join('');
+      box.innerHTML = `<span class="drange"><select id="sUFrom" aria-label="시작 단원">${opts(a)}</select><span>~</span><select id="sUTo" aria-label="끝 단원">${opts(z)}</select>
+        <button class="btn xs" data-act="uOnly" title="이 범위만 고르기">이것만</button><button class="btn xs ghost" data-act="uAdd" title="이 범위를 더 고르기">${icon('plus')}추가</button></span><span class="dsum" id="sUSum"></span>`;
+      return;
+    }
+    box.innerHTML = gs.map((g, i) => `<button class="rc" data-chip="${i}">${esc(g.label)}</button>`).join('');
+  }
+  const BIG_UNITS = 12;
+  const bigUnits = (gs) => !!(book && book.units && gs.length > BIG_UNITS);
+  // 고른 단원 요약: "DAY 20~22, DAY 30" (연속 구간으로 묶기)
+  function unitSummary(gs) {
+    const on = gs.map(g => g.ns.some(n => sel.has(n)));
+    const segs = [];
+    for (let i = 0; i < gs.length; i++) {
+      if (!on[i]) continue;
+      let j = i; while (j + 1 < gs.length && on[j + 1]) j++;
+      const tail = gs[j].label.replace(/^\D+/, '') || gs[j].label;
+      segs.push(i === j ? gs[i].label : `${gs[i].label}~${tail}`);
+      i = j;
+    }
+    if (!segs.length) return '고른 단원 없음';
+    return segs.slice(0, 3).join(', ') + (segs.length > 3 ? ` 외 ${segs.length - 3}곳` : '');
   }
 
   // 고른 단어 표시만 다시 칠하기 (저장·전송 없음)
@@ -364,6 +419,7 @@ export function createSetup(root, { books, trivia, triviaCats, defaultTime, onCh
       }
     }
     const gs = chipGroups();
+    const us = $('#sUSum', root); if (us) us.textContent = unitSummary(gs);
     $$('.rc', root).forEach((c, i) => {
       if (!gs[i]) return;
       const k = gs[i].ns.filter(n => sel.has(n)).length;
@@ -817,7 +873,7 @@ export function createSetup(root, { books, trivia, triviaCats, defaultTime, onCh
     return [names.length ? names[0] + (names.length > 1 ? ` 외 ${names.length - 1}권` : '') : '', total ? `${total}문제` : '', `약 ${mins}분`].filter(Boolean).join(' · ');
   }
   function snapshot() {
-    const { fold, leftTab, season, examDate, ...rest } = S;   // 시즌 설정은 수업마다가 아니라 공통
+    const { fold, leftTab, gtab, season, examDate, ...rest } = S;   // 시즌 설정은 수업마다가 아니라 공통
     const selMap = {};
     for (const b of incBooks()) selMap[b.id] = [...selOf(b)];
     const c = info();
@@ -832,7 +888,7 @@ export function createSetup(root, { books, trivia, triviaCats, defaultTime, onCh
     touched = true;
     if (book) lsSet('wr.sel.' + book.id, [...sel]);
     book = null;
-    const keep = { fold: S.fold, leftTab: S.leftTab, season: S.season, examDate: S.examDate };
+    const keep = { fold: S.fold, leftTab: S.leftTab, gtab: S.gtab, season: S.season, examDate: S.examDate };
     const time = { ...S.time, ...(snap.time || {}) };
     for (const k of Object.keys(S)) delete S[k];
     Object.assign(S, structuredClone(DEFAULTS), snap, { time, prizes: { ...DEFAULTS.prizes, ...(snap.prizes || {}) } }, keep);
@@ -937,7 +993,7 @@ export function createSetup(root, { books, trivia, triviaCats, defaultTime, onCh
   /* ---------------- 클릭 처리 ---------------- */
   root.addEventListener('click', async e => {
     if (e.target === pk) { closePicker(); return; }
-    const t = e.target.closest('[data-book],[data-chip],[data-rel],[data-act],[data-set],[data-step],[data-tog],[data-kind],[data-cls],[data-gpart],[data-gtype],[data-ppart],[data-ptype],[data-ltab],[data-mix],[data-sload],[data-sdel]');
+    const t = e.target.closest('[data-book],[data-chip],[data-rel],[data-act],[data-set],[data-step],[data-tog],[data-kind],[data-cls],[data-gpart],[data-gtype],[data-ppart],[data-ptype],[data-ltab],[data-gtab],[data-mix],[data-sload],[data-sdel]');
     if (!t || !root.contains(t) || t.disabled) return;
     if (t.closest('#sTrivia') || t.closest('#sSave')) return;
     viewAuto = false;
@@ -954,6 +1010,7 @@ export function createSetup(root, { books, trivia, triviaCats, defaultTime, onCh
     if (t.dataset.cls != null) { S.classId = t.dataset.cls; renderOpts(); changed(); return; }
     const toggleIn = (arr, id) => (arr.includes(id) ? arr.filter(x => x !== id) : [...arr, id]);
     const after = () => { renderLeft(); renderOpts(); changed(); };
+    if (t.dataset.gtab) { S.gtab = t.dataset.gtab; renderBooks(); persist(); return; }
     if (t.dataset.ltab) { S.leftTab = t.dataset.ltab; renderLeft(); persist(); return; }
     if (t.dataset.mix) { const k = t.dataset.mix; S[k] = !S[k]; if (k === 'gOn' && S.gOn && !S.gParts.length) { S.leftTab = 'grammar'; openPicker('grammar'); } if (k === 'pOn' && S.pOn && !S.pParts.length) { S.leftTab = 'passage'; openPicker('passage'); } after(); return; }
     if (t.dataset.gpart) { S.gParts = toggleIn(S.gParts, t.dataset.gpart); if (S.gParts.length) S.gOn = true; after(); return; }
@@ -1009,7 +1066,15 @@ export function createSetup(root, { books, trivia, triviaCats, defaultTime, onCh
       if (a > b) [a, b] = [b, a];
       return vis().filter(w => w.n >= a && w.n <= b).map(w => w.n);
     };
-    if (act === 'addRange') { setRange(fromTo(), true); syncSel(); }
+    const unitRange = () => {
+      const gs = chipGroups(); let a = +$('#sUFrom', root).value || 0, b = +$('#sUTo', root).value || 0;
+      if (a > b) { [a, b] = [b, a]; $('#sUFrom', root).value = a; $('#sUTo', root).value = b; }
+      openUnits = new Set(gs.slice(a, Math.min(b, a + 2) + 1).map(g => g.label)); gridDirty = true;
+      return gs.slice(a, b + 1).flatMap(g => g.ns);
+    };
+    if (act === 'uOnly') { const ns = unitRange(); if (S.rel === 'all' || !book.hasRel) sel.clear(); else setRange(vis().map(w => w.n), false); setRange(ns, true); if (pickerOpen) renderGrid(); syncSel(); }
+    else if (act === 'uAdd') { setRange(unitRange(), true); if (pickerOpen) renderGrid(); syncSel(); }
+    else if (act === 'addRange') { setRange(fromTo(), true); syncSel(); }
     else if (act === 'onlyRange') { sel.clear(); setRange(fromTo(), true); syncSel(); }
     else if (act === 'all') { setRange(vis().map(w => w.n), true); syncSel(); }
     else if (act === 'none') { if (S.rel === 'all' || !book.hasRel) sel.clear(); else setRange(vis().map(w => w.n), false); sample = null; syncSel(); }
@@ -1021,7 +1086,6 @@ export function createSetup(root, { books, trivia, triviaCats, defaultTime, onCh
     else if (act === 'eatenX') { try { localStorage.removeItem(EATEN_KEY(className())); } catch { /* */ } renderEaten(); }
     else if (act === 'examX') { S.examDate = ''; renderAdv(); changed(); }
     else if (act === 'adv') { advOpen = !advOpen; renderAdv(); }
-    else if (act === 'booksMore') { booksAll = !booksAll; renderBooks(); }
     else if (act === 'picker') openPicker(t.dataset.tab);
     else if (act === 'pickClose') closePicker();
     else if (act === 'saveSet') openSave();

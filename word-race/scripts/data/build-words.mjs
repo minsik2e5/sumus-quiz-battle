@@ -74,7 +74,7 @@ const vocaBooks = VOCA_IDS.map((id) => {
 
 const books = [
   { id: 'm3-basic-200', name: '중3 기초 어휘 200', level: '중3', words: m3.map((e) => ({ ...e, pic: '' })) },
-  { id: 'h1-core-200', name: '고1 필수 어휘 200', level: '고1', words: h1.map((e) => ({ ...e, pic: '' })) },
+  { id: 'h1-core-200', name: '고1 필수 어휘 200', level: '중3', words: h1.map((e) => ({ ...e, pic: '' })) },
   ...vocaBooks,
 ];
 
