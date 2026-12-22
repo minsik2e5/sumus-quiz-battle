@@ -36,7 +36,7 @@ export function sigOf(spec, size, mood = '') {
   const s = normAvatar(spec);
   const parts = [s.animal, String(s.color).replace('#', ''), ...SLOT_KEYS.map((k) => s[k])];
   if (s.outfit === 'vest') parts.push(s.vestColor.replace('#', ''), s.vestNum);
-  return `wr.av2.${parts.join('.')}.${mood || 'idle'}.${size}`;
+  return `wr.av3.${parts.join('.')}.${mood || 'idle'}.${size}`;
 }
 const hasItems = (s) => SLOT_KEYS.some((k) => s[k] && s[k] !== 'none');
 
@@ -50,8 +50,8 @@ function remember(idxKey, max, k, url) {
   while (!lsSet(k, url) && idx.length > 1) lsDel(idx.shift());
   lsSet(idxKey, JSON.stringify(idx));
 }
-// 옛 캐시(v1) 정리: 한 번만
-try { if (!lsGet('wr.av2.clean')) { JSON.parse(lsGet('wr.av.idx') || '[]').forEach(lsDel); lsDel('wr.av.idx'); lsSet('wr.av2.clean', '1'); } } catch { /* */ }
+// 옛 캐시(v1 툰 · v2 툰) 정리: 한 번만 — v3 = 부드러운 점토 그림
+try { if (!lsGet('wr.av3.clean')) { ['wr.av.idx', 'wr.av2.idx'].forEach(ix => { JSON.parse(lsGet(ix) || '[]').forEach(lsDel); lsDel(ix); }); lsDel('wr.av2.clean'); lsSet('wr.av3.clean', '1'); } } catch { /* */ }
 
 // PNG → WebP 로 줄여서 저장 (지원 안 하면 PNG 그대로)
 function compact(url) {
@@ -95,7 +95,7 @@ export function renderAvatar(spec, size = 256, { mood = '' } = {}) {
       const s = normAvatar(spec);
       const url = await clay.avatarImage(s, size, mood ? { mood } : {});
       // clay 가 아직 v2 아이템을 모르면(itemThumb 없음) 아이템 달린 그림은 저장하지 않는다
-      if (url && (typeof clay.itemThumb === 'function' || !hasItems(s))) remember('wr.av2.idx', 40, k, await compact(url));
+      if (url && (typeof clay.itemThumb === 'function' || !hasItems(s))) remember('wr.av3.idx', 40, k, await compact(url));
       return url || null;
     } catch (e) { console.warn('[play] avatarImage 실패', e); return null; }
   })).finally(() => inflight.delete(k));
