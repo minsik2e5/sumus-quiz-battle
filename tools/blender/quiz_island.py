@@ -13,7 +13,7 @@ import bpy, math, os, sys, random, tempfile
 from mathutils import Vector, Euler, Matrix
 
 argv = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []
-MODE = argv[0] if argv else 'island'
+MODE = 'lib' if __name__ != '__main__' else argv[0] if argv else 'island'   # lib = phone_bg.py 가 도우미 함수만 빌려 씀
 OUT = argv[1] if len(argv) > 1 else '/tmp/quiz_' + MODE + '.png'
 SAMPLES = int(argv[2]) if len(argv) > 2 else 128
 WIDTH = int(argv[3]) if len(argv) > 3 else (2640 if MODE == 'island' else 1920)
@@ -486,11 +486,12 @@ if MODE == 'island':
     W = WIDTH; H = round(WIDTH * (Y1 - Y0) / (X1 - X0))
     camera(X1 - X0, Y1 - Y0, (X0 + X1) / 2, (Y0 + Y1) / 2, W, H)
     light_setup(); build_island(); cycles(SAMPLES, True)
-else:
+elif MODE == 'sea':
     W = WIDTH; H = round(WIDTH * 9 / 16)
     camera(16, 9, 0, 0, W, H)   # 화면 너비 = 16 단위
     light_setup(3.0); build_sea(); cycles(SAMPLES, False)
     sc.view_settings.exposure = -0.3
-sc.render.filepath = OUT
-bpy.ops.render.render(write_still=True)
-print('WROTE', OUT, W, H)
+if MODE != 'lib':
+    sc.render.filepath = OUT
+    bpy.ops.render.render(write_still=True)
+    print('WROTE', OUT, W, H)

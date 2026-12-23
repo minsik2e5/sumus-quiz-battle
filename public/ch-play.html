@@ -8,6 +8,7 @@
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
 <link rel="stylesheet" href="/g/theme.css">
 <link rel="stylesheet" href="/clay/candy.css">
+<link rel="stylesheet" href="/clay/candy-phone.css">
 <style>
 #chw{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;padding:10px 12px calc(12px + env(safe-area-inset-bottom));gap:10px}
 #stat{width:100%;max-width:480px;display:flex;align-items:center;justify-content:space-between;font-weight:900;color:#fff;font-size:15px}
@@ -99,7 +100,7 @@ function render() {
     else if (sub === 'seat') { say.className = 'seat'; say.innerHTML = mine ? `✅ 앉았어요! ${(mine.ms / 1000).toFixed(2)}초` : '🐚 빈 조개를 탭!'; }
     const n = p.chairs || 1, cols = n <= 2 ? n : n <= 4 ? 2 : n <= 9 ? 3 : n <= 16 ? 4 : 5;
     if (!$('#shells') || $('#shells').dataset.n !== String(n)) {
-      main.innerHTML = `<div id="shells" class="${cols >= 5 ? 'n5' : ''}" data-n="${n}" style="grid-template-columns:repeat(${cols},1fr)">${Array.from({ length: n }, (_, i) => `<button class="th-big gold" data-i="${i}"><span>🐚</span><small></small></button>`).join('')}</div>`;
+      main.innerHTML = `<div id="shells" class="${cols >= 5 ? 'n5' : ''}" data-n="${n}" style="grid-template-columns:repeat(${cols},1fr)">${Array.from({ length: n }, (_, i) => `<button class="th-big gold" data-i="${i}"><span></span><small></small></button>`).join('')}</div>`;
       $('#shells').addEventListener('pointerdown', (e) => { const b = e.target.closest('button'); if (!b) return; e.preventDefault(); sit(+b.dataset.i); });
     }
     const open = sub === 'seat';
@@ -122,9 +123,9 @@ function render() {
     const c = p.cfg || {};
     return setRes(`<div class="card"><h3>🐚 의자 뺏기</h3><ol>
       <li>🎵 음악이 나오는 동안 모두 섬을 돌아요</li>
-      <li>음악이 <b style="color:#ffe15a">멈추면</b> 폰의 조개를 탭해서 앉아요</li>
+      <li>음악이 <b class="hy">멈추면</b> 폰의 조개를 탭해서 앉아요</li>
       <li>조개는 사람보다 적어요 — 못 앉으면 탈락</li>
-      <li>음악 중에 누르면 <b style="color:#ff8a9a">반칙</b> (${c.early === 'out' ? '바로 탈락' : '1초 늦게 앉기'})</li></ol>
+      <li>음악 중에 누르면 <b class="hr">반칙</b> (${c.early === 'out' ? '바로 탈락' : '1초 늦게 앉기'})</li></ol>
       <p>${c.fake === false ? '' : '가짜 멈춤에 속지 마세요! 😜'}</p></div>`);
   }
   main.innerHTML = '';

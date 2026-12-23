@@ -149,6 +149,7 @@ button{font:inherit;border:0;cursor:pointer}
 .ebox .note{margin-top:14px;font-size:13.5px;font-weight:800;color:var(--muted)}
 </style>
 <link rel="stylesheet" href="/clay/candy.css">
+<link rel="stylesheet" href="/clay/candy-phone.css">
 </head>
 <body>
 <section id="join">
@@ -178,7 +179,7 @@ button{font:inherit;border:0;cursor:pointer}
     <div class="hud"><div class="chip" id="stageChip">대기실</div><div id="scoreBox"><b id="score">0</b><em id="combo"></em></div></div>
     <div class="layer" id="lobbyCard"><div class="card">
       <h3>곧 시작해요!</h3>
-      <ol><li>두 거인이 큰 줄을 돌려요</li><li>줄이 발밑으로 올 때 <b style="color:#ffe15a">점프</b>를 톡!</li><li>줄이 땅을 칠 때 공중에 있으면 통과</li></ol>
+      <ol><li>두 거인이 큰 줄을 돌려요</li><li>줄이 발밑으로 올 때 <b class="hy">점프</b>를 톡!</li><li>줄이 땅을 칠 때 공중에 있으면 통과</li></ol>
       <p id="modeLine">아래 버튼으로 연습해 보세요</p>
     </div></div>
     <div class="layer" id="banner"><div></div></div>
@@ -580,43 +581,41 @@ addEventListener('resize', resize);
 function drawBg() {
   bg.width = cv.width; bg.height = cv.height;
   const c = bgx; c.setTransform(DPR, 0, 0, DPR, 0, 0);
-  // 노을 하늘
+  // 맑은 낮 하늘 (줄이 잘 보이게 옅은 색)
   let g = c.createLinearGradient(0, 0, 0, HORIZON);
-  g.addColorStop(0, '#2a2056'); g.addColorStop(0.45, '#7b3f7a'); g.addColorStop(0.78, '#e2735f'); g.addColorStop(1, '#f7b56a');
+  g.addColorStop(0, '#6cc6ff'); g.addColorStop(0.6, '#b4e6ff'); g.addColorStop(1, '#fff3da');
   c.fillStyle = g; c.fillRect(0, 0, W, HORIZON + 1);
-  // 별 몇 개
-  c.fillStyle = 'rgba(255,255,255,.6)';
-  for (let i = 0; i < 18; i++) { const x = (IQ.hash('s' + i) % 1000) / 1000 * W, y = (IQ.hash('y' + i) % 1000) / 1000 * HORIZON * 0.35; c.beginPath(); c.arc(x, y, i % 3 ? 0.8 : 1.3, 0, 7); c.fill(); }
   // 해
-  const sx = W * 0.66, sy = HORIZON - H * 0.02, sr = Math.min(W, H) * 0.11;
-  g = c.createRadialGradient(sx, sy, sr * 0.2, sx, sy, sr * 3.2); g.addColorStop(0, 'rgba(255,220,140,.75)'); g.addColorStop(1, 'rgba(255,170,90,0)');
+  const sx = W * 0.70, sy = HORIZON * 0.34, sr = Math.min(W, H) * 0.075;
+  g = c.createRadialGradient(sx, sy, sr * 0.6, sx, sy, sr * 3); g.addColorStop(0, 'rgba(255,244,190,.85)'); g.addColorStop(1, 'rgba(255,244,190,0)');
   c.fillStyle = g; c.fillRect(0, 0, W, HORIZON);
-  c.fillStyle = '#ffd98a'; c.beginPath(); c.arc(sx, sy, sr, Math.PI, 0); c.fill();
-  // 구름
-  c.fillStyle = 'rgba(255,190,170,.35)';
-  for (const [x, y, w] of [[0.18, 0.2, 0.22], [0.8, 0.3, 0.26], [0.45, 0.12, 0.16]]) { c.beginPath(); c.ellipse(W * x, HORIZON * y + H * 0.04, W * w, H * 0.018, 0, 0, 7); c.fill(); }
+  c.fillStyle = '#ffe07a'; c.beginPath(); c.arc(sx, sy, sr, 0, 7); c.fill();
+  // 뭉게구름
+  const puff = (x, y, w) => { for (const [col, dy] of [['#d6ebfb', w * 0.05], ['#ffffff', 0]]) { c.fillStyle = col; c.beginPath(); for (const [dx, ry, q] of [[-0.36, 0.05, 0.17], [-0.12, -0.05, 0.25], [0.16, -0.02, 0.22], [0.38, 0.06, 0.15]]) { c.moveTo(x + dx * w + q * w, y + ry * w + dy); c.arc(x + dx * w, y + ry * w + dy, q * w, 0, 7); } c.fill(); } };
+  puff(W * 0.34, HORIZON * 0.30, W * 0.17); puff(W * 0.58, HORIZON * 0.62, W * 0.13);
+  // 먼 섬
+  c.fillStyle = '#8fd9b6'; c.beginPath(); c.ellipse(W * 0.32, HORIZON + 1, W * 0.15, H * 0.035, 0, Math.PI, 0); c.fill();
+  c.fillStyle = '#a9e4c4'; c.beginPath(); c.ellipse(W * 0.44, HORIZON + 1, W * 0.10, H * 0.022, 0, Math.PI, 0); c.fill();
   // 바다
   g = c.createLinearGradient(0, HORIZON, 0, BACK);
-  g.addColorStop(0, '#f0a46c'); g.addColorStop(0.12, '#8a5a86'); g.addColorStop(1, '#2b2f63');
+  g.addColorStop(0, '#8fe6ee'); g.addColorStop(0.35, '#4fcfe6'); g.addColorStop(1, '#2fb4dc');
   c.fillStyle = g; c.fillRect(0, HORIZON, W, BACK - HORIZON + 1);
-  // 해 그림자 띠
-  c.fillStyle = 'rgba(255,214,140,.5)';
-  for (let i = 0; i < 9; i++) { const y = HORIZON + (BACK - HORIZON) * (i / 9) + 2, w = sr * (1.4 - i * 0.1); c.fillRect(sx - w / 2, y, w, 1.6 + i * 0.25); }
-  // 먼 섬
-  c.fillStyle = '#4a2f5c'; c.beginPath(); c.ellipse(W * 0.16, HORIZON + 1, W * 0.16, H * 0.03, 0, Math.PI, 0); c.fill();
+  // 반짝이는 물결
+  c.fillStyle = 'rgba(255,255,255,.6)';
+  for (let i = 0; i < 22; i++) { const k = (i + 0.5) / 22, y = HORIZON + (BACK - HORIZON) * k, x = (IQ.hash('w' + i) % 1000) / 1000 * W, w = W * (0.03 + 0.06 * k); IQ.roundRect(c, x - w / 2, y, w, 1.4 + k * 1.4, 1.5); c.fill(); }
   // 나무 갑판 (부두)
   g = c.createLinearGradient(0, BACK, 0, H);
-  g.addColorStop(0, '#b77a45'); g.addColorStop(0.5, '#9a6234'); g.addColorStop(1, '#7a4a24');
+  g.addColorStop(0, '#f6cf98'); g.addColorStop(0.5, '#efbf83'); g.addColorStop(1, '#e2a968');
   c.fillStyle = g; c.fillRect(0, BACK, W, H - BACK);
-  c.fillStyle = '#d9a066'; c.fillRect(0, BACK, W, 3);   // 갑판 끝 테두리(노을빛)
-  c.fillStyle = 'rgba(40,20,5,.35)';
+  c.fillStyle = '#fff1d6'; c.fillRect(0, BACK, W, 4);   // 갑판 끝 테두리
+  c.fillStyle = 'rgba(150,92,40,.38)';
   const rows = 6;
   for (let i = 1; i <= rows; i++) { const y = BACK + (H - BACK) * Math.pow(i / rows, 1.35); c.fillRect(0, y, W, 1.2 + i * 0.25); }
   // 판자 이음새 (원근)
-  c.strokeStyle = 'rgba(40,20,5,.22)'; c.lineWidth = 1;
+  c.strokeStyle = 'rgba(150,92,40,.24)'; c.lineWidth = 1;
   for (let i = -6; i <= 6; i++) { c.beginPath(); c.moveTo(W / 2 + i * W * 0.09, BACK); c.lineTo(W / 2 + i * W * 0.2, H); c.stroke(); }
   // 갑판 앞쪽 어둡게
-  g = c.createLinearGradient(0, G, 0, H); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(20,8,30,.35)');
+  g = c.createLinearGradient(0, G, 0, H); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(150,80,40,.16)');
   c.fillStyle = g; c.fillRect(0, G, W, H - G);
 }
 
@@ -690,24 +689,24 @@ function drawGiant(side, theta, t) {
   const hx = side < 0 ? HXL : HXR, R = CH * 0.08;
   const hy = HY + Math.cos(theta) * R, hz = -Math.sin(theta) * R * 0.6;
   const bx = hx + side * CH * 0.5, top = G - 2.35 * CH, bw = CH * 1.25;
-  const body = side < 0 ? '#2f5f73' : '#7a3b55', rim = '#ffc98a';
+  const body = side < 0 ? '#4b9dff' : '#ff6f96', rim = '#ffffff';
   // 몸
-  ctx.fillStyle = IQ.shade(body, -0.35);
+  ctx.fillStyle = IQ.shade(body, -0.08);
   IQ.roundRect(ctx, bx - bw / 2, top, bw, G - top + 4, bw * 0.38); ctx.fill();
   ctx.fillStyle = rim; ctx.globalAlpha = 0.35; IQ.roundRect(ctx, side < 0 ? bx + bw / 2 - 5 : bx - bw / 2, top + bw * 0.2, 5, G - top - bw * 0.3, 3); ctx.fill(); ctx.globalAlpha = 1;
   // 머리
   const hr = CH * 0.42, hcy = top - hr * 0.75 + Math.sin(t * 1.6 + side) * 1.5;
-  ctx.fillStyle = '#c98d6a'; ctx.beginPath(); ctx.arc(bx, hcy, hr, 0, 7); ctx.fill();
-  ctx.fillStyle = side < 0 ? '#2a1b12' : '#16161d'; ctx.beginPath(); ctx.arc(bx, hcy - hr * 0.12, hr * 1.02, Math.PI * 1.05, Math.PI * 1.95); ctx.fill();
+  ctx.fillStyle = '#ffd9b8'; ctx.beginPath(); ctx.arc(bx, hcy, hr, 0, 7); ctx.fill();
+  ctx.fillStyle = side < 0 ? '#8a5a34' : '#5a3f6e'; ctx.beginPath(); ctx.arc(bx, hcy - hr * 0.12, hr * 1.02, Math.PI * 1.05, Math.PI * 1.95); ctx.fill();
   ctx.fillStyle = "#1d1d24"; for (const e of [0.15, 0.55]) { ctx.beginPath(); ctx.arc(bx - side * hr * e, hcy + hr * 0.08, hr * 0.09, 0, 7); ctx.fill(); }
   ctx.strokeStyle = '#6a2c20'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(bx - side * hr * 0.35, hcy + hr * 0.3, hr * 0.18, 0.15 * Math.PI, 0.85 * Math.PI); ctx.stroke();
   // 팔
   const sx = bx - side * bw * 0.32, sy = top + bw * 0.28;
-  ctx.strokeStyle = IQ.shade(body, -0.2); ctx.lineWidth = CH * 0.2; ctx.lineCap = 'round';
+  ctx.strokeStyle = IQ.shade(body, -0.02); ctx.lineWidth = CH * 0.2; ctx.lineCap = 'round';
   ctx.beginPath(); ctx.moveTo(sx, sy); ctx.quadraticCurveTo((sx + hx) / 2, (sy + hy) / 2 + CH * 0.25 + hz, hx, hy + hz); ctx.stroke();
   return [hx, hy + hz];
 }
-function drawHand(p) { ctx.fillStyle = '#e0a07a'; ctx.strokeStyle = 'rgba(60,25,15,.5)'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(p[0], p[1], CH * 0.12, 0, 7); ctx.fill(); ctx.stroke(); }
+function drawHand(p) { ctx.fillStyle = '#ffd9b8'; ctx.strokeStyle = 'rgba(120,60,30,.55)'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(p[0], p[1], CH * 0.12, 0, 7); ctx.fill(); ctx.stroke(); }
 
 /* 줄 */
 const NSEG = 34;
@@ -728,7 +727,7 @@ function drawRope(theta, idle, t, alpha, lhand, rhand) {
       if (i === 0 && lhand) y = lhand[1]; else if (i === NSEG && rhand) y = rhand[1];
       if (i) ctx.lineTo(x, y); else ctx.moveTo(x, y);
     }
-    ctx.lineWidth = pass ? lw : lw + 3; ctx.strokeStyle = pass ? (front > 0 ? '#fff4d8' : '#e8d2b0') : 'rgba(60,25,30,.6)';
+    ctx.lineWidth = pass ? lw : lw + 3; ctx.strokeStyle = pass ? (front > 0 ? '#ff4b70' : '#ff8fa6') : (front > 0 ? '#7a1f3a' : 'rgba(122,31,58,.55)');   // 밝은 배경에서도 줄이 제일 또렷하게
     ctx.stroke();
   }
   ctx.globalAlpha = 1;

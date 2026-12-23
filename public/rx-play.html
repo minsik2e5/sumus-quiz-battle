@@ -8,6 +8,7 @@
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
 <link rel="stylesheet" href="/g/theme.css">
 <link rel="stylesheet" href="/clay/candy.css">
+<link rel="stylesheet" href="/clay/candy-phone.css">
 <style>
 #rx{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;padding:10px 12px calc(12px + env(safe-area-inset-bottom));gap:10px}
 #stat{width:100%;max-width:480px;display:flex;align-items:center;justify-content:space-between;font-weight:900;color:#fff;font-size:15px}
@@ -108,7 +109,7 @@ function render() {
 }
 function paintPad() {
   const p = PK.phase, ph = p.phase, m = me();
-  const set = (cls, e, t, s) => { pad.className = cls; pad.innerHTML = `<div class="e">${e}</div><div class="t">${t}</div>${s ? `<div class="s">${s}</div>` : ''}`; };
+  const set = (cls, e, t, s) => { pad.className = cls; pad.innerHTML = `${e ? `<div class="e">${e}</div>` : ''}<div class="t">${t}</div>${s ? `<div class="s">${s}</div>` : ''}`; };
   if (ph === 'play') {
     const watch = !inField();
     if (watch) {
@@ -128,14 +129,14 @@ function paintPad() {
     if (res && m.state === 'in') { const rk = (p.results || []).filter(e => e.ms != null && !e.early).findIndex(e => e.id === PK.me.id); return set('done', rk === 0 ? '🥇' : '😎', '통과!', `${res.ms != null ? secs(res.ms) : ''}${rk >= 0 ? ` · ${rk + 1}등` : ''}`); }
     return set('watch', '⏸', '쉬는 시간', '잠시 뒤 다음 판');
   }
-  if (ph === 'ready') return set('idle', '⚡', '곧 시작!', '빨강일 땐 기다리고, 초록 ⚡ 에 탭!');
+  if (ph === 'ready') return set('idle', '', '곧 시작!', '빨강일 땐 기다리고, 초록 ⚡ 에 탭!');
   if (ph === 'lobby' || ph === 'none') {
     pad.className = 'idle';
-    pad.innerHTML = `<div class="t" style="color:#ffe15a">⚡ 반응속도 결투</div><ol>
-      <li><b style="color:#ff8a9a">빨강 ✋</b> 일 때는 기다려요</li>
-      <li><b style="color:#7dffb0">초록 ⚡</b> 이 뜨면 이 판을 가장 빨리 탭!</li>
-      <li>미리 누르면 <b style="color:#ff8a9a">부정 출발 → 탈락</b></li>
-      <li>${(p.cfg || {}).fake === false ? '판마다 느린 30%가 빠져요' : '<b style="color:#9cc0ff">파랑 🐟</b> 은 가짜! 누르면 탈락'}</li>
+    pad.innerHTML = `<div class="t">⚡ 반응속도 결투</div><ol>
+      <li><b class="hr">빨강 ✋</b> 일 때는 기다려요</li>
+      <li><b class="hg">초록 ⚡</b> 이 뜨면 이 판을 가장 빨리 탭!</li>
+      <li>미리 누르면 <b class="hr">부정 출발 → 탈락</b></li>
+      <li>${(p.cfg || {}).fake === false ? '판마다 느린 30%가 빠져요' : '<b class="hb">파랑 🐟</b> 은 가짜! 누르면 탈락'}</li>
       <li>2명이 남으면 큰 화면에서 1:1 결승</li></ol>`;
     return;
   }

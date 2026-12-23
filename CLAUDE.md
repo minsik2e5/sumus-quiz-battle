@@ -27,6 +27,10 @@
 - 캐릭터: 말랑 워드 레이스(`word-race` 브랜치)의 3D 클레이 동물을 `public/clay/` 에 복사해 씀. `public/clay/av.js`(AV.draw: three.js 로 자세별 그림을 한 번 만들어 2D 캔버스에 drawImage, 휴대폰 게임 중에는 lazy 로 새 그림 안 만듦), 꾸미기 화면 `/avatar`(public/avatar.html + clay/editor.js, 아이템 전부 열림), 학생 폰 localStorage `sumus-island-av` → 입장 때 `av` 로 보냄 → 서버 `avatar.js` cleanAv 로 정리해 roster·결과·리그에 실어 보냄(봇은 randomAv)
 - 이름표: `public/tags.js`(TAGS) — 모여 있어도 이름표끼리 비켜서고 머리까지 선으로 이어 줌(그리기만, 서버 위치 그대로). 퀴즈쇼·무궁화가 씀. 무궁화는 11명마다 한 줄씩 늘려 세움(mg-host.html `layoutRows`)
 - 퀴즈쇼 섬·바다 그림: `tools/blender/quiz_island.py` 로 구움(블렌더 없이 `pip install bpy` 로도 됨) → `png2webp.py` → `public/img/quiz/*.webp`. 물가 모양 식은 파이썬 `RW()` 와 `common.js` `QB.shore()` 가 같아야 함. `?bake=0` = 예전 2D
+- 홈(/) 게임 고르기: 그림 타일 10개 → 고른 게임 설정만 크게, 「수업 방 열기」는 아래 막대에 늘 보임. 타일 그림 `public/img/home/<id>.webp` 는 `node tools/shoot-home.js` 로 실제 게임 화면을 찍어 만듦(새 게임이면 다시 돌리기)
+- 학생 폰 모양: `public/clay/candy-phone.css` 한곳(흰 카드·번호 동그라미·큰 버튼, 폰 화면 10개에 맨 마지막으로 얹음, 새 게임은 phone-kit.js 가 자동으로 불러 줌). 글자 강조는 색 대신 `<b class="hy|hr|hg|hb">`(노랑 형광펜·빨강·초록·파랑)
+- 폰 배경 그림: `tools/blender/phone_bg.py`(블렌더 PNG) → `BG=<폴더> node tools/bake-phone-bg.js phone`(마스코트 얹기) → `public/img/phone/<id>.webp` 장당 약 50KB. 폰 퀴즈쇼 섬은 `node tools/bake-phone-bg.js island`(퀴즈쇼 섬을 다시 구우면 이것도 다시), 의자 뺏기 조개는 `phone_bg.py -- shell`. 폰에서 실시간 3D 는 안 돌림
+- 반응속도 선생님 화면: 이름+기록을 발밑 이름판 한 장(`plate()`)에, 판 결과는 신호등 자리 카드(`#rres`)에 → 40명까지 안 겹침
 - 배경 속 마스코트: `MASCOT` 자세에 `set:'mg'` 를 넣으면 스티커 테두리 없이 그 배경과 같은 빛·바닥 그림자로 구움(mascots3d.js `SETS`)
 - 공용: `public/common.js`(IQ.makeClock 서버 시계, 스냅샷 보간, drawChar), `public/session-bar.js`(게임 전환 막대), `public/ceremony.js`(공용 시상식 CEREMONY.show)
 - 오늘의 리그: server.js `setupLeague` + `public/league.js`(선생님) + `public/league-phone.js`(학생). 순위 점수 10/8/6/상위30% 4/참가 2, 중간에 멈춘 판은 기본 미반영
@@ -34,7 +38,7 @@
 - 이동 방식: 내 캐릭터는 폰에서 직접 움직이고 위치만 보고(서버는 속도 제한), 서버 40Hz 계산·20Hz 전송, 화면은 서버 시각 기준 보간
 
 ## 자동 테스트
-- `npm test` (약 1분) — `tests/run.js` 가 빈 포트에 서버를 띄우고 `tests/*.test.js` 실행. 일부만: `npm test -- bk`
+- `npm test` (약 1분. 클라우드에서는 6분쯤 걸려서 파일별로 동시에 돌리는 편이 빠름) — `tests/run.js` 가 빈 포트에 서버를 띄우고 `tests/*.test.js` 실행. 일부만: `npm test -- bk`
 - 서버 흐름(수업 방·4게임·봇·리그·기록 알림)과 `bk-common.js`/`jr-common.js` 계산을 점검. 화면은 브라우저로 따로 확인
 - 고친 뒤 push 전에 꼭 돌릴 것
 - `tests/15-reconnect.test.js`: 10게임 모두 게임 중 학생 끊김→같은 pid 재입장(이름·색·팀·점수 유지)·선생님 화면 새로고침 이어짐

@@ -13,7 +13,7 @@ const SHOT = {
   quiz: { n: 24, wait: 11000, clip: [250, 250, 1100] },
   mg: { n: 14, wait: 1500, clip: [440, 75, 720], freeze: "(() => { chantHUD = () => {}; const o = onWatch; onWatch = (a) => { o(a); if (W8.main === 'look') { socket.off('mg:w'); socket.off('mg:s'); window.__ok = 1; } }; })()" },
   jr: { n: 12, wait: 7000, clip: [330, 300, 900] }, bk: { n: 10, wait: 8000, clip: [440, 170, 720] }, tw: { n: 14, wait: 4200, clip: [130, 330, 860] },
-  nc: { n: 10, wait: 6500, clip: [230, 340, 900] }, ch: { n: 10, wait: 7000, clip: [280, 240, 1040] }, rx: { n: 10, wait: 6500, clip: [360, 280, 880] }, ld: { n: 14, wait: 14000, clip: [500, 200, 640] },
+  nc: { n: 10, wait: 6500, clip: [230, 340, 900] }, ch: { n: 10, wait: 7000, clip: [280, 240, 1040] }, rx: { n: 16, wait: 6500, clip: [330, 300, 940] }, ld: { n: 14, wait: 14000, clip: [500, 200, 640] },
   dr: { n: 6, wait: 6000, clip: [250, 30, 1130], draw: true },
 };
 (async () => {
@@ -33,7 +33,7 @@ const SHOT = {
         await p.goto(base + g.host, { waitUntil: 'domcontentloaded' }); await sleep(2500);
         await p.evaluate(([k, n]) => socket.emit(k === 'quiz' ? 'host:bots' : k + ':bots', n), [g.id, S.n]); await sleep(5000); await p.waitForFunction(() => !window.MASCOT || !MASCOT.pending(), null, { timeout: 30000 }).catch(() => {});
         await p.evaluate(() => { // 이름표 끄기
-          if (window.TAGS && typeof tagger !== 'undefined') tagger.draw = () => {}; if (window.IQ) IQ.nameTag = () => {}; if (typeof drawTags === 'function') drawTags = () => {}; if (typeof SCENE !== 'undefined') try { SCENE.tag = () => {}; } catch (e) {} });
+          if (window.TAGS && typeof tagger !== 'undefined') tagger.draw = () => {}; if (window.IQ) IQ.nameTag = () => {}; if (typeof plate === 'function') plate = () => {}; if (typeof drawTags === 'function') drawTags = () => {}; if (typeof SCENE !== 'undefined') try { SCENE.tag = () => {}; } catch (e) {} });
         await p.evaluate((k) => socket.emit(k === 'quiz' ? 'host:next' : k + ':start'), g.id);
         await sleep(S.wait);
         if (S.freeze) { await p.evaluate(S.freeze); await p.waitForFunction('window.__ok', null, { timeout: 25000 }); await sleep(900); }

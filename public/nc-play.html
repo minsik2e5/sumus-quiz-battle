@@ -8,6 +8,7 @@
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
 <link rel="stylesheet" href="/g/theme.css">
 <link rel="stylesheet" href="/clay/candy.css">
+<link rel="stylesheet" href="/clay/candy-phone.css">
 <style>
 #nc{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;padding:10px 14px calc(14px + env(safe-area-inset-bottom));gap:10px}
 #stat{width:100%;max-width:480px;display:flex;align-items:center;justify-content:space-between;gap:8px;font-weight:900;color:#fff}
@@ -137,9 +138,9 @@ function render() {
   }
   if (ph === 'ready') return setRes(`<div class="card"><div class="e">👀</div><h3>곧 1부터 시작!</h3><p>친구와 <b>동시에</b> 누르면 탈락,<br><b>마지막까지</b> 남아도 탈락!</p></div>`);
   if (ph === 'lobby' || ph === 'none') return setRes(`<div class="card"><h3>👀 눈치게임</h3><ol>
-    <li>화면의 숫자 버튼을 눌러 <b style="color:#ffe15a">1, 2, 3…</b> 차례로 차지해요</li>
-    <li>친구와 <b style="color:#ff8a9a">거의 동시에</b> 누르면 둘 다 탈락 💥</li>
-    <li><b style="color:#ff8a9a">끝까지 안 누른</b> 마지막 한 사람도 탈락 🐢</li>
+    <li>화면의 숫자 버튼을 눌러 <b class="hy">1, 2, 3…</b> 차례로 차지해요</li>
+    <li>친구와 <b class="hr">거의 동시에</b> 누르면 둘 다 탈락 💥</li>
+    <li><b class="hr">끝까지 안 누른</b> 마지막 한 사람도 탈락 🐢</li>
     <li>판마다 줄어들어요 — 끝까지 살아남으면 우승!</li></ol>
     <p>${life ? '하트 3개 · 최대 8판' : '한 번 걸리면 탈락'} · 한 판 ${(p.cfg || {}).time || 15}초</p></div>`);
   main.innerHTML = '';

@@ -8,6 +8,7 @@
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
 <link rel="stylesheet" href="/g/theme.css">
 <link rel="stylesheet" href="/clay/candy.css">
+<link rel="stylesheet" href="/clay/candy-phone.css">
 <style>
 #dr{position:absolute;inset:0;display:flex;flex-direction:column;align-items:stretch;padding:8px 10px calc(8px + env(safe-area-inset-bottom));gap:8px}
 #head{display:flex;align-items:center;justify-content:space-between;gap:8px;color:#fff;font-weight:900}
@@ -135,7 +136,7 @@ function render() {
   const msg = $('#msg');
   if (ph === 'lobby' || ph === 'none' || ph === 'ready') {
     msg.classList.remove('hidden');
-    msg.innerHTML = `<div class="card"><h3>🎨 그림 맞히기</h3><ol><li>내 차례가 오면 <b style="color:#ffe15a">단어 3개 중 하나</b>를 골라 폰에 그려요 (글자 쓰기 금지!)</li><li>다른 친구 차례에는 그림을 보고 <b style="color:#ffe15a">정답을 입력</b></li><li>빨리 맞힐수록 점수가 높아요</li><li>내 그림을 많이 맞히면 나도 점수!</li></ol></div>`;
+    msg.innerHTML = `<div class="card"><h3>🎨 그림 맞히기</h3><ol><li>내 차례가 오면 <b class="hy">단어 3개 중 하나</b>를 골라 폰에 그려요 (글자 쓰기 금지!)</li><li>다른 친구 차례에는 그림을 보고 <b class="hy">정답을 입력</b></li><li>빨리 맞힐수록 점수가 높아요</li><li>내 그림을 많이 맞히면 나도 점수!</li></ol></div>`;
   } else msg.classList.add('hidden');
   sizePad();
 }

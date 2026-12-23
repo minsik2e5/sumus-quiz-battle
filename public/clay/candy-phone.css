@@ -1,0 +1,171 @@
+/* SUMUS ISLAND 학생 폰 캔디 스타일 — 폰 화면 10개에 맨 마지막으로 얹음 (/clay/candy.css 다음).
+   흰 카드 + 진한 글자, 번호 동그라미 설명, 큰 버튼. 새 게임은 phone-kit.js 가 자동으로 불러 줌.
+   글자 강조는 색을 직접 쓰지 말고 <b class="hy|hr|hg|hb"> (노랑 형광펜 · 빨강 · 초록 · 파랑) */
+:root{
+  --p-ink:#3A3046; --p-red:#D42C57; --p-green:#0B8560; --p-blue:#1F63D6;
+  --p-sh:0 4px 0 var(--c-lip),0 12px 24px -12px rgba(40,20,60,.5);
+  --p-out:0 2px 0 #3A3046,0 -2px 0 #3A3046,2px 0 0 #3A3046,-2px 0 0 #3A3046,1.5px 1.5px 0 #3A3046,-1.5px 1.5px 0 #3A3046,1.5px -1.5px 0 #3A3046,-1.5px -1.5px 0 #3A3046,0 5px 0 rgba(58,48,70,.55);
+  --team0:#FF4B70; --team0d:#D92A54; --team1:#3E86FF; --team1d:#1E5FD8;
+}
+html .hy{color:inherit;background:linear-gradient(transparent 52%,#FFE07A 52%);border-radius:3px;padding:0 2px}
+html .hr{color:var(--p-red)} html .hg{color:var(--p-green)} html .hb{color:var(--p-blue)}
+
+/* ── 위 막대 ── */
+html header.top{background:#fff;border-bottom:0;box-shadow:0 3px 0 var(--c-lip),0 10px 20px -12px rgba(40,20,60,.45);padding:7px 10px;color:var(--p-ink)}
+html header.top .me{background:var(--c-soft);color:var(--p-ink);font-size:16px}
+html header.top .me canvas{background:#fff}
+html #pkChip, html #lvChip{background:var(--c-pink-t);border:0;color:#C22F63;font-size:14px;padding:6px 12px}
+html #pkMute, html #muteBtn{background:var(--c-soft);color:var(--p-ink)}
+
+/* ── 위 정보 알약 ── */
+html #stat span, html #stat .h, html #stat .a, html #head .t, html #head .tm, html .bar .me, html .bar .status{background:#fff;color:var(--p-ink);box-shadow:var(--p-sh);font-size:16px;padding:7px 14px;border:0}
+html #stat b, html #stat .a b, html #stat span b, html #head b{color:#C22F63}
+html .bar .me{padding:5px 14px 5px 6px}
+html .bar .me i{border-color:var(--c-soft)}
+html .bar .status.dead{background:var(--p-red);color:#fff}
+html .bar .tm{background:#FFC93C;color:#4A2E00;font-size:19px;min-width:52px;box-shadow:0 4px 0 #D99A12}
+html #head .tm{font-size:20px} html #head .tm.warn{background:var(--a1);color:#fff;box-shadow:0 4px 0 var(--a1-d)}
+
+/* ── 설명·상태 카드 ── */
+html #res .card, html #msg .card, html #lobbyCard .card, html .wait{background:#fff;color:var(--p-ink);border:0;border-radius:26px;box-shadow:0 7px 0 var(--c-lip),0 22px 40px -18px rgba(40,20,60,.6);padding:18px 18px 16px;opacity:1}
+html #res h3, html #msg h3, html #lobbyCard h3{font-family:var(--f-disp);font-weight:400;color:var(--p-ink);font-size:min(7.6vw,31px);line-height:1.2;margin:0 0 8px}
+html #res p, html #msg p, html #lobbyCard p{font-size:min(4.5vw,18px);font-weight:700;line-height:1.45;opacity:1;color:#5E5270;margin:8px 0 0}
+html #res ol, html #msg ol, html #lobbyCard ol, html #pad ol{list-style:none;counter-reset:n;padding:0;margin:8px 0 0;text-align:left}
+html #res li, html #msg li, html #lobbyCard li, html #pad li{counter-increment:n;position:relative;padding:3px 0 3px 37px;margin:5px 0;font-weight:700;font-size:min(4.5vw,17.5px);line-height:1.38;word-break:keep-all;color:var(--p-ink)}
+html #res li::before, html #msg li::before, html #lobbyCard li::before, html #pad li::before{content:counter(n);position:absolute;left:0;top:2px;width:27px;height:27px;border-radius:50%;display:grid;place-items:center;font-family:var(--f-disp);font-weight:400;font-size:15px;color:#fff;background:var(--a1)}
+html ol li:nth-child(2)::before{background:var(--a2)!important} html ol li:nth-child(3)::before{background:#F5A800!important} html ol li:nth-child(4)::before{background:var(--a4)!important} html ol li:nth-child(5)::before{background:#9A7BFF!important}
+html #res .card.ok{background:#E9FBF3;box-shadow:0 7px 0 #BFEBD8,0 22px 40px -18px rgba(40,20,60,.6)} html #res .card.ok h3{color:var(--p-green)}
+html #res .card.bad{background:#FFF0F3;box-shadow:0 7px 0 #F6CBD6,0 22px 40px -18px rgba(40,20,60,.6)} html #res .card.bad h3{color:var(--p-red)}
+html #msg .big{font-family:var(--f-disp);font-weight:400;font-size:min(14vw,58px);color:var(--p-ink)}
+@media (max-height:700px){ html #res .card, html #msg .card, html #lobbyCard .card{padding:14px 14px 12px} html #res li, html #msg li, html #lobbyCard li, html #pad li{margin:2px 0;font-size:min(4.4vw,16px)} }
+
+/* ── 큰 버튼: 글자를 크고 또렷하게 ── */
+html .th-big, html .pbtn, html #jumpBtn, html #runBtn, html #pick button{font-family:var(--f-disp);font-weight:400}
+html .th-big{box-shadow:0 10px 0 var(--big-sh),0 18px 26px -10px rgba(40,20,60,.55)}
+html .th-big.on{box-shadow:0 2px 0 var(--big-sh),0 0 0 6px rgba(255,255,255,.55)}
+html .th-big.red{--big-top:#FF8CA6;--big-mid:#FF4B70;--big-bot:#F23A62;--big-sh:#B81E46}
+html .th-big.blue{--big-top:#86BEFF;--big-mid:#3E86FF;--big-bot:#2F74F0;--big-sh:#1A4FB8}
+html .th-big.gold{--big-top:#FFE48A;--big-mid:#FFC93C;--big-bot:#F9B91E;--big-sh:#C98A06;--big-ink:#4A2E00}
+html .th-big.green{--big-top:#7DEBC2;--big-mid:#22C39C;--big-bot:#15AD88;--big-sh:#0B7A5E}
+html .th-big.gray{--big-top:#F6F1FB;--big-mid:#E2D8EE;--big-bot:#D5C9E4;--big-sh:#B3A3C9;--big-ink:#5E5270}
+html .th-big.red, html .th-big.blue, html .th-big.green{color:#fff;text-shadow:0 2px 0 rgba(58,20,60,.35)}
+html .th-big small{font-family:Pretendard,sans-serif;font-weight:800;opacity:1}
+
+/* ── 3·2·1 · 큰 글씨 효과 ── */
+html #pkCount, html #count{font-family:var(--f-disp);font-weight:400;color:#fff;text-shadow:var(--p-out)}
+html #pkCount{top:var(--pk-count,21%);font-size:min(30vw,112px)}
+html #pkCount, html #count{color:#FF5C93;text-shadow:0 4px 0 #fff,0 -4px 0 #fff,4px 0 0 #fff,-4px 0 0 #fff,3px 3px 0 #fff,-3px 3px 0 #fff,3px -3px 0 #fff,-3px -3px 0 #fff,0 9px 0 #D43F75,0 12px 18px rgba(40,20,60,.35)}
+html #pkCount.tick{animation-name:pkC2} @keyframes pkC2{0%{transform:scale(1.6);opacity:0}15%,100%{transform:none;opacity:1}}
+html #tw ~ #pkCount{--pk-count:44%} html #chw ~ #pkCount{--pk-count:25%} html #ld ~ #pkCount{--pk-count:36%} html #dr ~ #pkCount{--pk-count:62%}
+html #pkCount.go, html #count.go{color:#FFD63F;text-shadow:var(--p-out)}
+html #pkFx, html #fx{font-family:var(--f-disp);font-weight:400;font-style:normal;-webkit-text-stroke:0;text-shadow:var(--p-out)!important}
+html #rx ~ #pkFx{top:20%} html #chw ~ #pkFx{top:27%}
+html #pkFx small{font-family:Pretendard,sans-serif;font-weight:800;display:table;margin:10px auto 0;background:#fff;color:var(--p-ink);text-shadow:none;border-radius:999px;padding:6px 16px;font-size:min(4.6vw,19px);line-height:1.3;box-shadow:var(--p-sh)}
+html #pkFx.gold{color:#FFD63F} html #pkFx.green{color:#6BF0B4} html #pkFx.red{color:#FF8098} html #pkFx.blue{color:#A6D2FF}
+
+/* ── 결과 카드 ── */
+html #pkEnd, html #endv{background:rgba(74,56,98,.46);-webkit-backdrop-filter:none;backdrop-filter:none}
+html #pkEnd .card, html .ebox{border:0;border-radius:30px;box-shadow:0 8px 0 var(--c-lip),0 30px 60px -20px rgba(40,20,60,.6);padding:20px 18px}
+html #pkEnd .k{color:#C22F63;letter-spacing:0;font-size:15px} html .ebox .k{font-size:15px;color:#C22F63}
+html #pkEnd .big, html .ebox .rank{font-family:var(--f-disp);font-weight:400;color:var(--p-ink);font-size:min(16vw,64px)}
+html #pkEnd .sub{color:#5E5270;font-size:16px} html #pkEnd .top3, html .ebox .top3{font-size:16px}
+html #pkEnd .top3 div, html .ebox .top3 div{padding:7px 10px} html #pkEnd .top3 div.mine, html .ebox .top3 div.mine{background:#FFF1C2}
+html #pkEnd .top3 em, html .ebox .top3 em, html #pkEnd .note, html .ebox .note, html .ebox .grid span{color:#6F6380} html #pkEnd .note, html .ebox .note{font-size:14.5px}
+html .ebox .grid div{background:var(--c-soft)}
+
+/* ── 줄다리기 ── */
+html #teamBar{font-family:var(--f-disp);font-weight:400;font-size:19px;padding:9px 14px;text-shadow:0 1px 0 rgba(58,20,60,.3)}
+html #cmb{font-family:var(--f-disp);font-weight:400;font-size:22px;color:#FFD63F;text-shadow:var(--p-out)}
+html #tapBtn{font-size:min(17vw,76px)} html #tapBtn small{font-size:min(4.8vw,20px)}
+html #qText{border:0;border-radius:24px;box-shadow:0 6px 0 var(--c-lip),0 18px 30px -16px rgba(40,20,60,.5);color:var(--p-ink)}
+html #qOpts button{font-family:Pretendard,sans-serif;font-weight:800;font-size:min(6.6vw,27px)}
+html #qOpts.short button{font-size:min(9.5vw,40px)} html #qText.short{font-size:min(11vw,46px)}
+html #qLock{background:rgba(255,255,255,.88);color:var(--p-ink)} html #qLock b{color:var(--p-red)}
+
+/* ── 눈치게임 ── */
+html #tbar{height:16px;background:#fff;box-shadow:0 3px 0 var(--c-lip)} html #tbar i{background:linear-gradient(90deg,#FFC93C,#FF9A3D);border-radius:99px} html #tbar.warn i{background:var(--a1)}
+html #wait{background:#fff;color:var(--p-ink);box-shadow:var(--p-sh);font-size:min(5.2vw,21px);padding:9px 20px} html #wait b, html #wait.hot b{color:#C22F63}
+html #pressBtn small{font-size:min(5.4vw,22px)}
+html #mini span{background:#fff;color:var(--p-ink);box-shadow:0 2px 0 var(--c-lip);font-size:15px;padding:4px 12px 4px 4px} html #mini span b{min-width:25px;height:25px;font-size:14px;background:#FFC93C}
+html #mini span.bad{background:#FFE1E8;color:#A81B42} html #mini span.me{outline:3px solid var(--c-pink)}
+html #res .now{background:#FFC93C;color:#4A2E00;font-family:var(--f-disp);font-weight:400}
+
+/* ── 의자 뺏기 ── */
+html #say.pop, html #chw #say{background:#fff;color:var(--p-ink);border:0;border-radius:24px;font-family:var(--f-disp);font-weight:400;box-shadow:0 6px 0 var(--c-lip),0 16px 28px -16px rgba(40,20,60,.5);font-size:min(7vw,28px)}
+html #chw #say small{font-family:Pretendard,sans-serif;font-weight:800;font-size:min(4.3vw,17px);opacity:1}
+html #chw #say.music{background:linear-gradient(90deg,#8A63F5,#4B7DF2);color:#fff;box-shadow:0 6px 0 #4A3EB0,0 16px 28px -16px rgba(40,20,60,.5)}
+html #chw #say.seat{background:linear-gradient(90deg,#FF4B70,#FF7A3D);color:#fff;box-shadow:0 6px 0 #C2324E,0 16px 28px -16px rgba(40,20,60,.5);text-shadow:0 2px 0 rgba(90,10,30,.35)}
+html #shells button span{width:62%;aspect-ratio:1;background:url(/img/phone/shell.webp) center/contain no-repeat}
+html #shells button small{font-size:min(4vw,16px)}
+html #shells button.closed{filter:none} html #shells button.closed span{filter:grayscale(1) brightness(1.12);opacity:.4;transform:scale(.86)}
+html #shells button.taken{opacity:1} html #shells button.taken span{filter:grayscale(1);opacity:.35}
+html #shells button.gold{animation:shIn .55s ease-in-out infinite alternate} @keyframes shIn{to{transform:translateY(-4px)}}
+html #shells button.mine{outline:5px solid #fff}
+
+/* ── 반응속도 ── */
+html #rx #pad{font-family:var(--f-disp);font-weight:400;border:6px solid #fff;box-shadow:0 8px 0 rgba(58,48,70,.28),0 24px 40px -20px rgba(40,20,60,.6)}
+html #rx #pad .t{font-size:min(14vw,58px);line-height:1.12;padding:0 10px} html #rx #pad .s{font-family:Pretendard,sans-serif;font-weight:800;font-size:min(5.2vw,21px);opacity:1}
+html #rx #pad.wait{background:radial-gradient(circle at 50% 36%,#FF7F97,#E8325A 72%)} html #rx #pad.go{background:radial-gradient(circle at 50% 36%,#6CF2AE,#0EA765 72%)}
+html #rx #pad.fake{background:radial-gradient(circle at 50% 36%,#8DBBFF,#2E6BE8 72%)} html #rx #pad.done{background:radial-gradient(circle at 50% 36%,#FFF0B0,#FFC22E 76%);color:#4A2E00}
+html #rx #pad.idle, html #rx #pad.watch{background:#fff;color:var(--p-ink);box-shadow:0 8px 0 var(--c-lip),0 24px 40px -20px rgba(40,20,60,.6)}
+html #rx #pad.bad{background:#FFF0F3;color:var(--p-red);box-shadow:0 8px 0 #F6CBD6,0 24px 40px -20px rgba(40,20,60,.6)} html #rx #pad.bad .s{color:#7A3A4E}
+html #rx #pad.watch.wait{background:#FFDCE3} html #rx #pad.watch.go{background:#CFF7E1} html #rx #pad.watch.fake{background:#DCE9FF}
+html #rx #pad ol{margin:14px 14px 0} html #rx #pad li{font-family:Pretendard,sans-serif;font-size:min(4.9vw,19px);margin:8px 0}
+html #duel div{background:#fff;color:var(--p-ink);box-shadow:var(--p-sh);font-size:17px} html #duel div.me{outline:4px solid var(--c-pink)} html #duel i{border-color:#CDBFDC;width:16px;height:16px} html #duel i.on{background:#FFC93C;border-color:#D99A12}
+
+/* ── 땅따먹기 ── */
+html #cnt{height:26px} html #cnt i{font-family:var(--f-disp);font-weight:400;font-size:16px}
+html #cdBar{height:12px;background:#fff;box-shadow:0 2px 0 var(--c-lip)}
+html #hint{background:#fff;color:var(--p-ink);box-shadow:var(--p-sh);font-size:15.5px;padding:6px 16px;flex:0 0 auto}
+
+/* ── 그림 맞히기 ── */
+html #wordBox .w{background:#FFC93C;color:#4A2E00;box-shadow:0 5px 0 #D99A12;font-family:var(--f-disp);font-weight:400;padding:6px 22px}
+html #wordBox .h{background:#fff;color:var(--p-ink);box-shadow:var(--p-sh)} html #wordBox .h i{border-color:var(--p-ink)} html #wordBox .h small{opacity:1;color:#6F6380;font-size:14.5px}
+html #guess input{border:0;box-shadow:inset 0 0 0 3px var(--c-line),0 4px 0 var(--c-lip);font-size:20px;color:var(--p-ink)} html #guess input:focus{box-shadow:inset 0 0 0 3px var(--c-pink),0 4px 0 var(--c-lip)}
+html #guess button{background:var(--c-pink);color:#fff;box-shadow:0 4px 0 var(--c-pink-d);font-family:var(--f-disp);font-weight:400;font-size:20px}
+html #fb:not(:empty){align-self:center;background:#fff;color:var(--p-ink);text-shadow:none;border-radius:999px;padding:5px 16px;box-shadow:var(--p-sh);font-size:17px} html #fb.close:not(:empty){background:#FFF1C2;color:#8A5200} html #fb.ok:not(:empty){background:#D9F8EA;color:var(--p-green)}
+html #tools button{width:42px;height:42px;border:4px solid #fff;box-shadow:0 3px 0 var(--c-lip),0 6px 12px -6px rgba(40,20,60,.5)} html #tools button.on{box-shadow:0 0 0 4px var(--c-pink)} html #tools .act{width:auto;border-radius:16px;font-size:16px;padding:0 14px;color:var(--p-ink)}
+html #mine span{background:#fff;color:var(--p-ink);font-size:15px;box-shadow:0 2px 0 var(--c-lip)}
+
+/* ── 무궁화 ── */
+html #game.wait{--tint:rgba(60,134,228,.58)} html #game.go{--tint:rgba(10,168,100,.80)} html #game.stop{--tint:rgba(232,44,86,.82)} html #game.warn{--tint:rgba(240,142,10,.82)} html #game.done{--tint:rgba(120,92,214,.62)}
+html #game > div.top .me, html #game > div.top .pill{background:#fff;color:var(--p-ink);box-shadow:var(--p-sh);font-size:16px}
+html #syl span{background:rgba(255,255,255,.34);color:#fff;font-family:var(--f-disp);font-weight:400} html #syl span.on{background:#fff;color:var(--p-ink);box-shadow:0 3px 0 rgba(58,48,70,.25)}
+html #game.stop > #say, html #game > #say{font-family:var(--f-disp);font-weight:400;text-shadow:var(--p-out)}
+html #game > #sub{font-size:min(4.8vw,19px);opacity:1;text-shadow:0 1px 3px rgba(40,20,60,.55);margin-top:8px}
+html #runBtn{color:var(--p-ink);font-size:min(8.8vw,38px);box-shadow:0 12px 0 rgba(58,48,70,.32)} html #runBtn.down{background:#FFD63F;box-shadow:0 4px 0 rgba(58,48,70,.32)} html #runBtn small{font-family:Pretendard,sans-serif;font-weight:800;font-size:min(4.8vw,20px);opacity:.85;margin-top:6px}
+html #runBtn:disabled{background:rgba(255,255,255,.86);color:#75698A}
+
+/* ── 퀴즈쇼 ── */
+html #play .wait{font-size:17px;border-radius:22px;padding:13px 16px;box-shadow:0 5px 0 var(--c-lip),0 16px 28px -16px rgba(40,20,60,.5)}
+html #play .qbox{border-radius:24px;padding:12px} html #play .qtext{font-size:min(5.4vw,21px);color:var(--p-ink)}
+html #play .o{font-size:min(4.9vw,19px);min-height:46px;border-radius:14px} html #play .o .n{width:28px;height:28px;font-size:16px;font-family:var(--f-disp);font-weight:400}
+html #play .joyhint{left:50%;right:auto;width:max-content;max-width:92vw;transform:translateX(-50%);background:#fff;color:var(--p-ink);font-size:15px;text-shadow:none;border-radius:999px;padding:7px 16px;box-shadow:var(--p-sh);opacity:1}
+html #endv .big{font-family:var(--f-disp);font-weight:400}
+
+/* ── 줄넘기 · 바나나킥 ── */
+html #scene .chip, html #scoreBox{background:#fff;color:var(--p-ink);border:0;box-shadow:var(--p-sh);font-size:15px;padding:6px 13px} html #scene .chip.warn{background:var(--a1);color:#fff}
+html #scoreBox{border-radius:18px} html #score{color:#C22F63;font-family:var(--f-disp);font-weight:400;font-size:21px} html #combo{font-size:13.5px;opacity:1}
+html #banner div{background:#fff;color:var(--p-ink);border:0;box-shadow:0 6px 0 var(--c-lip),0 18px 30px -16px rgba(40,20,60,.6);font-family:var(--f-disp);font-weight:400} html #banner small{color:#5E5270;font-family:Pretendard,sans-serif;font-weight:800;opacity:1}
+html #specTag span{background:#fff;color:var(--p-ink);border:0;box-shadow:var(--p-sh);font-size:16px}
+html #lobbyCard .card{max-width:420px}
+html #lobbyCard.mini .card{background:#fff;border:0;padding:8px 18px} html #lobbyCard.mini h3{font-size:18px;margin:0}
+html #jumpBtn small, html .pbtn small{font-family:Pretendard,sans-serif;font-weight:800;opacity:1;font-size:min(5vw,20px)}
+html .pbtn .ar{font-family:Pretendard,sans-serif}
+/* 관전 중: 회색 대신 옅은 라일락 */
+html #jumpBtn.spec, html #pad.spec .pbtn{background:linear-gradient(#FBF7FF,#E9DFF6);color:#6A5A86;box-shadow:0 10px 0 #C6B7DD} html #jumpBtn.spec .lbl{text-shadow:none}
+html #jumpBtn:not(.spec){background:linear-gradient(#FFE48A,#FFC93C 62%,#F9B91E);color:#4A2E00;box-shadow:0 12px 0 #C98A06,0 16px 22px -8px rgba(40,20,60,.5)} html #jumpBtn:not(.spec).down{box-shadow:0 3px 0 #C98A06}
+html .pbtn{color:#fff;background:linear-gradient(#86BEFF,#3E86FF 66%,#2F74F0);box-shadow:0 10px 0 #1A4FB8,0 16px 22px -8px rgba(40,20,60,.5)} html .pbtn .ar{text-shadow:0 4px 0 rgba(20,40,110,.35)} html .pbtn small{text-shadow:0 1px 0 rgba(20,40,110,.4)}
+html .pbtn.on{box-shadow:0 2px 0 #1A4FB8,0 0 0 6px rgba(255,255,255,.6)}
+/* 버튼 바닥: 어두운 나무·밤 잔디 대신 밝은 갑판·잔디 */
+html #scene ~ #pad{background:linear-gradient(#F3CB95,#E2AB6C);border-top:4px solid #FFF1D6} html #scene ~ #pad::before{opacity:.35}
+html #pad:has(#btnL){background:linear-gradient(#8ADB8C,#4FB866);border-top:4px solid #fff} html #pad:has(#btnL)::before{background:rgba(255,255,255,.4);width:3px;opacity:1}
+html #padMsg{color:#6A5A86;font-family:var(--f-disp);font-weight:400;text-shadow:0 2px 0 #fff,0 -2px 0 #fff,2px 0 0 #fff,-2px 0 0 #fff}
+html #jumpBtn.wait{filter:none;opacity:.82}
+/* 퀴즈쇼·무궁화 마지막 화면: 가운데 흰 카드 */
+html .result div{font-family:var(--f-disp);font-weight:400;font-size:42px;border-radius:28px;padding:20px 34px 18px;box-shadow:0 8px 0 var(--c-lip),0 24px 44px -18px rgba(40,20,60,.6)} html .result small{font-family:Pretendard,sans-serif;font-weight:800;font-size:17px;color:#5E5270;margin-top:8px}
+html #endv > div:not(.ebox):not(.card), html #over > div{background:#fff;color:var(--p-ink);border-radius:32px;padding:28px 34px 24px;min-width:min(76vw,300px);box-shadow:0 8px 0 var(--c-lip),0 30px 60px -20px rgba(40,20,60,.6)}
+html #endv .sub, html #over .s{font-size:18px;font-weight:800;color:#5E5270;opacity:1} html #endv .big, html #over .b{color:var(--p-ink);font-size:min(15vw,60px);line-height:1.15} html #endv .sc{display:inline-block;margin-top:12px;background:#FFF1C2;color:#8A5200;font-weight:900;font-size:19px;border-radius:999px;padding:6px 18px}
+html #over .b{font-family:var(--f-disp);font-weight:400;text-shadow:none} html #over.out{background:rgba(214,48,84,.72)} html #over.fin{background:rgba(16,160,100,.72)} html #over.out .b{color:var(--p-red)} html #over.fin .b{color:var(--p-green)}
+/* 게임 장면 위에 뜨는 점수·콤보 글씨: 밝은 하늘에서도 읽히게 진한 테두리 */
+html #fxSub, html #comboFx{font-family:var(--f-disp);font-weight:400;text-shadow:var(--p-out)!important}

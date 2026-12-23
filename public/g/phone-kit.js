@@ -76,6 +76,7 @@ window.PK = (() => {
 
   function build(o) {
     const st = document.createElement('style'); st.textContent = CSS; document.head.appendChild(st);
+    if (!document.querySelector('link[href="/clay/candy-phone.css"]')) { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = '/clay/candy-phone.css'; document.head.appendChild(l); } // 새 게임이 빼먹어도 폰 공용 모양이 입혀지게
     document.body.classList.add('th-body', 'th-phone');
     // 게임별 배경 그림 (PC 에서 미리 구운 3D 점토 섬 한 장 — 폰은 그림만 받음)
     if (o.bg !== false) document.documentElement.style.setProperty('--ph-img', `url(/img/phone/${o.bg || o.kind}.webp)`);

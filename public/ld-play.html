@@ -8,6 +8,7 @@
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
 <link rel="stylesheet" href="/g/theme.css">
 <link rel="stylesheet" href="/clay/candy.css">
+<link rel="stylesheet" href="/clay/candy-phone.css">
 <style>
 #ld{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center}
 #teamBar{width:100%;flex:0 0 auto;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 12px;font-weight:900;font-size:17px;color:#fff;background:#334}
@@ -86,15 +87,15 @@ function render() {
   const msg = $('#msg');
   if (ph === 'lobby' || ph === 'none') {
     msg.classList.remove('hidden');
-    msg.innerHTML = `<div class="card"><h3>🏝 섬 땅따먹기</h3><ol><li>${TEAM[t].e} <b>${TEAM[t].name} 팀</b> 본진 🚩 에서 시작</li><li>지도에서 <b style="color:#ffe15a">우리 땅 바로 옆 칸</b>을 탭!</li><li>우리 칸을 또 누르면 튼튼해져요 (점 최대 3개)</li><li>상대 칸은 <b style="color:#ff8a9a">점 수만큼</b> 눌러야 뺏어요</li></ol><p>시간이 끝났을 때 땅이 넓은 팀 승리!</p></div>`;
+    msg.innerHTML = `<div class="card"><h3>🏝 섬 땅따먹기</h3><ol><li>${TEAM[t].e} <b>${TEAM[t].name} 팀</b> 본진 🚩 에서 시작</li><li>지도에서 <b class="hy">우리 땅 바로 옆 칸</b>을 탭!</li><li>우리 칸을 또 누르면 튼튼해져요 (점 최대 3개)</li><li>상대 칸은 <b class="hr">점 수만큼</b> 눌러야 뺏어요</li></ol><p>시간이 끝났을 때 땅이 넓은 팀 승리!</p></div>`;
   } else msg.classList.add('hidden');
   $('#hint').textContent = ph === 'play' ? '반짝이는 칸을 탭!' : '';
 }
 function sizeMap() {
   if (!map) return null;
   const wr = $('#wrap').getBoundingClientRect();
-  const cs = Math.floor(Math.min((wr.width - 16) / map.w, (wr.height - 50) / map.h));
-  return { cs, w: cs * map.w, h: cs * map.h };
+  const cs = Math.floor(Math.min((wr.width - 12) / (map.w + 0.24), (wr.height - 66) / (map.h + 0.34)));   // 66 = 아래 막대 + 안내 글
+  const m = Math.round(cs * 0.12); return { cs, m, w: cs * map.w + m * 2, h: cs * map.h + m * 2 + Math.round(cs * 0.1) };
 }
 const cv = $('#mv'), ctx = cv.getContext('2d');
 let S = null;
@@ -104,7 +105,7 @@ const reach = (i, t) => map.land[i] && (own[i] === t || [i - 1, i + 1, i - map.w
 cv.addEventListener('pointerdown', (e) => {
   e.preventDefault();
   const p = PK.phase; if (p.phase !== 'play' || !S) return;
-  const r = cv.getBoundingClientRect(), x = Math.floor((e.clientX - r.left) / S.cs), y = Math.floor((e.clientY - r.top) / S.cs);
+  const r = cv.getBoundingClientRect(), x = Math.floor((e.clientX - r.left - S.m) / S.cs), y = Math.floor((e.clientY - r.top - S.m) / S.cs);
   if (x < 0 || y < 0 || x >= map.w || y >= map.h) return;
   const i = y * map.w + x; if (!map.land[i]) return;
   if (performance.now() < cdUntil) return;
@@ -112,22 +113,32 @@ cv.addEventListener('pointerdown', (e) => {
   fx.push({ i, t: performance.now(), tap: true });
   PK.act('tap', { i });
 });
+let gnd = null;
+function ground() {   // 땅 아래 모래 + 얕은 물빛·거품 테두리 — 크기나 지도가 바뀔 때만 다시 그림
+  const key = [S.w, S.h, cv.width, map.land.join('')].join();
+  if (gnd && gnd.key === key) return gnd;
+  gnd = document.createElement('canvas'); gnd.key = key; gnd.width = cv.width; gnd.height = cv.height;
+  const g = gnd.getContext('2d'), cs = S.cs; g.scale(cv.width / S.w, cv.width / S.w); g.translate(S.m, S.m);
+  const all = (c, e, dy) => { g.fillStyle = c; for (let i = 0; i < map.land.length; i++) if (map.land[i]) { SCENE.rr(g, (i % map.w) * cs - cs * e, ((i / map.w) | 0) * cs - cs * e + cs * dy, cs * (1 + e * 2), cs * (1 + e * 2), cs * 0.3); g.fill(); } };
+  all('#ffffff', 0.12, 0.08); all('#e9c588', 0.06, 0.08); all('#fbe4b4', 0.06, 0);
+  return gnd;
+}
 function frame(now) {
   requestAnimationFrame(frame);
   if (!PK.joined || !map) return;
   if (!S || S.w < 10) resize();
   if (!S) return;
   const p = PK.phase, ph = p.phase, t = myTeam(), cs = S.cs, tt = now / 1000;
-  ctx.fillStyle = '#1b8fc9'; ctx.fillRect(0, 0, S.w, S.h);
-  for (let i = 0; i < map.land.length; i++) if (map.land[i]) { const x = (i % map.w) * cs, y = ((i / map.w) | 0) * cs; ctx.fillStyle = '#f2d590'; SCENE.rr(ctx, x - cs * 0.1, y - cs * 0.08, cs * 1.2, cs * 1.22, cs * 0.3); ctx.fill(); }
+  ctx.clearRect(0, 0, S.w, S.h); ctx.drawImage(ground(), 0, 0, S.w, S.h);   // 모래 바닥·물가 거품 (한 번만 그려 둠)
+  ctx.save(); ctx.translate(S.m, S.m);
   for (let i = 0; i < map.land.length; i++) if (map.land[i]) {
     const x = (i % map.w) * cs, y = ((i / map.w) | 0) * cs, o = own[i];
     const f = fx.find(e => e.i === i), age = f ? (now - f.t) / 300 : 1, s = f && age < 1 ? 1 + Math.sin(age * Math.PI) * 0.15 : 1;
     let dx = 0; if (shake && shake.i === i && now - shake.t < 400) dx = Math.sin((now - shake.t) / 20) * cs * 0.12;
     const pad = cs * 0.06, sz = (cs - pad * 2) * s, cx = x + cs / 2 + dx, cy = y + cs / 2;
     const can = ph === 'play' && o !== t && reach(i, t) && !map.bases.includes(i);
-    ctx.fillStyle = o >= 0 ? TEAM[o].c : can ? '#c9f7a8' : '#8fd96a';
-    SCENE.rr(ctx, cx - sz / 2, cy - sz / 2, sz, sz, cs * 0.2); ctx.fill();
+    ctx.fillStyle = o >= 0 ? TEAM[o].d : can ? '#8ccf5f' : '#6fc05a'; SCENE.rr(ctx, cx - sz / 2, cy - sz / 2, sz, sz, cs * 0.24); ctx.fill();   // 아래 도톰한 옆면
+    ctx.fillStyle = o >= 0 ? TEAM[o].c : can ? '#d6fab5' : '#97e07c'; SCENE.rr(ctx, cx - sz / 2, cy - sz / 2, sz, sz - cs * 0.09, cs * 0.24); ctx.fill();
     if (can) { ctx.strokeStyle = `rgba(255,255,255,${0.55 + Math.sin(tt * 6) * 0.35})`; ctx.lineWidth = 3; SCENE.rr(ctx, cx - sz / 2 + 1.5, cy - sz / 2 + 1.5, sz - 3, sz - 3, cs * 0.18); ctx.stroke(); }
     if (o >= 0 && hp[i] < 99) { ctx.fillStyle = 'rgba(255,255,255,.9)'; for (let k = 0; k < Math.min(3, hp[i]); k++) { ctx.beginPath(); ctx.arc(cx - cs * 0.2 + k * cs * 0.2, cy + sz * 0.24, cs * 0.065, 0, 6.29); ctx.fill(); } }
     if (map.bases.includes(i)) { const bt = map.bases.indexOf(i); ctx.font = `${Math.round(cs * 0.62)}px sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(bt === t ? '🏠' : '🚩', cx, cy); }
@@ -135,7 +146,8 @@ function frame(now) {
   fx = fx.filter(e => now - e.t < 400);
   // 내 캐릭터
   const at = myCell >= 0 ? myCell : map.bases[t];
-  if (at != null && (ph === 'play' || ph === 'ready')) { const x = (at % map.w) * cs + cs / 2, y = ((at / map.w) | 0) * cs + cs * 0.85; AV.draw(ctx, PK.av, x, y, cs * 1.05, { pose: 'happy', lazy: true }); }
+  if (at != null && (ph === 'play' || ph === 'ready')) { const x = (at % map.w) * cs + cs / 2, y = ((at / map.w) | 0) * cs + cs * 0.85; AV.draw(ctx, PK.av, x, y, cs * 1.15, { pose: 'happy', lazy: true }); }
+  ctx.restore();
   // 쿨타임 · 시간
   const left = Math.max(0, cdUntil - performance.now());
   $('#cdI').style.transform = `scaleX(${1 - clamp(left / cdMs, 0, 1)})`; $('#cdI').style.background = left > 0 ? '#ff9f43' : '#7dffb0';

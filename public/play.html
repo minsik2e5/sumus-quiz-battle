@@ -73,6 +73,7 @@ button{font:inherit;border:0;cursor:pointer}
 #endv .sc{color:#c9d7ea;margin-top:6px}
 </style>
 <link rel="stylesheet" href="/clay/candy.css">
+<link rel="stylesheet" href="/clay/candy-phone.css">
 </head>
 <body>
 
@@ -235,9 +236,9 @@ function onPhase(prev) {
     if (inPlay && Date.now() - r.at < 4000) {
       const wrong = r.wrong.includes(me.id);
       let html;
-      if (!wrong) html = `<div style="color:#1fb36b">정답!<small>${phase.mode === 'score' ? '+100점' : '살아남았어요'}</small></div>`;
-      else if (r.eliminated.includes(me.id)) html = `<div style="color:#c2364f">탈락…<small>끝까지 구경해요</small></div>`;
-      else html = `<div style="color:#f5a524">오답<small>${r.saved ? '전원 오답이라 살았어요' : '다음 문제 힘내요'}</small></div>`;
+      if (!wrong) html = `<div class="hg">정답!<small>${phase.mode === 'score' ? '+100점' : '살아남았어요'}</small></div>`;
+      else if (r.eliminated.includes(me.id)) html = `<div class="hr">탈락…<small>끝까지 구경해요</small></div>`;
+      else html = `<div class="hr">오답<small>${r.saved ? '전원 오답이라 살았어요' : '다음 문제 힘내요'}</small></div>`;
       setTimeout(() => { $('#result').innerHTML = html; $('#result').classList.remove('hidden'); buzz(wrong ? [80, 60, 80] : 60); }, 500);
     }
   }
@@ -314,6 +315,8 @@ function reportPos(now) {
 
 /* ── 미니맵 ── */
 const cv = $('#map'), ctx = cv.getContext('2d');
+// 섬: 선생님 화면과 같은 섬을 물가 거품까지 한 장으로 구운 그림 (tools/bake-phone-bg.js island). 오기 전에는 예전 그림
+let isle = null; { const im = new Image(); im.onload = () => { isle = im; }; im.src = '/img/phone/island.webp'; }
 let W = 0, H = 0, DPR = 1;
 function resize() { const r = cv.getBoundingClientRect(); DPR = Math.min(2, devicePixelRatio || 1); W = r.width; H = r.height; cv.width = W * DPR; cv.height = H * DPR; }
 addEventListener('resize', resize);
@@ -327,7 +330,7 @@ function frame(now) {
   ctx.setTransform(DPR, 0, 0, DPR, 0, 0); ctx.clearRect(0, 0, W, H);
   const rx = Math.min(W * 0.46, (H * 0.86) / 2.2 / 0.52);
   const G = IQ.geom(W / 2, H * 0.44, rx);
-  IQ.drawIsland(ctx, G, true);
+  if (isle) { const B = IQ.QB; ctx.drawImage(isle, G.cx + B.X0 * rx, G.cy + B.Y0 * rx, (B.X1 - B.X0) * rx, (B.Y1 - B.Y0) * rx); } else IQ.drawIsland(ctx, G, true);
   const zones = (phase.phase === 'question' || phase.phase === 'reveal') ? phase.zones : null;
   if (zones) zones.forEach((z, i) => IQ.drawZone(ctx, G, z, i, phase.phase === 'reveal' ? (i === phase.reveal.correct ? 'correct' : 'wrong') : 'question', t));
   const s = G.rx * 0.07;

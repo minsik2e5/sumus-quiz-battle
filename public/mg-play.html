@@ -55,6 +55,7 @@ button{font:inherit;border:0;cursor:pointer}
 #toast{position:fixed;left:50%;top:38%;transform:translate(-50%,-50%);background:#fff;color:var(--yellow);border-radius:20px;padding:14px 22px;font-weight:900;font-size:26px;z-index:11;box-shadow:0 10px 0 rgba(0,0,0,.2)}
 </style>
 <link rel="stylesheet" href="/clay/candy.css">
+<link rel="stylesheet" href="/clay/candy-phone.css">
 </head>
 <body>
 <section id="join">
@@ -174,8 +175,8 @@ function render() {
   $('#pill').textContent = p === 'play' ? `LEVEL ${W8.level || 1}` : p === 'end' ? '끝' : '대기 중';
   // 덮개 화면
   const ov = $('#over');
-  if (info.state === 'out' && p !== 'lobby') { ov.style.background = 'rgba(160,20,40,.92)'; ov.innerHTML = `<div><div class="b">${p === 'end' && !info.order ? '아쉬워요' : '잡혔다!'}</div><div class="s">${p === 'end' ? '다음 판에 다시 도전!' : '끝까지 응원해요'}</div></div>`; ov.classList.remove('hidden'); }
-  else if (info.state === 'fin') { ov.style.background = 'rgba(20,144,90,.94)'; ov.innerHTML = `<div><div class="b">통과!</div><div class="s">${info.order}등으로 들어왔어요${info.backs ? ` · ${info.backs}번 잡힘` : ''}</div></div>`; ov.classList.remove('hidden'); }
+  if (info.state === 'out' && p !== 'lobby') { ov.className = 'out'; ov.innerHTML = `<div><div class="b">${p === 'end' && !info.order ? '아쉬워요' : '잡혔다!'}</div><div class="s">${p === 'end' ? '다음 판에 다시 도전!' : '끝까지 응원해요'}</div></div>`; ov.classList.remove('hidden'); }
+  else if (info.state === 'fin') { ov.className = 'fin'; ov.innerHTML = `<div><div class="b">통과!</div><div class="s">${info.order}등으로 들어왔어요${info.backs ? ` · ${info.backs}번 잡힘` : ''}</div></div>`; ov.classList.remove('hidden'); }
   else ov.classList.add('hidden');
 }
 let tTimer = 0;
