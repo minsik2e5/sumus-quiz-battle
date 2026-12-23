@@ -1,0 +1,282 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<script>try { if (!sessionStorage.getItem('sumus-sess')) location.replace('/?need=1'); } catch (e) { location.replace('/'); }</script>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SUMUS ISLAND PART 6 — 눈치게임</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
+<link rel="stylesheet" href="/g/theme.css">
+<link rel="stylesheet" href="/clay/candy.css">
+<style>
+/* 위 가운데: 판 · 남은 시간 막대 */
+#top{position:fixed;left:50%;top:14px;transform:translateX(-50%);z-index:5;display:flex;align-items:center;gap:16px;background:rgba(6,22,46,.84);border:2px solid rgba(255,255,255,.25);border-radius:20px;padding:8px 20px;color:#fff}
+#top .rd{font-weight:900;font-size:clamp(14px,1.3vw,24px);color:var(--gold);letter-spacing:1px;white-space:nowrap}
+#top .bar{width:min(26vw,460px);height:clamp(14px,1.4vh,22px);border-radius:99px;background:rgba(255,255,255,.18);overflow:hidden}
+#top .bar i{display:block;height:100%;width:100%;background:linear-gradient(90deg,#ffe15a,#ff9f43);border-radius:99px;transform-origin:left}
+#top.warn .bar i{background:linear-gradient(90deg,#ff8a9a,#ff4d6d)}
+#top .tm{font-weight:900;font-size:clamp(20px,2vw,36px);font-variant-numeric:tabular-nums;min-width:2.2em;text-align:right}
+/* 오른쪽: 남은 사람 */
+#alive{position:fixed;right:20px;top:92px;z-index:5;background:rgba(6,22,46,.84);color:#fff;border-radius:20px;padding:10px 18px;text-align:right;border:2px solid rgba(255,255,255,.2)}
+#alive .n{font-weight:900;font-size:clamp(26px,2.6vw,48px);line-height:1}
+#alive .n b{color:var(--gold)}
+#alive .s{font-weight:800;font-size:clamp(12px,1vw,18px);opacity:.9;margin-top:4px}
+#alive .w{margin-top:8px;font-weight:900;font-size:clamp(14px,1.3vw,24px);color:#ffe15a}
+/* 가운데 큰 숫자 */
+#num{position:fixed;left:50%;top:10.5vh;transform:translateX(-50%);z-index:4;text-align:center;pointer-events:none}
+#num .q{font-weight:900;font-size:clamp(16px,1.6vw,30px);color:#fff;text-shadow:0 3px 0 rgba(0,0,0,.35)}
+#num .ball{margin:.6vh auto 0;width:clamp(110px,9vw,170px);height:clamp(110px,9vw,170px);border-radius:50%;display:grid;place-items:center;background:radial-gradient(circle at 35% 30%,#fff7c2,#ffe15a 45%,#f2a91b);border:8px solid #fff;box-shadow:0 10px 0 rgba(0,0,0,.22),0 0 50px rgba(255,225,90,.55);font-weight:900;font-size:clamp(56px,5.4vw,100px);color:#3a2600;font-variant-numeric:tabular-nums}
+#num .ball.pop{animation:np .45s cubic-bezier(.2,1.6,.4,1)}
+#num .ball.crash{background:radial-gradient(circle at 35% 30%,#ffd0d6,#ff4d6d 50%,#b8203d);color:#fff;animation:nshake .5s}
+@keyframes np{0%{transform:scale(.6)}100%{transform:scale(1)}}
+@keyframes nshake{0%,100%{transform:translateX(0)}20%{transform:translateX(-14px) rotate(-6deg)}40%{transform:translateX(12px) rotate(5deg)}60%{transform:translateX(-8px)}80%{transform:translateX(6px)}}
+#num .who{margin-top:1.2vh;display:inline-block;font-weight:900;font-size:clamp(22px,2.4vw,44px);color:#fff;background:rgba(6,22,46,.84);border-radius:999px;padding:.25em 1em;white-space:nowrap;min-height:1.4em}
+#num .who.bad{background:#b8203d}
+/* 아래: 이번 판 기록 */
+#log{position:fixed;left:50%;bottom:2.4vh;transform:translateX(-50%);z-index:5;display:flex;gap:8px;flex-wrap:nowrap;justify-content:center;max-width:90vw;overflow:hidden;pointer-events:none;max-width:76vw}
+#log span{display:flex;align-items:center;gap:6px;background:rgba(6,22,46,.84);color:#fff;border-radius:999px;padding:6px 12px 6px 6px;font-weight:800;font-size:clamp(13px,1.1vw,20px);white-space:nowrap}
+#log span b{display:grid;place-items:center;min-width:1.7em;height:1.7em;border-radius:50%;background:#ffe15a;color:#3a2600;font-weight:900}
+#log span.bad b{background:#ff4d6d;color:#fff}
+#log span.bad{background:rgba(120,14,34,.9)}
+/* 판 결과 */
+#rres{position:fixed;left:50%;top:27%;transform:translate(-50%,-50%);z-index:20;text-align:center;pointer-events:none}
+#rres .a{font-weight:900;font-size:clamp(46px,5vw,96px);color:#fff;text-shadow:0 6px 0 rgba(0,0,0,.3),0 0 40px rgba(0,0,0,.35);white-space:nowrap}
+#rres .b{display:inline-block;margin-top:1vh;font-weight:900;font-size:clamp(18px,1.7vw,32px);background:rgba(6,22,46,.88);color:#fff;border-radius:26px;padding:.4em 1.2em;max-width:70vw;line-height:1.35}
+#rres .b em{font-style:normal;color:#ff8a9a}
+#rres.show{animation:rr 5.1s ease forwards}
+body.brk #num{visibility:hidden}
+@keyframes rr{0%{opacity:0;transform:translate(-50%,-50%) scale(.5)}8%{opacity:1;transform:translate(-50%,-50%) scale(1.08)}14%{transform:translate(-50%,-50%) scale(1)}85%{opacity:1}100%{opacity:0}}
+</style>
+</head>
+<body>
+<canvas id="cv"></canvas>
+<div id="top" class="hidden"><span class="rd" id="rdT">ROUND 1</span><span class="bar"><i id="barI"></i></span><span class="tm" id="tmV">15</span></div>
+<div id="alive" class="hidden"><div class="n"><b id="alN">0</b>명 남음</div><div class="s" id="alS"></div><div class="w" id="alW"></div></div>
+<div id="num" class="hidden"><div class="q" id="numQ">다음 숫자는?</div><div class="ball" id="ball">1</div><div class="who" id="who"></div></div>
+<div id="log"></div>
+<div id="rres" class="hidden"><div class="a" id="rrA"></div><div class="b" id="rrB"></div></div>
+
+<script src="/socket.io/socket.io.js"></script>
+<script src="/clay/av.js"></script>
+<script src="/common.js"></script>
+<script src="/ceremony.js"></script>
+<script src="/g/scene.js"></script>
+<script src="/g/host-kit.js"></script>
+<script>
+'use strict';
+const $ = (s) => document.querySelector(s), esc = HK.esc;
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const ents = new Map(); // id → 화면 캐릭터
+let roster = [];
+
+HK.init({
+  kind: 'nc', no: 6, title: '눈치게임', emoji: '👀', cfgKey: 'sumus-nc:cfg', defaults: { mode: 'out', win: 450, time: 15 },
+  settings: [
+    { k: 'mode', label: '방식', opts: [['out', '탈락전 (한 번 걸리면 끝)'], ['life', '하트 3개 (8판)']] },
+    { k: 'win', label: '동시 판정', opts: [[300, '0.3초'], [450, '0.45초'], [600, '0.6초 (넉넉)']] },
+    { k: 'time', label: '한 판', opts: [[10, '10초'], [15, '15초'], [20, '20초']] },
+  ],
+  summary: (c) => `${c.mode === 'life' ? '하트 3개 · 최대 8판' : '탈락전 · 1명 남을 때까지'} · 동시 판정 ${c.win / 1000}초 · 한 판 ${c.time}초`,
+  how: '① 1부터 차례로! 폰의 큰 숫자 버튼을 <b>눈치껏</b> 눌러 다음 숫자를 차지해요<br>② <b>거의 동시에 누른 사람은 모두 💥 탈락</b><br>③ <b>끝까지 안 누른 마지막 한 사람</b>도 탈락 · 시간 안에 안 눌러도 탈락<br>④ 판을 거듭해 줄여 나가요 — 마지막까지 살아남으면 우승!',
+  startLabel: '눈치게임 시작!', goText: '1!',
+  onPhase, onRoster: syncEnts,
+  on: {
+    press: (d) => { const e = ents.get(d.id); if (e) { e.jump = 1; } HK.sfx('pop'); },
+    claim: (c) => showClaim(c, true),
+    round: (r) => showRound(r),
+  },
+});
+const clock = HK.clock;
+
+/* ── 단계 ── */
+function onPhase(p, prev) {
+  const ph = p.phase, game = ph === 'ready' || ph === 'play' || ph === 'break';
+  document.body.classList.toggle('brk', ph === 'break');
+  for (const id of ['#top', '#alive', '#num']) $(id).classList.toggle('hidden', !game);
+  paintTop();
+  if (ph === 'play' && prev !== 'play') {
+    $('#log').innerHTML = ''; $('#rres').className = 'hidden';
+    setBall(1, ''); $('#who').textContent = '누가 먼저 외칠까?'; $('#who').className = 'who';
+    for (const e of ents.values()) { e.bubble = null; e.boom = 0; }
+    if (p.round > 1) { HK.banner(`ROUND ${p.round}`, { cls: 'mid', ms: 1200 }); HK.sfx('whistle'); }
+    else HK.sfx('whistle');
+  }
+  if (ph === 'play') { (p.claims || []).forEach(c => showClaim(c, false)); }
+  if (ph === 'ready' || ph === 'lobby') shownClaims.clear();
+  if (ph === 'ready') { setBall(1, ''); $('#who').textContent = '숫자는 1부터!'; $('#log').innerHTML = ''; }
+  if (ph === 'lobby') { $('#log').innerHTML = ''; $('#rres').className = 'hidden'; for (const e of ents.values()) { e.bubble = null; e.boom = 0; } }
+  if (ph === 'end' && prev !== 'end') { $('#log').innerHTML = ''; $('#rres').className = 'hidden'; showEnd(prev !== 'none'); }
+}
+function paintTop() {
+  const p = HK.phase;
+  $('#rdT').textContent = p.phase === 'ready' ? '준비' : p.maxRounds ? `ROUND ${p.round || 1} / ${p.maxRounds}` : `ROUND ${p.round || 1}`;
+}
+function setBall(n, cls) {
+  const b = $('#ball'); b.textContent = n; b.className = 'ball'; void b.offsetWidth; b.classList.add(cls || 'pop');
+}
+const nameOf = (id) => { const p = HK.roster.get(id); return p ? p.name : '?'; };
+const shownClaims = new Set();
+function showClaim(c, live) {
+  const key = HK.phase.round + ':' + c.n + ':' + c.ids.join(',');
+  if (shownClaims.has(key)) return; shownClaims.add(key);
+  const names = c.ids.map(nameOf).join(' · ');
+  const bad = !c.ok;
+  const lg = $('#log'); while (lg.children.length >= 7) lg.firstElementChild.remove();
+  lg.insertAdjacentHTML('beforeend', `<span class="${bad ? 'bad' : ''}"><b>${c.time ? '⏰' : c.n}</b>${c.crash ? '💥 ' : c.last ? '🐢 ' : c.time ? '⏰ ' : ''}${esc(names)}</span>`);
+  for (const id of c.ids) { const e = ents.get(id); if (!e) continue; e.bubble = c.ok ? String(c.n) : c.crash ? '💥' : c.last ? '🐢' : '⏰'; e.boom = bad ? 1 : 0; e.jump = c.ok ? 1 : 0; e.bt = performance.now(); }
+  if (!live) return;
+  if (c.ok) {
+    setBall(c.n + 1, 'pop'); $('#numQ').textContent = '다음 숫자는?';
+    $('#who').textContent = `${c.n}! — ${names}`; $('#who').className = 'who';
+    HK.tone(440 * Math.pow(2, Math.min(c.n, 14) / 12), 0.18, 'triangle', 0.13); HK.tone(880 * Math.pow(2, Math.min(c.n, 14) / 12), 0.22, 'sine', 0.06, 0.05);
+  } else {
+    const b = $('#ball'); b.textContent = c.crash ? '💥' : c.last ? '🐢' : '⏰'; b.className = 'ball'; void b.offsetWidth; b.classList.add('crash');
+    $('#who').textContent = c.crash ? `${c.n}! 동시에 — ${names}` : c.last ? `마지막까지 안 누른 ${names}` : `시간 끝 — ${names}`;
+    $('#who').className = 'who bad';
+    HK.sfx('buzz'); setTimeout(() => HK.sfx('out'), 200);
+  }
+}
+function showRound(r) {
+  const outs = r.outs || [], life = (HK.phase.cfg || {}).mode === 'life';
+  const gone = outs.filter(o => o.out).map(o => nameOf(o.id)), hurt = outs.filter(o => !o.out).map(o => nameOf(o.id));
+  $('#rrA').textContent = outs.length ? `ROUND ${r.round} 끝!` : `ROUND ${r.round} · 모두 무사!`;
+  $('#rrB').innerHTML = (gone.length ? `탈락 <em>${gone.map(esc).join(', ')}</em>` : '') + (gone.length && hurt.length ? '<br>' : '') + (hurt.length ? `하트 −1 <em>${hurt.map(esc).join(', ')}</em>` : '') + (!outs.length ? '대단해요! 모두 숫자를 차지했어요' : '');
+  if (!life && !gone.length && outs.length) $('#rrB').textContent = '';
+  const el = $('#rres'); el.className = ''; void el.offsetWidth; el.className = 'show';
+  HK.sfx('whistleEnd');
+}
+function showEnd(fresh) {
+  const r = HK.phase.result || { ranking: [] }, rk = r.ranking || [], life = (r.cfg || {}).mode === 'life';
+  const alive = rk.filter(x => x.alive);
+  HK.ceremony({
+    badge: `PART 6 · 눈치게임 · ${life ? '하트 3개' : '탈락전'}`,
+    title: alive.length === 1 ? `👀 ${alive[0].name} 우승!` : alive.length ? `👀 ${alive.length}명 생존!` : '👀 눈치 대결 끝!',
+    subtitle: `${r.rounds}판 · 오래 살아남은 순서 (같으면 점수)`,
+    ranking: rk.map(x => ({ id: x.id, name: x.name, color: x.color, av: x.av,
+      main: x.alive ? (life ? `생존 ${'❤️'.repeat(Math.max(0, x.hearts))}` : '끝까지 생존') : x.late ? '중간 입장' : `${x.outRound}판에서 탈락`,
+      tag: x.alive ? '생존' : null, tagColor: '#1fb36b',
+      stats: [`${x.score}점`, `성공 ${x.survived}판`, `💥 ${x.crashes}`, `최고 숫자 ${x.best || '-'}`] })),
+  }, fresh);
+  if (fresh) { HK.sfx('whistleEnd'); setTimeout(() => HK.sfx('win'), 500); }
+}
+
+/* ── 캐릭터 ── */
+function syncEnts(list) {
+  roster = list;
+  const seen = new Set();
+  list.forEach((p, i) => {
+    seen.add(p.id);
+    let e = ents.get(p.id);
+    if (!e) { e = { id: p.id, jump: 0, boom: 0, bubble: null, ph: Math.random() * 6.28 }; ents.set(p.id, e); AV.warm(AV.of(p), ['idle', 'happy', 'sad', 'wow']); }
+    Object.assign(e, { idx: i, p, av: AV.of(p) });
+  });
+  for (const id of [...ents.keys()]) if (!seen.has(id)) ents.delete(id);
+  paintAlive();
+}
+function paintAlive() {
+  const p = HK.phase, ins = roster.filter(x => x.state === 'in');
+  const wait = ins.filter(x => !x.claimed && !x.pending).length;
+  $('#alN').textContent = ins.length;
+  $('#alS').textContent = `전체 ${roster.length}명` + (p.maxRounds ? ' · 하트 3개' : '');
+  $('#alW').textContent = p.phase === 'play' ? (wait ? `아직 안 누른 사람 ${wait}명` : '') : '';
+}
+
+/* ── 그리기 ── */
+const cv = $('#cv'), ctx = cv.getContext('2d');
+let W = 0, H = 0, DPR = 1;
+function resize() { DPR = Math.min(2, devicePixelRatio || 1); W = innerWidth; H = innerHeight; cv.width = W * DPR; cv.height = H * DPR; ctx.setTransform(DPR, 0, 0, DPR, 0, 0); }
+addEventListener('resize', resize); resize();
+
+function frame(now) {
+  requestAnimationFrame(frame);
+  const t = now / 1000, P = HK.phase, ph = P.phase, lobby = ph === 'lobby';
+  const x0 = lobby ? Math.min(W * 0.33, 520) : 0, cx = (x0 + W) / 2, half = (W - x0) / 2;
+  const horizon = H * 0.34;
+  SCENE.sky(ctx, W, H, horizon, t);
+  SCENE.sea(ctx, W, H, horizon, t);
+  SCENE.island(ctx, cx, H * 0.7, half * 0.96, H * 0.25, { grass: 0.86 });
+  SCENE.palm(ctx, cx - half * 0.88, H * 0.58, H * 0.2, t, false);
+  SCENE.palm(ctx, cx + half * 0.88, H * 0.58, H * 0.2, t, true);
+  // 캐릭터 배치: 섬 위에 줄줄이 (최대 3줄, 뒷줄은 살짝 좁게)
+  const all = [...ents.values()], n = all.length;
+  if (lobby && !n) {
+    ctx.fillStyle = 'rgba(6,22,46,.78)'; SCENE.rr(ctx, cx - 260, H * 0.6, 520, 70, 35); ctx.fill();
+    ctx.fillStyle = '#fff'; ctx.font = `900 ${Math.round(H * 0.03)}px Pretendard`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText('학생들이 들어오면 섬에 모여요', cx, H * 0.6 + 36);
+  }
+  const rows = n > 20 ? 3 : n > 9 ? 2 : 1, per = Math.ceil(n / rows) || 1;
+  const rowY = rows === 1 ? [H * 0.76] : rows === 2 ? [H * 0.64, H * 0.85] : [H * 0.6, H * 0.735, H * 0.87];
+  const width = half * 1.5;
+  const sp = width / per;
+  const hgt = clamp(sp * 1.05, H * 0.08, H * (rows === 1 ? 0.2 : rows === 2 ? 0.15 : 0.115));
+  const sprites = [];
+  all.forEach((e, i) => {
+    const row = Math.floor(i / per), col = i % per, inRow = Math.min(per, n - row * per);
+    const rw = width * (0.86 + row * 0.07) * (inRow / per);
+    const x = cx - rw / 2 + (rw / inRow) * (col + 0.5) + (row % 2 ? sp * 0.15 : 0);
+    let feet = rowY[row];
+    const p = e.p, out = p.state === 'out';
+    e.jump = Math.max(0, e.jump - 0.03); e.boom = Math.max(0, e.boom - 0.008);
+    let pose = 'idle', rot = 0, alpha = 1;
+    if (ph === 'play' || ph === 'break') {
+      if (out) { pose = 'sad'; alpha = e.boom > 0 ? 1 : 0.38; rot = e.boom > 0 ? Math.sin(t * 40) * 0.12 * e.boom : 0.2; }
+      else if (p.claimed > 0) { pose = 'happy'; feet -= Math.abs(Math.sin(t * 5 + e.ph)) * hgt * 0.06; }
+      else if (p.claimed < 0) { pose = 'sad'; rot = Math.sin(t * 40) * 0.1 * e.boom; }
+      else if (p.pending) { pose = 'wow'; }
+      else { rot = Math.sin(t * 2.2 + e.ph) * 0.06; } // 두리번두리번
+      feet -= Math.sin(Math.min(1, e.jump) * Math.PI) * hgt * 0.25;
+    } else if (ph === 'end') {
+      if (!out) { pose = 'happy'; feet -= Math.abs(Math.sin(t * 6 + e.ph)) * hgt * 0.12; } else { alpha = 0.5; pose = 'sad'; }
+    } else { rot = Math.sin(t * 1.6 + e.ph) * 0.04; }
+    if (!p.connected && !p.bot) alpha *= 0.5;
+    sprites.push({ e, x, feet, base: rowY[row], pose, rot, alpha, out });
+  });
+  sprites.sort((a, b) => a.base - b.base);
+  const fs = clamp(sp * 0.16, 11, 20);
+  for (const s of sprites) {
+    SCENE.shadow(ctx, s.x, s.base, hgt * 0.3, 0.18);
+    AV.draw(ctx, s.e.av, s.x, s.feet, hgt, { pose: s.pose, rot: s.rot, alpha: s.alpha });
+  }
+  for (const s of sprites) { // 이름표·말풍선은 캐릭터를 다 그린 뒤에 (가려지지 않게)
+    SCENE.tag(ctx, s.x, s.base + hgt * 0.03, s.e.p.name, s.out && ph !== 'lobby' ? '#8a96a8' : s.e.p.color, fs);
+    if (P.maxRounds && ph !== 'lobby') { // 하트
+      ctx.font = `${Math.round(fs * 0.75)}px sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+      ctx.fillText(s.e.p.hearts > 0 ? '❤️'.repeat(s.e.p.hearts) : '🖤', s.x, s.base + hgt * 0.03 + fs * 1.45);
+    }
+    // 말풍선 (숫자 / 💥 / ?)
+    let bub = null, bad = false;
+    if (ph === 'play' || ph === 'break') {
+      if (s.e.bubble) { bub = s.e.bubble; bad = !/^\d+$/.test(bub); }
+      else if (s.e.p.pending) bub = '!';
+      if (s.out && !s.e.bubble && !s.e.boom) bub = null;
+    }
+    if (bub) {
+      const r = clamp(hgt * 0.2, 14, 34), by = s.feet - hgt * 1.08 - r;
+      const age = (performance.now() - (s.e.bt || 0)) / 1000, sc = s.e.bubble ? Math.min(1, 0.4 + age * 5) : 1;
+      ctx.save(); ctx.translate(s.x, by); ctx.scale(sc, sc);
+      ctx.fillStyle = bad ? '#ff4d6d' : bub === '!' ? '#fff' : '#ffe15a';
+      ctx.strokeStyle = bad ? '#8c1426' : bub === '!' ? '#3d7bff' : '#c58a00'; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.arc(0, 0, r, 0, 6.29); ctx.fill(); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(-r * 0.3, r * 0.85); ctx.lineTo(0, r * 1.35); ctx.lineTo(r * 0.3, r * 0.85); ctx.fill();
+      ctx.fillStyle = bad ? '#fff' : bub === '!' ? '#3d7bff' : '#3a2600'; ctx.font = `900 ${Math.round(r * (bub.length > 2 ? 0.8 : 1.1))}px Pretendard`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText(bub, 0, r * 0.06);
+      ctx.restore();
+    }
+  }
+  // 위 막대
+  if (ph === 'play') {
+    const left = Math.max(0, (P.roundEnd - clock.now()) / 1000), tot = (P.cfg || {}).time || 15;
+    $('#barI').style.transform = `scaleX(${clamp(left / tot, 0, 1)})`;
+    $('#tmV').textContent = Math.ceil(left);
+    $('#top').classList.toggle('warn', left <= 4);
+    if (Math.ceil(left) !== frame.lastS) { frame.lastS = Math.ceil(left); if (left <= 4 && left > 0) HK.sfx('tick'); }
+  } else if (ph === 'ready') { $('#barI').style.transform = 'scaleX(1)'; $('#tmV').textContent = (P.cfg || {}).time || 15; $('#top').classList.remove('warn'); }
+  else if (ph === 'break') { const left = Math.max(0, (P.nextAt - clock.now()) / 1000); $('#tmV').textContent = '⏸'; $('#barI').style.transform = `scaleX(${clamp(left / 5.2, 0, 1)})`; $('#top').classList.remove('warn'); }
+  if (ph === 'play' || ph === 'break') paintAlive();
+}
+requestAnimationFrame(frame);
+</script>
+<script src="/games.js"></script>
+<script src="/session-bar.js"></script>
+</body>
+</html>

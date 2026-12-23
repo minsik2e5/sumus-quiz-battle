@@ -12,6 +12,7 @@ const createBK = require('./bk');
 // PART 5~10 (공용 틀 minigame.js 위에 만든 게임들): [모듈, 학생 주소, 선생님 주소, 선생님 화면 파일, 학생 화면 파일]
 const MINI = [
   ['tw', require('./tw'), '/tp', '/tw'],
+  ['nc', require('./nc'), '/np', '/nc'],
 ];
 
 const PORT = process.env.PORT || 3000;

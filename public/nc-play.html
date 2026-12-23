@@ -1,0 +1,164 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#0b2a4a">
+<title>눈치게임 — SUMUS ISLAND</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
+<link rel="stylesheet" href="/g/theme.css">
+<link rel="stylesheet" href="/clay/candy.css">
+<style>
+#nc{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;padding:10px 14px calc(14px + env(safe-area-inset-bottom));gap:10px}
+#stat{width:100%;max-width:480px;display:flex;align-items:center;justify-content:space-between;gap:8px;font-weight:900;color:#fff}
+#stat .h{font-size:20px;letter-spacing:1px}
+#stat .a{font-size:15px;background:rgba(6,22,46,.7);border-radius:999px;padding:6px 12px}
+#stat .a b{color:#ffe15a}
+#tbar{width:100%;max-width:480px;height:12px;border-radius:99px;background:rgba(255,255,255,.18);overflow:hidden}
+#tbar i{display:block;height:100%;background:linear-gradient(90deg,#ffe15a,#ff9f43);transform-origin:left}
+#tbar.warn i{background:linear-gradient(90deg,#ff8a9a,#ff4d6d)}
+#main{flex:1 1 0;min-height:0;width:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px}
+#wait{font-weight:900;font-size:min(5vw,20px);color:#fff;text-align:center;min-height:1.4em}
+#wait b{color:#ffe15a}
+#wait.hot b{color:#ff8a9a}
+#pressWrap{position:relative;width:min(78vw,48vh,360px);aspect-ratio:1}
+#pressBtn{position:absolute;inset:0;border-radius:50%;font-size:min(30vw,150px);line-height:1}
+#pressBtn small{font-size:.15em;opacity:.9;font-weight:900}
+#pressBtn.done{pointer-events:none}
+#res{width:100%;max-width:420px}
+#res .card{background:rgba(6,30,52,.88);border:3px solid var(--gold);border-radius:22px;padding:16px;text-align:center;color:#fff;box-shadow:0 6px 0 rgba(0,0,0,.25)}
+#res .card.ok{border-color:#22c55e}
+#res .card.bad{border-color:#ff4d6d}
+#res .e{font-size:min(16vw,70px);line-height:1.1}
+#res h3{margin:4px 0;font-size:min(7vw,28px);font-weight:900;color:#ffe15a}
+#res .card.bad h3{color:#ff8a9a}
+#res .card.ok h3{color:#7dffb0}
+#res p{margin:6px 0 0;font-weight:800;font-size:15px;opacity:.92;line-height:1.45}
+#res ol{margin:6px 0 0;padding-left:20px;text-align:left;font-weight:800;font-size:min(3.9vw,15.5px);line-height:1.6}
+#res .now{display:inline-grid;place-items:center;min-width:2em;height:2em;border-radius:50%;background:#ffe15a;color:#3a2600;font-weight:900;font-size:24px;margin-top:6px;padding:0 .3em}
+#mini{width:100%;max-width:480px;display:flex;flex-wrap:wrap;gap:6px;justify-content:center;min-height:30px}
+#mini span{display:flex;align-items:center;gap:4px;background:rgba(6,22,46,.75);color:#fff;border-radius:999px;padding:3px 9px 3px 3px;font-weight:800;font-size:13px}
+#mini span b{display:grid;place-items:center;min-width:22px;height:22px;border-radius:50%;background:#ffe15a;color:#3a2600;font-size:12px}
+#mini span.bad{background:rgba(140,20,38,.9)}
+#mini span.bad b{background:#ff4d6d;color:#fff}
+#mini span.me{outline:2px solid #ffe15a}
+</style>
+</head>
+<body>
+<script src="/socket.io/socket.io.js"></script>
+<script src="/clay/av.js"></script>
+<script src="/common.js"></script>
+<script src="/g/phone-kit.js"></script>
+<script>
+'use strict';
+const $ = (s) => document.querySelector(s), esc = (s) => PK.esc(s);
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+let count = 0, claims = [], mine = null, pressedAt = 0;
+
+PK.init({
+  kind: 'nc', no: 6, title: '눈치게임', emoji: '👀', warm: ['idle', 'happy', 'sad', 'wow'], goText: '1!',
+  onJoined: () => render(),
+  onPhase: (p, prev) => {
+    if (p.phase === 'play' && prev !== 'play') { mine = null; pressedAt = 0; count = p.count || 0; claims = (p.claims || []).slice(); if (p.round > 1) PK.fx(`ROUND ${p.round}`, 'gold', '다시 1부터!'); }
+    if (p.phase === 'play') { count = Math.max(count, p.count || 0); }
+    if (p.phase === 'lobby' || p.phase === 'ready') { mine = null; claims = []; count = 0; }
+    render();
+  },
+  onRoster: () => render(),
+  on: {
+    claim: (c) => {
+      if (claims.some(x => x.n === c.n && x.ids.join() === c.ids.join())) return;
+      claims.push(c); if (!c.time) count = Math.max(count, c.n);
+      const me = PK.me && c.ids.includes(PK.me.id);
+      if (!me) { if (c.ok) PK.sfx('tick'); else PK.sfx('bad'); }
+      render();
+    },
+    me: (d) => {
+      mine = d;
+      if (d.ok) { PK.fx(`${d.n}! 성공`, 'green', '이번 판은 안전!'); PK.sfx('great'); PK.buzz(40); }
+      else if (d.crash) { PK.fx('💥 동시에!', 'red', d.with && d.with.length ? d.with.join(', ') + ' 와(과)' : ''); PK.sfx('out'); PK.buzz([80, 50, 160]); PK.flash(); }
+      else if (d.last) { PK.fx('🐢 마지막!', 'red', '끝까지 안 눌렀어요'); PK.sfx('out'); PK.buzz(200); PK.flash(); }
+      else if (d.time) { PK.fx('⏰ 시간 끝!', 'red'); PK.sfx('out'); PK.buzz(200); PK.flash(); }
+      render();
+    },
+    round: () => render(),
+  },
+  endHead: (res, e) => { if (!e) return null; return e.alive ? { big: '살아남았다!', sub: `${res.rounds}판 끝까지 생존 · ${e.score}점` } : { big: e.late ? '다음엔 처음부터!' : `${e.outRound}판 탈락`, sub: `${e.score}점 · 성공 ${e.survived}판` }; },
+  endLine: (e) => `${e.score}점 · 최고 숫자 ${e.best || '-'} · 💥 ${e.crashes}번`,
+  endStat: (x) => `${x.score}점`,
+});
+const clock = PK.clock;
+
+const stage = $('#stage');
+stage.insertAdjacentHTML('afterbegin', `<div id="nc"><div id="stat"><span class="h" id="hearts"></span><span class="a" id="aliveA"></span></div><div id="tbar"><i id="tbI"></i></div><div id="main"></div><div id="mini"></div></div>`);
+
+const me = () => PK.myInfo() || PK.me || {};
+const ins = () => [...PK.roster.values()].filter(p => p.state === 'in');
+function render() {
+  if (!PK.me) return;
+  const p = PK.phase, ph = p.phase, m = me(), life = (p.cfg || {}).mode === 'life';
+  const out = m.state === 'out';
+  $('#hearts').textContent = life ? (m.hearts > 0 ? '❤️'.repeat(m.hearts) : '🖤') : out ? '👻 관전 중' : '👀 생존';
+  const alive = ins();
+  $('#aliveA').innerHTML = ph === 'lobby' || ph === 'none' ? (life ? '하트 3개 모드' : '탈락전') : `남은 사람 <b>${alive.length}</b>명`;
+  $('#tbar').style.visibility = ph === 'play' ? 'visible' : 'hidden';
+  PK.chip(ph === 'play' ? (p.maxRounds ? `ROUND ${p.round}/${p.maxRounds}` : `ROUND ${p.round}`) : ph === 'break' ? '쉬는 시간' : ph === 'ready' ? '준비!' : '눈치게임');
+  const main = $('#main');
+  // 아래: 이번 판 숫자 기록
+  $('#mini').innerHTML = (ph === 'play' || ph === 'break') ? claims.map(c => `<span class="${c.ok ? '' : 'bad'} ${c.ids.includes(PK.me.id) ? 'me' : ''}"><b>${c.time ? '⏰' : c.n}</b>${c.crash ? '💥' : c.last ? '🐢' : ''}${esc(c.ids.map(id => (PK.roster.get(id) || {}).name || '?').join('·'))}</span>`).join('') : '';
+
+  if (ph === 'play') {
+    const canPress = !out && !m.claimed && !m.pending && !pressedAt;
+    if (out) return setRes(`<div class="card bad"><div class="e">👻</div><h3>${m.late ? '이번 판은 구경해요' : '탈락!'}</h3><p>친구들의 눈치 싸움을 지켜봐요</p><div class="now">${count + 1}</div><p>다음 숫자</p></div>`);
+    if (mine && mine.ok) return setRes(`<div class="card ok"><div class="e">✅</div><h3>${mine.n}! 성공</h3><p>이번 판은 안전해요 — 다른 친구들을 지켜봐요</p></div>`);
+    if (mine && !mine.ok) return setRes(`<div class="card bad"><div class="e">${mine.crash ? '💥' : mine.last ? '🐢' : '⏰'}</div><h3>${mine.crash ? '동시에 눌렀어요!' : mine.last ? '마지막까지 남았어요' : '시간 끝!'}</h3><p>${life && !mine.out ? `하트 −1 · 남은 하트 ${'❤️'.repeat(Math.max(0, mine.hearts))}` : '탈락 — 다음 게임에서 다시!'}</p></div>`);
+    if (!$('#pressBtn')) {
+      main.innerHTML = `<div id="wait"></div><div id="pressWrap"><button class="th-big gold" id="pressBtn"><span id="pbN">1</span><small>눈치껏 누르기!</small></button></div>`;
+      const b = $('#pressBtn');
+      b.addEventListener('pointerdown', (e) => { e.preventDefault(); press(); });
+    }
+    const b = $('#pressBtn');
+    $('#pbN').textContent = count + 1;
+    b.classList.toggle('done', !canPress); b.classList.toggle('on', !canPress);
+    b.querySelector('small').textContent = canPress ? '눈치껏 누르기!' : '두근두근… 판정 중';
+    const wait = alive.filter(x => !x.claimed && !x.pending).length;
+    $('#wait').className = wait <= 2 && canPress ? 'hot' : '';
+    $('#wait').innerHTML = canPress ? (wait <= 1 ? '<b>마지막 남은 사람이에요!</b>' : `아직 안 누른 사람 <b>${wait}</b>명${wait <= 2 ? ' — 서둘러요!' : ''}`) : '눌렀어요! 누가 같이 눌렀을까?';
+    return;
+  }
+  if (ph === 'break') {
+    const res = mine;
+    return setRes(out && !(res && !res.ok)
+      ? `<div class="card bad"><div class="e">👻</div><h3>관전 중</h3><p>잠시 뒤 다음 판</p></div>`
+      : res && res.ok ? `<div class="card ok"><div class="e">😎</div><h3>이번 판 통과!</h3><p>잠시 뒤 다음 판 — 다시 1부터!</p></div>`
+      : res ? `<div class="card bad"><div class="e">${res.crash ? '💥' : res.last ? '🐢' : '⏰'}</div><h3>${res.out ? '탈락!' : '하트 −1'}</h3><p>${res.out ? '끝까지 응원해 줘요' : '아직 기회가 있어요!'}</p></div>`
+      : `<div class="card"><div class="e">⏸</div><h3>쉬는 시간</h3><p>잠시 뒤 다음 판</p></div>`);
+  }
+  if (ph === 'ready') return setRes(`<div class="card"><div class="e">👀</div><h3>곧 1부터 시작!</h3><p>친구와 <b>동시에</b> 누르면 탈락,<br><b>마지막까지</b> 남아도 탈락!</p></div>`);
+  if (ph === 'lobby' || ph === 'none') return setRes(`<div class="card"><h3>👀 눈치게임</h3><ol>
+    <li>화면의 숫자 버튼을 눌러 <b style="color:#ffe15a">1, 2, 3…</b> 차례로 차지해요</li>
+    <li>친구와 <b style="color:#ff8a9a">거의 동시에</b> 누르면 둘 다 탈락 💥</li>
+    <li><b style="color:#ff8a9a">끝까지 안 누른</b> 마지막 한 사람도 탈락 🐢</li>
+    <li>판마다 줄어들어요 — 끝까지 살아남으면 우승!</li></ol>
+    <p>${life ? '하트 3개 · 최대 8판' : '한 번 걸리면 탈락'} · 한 판 ${(p.cfg || {}).time || 15}초</p></div>`);
+  main.innerHTML = '';
+}
+function setRes(html) { $('#main').innerHTML = `<div id="res">${html}</div>`; }
+function press() {
+  const p = PK.phase, m = me();
+  if (p.phase !== 'play' || !clock.ready || pressedAt || m.state !== 'in' || m.claimed || m.pending) return;
+  pressedAt = performance.now();
+  PK.act('press', { ts: Math.round(clock.now()) }); PK.sfx('tap'); PK.buzz(25);
+  render();
+}
+function frame() {
+  requestAnimationFrame(frame);
+  const p = PK.phase; if (!PK.joined || p.phase !== 'play' || !clock.ready) return;
+  const left = Math.max(0, (p.roundEnd - clock.now()) / 1000), tot = (p.cfg || {}).time || 15;
+  $('#tbI').style.transform = `scaleX(${clamp(left / tot, 0, 1)})`;
+  $('#tbar').classList.toggle('warn', left <= 4);
+}
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
