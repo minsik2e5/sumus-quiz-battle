@@ -119,6 +119,7 @@ button{font:inherit;border:0;cursor:pointer}
 <script src="/socket.io/socket.io.js"></script>
 <script src="/clay/av.js"></script>
 <script src="/common.js"></script>
+<script src="/reveal-wait.js"></script>
 <script>
 const $ = (s) => document.querySelector(s);
 const ZC = IQ.ZONE;
@@ -180,7 +181,7 @@ function join(auto) {
     $('#join').classList.add('hidden'); $('#play').classList.remove('hidden'); resize();
   });
 }
-function showJoin() { $('#play').classList.add('hidden'); $('#endv').classList.add('hidden'); $('#join').classList.remove('hidden'); }
+function showJoin() { REVEAL.cancel(); $('#play').classList.add('hidden'); $('#endv').classList.add('hidden'); $('#join').classList.remove('hidden'); }
 $('#joinBtn').onclick = () => join(false);
 /* 키보드가 올라와도 입장 버튼이 보이게 */ (() => { const nI = document.getElementById('nameIn'), jB = document.getElementById('joinBtn'); if (!nI || !jB) return; const show = () => { if (document.activeElement === nI) jB.scrollIntoView({ block: 'nearest' }); }; nI.setAttribute('enterkeyhint', 'go'); nI.addEventListener('focus', () => setTimeout(show, 350)); if (window.visualViewport) visualViewport.addEventListener('resize', () => setTimeout(show, 60)); })();
 $('#nameIn').addEventListener('keydown', (e) => { if (e.key === 'Enter') join(false); });
@@ -214,7 +215,8 @@ function updateStatus() {
 function esc(s) { return String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])); }
 function onPhase(prev) {
   const p = phase.phase;
-  $('#endv').classList.toggle('hidden', p !== 'end');
+  { const r = phase.result || {}; REVEAL.phase(p, prev.phase, r.mode === 'survival' ? (r.survivors || []).length : (r.ranking || []).length, 0, () => onPhase(phase)); } // 선생님 화면에서 1등이 나온 뒤에
+  $('#endv').classList.toggle('hidden', p !== 'end' || REVEAL.on);
   $('#wait').classList.toggle('hidden', p !== 'lobby');
   $('#qbox').classList.toggle('hidden', !(p === 'question' || p === 'reveal'));
   $('#tm').classList.toggle('hidden', p !== 'question');

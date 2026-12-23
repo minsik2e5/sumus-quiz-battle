@@ -77,6 +77,7 @@ window.PK = (() => {
   function build(o) {
     const st = document.createElement('style'); st.textContent = CSS; document.head.appendChild(st);
     if (!document.querySelector('link[href="/clay/candy-phone.css"]')) { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = '/clay/candy-phone.css'; document.head.appendChild(l); } // 새 게임이 빼먹어도 폰 공용 모양이 입혀지게
+    if (!window.REVEAL) { const s = document.createElement('script'); s.src = '/reveal-wait.js'; document.head.appendChild(s); } // 선생님 화면에서 1등이 나올 때까지 결과를 가림
     document.body.classList.add('th-body', 'th-phone');
     // 게임별 배경 그림 (PC 에서 미리 구운 3D 점토 섬 한 장 — 폰은 그림만 받음)
     if (o.bg !== false) document.documentElement.style.setProperty('--ph-img', `url(/img/phone/${o.bg || o.kind}.webp)`);
@@ -169,7 +170,7 @@ window.PK = (() => {
     socket.on('disconnect', () => { setConn('bad', '연결 끊김 — 다시 연결 중…'); o.onDisconnect && o.onDisconnect(); });
 
     const keepMe = (pin, name) => lsSet(LS, JSON.stringify({ pin, name: name || saved.name, color, pid: saved.pin === pin ? saved.pid : null }));
-    const showJoin = (msg) => { PK.joined = false; $('#game').classList.add('hidden'); $('#join').classList.remove('hidden'); if (msg != null) $('#jerr').textContent = msg; };
+    const showJoin = (msg) => { PK.joined = false; if (window.REVEAL) REVEAL.cancel(); $('#game').classList.add('hidden'); $('#join').classList.remove('hidden'); if (msg != null) $('#jerr').textContent = msg; };
     function join(auto) {
       const pin = $('#pinIn').value.trim(), name = $('#nameIn').value.trim();
       if (!auto) { if (!/^\d{4}$/.test(pin)) return ($('#jerr').textContent = '방 번호 4자리를 입력하세요.'); if (!name) return ($('#jerr').textContent = '이름을 입력하세요.'); }
@@ -210,8 +211,10 @@ window.PK = (() => {
       const prev = PK.phase.phase; PK.phase = p;
       if (p.phase === 'ready' && prev !== 'ready') countdown(p.readyRemain || 0);
       if (p.phase !== 'ready') { clearInterval(cdT); $('#pkCount').textContent = ''; }
-      if (p.phase === 'end' && p.result) { if (prev !== 'end' && prev !== 'none') { sfx('win'); buzz([60, 40, 120]); } endCard(p.result); }
-      else $('#pkEnd').classList.add('hidden');
+      if (p.phase === 'end' && p.result) { if (prev !== 'end' && prev !== 'none') { sfx('win'); buzz([60, 40, 120]); } }
+      const end = () => { const r = PK.phase.phase === 'end' && PK.phase.result; if (r && !(window.REVEAL && REVEAL.on)) endCard(r); else $('#pkEnd').classList.add('hidden'); };
+      if (window.REVEAL) REVEAL.phase(p.phase, prev, ((p.result || {}).ranking || []).length, 900, end); // 900 = host-kit.js 가 시상식 전에 쉬는 시간
+      end();
       try { o.onPhase && o.onPhase(p, prev); } catch (e) { report('onPhase ' + (e && e.stack || e)); }
     });
     on(o.kind + ':roster', (l) => {

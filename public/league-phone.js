@@ -9,6 +9,9 @@
   const muted = () => { const m = localStorage.getItem('sumus-island-mute'); return m === '1' || m === 'true'; };
   const buzz = (p) => { try { navigator.vibrate && navigator.vibrate(p); } catch (e) {} };
 
+  // 선생님 화면에서 1등이 나온 뒤에 보여 주기 (reveal-wait.js). 아직 없는 폰(무궁화)이면 여기서 불러 옴
+  if (!window.REVEAL) { const s = document.createElement('script'); s.src = '/reveal-wait.js'; document.head.appendChild(s); }
+
   const css = document.createElement('style');
   css.textContent = `
   #lpToast{position:fixed;left:50%;top:calc(64px + env(safe-area-inset-top));transform:translate(-50%,-20px);z-index:120;background:#fff;color:#3A3046;border:0;border-radius:18px;padding:10px 16px;font:800 15px Pretendard,sans-serif;box-shadow:0 4px 0 #EFE2D4,0 12px 28px -8px rgba(40,20,60,.5);opacity:0;transition:.35s;pointer-events:none;text-align:center;max-width:92vw}
@@ -49,7 +52,9 @@
       for (const r of fresh) {
         const e = r.entries.find(x => x.id === id); if (!e) continue;
         const i = (m.standings || []).findIndex(s => s.id === id), s = m.standings[i];
-        setTimeout(() => showToast(`🏆 리그 <b>+${e.pts}점</b>${r.counted ? '' : ' (반영 안 됨)'}<br><span style="font-weight:700;font-size:13px">누적 ${s ? s.total : 0}점 · 지금 ${i + 1}위 / ${m.standings.length}명</span>`, 5000), 2500);
+        const say = () => showToast(`🏆 리그 <b>+${e.pts}점</b>${r.counted ? '' : ' (반영 안 됨)'}<br><span style="font-weight:700;font-size:13px">누적 ${s ? s.total : 0}점 · 지금 ${i + 1}위 / ${m.standings.length}명</span>`, 5000);
+        // 끝났다는 신호(phase)와 거의 같이 오므로 잠깐 뒤에 본다: 발표를 기다리는 중이면 발표 1초 뒤, 아니면 예전처럼 2.5초 뒤
+        const R = window.REVEAL; if (!R) setTimeout(say, 2500); else if (R.on) R.after(1000, say); else R.after(300, () => R.after(R.on ? 1000 : 2200, say));
       }
     } catch (e) {}
   });
@@ -60,10 +65,11 @@
       const rounds = (m.rounds || []).filter(r => r.counted);
       const mine = rounds.map(r => ({ r, e: r.entries.find(x => x.id === id) })).filter(x => x.e);
       const msg = !s ? '오늘 리그 기록이 없어요' : i === 0 ? '오늘의 MVP! 🎉' : i < 3 ? '시상대에 올랐어요!' : i < Math.ceil(st.length * 0.3) ? '아주 잘했어요!' : '오늘도 수고했어요!';
-      showCard(`<div class="k">SUMUS LEAGUE · 최종 정산</div><div class="big">${s ? (i + 1) + '위' : '-'}</div><div class="sub">${st.length}명 중 · ${esc(msg)}</div>${s ? `<div class="pts">${s.total}점</div>` : ''}
+      const show = () => { showCard(`<div class="k">SUMUS LEAGUE · 최종 정산</div><div class="big">${s ? (i + 1) + '위' : '-'}</div><div class="sub">${st.length}명 중 · ${esc(msg)}</div>${s ? `<div class="pts">${s.total}점</div>` : ''}
         <ul>${mine.map(x => `<li>${esc(x.r.name)} <span style="color:#8a99ad;font-size:12px">${esc(x.r.label)}</span><span class="r">${x.e.rank}등 · +${x.e.pts}</span></li>`).join('')}</ul>
         <div class="lptop">${st.slice(0, 3).map((t, k) => `<span>${['🥇', '🥈', '🥉'][k]} ${esc(t.name)} ${t.total}점</span>`).join('')}</div>`);
-      buzz([80, 60, 160]); if (i === 0) fanfare();
+      buzz([80, 60, 160]); if (i === 0) fanfare(); };
+      if (window.REVEAL) REVEAL.start(Math.min(3, st.length), 0, show, true); else show();
     } catch (e) {}
   });
   // SUMUS RECORD

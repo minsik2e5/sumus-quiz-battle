@@ -203,6 +203,7 @@ button{font:inherit;border:0;cursor:pointer}
 <script src="/clay/baked.js"></script>
 <script src="/common.js"></script>
 <script src="/bk-common.js"></script>
+<script src="/reveal-wait.js"></script>
 <script>
 'use strict';
 const $ = (s) => document.querySelector(s);
@@ -257,7 +258,7 @@ const stats = window.__bk = { pred: 0, match: 0, mismatch: 0, list: [], rebase: 
 
 /* ── 입장 ── */
 function keepMe(pin, name) { lsSet(LS, JSON.stringify({ pin, name: name || saved.name, color, pid: saved.pin === pin ? saved.pid : null })); }
-function showJoin(msg) { joined = false; $('#game').classList.add('hidden'); $('#endv').classList.add('hidden'); $('#join').classList.remove('hidden'); if (msg != null) $('#jerr').textContent = msg; }
+function showJoin(msg) { joined = false; REVEAL.cancel(); $('#game').classList.add('hidden'); $('#endv').classList.add('hidden'); $('#join').classList.remove('hidden'); if (msg != null) $('#jerr').textContent = msg; }
 function join(auto) {
   const pin = $('#pinIn').value.trim(), name = $('#nameIn').value.trim();
   if (!auto) { if (!/^\d{4}$/.test(pin)) return ($('#jerr').textContent = '방 번호 4자리를 입력하세요.'); if (!name) return ($('#jerr').textContent = '이름을 입력하세요.'); }
@@ -332,6 +333,7 @@ on('bk:phase', (p) => {
   }
   if (ph === 'play' && prev !== 'play') levelN = p.level || 0;
   if (ph === 'end' && prev !== 'end' && prev !== 'none' && !document.hidden) sfx('whistle');
+  REVEAL.phase(ph, prev, ((phase.result || {}).ranking || []).length, (phase.result || {}).why === 'time' ? 0 : 1000, renderUI); // 결과는 선생님 화면에서 1등이 나온 뒤에 (시간이 다 된 판 말고는 휘슬 1초가 먼저)
   renderUI();
 });
 on('bk:roster', (l) => {
@@ -452,7 +454,7 @@ function renderUI() {
     $('#padMsg').textContent = spec ? '관전 중 👀' : '';
     if (out) releaseAll();
   }
-  if (ph === 'end' && phase.result) showEnd(phase.result); else $('#endv').classList.add('hidden');
+  if (ph === 'end' && phase.result && !REVEAL.on) showEnd(phase.result); else $('#endv').classList.add('hidden');
 }
 function updateChip() {
   if (!me) return;

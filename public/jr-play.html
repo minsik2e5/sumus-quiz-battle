@@ -202,6 +202,7 @@ button{font:inherit;border:0;cursor:pointer}
 <script src="/clay/baked.js"></script>
 <script src="/common.js"></script>
 <script src="/jr-common.js"></script>
+<script src="/reveal-wait.js"></script>
 <script>
 'use strict';
 const $ = (s) => document.querySelector(s);
@@ -256,7 +257,7 @@ const lastJ = new Map();                     // 다른 학생 id → 마지막 �
 
 /* ── 입장 ── */
 function keepMe(pin, name) { lsSet(LS, JSON.stringify({ pin, name: name || saved.name, color, pid: saved.pin === pin ? saved.pid : null })); }
-function showJoin(msg) { joined = false; $('#game').classList.add('hidden'); $('#endv').classList.add('hidden'); $('#join').classList.remove('hidden'); if (msg != null) $('#jerr').textContent = msg; }
+function showJoin(msg) { joined = false; REVEAL.cancel(); $('#game').classList.add('hidden'); $('#endv').classList.add('hidden'); $('#join').classList.remove('hidden'); if (msg != null) $('#jerr').textContent = msg; }
 function join(auto) {
   const pin = $('#pinIn').value.trim(), name = $('#nameIn').value.trim();
   if (!auto) { if (!/^\d{4}$/.test(pin)) return ($('#jerr').textContent = '방 번호 4자리를 입력하세요.'); if (!name) return ($('#jerr').textContent = '이름을 입력하세요.'); }
@@ -312,6 +313,7 @@ on('jr:phase', (p) => {
   }
   if (ph !== 'play' && ph !== 'ready') cancelPending();
   if (ph === 'end' && prev !== 'end') { if (!document.hidden) sfx('end'); }
+  REVEAL.phase(ph, prev, ((phase.result || {}).ranking || []).length, 0, renderUI); // 결과는 선생님 화면에서 1등이 나온 뒤에
   renderUI();
 });
 on('jr:roster', (l) => {
@@ -411,7 +413,7 @@ function renderUI() {
     $('#btnSub').textContent = out && ph !== 'end' ? '눌러서 친구들을 응원해요 👏' : ph === 'lobby' ? '연습 점프 — 아직 점수는 없어요' : ph === 'ready' ? '곧 시작! 줄을 잘 보세요' : '줄이 발밑에 올 때 톡!';
   }
   // 끝 화면
-  if (ph === 'end' && phase.result) showEnd(phase.result); else $('#endv').classList.add('hidden');
+  if (ph === 'end' && phase.result && !REVEAL.on) showEnd(phase.result); else $('#endv').classList.add('hidden');
 }
 let endKey = '';
 function showEnd(res) {

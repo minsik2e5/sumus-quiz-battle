@@ -72,6 +72,14 @@ html #pkEnd .sub{color:#5E5270;font-size:16px} html #pkEnd .top3, html .ebox .to
 html #pkEnd .top3 div, html .ebox .top3 div{padding:7px 10px} html #pkEnd .top3 div.mine, html .ebox .top3 div.mine{background:#FFF1C2}
 html #pkEnd .top3 em, html .ebox .top3 em, html #pkEnd .note, html .ebox .note, html .ebox .grid span{color:#6F6380} html #pkEnd .note, html .ebox .note{font-size:14.5px}
 html .ebox .grid div{background:var(--c-soft)}
+/* 결과 발표 중 (reveal-wait.js): 선생님 화면에서 1등이 나올 때까지 */
+html #rvWait{position:fixed;inset:0;z-index:40;display:grid;place-items:center;padding:16px;background:rgba(74,56,98,.46);pointer-events:none;text-align:center;font-family:Pretendard,sans-serif}
+html #rvWait.deep{background:rgba(74,56,98,.9)}
+html #rvWait div{background:#fff;color:var(--p-ink);border-radius:32px;padding:26px 26px 24px;width:min(340px,100%);box-shadow:0 8px 0 var(--c-lip),0 30px 60px -20px rgba(40,20,60,.6);animation:rvIn .35s cubic-bezier(.2,1.4,.4,1)}
+html #rvWait b{display:block;font-family:var(--f-disp);font-weight:400;font-size:min(9.5vw,38px);line-height:1.2} html #rvWait p{margin:10px 0 16px;font-size:18px;font-weight:800;color:#5E5270;word-break:keep-all}
+html #rvWait i{display:inline-block;width:14px;height:14px;margin:0 5px;border-radius:50%;background:#FF6FA0;animation:rvDot .9s ease-in-out infinite alternate} html #rvWait i:nth-of-type(2){background:#FFC23C;animation-delay:.2s} html #rvWait i:nth-of-type(3){background:#4FC3E8;animation-delay:.4s}
+@keyframes rvIn{from{transform:scale(.7);opacity:0}} @keyframes rvDot{to{transform:translateY(-9px)}}
+@media (prefers-reduced-motion:reduce){html #rvWait div,html #rvWait i{animation:none}}
 
 /* ── 줄다리기 ── */
 html #teamBar{font-family:var(--f-disp);font-weight:400;font-size:19px;padding:9px 14px;text-shadow:0 1px 0 rgba(58,20,60,.3)}
