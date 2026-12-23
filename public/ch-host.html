@@ -9,27 +9,34 @@
 <link rel="stylesheet" href="/g/theme.css">
 <link rel="stylesheet" href="/clay/candy.css">
 <style>
-#top{position:fixed;left:50%;top:14px;transform:translateX(-50%);z-index:5;display:flex;align-items:center;gap:16px;background:rgba(6,22,46,.84);border:2px solid rgba(255,255,255,.25);border-radius:20px;padding:8px 22px;color:#fff;white-space:nowrap}
-#top .rd{font-weight:900;font-size:clamp(14px,1.3vw,24px);color:var(--gold);letter-spacing:1px}
-#top .ch{font-weight:900;font-size:clamp(18px,1.7vw,32px)}
-#top .ch b{color:#ffb3c6}
-#state{position:fixed;left:50%;top:clamp(76px,8.4vh,96px);transform:translateX(-50%);z-index:5;font-weight:900;font-size:clamp(22px,2.3vw,44px);color:#fff;background:rgba(6,22,46,.84);border-radius:999px;padding:.25em 1.1em;white-space:nowrap;border:3px solid rgba(255,255,255,.2);transition:background .15s}
-#state.music{background:linear-gradient(90deg,#7b3fe4,#3d7bff)}
+#top,#alive,#rres,#state{background:#fff;color:var(--c-ink);box-shadow:0 6px 0 var(--c-lip),0 18px 34px -18px rgba(40,20,60,.55);border-radius:24px}
+#top{position:fixed;left:50%;top:14px;transform:translateX(-50%);z-index:5;display:flex;align-items:center;gap:14px;padding:8px 22px;white-space:nowrap}
+#top .rd{font-family:var(--f-disp);font-size:clamp(15px,1.35vw,26px);color:#fff;background:var(--c-pink);border-radius:999px;padding:.12em .8em;white-space:nowrap}
+#top .ch{font-family:var(--f-disp);font-size:clamp(18px,1.7vw,32px)}
+#top .ch b{color:var(--c-pink);font-weight:400}
+#state{position:fixed;left:50%;top:clamp(76px,8.4vh,96px);transform:translateX(-50%);z-index:5;font-weight:900;font-size:clamp(22px,2.3vw,44px);border-radius:999px;padding:.25em 1.1em;white-space:nowrap}
+#state.music{color:#fff;background:linear-gradient(90deg,#7b3fe4,#3d7bff)}
 #state.music .n{display:inline-block;animation:nb .5s ease-in-out infinite alternate}
 @keyframes nb{to{transform:translateY(-6px) rotate(12deg)}}
-#state.seat{background:linear-gradient(90deg,#ff4d6d,#ff9f43);animation:sp .4s ease-in-out infinite alternate}
+#state.seat{color:#fff;background:linear-gradient(90deg,#ff4d6d,#ff9f43);animation:sp .4s ease-in-out infinite alternate}
 @keyframes sp{to{transform:translateX(-50%) scale(1.06)}}
-#state.fake{background:#334}
-#alive{position:fixed;right:20px;top:92px;z-index:5;background:rgba(6,22,46,.84);color:#fff;border-radius:20px;padding:10px 18px;text-align:right;border:2px solid rgba(255,255,255,.2)}
-#alive .n{font-weight:900;font-size:clamp(26px,2.6vw,48px);line-height:1}
-#alive .n b{color:var(--gold)}
-#alive .s{font-weight:800;font-size:clamp(12px,1vw,18px);opacity:.9;margin-top:4px}
-#rres{position:fixed;left:50%;top:30%;transform:translate(-50%,-50%);z-index:20;text-align:center;pointer-events:none}
-#rres .a{font-weight:900;font-size:clamp(46px,5vw,96px);color:#fff;text-shadow:.05em 0 #10294f,-.05em 0 #10294f,0 .05em #10294f,0 -.05em #10294f,.036em .036em #10294f,-.036em .036em #10294f,.036em -.036em #10294f,-.036em -.036em #10294f,0 .1em 0 #10294f,0 0 .5em rgba(6,22,46,.45);white-space:nowrap}
-#rres .b{display:inline-block;margin-top:1vh;font-weight:900;font-size:clamp(18px,1.7vw,32px);background:rgba(6,22,46,.88);color:#fff;border-radius:26px;padding:.4em 1.2em;max-width:70vw;line-height:1.35}
-#rres .b em{font-style:normal;color:#ff8a9a}
+#alive{position:fixed;right:20px;top:92px;z-index:5;padding:10px 20px 12px;text-align:right}
+#alive .n{font-family:var(--f-disp);font-size:clamp(26px,2.6vw,50px);line-height:1.1}
+#alive .n b{color:var(--c-pink);font-weight:400}
+#alive .s{font-weight:800;font-size:clamp(13px,1.05vw,20px);color:var(--c-sub);margin-top:2px}
+/* 판 결과: 흰 카드 한 장 (반응속도와 같은 모양). '쉬는 시간' 글자 자리를 덮어 지붕·뒷줄을 덜 가림 */
+#rres{position:fixed;left:50%;top:clamp(76px,8.4vh,96px);transform:translateX(-50%);z-index:20;text-align:center;pointer-events:none;box-sizing:border-box;width:max-content;max-width:min(62vw,calc(100vw - 470px));padding:1.4vh 1.8vw 1.8vh;border-radius:32px}
+#rres .a{font-family:var(--f-disp);font-size:clamp(32px,3.4vw,66px);line-height:1.18;white-space:nowrap}
+#rres .a em{font-style:normal;color:#D42C57}
+#rres .b{display:flex;flex-direction:column;align-items:center;gap:.7vh;margin-top:.7vh;font-weight:800;font-size:clamp(16px,1.42vw,27px);line-height:1.3}
+#rres .g{display:flex;flex-wrap:wrap;justify-content:center;gap:.4vh .45vw}
+#rres .g>*{border-radius:999px;padding:.12em .7em;white-space:nowrap}
+#rres .g b{background:#FF4B70;color:#fff} #rres .g span{background:#FFE6EC;color:#A81B42}
+#rres .g.t b{background:#E07B1A}#rres .g.t span{background:#FFEFDC;color:#8A4A08} #rres .g.l b{background:#7B61D9}#rres .g.l span{background:#EEE9FF;color:#4C3799}
+#rres .g.pass span{background:#D9F8EA;color:#0B8560}
 #rres.show{animation:rr 4.6s ease forwards}
-@keyframes rr{0%{opacity:0;transform:translate(-50%,-50%) scale(.5)}8%{opacity:1;transform:translate(-50%,-50%) scale(1.08)}14%{transform:translate(-50%,-50%) scale(1)}85%{opacity:1}100%{opacity:0}}
+@keyframes rr{0%{opacity:0;transform:translateX(-50%) scale(.6)}7%{opacity:1;transform:translateX(-50%) scale(1.05)}12%{transform:translateX(-50%)}88%{opacity:1}100%{opacity:0;transform:translateX(-50%)}}
+@media (max-width:1180px){#top{left:302px;transform:none;gap:8px;padding:9px 12px} #top .rd{font-size:12px} #top .ch{font-size:13px}}   /* 좁은 창: 왼쪽 방 번호와 오른쪽 전환 막대 사이 */
 </style>
 </head>
 <body>
@@ -46,6 +53,7 @@
 <script src="/clay/bakecam.js"></script>
 <script src="/clay/live3d.js"></script>
 <script src="/common.js"></script>
+<script src="/tags.js"></script>
 <script src="/ceremony.js"></script>
 <script src="/g/scene.js"></script>
 <script src="/g/host-kit.js"></script>
@@ -134,8 +142,8 @@ const nameOf = (id) => { const p = HK.roster.get(id); return p ? p.name : '?'; }
 function showRound(r) {
   const outs = r.outs || [];
   $('#rrA').textContent = `ROUND ${r.round} 끝!`;
-  const st = outs.filter(o => o.why === 'stand').map(o => nameOf(o.id)), ea = outs.filter(o => o.why === 'early').map(o => nameOf(o.id));
-  $('#rrB').innerHTML = (st.length ? `못 앉음 <em>${st.map(esc).join(', ')}</em>` : '모두 앉았어요!') + (ea.length ? `<br>먼저 눌러서 탈락 <em>${ea.map(esc).join(', ')}</em>` : '');
+  const group = (label, w, c) => { const nm = outs.filter(o => o.why === w).map(o => nameOf(o.id)), show = nm.length > 6 ? nm.slice(0, 5) : nm; return nm.length ? `<div class="g ${c}"><b>${label}</b>${show.map(x => `<span>${esc(x)}</span>`).join('')}${nm.length > show.length ? `<span>외 ${nm.length - show.length}명</span>` : ''}</div>` : ''; };
+  $('#rrB').innerHTML = (group('🐚 못 앉음', 'stand', '') + group('✋ 먼저 눌러서 탈락', 'early', 't')) || '<div class="g pass"><span>모두 앉았어요!</span></div>';
   const el = $('#rres'); el.className = ''; void el.offsetWidth; el.className = 'show';
   HK.sfx('whistleEnd'); if (outs.length) setTimeout(() => HK.sfx('out'), 300);
 }
@@ -181,7 +189,8 @@ function loop(rad) {
   const len = L[N];
   return { len, at(u) { u = (u % 1 + 1) % 1 * len; let lo = 0, hi = N; while (hi - lo > 1) { const m = (lo + hi) >> 1; if (L[m] <= u) lo = m; else hi = m; } const t = (u - L[lo]) / (L[hi] - L[lo] || 1); return [lerp(P[lo][0], P[hi][0], t), lerp(P[lo][1], P[hi][1], t)]; } };
 }
-const WALK = loop(4.6), SEATS = [loop(2.55), loop(2.95), loop(3.25)];
+const WALK = loop(4.95), SEATS = [loop(3.05), loop(3.6), loop(3.9)];
+const tagger = TAGS.create();   // 이름표: 둥글게 모여 서도 서로 비켜서게 (/tags.js)
 const BULB = Array.from({ length: 56 }, (_, i) => { const q = i / 56 * Math.PI * 2; return [Math.cos(q) * 5.59 * 1.12, -0.04, -Math.sin(q) * 5.59 * 1.12 * K]; });
 const RIM = Array.from({ length: 16 }, (_, i) => { const q = (i + 0.5) / 16 * Math.PI * 2; return [Math.cos(q) * 1.62, 2.62, -Math.sin(q) * 1.62 * 0.8, i]; }).filter(r => r[2] > -0.3);
 // 전구 불빛: 색마다 한 번만 만든 번짐 그림
@@ -327,7 +336,8 @@ function frame(now) {
         yaw: e.yaw, still: seated || ph === 'end', seed: e.idx, k: 0.78, shadow2d: [h * 0.28, 0.16] });
     }, tag: () => {
       const fs = clamp(hgt * 0.15, 11, 19);
-      SCENE.tag(fg, e.x, e.y + 3, e.p.name, e.p.color, fs);
+      if (B) tagger.add(e.id, { x: e.x, top: e.y - h * 0.93 - hop, name: e.p.name, color: e.p.color, fs: TAGS.sizeFor(n, H), alpha: e.p.connected ? 1 : 0.6, r: h * 0.45 });
+      else SCENE.tag(fg, e.x, e.y + 3, e.p.name, e.p.color, fs);
       if (e.oops > 0) { fg.font = `900 ${Math.round(fs * 1.6)}px Pretendard`; fg.textAlign = 'center'; fg.fillStyle = '#ff4d6d'; fg.fillText('반칙!', e.x, e.y - h * 1.08); }
     } });
   });
@@ -337,7 +347,9 @@ function frame(now) {
   for (const d of draws) if (!live || d.tag) d.f();
   // 지붕과 기둥 윗부분은 뒤쪽 학생보다 앞에 있으므로 한 번 더 위에 그림 (구운 조각에서 그 자리만)
   if (B) { front(fg, iSt); if (sub || idle) for (const [x, y, z, i] of RIM) { const q = CAM.pj(x, y, z); drawLamp(fg, i % 2 ? 0 : 3, q.x, q.y, q.s * 0.2, 0.8 * lampAt(i, now, sub, idle)); } fg.globalAlpha = 1; }
+  if (B) tagger.begin({ bounds: [x0 + 6, H * 0.2, W - 6, H * 0.985], avoid: lobby ? [] : [[W - H * 0.36, 0, H * 0.36, H * 0.25]] });
   for (const d of draws) d.tag && d.tag();
+  if (B) tagger.draw(fg);
   // 탈락한 사람: 아래 모래사장에 작게
   if (outs.length) {
     const oh = B ? H * 0.078 : clamp(hgt * 0.62, H * 0.05, H * 0.085), gap = Math.min(oh * 0.9, Math.min(W * 0.62, W - 640) / outs.length);
@@ -345,7 +357,7 @@ function frame(now) {
     if (B) {   // 구운 무대: 어두운 판 없이 무대 앞 모래에 나란히 + 작은 이름판 (왼쪽 아래 버튼과 안 겹치게)
       const fs = Math.round(H * 0.022), tx = `탈락 ${outs.length}명`; fg.font = `900 ${fs}px Pretendard`; const tw = fg.measureText(tx).width + fs * 1.3;
       const bx = Math.max(286, (W - tw - gap * (outs.length - 1) - oh * 1.1) / 2); x0o = bx + tw + oh * 0.6;
-      fg.fillStyle = 'rgba(6,22,46,.82)'; SCENE.rr(fg, bx, y - oh * 0.72, tw, fs * 1.8, fs); fg.fill(); fg.fillStyle = '#fff'; fg.textAlign = 'center'; fg.textBaseline = 'middle'; fg.fillText(tx, bx + tw / 2, y - oh * 0.72 + fs * 0.94);
+      fg.fillStyle = '#fff'; SCENE.rr(fg, bx, y - oh * 0.72, tw, fs * 1.8, fs); fg.fill(); fg.fillStyle = '#3a3046'; fg.textAlign = 'center'; fg.textBaseline = 'middle'; fg.fillText(tx, bx + tw / 2, y - oh * 0.72 + fs * 0.94);
     } else {
     ctx.fillStyle = 'rgba(6,22,46,.6)'; SCENE.rr(ctx, x0o - gap / 2 - 70, y - oh - 6, gap * outs.length + 80, oh + 4, 16); ctx.fill();
     ctx.fillStyle = '#fff'; ctx.font = `900 ${Math.round(oh * 0.28)}px Pretendard`; ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.fillText('탈락', x0o - gap / 2 - 60, y - oh / 2 - 4);
@@ -354,8 +366,8 @@ function frame(now) {
   }
   if (oc) HK.l3end();
   if (lobby && !all.length) {
-    ctx.fillStyle = 'rgba(6,22,46,.78)'; SCENE.rr(ctx, cx - 260, H * 0.6, 520, 70, 35); ctx.fill();
-    ctx.fillStyle = '#fff'; ctx.font = `900 ${Math.round(H * 0.03)}px Pretendard`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillStyle = '#fff'; SCENE.rr(ctx, cx - 260, H * 0.6, 520, 70, 35); ctx.fill();
+    ctx.fillStyle = '#3a3046'; ctx.font = `900 ${Math.round(H * 0.03)}px Pretendard`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     ctx.fillText('학생들이 들어오면 섬을 돌아요', cx, H * 0.6 + 36);
   }
   if (sub === 'seat') {
