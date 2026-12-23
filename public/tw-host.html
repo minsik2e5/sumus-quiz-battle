@@ -251,8 +251,24 @@ const BK = (() => {
     seats = { list: l, h: best.h, R: best.R, edge: l.map(s => edge(s.y) - best.h * 0.42), far: Math.max(...l.map(s => s.x)), ry: ROWS[best.R][0] };
     return seats;
   }
-  // 웅덩이 안 자리 (해바라기 씨 모양으로 고르게)
-  const pondSeat = (i, n) => { const q = Math.sqrt((i + 0.5) / n) * (n < 4 ? 0.55 : 0.88), a = i * 2.39996 + 0.6; return { x: Math.cos(a) * q * PX * 0.92, y: CY + 0.15 + Math.sin(a) * q * PY * 0.82 }; };
+  /* 풍덩 자리. 12명까지는 웅덩이 안에 고르게, 더 많으면 웅덩이를 가득 채우고 나머지는 앞 모래로 쓸려 나와 앉음 (작아져서 안 보이는 일이 없게) */
+  const many = (n) => n > 12, pondScale = (n) => (many(n) ? 0.9 : clamp(Math.sqrt(7 / Math.max(1, n)), 0.7, 1));
+  let ps = null;
+  function pondSeat(i, n, h) {
+    if (!many(n)) { const q = Math.sqrt((i + 0.5) / n) * (n < 4 ? 0.55 : 0.88), a = i * 2.39996 + 0.6; return { x: Math.cos(a) * q * PX * 0.92, y: CY + 0.15 + Math.sin(a) * q * PY * 0.82 }; }
+    const key = n + '|' + h;
+    if (!ps || ps.key !== key) {
+      const w = h * pondScale(n) * 0.88, l = [];
+      for (let y = 1.55, r = 0; y > -1.6; y -= 0.78, r++) {
+        const half = PX * 1.04 * Math.sqrt(Math.max(0, 1 - ((y - CY) / PY) ** 2)) - w * 0.16, m = Math.max(1, Math.floor(half * 2 / w) + (r % 2 ? 0 : 1)), g = Math.min(w, half * 2 / m);
+        for (let k = 0; k < m; k++) l.push({ x: (k - (m - 1) / 2) * g, y });
+      }
+      l.length = Math.min(l.length, n);
+      for (let left = n - l.length, y = -3.15; left > 0; y -= 0.7) { const m = Math.min(left, y < -3.5 ? 5 : 6); for (let k = 0; k < m; k++) l.push({ x: (k - (m - 1) / 2) * w * 1.04, y: y + (k % 2) * 0.12, dry: 1 }); left -= m; }
+      ps = { key, l };
+    }
+    return ps.l[i % ps.l.length];
+  }
   const inPond = (x, y) => clamp((1 - Math.hypot(x / PX, (y - CY) / PY)) * 3.2, 0, 1);
 
   /* 줄과 깃발: 3D 가 켜져 있으면 진짜 물체로 (캐릭터와 앞뒤가 맞고 그림자도 짐) */
@@ -290,8 +306,9 @@ const BK = (() => {
   /* 판이 끝남: 진 팀이 줄에 끌려가 차례로 풍덩 (r.winner 0·1) */
   function roundEnd(w, late) { brk = { t0: performance.now() / 1000 - (late ? 9 : 0), w }; for (const e of ents.values()) { e.fly = null; e.wet = false; } }
   function clear() { brk = null; for (const e of ents.values()) { e.fly = null; e.wet = false; } }
-  function splash(x, y, h, now) {
-    splashes.push({ x, y, h, t: now }); rip.push({ x, y, t: now, r: 1.1 }, { x, y, t: now + 0.18, r: 0.9 });
+  function splash(x, y, h, now, dry) {   // dry = 앞 모래에 떨어짐: 물방울과 먼지만
+    if (dry) dust.push({ x: x - 0.3, y, t: now }, { x: x + 0.3, y, t: now });
+    else splashes.push({ x, y, h, t: now }), rip.push({ x, y, t: now, r: 1.1 }, { x, y, t: now + 0.18, r: 0.9 });
     for (let i = 0; i < 7; i++) { const a = i / 7 * 6.28 + Math.random(); drops.push({ x, y, z: 0.15, vx: Math.cos(a) * (0.7 + Math.random() * 1.1), vy: Math.sin(a) * 0.8, vz: 3.2 + Math.random() * 2.2, t: now, s: 0.10 + Math.random() * 0.12 }); }
     HK.noise(0.42, 'lowpass', 2600, 420, 0.2, 0, 0.7, 0.004); HK.tone(210, 0.16, 'sine', 0.12, 0, 90);
   }
@@ -318,17 +335,17 @@ const BK = (() => {
       let rot = k * lean, yaw = -k * (ph === 'play' || ph === 'ready' ? 0.75 : 0.35), pitch = ph === 'play' ? -0.08 : 0;
       if (over && !lose) { rot = Math.sin(t * 8 + e.ph) * 0.1; lift = Math.abs(Math.sin(t * 6 + e.ph)) * h * 0.24; yaw = 0; pitch = 0; pose = 'happy'; }
       if (lose) {
-        const n = Math.max(1, e.n), at = 0.45 + (e.idx / n) * 1.25, q = pondSeat(e.idx, n), D = 0.5, u = bt - at;
+        const n = Math.max(1, e.n), at = 0.45 + (e.idx / n) * 1.25, q = pondSeat(e.idx, n, h), D = 0.5, u = bt - at;
         yaw = 0; pitch = 0;
         if (u < 0) { rot = -k * clamp(bt * 1.6, 0, 0.42); pose = 'wow'; if (Math.random() < real * 7) dust.push({ x, y: y + 0.05, t: now }); }   // 질질 끌려감
         else if (!done && ph === 'break' && left < 0.95) {   // 다음 판: 물에서 나와 제자리로
-          const v = clamp((0.95 - left - (e.idx / n) * 0.25) / 0.6, 0, 1), sx = k * (X0 + (seat.x - X0)); x = q.x + (sx - q.x) * v; y = q.y + (seat.y - q.y) * v; lift = Math.sin(v * Math.PI) * 1.1; sink = v <= 0 ? 0.42 : 0; pose = 'idle'; e.wet = v <= 0;
+          const v = clamp((0.95 - left - (e.idx / n) * 0.25) / 0.6, 0, 1), sx = k * (X0 + (seat.x - X0)); x = q.x + (sx - q.x) * v; y = q.y + (seat.y - q.y) * v; lift = Math.sin(v * Math.PI) * 1.1; sink = v <= 0 && !q.dry ? 0.42 : 0; pose = 'idle'; e.wet = v <= 0;
         } else {
           if (!e.fly) e.fly = { x, y };
           const v = clamp(u / D, 0, 1); x = e.fly.x + (q.x - e.fly.x) * v; y = e.fly.y + (q.y - e.fly.y) * v; lift = Math.sin(v * Math.PI) * 1.15; rot = -k * Math.sin(v * Math.PI) * 0.9; pose = 'wow';
           if (v >= 1) {
-            if (!e.wet) { e.wet = true; if (bt < 6) splash(q.x, q.y, h, now); }
-            const b = u - D; sink = 0.40 + 0.35 * Math.exp(-b * 5) * Math.cos(b * 9) + Math.sin(t * 2.2 + e.ph) * 0.025; lift = 0; rot = Math.sin(t * 1.7 + e.ph) * 0.09; pose = b < 0.7 ? 'wow' : 'sad';
+            if (!e.wet) { e.wet = true; if (bt < 6) splash(q.x, q.y, h, now, q.dry); }
+            const b = u - D; sink = q.dry ? 0 : 0.40 + 0.35 * Math.exp(-b * 5) * Math.cos(b * 9) + Math.sin(t * 2.2 + e.ph) * 0.025; lift = 0; rot = Math.sin(t * 1.7 + e.ph) * 0.09; pose = b < 0.7 ? 'wow' : 'sad';
           }
         }
       } else if (!over) {
@@ -338,7 +355,7 @@ const BK = (() => {
       if (e.wx == null || e.vk !== V.key || (lose && e.fly)) { e.wx = x; e.wy = y; e.vk = V.key; } else { const f = 1 - Math.exp(-dt * (over ? 14 : 18)); e.wx += (x - e.wx) * f; e.wy += (y - e.wy) * f; }
       if (!e.connected) pose = 'idle';
       if (lose) sink *= e.pk ?? 1;
-      const P = proj(e.wx, e.wy, 0); list.push({ e, P, y: e.wy, r: seat.r, hp: h * P.s * (e.pk = (e.pk ?? 1) + ((lose && e.fly && !(left < 0.95 && !done) ? clamp(Math.sqrt(7 / Math.max(1, e.n)), 0.62, 1) : 1) - (e.pk ?? 1)) * Math.min(1, dt * 7)), lift, sink, rot, pose, yaw, pitch, wet: sink > 0.3, tag: !lose || bt < 0.4 || (e.wet && e.n <= 12 && bt - 0.95 - (e.idx / Math.max(1, e.n)) * 1.25 > 0.75) });
+      const P = proj(e.wx, e.wy, 0); list.push({ e, P, y: e.wy, r: seat.r, hp: h * P.s * (e.pk = (e.pk ?? 1) + ((lose && e.fly && !(left < 0.95 && !done) ? pondScale(e.n) : 1) - (e.pk ?? 1)) * Math.min(1, dt * 7)), lift, sink, rot, pose, yaw, pitch, wet: sink > 0.3, tag: !lose || bt < 0.4 || (e.wet && e.n <= 12 && bt - 0.95 - (e.idx / Math.max(1, e.n)) * 1.25 > 0.75) });
     }
     list.sort((a, b) => b.y - a.y);
     // 바닥 효과: 물결·먼지 (캐릭터 아래)
