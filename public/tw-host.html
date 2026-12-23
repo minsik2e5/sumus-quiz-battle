@@ -10,10 +10,10 @@
 <link rel="stylesheet" href="/clay/candy.css">
 <style>
 /* 위 가운데: 판·시간 */
-#top{position:fixed;left:50%;top:14px;transform:translateX(-50%);z-index:5;display:flex;align-items:center;gap:14px;background:rgba(6,22,46,.84);border:2px solid rgba(255,255,255,.25);border-radius:20px;padding:6px 20px;color:#fff}
-#top .rd{font-weight:900;font-size:clamp(14px,1.3vw,24px);color:var(--gold);letter-spacing:1px}
+#top{position:fixed;left:50%;top:14px;transform:translateX(-50%);z-index:5;display:flex;align-items:center;gap:14px;background:#fff;color:var(--c-ink);box-shadow:0 6px 0 var(--c-lip),0 18px 34px -18px rgba(40,20,60,.55);border-radius:24px;padding:6px 22px;white-space:nowrap}
+#top .rd{font-family:var(--f-disp);font-size:clamp(14px,1.3vw,24px);color:#fff;background:var(--c-pink);border-radius:999px;padding:.14em .8em}
 #top .tm{font-weight:900;font-size:clamp(28px,3.2vw,58px);line-height:1;font-variant-numeric:tabular-nums;min-width:2.4em;text-align:center}
-#top.warn .tm{color:#ff8a9a;animation:tw .5s ease-in-out infinite alternate}
+#top.warn .tm{color:#D42C57;animation:tw .5s ease-in-out infinite alternate}
 @keyframes tw{to{transform:scale(1.08)}}
 /* 양 팀 판 */
 .tp{position:fixed;top:92px;z-index:5;min-width:clamp(160px,15vw,290px);border-radius:20px;padding:10px 16px;color:#fff;box-shadow:0 6px 0 rgba(0,0,0,.25)}
@@ -32,15 +32,15 @@
 #meter .k{position:absolute;top:50%;width:clamp(34px,3vw,54px);height:clamp(34px,3vw,54px);margin:calc(clamp(34px,3vw,54px) / -2) 0 0 calc(clamp(34px,3vw,54px) / -2);border-radius:50%;background:#ffe15a;border:4px solid #fff;box-shadow:0 3px 10px rgba(0,0,0,.4);display:grid;place-items:center;font-size:clamp(16px,1.5vw,26px)}
 /* 박자 표시 */
 #beat{position:fixed;left:50%;bottom:3vh;transform:translateX(-50%);z-index:5;display:flex;align-items:center;gap:18px;pointer-events:none}
-#beat .ring{width:clamp(90px,8vw,150px);height:clamp(90px,8vw,150px);border-radius:50%;display:grid;place-items:center;background:rgba(6,22,46,.8);border:6px solid #ffe15a;color:#fff;font-weight:900;font-size:clamp(26px,2.4vw,46px);box-shadow:0 0 0 0 rgba(255,225,90,.6)}
+#beat .ring{width:clamp(90px,8vw,150px);height:clamp(90px,8vw,150px);border-radius:50%;display:grid;place-items:center;background:#fff;border:6px solid #ffd23f;color:var(--c-ink);font-weight:900;font-size:clamp(26px,2.4vw,46px);box-shadow:0 0 0 0 rgba(255,225,90,.6)}
 #beat .ring.hit{animation:bh .35s ease-out}
 @keyframes bh{0%{transform:scale(1.25);box-shadow:0 0 0 18px rgba(255,225,90,.0),0 0 40px #ffe15a;background:#ffe15a;color:#2b1d00}100%{transform:scale(1)}}
-#beat .tip{background:rgba(6,22,46,.8);color:#fff;font-weight:800;font-size:clamp(14px,1.2vw,22px);border-radius:16px;padding:10px 16px;max-width:26vw;line-height:1.35}
-#beat .tip b{color:var(--gold)}
+#beat .tip{background:#fff;color:var(--c-ink);box-shadow:0 6px 0 var(--c-lip),0 18px 34px -18px rgba(40,20,60,.55);font-weight:800;font-size:clamp(14px,1.2vw,22px);border-radius:16px;padding:10px 16px;white-space:nowrap;line-height:1.35}
+#beat .tip b{color:#C22F63}
 /* 판 결과 */
 #rres{position:fixed;left:50%;top:40%;transform:translate(-50%,-50%);z-index:20;text-align:center;pointer-events:none}
 #rres .a{font-weight:900;font-size:clamp(60px,8vw,150px);color:#fff;text-shadow:0 6px 0 rgba(0,0,0,.3),0 0 40px rgba(0,0,0,.35);white-space:nowrap}
-#rres .b{display:inline-block;white-space:nowrap;margin-top:1vh;font-weight:900;font-size:clamp(22px,2.4vw,44px);background:rgba(6,22,46,.86);color:#fff;border-radius:999px;padding:.4em 1.2em}
+#rres .b{display:inline-block;white-space:nowrap;margin-top:1vh;font-weight:900;font-size:clamp(22px,2.4vw,44px);background:#fff;color:var(--c-ink);box-shadow:0 6px 0 var(--c-lip),0 18px 34px -18px rgba(40,20,60,.55);border-radius:999px;padding:.4em 1.2em}
 /* 구운 무대: 승리 글자는 하늘 쪽으로 올려 웅덩이(풍덩)를 안 가림 */
 body.bk #rres{top:27.5%}
 body.bk #rres .a{font-size:clamp(48px,min(6.4vw,11.4vh),124px);line-height:1.1}
@@ -375,8 +375,8 @@ const BK = (() => {
     tags.draw(fg);
     if (oc) HK.l3end();
     if (lobby && !all.length) {
-      const y = V.sy - 60 * V.k; ctx.fillStyle = 'rgba(6,22,46,.78)'; SCENE.rr(ctx, V.sx - 260, y, 520, 70, 35); ctx.fill();
-      ctx.fillStyle = '#fff'; ctx.font = `900 ${Math.round(H * 0.03)}px Pretendard`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('학생들이 들어오면 팀이 정해져요', V.sx, y + 36);
+      const y = V.sy - 60 * V.k; ctx.fillStyle = '#efe3d3'; SCENE.rr(ctx, V.sx - 260, y + 6, 520, 70, 35); ctx.fill(); ctx.fillStyle = '#fff'; SCENE.rr(ctx, V.sx - 260, y, 520, 70, 35); ctx.fill();
+      ctx.fillStyle = '#3b2b4a'; ctx.font = `900 ${Math.round(H * 0.03)}px Pretendard`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('학생들이 들어오면 팀이 정해져요', V.sx, y + 36);
     }
   }
   return { ready, frame, camera, view, proj, roundEnd, clear, get V() { return V; }, get S() { return seats; }, get tags() { return tags; }, get brk() { return brk; } };

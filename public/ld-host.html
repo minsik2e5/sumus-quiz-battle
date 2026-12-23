@@ -9,10 +9,10 @@
 <link rel="stylesheet" href="/g/theme.css">
 <link rel="stylesheet" href="/clay/candy.css">
 <style>
-#top{position:fixed;left:50%;top:14px;transform:translateX(-50%);z-index:5;display:flex;align-items:center;gap:14px;background:rgba(6,22,46,.84);border:2px solid rgba(255,255,255,.25);border-radius:20px;padding:6px 20px;color:#fff}
-#top .rd{font-weight:900;font-size:clamp(14px,1.3vw,24px);color:var(--gold);letter-spacing:1px}
+#top{position:fixed;left:50%;top:14px;transform:translateX(-50%);z-index:5;display:flex;align-items:center;gap:14px;background:#fff;color:var(--c-ink);box-shadow:0 6px 0 var(--c-lip),0 18px 34px -18px rgba(40,20,60,.55);border-radius:24px;padding:6px 22px;white-space:nowrap}
+#top .rd{font-family:var(--f-disp);font-size:clamp(14px,1.3vw,24px);color:#fff;background:var(--c-pink);border-radius:999px;padding:.14em .8em}
 #top .tm{font-weight:900;font-size:clamp(28px,3vw,54px);line-height:1;font-variant-numeric:tabular-nums;min-width:2.4em;text-align:center}
-#top.warn .tm{color:#ff8a9a;animation:tw .5s ease-in-out infinite alternate}
+#top.warn .tm{color:#D42C57;animation:tw .5s ease-in-out infinite alternate}
 @keyframes tw{to{transform:scale(1.08)}}
 .tp{position:fixed;z-index:5;width:clamp(220px,19vw,360px);border-radius:22px;padding:12px 18px;color:#fff;box-shadow:0 6px 0 rgba(0,0,0,.25);transition:transform .3s}
 .tp .nm{font-weight:900;font-size:clamp(20px,2vw,38px);display:flex;align-items:center;justify-content:space-between;gap:10px}
@@ -31,8 +31,8 @@
 .teams .pc button{background:none;font-size:13px;color:var(--muted);padding:0 2px}
 .teams .acts{grid-column:1/-1;display:flex;justify-content:flex-end}
 .teams .acts button{background:var(--soft);border-radius:10px;padding:6px 10px;font-weight:800;font-size:13px;color:var(--navy)}
-#tip{position:fixed;left:50%;bottom:2.4vh;transform:translateX(-50%);z-index:5;background:rgba(6,22,46,.84);color:#fff;font-weight:800;font-size:clamp(14px,1.2vw,22px);border-radius:16px;padding:10px 18px;white-space:nowrap}
-#tip b{color:var(--gold)}
+#tip{position:fixed;left:50%;bottom:calc(1.1vh + 6px);transform:translateX(-50%);z-index:5;background:#fff;color:var(--c-ink);box-shadow:0 6px 0 var(--c-lip),0 18px 34px -18px rgba(40,20,60,.55);font-weight:800;font-size:clamp(14px,1.2vw,22px);line-height:1.3;border-radius:16px;padding:7px 18px;white-space:nowrap}
+#tip b{color:#C22F63}
 </style>
 </head>
 <body>
@@ -189,7 +189,7 @@ const BK = (() => {
     else {
       const a = box('#top'), b = box('#tip'), c = box('.tp');
       if (!a && L && L.key.split(',')[3] === 'false') return (L.at = now, L);   // 결과 화면: 판 자리 그대로
-      yT = (a ? a.bottom : 72) + 8; yB = (b ? b.top : H * 0.92) - 6; side = c ? c.right / (c.width > 0 ? 1 : 1) + 6 : W * 0.22;
+      yT = (a ? a.bottom : 72) + 8; yB = (b ? b.top : H * 0.92) - Math.max(12, H * 0.02); side = c ? c.right / (c.width > 0 ? 1 : 1) + 6 : W * 0.22;
     }
     const u = Math.min((yB - yT) / ((BASEH + 1.46) * CE + 13.5 * SE), (W - x0 - side * 2) / 11.3);
     const cx = Math.round(x0 + (W - x0) / 2), hh = ((BASEH + 1.46) * CE + 13.5 * SE) * u, cy = Math.round(yB - ((yB - yT) - hh) / 2 - 7 * SE * u);
@@ -319,7 +319,8 @@ const BK = (() => {
     }
     rings = rings.filter(r => now - r.t < 520);
     // 학생 캐릭터: 마지막으로 칠한 칸 위에서 콩콩
-    const oc = HK.l3begin(W, H, DPR, { e: 48 }), fg = oc || ctx, n = roster.length, ck = n > 32 ? 0.8 : n > 22 ? 0.9 : 1.0, st = lobby || roster.some(p => !pos.has(p.id)) ? startSpots() : null, at = new Map();
+    const oc = HK.l3begin(W, H, DPR, { e: 48 }), fg = oc || ctx, n = roster.length, ck = n > 32 ? 0.62 : n > 24 ? 0.72 : n > 14 ? 0.84 : 1,   // 인원이 많을수록 작게: 땅 색이 먼저 보이게
+       st = lobby || roster.some(p => !pos.has(p.id)) ? startSpots() : null, at = new Map();
     for (const p of roster) { const a = lobby ? null : pos.get(p.id), i = a ? a.i : st && st.get(p.id); if (i == null || i < 0) continue; if (!at.has(i)) at.set(i, []); at.get(i).push([p, a]); }
     for (const i of [...at.keys()].sort((a, b) => a - b)) {
       const l = at.get(i), seat = SEAT[Math.min(l.length, 4) - 1];
