@@ -66,19 +66,41 @@ window.IQ = (() => {
   const glints = (() => { const r = rng(12345); return Array.from({ length: 170 }, () => ({ x: r(), y: r(), p: r() * 6.28, sp: 0.6 + r() * 1.6, w: 0.5 + r() })); })();
   // 바다는 부드러운 그림이라 절반 해상도로 그린 뒤 확대 (저사양 PC 대비)
   let off = null;
+  /* 블렌더(Cycles)로 구운 퀴즈쇼 섬·바다 (tools/blender/quiz_island.py → public/img/quiz/*.webp)
+   * 선생님 화면(mascot.js 가 있는 화면)에서만. ?bake=0 이면 끔. 그림이 오기 전에는 예전 그림.
+   * 섬 그림 틀 = 섬 반지름 단위 [X0..X1]×[Y0..Y1] (화면 아래 +), 가운데 = 섬 윗면 가운데 (quiz_island.py 와 같은 값) */
+  const QB = { X0: -1.42, X1: 1.42, Y0: -0.80, Y1: 0.80, island: null, sea: null };
+  (() => {
+    if (typeof window === 'undefined' || !window.MASCOT || /[?&]bake=0\b/.test(location.search)) return;
+    const load = (k, src) => { const im = new Image(); im.decoding = 'async'; im.onload = () => { QB[k] = im; }; im.src = src; };
+    load('island', '/img/quiz/island.webp'); load('sea', '/img/quiz/sea.webp');
+  })();
   function drawWater(ctx, W, H, t) {
     NOW = t;
     const k = 0.5, w = Math.max(1, Math.round(W * k)), h = Math.max(1, Math.round(H * k));
     if (!off || off.width !== w || off.height !== h) { off = document.createElement('canvas'); off.width = w; off.height = h; }
     const o = off.getContext('2d'); o.setTransform(k, 0, 0, k, 0, 0);
+    const sea = QB.sea;
+    if (sea) {   // 구운 바다: 화면 해상도로 한 번 깔고, 물결·반짝임은 반 해상도로 만들어 반만 섞음 (그림 결은 살리고 움직임은 남김)
+      const sc = Math.max(W / sea.width, H / sea.height), dw = sea.width * sc, dh = sea.height * sc;
+      ctx.drawImage(sea, (W - dw) / 2, (H - dh) / 2, dw, dh);
+      waterRaw(o, W, H, t, sea);
+      ctx.save(); ctx.globalAlpha = 0.6; ctx.imageSmoothingEnabled = true; ctx.drawImage(off, 0, 0, W, H); ctx.restore();
+      return;
+    }
     waterRaw(o, W, H, t);
     ctx.save(); ctx.imageSmoothingEnabled = true; ctx.drawImage(off, 0, 0, W, H); ctx.restore();
   }
-  function waterRaw(ctx, W, H, t) {
+  function waterRaw(ctx, W, H, t, base) {   // base: 구운 바다 그림 (있으면 그라데이션 대신 바탕으로)
     const tl = tiles();
+    if (base) {
+      const sc = Math.max(W / base.width, H / base.height), dw = base.width * sc, dh = base.height * sc;
+      ctx.drawImage(base, (W - dw) / 2, (H - dh) / 2, dw, dh);
+    } else {
     const gr = ctx.createLinearGradient(0, 0, 0, H);
     gr.addColorStop(0, '#0a3d66'); gr.addColorStop(0.45, '#0f5e93'); gr.addColorStop(1, '#1479ad');
     ctx.fillStyle = gr; ctx.fillRect(0, 0, W, H);
+    }
     // 물결: 두 겹의 노이즈를 반대 방향으로 흘림
     const sc = Math.max(1.2, Math.min(W, H) / 300);
     const layer = (tile, sx, sy, k, alpha, op) => {
@@ -105,7 +127,7 @@ window.IQ = (() => {
     ctx.restore();
     // 가장자리 어둡게
     const vg = ctx.createRadialGradient(W / 2, H * 0.6, Math.min(W, H) * 0.35, W / 2, H * 0.6, Math.max(W, H) * 0.8);
-    vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(0,20,40,.35)');
+    vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, base ? 'rgba(0,20,40,.15)' : 'rgba(0,20,40,.35)');
     ctx.fillStyle = vg; ctx.fillRect(0, 0, W, H);
   }
 
@@ -163,6 +185,11 @@ window.IQ = (() => {
         }
         ctx.restore();
       }
+    }
+    // 블렌더로 구운 섬 (선생님 화면만): 섬 반지름(rx)에 맞춰 늘려 그림 — 카메라가 정사영이라 크기만 맞추면 모양이 같음
+    if (!simple && QB.island) {
+      ctx.drawImage(QB.island, cx + QB.X0 * rx, cy + QB.Y0 * rx, (QB.X1 - QB.X0) * rx, (QB.Y1 - QB.Y0) * rx);
+      return;
     }
     // 3D 점토 섬 (선생님 화면만, /clay/mascot.js): 윗면·옆면·야자수·바위를 한 장으로 구워 둔 그림
     if (!simple && window.MASCOT) {
@@ -484,5 +511,5 @@ window.IQ = (() => {
     for (const e of map.values()) { if (e.bx == null) continue; const ox = e.alive ? (e.sx || 0) : 0, oy = e.alive ? (e.sy || 0) : 0; e.x = e.bx + ox; e.y = e.by + oy; }
   }
 
-  return { ZONE, hash, drawWater, geom, proj, drawIsland, drawZone, drawChar, nameTag, roundRect, zoneOf, applyState, stepInterp, makeClock, shade, noteClock, sampleBuf };
+  return { QB, ZONE, hash, drawWater, geom, proj, drawIsland, drawZone, drawChar, nameTag, roundRect, zoneOf, applyState, stepInterp, makeClock, shade, noteClock, sampleBuf };
 })();
