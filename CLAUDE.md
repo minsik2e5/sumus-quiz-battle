@@ -19,6 +19,7 @@
   - 선생님 화면 경기장은 `tools/blender/stage/bake_bk.py` 로 구움 → `public/img/baked/bk/`. 카메라 값은 bake_bk.py 와 bk-host.html `BKD` 가 같아야 함. 골키퍼는 `formation()` 이 그리는 자리만 벌림(판정은 서버 위치 그대로)
 - PART 5~10 (새 게임): 공용 서버 틀 `minigame.js` + 게임별 `xx.js`, 공용 화면 틀 `public/g/`(host-kit·phone-kit·scene·**theme.css = 배경·버튼 모양 한곳**), 게임 목록 `public/games.js`(전환 막대·홈·리그 공용), 규약 `docs/minigame-protocol.md`. server.js 의 `MINI` 에 한 줄 추가하면 연결됨
   - PART 5 줄다리기 `/tw` · `/tp` — `tw.js`, `docs/tw-protocol.md`
+    - 선생님 화면은 구운 무대: `tools/blender/stage/tw_bake.py` → `tw_pack.py` → `public/img/baked/tw/`. 원근 카메라 값이 파이썬과 tw-host.html `BK` 에 같이 있음. 판이 끝나면 진 팀이 웅덩이에 풍덩(그리기만, 판정은 서버 그대로)
   - PART 6 눈치게임 `/nc` · `/np` — `nc.js`, `docs/nc-protocol.md`
   - PART 7 의자 뺏기 `/ch` · `/cp` — `ch.js`, `docs/ch-protocol.md` (음악은 선생님 PC 에서 합성)
   - PART 8 반응속도 결투 `/rx` · `/rp` — `rx.js`, `docs/rx-protocol.md` (반응 시간은 폰이 직접 잼)
