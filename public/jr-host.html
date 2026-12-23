@@ -130,6 +130,7 @@ button{font:inherit;cursor:pointer;border:0}
 <script src="/socket.io/socket.io.js"></script>
 <script src="/clay/av.js"></script>
 <script src="/clay/mascot.js"></script>
+<script src="/clay/backdrop.js"></script>
 <script src="/common.js"></script>
 <script src="/jr-common.js"></script>
 <script src="/ceremony.js"></script>
@@ -550,6 +551,29 @@ function drawDeck(t, now) {
   ctx.fillStyle = 'rgba(30,15,8,.6)'; for (let x = boardL * 0.3; x < W; x += boardL * 0.75) { ctx.beginPath(); ctx.arc(x, y1 + face * 0.5, Math.max(1.5, s0 * 0.05), 0, 7); ctx.fill(); }
   // 횃불 (뒤쪽 가장자리)
   for (const fxp of [0.2, 0.8]) torch(W * fxp, y0 + 2, s0, t + fxp * 10);
+}
+// 3D 점토 배경(한 장) + 움직이는 것만 2D 로: 새, 물 반짝임, 갑판 출렁임
+function drawBackdrop3(img, t, now) {
+  ctx.drawImage(img, 0, 0, W, H);
+  // 갑판 출렁임: 갑판 띠만 잘라서 위아래로
+  const dy = deckBounce(Lg.ccx, now);
+  if (Math.abs(dy) > 0.3) {
+    const sy = (Lg.deckBack - Lg.s0 * 1.4) / H, sh = (Lg.waterY - Lg.deckBack + Lg.s0 * 1.4) / H;
+    ctx.drawImage(img, 0, sy * img.height, img.width, sh * img.height, 0, sy * H + dy, W, sh * H);
+  }
+  // 수평선 아래 햇빛 반짝임
+  const HZ = Lg.HZ, sx = W * 0.5; ctx.save(); ctx.globalCompositeOperation = 'lighter';
+  for (let i = 0; i < 18; i++) {
+    const y = HZ + 4 + Math.pow(i / 18, 1.4) * (Lg.deckBack - Lg.s0 * 1.6 - HZ), w = (W * 0.02 + i * W * 0.003) * (0.6 + 0.4 * Math.sin(t * 2.2 + i * 1.7));
+    if (y > Lg.deckBack - Lg.s0 * 1.2) break;
+    ctx.fillStyle = `rgba(255,236,200,${0.22 * (1 - i / 20)})`; ctx.fillRect(sx - w / 2 + Math.sin(t * 1.3 + i) * W * 0.006, y, w, Math.max(1.5, H * 0.0025));
+  }
+  ctx.restore();
+  ctx.strokeStyle = 'rgba(120,70,90,.55)'; ctx.lineCap = 'round';
+  for (const b of BIRDS) {
+    const x = ((b.x + t * b.v) % 1.3 - 0.15) * W, y = b.y * H * 0.8 + Math.sin(t * 0.7 + b.p) * H * 0.01, s = b.s * Math.min(W, H) * 0.012, f = Math.sin(t * 7 + b.p);
+    ctx.lineWidth = Math.max(1.2, s * 0.22); ctx.beginPath(); ctx.moveTo(x - s, y - f * s * 0.6); ctx.quadraticCurveTo(x - s * 0.4, y - s * 0.5 - f * s * 0.2, x, y); ctx.quadraticCurveTo(x + s * 0.4, y - s * 0.5 - f * s * 0.2, x + s, y - f * s * 0.6); ctx.stroke();
+  }
 }
 function torch(x, y, s, t) {
   const h = s * 2.6;
@@ -980,8 +1004,8 @@ function render() {
   // 화면 흔들림
   const sa = now - shakeT;
   if (sa >= 0 && sa < 260) { const k = shakeA * (1 - sa / 260); ctx.translate(Math.sin(sa * 0.11) * k * 0.6, Math.sin(sa * 0.09 + 1) * k); }
-  IQ.drawWater(ctx, W, H, t);
-  drawSky(t); drawSeaTint(t); drawDeck(t, now);
+  const bg3 = window.BACKDROP && BACKDROP.get('jr', { s0: Lg.s0, groundY: Lg.groundY, HZ: Lg.HZ, deckBack: Lg.deckBack, deckFront: Lg.deckFront, face: Lg.face, waterY: Lg.waterY }, W, H, DPR);
+  if (bg3) drawBackdrop3(bg3, t, now); else { IQ.drawWater(ctx, W, H, t); drawSky(t); drawSeaTint(t); drawDeck(t, now); }
   // 줄 상태
   const sw = plan && clock.ready ? JR.swing(plan, now) : { theta: 0, idle: true, k: -1 };
   if (plan && clock.ready) {
