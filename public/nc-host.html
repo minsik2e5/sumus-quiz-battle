@@ -24,10 +24,14 @@
 #alive .w{margin-top:8px;font-weight:900;font-size:clamp(14px,1.3vw,24px);color:#ffe15a}
 /* 가운데 큰 숫자 */
 #num{position:fixed;left:50%;top:10.5vh;transform:translateX(-50%);z-index:4;text-align:center;pointer-events:none}
-#num .q{font-weight:900;font-size:clamp(16px,1.6vw,30px);color:#fff;text-shadow:0 3px 0 rgba(0,0,0,.35)}
+#num .q{font-weight:900;font-size:clamp(16px,1.6vw,30px);color:#fff;text-shadow:.06em 0 #10294f,-.06em 0 #10294f,0 .06em #10294f,0 -.06em #10294f,.045em .045em #10294f,-.045em .045em #10294f,.045em -.045em #10294f,-.045em -.045em #10294f,0 .13em 0 #10294f}
 #num .ball{margin:.6vh auto 0;width:clamp(110px,9vw,170px);height:clamp(110px,9vw,170px);border-radius:50%;display:grid;place-items:center;background:radial-gradient(circle at 35% 30%,#fff7c2,#ffe15a 45%,#f2a91b);border:8px solid #fff;box-shadow:0 10px 0 rgba(0,0,0,.22),0 0 50px rgba(255,225,90,.55);font-weight:900;font-size:clamp(56px,5.4vw,100px);color:#3a2600;font-variant-numeric:tabular-nums}
 #num .ball.pop{animation:np .45s cubic-bezier(.2,1.6,.4,1)}
 #num .ball.crash{background:radial-gradient(circle at 35% 30%,#ffd0d6,#ff4d6d 50%,#b8203d);color:#fff;animation:nshake .5s}
+#num .ball.b3{background:url(/img/baked/nc/ball.webp) 0 0/200% 100%;border:0;box-shadow:none;color:#4a3550;filter:drop-shadow(0 10px 10px rgba(20,60,110,.28));animation:nfloat 3.4s ease-in-out infinite}
+#num .ball.b3.pop{animation:np .45s cubic-bezier(.2,1.6,.4,1),nfloat 3.4s ease-in-out .45s infinite}
+#num .ball.b3.crash{background-position:100% 0;color:#fff;animation:nshake .5s}
+@keyframes nfloat{50%{translate:0 -5px}}
 @keyframes np{0%{transform:scale(.6)}100%{transform:scale(1)}}
 @keyframes nshake{0%,100%{transform:translateX(0)}20%{transform:translateX(-14px) rotate(-6deg)}40%{transform:translateX(12px) rotate(5deg)}60%{transform:translateX(-8px)}80%{transform:translateX(6px)}}
 #num .who{margin-top:1.2vh;display:inline-block;font-weight:900;font-size:clamp(22px,2.4vw,44px);color:#fff;background:rgba(6,22,46,.84);border-radius:999px;padding:.25em 1em;white-space:nowrap;min-height:1.4em}
@@ -40,9 +44,15 @@
 #log span.bad{background:rgba(120,14,34,.9)}
 /* 판 결과 */
 #rres{position:fixed;left:50%;top:27%;transform:translate(-50%,-50%);z-index:20;text-align:center;pointer-events:none}
-#rres .a{font-weight:900;font-size:clamp(46px,5vw,96px);color:#fff;text-shadow:0 6px 0 rgba(0,0,0,.3),0 0 40px rgba(0,0,0,.35);white-space:nowrap}
+#rres .a em{font-style:normal;color:#ffe15a}
+#rres .a{font-weight:900;font-size:clamp(46px,5vw,96px);color:#fff;text-shadow:.05em 0 #10294f,-.05em 0 #10294f,0 .05em #10294f,0 -.05em #10294f,.036em .036em #10294f,-.036em .036em #10294f,.036em -.036em #10294f,-.036em -.036em #10294f,0 .1em 0 #10294f,0 0 .5em rgba(6,22,46,.45);white-space:nowrap}
 #rres .b{display:inline-block;margin-top:1vh;font-weight:900;font-size:clamp(18px,1.7vw,32px);background:rgba(6,22,46,.88);color:#fff;border-radius:26px;padding:.4em 1.2em;max-width:70vw;line-height:1.35}
 #rres .b em{font-style:normal;color:#ff8a9a}
+#rres .b.gs{background:none;padding:0;display:flex;flex-direction:column;gap:.5vh;align-items:center;max-width:none}
+#rres .g{display:flex;align-items:center;gap:.55em;background:rgba(6,22,46,.9);border-radius:999px;padding:.22em .95em .22em .35em;font-size:clamp(17px,1.55vw,30px);white-space:nowrap}
+#rres .g i{font-style:normal;background:#ff4d6d;border-radius:999px;padding:.12em .7em}
+#rres .g.t i{background:#d9731a}#rres .g.l i{background:#7b61d9}
+#rres .g u{text-decoration:none;opacity:.8;font-size:.85em}
 #rres.show{animation:rr 5.1s ease forwards}
 body.brk #num{visibility:hidden}
 @keyframes rr{0%{opacity:0;transform:translate(-50%,-50%) scale(.5)}8%{opacity:1;transform:translate(-50%,-50%) scale(1.08)}14%{transform:translate(-50%,-50%) scale(1)}85%{opacity:1}100%{opacity:0}}
@@ -59,6 +69,8 @@ body.brk #num{visibility:hidden}
 <script src="/socket.io/socket.io.js"></script>
 <script src="/clay/av.js"></script>
 <script src="/clay/backdrop.js"></script>
+<script src="/clay/baked.js"></script>
+<script src="/clay/bakecam.js"></script>
 <script src="/clay/live3d.js"></script>
 <script src="/common.js"></script>
 <script src="/ceremony.js"></script>
@@ -139,11 +151,15 @@ function showClaim(c, live) {
   }
 }
 function showRound(r) {
-  const outs = r.outs || [], life = (HK.phase.cfg || {}).mode === 'life';
-  const gone = outs.filter(o => o.out).map(o => nameOf(o.id)), hurt = outs.filter(o => !o.out).map(o => nameOf(o.id));
-  $('#rrA').textContent = outs.length ? `ROUND ${r.round} 끝!` : `ROUND ${r.round} · 모두 무사!`;
-  $('#rrB').innerHTML = (gone.length ? `탈락 <em>${gone.map(esc).join(', ')}</em>` : '') + (gone.length && hurt.length ? '<br>' : '') + (hurt.length ? `하트 −1 <em>${hurt.map(esc).join(', ')}</em>` : '') + (!outs.length ? '대단해요! 모두 숫자를 차지했어요' : '');
-  if (!life && !gone.length && outs.length) $('#rrB').textContent = '';
+  const outs = r.outs || [], gone = outs.filter(o => o.out).length, hurt = outs.length - gone;
+  // 까닭별로 한 줄씩: 「💥 동시에 7명  이름 · 이름 · 이름 · 이름 외 3명」 — 사람이 많아도 세 줄, 한 줄도 짧게
+  const WHY = [['crash', '', '💥 동시에'], ['last', 'l', '🐢 끝까지 안 누름'], ['time', 't', '⏰ 시간 초과']];
+  const rows = WHY.map(([w, c, t]) => {
+    const nm = outs.filter(o => (WHY.some(x => x[0] === o.why) ? o.why : 'time') === w).map(o => nameOf(o.id)), show = nm.length > 5 ? nm.slice(0, 4) : nm;
+    return nm.length ? `<div class="g ${c}"><i>${t} ${nm.length}명</i><span>${show.map(esc).join(' · ')}</span>${nm.length > show.length ? `<u>외 ${nm.length - show.length}명</u>` : ''}</div>` : '';
+  }).join('');
+  $('#rrA').innerHTML = !outs.length ? `ROUND ${r.round} · 모두 무사!` : gone ? `<em>${gone}명</em> 탈락!${hurt ? ` <small style="font-size:.5em">하트 −1 ${hurt}명</small>` : ''}` : `<em>${hurt}명</em> 하트 −1`;
+  $('#rrB').className = 'b' + (outs.length ? ' gs' : ''); $('#rrB').innerHTML = rows || '대단해요! 모두 숫자를 차지했어요';
   const el = $('#rres'); el.className = ''; void el.offsetWidth; el.className = 'show';
   HK.sfx('whistleEnd');
 }
@@ -189,23 +205,68 @@ const cv = $('#cv'), ctx0 = cv.getContext('2d');
 let ctx = ctx0;   // 3D 캐릭터가 켜지면 캐릭터 위에 그릴 것(말풍선·이름표·하트)은 LIVE3D 위 캔버스(oc)로 바꿔 그림
 // 실시간 3D 캐릭터 (docs/live3d.md). 카메라·빛은 구운 배경 bd-nc.js 와 같은 함수(ncCam·ncLight) → 캐릭터가 구운 섬 광장 위에 정확히 선다
 //   정사영 (깊이에 따라 크기 안 바뀜 = 2D 와 같음): 1칸 = H/9 px, 원점 = 화면 (W/2, H*0.72), 22° 내려다봄. 발 자리·크기는 2D 계산 그대로 put 에 넘김
-if (window.LIVE3D) import('/clay/bd-nc.js').then((m) => LIVE3D.init({ kind: 'nc', under: cv,
-  camera: (H3, w, h, P) => m.ncCam(H3, w, h, P),
-  light: (L) => m.ncLight(L),
-  shadow: { opacity: .22, color: '#0a2a40' } })).catch((e) => console.warn('[nc] 3D 캐릭터 준비 실패', e));
+// 구운 광장(img/baked/nc, 굽기 = tools/blender/stage/bake_ch_nc_rx.py 의 NC 와 같은 값)을 쓰면 그 원근 카메라 + 왼쪽 앞 위 해
+const CAM = BAKECAM({ e: 22, D: 18, ppu: 122, x: 960, y: 756 }), T0 = performance.now();
+const STAGE = [-330, 90, 2580, 1240], PA = 6.3, PB = 4.0;                                     // 조각 자리(기준 그림 px) · 광장 타원 반지름
+const STEP = [0, 1, 2].map(k => [PA + 0.62 + 0.66 * k, PB + 0.62 + 0.66 * k, 0.4 + 0.4 * k]);   // 응원석 계단 (가로·세로 반지름, 높이)
+if (window.LIVE3D) import('/clay/bd-nc.js').then((m) => LIVE3D.init(Object.assign({ kind: 'nc', under: cv,
+  camera: (H3, w, h, P) => (P.F ? CAM.camera(H3, w, h, P) : m.ncCam(H3, w, h, P)) }, BAKED.off ? { light: (L) => m.ncLight(L), shadow: { opacity: .22, color: '#0a2a40' } }
+  : { light: (L) => { L.sun.position.set(-5, 8, 5); L.sun.intensity = 3.3; L.hemi.intensity = 0.72; L.fill.position.set(5, 3, 5); L.fill.intensity = 0.45; }, shadow: { opacity: 0.28, color: '#5a2a4a' } })))
+  .catch((e) => console.warn('[nc] 3D 캐릭터 준비 실패', e));
 let W = 0, H = 0, DPR = 1;
 function resize() { DPR = Math.min(2, devicePixelRatio || 1); W = innerWidth; H = innerHeight; cv.width = W * DPR; cv.height = H * DPR; ctx0.setTransform(DPR, 0, 0, DPR, 0, 0); }
 addEventListener('resize', resize); resize();
 
+/* ── 구운 광장에서의 자리: 살아 있는 사람 = 광장 1~3줄, 지난 판까지 탈락한 사람 = 뒤쪽 돌계단 응원석 (이번 판 탈락은 그 자리에서 💥) ── */
+const PER = 13, benched = (e, P) => e.p.state === 'out' && (P.phase === 'play' || P.phase === 'break' || P.phase === 'end') && !(e.p.outRound && e.p.outRound === P.round);
+let lastP = 0, sitN = 0; const ballEl = $('#ball');
+const stepZ = (k, x) => { const [a, b] = STEP[k]; return -(b * Math.sqrt(Math.max(0, 1 - (x / a) ** 2)) + 0.1); };   // k 단 위 가로 x 의 깊이
+function slotOf(i, n) {   // 응원석 i 번째 자리: 아랫단부터, 가운데부터 좌우로
+  const k = Math.min(2, Math.floor(i / PER)), j = i - k * PER, m = Math.min(PER, n - k * PER), x = ((j % 2 ? 1 : -1) * Math.ceil(j / 2) + (m % 2 ? 0 : -0.5)) * 0.98;
+  return [x, STEP[k][2], stepZ(k, x)];
+}
+function place(all, sprites, now, ph, P, hgt) {
+  const dt = Math.min(0.1, (now - lastP) / 1000 || 0), k = 1 - Math.exp(-dt * 5); lastP = now;
+  const sit = all.filter(e => benched(e, P)).sort((a, b) => (a.p.outRound || 99) - (b.p.outRound || 99) || a.idx - b.idx), on = all.filter(e => !benched(e, P)); sitN = sit.length;
+  const n = on.length, z0 = n > 22 ? [-2.3, 0.2, 2.7] : n > 9 ? [-1.3, 1.95] : [0.8], rows = z0.length;
+  const wid = z0.map(z => 2 * PA * Math.sqrt(1 - (z / PB) ** 2) * 0.93), tot = wid.reduce((a, b) => a + b, 0), cnt = wid.map(w => Math.floor(n * w / tot));
+  for (let i = 0, d = n - cnt.reduce((a, b) => a + b, 0); i < d; i++) cnt[rows - 1 - i % rows]++;
+  const U = clamp(Math.min(...wid.map((w, i) => w / Math.max(1, cnt[i]))) * 1.32, 0.92, rows === 1 ? 1.95 : 1.4);   // 캐릭터 키 (바닥 칸)
+  const by = new Map(sprites.map(s => [s.e.id, s]));
+  const go = (e, to, bench, row = 0) => {
+    if (!e.w) e.w = to.slice(); else to.forEach((v, i) => { e.w[i] += (v - e.w[i]) * k; });
+    const s = by.get(e.id), p = CAM.pj(e.w[0], e.w[1], e.w[2]), up = (s.base - s.feet) / hgt; s.h = e.w[3] * p.s; s.x = p.x; s.base = p.y; s.feet = p.y - up * s.h; s.bench = bench; s.front = row > 0;
+    if (bench) { s.alpha = 1; s.rot = 0; }   // 응원석에서는 또렷하게 (흐리면 돌계단에 묻힘)
+  };
+  let i = 0;
+  cnt.forEach((c, r) => { const g = Math.min(wid[r] / Math.max(1, c), U * 1.2), sh = rows > 1 && c > 1 ? (r % 2 ? 0.2 : -0.2) * g : 0; for (let j = 0; j < c; j++) go(on[i++], [(j - (c - 1) / 2) * g + sh, 0, z0[r], U], false, r); });
+  sit.forEach((e, j) => go(e, [...slotOf(j, sit.length), 1.05], true));
+}
+// 응원단 (불가사리·해파리·물고기·물범): 응원석에서 통통. 학생이 앉은 단은 비워 줌
+const FAN = [[-5.4, 0, 0], [-4.1, 1, 1], [-2.8, 2, 2], [2.8, 2, 3], [4.1, 1, 1], [5.4, 0, 0]];
+function fans(im, t, ph) {
+  const used = Math.ceil(sitN / PER), cw = im.naturalWidth / 4, ch = im.naturalHeight;
+  for (const [x, k, f] of FAN) {
+    if (k < used) continue; const p = CAM.pj(x, STEP[k][2], stepZ(k, x)), w = p.s * 1.25, up = ph === 'play' ? Math.abs(Math.sin(t * 2.6 + x)) * p.s * 0.07 : 0;
+    ctx0.drawImage(im, f * cw, 0, cw, ch, p.x - w / 2, p.y - w * 0.815 - up, w, w);
+  }
+}
 function frame(now) {
   requestAnimationFrame(frame);
   const t = now / 1000, P = HK.phase, ph = P.phase, lobby = ph === 'lobby';
   const x0 = lobby ? Math.min(W * 0.33, 520) : 0, cx = (x0 + W) / 2, half = (W - x0) / 2;
   const horizon = H * 0.34, cam3 = { u: Math.round(H / 9), gy: Math.round(H * 0.72) };
   // 배경: 구운 3D 섬 광장(bd-nc.js, 화면 가운데 고정 — 대기실에서도 다시 굽지 않음) · 굽는 중/실패/?bg=2d 면 예전 2D 그림
-  const bg3 = window.BACKDROP && BACKDROP.get('nc', { u: cam3.u, gy: cam3.gy, hz: Math.round(horizon) }, W, H, DPR);
+  // 배경 1순위: 블렌더로 구운 조개 광장 (img/baked/nc). 없거나 ?bake=0 이면 아래 예전 배경
+  const iBg = BAKED.get('nc/bg'), iSt = BAKED.get('nc/stage'), iFan = BAKED.get('nc/fan'), B = !!(iBg && iSt && iFan);
+  if (B) {
+    CAM.view(cx, H * (lobby ? 0.68 : 0.7), lobby ? Math.min(H / 1080, (W - x0) / 1600) : Math.min(H / 1080, W / 1690));
+    ctx.drawImage(CAM.compose(W, H, DPR, iBg, [[iSt, ...STAGE]]), 0, 0, W, H);
+  }
+  const wait = !B && !BAKED.off && now - T0 < 4000;   // 구운 그림을 받는 동안은 예전 배경을 굽지 않고 잠깐 기다림
+  const bg3 = !B && !wait && window.BACKDROP && BACKDROP.get('nc', { u: cam3.u, gy: cam3.gy, hz: Math.round(horizon) }, W, H, DPR);
   if (bg3) ctx.drawImage(bg3, 0, 0, W, H);
-  else {
+  else if (!B) {
     SCENE.sky(ctx, W, H, horizon, t);
     SCENE.sea(ctx, W, H, horizon, t);
     SCENE.island(ctx, cx, H * 0.7, half * 0.96, H * 0.25, { grass: 0.86 });
@@ -213,7 +274,7 @@ function frame(now) {
     SCENE.palm(ctx, cx + half * 0.88, H * 0.58, H * 0.2, t, true);
   }
   // 여기부터 캐릭터 + 캐릭터 앞 것: 3D 가 켜져 있으면 위 캔버스에
-  const oc = window.LIVE3D && LIVE3D.begin(W, H, DPR, cam3);
+  const oc = window.LIVE3D && LIVE3D.begin(W, H, DPR, B ? CAM.live() : cam3);
   if (oc) { oc.setTransform(ctx0.getTransform()); ctx = oc; }
   // 캐릭터 배치: 섬 위에 줄줄이 (최대 3줄, 뒷줄은 살짝 좁게)
   const all = [...ents.values()], n = all.length;
@@ -249,11 +310,12 @@ function frame(now) {
     if (!p.connected && !p.bot) alpha *= 0.5;
     // 3D 표정: 반투명이 없으니 탈락(가만히) = 시무룩하게 기울기, 연결 끊김 = 졸기
     const mood = !p.connected && !p.bot ? 'sleep' : pose;
-    sprites.push({ e, x, feet, base: rowY[row], pose, mood, rot, alpha, out });
+    sprites.push({ e, x, feet, base: rowY[row], pose, mood, rot, alpha, out, h: hgt });
   });
+  if (B) { place(all, sprites, now, ph, P, hgt); fans(iFan, t, ph); if (!ballEl.classList.contains('b3')) ballEl.classList.add('b3'); }   // 구운 광장: 자리·크기를 무대 좌표로 다시 잡음
   sprites.sort((a, b) => a.base - b.base);
-  const fs = clamp(sp * 0.16, 11, 20);
-  for (const s of sprites) {
+  const fsOf = (s) => (B ? clamp(s.h * (s.bench ? 0.15 : 0.145), H * 0.0142, H * 0.0195) : clamp(sp * 0.16, 11, 20));
+  for (const s of sprites) { const hgt = s.h;
     // 3D: 숫자 외칠 때 폴짝(lift), 💥 동시 = 놀람→시무룩 흔들림. 두리번은 face 로 살짝 고개 돌리기
     const look = (ph === 'play' && !s.out && !s.e.p.claimed && !s.e.p.pending) ? Math.sin(t * 1.1 + s.e.ph) * 0.5 : 0;
     const mood = s.e.boom > 0.75 ? 'wow' : s.mood;
@@ -261,7 +323,7 @@ function frame(now) {
     SCENE.shadow(ctx, s.x, s.base, hgt * 0.3, 0.18);
     AV.draw(ctx, s.e.av, s.x, s.feet, hgt, { pose: s.pose, rot: s.rot, alpha: s.alpha });
   }
-  for (const s of sprites) { // 말풍선 먼저, 이름표는 맨 마지막 (윗줄 이름표가 아랫줄 말풍선에 가려지지 않게)
+  for (const s of sprites) { const hgt = s.h; // 말풍선 먼저, 이름표는 맨 마지막 (윗줄 이름표가 아랫줄 말풍선에 가려지지 않게)
     // 말풍선 (숫자 / 💥 / ?)
     let bub = null, bad = false;
     if (ph === 'play' || ph === 'break') {
@@ -271,7 +333,7 @@ function frame(now) {
     }
     if (bub) {
       // 머리 오른쪽 위 (머리 바로 위는 윗줄 이름표 자리)
-      const r = clamp(hgt * 0.19, 13, 32), bx = s.x + hgt * 0.36, by = s.feet - hgt * 0.86;
+      const r = clamp(hgt * 0.19, 13, 32), bx = s.x + hgt * (s.front ? 0.43 : 0.36), by = s.feet - hgt * (s.front ? 0.5 : 0.86);   // 구운 광장의 앞줄은 볼 옆에 (머리 위 = 윗줄 이름표)
       const age = (performance.now() - (s.e.bt || 0)) / 1000, sc = s.e.bubble ? Math.min(1, 0.4 + age * 5) : 1;
       ctx.save(); ctx.translate(bx, by); ctx.scale(sc, sc);
       ctx.fillStyle = bad ? '#ff4d6d' : bub === '!' ? '#fff' : '#ffe15a';
@@ -283,7 +345,7 @@ function frame(now) {
       ctx.restore();
     }
   }
-  for (const s of sprites) {
+  for (const s of sprites) { const hgt = s.h, fs = fsOf(s);
     SCENE.tag(ctx, s.x, s.base + hgt * 0.03, s.e.p.name, s.out && ph !== 'lobby' ? '#8a96a8' : s.e.p.color, fs);
     if (P.maxRounds && ph !== 'lobby') { // 하트
       ctx.font = `${Math.round(fs * 0.75)}px sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'top';

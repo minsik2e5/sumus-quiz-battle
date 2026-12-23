@@ -8,9 +8,9 @@ ARG = sys.argv[1:]; OUT = os.path.join(os.environ.get('STAGE_WORK', os.path.join
 if ARG[0] == 'webp':
     from PIL import Image
     n = ARG[1]; q = int(ARG[2]) if len(ARG) > 2 else 82; g, p = n.split('.'); im = Image.open('%s/%s.png' % (OUT, n)); os.makedirs(PUB+'/'+g, exist_ok=True); f = '%s/%s/%s.webp' % (PUB, g, p)
-    if n == 'ch.chair':   # 의자 그림자 꼬리가 옆 칸으로 넘어가 잘려 보이지 않게, 칸 양 끝에서 서서히 사라지게
+    if n in ('ch.chair', 'nc.fan'):   # 그림자 꼬리가 옆 칸으로 넘어가 잘려 보이지 않게, 칸 양 끝에서 서서히 사라지게
         from PIL import ImageChops
-        cw = im.width/3; row = Image.new('L', (im.width, 1)); ss = lambda t: (lambda u: u*u*(3-2*u))(min(1, max(0, t)))
+        cw = im.width/(3 if n == 'ch.chair' else 4); row = Image.new('L', (im.width, 1)); ss = lambda t: (lambda u: u*u*(3-2*u))(min(1, max(0, t)))
         row.putdata([round(255*ss(((x+.5)/cw % 1-.05)/.1)*ss((.97-(x+.5)/cw % 1)/.2)) for x in range(im.width)]); im.putalpha(ImageChops.multiply(im.getchannel('A'), row.resize(im.size)))
     im.save(f, quality=q, method=6, alpha_quality=int(ARG[3]) if len(ARG) > 3 else 90, exact=False); print(f, im.size, os.path.getsize(f)//1024, 'KB'); sys.exit()
 from kit import *
@@ -30,6 +30,8 @@ def bake(name, wh, alpha=None, exp=-.15):
         alpha(); m = f[:-4]+'_mask.png'; sc.view_settings.view_transform = 'Raw'; sc.view_settings.exposure = 0; sc.cycles.use_denoising = False; sc.cycles.samples = 24; sc.cycles.use_adaptive_sampling = False; sc.render.filepath = m; bpy.ops.render.render(write_still=True)
         from PIL import Image
         a = Image.open(m).convert('L').point([min(255, int((i/255)**.75*255+.5)) for i in range(256)]); im = Image.open(f).convert('RGB'); im.putalpha(feather(a)); im.save(f); os.remove(m)
+def pale(name, k):      # 투명 조각의 바닥 그림자만 옅게
+    from PIL import Image; f = '%s/%s.png' % (OUT, name); im = Image.open(f); im.putdata([(r, g, b, round(a*k)) if a < 252 and max(r, g, b) < 40 else (r, g, b, a) for r, g, b, a in im.getdata()]); im.save(f)
 def feather(a, w=70):      # 조각의 왼쪽·오른쪽·아래 끝을 부드럽게 (창 비율이 달라 끝이 보여도 잘린 선이 안 생기게)
     from PIL import Image, ImageChops
     W, H = a.size; w = max(1, round(w*SC_)); q = Image.new('L', (W, H), 255); px = [min(255, round(255*(3*u*u-2*u*u*u))) for u in ((i+.5)/w for i in range(w))]
@@ -116,7 +118,7 @@ def ch_chair():     # 조개 의자 조각: 가로 = 왼쪽·가운데·오른�
     W = 3*CW; H = 4*CHH; f = CH['ppu']*1.0      # 정사영: 1칸 = 126px (기준 그림과 같은 크기)
     c = bpy.data.cameras.new('c'); o = bpy.data.objects.new('c', c); COL.objects.link(o); sc.camera = o; c.type = 'ORTHO'; c.sensor_fit = 'HORIZONTAL'; c.ortho_scale = W/f; e = radians(CH['e']); o.location = (0, -40*cos(e), .33/cos(e)*cos(e)+40*sin(e)); o.rotation_euler = (pi/2-e, 0, 0)
     bake('ch.chair', (round(W*SC_), round(H*SC_)), 'film')
-    from PIL import Image; f = OUT+'/ch.chair.png'; im = Image.open(f); im.putdata([(r, g, b, round(a*.62)) if max(r, g, b) < 40 else (r, g, b, a) for r, g, b, a in im.getdata()]); im.save(f)      # 바닥 그림자만 옅게
+    pale('ch.chair', .62)
 def ch_note():     # 스피커에서 떠오르는 음표 (분홍 홑음표 · 파랑 겹음표)
     sky(); sun((-5, -5, 8), ang=9)
     for x, c, dbl in ((-.62, '#ff7fa0', 0), (.5, '#5cb8ff', 1)):
@@ -154,7 +156,7 @@ def nc_fan():      # 계단 응원단 (불가사리·해파리·물고기·물�
     sky(); sun((-5, -5, 8), 3.4, ang=12); bpy.ops.mesh.primitive_plane_add(size=40); bpy.context.object.is_shadow_catcher = True
     for i, a in enumerate(('fan_star', 'fan_jelly', 'fan_fish', 'fan_seal')): animal(a, (i-1.5)*1.25, 0, .8)
     c = bpy.data.cameras.new('c'); o = bpy.data.objects.new('c', c); COL.objects.link(o); sc.camera = o; c.type = 'ORTHO'; c.sensor_fit = 'HORIZONTAL'; c.ortho_scale = 5; e = radians(20); o.location = (0, -20*cos(e), .42+20*sin(e)); o.rotation_euler = (pi/2-e, 0, 0)
-    bake('nc.fan', (round(640*SC_), round(160*SC_)), 'film')
+    bake('nc.fan', (round(640*SC_), round(160*SC_)), 'film'); pale('nc.fan', .5)
 def nc_ball():     # 떠 있는 숫자 공: 노랑 · 빨강(걸렸을 때). 숫자는 화면 글자
     sky(); sun((-5, -5, 8), ang=9)
     for x, c in ((-1.1, '#ffcf4a'), (1.1, '#ff5f78')): ball((x, 0, 0), (.95,)*3, clay(c, .28, .2, 0, coat=.7), seg=64); torus((x, -.42, -.22), .74, .055, clay('#ffffff', .3, .1, 0, coat=.5), (pi/2-.42, 0, 0))
@@ -178,7 +180,7 @@ def rx_stage():
         cyl((s*7.15, 5.5, 2.3), .17, 4.75, w2, bev=.04); ball((s*7.15, 5.5, 4.78), .26, gold)
         for i in range(8): cyl((s*(6.88-i*.225), 5.58+.05*(i % 2), 2.12), .165, 4.35-i*.03, clay(c, .75, .15, .05, sheen=.6), r2=.13)
         torus((s*6.1, 5.5, 1.35), .92, .075, gold, scl=(1, .36, 1))
-        flag(s*8.5, 4.6, 3.3, c, -.6, s*-1, 1.0); palm(s*9.0, 5.6, 3.3, -s*.6, -.6); palm(s*9.7, 2.6, 2.9, -s*.6, -.6); bush(s*8.4, .8, 1.0, -.6); bush(s*8.7, -2.6, .9, -.6); rock(s*8.6, 2.6, .7, -.6)
+        flag(s*8.35, 3.4, 3.1, c, -.6, s*-1, 1.0); palm(s*9.9, 6.1, 3.4, -s*.5, -.6); palm(s*10.4, 1.6, 2.7, -s*.5, -.6); bush(s*8.4, .8, 1.0, -.6); bush(s*8.7, -2.6, .9, -.6); rock(s*8.6, 2.6, .7, -.6)
     n = 13; [ball(((i-(n-1)/2)*1.09, 5.5, 4.2), (.60, .12, .42), pink if i % 2 else cream) for i in range(n)]
     box((0, 5.48, 4.49), (14.7, .28, .3), w2, bev=.08); [ball(((i-11)*.63, 5.30, 4.49), (.07,)*3, dull[i % 2], seg=20) for i in range(23)]
     # 큰 신호등 (불은 꺼진 유리. 켜진 불은 게임이 그 위에)
