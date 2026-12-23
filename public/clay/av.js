@@ -20,6 +20,17 @@ window.AV = (() => {
     wow: { mood: 'wow' },
     sad: { mood: 'sad' },
   };
+  // 손동작: 자세마다 팔 그림 몇 장을 더 구워 두고 차례로 넘겨 보여 준다 (점토 인형극처럼). arms = [왼팔 들기, 왼팔 앞뒤, 오른팔 들기, 오른팔 앞뒤]
+  //   선생님 화면(마우스 있는 PC)만 기본으로 켠다. 휴대폰은 그림 수·메모리를 아끼려고 예전처럼 한 장 (AV.anim = true 로 켤 수 있음).
+  const ANIM = {
+    idle: { fps: 3, seq: [0, 1, 2, 1], f: [{ arms: [.2, .1, .55, -.1], lz: -.03 }, { arms: [.36, 0, .36, 0] }, { arms: [.55, -.1, .2, .1], lz: .03 }] },
+    happy: { fps: 7, seq: [0, 1, 2, 1], f: [{ arms: [1.7, .15, 3.0, -.15], lz: -.12 }, { arms: [2.4, 0, 2.4, 0] }, { arms: [3.0, -.15, 1.7, .15], lz: .12 }] },
+    wow: { fps: 7, seq: [0, 1], f: [{ arms: [1.0, -.35, 1.5, -.35] }, { arms: [1.5, -.35, 1.0, -.35] }] },
+    sad: { fps: 2, seq: [0, 1], f: [{ arms: [.05, -.35, .15, -.25], lz: -.02 }, { arms: [.15, -.25, .05, -.35], lz: .02 }] },
+    back: { fps: 8, seq: [0, 1, 2, 1], f: [{ arms: [.75, 1.1, .75, -1.1], lz: -.05 }, { arms: [.6, 0, .6, 0] }, { arms: [.75, -1.1, .75, 1.1], lz: .05 }] },
+  };
+
+  let anim = !(window.matchMedia && matchMedia('(pointer: coarse)').matches);
 
   function hash(str) { let h = 2166136261; for (const c of String(str)) { h ^= c.charCodeAt(0); h = Math.imul(h, 16777619); } return h >>> 0; }
   const isSpec = (s) => !!(s && typeof s === 'object' && ANIMALS.includes(s.animal));
@@ -71,10 +82,10 @@ window.AV = (() => {
     const job = queue.shift();
     loadClay().then(async (clay) => {
       if (!clay) throw new Error('no clay');
-      const url = await clay.avatarImage(job.s, Math.round(job.size / clayDpr()), POSES[job.pose] || {});   // clay.js 가 화면 배율(최대 2)을 다시 곱하므로 나눠서 보냄
+      const url = await clay.avatarImage(job.s, Math.round(job.size / clayDpr()), poseOpts(job.pose));   // clay.js 가 화면 배율(최대 2)을 다시 곱하므로 나눠서 보냄
       const img = new Image(); img.decoding = 'async';
       await new Promise((ok, no) => { img.onload = ok; img.onerror = no; img.src = url; });
-      const e = CACHE.get(job.k), t = trim(img); t.size = job.size;
+      const e = CACHE.get(job.k), t = trim(img); t.size = job.size; if (job.pose.includes('#')) t.zoom = clay.ARM_ZOOM || 1.3;
       if (e && (!e.best || e.best.size < job.size)) e.best = t;
     }).catch((err) => { const e = CACHE.get(job.k); if (e && !e.best) e.fail = true; }).finally(() => { busy = false; setTimeout(pump, document.hidden ? 400 : 16); });
   }
@@ -91,12 +102,19 @@ window.AV = (() => {
     if (x1 < 0) { x0 = 0; y0 = 0; x1 = w - 1; y1 = h - 1; }
     const bw = x1 - x0 + 1, bh = y1 - y0 + 1, out = document.createElement('canvas'); out.width = bw; out.height = bh;
     out.getContext('2d').drawImage(c, x0, y0, bw, bh, 0, 0, bw, bh);
-    return { img: out, bx: 0, by: 0, bw, bh };
+    return { img: out, bx: 0, by: 0, bw, bh, f: [x0 / w, y0 / h, bw / w, bh / h] };   // f = 원래 그림 안에서 잘라 낸 칸(비율)
   }
   /** 준비된 그림 (모자라면 더 큰 그림을 만들기 시작). px = 화면에 그려질 키(실제 픽셀) */
+  // 'happy#1' = happy 자세의 손동작 둘째 장
+  function poseOpts(pose) {
+    const [b, i] = pose.split('#'), base = POSES[b] || {};
+    if (i == null) return base;
+    const fr = ANIM[b] && ANIM[b].f[+i]; return fr ? Object.assign({}, base, fr) : base;
+  }
+  const validPose = (p) => { const [b, i] = p.split('#'); return !!POSES[b] && (i == null || !!(ANIM[b] && ANIM[b].f[+i])); };
   function sprite(s, pose = 'idle', front = false, lazy = false, px = 128) {
     if (!isSpec(s)) return null;
-    if (!POSES[pose]) pose = 'idle';
+    if (!validPose(pose)) pose = 'idle';
     const k = keyOf(s, pose), e = CACHE.get(k), size = tierFor(px / FILL);
     if (!lazy && (!e || e.req < size)) request(k, s, pose, size, front);
     return e && e.best;
@@ -104,7 +122,11 @@ window.AV = (() => {
   const dpr = () => Math.min(3, window.devicePixelRatio || 1);
   const clayDpr = () => Math.min(2, Math.max(1, window.devicePixelRatio || 1));
   /** 미리 만들어 두기 (대기실 등). px = 화면에 그려질 키(CSS px) */
-  function warm(s, poses = ['idle'], front = false, px = 110) { if (isSpec(s)) poses.forEach((p) => sprite(s, p, front, false, px * dpr())); }
+  function warm(s, poses = ['idle'], front = false, px = 110) {
+    if (!isSpec(s)) return;
+    poses.forEach((p) => sprite(s, p, front, false, px * dpr()));
+    if (anim) poses.forEach((p) => { const A = ANIM[p]; if (A) A.f.forEach((_, i) => sprite(s, p + '#' + i, false, false, px * dpr())); });
+  }
   /** 아직 만들 그림이 남았는지 */
   const pending = () => queue.length + (busy ? 1 : 0);
 
@@ -136,7 +158,24 @@ window.AV = (() => {
     ctx.translate(x, y);
     if (o.rot) ctx.rotate(o.rot);
     ctx.scale(sx * (o.flip ? -1 : 1), sy);
-    if (sp) {
+    // 손동작 장 (기본 자세 그림이 있을 때만: 그 그림의 크기·발 위치에 맞춰 겹친다)
+    let fr = null;
+    const A = anim && !o.still && sp && sp.f && ANIM[pose];
+    if (A) {
+      const tt = (o.t != null ? o.t : performance.now() / 1000) + (hash(sigOf(s)) % 997) / 997 * 4;   // 사람마다 박자를 살짝 다르게
+      const n = A.seq.length, j = A.seq[Math.floor(tt * A.fps) % n];
+      fr = sprite(s, pose + '#' + j, false, o.lazy, px * 1.3);
+      if (!fr) for (let q = 0; q < A.f.length && !fr; q++) fr = sprite(s, pose + '#' + q, false, true, px);   // 그 장이 아직이면 다른 장
+      if (!o.lazy) A.f.forEach((_, q) => sprite(s, pose + '#' + q, false, false, px * 1.3));
+      if (fr && !fr.f) fr = null;
+    }
+    if (fr) {
+      // 기본 그림의 잘라 낸 칸(비율) 기준: 높이 bh → h px, 아래 가운데 = 발
+      const [rx, ry, rw, rh] = sp.f, z = fr.zoom || 1.3, S = h / rh;
+      const fx = (fr.f[0] - .5) * z + .5, fy = (fr.f[1] - .5) * z + .5, fw = fr.f[2] * z, fh = fr.f[3] * z;
+      ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';
+      ctx.drawImage(fr.img, 0, 0, fr.bw, fr.bh, (fx - rx - rw / 2) * S, (fy - ry - rh) * S, fw * S, fh * S);
+    } else if (sp) {
       const k = h / sp.bh, w = sp.bw * k;
       ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';
       ctx.drawImage(sp.img, sp.bx, sp.by, sp.bw, sp.bh, -w / 2, -h, w, h);
@@ -191,5 +230,5 @@ window.AV = (() => {
     };
   }
 
-  return { KEY, ANIMALS, NAMES, PALETTE, POSES, isSpec, load, save, mine, random, of, colorOf, hexOf, sprite, warm, pending, draw, aspect, fill, mount, hash };
+  return { get anim() { return anim; }, set anim(v) { anim = !!v; }, ANIM, KEY, ANIMALS, NAMES, PALETTE, POSES, isSpec, load, save, mine, random, of, colorOf, hexOf, sprite, warm, pending, draw, aspect, fill, mount, hash };
 })();

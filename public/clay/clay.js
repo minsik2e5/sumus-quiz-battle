@@ -681,6 +681,7 @@ export function queueScene(key, build, o) { return queue('sc|' + key, () => rend
 // 아바타 하나를 그려 PNG dataURL 로. o: {mood, teamColor, rotY, elev, ghost, minExt}
 // ghost 면 아이템만 화면에 꽉 차게 잡는다 (꾸미기 탭 썸네일). 몸은 ghost:'hide' 면 안 보이게(깊이만 써서 몸 뒤 부분은 가림),
 // ghost:'soft' 거나 아이템이 없으면(none) 옅은 실루엣으로 그린다.
+export const ARM_ZOOM = 1.3;   // 손동작 그림은 팔이 잘리지 않게 이만큼 넓게 찍는다 (av.js 가 크기를 되돌린다)
 async function renderImg(s, size, o = {}) {
   const { T, renderer, scene, cam, canvas, sun } = await ensureR();
   const av = buildAvatar(T, s, { teamColor: o.teamColor || null }); av.setMood(o.mood || 'idle'); av.tick(0, 0);
@@ -704,12 +705,17 @@ async function renderImg(s, size, o = {}) {
     if (Math.max(s0.x, s0.y) < minE) box.expandByVector(new T.Vector3(minE / 2, minE / 2, 0));
   } else box.setFromObject(av.group);
   const c = box.getCenter(new T.Vector3()), sz = box.getSize(new T.Vector3());
-  const ext = Math.max(sz.x, sz.y) * .62 + .08, dist = ext / Math.tan(12 * Math.PI / 180);
+  const ext = (Math.max(sz.x, sz.y) * .62 + .08) * (o.arms ? ARM_ZOOM : 1), dist = ext / Math.tan(12 * Math.PI / 180);
   cam.position.set(c.x, c.y + dist * (o.elev ?? .18), c.z + dist); cam.lookAt(c);
   // 그림자 상자를 캐릭터에 맞춘다 (주광 방향 그대로, 캐릭터 중심 기준)
   const rad = Math.max(sz.x, sz.y, sz.z) * .75 + .1, sc = sun.shadow.camera;
   sun.target.position.copy(c); sun.position.copy(c).add(new T.Vector3(-4.5, 7, 6).normalize().multiplyScalar(8));
   sc.left = sc.bottom = -rad; sc.right = sc.top = rad; sc.updateProjectionMatrix(); sun.target.updateMatrixWorld(); sun.shadow.needsUpdate = true;
+  if (o.arms) { // 손동작 한 장면 (카메라는 팔을 내린 몸 기준으로 이미 맞춰 둠 → 기본 자세 그림과 크기·위치가 같다): 팔 들기(z)·앞뒤(x) 를 바로 놓는다. arms = [왼z, 왼x, 오른z, 오른x], lz = 몸 기울기
+    const A = o.arms; av.arms.forEach((a, i) => { const sg = i ? 1 : -1; a.rotation.z = sg * A[i * 2]; a.rotation.x = A[i * 2 + 1]; });
+    if (o.lz) av.lean.rotation.z = o.lz;
+    av.group.updateMatrixWorld(true);
+  }
   const px = Math.round(size * Math.min(2, Math.max(1, (typeof devicePixelRatio === 'number' ? devicePixelRatio : 1))));
   // 2배로 그려 줄이기: 테두리·눈이 매끈하게 (큰 그림은 화면 버퍼 한도 안에서)
   const ss = px <= 768 ? 2 : 1.5, big = Math.round(px * ss);
@@ -729,8 +735,9 @@ const queue = (key, job, fb) => {
 /** 캐릭터 PNG dataURL (Promise). 캐시 키 = 동물·색·3D 아이템 전부 + 크기 + 표정(+팀색, 방향). opts: {mood, teamColor, rotY(기본 -0.35, 뒤 보기 ≈ 2.8)} */
 export function avatarImage(spec, size = 256, opts = {}) {
   const s = normSpec(spec), mood = MOODS.has(opts.mood) ? opts.mood : 'idle', team = opts.teamColor || '', rotY = Number.isFinite(opts.rotY) ? opts.rotY : -.35;
-  const key = ['av', s.animal, s.color, ...SLOTS_3D.map(k => s[k]), s.vestColor, s.vestNum, size, mood, team, rotY].join('|');
-  return queue(key, () => renderImg(s, size, { mood, teamColor: team, rotY }), () => fallbackImg(s, size));
+  const arms = Array.isArray(opts.arms) && opts.arms.length === 4 && opts.arms.every(Number.isFinite) ? opts.arms : null, lz = +opts.lz || 0;
+  const key = ['av', s.animal, s.color, ...SLOTS_3D.map(k => s[k]), s.vestColor, s.vestNum, size, mood, team, rotY, arms ? arms.join(',') + ',' + lz : ''].join('|');
+  return queue(key, () => renderImg(s, size, { mood, teamColor: team, rotY, arms, lz }), () => fallbackImg(s, size));
 }
 /** 아이템 하나만 보이는 썸네일 dataURL (Promise, 캐시). id 'none' 이면 빈 실루엣(눈·입·무늬는 기본 얼굴/몸). 꾸미기 화면 슬롯 탭용.
  *  plate/title 은 3D 가 없어서 '' (화면 쪽 plate.js 가 그린다). dance 는 기본 곰이 그 세리머니를 하는 한 장면 */
