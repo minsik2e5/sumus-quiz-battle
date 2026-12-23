@@ -131,7 +131,9 @@ button{font:inherit;cursor:pointer;border:0}
 <script src="/clay/av.js"></script>
 <script src="/clay/mascot.js"></script>
 <script src="/clay/backdrop.js"></script>
+<script src="/clay/baked.js"></script>
 <script src="/clay/live3d.js"></script>
+<script src="/tags.js"></script>
 <script src="/common.js"></script>
 <script src="/jr-common.js"></script>
 <script src="/ceremony.js"></script>
@@ -330,9 +332,21 @@ function showStage(stage, name, final) {
 const cv = $('#cv'), ctx0 = cv.getContext('2d');
 let ctx = ctx0;   // 3D 캐릭터가 켜지면 캐릭터 위에 그릴 것(앞줄·문어·꽃게·이름표·효과)은 LIVE3D 의 위 캔버스로 바꿔 그림
 // 실시간 3D 캐릭터: 구운 배경과 같은 카메라(30° 내려다보는 정사영, 1칸 = s0 px, 원점 = 화면 (W/2, groundY))
+// ── 구운 노을 부두 (tools/blender/stage/bake_jr.py 의 값과 똑같이) ── 단위 1 = 화면 Lg.U px @줄 도는 자리(groundY)
+//   cam·dg = 카메라 높이·거리, x·t·b = 그림 범위, deckT = 부두 그림의 위끝, y0·y1 = 부두 앞끝·뒤끝, lamp = 등불 기둥(좌우·깊이·높이), sun = 해, s = 캐릭터 크기 s0 가 몇 단위인지
+const JRD = { cam: 4, dg: 14.5, x: 8.4, t: 7.2, b: 2.4, deckT: -5.4, y0: -2.05, y1: 3.2, face: 0.42, lamp: [8.35, 2.95, 5.0], sun: [9, 90, 9.6], s: 0.574 };
+const BAKE = !!window.BAKED && !BAKED.off, T_LOAD = performance.now();
+const baked = () => { if (!BAKE) return null; const o = {}; let ok = true; for (const k of ['sky', 'deck', 'lamps']) if (!(o[k] = BAKED.get('jr/' + k))) ok = false; return ok ? o : null; };
+let art = null, mode = BAKE ? 1 : 0;   // mode 2 = 구운 부두, 1 = 그 그림을 받는 중(잠깐), 0 = 예전 배경(three.js 점토 → 2D 밤 부두)
 window.LIVE3D && LIVE3D.init({ kind: 'jr', under: cv,
-  camera: (H3, w, h, P) => H3.orthoCam(w, h, P.s0, P.gy, 30 * Math.PI / 180),
-  light: (L) => { L.sun.color.set('#ffdcb8'); L.sun.position.set(6, 9, 8); L.rim.color.set('#ff9fbf'); L.rim.intensity = 2.4; L.hemi.color.set('#fff0f4'); } });
+  camera: (H3, w, h, P) => {
+    if (!P.U) return H3.orthoCam(w, h, P.s0, P.gy, 30 * Math.PI / 180);
+    // 구운 부두: 블렌더와 같은 수평 시선 카메라 (소실점 = 화면 (W/2, 수평선))
+    const T = H3.T, F = JRD.dg * P.U, cx = w / 2, fh = 2 * Math.max(P.HZ, h - P.HZ), cam = new T.PerspectiveCamera(2 * Math.atan(fh / 2 / F) * 180 / Math.PI, w / fh, 0.5, 400);
+    cam.setViewOffset(w, fh, 0, fh / 2 - P.HZ, w, h); cam.position.set(0, JRD.cam, JRD.dg); cam.lookAt(0, JRD.cam, 0); return cam;
+  },
+  shadow: BAKE ? { color: '#5a2030', opacity: 0.34 } : {},
+  light: (L) => { if (BAKE) { L.sun.color.set('#ffd9b0'); L.sun.intensity = 2.6; L.sun.position.set(-6, 5.6, 4.4); L.rim.color.set('#ff9fbf'); L.rim.intensity = 1.1; L.hemi.color.set('#ffe6e0'); L.hemi.groundColor.set('#e8a878'); L.hemi.intensity *= 0.78; return; } L.sun.color.set('#ffdcb8'); L.sun.position.set(6, 9, 8); L.rim.color.set('#ff9fbf'); L.rim.intensity = 2.4; L.hemi.color.set('#fff0f4'); } });
 const moodOf = (mouth) => mouth === 'x' ? 'sad' : mouth === 'o' ? 'wow' : mouth === 'yay' ? 'happy' : 'idle';
 const fxc = $('#fxc'), fctx = fxc.getContext('2d');
 let W = 0, H = 0, DPR = 1;
@@ -341,7 +355,7 @@ function resize() {
   DPR = Math.min(2, devicePixelRatio || 1); if (W * H * DPR * DPR > 2560 * 1440) DPR = Math.sqrt(2560 * 1440 / (W * H));
   cv.width = Math.round(W * DPR); cv.height = Math.round(H * DPR);
   fxc.width = Math.round(W * DPR); fxc.height = Math.round(H * DPR);
-  skyCache = null; measureLobby(); placeDots();
+  skyCache = null; dayC = null; measureLobby(); placeDots();
   crowdA = null; for (const e of ents.values()) if (!e.fall) e.x = null; // 창 크기가 바뀌면 바로 새 자리로
 }
 let lobbyR = 0;
@@ -359,6 +373,12 @@ function layout(dt) {
   Lg.deckBack = Lg.groundY - Lg.rowGap * 2.2; Lg.deckFront = Lg.groundY + Lg.rowGap * 2.0; Lg.face = s0 * 0.5;
   Lg.waterY = Lg.deckFront + Lg.face + s0 * 0.45;
   Lg.G = Math.min(H * 0.36, W * 0.18);
+  if (mode) {   // 구운 부두: 바닥 자리·수평선·부두 끝이 모두 그림에서 나옴
+    const U = Lg.U = Math.max(s0 / JRD.s, (W / 2 + SHAKE) / JRD.x), at = (h, y) => Lg.HZ + (JRD.cam - h) * JRD.dg / (JRD.dg + y) * U;
+    Lg.groundY = H * 0.765; Lg.HZ = Lg.groundY - JRD.cam * U; Lg.axisY = Lg.groundY - Lg.R; Lg.at = at;
+    Lg.deckBack = at(0, JRD.y1); Lg.deckFront = at(0, JRD.y0); Lg.face = at(-JRD.face, JRD.y0) - Lg.deckFront; Lg.waterY = Math.min(H - s0 * 0.35, Lg.deckFront + Lg.face + s0 * 0.75);
+    Lg.G = Math.min(H * 0.305, W * 0.16);   // 술래가 화면 밖으로 안 잘리고 통·튜브도 보이게
+  } else Lg.U = 0;
   let x0 = Lg.hLx + s0 * 1.2, x1 = Lg.hRx - s0 * 1.2;
   if (lobbyR) x0 = Math.max(x0, lobbyR + s0 * 0.9);
   if (!crowdA) crowdA = [x0, x1];
@@ -582,6 +602,53 @@ function drawBackdrop3(img, t, now) {
     ctx.lineWidth = Math.max(1.2, s * 0.22); ctx.beginPath(); ctx.moveTo(x - s, y - f * s * 0.6); ctx.quadraticCurveTo(x - s * 0.4, y - s * 0.5 - f * s * 0.2, x, y); ctx.quadraticCurveTo(x + s * 0.4, y - s * 0.5 - f * s * 0.2, x + s, y - f * s * 0.6); ctx.stroke();
   }
 }
+/* ═════════ 구운 노을 부두 ═════════ */
+const SHAKE = 14;   // 화면 흔들림 여유 px
+let dayC = null;    // { full: 하늘+부두, sky, deck, dy0 } — 화면 크기에 맞춰 한 번만 줄여 둔 그림
+function buildDay() {
+  const full = W + 2 * SHAKE, U = Lg.U, x = W / 2 - JRD.x * U, y = Lg.groundY - JRD.t * U, w = 2 * JRD.x * U, h = (JRD.t + JRD.b) * U;
+  const mk = (top, ht) => { const c = document.createElement('canvas'); c.width = Math.round(full * DPR); c.height = Math.round(ht * DPR); const g = c.getContext('2d'); g.setTransform(DPR, 0, 0, DPR, SHAKE * DPR, -top * DPR); g.imageSmoothingQuality = 'high'; return [c, g]; };
+  const [sky, g] = mk(-SHAKE, H + 2 * SHAKE);
+  if (!art) {   // 그림을 받는 잠깐 동안: 같은 색의 하늘·바다·부두
+    const a = g.createLinearGradient(0, 0, 0, Lg.HZ); a.addColorStop(0, '#ee8db0'); a.addColorStop(1, '#fbd6a4'); g.fillStyle = a; g.fillRect(-SHAKE, -SHAKE, full, Lg.HZ + SHAKE);
+    g.fillStyle = '#d79ab8'; g.fillRect(-SHAKE, Lg.HZ, full, H); g.fillStyle = '#e5a06c'; g.fillRect(-SHAKE, Lg.deckBack, full, Lg.deckFront - Lg.deckBack); g.fillStyle = '#a96a42'; g.fillRect(-SHAKE, Lg.deckFront, full, Lg.face);
+    return { full: sky, U, gy: Lg.groundY };
+  }
+  const im = art.sky, iw = im.naturalWidth, ih = im.naturalHeight;
+  if (y > -SHAKE) g.drawImage(im, 0, 0, iw, 2, x, -SHAKE, w, y + SHAKE + 1);                          // 그림보다 화면이 높으면 맨 윗줄·아랫줄 색을 이어 붙임
+  if (y + h < H + SHAKE) g.drawImage(im, 0, ih - 2, iw, 2, x, y + h - 1, w, H + SHAKE - y - h + 1);
+  g.drawImage(im, x, y, w, h);
+  const top = Lg.groundY + JRD.deckT * U, dh = (JRD.b - JRD.deckT) * U, [deck, q] = mk(top, Math.min(dh, H + SHAKE - top)); q.drawImage(art.deck, x, top, w, dh);
+  const [all, a] = mk(-SHAKE, H + 2 * SHAKE); a.setTransform(1, 0, 0, 1, 0, 0); a.drawImage(sky, 0, 0); a.drawImage(deck, 0, Math.round((top + SHAKE) * DPR));
+  return { full: all, sky, deck, top, U, gy: Lg.groundY };
+}
+function drawDay(t, now) {
+  if (!dayC || dayC.U !== Lg.U || dayC.gy !== Lg.groundY || (art && !dayC.deck)) dayC = buildDay();
+  const D = dayC, w = W + 2 * SHAKE, dy = deckBounce(Lg.ccx, now), hop = Math.abs(dy) > 0.3 && D.deck;
+  ctx.drawImage(hop ? D.sky : D.full, -SHAKE, -SHAKE, w, H + 2 * SHAKE);
+  // 해 아래 물 반짝임 + 새
+  const U = Lg.U, k = JRD.dg / (JRD.dg + JRD.sun[1]), sx = W / 2 + JRD.sun[0] * k * U, HZ = Lg.HZ;
+  ctx.save(); ctx.globalCompositeOperation = 'lighter';
+  for (let i = 0; i < 16; i++) { const u = i / 16, y = HZ + 3 + Math.pow(u, 1.4) * U * 2.2, r = U * (0.10 + u * 0.44) * (0.55 + 0.45 * Math.sin(t * 2.1 + i * 1.7)); ctx.fillStyle = `rgba(255,214,150,${0.09 + 0.12 * Math.sin(u * Math.PI)})`; ctx.beginPath(); ctx.ellipse(sx + Math.sin(t * 1.2 + i * 2.3) * U * 0.10 * (1 + u), y, r, Math.max(1, U * 0.012 * (1 + u * 1.4)), 0, 0, 7); ctx.fill(); }
+  ctx.restore();
+  ctx.strokeStyle = 'rgba(122,58,98,.6)'; ctx.lineCap = 'round';
+  for (const b of BIRDS) {
+    const x = ((b.x + t * b.v) % 1.3 - 0.15) * W, y = b.y * H * 0.9 + Math.sin(t * 0.7 + b.p) * H * 0.01, s = b.s * Math.min(W, H) * 0.012, f = Math.sin(t * 7 + b.p);
+    ctx.lineWidth = Math.max(1.2, s * 0.22); ctx.beginPath(); ctx.moveTo(x - s, y - f * s * 0.6); ctx.quadraticCurveTo(x - s * 0.4, y - s * 0.5 - f * s * 0.2, x, y); ctx.quadraticCurveTo(x + s * 0.4, y - s * 0.5 - f * s * 0.2, x + s, y - f * s * 0.6); ctx.stroke();
+  }
+  if (hop) ctx.drawImage(D.deck, -SHAKE, D.top + dy, w, D.deck.height / DPR);
+  if (art) drawLamps(t, now, hop ? dy : 0);
+}
+// 기둥 사이에 매단 색 등불: 바람에 살랑, 줄이 바닥을 치면 크게 흔들
+function drawLamps(t, now, dy) {
+  const [lx, ly, lz] = JRD.lamp, U = Lg.U, k = JRD.dg / (JRD.dg + ly) * U, n = 12, im = art.lamps, cw = im.naturalWidth / 4, ch = im.naturalHeight, sz = 0.9 * k * 1.12, a = now - bounceT, kick = a >= 0 && a < 1600 ? Math.exp(-a / 520) * 0.2 : 0;
+  const P = []; for (let i = 0; i <= n; i++) { const u = i / n; P.push(W / 2 + (u * 2 - 1) * lx * k, Lg.HZ + (JRD.cam - (lz - 0.1 - 1.15 * 4 * u * (1 - u))) * k + dy * (1 + Math.sin(u * Math.PI) * 0.6)); }
+  ctx.strokeStyle = '#8a5a4c'; ctx.lineWidth = Math.max(1.4, k * 0.035); ctx.lineJoin = 'round'; ctx.beginPath(); ctx.moveTo(P[0], P[1]); for (let i = 1; i <= n; i++) ctx.lineTo(P[i * 2], P[i * 2 + 1]); ctx.stroke();
+  for (let i = 1; i < n; i++) {
+    const r = Math.sin(t * 1.3 + i * 0.8) * 0.05 + Math.sin(a * 0.012 - Math.abs(i - n / 2) * 0.7) * kick;
+    ctx.save(); ctx.translate(P[i * 2], P[i * 2 + 1]); ctx.rotate(r); ctx.drawImage(im, cw * ((i * 3) % 4), 0, cw, ch, -sz / 2, -sz * 0.08 / 0.9, sz, sz * ch / cw); ctx.restore();
+  }
+}
 function torch(x, y, s, t) {
   const h = s * 2.6;
   ctx.fillStyle = '#5a3a22'; ctx.fillRect(x - s * 0.07, y - h, s * 0.14, h);
@@ -618,7 +685,7 @@ function drawRopeShadow(sw, now) {
   if (sw.idle) return;
   const { K, R, groundY, s0 } = Lg, th = sw.theta;
   const hgt = (1 - Math.cos(th)) / 2; // 0 땅 ~ 1 정점
-  ctx.save(); ctx.strokeStyle = `rgba(40,15,10,${0.32 * (1 - hgt * 0.7)})`; ctx.lineWidth = s0 * (0.22 + hgt * 0.35); ctx.lineCap = 'round';
+  ctx.save(); ctx.strokeStyle = mode ? `rgba(110,35,35,${0.30 * (1 - hgt * 0.7)})` : `rgba(40,15,10,${0.32 * (1 - hgt * 0.7)})`; ctx.lineWidth = s0 * (0.22 + hgt * 0.35); ctx.lineCap = 'round';
   ctx.beginPath();
   for (let i = 0; i <= NSEG; i++) { const s = i / NSEG, p = JR.ropePoint(th, s), x = lerp(Lg.hLx, Lg.hRx, s), y = groundY + K * R * p.depth * 0.7 + (1 - p.sh) * s0 * 0.1; i ? ctx.lineTo(x, y) : ctx.moveTo(x, y); }
   ctx.stroke(); ctx.restore();
@@ -636,6 +703,16 @@ function drawRope(sw, now) {
   const pts = ropeGeom(sw, now);
   ctx.lineCap = 'round'; ctx.lineJoin = 'round';
   strokePts(pts);
+  if (mode) {   // 노을 부두: 구명 튜브와 같은 산호색·흰색 점토 줄
+    ctx.strokeStyle = '#a5304c'; ctx.lineWidth = lw + Math.max(2, s0 * 0.055); ctx.stroke();
+    ctx.strokeStyle = '#ff5f78'; ctx.lineWidth = lw; ctx.stroke();
+    // 꼬인 무늬: 줄을 따라가며 비스듬한 짧은 줄 (한 번에 그림)
+    ctx.beginPath(); { let d = 0, nxt = lw; const gap = lw * 1.55, q = lw * 0.36;
+      for (let i = 3; i < pts.length; i += 3) { const ax = pts[i - 3], ay = pts[i - 2], ex = pts[i] - ax, ey = pts[i + 1] - ay, L = Math.hypot(ex, ey) || 1, ux = ex / L, uy = ey / L; while (nxt <= d + L) { const k = (nxt - d) / L, x = ax + ex * k, y = ay + ey * k; ctx.moveTo(x - uy * q - ux * q * 0.9, y + ux * q - uy * q * 0.9); ctx.lineTo(x + uy * q + ux * q * 0.9, y - ux * q + uy * q * 0.9); nxt += gap; } d += L; } }
+    ctx.strokeStyle = '#ffe9e2'; ctx.lineWidth = lw * 0.36; ctx.stroke();
+    ctx.save(); ctx.translate(0, lw * 0.26); strokePts(pts); ctx.strokeStyle = 'rgba(150,30,70,.28)'; ctx.lineWidth = lw * 0.42; ctx.stroke(); ctx.translate(0, -lw * 0.52); strokePts(pts); ctx.strokeStyle = 'rgba(255,255,255,.55)'; ctx.lineWidth = lw * 0.18; ctx.stroke(); ctx.restore();
+    return pts;
+  }
   ctx.strokeStyle = 'rgba(60,25,15,.85)'; ctx.lineWidth = lw + Math.max(2, s0 * 0.06); ctx.stroke();
   ctx.strokeStyle = '#f6dfa8'; ctx.lineWidth = lw; ctx.stroke();
   ctx.save(); ctx.setLineDash([lw * 0.9, lw * 1.1]); ctx.lineDashOffset = 0; ctx.strokeStyle = '#e8414f'; ctx.lineWidth = lw * 0.82; ctx.lineCap = 'butt'; ctx.stroke();
@@ -659,10 +736,15 @@ function taper(pts, w0, w1, fill, stroke, lw) { // pts=[x,y,...] 두께가 줄�
 }
 // 점토 스티커 팔·촉수 (3D 마스코트 그림과 어울리게: 먹색 띠 + 흰 띠 + 몸색 + 위쪽 밝은 줄)
 function clayLimb(pts, w0, w1, col, hi, G) {
+  if (mode) {   // 노을 부두: 스티커 띠 없이 둥근 점토처럼 (아래 그늘 → 몸색 → 왼쪽 위 밝은 줄)
+    const sh = (k) => pts.map((v, i) => v + (i % 2 ? k : k * 0.7));
+    taper(sh(w0 * 0.05), w0 * 1.04, w1 * 1.06, col === JR_OCTO.c ? '#c9505a' : '#c8502e'); taper(sh(-w0 * 0.04), w0 * 0.92, w1 * 0.9, col); taper(sh(-w0 * 0.17), w0 * 0.42, w1 * 0.36, hi); return;
+  }
   taper(pts, w0 + G * 0.05, w1 + G * 0.05, '#2b2129'); taper(pts, w0 + G * 0.028, w1 + G * 0.028, '#ffffff'); taper(pts, w0, w1, col);
   const up = pts.map((v, i) => (i % 2 ? v - w0 * 0.22 : v)); taper(up, w0 * 0.35, w1 * 0.3, hi);
 }
-const JR_OCTO = { c: '#ff8d80', hi: '#ffc0b6' }, JR_CRAB = { c: '#ff9066', hi: '#ffc2a6' };
+const JR_OCTO = BAKE ? { c: '#f77f78', hi: '#ffaea2' } : { c: '#ff8d80', hi: '#ffc0b6' }, JR_CRAB = BAKE ? { c: '#fb7f58', hi: '#ffb394' } : { c: '#ff9066', hi: '#ffc2a6' };
+const daySet = (o) => (mode ? Object.assign(o, { set: 'mg' }) : o);   // 구운 배경 속: 스티커 테두리 없이 바닥 그림자까지 구운 마스코트 그림
 function jrPoseMood(m, tempo) { return m.cheer ? 'happy' : m.dizzy ? 'dizzy' : m.squint > 0.3 ? 'squint' : tempo > 1.1 ? 'focus' : 'idle'; }
 function bez(x0, y0, x1, y1, x2, y2, x3, y3, n) { const o = []; for (let i = 0; i <= n; i++) { const u = i / n, v = 1 - u; o.push(v * v * v * x0 + 3 * v * v * u * x1 + 3 * v * u * u * x2 + u * u * u * x3, v * v * v * y0 + 3 * v * v * u * y1 + 3 * v * u * u * y2 + u * u * u * y3); } return o; }
 function mood(now) {
@@ -693,11 +775,12 @@ function octo(hand, look, now, t, sw) {
   const strain = sw.idle ? 0 : Math.sin(sw.theta) * G * 0.015 * (0.6 + tempo * 0.6);
   const R = G * 0.36, hx = cx + strain, hy = by - G * 0.62 + hop + Math.sin(t * 1.6) * G * 0.01;
   ctx.save();
-  ctx.fillStyle = 'rgba(40,15,10,.3)'; ctx.beginPath(); ctx.ellipse(cx, by, G * 0.5, G * 0.07, 0, 0, 7); ctx.fill();
+  if (!mode || !window.MASCOT || !MASCOT.ready('octo', daySet({ mood: jrPoseMood(m, tempo), hat: 'captain', frames: 6 }))) { ctx.fillStyle = 'rgba(40,15,10,.3)'; ctx.beginPath(); ctx.ellipse(cx, by, G * 0.5, G * 0.07, 0, 0, 7); ctx.fill(); }
   // 3D 점토 문어 (/clay/mascot.js) — 몸·다리는 그림, 응원하는 팔과 줄 잡은 촉수는 여기서 그린다
   if (window.MASCOT) {
-    if (octo.warmed !== Math.round(G)) { octo.warmed = Math.round(G); for (const md of ['idle', 'happy', 'dizzy', 'squint', 'focus']) MASCOT.warm('octo', [{ mood: md, hat: 'captain', frames: 6 }], G); }
-    const pose = { mood: jrPoseMood(m, tempo), hat: 'captain', frames: 6 };
+    const wk = Math.round(G) + '|' + !!mode;
+    if (octo.warmed !== wk) { octo.warmed = wk; for (const md of ['idle', 'happy', 'dizzy', 'squint', 'focus']) MASCOT.warm('octo', [daySet({ mood: md, hat: 'captain', frames: 6 })], G); }
+    const pose = daySet({ mood: jrPoseMood(m, tempo), hat: 'captain', frames: 6 });
     if (MASCOT.ready('octo', pose)) {
       const ay = by + hop + Math.sin(t * 1.6) * G * 0.01, top = ay - G * 0.66;
       { const wave = m.cheer ? Math.sin((now - giant.cheerT) / 1000 * 12) : 0, x0 = hx - G * 0.27, y0 = top + G * 0.12;
@@ -765,24 +848,26 @@ function octo(hand, look, now, t, sw) {
 /* ═════════ 술래: 꽃게(오른쪽) ═════════ */
 function crabG(hand, look, now, t, sw) {
   const G = Lg.G * 0.95, m = mood(now), tempo = sw.swingMs ? 1000 / sw.swingMs : 0;
-  const cx = Lg.hRx + G * 0.5, by = Lg.groundY - Lg.rowGap * 0.6;
+  const cx = Lg.hRx + G * (mode ? 0.46 : 0.5), by = Lg.groundY - Lg.rowGap * 0.6;
   const hop = m.cheer ? -Math.abs(Math.sin((now - giant.cheerT) / 1000 * 9 + 1)) * G * 0.06 : 0;
   const strain = sw.idle ? 0 : -Math.sin(sw.theta) * G * 0.015 * (0.6 + tempo * 0.6);
   const bx = cx + strain, bY = by - G * 0.36 + hop + Math.sin(t * 1.9) * G * 0.008;
   ctx.save(); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-  ctx.fillStyle = 'rgba(40,15,10,.3)'; ctx.beginPath(); ctx.ellipse(cx, by, G * 0.55, G * 0.07, 0, 0, 7); ctx.fill();
+  const blob = () => { ctx.fillStyle = 'rgba(40,15,10,.3)'; ctx.beginPath(); ctx.ellipse(cx, by, G * 0.55, G * 0.07, 0, 0, 7); ctx.fill(); };
+  if (!window.MASCOT) blob();
   // 3D 점토 꽃게 — 몸·다리·오른쪽 집게는 그림, 줄 잡은 왼쪽 집게는 여기서
   if (window.MASCOT) {
-    const poseOf = (md, up) => ({ mood: md, claws: { L: 'none', R: up ? 'up' : 'down' }, y: 0.36 });
-    if (crabG.warmed !== Math.round(G)) { crabG.warmed = Math.round(G); for (const md of ['idle', 'dizzy', 'squint', 'focus']) MASCOT.warm('crab', [poseOf(md, false)], G); MASCOT.warm('crab', [poseOf('happy', true)], G); }
-    const pose = poseOf(jrPoseMood(m, tempo), !!m.cheer);
-    if (MASCOT.ready('crab', pose)) {
+    const poseOf = (md, up) => daySet({ mood: md, claws: { L: 'none', R: up ? 'up' : 'down' }, y: 0.36 }), wk = Math.round(G) + '|' + !!mode;
+    if (crabG.warmed !== wk) { crabG.warmed = wk; for (const md of ['idle', 'dizzy', 'squint', 'focus']) MASCOT.warm('crab', [poseOf(md, false)], G); MASCOT.warm('crab', [poseOf('happy', true)], G); }
+    const pose = poseOf(jrPoseMood(m, tempo), !!m.cheer), has = MASCOT.ready('crab', pose);
+    if (!mode || !has) blob();
+    if (has) {
       const ay = by + hop + Math.sin(t * 1.9) * G * 0.008, bYc = ay - G * 0.36;
       MASCOT.draw(ctx, 'crab', pose, bx, ay, G, { t });
       if (m.dizzy) stars(bx, bYc - G * 0.6, G * 0.25, t);
       const sx = bx - G * 0.3, sy = bYc - G * 0.02, mx = lerp(sx, hand[0], 0.5) - G * 0.02, my = Math.max(sy, hand[1]) + G * 0.1;
       const p = [sx, sy, mx, my, hand[0] + G * 0.05, hand[1] + G * 0.03];
-      for (const [w, c] of [[G * 0.11, '#2b2129'], [G * 0.088, '#ffffff'], [G * 0.06, JR_CRAB.c]]) { ctx.strokeStyle = c; ctx.lineWidth = w; ctx.beginPath(); ctx.moveTo(p[0], p[1]); ctx.lineTo(p[2], p[3]); ctx.lineTo(p[4], p[5]); ctx.stroke(); }
+      for (const [w, c] of mode ? [[G * 0.072, '#c8502e'], [G * 0.056, JR_CRAB.c]] : [[G * 0.11, '#2b2129'], [G * 0.088, '#ffffff'], [G * 0.06, JR_CRAB.c]]) { ctx.strokeStyle = c; ctx.lineWidth = w; ctx.beginPath(); ctx.moveTo(p[0], p[1]); ctx.lineTo(p[2], p[3]); ctx.lineTo(p[4], p[5]); ctx.stroke(); }
       ctx.fillStyle = JR_CRAB.hi; ctx.beginPath(); ctx.arc(mx, my, G * 0.03, 0, 7); ctx.fill();
       claw(hand[0] + G * 0.03, hand[1], G * 0.8, Math.PI, 0.06, JR_CRAB);
       ctx.restore(); return;
@@ -834,7 +919,7 @@ function crabG(hand, look, now, t, sw) {
 }
 function claw(x, y, G, ang, open, pal) {
   ctx.save(); ctx.translate(x, y); ctx.rotate(ang);
-  ctx.fillStyle = pal ? pal.c : '#e8532f'; ctx.strokeStyle = pal ? '#2b2129' : 'rgba(90,20,10,.45)'; ctx.lineWidth = G * (pal ? 0.022 : 0.012);
+  ctx.fillStyle = pal ? pal.c : '#e8532f'; ctx.strokeStyle = pal ? (mode ? '#c8502e' : '#2b2129') : 'rgba(90,20,10,.45)'; ctx.lineWidth = G * (pal && !mode ? 0.022 : 0.012);
   ctx.beginPath(); ctx.ellipse(-G * 0.02, 0, G * 0.1, G * 0.075, 0, 0, 7); ctx.fill(); ctx.stroke();
   for (const k of [-1, 1]) { ctx.save(); ctx.rotate(k * open); ctx.beginPath(); ctx.moveTo(G * 0.04, k * G * 0.01); ctx.quadraticCurveTo(G * 0.14, k * G * 0.07, G * 0.2, k * G * 0.01); ctx.quadraticCurveTo(G * 0.12, k * G * 0.02, G * 0.05, -k * G * 0.02); ctx.closePath(); ctx.fillStyle = pal ? (k < 0 ? pal.hi : pal.c) : k < 0 ? '#ff7a52' : '#e8532f'; ctx.fill(); ctx.stroke(); ctx.restore(); }
   ctx.restore();
@@ -905,7 +990,9 @@ function drawCrowd(now, t, air, rest, tags) {
     tags.push({ e, info, x: e.x, y: fy - lift - s * (2.3 - 0.26 * sq) * (1 + 0.12 * st), s, name: showNames || topCombo.includes(e) });
   }
 }
+const nameTags = TAGS.create();   // 이름표끼리 겹치지 않게 비켜 세움 (공용 /tags.js)
 function drawTags(tags) {
+  nameTags.begin({ bounds: [Math.max(6, lobbyR + 6), topSafe, W - 6, H] });
   const life = phase.mode === 'life' && phase.phase !== 'lobby';
   for (const g of tags) {
     let y = g.y;
@@ -914,15 +1001,9 @@ function drawTags(tags) {
       for (let i = 0; i < 3; i++) heart(g.x + (i - 1) * r * 2.3, y - r, r, i < n ? '#ff4d6d' : 'rgba(255,255,255,.35)');
       y -= r * 2.6;
     }
-    if (g.name) {
-      const fs = Math.max(10, g.s * 0.32); ctx.font = `800 ${fs}px Pretendard, 'Malgun Gothic', sans-serif`;
-      const combo = g.info.combo || 0, label = g.info.name + (combo >= 5 ? ` 🔥${combo}` : '');
-      const tw = ctx.measureText(label).width + fs * 0.9, th = fs * 1.4, ty = y - th - g.s * 0.05;
-      ctx.fillStyle = 'rgba(255,255,255,.93)'; rr(g.x - tw / 2, ty, tw, th, th / 2); ctx.fill();
-      ctx.strokeStyle = g.info.color; ctx.lineWidth = Math.max(1.5, fs * 0.12); ctx.stroke();
-      ctx.fillStyle = '#1b2433'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(label, g.x, ty + th / 2 + fs * 0.05);
-    }
+    if (g.name) { const combo = g.info.combo || 0; nameTags.add(g.e.id, { x: g.x, top: y, name: g.info.name + (combo >= 5 ? ` 🔥${combo}` : ''), color: g.info.color, fs: Math.max(10, g.s * 0.31), r: g.s * 0.8 }); }
   }
+  nameTags.draw(ctx);
 }
 function drawFallers(now, t) {
   for (const e of [...ents.values()]) {
@@ -1015,17 +1096,19 @@ function drawLane(now) {
 
 /* ═════════ 메인 루프 ═════════ */
 let lastPn = performance.now(), frameDt = 0.016;
-function frame() { requestAnimationFrame(frame); render(); }
+const perf = { avg: 0, max: 0, n: 0 }; window.__jrPerf = perf;
+function frame() { requestAnimationFrame(frame); const a = performance.now(); render(); const d = performance.now() - a; perf.avg += (d - perf.avg) * 0.05; perf.max = Math.max(perf.max * 0.995, d); perf.n++; }
 function render() {
   const pn = performance.now(); frameDt = Math.min(0.05, (pn - lastPn) / 1000); lastPn = pn;
   const now = clock.now(), t = (now % 1e7) / 1000;
+  if (!art && mode) { art = baked(); mode = art ? 2 : pn - T_LOAD < 5000 ? 1 : 0; if (art) dayC = null; }
   layout(frameDt);
   ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
   // 화면 흔들림
   const sa = now - shakeT;
   if (sa >= 0 && sa < 260) { const k = shakeA * (1 - sa / 260); ctx.translate(Math.sin(sa * 0.11) * k * 0.6, Math.sin(sa * 0.09 + 1) * k); }
-  const bg3 = window.BACKDROP && BACKDROP.get('jr', { s0: Lg.s0, groundY: Lg.groundY, HZ: Lg.HZ, deckBack: Lg.deckBack, deckFront: Lg.deckFront, face: Lg.face, waterY: Lg.waterY }, W, H, DPR);
-  if (bg3) drawBackdrop3(bg3, t, now); else { IQ.drawWater(ctx, W, H, t); drawSky(t); drawSeaTint(t); drawDeck(t, now); }
+  const bg3 = !mode && window.BACKDROP && BACKDROP.get('jr', { s0: Lg.s0, groundY: Lg.groundY, HZ: Lg.HZ, deckBack: Lg.deckBack, deckFront: Lg.deckFront, face: Lg.face, waterY: Lg.waterY }, W, H, DPR);
+  if (mode) drawDay(t, now); else if (bg3) drawBackdrop3(bg3, t, now); else { IQ.drawWater(ctx, W, H, t); drawSky(t); drawSeaTint(t); drawDeck(t, now); }
   // 줄 상태
   const sw = plan && clock.ready ? JR.swing(plan, now) : { theta: 0, idle: true, k: -1 };
   if (plan && clock.ready) {
@@ -1042,7 +1125,7 @@ function render() {
   let ropePts = null;
   if (!front) ropePts = drawRope(sw, now);
   // 여기부터는 캐릭터 위: 3D 가 켜져 있으면 위 캔버스에 (흔들림도 같이)
-  const oc = window.LIVE3D && LIVE3D.begin(W, H, DPR, { s0: Lg.s0, gy: Lg.groundY });
+  const oc = window.LIVE3D && LIVE3D.begin(W, H, DPR, mode ? { U: Lg.U, HZ: Lg.HZ } : { s0: Lg.s0, gy: Lg.groundY });
   if (oc) { oc.setTransform(ctx.getTransform()); ctx = oc; }
   const tags = []; drawCrowd(now, t, air, rest, tags);
   if (front) ropePts = drawRope(sw, now);
