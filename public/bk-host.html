@@ -143,6 +143,7 @@ button{font:inherit;cursor:pointer;border:0}
 <script src="/socket.io/socket.io.js"></script>
 <script src="/clay/av.js"></script>
 <script src="/clay/mascot.js"></script>
+<script src="/clay/backdrop.js"></script>
 <script src="/common.js"></script>
 <script src="/bk-common.js"></script>
 <script src="/bk-host-art.js"></script>
@@ -339,7 +340,7 @@ function showLevel(n, name) {
 const cv = $('#cv'), ctx = cv.getContext('2d');
 const fxc = $('#fxc'), fctx = fxc.getContext('2d');
 let W = 0, H = 0, DPR = 1, Lg = null, layoutDirty = true;
-let bgC = null, netC = null, frameC = null, BALL = null, TXT = {}, fans = [];
+let bgC = null, netC = null, netDay = null, frameC = null, day3 = false, BALL = null, TXT = {}, fans = [];
 function resize() {
   W = innerWidth; H = innerHeight;
   DPR = Math.min(2, devicePixelRatio || 1); if (W * H * DPR * DPR > 2560 * 1440) DPR = Math.sqrt(2560 * 1440 / (W * H));
@@ -361,7 +362,9 @@ function relayout() {
   Lg.G = Math.min(H * 0.27, W * 0.17); Lg.yS = H * 0.968;
   $('#lvl').style.top = Math.round(yG + (yB - yG) * 0.22) + 'px'; // 레벨 배너는 골라인 아래 (골대 위의 선방 배너와 안 겹치게)
   if (!BALL) BALL = A.buildBall();
-  bgC = A.buildBg(DPR); netC = A.buildNet(DPR); frameC = A.buildFrame(DPR);
+  bgC = A.buildBg(DPR); netC = A.buildNet(DPR); netDay = null; frameC = A.buildFrame(DPR);
+  // 3D 점토 배경(/clay/bd-bk.js)에 넘길 배치 값 — 그림 x 는 화면 -M 부터 (가로 W+2M)
+  Lg.bk3 = { cx: Lg.GX + Lg.M, Wv: W, M: Lg.M, GWp, GHp, yG, yB, yH, Z, uB: Lg.uB, hb: Lg.hb, boardTop: Lg.boardTop, boardBot: Lg.boardBot, standTop: Lg.standTop, fsz: H * 0.05 };
   const fs = Math.max(26, Math.min(64, GWp * 0.09));
   TXT = { ok: A.textSprite('OK!', '#7dffb0', 'rgba(5,30,20,.85)', fs, DPR), wow: A.textSprite('WOW!', '#ffe14d', 'rgba(60,30,0,.9)', fs * 1.25, DPR), goal: A.textSprite('GOAL', '#ff5d6e', 'rgba(50,5,15,.9)', fs * 0.9, DPR), out: A.textSprite('탈락', '#ffffff', 'rgba(120,10,30,.95)', fs * 0.8, DPR) };
   // 응원단 (관중석 앞쪽 양옆)
@@ -779,12 +782,29 @@ function drawBoardFx(pn) {
   const b = boardFx; if (!b) return; const a = pn - b.t0; if (a > 1800) { boardFx = null; return; }
   const top = Lg.boardTop, h = Lg.boardBot - Lg.boardTop, x0 = -Lg.M, w = Lg.W + 2 * Lg.M;
   ctx.save(); ctx.globalAlpha = a > 1400 ? 1 - (a - 1400) / 400 : 1;
-  ctx.fillStyle = '#040b17'; ctx.fillRect(x0, top + 1.5, w, h - 1.5);
+  ctx.fillStyle = day3 ? '#2b1d4a' : '#040b17'; ctx.fillRect(x0, top + 1.5, w, h - 1.5);
   ctx.font = `900 ${h * 0.62}px Pretendard, sans-serif`; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
   const txt = `${b.text}  ★  `, tw = ctx.measureText(txt).width, off = (a * 0.25) % tw;
   ctx.fillStyle = Math.floor(a / 180) % 2 ? b.color : '#ffffff';
   for (let x = x0 - off; x < x0 + w; x += tw) ctx.fillText(txt, x, top + h * 0.55);
   ctx.restore();
+}
+// 3D 배경일 때 앞 골대(기둥·크로스바)를 배경 그림에서 잘라 골키퍼 위에 다시 그림 (bd-bk.js 의 기둥 굵기 .017·꼭지 2배와 맞춤)
+function postsPath(pad) {
+  const r = Lg.GWp * 0.017 + pad, cr = r * 2 + pad, l = Lg.GX - Lg.GWp, rt = Lg.GX + Lg.GWp, top = Lg.crossY, bot = Lg.yG + r * 0.6;
+  ctx.beginPath();
+  ctx.rect(l - r, top, r * 2, bot - top); ctx.rect(rt - r, top, r * 2, bot - top); ctx.rect(l, top - r, rt - l, r * 2);
+  ctx.moveTo(l + cr, top); ctx.arc(l, top, cr, 0, 6.2832); ctx.moveTo(rt + cr, top); ctx.arc(rt, top, cr, 0, 6.2832);
+}
+function drawPosts3(img, pn) {
+  const r = Lg.GWp * 0.017, pad = r * 3, x = Lg.GX - Lg.GWp - pad, y = Lg.crossY - pad, w = Lg.GWp * 2 + pad * 2, h = Lg.yG - Lg.crossY + pad * 1.4;
+  const k = img.width / (Lg.W + 2 * Lg.M);
+  ctx.save(); postsPath(1); ctx.clip();
+  ctx.drawImage(img, (x + Lg.M) * k, y * k, w * k, h * k, x, y, w, h);
+  ctx.restore();
+  // 골대 맞음 반짝
+  const ff = pn - frameFlash;
+  if (ff < 400) { ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.85 * (1 - ff / 400); ctx.shadowColor = '#ffd1e3'; ctx.shadowBlur = r * 4; ctx.fillStyle = 'rgba(255,220,235,.9)'; postsPath(0); ctx.fill(); ctx.restore(); }
 }
 function drawFans(t, pn) {
   const cheer = clamp(1 - (pn - cheerT) / 1600, 0, 1) * (cheerK > 0.4 ? 1 : 0.6), gasp = clamp(1 - (pn - gaspT) / 1300, 0, 1);
@@ -809,15 +829,23 @@ function render() {
   ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
   let sx = 0, sy = 0; const sa = pn - shakeT; if (sa < 380) { const k = shakeA * (1 - sa / 380); sx = Math.sin(sa * 0.09) * k; sy = Math.sin(sa * 0.13 + 1) * k * 0.7; }
   ctx.translate(pan + sx, sy);
-  ctx.drawImage(bgC, -Lg.M, 0, Lg.W + 2 * Lg.M, Lg.H);
+  // 3D 점토 배경(한 장)이 구워졌으면 그걸, 아니면(굽는 중·실패·?bg=2d) 예전 2D 밤 경기장
+  const bg3 = window.BACKDROP && BACKDROP.get('bk', Lg.bk3, Lg.W + 2 * Lg.M, Lg.H, DPR);
+  day3 = !!bg3;
+  ctx.drawImage(bg3 || bgC, -Lg.M, 0, Lg.W + 2 * Lg.M, Lg.H);
   drawBoardFx(pn); drawFans(t, pn);
   // 그물 (출렁일 때만 직접 그림)
   let rip = false; for (let i = ripples.length - 1; i >= 0; i--) { const a = pn - ripples[i].t0; if (a > 1300) ripples.splice(i, 1); else rip = true; }
-  if (rip) A.drawNet(ctx, ripples, pn); else ctx.drawImage(netC.c, netC.x, netC.y, netC.w, netC.h);
+  if (day3 && !netDay) netDay = A.buildNet(DPR, true);
+  const nc = day3 ? netDay : netC;
+  if (rip) A.drawNet(ctx, ripples, pn, day3); else ctx.drawImage(nc.c, nc.x, nc.y, nc.w, nc.h);
   for (const s of shots.values()) if (s.arrived) drawAfter(s, vt, 'net');
   drawGoalies(vt, t, pn, frameDt);
-  ctx.drawImage(frameC.c, frameC.x, frameC.y, frameC.w, frameC.h);
-  const ff = pn - frameFlash; if (ff < 400) { ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 1 - ff / 400; ctx.drawImage(frameC.c, frameC.x, frameC.y, frameC.w, frameC.h); ctx.restore(); }
+  if (bg3) drawPosts3(bg3, pn);
+  else {
+    ctx.drawImage(frameC.c, frameC.x, frameC.y, frameC.w, frameC.h);
+    const ff = pn - frameFlash; if (ff < 400) { ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 1 - ff / 400; ctx.drawImage(frameC.c, frameC.x, frameC.y, frameC.w, frameC.h); ctx.restore(); }
+  }
   drawResBanner(pn); drawTags(pn); drawPops(pn);
   // 날아가는 공 (먼 것부터)
   const fly = [];

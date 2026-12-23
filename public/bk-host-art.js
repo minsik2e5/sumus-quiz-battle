@@ -155,7 +155,8 @@
     return lines;
   }
   // ripples = [{X, h, t0, amp}] (t0 = performance.now ms)
-  function drawNet(g, ripples, pn) {
+  // day = 3D 낮 배경일 때: 밝은 반투명 면 + 흰 그물줄, 뒤 받침대는 3D 그림에 있어서 안 그림
+  function drawNet(g, ripples, pn, day) {
     if (!NET) NET = netGeom();
     const uB = L.uB, hb = L.hb;
     const act = [];
@@ -170,22 +171,30 @@
       return p;
     };
     const quad = (a, b, c2, d, fill) => { g.fillStyle = fill; g.beginPath(); g.moveTo(...P(...a)); g.lineTo(...P(...b)); g.lineTo(...P(...c2)); g.lineTo(...P(...d)); g.closePath(); g.fill(); };
+    if (day) {
+      quad([-1, uB, 0], [1, uB, 0], [1, uB, hb], [-1, uB, hb], 'rgba(255,255,255,.1)');
+      quad([-1, 1, 1], [1, 1, 1], [1, uB, hb], [-1, uB, hb], 'rgba(255,255,255,.07)');
+      for (const s of [-1, 1]) quad([s, 1, 0], [s, uB, 0], [s, uB, hb], [s, 1, 1], 'rgba(255,255,255,.1)');
+      g.strokeStyle = 'rgba(255,255,255,.78)'; g.lineWidth = Math.max(1, L.GWp * 0.0028); g.lineJoin = 'round';
+    } else {
     quad([-1, uB, 0], [1, uB, 0], [1, uB, hb], [-1, uB, hb], 'rgba(1,8,20,.62)');
     quad([-1, 1, 1], [1, 1, 1], [1, uB, hb], [-1, uB, hb], 'rgba(1,8,20,.42)');
     for (const s of [-1, 1]) quad([s, 1, 0], [s, uB, 0], [s, uB, hb], [s, 1, 1], 'rgba(1,8,20,.36)');
     g.strokeStyle = 'rgba(200,240,255,.3)'; g.lineWidth = Math.max(1, L.GWp * 0.0022); g.lineJoin = 'round';
+    }
     g.beginPath();
     for (const ln of NET) { for (let i = 0; i < ln.length; i++) { const p = P(ln[i][0], ln[i][1], ln[i][2]); i ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1]); } }
     g.stroke();
+    if (day) return;
     // 뒤쪽 받침대
     g.strokeStyle = 'rgba(150,200,235,.55)'; g.lineWidth = Math.max(1.5, L.GWp * 0.006); g.beginPath();
     for (const [a, b] of [[[-1, uB, 0], [1, uB, 0]], [[-1, 1, 0], [-1, uB, 0]], [[1, 1, 0], [1, uB, 0]], [[-1, uB, 0], [-1, uB, hb]], [[1, uB, 0], [1, uB, hb]], [[-1, uB, hb], [1, uB, hb]], [[-1, 1, 1], [-1, uB, hb]], [[1, 1, 1], [1, uB, hb]]]) { g.moveTo(...P(...a)); g.lineTo(...P(...b)); }
     g.stroke();
   }
   function netBox() { const pad = L.GWp * 0.12; return { x: L.GX - L.GWp - pad, y: L.yG - L.GHp - pad, w: L.GWp * 2 + pad * 2, h: L.GHp + pad * 2 }; }
-  function buildNet(DPR) {
+  function buildNet(DPR, day) {
     const b = netBox(), c = mk(b.w * DPR, b.h * DPR), g = c.getContext('2d');
-    g.setTransform(DPR, 0, 0, DPR, -b.x * DPR, -b.y * DPR); drawNet(g, null, 0);
+    g.setTransform(DPR, 0, 0, DPR, -b.x * DPR, -b.y * DPR); drawNet(g, null, 0, day);
     return { c, x: b.x, y: b.y, w: b.w, h: b.h };
   }
   // 네온 골대 (앞쪽 기둥 + 크로스바)
