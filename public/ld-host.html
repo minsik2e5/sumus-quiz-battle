@@ -1,0 +1,205 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<script>try { if (!sessionStorage.getItem('sumus-sess')) location.replace('/?need=1'); } catch (e) { location.replace('/'); }</script>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SUMUS ISLAND PART 9 — 섬 땅따먹기</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
+<link rel="stylesheet" href="/g/theme.css">
+<link rel="stylesheet" href="/clay/candy.css">
+<style>
+#top{position:fixed;left:50%;top:14px;transform:translateX(-50%);z-index:5;display:flex;align-items:center;gap:14px;background:rgba(6,22,46,.84);border:2px solid rgba(255,255,255,.25);border-radius:20px;padding:6px 20px;color:#fff}
+#top .rd{font-weight:900;font-size:clamp(14px,1.3vw,24px);color:var(--gold);letter-spacing:1px}
+#top .tm{font-weight:900;font-size:clamp(28px,3vw,54px);line-height:1;font-variant-numeric:tabular-nums;min-width:2.4em;text-align:center}
+#top.warn .tm{color:#ff8a9a;animation:tw .5s ease-in-out infinite alternate}
+@keyframes tw{to{transform:scale(1.08)}}
+.tp{position:fixed;z-index:5;width:clamp(220px,19vw,360px);border-radius:22px;padding:12px 18px;color:#fff;box-shadow:0 6px 0 rgba(0,0,0,.25);transition:transform .3s}
+.tp .nm{font-weight:900;font-size:clamp(20px,2vw,38px);display:flex;align-items:center;justify-content:space-between;gap:10px}
+.tp .nm b{font-size:1.25em;font-variant-numeric:tabular-nums}
+.tp .bar{height:clamp(10px,1vh,16px);border-radius:99px;background:rgba(255,255,255,.3);margin-top:8px;overflow:hidden}
+.tp .bar i{display:block;height:100%;background:#fff;border-radius:99px;transition:width .3s}
+.tp .sub{font-weight:800;font-size:clamp(12px,1vw,18px);opacity:.92;margin-top:6px}
+.tp.lead{transform:scale(1.05)}
+.tp.lead .nm::after{content:'👑';position:absolute;top:-22px;left:-8px;font-size:34px;transform:rotate(-20deg)}
+.tp.t0{background:linear-gradient(135deg,#ff4d6d,#b8203d)}.tp.t1{background:linear-gradient(135deg,#3d7bff,#1c48b8)}
+.tp.t2{background:linear-gradient(135deg,#f5b324,#b87d00)}.tp.t3{background:linear-gradient(135deg,#22c55e,#0f7a39)}
+.teams{display:grid;gap:8px;width:100%;align-content:start}
+.teams .col{border-radius:14px;padding:6px;display:flex;flex-direction:column;gap:4px;min-height:60px;background:var(--soft)}
+.teams h4{margin:0 0 2px;font-size:clamp(12px,1vw,16px);font-weight:900;display:flex;justify-content:space-between}
+.teams .pc{justify-content:space-between}
+.teams .pc button{background:none;font-size:13px;color:var(--muted);padding:0 2px}
+.teams .acts{grid-column:1/-1;display:flex;justify-content:flex-end}
+.teams .acts button{background:var(--soft);border-radius:10px;padding:6px 10px;font-weight:800;font-size:13px;color:var(--navy)}
+#tip{position:fixed;left:50%;bottom:2.4vh;transform:translateX(-50%);z-index:5;background:rgba(6,22,46,.84);color:#fff;font-weight:800;font-size:clamp(14px,1.2vw,22px);border-radius:16px;padding:10px 18px;white-space:nowrap}
+#tip b{color:var(--gold)}
+</style>
+</head>
+<body>
+<canvas id="cv"></canvas>
+<div id="top" class="hidden"><span class="rd">🏝 땅따먹기</span><span class="tm" id="tmV">1:30</span></div>
+<div id="panels"></div>
+<div id="tip" class="hidden">📱 <b>우리 땅 옆 칸</b>을 탭해서 칠해요 · 상대 칸은 여러 번 눌러야 뺏어요</div>
+
+<script src="/socket.io/socket.io.js"></script>
+<script src="/clay/av.js"></script>
+<script src="/common.js"></script>
+<script src="/ceremony.js"></script>
+<script src="/g/scene.js"></script>
+<script src="/g/host-kit.js"></script>
+<script>
+'use strict';
+const $ = (s) => document.querySelector(s), esc = HK.esc;
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const TEAM = [{ name: '빨강', c: '#ff4d6d', d: '#b8203d', l: '#ffc2cd', e: '🔴' }, { name: '파랑', c: '#3d7bff', d: '#1c48b8', l: '#c4d6ff', e: '🔵' }, { name: '노랑', c: '#f5b324', d: '#b87d00', l: '#ffe7a8', e: '🟡' }, { name: '초록', c: '#22c55e', d: '#0f7a39', l: '#bdf2d1', e: '🟢' }];
+const mmss = (s) => `${Math.floor(s / 60)}:${String(Math.max(0, s) % 60).padStart(2, '0')}`;
+let map = null, own = [], hp = [], counts = [], fx = [], pos = new Map(), roster = [];
+
+HK.init({
+  kind: 'ld', no: 9, title: '섬 땅따먹기', emoji: '🏝', cfgKey: 'sumus-ld:cfg', defaults: { teams: 2, time: 90 },
+  settings: [
+    { k: 'teams', label: '팀 수', opts: [[2, '2팀'], [3, '3팀'], [4, '4팀']] },
+    { k: 'time', label: '시간', opts: [[30, '30초'], [60, '1분'], [90, '1분 30초'], [120, '2분']] },
+  ],
+  summary: (c) => `${c.teams}팀 · ${mmss(c.time)} · 땅이 가장 넓은 팀 승리`,
+  how: '① 팀마다 섬 한쪽 <b>본진 🚩</b>에서 시작해요 (본진은 절대 안 뺏겨요)<br>② 폰 지도에서 <b>우리 땅 바로 옆 칸</b>을 탭하면 우리 색으로!<br>③ 우리 칸을 또 누르면 튼튼해지고(최대 3), <b>상대 칸은 튼튼한 만큼 눌러야 뺏어요</b><br>④ 한 번 누르면 0.6초 쉬어요 · 시간이 끝났을 때 땅이 넓은 팀 승리',
+  startLabel: '땅따먹기 시작!', goText: '칠해라!',
+  playerList: renderTeams,
+  onPhase, onRoster: (l) => { roster = l; for (const p of l) { AV.warm(AV.of(p), ['idle', 'happy']); } paintPanels(); },
+  on: {
+    c: (d) => {
+      for (let k = 0; k < d.c.length; k += 3) { const i = d.c[k], o = d.c[k + 1]; const was = own[i]; own[i] = o; hp[i] = d.c[k + 2]; fx.push({ i, t: performance.now(), steal: was >= 0 && was !== o, cap: was !== o }); }
+      for (let k = 0; k < d.t.length; k += 3) { pos.set(d.t[k], { i: d.t[k + 1], t: performance.now() }); }
+      counts = d.n; paintPanels();
+      if (d.t.some((v, k) => k % 3 === 2 && v === 2)) HK.tone(300, 0.12, 'square', 0.06, 0, 180); else if (d.t.length) HK.tone(600 + Math.random() * 400, 0.05, 'sine', 0.05);
+    },
+  },
+});
+const clock = HK.clock;
+
+function renderTeams(el, list) {
+  const n = (HK.phase.cfg || HK.cfg).teams || 2;
+  const cols = Array.from({ length: n }, (_, t) => list.filter(p => p.team === t));
+  el.innerHTML = list.length ? `<div class="teams" style="grid-template-columns:repeat(${Math.min(n, 2)},1fr)">${cols.map((c, t) => `<div class="col" style="background:${TEAM[t].l}"><h4 style="color:${TEAM[t].d}"><span>${TEAM[t].e} ${TEAM[t].name} 팀</span><span>${c.length}명</span></h4>
+    ${c.map(p => `<span class="pc ${p.connected ? '' : 'off'}" data-id="${esc(p.id)}" title="이름을 누르면 내보내기"><span style="display:flex;gap:6px;align-items:center"><i style="background:${esc(p.color)}"></i>${esc(p.name)}</span><button data-act="mv" data-mv="${esc(p.id)}" title="다음 팀으로">⇄</button></span>`).join('')}</div>`).join('')}
+    ${list.length > 1 ? '<div class="acts"><button data-act="shuffle">🔀 팀 다시 섞기</button></div>' : ''}</div>`
+    : '<span style="color:var(--muted);font-weight:700;font-size:14px">아직 아무도 없어요. QR 을 찍고 들어오세요!</span>';
+}
+$('#plist').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-act]'); if (!b) return;
+  e.stopPropagation();
+  if (b.dataset.act === 'mv') HK.hostAct('move', { id: b.dataset.mv });
+  if (b.dataset.act === 'shuffle') HK.hostAct('shuffle');
+}, true);
+
+function onPhase(p, prev) {
+  const ph = p.phase, game = ph === 'ready' || ph === 'play';
+  map = { w: p.w, h: p.h, land: p.land, bases: p.bases };
+  if (p.own) { own = p.own.slice(); hp = p.hp.slice(); } else { own = p.land.map(l => l ? -1 : -2); hp = own.map(() => 0); (p.bases || []).forEach((b, t) => { own[b] = t; }); }
+  counts = p.counts || [];
+  $('#top').classList.toggle('hidden', !game); $('#tip').classList.toggle('hidden', !game);
+  if (ph === 'ready' && prev !== 'ready') { pos.clear(); HK.banner(`<small style="font-size:.4em">${p.cfg.teams}팀 대결</small>본진에서 출발!`, { cls: 'mid', ms: 1500 }); HK.sfx('drum'); }
+  if (ph === 'lobby') pos.clear();
+  if (ph === 'end' && prev !== 'end') showEnd(prev !== 'none');
+  renderTeams($('#plist'), roster);
+  paintPanels();
+}
+function paintPanels() {
+  const p = HK.phase, n = (p.cfg || {}).teams || 2, game = p.phase === 'ready' || p.phase === 'play';
+  const el = $('#panels');
+  if (!game) { el.innerHTML = ''; return; }
+  const total = (map && map.land) ? map.land.reduce((a, b) => a + b, 0) : 1;
+  const tn = p.teamN || [];
+  const best = Math.max(...(counts.length ? counts : [0]));
+  const pos4 = [['left', 90], ['right', 90], ['left', 300], ['right', 300]];
+  if (el.children.length !== n) el.innerHTML = Array.from({ length: n }, (_, t) => `<div class="tp t${t}" id="tp${t}"><div class="nm"><span>${TEAM[t].e} ${TEAM[t].name}</span><b id="tc${t}">0</b></div><div class="bar"><i id="tb${t}"></i></div><div class="sub" id="ts${t}"></div></div>`).join('');
+  for (let t = 0; t < n; t++) {
+    const c = counts[t] || 0, d = $('#tp' + t);
+    d.style[pos4[t][0]] = '20px'; d.style.top = pos4[t][1] + 'px';
+    $('#tc' + t).textContent = c; $('#tb' + t).style.width = (c / total * 100).toFixed(1) + '%';
+    $('#ts' + t).textContent = `${tn[t] || 0}명 · ${Math.round(c / total * 100)}%`;
+    d.classList.toggle('lead', p.phase === 'play' && c === best && counts.filter(x => x === best).length === 1);
+  }
+}
+function showEnd(fresh) {
+  const r = HK.phase.result || { ranking: [] }, rk = r.ranking || [], w = r.winner, t = w != null ? TEAM[w] : null;
+  HK.ceremony({
+    badge: `PART 9 · 섬 땅따먹기 · ${r.cfg.teams}팀`,
+    title: t ? `${t.e} ${t.name} 팀 승리!` : '무승부!',
+    subtitle: (r.counts || []).map((c, i) => `${TEAM[i].name} ${c}칸`).join(' · ') + ' · 팀 안에서 많이 칠한 순서',
+    ranking: rk.map(x => ({ id: x.id, name: x.name, color: x.color, av: x.av, main: `${x.caps}칸 차지`, tag: `${TEAM[x.team].name} 팀`, tagColor: TEAM[x.team].d,
+      stats: [`뺏기 ${x.steals}`, `튼튼하게 ${x.ups}`, `탭 ${x.taps}`] })),
+  }, fresh);
+  if (fresh) { HK.sfx('whistleEnd'); setTimeout(() => HK.sfx('win'), 500); }
+}
+
+/* ── 그리기 ── */
+const cv = $('#cv'), ctx = cv.getContext('2d');
+let W = 0, H = 0, DPR = 1;
+function resize() { DPR = Math.min(2, devicePixelRatio || 1); W = innerWidth; H = innerHeight; cv.width = W * DPR; cv.height = H * DPR; ctx.setTransform(DPR, 0, 0, DPR, 0, 0); }
+addEventListener('resize', resize); resize();
+
+function frame(now) {
+  requestAnimationFrame(frame);
+  const t = now / 1000, P = HK.phase, ph = P.phase, lobby = ph === 'lobby';
+  // 바다 배경
+  const g = ctx.createLinearGradient(0, 0, 0, H); g.addColorStop(0, '#2fb6e8'); g.addColorStop(1, '#0d6aa6');
+  ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+  ctx.strokeStyle = 'rgba(255,255,255,.18)'; ctx.lineWidth = 3;
+  for (let k = 0; k < 14; k++) { const y = (k / 14) * H + Math.sin(t + k) * 6; ctx.beginPath(); for (let x = 0; x <= W; x += 40) ctx.lineTo(x, y + Math.sin(x / 90 + t * 1.5 + k) * 5); ctx.stroke(); }
+  if (!map || !map.land) return;
+  const x0 = lobby ? Math.min(W * 0.33, 520) : 0;
+  const cs = Math.floor(Math.min((H - (lobby ? 130 : 200)) / map.h, (W - x0) * (lobby ? 0.8 : 0.42) / map.w));
+  const mw = cs * map.w, mh = cs * map.h, ox = Math.round(x0 + (W - x0 - mw) / 2), oy = Math.round(lobby ? (H - mh) / 2 : 104 + (H - 104 - 84 - mh) / 2);
+  // 섬 그림자·모래 테두리
+  for (let i = 0; i < map.land.length; i++) if (map.land[i]) {
+    const x = ox + (i % map.w) * cs, y = oy + ((i / map.w) | 0) * cs;
+    ctx.fillStyle = '#f2d590'; SCENE.rr(ctx, x - cs * 0.16, y - cs * 0.12, cs * 1.32, cs * 1.36, cs * 0.35); ctx.fill();
+  }
+  for (let i = 0; i < map.land.length; i++) if (map.land[i]) {
+    const x = ox + (i % map.w) * cs, y = oy + ((i / map.w) | 0) * cs, o = own[i];
+    const f = fx.find(e => e.i === i), age = f ? (now - f.t) / 400 : 1;
+    const s = f && age < 1 ? 1 + Math.sin(age * Math.PI) * (f.steal ? 0.22 : 0.12) : 1;
+    const pad = cs * 0.06, sz = (cs - pad * 2) * s, cx = x + cs / 2, cy = y + cs / 2;
+    ctx.fillStyle = o >= 0 ? TEAM[o].c : '#8fd96a';
+    SCENE.rr(ctx, cx - sz / 2, cy - sz / 2, sz, sz, cs * 0.2); ctx.fill();
+    ctx.fillStyle = o >= 0 ? TEAM[o].d : '#6dbf4a';
+    SCENE.rr(ctx, cx - sz / 2, cy + sz / 2 - cs * 0.12, sz, cs * 0.12, cs * 0.06); ctx.fill();
+    if (o >= 0 && hp[i] < 99) { // 튼튼함 점
+      ctx.fillStyle = 'rgba(255,255,255,.85)';
+      for (let k = 0; k < Math.min(3, hp[i]); k++) { ctx.beginPath(); ctx.arc(cx - cs * 0.2 + k * cs * 0.2, cy + sz * 0.22, cs * 0.06, 0, 6.29); ctx.fill(); }
+    }
+    if (map.bases.includes(i)) { // 본진 깃발
+      const bt = map.bases.indexOf(i), c = TEAM[bt];
+      ctx.fillStyle = '#fff'; ctx.fillRect(cx - cs * 0.04, cy - cs * 0.38, cs * 0.08, cs * 0.62);
+      ctx.fillStyle = c.c; ctx.strokeStyle = '#fff'; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(cx + cs * 0.04, cy - cs * 0.38); ctx.lineTo(cx + cs * 0.4 + Math.sin(t * 5) * cs * 0.03, cy - cs * 0.25); ctx.lineTo(cx + cs * 0.04, cy - cs * 0.12); ctx.closePath(); ctx.fill(); ctx.stroke();
+    }
+    if (f && f.steal && age < 1.6) { ctx.font = `${Math.round(cs * 0.6)}px sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.globalAlpha = 1 - age / 1.6; ctx.fillText('💥', cx, cy - age * cs * 0.4); ctx.globalAlpha = 1; }
+  }
+  fx = fx.filter(e => now - e.t < 700);
+  // 학생 캐릭터: 마지막으로 칠한 칸 위에서 콩콩
+  if (ph === 'play' || ph === 'ready' || ph === 'end') {
+    const list = roster.slice().sort((a, b) => (pos.get(a.id) || {}).i - (pos.get(b.id) || {}).i);
+    const per = new Map();
+    for (const p of list) {
+      const at = pos.get(p.id), i = at ? at.i : (map.bases[p.team] != null ? map.bases[p.team] : -1); if (i < 0) continue;
+      const k = per.get(i) || 0; per.set(i, k + 1);
+      const x = ox + (i % map.w) * cs + cs / 2 + (k % 3 - 1) * cs * 0.28, y = oy + ((i / map.w) | 0) * cs + cs * 0.78 - Math.floor(k / 3) * cs * 0.2;
+      const age = at ? (now - at.t) / 300 : 1, hop = age < 1 ? Math.sin(age * Math.PI) * cs * 0.35 : 0;
+      AV.draw(ctx, AV.of(p), x, y - hop, cs * 0.95, { pose: hop > 0 ? 'happy' : 'idle', alpha: p.connected ? 1 : 0.5 });
+    }
+  }
+  // 이름표는 너무 많아 생략 — 팀 판에 인원
+  if (ph === 'play') {
+    const left = Math.max(0, Math.ceil(((P.roundEnd || 0) - clock.now()) / 1000));
+    $('#tmV').textContent = mmss(left); $('#top').classList.toggle('warn', left <= 10);
+    if (left !== frame.lastS) { frame.lastS = left; if (left <= 5 && left > 0) HK.sfx('tick'); }
+  } else if (ph === 'ready') $('#tmV').textContent = mmss((P.cfg || {}).time || 90);
+}
+requestAnimationFrame(frame);
+</script>
+<script src="/games.js"></script>
+<script src="/session-bar.js"></script>
+</body>
+</html>

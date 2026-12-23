@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#0b2a4a">
+<title>섬 땅따먹기 — SUMUS ISLAND</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
+<link rel="stylesheet" href="/g/theme.css">
+<link rel="stylesheet" href="/clay/candy.css">
+<style>
+#ld{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center}
+#teamBar{width:100%;flex:0 0 auto;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 12px;font-weight:900;font-size:17px;color:#fff;background:#334}
+#teamBar .tm{font-variant-numeric:tabular-nums;background:rgba(0,0,0,.25);border-radius:999px;padding:3px 10px}
+#cnt{width:100%;display:flex;height:22px}
+#cnt i{display:flex;align-items:center;justify-content:center;font-style:normal;font-weight:900;font-size:12px;color:#fff;transition:flex-grow .3s;min-width:28px}
+#wrap{flex:1 1 0;min-height:0;width:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:6px 8px calc(8px + env(safe-area-inset-bottom));gap:6px}
+#mv{touch-action:none;display:block}
+#cdBar{width:min(92vw,420px);height:10px;border-radius:99px;background:rgba(255,255,255,.18);overflow:hidden}
+#cdBar i{display:block;height:100%;width:100%;background:#7dffb0;transform-origin:left}
+#hint{font-weight:800;font-size:13.5px;color:#fff;opacity:.92;text-align:center;min-height:18px}
+#msg{position:absolute;left:12px;right:12px;top:50%;transform:translateY(-50%);text-align:center}
+#msg .card{background:rgba(6,30,52,.92);border:3px solid var(--gold);border-radius:20px;padding:14px 16px;box-shadow:0 6px 0 rgba(0,0,0,.25);color:#fff}
+#msg h3{margin:0 0 8px;font-size:min(7vw,28px);font-weight:900;color:#ffe15a}
+#msg ol{margin:0;padding-left:20px;text-align:left;font-weight:800;font-size:min(3.9vw,15.5px);line-height:1.55}
+#msg p{margin:8px 0 0;font-weight:800;font-size:14px;opacity:.9}
+</style>
+</head>
+<body>
+<script src="/socket.io/socket.io.js"></script>
+<script src="/clay/av.js"></script>
+<script src="/common.js"></script>
+<script src="/g/scene.js"></script>
+<script src="/g/phone-kit.js"></script>
+<script>
+'use strict';
+const $ = (s) => document.querySelector(s), esc = (s) => PK.esc(s);
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const TEAM = [{ name: '빨강', c: '#ff4d6d', d: '#b8203d', e: '🔴' }, { name: '파랑', c: '#3d7bff', d: '#1c48b8', e: '🔵' }, { name: '노랑', c: '#f5b324', d: '#b87d00', e: '🟡' }, { name: '초록', c: '#22c55e', d: '#0f7a39', e: '🟢' }];
+let map = null, own = [], hp = [], counts = [], fx = [], cdUntil = 0, cdMs = 600, myCell = -1, shake = null;
+
+PK.init({
+  kind: 'ld', no: 9, title: '섬 땅따먹기', emoji: '🏝', warm: ['idle', 'happy'], goText: '칠해라!',
+  onJoined: () => render(),
+  onPhase: (p, prev) => {
+    map = { w: p.w, h: p.h, land: p.land, bases: p.bases }; cdMs = p.cd || 600;
+    if (p.own) { own = p.own.slice(); hp = p.hp.slice(); } else { own = p.land.map(l => l ? -1 : -2); hp = own.map(() => 0); (p.bases || []).forEach((b, t) => { own[b] = t; }); }
+    counts = p.counts || [];
+    if (p.phase === 'ready' && prev !== 'ready') { const t = myTeam(); PK.fx(`${TEAM[t].e} ${TEAM[t].name} 팀!`, 'gold', '본진 🚩 에서 출발'); myCell = -1; }
+    render();
+  },
+  onRoster: () => render(),
+  on: {
+    c: (d) => { for (let k = 0; k < d.c.length; k += 3) { const i = d.c[k], was = own[i]; own[i] = d.c[k + 1]; hp[i] = d.c[k + 2]; if (was !== own[i]) fx.push({ i, t: performance.now() }); } counts = d.n; paintCounts(); },
+    me: (d) => {
+      if (d.res === 'cap') { PK.sfx('good'); myCell = d.i; }
+      else if (d.res === 'steal') { PK.fx('뺏었다!', 'gold'); PK.sfx('great'); PK.buzz(40); myCell = d.i; }
+      else if (d.res === 'hit') { PK.sfx('tap'); myCell = d.i; PK.buzz(15); }
+      else if (d.res === 'up') { PK.sfx('tap'); myCell = d.i; }
+      else if (d.res === 'far') { cdUntil = 0; shake = { i: d.i, t: performance.now() }; $('#hint').textContent = '우리 땅 바로 옆 칸만 칠할 수 있어요!'; PK.sfx('bad'); }
+      else if (d.res === 'base') { cdUntil = 0; $('#hint').textContent = '본진 🚩 은 뺏을 수 없어요'; PK.sfx('bad'); }
+      else if (d.res === 'full') { cdUntil = 0; $('#hint').textContent = '이미 가장 튼튼해요 (점 3개)'; }
+      else if (d.res === 'cd') { cdUntil = performance.now() + 150; }
+    },
+  },
+  endHead: (res, e) => { if (!e) return null; const win = res.winner === e.team; return { big: res.winner == null ? '무승부!' : win ? '승리!' : '아쉽!', sub: `${TEAM[e.team].e} ${TEAM[e.team].name} 팀 · ${(res.counts || [])[e.team] || 0}칸` }; },
+  endLine: (e) => `${e.caps}칸 차지 · 뺏기 ${e.steals} · 튼튼하게 ${e.ups}`,
+  endStat: (x) => `${x.caps}칸`,
+});
+const clock = PK.clock;
+const myTeam = () => { const m = PK.myInfo(); return m && m.team >= 0 ? m.team : 0; };
+$('#stage').insertAdjacentHTML('afterbegin', `<div id="ld"><div id="teamBar"><span id="tbN"></span><span class="tm" id="tbT"></span></div><div id="cnt"></div><div id="wrap"><canvas id="mv"></canvas><div id="cdBar"><i id="cdI"></i></div><div id="hint"></div></div><div id="msg" class="hidden"></div></div>`);
+
+function paintCounts() {
+  const n = (PK.phase.cfg || {}).teams || 2;
+  $('#cnt').innerHTML = Array.from({ length: n }, (_, t) => `<i style="background:${TEAM[t].c};flex-grow:${(counts[t] || 0) + 1}">${counts[t] || 0}</i>`).join('');
+}
+function render() {
+  if (!PK.me) return;
+  const p = PK.phase, ph = p.phase, t = myTeam();
+  $('#teamBar').style.background = `linear-gradient(90deg,${TEAM[t].d},${TEAM[t].c})`;
+  $('#tbN').textContent = `${TEAM[t].e} 나는 ${TEAM[t].name} 팀`;
+  PK.chip(ph === 'play' ? '칠하는 중!' : ph === 'ready' ? '준비!' : '땅따먹기');
+  paintCounts();
+  const msg = $('#msg');
+  if (ph === 'lobby' || ph === 'none') {
+    msg.classList.remove('hidden');
+    msg.innerHTML = `<div class="card"><h3>🏝 섬 땅따먹기</h3><ol><li>${TEAM[t].e} <b>${TEAM[t].name} 팀</b> 본진 🚩 에서 시작</li><li>지도에서 <b style="color:#ffe15a">우리 땅 바로 옆 칸</b>을 탭!</li><li>우리 칸을 또 누르면 튼튼해져요 (점 최대 3개)</li><li>상대 칸은 <b style="color:#ff8a9a">점 수만큼</b> 눌러야 뺏어요</li></ol><p>시간이 끝났을 때 땅이 넓은 팀 승리!</p></div>`;
+  } else msg.classList.add('hidden');
+  $('#hint').textContent = ph === 'play' ? '반짝이는 칸을 탭!' : '';
+}
+function sizeMap() {
+  if (!map) return null;
+  const wr = $('#wrap').getBoundingClientRect();
+  const cs = Math.floor(Math.min((wr.width - 16) / map.w, (wr.height - 50) / map.h));
+  return { cs, w: cs * map.w, h: cs * map.h };
+}
+const cv = $('#mv'), ctx = cv.getContext('2d');
+let S = null;
+function resize() { S = sizeMap(); if (!S) return; const d = Math.min(2, devicePixelRatio || 1); cv.width = S.w * d; cv.height = S.h * d; cv.style.width = S.w + 'px'; cv.style.height = S.h + 'px'; ctx.setTransform(d, 0, 0, d, 0, 0); }
+addEventListener('resize', resize);
+const reach = (i, t) => map.land[i] && (own[i] === t || [i - 1, i + 1, i - map.w, i + map.w].some(j => j >= 0 && j < own.length && Math.abs(j % map.w - i % map.w) <= 1 && own[j] === t));
+cv.addEventListener('pointerdown', (e) => {
+  e.preventDefault();
+  const p = PK.phase; if (p.phase !== 'play' || !S) return;
+  const r = cv.getBoundingClientRect(), x = Math.floor((e.clientX - r.left) / S.cs), y = Math.floor((e.clientY - r.top) / S.cs);
+  if (x < 0 || y < 0 || x >= map.w || y >= map.h) return;
+  const i = y * map.w + x; if (!map.land[i]) return;
+  if (performance.now() < cdUntil) return;
+  cdUntil = performance.now() + cdMs;
+  fx.push({ i, t: performance.now(), tap: true });
+  PK.act('tap', { i });
+});
+function frame(now) {
+  requestAnimationFrame(frame);
+  if (!PK.joined || !map) return;
+  if (!S || S.w < 10) resize();
+  if (!S) return;
+  const p = PK.phase, ph = p.phase, t = myTeam(), cs = S.cs, tt = now / 1000;
+  ctx.fillStyle = '#1b8fc9'; ctx.fillRect(0, 0, S.w, S.h);
+  for (let i = 0; i < map.land.length; i++) if (map.land[i]) { const x = (i % map.w) * cs, y = ((i / map.w) | 0) * cs; ctx.fillStyle = '#f2d590'; SCENE.rr(ctx, x - cs * 0.1, y - cs * 0.08, cs * 1.2, cs * 1.22, cs * 0.3); ctx.fill(); }
+  for (let i = 0; i < map.land.length; i++) if (map.land[i]) {
+    const x = (i % map.w) * cs, y = ((i / map.w) | 0) * cs, o = own[i];
+    const f = fx.find(e => e.i === i), age = f ? (now - f.t) / 300 : 1, s = f && age < 1 ? 1 + Math.sin(age * Math.PI) * 0.15 : 1;
+    let dx = 0; if (shake && shake.i === i && now - shake.t < 400) dx = Math.sin((now - shake.t) / 20) * cs * 0.12;
+    const pad = cs * 0.06, sz = (cs - pad * 2) * s, cx = x + cs / 2 + dx, cy = y + cs / 2;
+    const can = ph === 'play' && o !== t && reach(i, t) && !map.bases.includes(i);
+    ctx.fillStyle = o >= 0 ? TEAM[o].c : can ? '#c9f7a8' : '#8fd96a';
+    SCENE.rr(ctx, cx - sz / 2, cy - sz / 2, sz, sz, cs * 0.2); ctx.fill();
+    if (can) { ctx.strokeStyle = `rgba(255,255,255,${0.55 + Math.sin(tt * 6) * 0.35})`; ctx.lineWidth = 3; SCENE.rr(ctx, cx - sz / 2 + 1.5, cy - sz / 2 + 1.5, sz - 3, sz - 3, cs * 0.18); ctx.stroke(); }
+    if (o >= 0 && hp[i] < 99) { ctx.fillStyle = 'rgba(255,255,255,.9)'; for (let k = 0; k < Math.min(3, hp[i]); k++) { ctx.beginPath(); ctx.arc(cx - cs * 0.2 + k * cs * 0.2, cy + sz * 0.24, cs * 0.065, 0, 6.29); ctx.fill(); } }
+    if (map.bases.includes(i)) { const bt = map.bases.indexOf(i); ctx.font = `${Math.round(cs * 0.62)}px sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(bt === t ? '🏠' : '🚩', cx, cy); }
+  }
+  fx = fx.filter(e => now - e.t < 400);
+  // 내 캐릭터
+  const at = myCell >= 0 ? myCell : map.bases[t];
+  if (at != null && (ph === 'play' || ph === 'ready')) { const x = (at % map.w) * cs + cs / 2, y = ((at / map.w) | 0) * cs + cs * 0.85; AV.draw(ctx, PK.av, x, y, cs * 1.05, { pose: 'happy', lazy: true }); }
+  // 쿨타임 · 시간
+  const left = Math.max(0, cdUntil - performance.now());
+  $('#cdI').style.transform = `scaleX(${1 - clamp(left / cdMs, 0, 1)})`; $('#cdI').style.background = left > 0 ? '#ff9f43' : '#7dffb0';
+  if (ph === 'play') { const s = Math.max(0, Math.ceil((p.roundEnd - clock.now()) / 1000)); $('#tbT').textContent = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; }
+  else $('#tbT').textContent = '';
+}
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>

@@ -22,6 +22,10 @@ window.SUMUS_GAMES = (() => {
       cfg: 'sumus-rx:cfg', title: '반응속도 결투', defaults: { fake: 'on' },
       set: [{ k: 'fake', label: '가짜 신호', opts: [['on', '있음 (2판부터)'], ['off', '없음']] }],
       hint: (c) => `⚡ 신호가 뜨면 가장 빨리 탭! 신호 전에 누르면 탈락${c.fake === 'off' ? '' : ', 🐟 가짜 신호도 조심'}. 판마다 느린 30%가 빠지고 2명이 남으면 1:1 결승.` },
+    { id: 'ld', no: 9, label: '땅따먹기', emoji: '🏝', host: '/ld', phone: '/lp', key: 'sumus-ld:host', ev: 'ld:phase', busy: ['ready', 'play'],
+      cfg: 'sumus-ld:cfg', title: '섬 땅따먹기', defaults: { teams: 2, time: 90 },
+      set: [{ k: 'teams', label: '팀 수', opts: [[2, '2팀'], [3, '3팀'], [4, '4팀']] }, { k: 'time', label: '시간', opts: [[30, '30초'], [60, '1분'], [90, '1분 30초'], [120, '2분']] }],
+      hint: (c) => `${c.teams}팀으로 나뉘어 섬을 칠해요. 우리 땅 옆 칸만 칠할 수 있고, 상대 칸은 여러 번 눌러야 뺏어요. 시간이 끝났을 때 땅이 넓은 팀 승리.` },
   ];
   L.byId = (id) => L.find(g => g.id === id);
   L.cur = () => { const p = location.pathname.replace(/\/+$/, '') || '/'; return L.find(g => g.host === p) || L[0]; };
