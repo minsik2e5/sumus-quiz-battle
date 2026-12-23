@@ -63,7 +63,7 @@ window.AV = (() => {
   const tierFor = (px) => TIERS.find((t) => t >= px) || TIERS[TIERS.length - 1];
   const sigOf = (s) => JSON.stringify(s);
   const CACHE = new Map();          // key → { best: { img, bx, by, bw, bh, size } | null, req: 요청한 가장 큰 단계, fail }
-  const queue = []; let busy = false, clayP = null;
+  const queue = []; let busy = false, clayP = null, hideBlob = false;
   const loadClay = () => (clayP ||= import('/clay/clay.js').catch((e) => { console.warn('[AV] clay.js', e); return null; }));
   function keyOf(s, pose) { return sigOf(s) + '|' + pose; }
   function request(k, s, pose, size, front) {
@@ -73,7 +73,9 @@ window.AV = (() => {
     e.req = size;
     const job = { k, s, pose, size }, i = queue.findIndex((j) => j.k === k);
     if (i >= 0) queue.splice(i, 1);   // 같은 그림의 작은 단계 요청은 버린다
-    (front ? queue.unshift : queue.push).call(queue, job);
+    if (front) queue.unshift(job);
+    else if (pose.includes('#')) queue.push(job);   // 손동작 장은 맨 뒤
+    else { const j = queue.findIndex((q) => q.pose.includes('#')); j < 0 ? queue.push(job) : queue.splice(j, 0, job); }   // 기본 자세는 손동작 장들보다 먼저 (모두의 얼굴부터)
     pump();
   }
   function pump() {
@@ -152,6 +154,7 @@ window.AV = (() => {
     const px = h * scale * Math.max(Math.abs(o.sx || 1), Math.abs(o.sy || 1));   // 실제로 그려질 픽셀 키
     let sp = sprite(s, pose, o.front, o.lazy, px);
     if (!sp && pose !== 'idle') sp = sprite(s, 'idle', o.front, o.lazy, px);   // 그 자세가 아직이면 기본 자세로
+    if (!sp && hideBlob) return;   // 3D 가 꺼지고 2D 로 돌아온 직후: 임시 동그라미 대신 그림이 준비될 때까지 안 그림
     const sx = o.sx || 1, sy = o.sy || 1;
     ctx.save();
     if (o.alpha != null) ctx.globalAlpha *= o.alpha;
@@ -230,5 +233,5 @@ window.AV = (() => {
     };
   }
 
-  return { get anim() { return anim; }, set anim(v) { anim = !!v; }, ANIM, KEY, ANIMALS, NAMES, PALETTE, POSES, isSpec, load, save, mine, random, of, colorOf, hexOf, sprite, warm, pending, draw, aspect, fill, mount, hash };
+  return { get anim() { return anim; }, set anim(v) { anim = !!v; }, get hideBlob() { return hideBlob; }, set hideBlob(v) { hideBlob = !!v; }, ANIM, KEY, ANIMALS, NAMES, PALETTE, POSES, isSpec, load, save, mine, random, of, colorOf, hexOf, sprite, warm, pending, draw, aspect, fill, mount, hash };
 })();

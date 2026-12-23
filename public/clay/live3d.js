@@ -11,6 +11,7 @@
   const coarse = matchMedia && matchMedia('(pointer: coarse)').matches;
   const want = q === '1' || q === 'force' || (q !== '0' && !coarse && !/[?&]bg=2d/.test(location.search));
   let core = null, pending = null, failed = false, paused = false;
+  const warmed = new Set();
   const L = {
     get ready() { return !!core; },
     get on() { return !!core && core.on; },
@@ -28,7 +29,12 @@
       if (pause !== paused) { paused = pause; core.pause(pause); }
       return paused ? null : core.begin(W, H, DPR, P);
     },
-    put(id, av, o) { return core && core.on && !paused ? core.put(id, av, o) : false; },
+    put(id, av, o) {
+      // 2D 그림(기본 자세)도 뒤에서 하나씩 미리 만들어 둠: 느린 PC 에서 3D 가 꺼져 2D 로 돌아갈 때 '얼굴 없는 동그라미'가 안 보이게
+      if (!warmed.has(id) && window.AV && AV.isSpec(av)) { warmed.add(id); AV.warm(av, ['idle']); }
+      if (window.AV) AV.hideBlob = true;   // 이 화면은 3D 를 썼음 → 2D 로 돌아가도 임시 동그라미는 안 보이게(av.js)
+      return core && core.on && !paused ? core.put(id, av, o) : false;
+    },
     warm(id, av, o) { if (core && core.on) core.warm(id, av, o || {}); },
     end() { if (core && core.on && !paused) core.end(); },
     off() { core && core.off(); },
