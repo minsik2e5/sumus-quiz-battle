@@ -514,9 +514,32 @@ function bubble(x, y, text, color, s) {
   ctx.beginPath(); ctx.moveTo(x - fs * 0.3, y - 1); ctx.lineTo(x, y + fs * 0.35); ctx.lineTo(x + fs * 0.3, y - 1); ctx.fill();
   ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(text, x, y - h / 2 + fs * 0.05);
 }
+// 글자판 자리: 왼쪽 위 칩(방·레벨·시간)과 오른쪽 위 막대(게임 바꾸기·리그·통과 칩) 사이에 들어가면 그 가운데,
+// 안 들어가면 두 줄 아래로 내림 (막대 폭이 상황마다 달라서 0.5초마다 다시 잼)
+let slot = null, slotAt = 0;
+function chantSlot() {
+  const now = performance.now();
+  if (slot && slot.W === W && slot.H === H && now - slotAt < 500) return slot;
+  slotAt = now;
+  const big = Math.min(W * 0.055, H * 0.085), K = 11.62; // 글자 10칸 + 사이 9칸(0.18)
+  // #hudL·#hudR 는 position:fixed 라 offsetParent 로 보임 여부를 볼 수 없음 → hidden 클래스와 크기로 판단
+  const r = (el) => { const b = el && !el.classList.contains('hidden') ? el.getBoundingClientRect() : null; return b && b.width ? b : null; };
+  const L = r(document.getElementById('hudL')), R = r(document.getElementById('hudR'));
+  const LB = r(document.getElementById('lobby')); // 대기실 왼쪽 카드도 피함
+  const m = Math.max(12, W * 0.012), lo = Math.max(L ? L.right : 0, LB ? LB.right : 0), left = lo + m, right = (R ? R.left : W) - m;
+  let box = Math.min(big, (right - left) / K), x0, y0 = H * 0.03;
+  if (box >= big * 0.8) x0 = left + (right - left - box * K) / 2; // 사이에 넉넉히 들어감
+  else { // 아래로 (대기실 카드가 있으면 그 오른쪽 공간 가운데)
+    const a = (LB ? LB.right : 0) + m, b = W - m;
+    box = Math.min(big, H * 0.075, ((b - a) * 0.95) / K);
+    x0 = (LB ? (a + b) / 2 : W / 2) - box * K / 2;
+    y0 = Math.max(L ? L.bottom : 0, R ? R.bottom : 0) + H * 0.015;
+  }
+  return (slot = { W, H, box, x0, y0 });
+}
 function chantHUD(t) {
   const n = W8.syl, look = W8.main === 'look' || W8.main === 'turn';
-  const box = Math.min(W * 0.055, H * 0.085), gap = box * 0.18, total = 10 * box + 9 * gap, x0 = W / 2 - total / 2, y0 = H * 0.03;
+  const { box, x0, y0 } = chantSlot(), gap = box * 0.18;
   for (let i = 0; i < 10; i++) {
     const on = i < n, x = x0 + i * (box + gap), pop = on && i === n - 1 ? 1 + Math.max(0, 0.25 - (performance.now() - sylT0) / 800) : 1;
     ctx.save(); ctx.translate(x + box / 2, y0 + box / 2); ctx.scale(pop, pop);

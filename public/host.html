@@ -633,7 +633,14 @@ function frame(now) {
   // 섬 배치: 문제 카드 아래 공간에 맞춤, 대기실에선 오른쪽으로
   const lobby = phase.phase === 'lobby';
   layoutX += ((lobby ? 0.66 : 0.5) - layoutX) * Math.min(1, dt * 4);
-  const cardH = $('#qcard').classList.contains('hidden') ? H * 0.1 : $('#qcard').offsetHeight + H * 0.05;
+  // 문제 카드는 위쪽 막대(방 번호 · 게임 바꾸기 · 문제 n/5) 아래에 둠 — 겹치지 않게
+  const qc = $('#qcard'), qOn = !qc.classList.contains('hidden');
+  if (qOn) {
+    const hb = Math.max($('.hud-tl').getBoundingClientRect().bottom, $('.hud-tr').getBoundingClientRect().bottom);
+    const top = Math.round(hb + Math.max(14, H * 0.018)) + 'px';
+    if (qc.style.top !== top) qc.style.top = top;
+  }
+  const cardH = qOn ? qc.offsetTop + qc.offsetHeight + H * 0.028 : H * 0.1;
   const topY = Math.max(H * 0.12, cardH + H * 0.03), bottomY = H * 0.97;
   const ry = Math.min((bottomY - topY) / 2.2, W * (lobby ? 0.29 : 0.4) * 0.52);
   const G = IQ.geom(W * layoutX, topY + ry, ry / 0.52);
