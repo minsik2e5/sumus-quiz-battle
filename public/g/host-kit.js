@@ -264,6 +264,45 @@ window.HK = (() => {
     }, o));
   }
   const hostAct = (k, data, ack) => HK.socket.emit(HK.opts.kind + ':h', Object.assign({ k }, data || {}), ack || (() => {}));
+
+  /* ── 실시간 3D 캐릭터 (LIVE3D, docs/live3d.md) — 2D 섬 장면용 기본 틀 ──
+   * 화면에 /clay/live3d.js 를 불러 둔 게임만 켜짐 (없으면 모두 2D 그대로).
+   *   HK.live3d(cv, { kind, elev, light, shadow })   한 번. 카메라 = 정사영(깊이에 따라 크기 안 바뀜 = 2D 그림과 같음), elev = 내려다보는 각(도, 기본 26)
+   *   const oc = HK.l3begin(W, H, DPR)               매 프레임, 캐릭터 그리기 전. 3D 켜졌으면 위 캔버스(이름표·앞 소품·효과용), 아니면 null
+   *   HK.drawAv(ctx, id, av, x, y, h, o)              AV.draw 대신. (x, y) = 발, h = 키(px). 3D 로 그렸으면 true, 아니면 AV.draw(2D) 로 그리고 false
+   *       o = AV.draw 옵션(pose·rot·alpha·flip) + lift(뜬 높이 px) + 3D 옵션(mood·face·yaw·still·speed·k·tilt·seed·hide·pitch·ghost) + shadow2d: [폭, 진하기] (2D 일 때만 그림자)
+   *   HK.l3end()                                      매 프레임 끝 (begin 한 뒤에만)
+   */
+  const L3 = () => window.LIVE3D;
+  const MOOD = { idle: 'idle', happy: 'happy', wow: 'wow', sad: 'sad', sleep: 'sleep' };
+  function live3d(cv, o = {}) {
+    if (!L3()) return;
+    const elev = o.elev ?? 26;
+    L3().init({ kind: o.kind || (HK.opts && HK.opts.kind) || 'g', under: cv,
+      // 1칸 = 화면 높이/10 (그림자 상자 크기에 알맞음), 원점 = 화면 가운데
+      camera: (H3, w, h, P) => H3.orthoCam(w, h, P.u || h / 10, P.gy ?? h * 0.5, (P.e ?? elev) * Math.PI / 180),
+      // 2D 하늘의 해가 오른쪽 위 → 빛도 오른쪽 위 앞에서
+      light: o.light || ((L) => { L.sun.position.set(5, 9, 7); L.fill.position.set(-5, 2.5, 4); }),
+      shadow: o.shadow || { opacity: 0.22, color: '#0b3050' } });
+  }
+  const l3begin = (W, H, DPR, P) => (L3() ? L3().begin(W, H, DPR, P || {}) : null);
+  const l3end = () => { if (L3()) L3().end(); };
+  function drawAv(ctx, id, av, x, y, h, o = {}) {
+    const pose = o.pose || 'idle';
+    if (L3() && L3().on) {
+      const back = pose === 'back';
+      const ok = L3().put(id, av, { x, y, s: h / 2.1, lift: o.lift || 0, rot: o.rot || 0, mood: o.mood || MOOD[pose] || 'idle',
+        face: o.face, yaw: o.yaw ?? (back ? Math.PI : undefined), still: o.still, speed: o.speed, k: o.k, tilt: o.tilt, seed: o.seed, pitch: o.pitch, ghost: o.ghost ?? (o.alpha != null && o.alpha < 0.9 ? Math.max(.3, o.alpha) : 0),
+        hide: o.hide || (o.alpha != null && o.alpha < 0.3) });
+      if (ok) return true;
+    }
+    if (o.hide) return false;
+    if (o.shadow2d) SCENE.shadow(ctx, x, y, o.shadow2d[0], o.shadow2d[1]);
+    AV.draw(ctx, av, x, y - (o.lift || 0), h, { pose, rot: o.rot, alpha: o.alpha, flip: o.flip, sx: o.sx, sy: o.sy });
+    return false;
+  }
+
   return Object.assign(HK, { init, banner, hideBanner, sfx, tone, noise, whistle, ceremony, hostAct, start, renderRoster, unlockAudio, lsGet, lsSet,
+    live3d, l3begin, l3end, drawAv,
     get AC() { return AC; } });
 })();

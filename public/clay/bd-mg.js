@@ -11,21 +11,37 @@
 import { H3 } from './backdrop3d.js';
 
 export const MG_K = 2.2;
-export default function (scene, W, H, P) {
-  const { T, k, PI, mk, box, rbox, gradTex, basic, cloud, masc, palm, foam, hill, lighter } = H3;
-  const rnd = H3.rnd;
+/**
+ * 무궁화 카메라 (배경 굽기 + 선생님 화면 실시간 3D 캐릭터 LIVE3D 가 같이 씀 → 캐릭터가 구운 둑길 위에 정확히 선다)
+ * W, H, P 는 같은 배율이면 css px · 그림 px 어느 쪽이든 결과 카메라가 같다.
+ * 돌려줌: { cam, A, f, d0, h, Lz, zc, camZ }
+ */
+export function mgCam(T, W, H, P) {
   const HZ = P.HZ, Y0 = P.Y0, HW = P.HW, K = MG_K;
   const A = 3;                              // 트랙 x 1 = 세계 3
   const f = H * 1.25;                       // 초점거리(px)
   const d0 = f * A / HW, h = A * (Y0 - HZ) / HW, Lz = d0 * K;   // Lz = 트랙 z 1 의 세계 길이
   const zc = .55;                           // 세계 원점 = 트랙 z 0.55 (그림자 상자 가운데)
-  const X = (x) => A * x, Z = (z) => -Lz * (z - zc);
   // 카메라: 수평으로 바라봄. 수평선이 화면 HZ 에 오도록 큰 틀의 가운데를 수평선에 두고 잘라 쓴다
   const fullH = 2 * Math.max(HZ, H - HZ);
-  const cam = new T.PerspectiveCamera(2 * Math.atan(fullH / 2 / f) * 180 / PI, W / fullH, 1.5, 700);   // 가깝다/멀다 범위는 좁게 (깊이 정밀도)
+  const cam = new T.PerspectiveCamera(2 * Math.atan(fullH / 2 / f) * 180 / Math.PI, W / fullH, 1.5, 700);   // 가깝다/멀다 범위는 좁게 (깊이 정밀도)
   cam.setViewOffset(W, fullH, 0, fullH / 2 - HZ, W, H);
-  cam.position.set(0, h, Lz * zc + d0); cam.lookAt(0, h, Lz * zc + d0 - 10); cam.updateProjectionMatrix();
   const camZ = Lz * zc + d0;
+  cam.position.set(0, h, camZ); cam.lookAt(0, h, camZ - 10); cam.updateProjectionMatrix();
+  return { cam, A, f, d0, h, Lz, zc, camZ };
+}
+/** 무궁화 빛 (배경 굽기 + LIVE3D 캐릭터 같은 빛) */
+export function mgLight(L) {
+  L.sun.color.set('#fff4e4'); L.sun.intensity = 3.6; L.sun.position.set(-5, 10, 6);
+  L.hemi.color.set('#eaf6ff'); L.hemi.groundColor.set('#f0d8b8'); L.hemi.intensity = .95;
+  L.rim.color.set('#ffe0ee'); L.rim.intensity = 1.6;
+}
+export default function (scene, W, H, P) {
+  const { T, k, PI, mk, box, rbox, gradTex, basic, cloud, masc, palm, foam, hill, lighter } = H3;
+  const rnd = H3.rnd;
+  const HZ = P.HZ, Y0 = P.Y0, HW = P.HW;
+  const { cam, A, f, h, Lz, zc, camZ } = mgCam(T, W, H, P);
+  const X = (x) => A * x, Z = (z) => -Lz * (z - zc);
   // 화면 y(px) 에 보이는, 카메라에서 깊이 D 인 곳의 높이
   const yAt = (py, D) => h + (HZ - py) / f * D;
   const xAt = (fx, D) => fx * W / 2 / f * D;   // fx: -1(왼쪽 끝) ~ 1(오른쪽 끝)
@@ -179,11 +195,7 @@ export default function (scene, W, H, P) {
   scene.traverse((o) => { if (o.isMesh) { o.getWorldPosition(wp); if (Math.abs(wp.z) > 24 || Math.abs(wp.x) > 20 || wp.y > 9) o.castShadow = false; } });
   return {
     cam,
-    light(L) {
-      L.sun.color.set('#fff4e4'); L.sun.intensity = 3.6; L.sun.position.set(-5, 10, 6);
-      L.hemi.color.set('#eaf6ff'); L.hemi.groundColor.set('#f0d8b8'); L.hemi.intensity = .95;
-      L.rim.color.set('#ffe0ee'); L.rim.intensity = 1.6;
-    },
+    light: mgLight,
     shadowBox: [16, 30],
     // 먼 곳(섬 너머) 흐림 → 결승선부터 또렷
     blur: { y0: HZ + (Y0 - HZ) * .12, y1: HZ + (Y0 - HZ) * .29, px: 2.2 },

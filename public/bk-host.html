@@ -144,6 +144,7 @@ button{font:inherit;cursor:pointer;border:0}
 <script src="/clay/av.js"></script>
 <script src="/clay/mascot.js"></script>
 <script src="/clay/backdrop.js"></script>
+<script src="/clay/live3d.js"></script>
 <script src="/common.js"></script>
 <script src="/bk-common.js"></script>
 <script src="/bk-host-art.js"></script>
@@ -337,7 +338,23 @@ function showLevel(n, name) {
 }
 
 /* ═════════ 화면 배치 ═════════ */
-const cv = $('#cv'), ctx = cv.getContext('2d');
+const cv = $('#cv'), ctx0 = cv.getContext('2d');
+let ctx = ctx0;   // 3D 캐릭터가 켜지면 골키퍼보다 앞에 그릴 것(앞 기둥·이름표·공·슈터·효과)은 LIVE3D 의 위 캔버스로 바꿔 그림
+// 실시간 3D 골키퍼: 구운 배경(/clay/bd-bk.js)과 **같은 카메라** — bd-bk.js 의 카메라 계산과 꼭 똑같이 유지할 것!
+// (classic 페이지라 ES module 을 바로 못 불러서 복사해 둠) 수평 시선 원근, 중심점 = 골대 가운데·수평선, 1 = 골대 반쪽 너비.
+// 배경 그림은 가로 W+2M (그림 x = 화면 x + M) 이고, 화면에서는 pan·흔들림(ox, oy) 만큼 옮겨 그림 → 그만큼 시점 창을 옮김
+window.LIVE3D && LIVE3D.init({ kind: 'bk', under: cv,
+  camera: (H3, w, h, P) => {
+    const T = H3.T, S = 2, Z = P.Z, GW = P.GWp, F = GW * Z * S, camH = (P.yB - P.yH) / (GW * Z);
+    const Wb = P.Wv + 2 * P.M, cx = P.cx, cy = P.yH, fw = 2 * Math.max(cx, Wb - cx), fh = 2 * Math.max(cy, h - cy);
+    const cam = new T.PerspectiveCamera(2 * Math.atan(fh / 2 / F) * 180 / Math.PI, fw / fh, .5, 400);
+    cam.setViewOffset(fw, fh, fw / 2 - cx + P.M - (P.ox || 0), fh / 2 - cy - (P.oy || 0), w, h);
+    cam.position.set(0, camH, Z * S); cam.lookAt(0, camH, 0);
+    return cam;
+  },
+  // 빛도 bd-bk.js 와 같게 (맑은 낮, 앞 오른쪽 위에서 해)
+  light: (L) => { L.sun.color.set('#fff6ea'); L.sun.intensity = 3.6; L.sun.position.set(4, 10, 8); L.rim.color.set('#dff0ff'); L.rim.intensity = 1.4; L.hemi.color.set('#f4fbff'); L.hemi.groundColor.set('#cfe8c0'); } });
+let off3 = { ox: 0, oy: 0 };   // 이번 프레임 화면 이동(pan + 흔들림) — 3D 캐릭터 자리 = 2D 자리 + 이것
 const fxc = $('#fxc'), fctx = fxc.getContext('2d');
 let W = 0, H = 0, DPR = 1, Lg = null, layoutDirty = true;
 let bgC = null, netC = null, netDay = null, frameC = null, day3 = false, BALL = null, TXT = {}, fans = [];
@@ -396,7 +413,7 @@ function syncEnts() {
     let e = ents.get(p.id);
     if (!e) { e = { id: p.id, seed: IQ.hash(p.id), spawn: firstRoster ? pn - 2000 : pn, px: null, vx: 0, ph: rnd() * 6, react: -1, reactT: -1e9, outT: 0, sprs: {} }; ents.set(p.id, e); }
     if (e.color !== p.color) { e.color = p.color; e.sock = IQ.shade(p.color, -0.35); e.sprs = {}; }
-    e.av = AV.of(p); AV.warm(e.av, ['idle', 'happy', 'sad']);
+    e.av = AV.of(p); AV.warm(e.av, ['idle', 'happy', 'sad']); if (window.LIVE3D) LIVE3D.warm(p.id, e.av, { seed: e.seed });
     e.slot = p.slot; e.row = ((p.slot % 3) + 3) % 3; e.name = p.name;
     if (e.outT) { e.outT = 0; e.spawn = pn; }
   }
@@ -440,8 +457,9 @@ function drawGoalies(vt, t, pn, dt) {
   for (const e of list) {
     const row = e.row, s = sBase * ROWK[row];
     let x = Lg.GX + e.X * Lg.GWp * (1 - row * 0.035), fy = Lg.yG + sBase * 0.12 - row * sBase * 0.38;
-    let alpha = 1, pose = 'ready', hop = 0, sq = 0, lean = clamp(e.vx / BK.V, -1, 1) * 0.16, moving = Math.abs(e.vx) > 0.12;
-    const sa = (pn - e.spawn) / 520; if (sa < 1) { fy -= (1 - sa) * (1 - sa) * H * 0.25; alpha = Math.min(1, sa * 2); }
+    let alpha = 1, pose = 'ready', hop = 0, sq = 0, lean = clamp(e.vx / BK.V, -1, 1) * 0.16, moving = Math.abs(e.vx) > 0.12, drop = 0;
+    const fy0 = fy;
+    const sa = (pn - e.spawn) / 520; if (sa < 1) { drop = (1 - sa) * (1 - sa) * H * 0.25; fy -= drop; alpha = Math.min(1, sa * 2); }
     const ra = pn - e.reactT;
     if (e.react > 0 && ra < 750) { pose = 'yay'; hop = Math.sin(Math.min(1, ra / 380) * Math.PI) * s * (e.react === 2 ? 0.5 : 0.28); }
     else if (e.react === 0 && ra < 1150) { pose = 'sad'; sq = ra < 200 ? ra / 200 : 1 - (ra - 200) / 950; }
@@ -455,6 +473,16 @@ function drawGoalies(vt, t, pn, dt) {
     if (moving) e.ph += dt * 16;
     const l1 = moving ? Math.max(0, Math.sin(e.ph)) * s * 0.13 : 0, l2 = moving ? Math.max(0, -Math.sin(e.ph)) * s * 0.13 : 0;
     const bob = moving ? -Math.abs(Math.sin(e.ph)) * s * 0.06 : Math.sin(t * 2.4 + (e.seed % 97)) * s * 0.02;
+    // 실시간 3D (발 자리 = 골라인 앞 바닥, 등장 때 떨어지는 높이 + 기쁨 점프 = lift). 걷기·숨쉬기는 3D 가 알아서
+    if (window.LIVE3D && LIVE3D.put(e.id, e.av, { x: x + off3.ox, y: fy0 + off3.oy, s, k: .95, lift: drop + hop, face: moving ? Math.sign(e.vx) : 0,
+      mood: pose === 'yay' ? (e.react === 2 ? 'wow' : 'happy') : pose === 'sad' ? 'sad' : 'idle', rot: lean, hide: alpha < 0.5, still: !!e.outT && !moving, seed: e.seed })) {
+      ctx.save(); ctx.translate(x, fy); if (lean) ctx.rotate(lean); ctx.globalAlpha = alpha;
+      keeperGloves(s, pose, -hop);
+      ctx.restore();
+      e.hx = x; e.hy = fy - hop - s * 2.4; e.s = s; e.drawn = pn;
+      if (!e.outT) tags.push(e);
+      continue;
+    }
     // 그림자
     ctx.globalAlpha = 0.75 * alpha; ctx.drawImage(shad, x - s * 0.75, fy - s * 0.18, s * 1.5, s * 0.36);
     ctx.save(); ctx.translate(x, fy); if (lean) ctx.rotate(lean); ctx.globalAlpha = alpha;
@@ -840,6 +868,10 @@ function render() {
   const nc = day3 ? netDay : netC;
   if (rip) A.drawNet(ctx, ripples, pn, day3); else ctx.drawImage(nc.c, nc.x, nc.y, nc.w, nc.h);
   for (const s of shots.values()) if (s.arrived) drawAfter(s, vt, 'net');
+  // 여기부터는 골키퍼 위: 3D 가 켜져 있으면 위 캔버스에 (pan·흔들림 변환도 같이). 카메라도 같은 만큼 옮김
+  off3 = { ox: Math.round((pan + sx) * 2) / 2, oy: Math.round(sy * 2) / 2 };
+  const oc = window.LIVE3D && LIVE3D.begin(W, H, DPR, { ...Lg.bk3, ...off3 });
+  if (oc) { oc.setTransform(ctx.getTransform()); ctx = oc; }
   drawGoalies(vt, t, pn, frameDt);
   if (bg3) drawPosts3(bg3, pn);
   else {
@@ -856,6 +888,7 @@ function render() {
   if (phase.phase === 'lobby' || phase.phase === 'ready' || (phase.phase === 'play' && !volleys.length && vt < (phase.playAt || 0) + 1500)) lobbyStriker(t, pn);
   drawStrikers(vt, t, pn);
   ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  if (oc) { LIVE3D.end(); ctx = ctx0; }
   hudTick(now);
 }
 let lastTimerTxt = '', lastGauge = -1;

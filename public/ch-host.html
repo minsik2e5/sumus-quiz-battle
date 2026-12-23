@@ -41,6 +41,7 @@
 
 <script src="/socket.io/socket.io.js"></script>
 <script src="/clay/av.js"></script>
+<script src="/clay/live3d.js"></script>
 <script src="/common.js"></script>
 <script src="/ceremony.js"></script>
 <script src="/g/scene.js"></script>
@@ -172,6 +173,9 @@ const cv = $('#cv'), ctx = cv.getContext('2d');
 let W = 0, H = 0, DPR = 1;
 function resize() { DPR = Math.min(2, devicePixelRatio || 1); W = innerWidth; H = innerHeight; cv.width = W * DPR; cv.height = H * DPR; ctx.setTransform(DPR, 0, 0, DPR, 0, 0); }
 addEventListener('resize', resize); resize();
+// 실시간 3D 캐릭터 (켜져 있으면). 꺼짐·준비 전에는 예전 2D 그림
+HK.live3d(cv, { elev: 24 });
+const angLerp = (a, b, u) => { let d = ((b - a + Math.PI) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2) - Math.PI; return a + d * u; };
 
 function shell(x, y, s, open, tint) { // 조개 의자
   ctx.save(); ctx.translate(x, y);
@@ -216,6 +220,7 @@ function frame(now) {
   const openU = open ? clamp((now - openT) / 250, 0, 1) : 0;
   // 음악이 나오는 동안만 돈다
   if (sub === 'music' || ph === 'lobby' || ph === 'ready') spin += dt * (sub === 'music' ? 0.32 : 0.06);
+  const oc = HK.l3begin(W, H, DPR), fg = oc || ctx, live = !!oc;
   const draws = [];
   for (let i = 0; i < chairs; i++) {
     const occ = (P.seats || [])[i];
@@ -226,26 +231,33 @@ function frame(now) {
     let tx = cx + Math.cos(a) * rxC, ty = cy + Math.sin(a) * ryC;
     if (e.seat >= 0 && sp[e.seat]) { tx = sp[e.seat].x; ty = sp[e.seat].y + shellS * 0.15; }
     if (e.x == null) { e.x = tx; e.y = ty; }
-    const k = e.seat >= 0 ? 0.25 : 0.2; e.x = lerp(e.x, tx, k); e.y = lerp(e.y, ty, k);
+    const k = e.seat >= 0 ? 0.25 : 0.2, px = e.x, py = e.y; e.x = lerp(e.x, tx, k); e.y = lerp(e.y, ty, k);
+    // 3D: 가는 쪽을 봄 (화면 아래 = 카메라 쪽). 멈추면 정면으로
+    //     멀어지는 쪽(화면 위)으로 갈 때도 뒷모습 대신 옆모습까지만 (얼굴이 보이게)
+    const vx = e.x - px, vy = (e.y - py) / 0.42, moving = Math.hypot(vx, vy) > hgt * 0.004;
+    e.yaw = angLerp(e.yaw || 0, moving ? clamp(Math.atan2(vx, vy), -1.4, 1.4) : 0, Math.min(1, dt * 8));
     e.oops = Math.max(0, e.oops - dt * 0.8);
     let pose = 'idle', rot = 0, hop = 0, h = hgt;
-    if (sub === 'music') { hop = Math.abs(Math.sin(t * 7 + e.ph)) * hgt * 0.08; rot = Math.sin(t * 7 + e.ph) * 0.08; pose = 'happy'; }
+    if (sub === 'music') { pose = 'happy'; if (!live) { hop = Math.abs(Math.sin(t * 7 + e.ph)) * hgt * 0.08; rot = Math.sin(t * 7 + e.ph) * 0.08; } }   // 3D 는 걷기 동작이 저절로
     else if (sub === 'fake') pose = 'wow';
     else if (sub === 'seat' || ph === 'break') { pose = e.seat >= 0 ? 'happy' : 'wow'; if (e.seat >= 0) h = hgt * 0.92; else rot = Math.sin(t * 14 + e.ph) * 0.08; }
     if (ph === 'break' && e.seat < 0) pose = 'sad';
     if (e.oops > 0) { pose = 'sad'; rot = Math.sin(t * 30) * 0.15 * e.oops; }
     if (ph === 'end') { pose = 'happy'; hop = Math.abs(Math.sin(t * 6 + e.ph)) * hgt * 0.12; }
+    const seated = e.seat >= 0 && Math.hypot(e.x - tx, e.y - ty) < hgt * 0.15;
     draws.push({ y: e.y + (e.seat >= 0 ? 1 : 0), f: () => {
-      SCENE.shadow(ctx, e.x, e.y, h * 0.28, 0.16);
-      AV.draw(ctx, e.av, e.x, e.y - hop, h, { pose, rot, alpha: e.p.connected ? 1 : 0.5 });
+      HK.drawAv(ctx, e.id, e.av, e.x, e.y, h, { pose, rot, lift: hop, alpha: e.p.connected ? 1 : 0.5, mood: e.p.connected ? null : 'sleep',
+        yaw: e.yaw, still: seated || ph === 'end', seed: e.idx, k: 0.78, shadow2d: [h * 0.28, 0.16] });
     }, tag: () => {
       const fs = clamp(hgt * 0.15, 11, 19);
-      SCENE.tag(ctx, e.x, e.y + 3, e.p.name, e.p.color, fs);
-      if (e.oops > 0) { ctx.font = `900 ${Math.round(fs * 1.6)}px Pretendard`; ctx.textAlign = 'center'; ctx.fillStyle = '#ff4d6d'; ctx.fillText('반칙!', e.x, e.y - h * 1.08); }
+      SCENE.tag(fg, e.x, e.y + 3, e.p.name, e.p.color, fs);
+      if (e.oops > 0) { fg.font = `900 ${Math.round(fs * 1.6)}px Pretendard`; fg.textAlign = 'center'; fg.fillStyle = '#ff4d6d'; fg.fillText('반칙!', e.x, e.y - h * 1.08); }
     } });
   });
   draws.sort((a, b) => a.y - b.y);
-  for (const d of draws) d.f();
+  // 3D 가 켜져 있으면: 조개 의자는 바닥 캔버스(캐릭터 뒤 — 앉은 사람은 의자 앞, 도는 사람은 의자 바깥 고리), 이름표는 위 캔버스
+  for (const d of draws) if (live && !d.tag) d.f();
+  for (const d of draws) if (!live || d.tag) d.f();
   for (const d of draws) d.tag && d.tag();
   // 탈락한 사람: 아래 모래사장에 작게
   if (outs.length) {
@@ -253,8 +265,9 @@ function frame(now) {
     const y = H * 0.975, x0o = W / 2 - gap * (outs.length - 1) / 2;
     ctx.fillStyle = 'rgba(6,22,46,.6)'; SCENE.rr(ctx, x0o - gap / 2 - 70, y - oh - 6, gap * outs.length + 80, oh + 4, 16); ctx.fill();
     ctx.fillStyle = '#fff'; ctx.font = `900 ${Math.round(oh * 0.28)}px Pretendard`; ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.fillText('탈락', x0o - gap / 2 - 60, y - oh / 2 - 4);
-    outs.forEach((e, i) => AV.draw(ctx, e.av, x0o + gap * i, y - 6, oh, { pose: 'sad', alpha: 0.85 }));
+    outs.forEach((e, i) => HK.drawAv(ctx, e.id, e.av, x0o + gap * i, y - 6, oh, { pose: 'sad', alpha: 0.85, still: true, seed: e.idx }));
   }
+  if (oc) HK.l3end();
   if (lobby && !all.length) {
     ctx.fillStyle = 'rgba(6,22,46,.78)'; SCENE.rr(ctx, cx - 260, H * 0.6, 520, 70, 35); ctx.fill();
     ctx.fillStyle = '#fff'; ctx.font = `900 ${Math.round(H * 0.03)}px Pretendard`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';

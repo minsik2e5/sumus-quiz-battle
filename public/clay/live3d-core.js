@@ -85,6 +85,7 @@ export function create(opts) {
     av.group.traverse((m) => { if (m.isMesh && !m.material?.transparent) { m.castShadow = true; m.receiveShadow = true; } });
     av.setMood(a.mood || 'idle');
     try { optimizeAvatar(T, av, { mood: a.mood || 'idle' }); } catch (e) { console.warn('[LIVE3D] optimize', e); }
+    av.group.rotation.order = 'ZXY';   // 방향(yaw) → 카메라 쪽 젖힘 → 화면 기울기(rot) 순: 뒤돌아 있어도 rot 이 화면에서 같은 쪽으로 기움
     a.api = av; a.m = makeMotion(av, (a.seed || 0) % 97); a.h0 = av.height || 1.3;
     av.group.visible = false; scene.add(av.group);
   }
@@ -119,9 +120,10 @@ export function create(opts) {
     const g = a.api.group;
     if (o.hide) { g.visible = false; return true; }
     const G = groundAt(o.x, o.y); if (!G) { g.visible = false; return true; }
-    const sc = (o.s * 2.1 * (o.k ?? .86)) / G.dy / a.h0;
+    const sc = (o.s * 2.1 * (o.k ?? opts.k ?? .86)) / G.dy / a.h0;
     const lift = (o.lift || 0) / G.dy;
     g.visible = true; g.scale.setScalar(sc);
+    setGhost(a, o.ghost ? (typeof o.ghost === 'number' ? o.ghost : .4) : 0);
     g.position.set(G.p.x, G.p.y + lift, G.p.z);
     const yaw = o.yaw ?? (o.face ? o.face * .38 : 0);
     // 카메라가 내려다보는 만큼 몸을 뒤로 젖혀 얼굴이 카메라를 보게 (2D 그림은 거의 정면 7° 에서 찍었다). 발은 그대로
@@ -134,10 +136,27 @@ export function create(opts) {
     a.px = G.p; a.sp = (a.sp ?? 0) + (Math.min(speed, 6) - (a.sp ?? 0)) * Math.min(1, dt * 10);
     const md = o.mood || 'idle'; if (md !== a.mood) { a.mood = md; a.api.setMood(md); }
     const lu = lift / sc, v = a.lu != null && dt > 0 ? (lu - a.lu) / dt : 0; a.lu = lu;
+    if (a.pitch) { a.api.lean.rotation.x -= a.pitch; a.pitch = 0; }   // 지난 프레임에 더한 젖힘을 빼고 움직임 계산
     a.m.update(dt, { speed: o.still ? 0 : (o.speed ?? (a.sp < .25 ? 0 : a.sp)), jumpH: lu, jumpV: v });
+    if (o.pitch) { a.pitch = o.pitch; a.api.lean.rotation.x += o.pitch; }   // 몸 앞뒤 기울기 (+ 앞으로, − 뒤로 젖힘: 줄다리기)
     stats.drawn++;
     return true;
   };
+  // 흐리게(탈락·연결 끊김): 이 캐릭터만 반투명 재질로 바꿔 끼움 (재질은 여럿이 같이 쓰므로 복사본)
+  function setGhost(a, op) {
+    if ((a.ghost || 0) === op) return;
+    a.ghost = op;
+    a.api.group.traverse((m) => {
+      if (!m.isMesh) return;
+      if (op) {
+        a.gm ||= new Map();
+        if (!m.userData.mat0) m.userData.mat0 = m.material;
+        let c = a.gm.get(m.userData.mat0);
+        if (!c) { c = m.userData.mat0.clone(); c.transparent = true; c.depthWrite = false; a.gm.set(m.userData.mat0, c); }
+        c.opacity = (m.userData.mat0.opacity ?? 1) * op; m.material = c; m.castShadow = false;
+      } else if (m.userData.mat0) { m.material = m.userData.mat0; m.castShadow = !m.material.transparent; }
+    });
+  }
   api.drop = (id) => { const a = actors.get(id); if (!a) return; if (a.api) a.api.dispose(); actors.delete(id); const i = queue.indexOf(a); if (i >= 0) queue.splice(i, 1); };
   api.end = () => {
     if (!cam) return;
@@ -166,6 +185,11 @@ export function create(opts) {
     void dt;
   };
   api.off = () => { api.on = false; gl.style.display = 'none'; octx.setTransform(1, 0, 0, 1, 0, 0); octx.clearRect(0, 0, ov.width, ov.height); for (const a of actors.values()) if (a.api) a.api.group.visible = false; };
+  api.resetStats = () => { const n = performance.now(); stats.t0 = stats.last = n; stats.frames = 0; stats.slow = 0; stats.bad = 0; };
+  api.pause = (p) => {
+    gl.style.visibility = ov.style.visibility = p ? 'hidden' : '';
+    if (p) { octx.setTransform(1, 0, 0, 1, 0, 0); octx.clearRect(0, 0, ov.width, ov.height); } else api.resetStats();
+  };
   api.setLevel = (n) => { lvl = Math.max(0, Math.min(LEVELS.length - 1, n)); applyLevel(); };
   api.groundAt = (x, y) => (cam ? groundAt(x, y) : null);
   if (debug) window.__L3 = api;

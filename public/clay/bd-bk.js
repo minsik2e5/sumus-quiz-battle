@@ -18,6 +18,7 @@ export default function (scene, W, H, P) {
   const xHalf = (d) => Math.max(P.cx, W - P.cx) * d / F;          // 그림 가로 끝까지
 
   // ── 카메라: 수평 시선, 중심점(cx, yH) — setViewOffset 으로 중심을 옮긴다 ──
+  //    ※ bk-host.html 의 LIVE3D.init camera 가 이 카메라를 그대로 복사해 쓴다 (3D 골키퍼가 이 바닥에 서도록). 바꾸면 두 곳을 같이 고칠 것
   const cx = P.cx, cy = P.yH, fw = 2 * Math.max(cx, W - cx), fh = 2 * Math.max(cy, H - cy);
   const cam = new T.PerspectiveCamera(2 * Math.atan(fh / 2 / F) * 180 / PI, fw / fh, .5, 400);
   cam.setViewOffset(fw, fh, fw / 2 - cx, fh / 2 - cy, W, H);

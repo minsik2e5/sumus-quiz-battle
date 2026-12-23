@@ -67,6 +67,7 @@
 
 <script src="/socket.io/socket.io.js"></script>
 <script src="/clay/av.js"></script>
+<script src="/clay/live3d.js"></script>
 <script src="/common.js"></script>
 <script src="/ceremony.js"></script>
 <script src="/g/scene.js"></script>
@@ -185,6 +186,8 @@ const cv = $('#cv'), ctx = cv.getContext('2d');
 let W = 0, H = 0, DPR = 1;
 function resize() { DPR = Math.min(2, devicePixelRatio || 1); W = innerWidth; H = innerHeight; cv.width = W * DPR; cv.height = H * DPR; ctx.setTransform(DPR, 0, 0, DPR, 0, 0); }
 addEventListener('resize', resize); resize();
+// 실시간 3D 캐릭터 (켜져 있으면). 꺼짐·준비 전에는 예전 2D 그림
+HK.live3d(cv, { elev: 24 });
 
 function layout() {
   const lobby = HK.phase.phase === 'lobby';
@@ -251,31 +254,35 @@ function frame(now) {
     e.pulse = Math.max(0, e.pulse - 0.035); e.stumble = Math.max(0, e.stumble - 0.03);
     const lean = (ph === 'play' ? 0.26 + e.pulse * 0.2 + heave * 0.1 + Math.sin(t * 9 + e.ph) * 0.02 : ph === 'ready' ? 0.18 : 0.04) - e.stumble * 0.5;
     const step = (e.pulse * 0.1 + heave * 0.05) * hgt - e.stumble * hgt * 0.08;
-    let rot = k * lean, x = baseX + k * step, feet = L.ry + hgt * 0.4 - row * rowDy;
+    let rot = k * lean, x = baseX + k * step, feet = L.ry + hgt * 0.4 - row * rowDy, lift = 0;
     let pose = e.mood || 'idle';
+    // 3D: 줄 쪽(가운데)을 보고 당김. 대기실에선 살짝만
+    let yaw = -k * (ph === 'play' || ph === 'ready' ? 0.75 : 0.35);
     if (e.stumble > 0.3) pose = 'sad';
     if (ph === 'break' || ph === 'end') {
       if (e.fall) { const u = clamp((performance.now() - (e.fallT || 0)) / 450, 0, 1); rot = -k * 0.5 * u; feet += hgt * 0.04 * u; }
-      else { rot = Math.sin(t * 8 + e.ph) * 0.12; feet -= Math.abs(Math.sin(t * 6 + e.ph)) * hgt * 0.14; }
+      else { rot = Math.sin(t * 8 + e.ph) * 0.12; lift = Math.abs(Math.sin(t * 6 + e.ph)) * hgt * 0.14; yaw = 0; }
     }
     if (!e.connected) pose = 'idle';
-    sprites.push({ e, x, feet, rot, pose, back, k });
+    sprites.push({ e, x, feet, lift, rot, pose, back, k, yaw });
   }
   // 뒷줄 → 줄 → 앞줄
   sprites.sort((a, b) => a.feet - b.feet);
-  const drawS = (s) => {
-    SCENE.shadow(ctx, s.x, s.feet, hgt * 0.32, 0.18);
-    s.top = AV.draw(ctx, s.e.av, s.x, s.feet, hgt, { pose: s.pose, rot: s.rot, alpha: s.e.connected ? 1 : 0.5 });
-  };
+  const drawS = (s) => HK.drawAv(ctx, s.e.id, s.e.av, s.x, s.feet, hgt, { pose: s.pose, rot: s.rot, lift: s.lift, alpha: s.e.connected ? 1 : 0.5,
+    mood: s.e.connected ? null : 'sleep', yaw: s.yaw, still: ph === 'play', pitch: ph === 'play' ? -Math.min(0.45, Math.abs(s.rot || 0) * 1.4 + 0.12) : 0, seed: Math.round(s.e.ph * 100), shadow2d: [hgt * 0.32, 0.18] });
   // 뒷줄부터 한 줄씩: 캐릭터 → 그 줄 이름표(발밑). 줄마다 반 칸 엇갈려서 뒷줄 이름표가 앞줄 머리 사이로 보임
   const fs = clamp(Math.min(sp * 0.2, hgt * 0.17), 11, 20);
   const rowOf = (s) => (s.back > 0 ? 0 : -s.back);
+  // 3D 가 켜져 있으면: 줄은 바닥 캔버스(캐릭터 뒤 — 앞줄은 줄 앞, 뒷줄 발은 줄보다 위라 안 겹침), 캐릭터는 3D 층, 이름표는 위 캔버스
+  const oc = HK.l3begin(W, H, DPR), fg = oc || ctx;
+  if (oc) drawRope(L, ropeL, ropeR, off, t);
   for (let r = rows - 1; r >= 0; r--) {
-    if (r === 0) drawRope(L, ropeL, ropeR, off, t);
+    if (r === 0 && !oc) drawRope(L, ropeL, ropeR, off, t);
     for (const s of sprites) if (rowOf(s) === r) drawS(s);
   }
   // 이름표는 캐릭터를 다 그린 뒤 (뒷줄 이름도 보이게, 뒷줄은 조금 작게)
-  for (let r = rows - 1; r >= 0; r--) for (const s of sprites) if (rowOf(s) === r) SCENE.tag(ctx, s.x, s.feet + hgt * 0.02, s.e.name, TEAM[s.e.team].c, Math.round(fs * (1 - r * 0.08)));
+  for (let r = rows - 1; r >= 0; r--) for (const s of sprites) if (rowOf(s) === r) SCENE.tag(fg, s.x, s.feet + hgt * 0.02, s.e.name, TEAM[s.e.team].c, Math.round(fs * (1 - r * 0.08)));
+  if (oc) HK.l3end();
   // 빈 팀 안내
   if (L.lobby && !all.length) {
     ctx.fillStyle = 'rgba(6,22,46,.78)'; SCENE.rr(ctx, L.cx - 260, H * 0.42, 520, 70, 35); ctx.fill();

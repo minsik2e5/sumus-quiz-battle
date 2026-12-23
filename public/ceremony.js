@@ -210,10 +210,64 @@
   function bg3(W, H, D) { return needBackdrop() ? BACKDROP.get('cer', bgP(W, H), W, H, D) : null; }
   function prebake() { if (S) return; try { bg3(viewW(), viewH(), dprNow()); } catch (e) { } }
   { // 미리 굽기: 첫 화면이 자리 잡은 뒤 (게임 화면 첫 그림과 겹치지 않게 조금 늦게)
-    const go = () => setTimeout(() => { needBackdrop(); setTimeout(prebake, 1500); }, 2500);
+    const go = () => setTimeout(() => { needBackdrop(); setTimeout(prebake, 1500); setTimeout(() => { if (!S) live3d(); }, 4500); }, 2500); // 3D 캐릭터 무대도 미리 (굽기와 안 겹치게 더 늦게)
     if (document.readyState === 'complete') go(); else addEventListener('load', go);
     let rt = 0; addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(prebake, 900); });
   }
+
+  /* ── 실시간 3D 캐릭터 (시상대 위 수상자) ──
+     게임 화면이 이미 window.LIVE3D 를 자기 캔버스·카메라로 써서(한 페이지에 하나뿐) 시상식은 따로 한 벌을 만든다:
+     /clay/live3d-core.js 를 직접 import 해서 create(). 켜고 끄는 규칙(?live=0 · 휴대폰 · ?bg=2d · force)은 live3d.js 와 같게.
+     GL 캔버스는 시상식이 뜰 때마다 새 .cer 안(배경 캔버스 바로 뒤)으로 옮겨 끼운다 → 위의 이름표·순위표(DOM)는 그대로 위.
+     준비 전·꺼짐(put=false)이면 예전처럼 2D(IQ.drawChar). */
+  const L3 = (() => {
+    let q = new URLSearchParams(location.search).get('live');
+    try { q = q || localStorage.getItem('sumus-live3d'); } catch (e) { }
+    const coarse = window.matchMedia && matchMedia('(pointer: coarse)').matches;
+    const want = q === '1' || q === 'force' || (q !== '0' && !coarse && !/[?&]bg=2d/.test(location.search));
+    return { want, force: q === 'force', core: null, pending: null, failed: false };
+  })();
+  // ※ bd-cer.js 의 카메라와 꼭 같아야 함 (u = H/10.5, 26° 내려다보는 정사영, 원점 = (W/2, P.gy)). 한쪽을 바꾸면 다른 쪽도.
+  const cerCam = (H3, w, h, P) => H3.orthoCam(w, h, h / 10.5, P.gy, 26 * Math.PI / 180);
+  function live3d() { // 준비됐으면 무대, 아니면 만들기 시작하고 null
+    if (!L3.want || L3.failed) return null;
+    if (L3.core) return L3.core.on ? L3.core : null;
+    if (!L3.pending) {
+      L3.pending = import('/clay/live3d-core.js').then((m) => {
+        try {
+          L3.core = m.create({
+            kind: 'cer', under: document.createElement('canvas'),   // 아직 어디에도 안 붙임 (show 때 옮겨 끼움)
+            camera: cerCam,
+            light: (L) => { // bd-cer.js 의 빛과 같게 (달빛 + 분홍 무대 빛)
+              L.hemi.color.set('#d8d2ff'); L.hemi.groundColor.set('#f4c6d8'); L.hemi.intensity = 1.05;
+              L.sun.color.set('#fff1ea'); L.sun.intensity = 3.3; L.sun.position.set(-5, 9, 8);
+              L.fill.color.set('#c8c0ff'); L.fill.intensity = 0.7;
+              L.rim.color.set('#ff8fc7'); L.rim.intensity = 2.6;
+            },
+            shadow: { opacity: 0.2, color: '#4a1e48' },
+            ...(L3.force ? { auto: false, fallback: false } : {}),
+          });
+          L3.core.gl.style.display = 'none';
+          if (S) attach3d();
+        } catch (e) { L3.failed = true; console.warn('[CEREMONY] 3D 시작 실패', e); }
+      }).catch((e) => { L3.failed = true; console.warn('[CEREMONY] 3D 불러오기 실패', e); });
+    }
+    return null;
+  }
+  function attach3d() { // 지금 시상식 화면 안으로 GL·위 캔버스를 옮기고, 수상자를 미리 만들어 둠
+    const c = L3.core; if (!c || !S) return;
+    S.cv.insertAdjacentElement('afterend', c.gl); c.gl.insertAdjacentElement('afterend', c.ov);
+    if (c.on) c.gl.style.display = '';
+    c.stats.frames = 0; c.stats.t0 = c.stats.last = performance.now(); c.stats.slow = c.stats.bad = 0; // 지난 시상식의 빠르기 기록은 버림
+    if (!S.o.drawCharacter) S.podium.forEach((e, i) => c.warm(pid(e, i), e.av, { seed: hashId(e.id) }));
+  }
+  function detach3d() {
+    const c = L3.core; if (!c) return;
+    c.gl.style.display = 'none'; c.gl.remove(); c.ov.remove();
+    for (const id of [...c.actors.keys()]) c.drop(id); // 다음 시상식은 다른 수상자 → 정리
+  }
+  const pid = (e, i) => 'cer:' + (e.id != null ? e.id : i);
+  const hashId = (v) => { const s = String(v == null ? '' : v); let h = 0; for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) >>> 0; return h; };
 
   /* ── 시작 / 끝 ── */
   function show(o) {
@@ -279,6 +333,7 @@
     if (o.instant) jumpToEnd(true);
     stars();
     layout();
+    if (L3.core) attach3d(); else live3d();
     if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { if (S && S.root === root) S.dirty = true; });
     S.raf = requestAnimationFrame(frame);
     return S;
@@ -288,6 +343,7 @@
     cancelAnimationFrame(S.raf); cutSound();
     removeEventListener('keydown', S.onKey, true); removeEventListener('resize', S.onResize);
     for (const r of S.raised) r.el.style.zIndex = r.z;
+    detach3d();
     S.root.remove(); S = null;
   }
   function tagHtml(e) {
@@ -598,7 +654,7 @@
     draw(t, dt);
   }
   function draw(t, dt) {
-    const ctx = S.ctx, W = S.W, H = S.H, D = S.DPR;
+    let ctx = S.ctx; const W = S.W, H = S.H, D = S.DPR;
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     // 3D 배경: 준비되면 쓰고, 시상식 도중에 준비되면 0.6초 동안 서서히 바꾼다
     const img = bg3(W, H, D);
@@ -655,7 +711,13 @@
         if (b3 < 1) drawBlock(ctx, L, r, t);
         if (b3 > 0) { ctx.globalAlpha = b3; drawCandyBlock(ctx, L, r, t); ctx.globalAlpha = 1; }
       }
-      for (const r of [3, 2, 1]) if (L.cols[r]) drawPerson(ctx, L, r, t);
+    }
+    // 여기부터는 캐릭터 위: 3D 가 켜져 있으면 3D 무대 위 캔버스(oc)에 그림 (왕관·글자·관중·폭죽·꽃가루)
+    const c3 = L && !S.o.drawCharacter ? live3d() : null;
+    const oc = c3 && c3.gl.parentNode === S.root ? c3.begin(W, H, D, bgP(W, H)) : null;
+    if (oc) ctx = oc;
+    if (L) {
+      for (const r of [3, 2, 1]) if (L.cols[r]) drawPerson(ctx, L, r, t, !!oc);
       // 이름표 위치
       for (const r of S.order) {
         const el = S.plates[r], c = L.cols[r], top = feetY(L, r) - c.charK * L.s - H * 0.012;
@@ -695,6 +757,7 @@
       if (p.y > H + 20 || p.life > 10) { S.parts.splice(i, 1); continue; }
       ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.a); ctx.scale(1, Math.cos(p.life * 8 + p.a)); ctx.fillStyle = p.c; ctx.fillRect(-p.r / 2, -p.r / 4, p.r, p.r / 2); ctx.restore();
     }
+    if (oc) c3.end();
   }
   function spot(ctx, sx, sy, tx, ty, wid, glow, a) {
     const g = ctx.createLinearGradient(sx, sy, tx, ty); g.addColorStop(0, glow + (0.0) + ')'); g.addColorStop(0.35, glow + (0.12 * a) + ')'); g.addColorStop(1, glow + (0.3 * a) + ')');
@@ -803,7 +866,7 @@
     const f = (v) => Math.round(a >= 0 ? v + (255 - v) * a : v * (1 + a));
     return `rgb(${f(rr)},${f(gg)},${f(bb)})`;
   }
-  function drawPerson(ctx, L, r, t) {
+  function drawPerson(ctx, L, r, t, use3d) {
     const tr = S.tl.reveal[r]; if (tr == null || t < tr - 0.42) return;
     const e = S.podium[r - 1], s = L.s, x = L.cx[r], fy = feetY(L, r), H = S.H, won = S.tl.win != null && t >= S.tl.win;
     let y = fy, sx = 1, sy = 1, pose = 'idle';
@@ -818,6 +881,11 @@
       } else if (r !== 1 && t > tr + 0.3) pose = 'wave';
     }
     const face = r === 3 ? -1 : 1;
+    // 3D: 발 자리 = 시상대 윗면, 떨어지기·깡충은 lift 로. 찌그러짐(sx·sy)은 motion.js 의 착지 동작이 대신함
+    if (use3d && L3.core.put(pid(e, r - 1), e.av, { x, y: fy, s, lift: Math.max(0, fy - y), face: r === 1 ? 0 : face, mood: u < 1 ? 'wow' : 'happy', still: true, seed: hashId(e.id) })) {
+      if (r === 1 && t >= tr + 0.25) crown(ctx, x, y - s * 2.08, s, t, Math.min(1, (t - tr - 0.25) / 0.35));
+      return;
+    }
     const ph = t * 1 + r;
     const arms = pose === 'cheer' ? [2.55 + 0.3 * Math.sin(t * 9), -(2.55 + 0.3 * Math.sin(t * 9 + 1.3))]
       : pose === 'clap' ? (() => { const th = 1.05 + 0.32 * (0.5 + 0.5 * Math.sin(t * 15 + r)); return [-th, th]; })()

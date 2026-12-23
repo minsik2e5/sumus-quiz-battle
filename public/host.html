@@ -282,6 +282,7 @@ code{background:#eef2f7;border-radius:6px;padding:1px 6px;font-size:13px}
 
 <script src="/socket.io/socket.io.js"></script>
 <script src="/clay/av.js"></script>
+<script src="/clay/live3d.js"></script>
 <script src="/clay/mascot.js"></script>
 <script src="/common.js"></script>
 <script src="/ceremony.js"></script>
@@ -608,7 +609,14 @@ function showEnd(fresh) { // 시상식: /ceremony.js
   });
 }
 /* ═════════ 렌더링 ═════════ */
-const cv = $('#cv'), ctx = cv.getContext('2d');
+const cv = $('#cv'), ctx0 = cv.getContext('2d');
+let ctx = ctx0;   // 3D 캐릭터가 켜지면 캐릭터 위에 그릴 것(물보라·이름표·구역 이름표)은 LIVE3D 의 위 캔버스로 바꿔 그림
+// 실시간 3D 캐릭터: 섬(2D)의 원근 = 정사영으로 내려다보기. 섬 가로 1칸(rx px) = 세계 1, 세로는 ry = rx·0.52 = rx·sin(e) → e = asin(0.52)
+//   P = { u: 섬 rx(px), gy: 섬 가운데 화면 y }. 세계 원점은 화면 (W/2, gy) — 섬이 옆으로 비켜 있어도 화면 x 는 그대로 맞음
+window.LIVE3D && LIVE3D.init({ kind: 'quiz', k: .95, under: cv,
+  camera: (H3, w, h, P) => H3.orthoCam(w, h, P.u, P.gy, Math.asin(0.52)),
+  light: (L) => { L.sun.color.set('#fff2dc'); L.sun.position.set(-3, 12, 5); L.hemi.color.set('#f2fbff'); L.hemi.groundColor.set('#ffe6b0'); },
+  shadow: { opacity: .24, color: '#5a3a10' } });
 let W = 0, H = 0, DPR = 1, layoutX = 0.5;
 function resize() { DPR = Math.min(2, devicePixelRatio || 1); W = innerWidth; H = innerHeight; cv.width = W * DPR; cv.height = H * DPR; }
 addEventListener('resize', resize);
@@ -655,8 +663,12 @@ function frame(now) {
     list.push({ id, e, info, fall });
   }
   list.sort((a, b) => a.e.y - b.e.y);
-  const splashes = [];
-  for (const { e, info, fall } of list) {
+  const splashes = [], tags = [];
+  // 여기부터는 캐릭터 위: 3D 가 켜져 있으면 위 캔버스에 (P 는 카메라 값 — 섬 크기·자리가 바뀔 때만 카메라를 다시 만듦)
+  // 시상식이 화면을 덮고 있으면 3D 는 쉼 (밑에서 GPU 를 쓰지 않게 — 2D 로 그려도 안 보임)
+  const oc = window.LIVE3D && !(window.CEREMONY && CEREMONY.showing) && LIVE3D.begin(W, H, DPR, { u: Math.round(G.rx * 10) / 10, gy: Math.round(G.cy * 10) / 10 });
+  if (oc) ctx = oc;
+  for (const { id, e, info, fall } of list) {
     let [x, y] = IQ.proj(G, e.x, e.y); let alpha = 1, lift = 0;
     if (fall != null) {
       if (fall > 0) {
@@ -670,8 +682,13 @@ function frame(now) {
         x += Math.sin(t * 40) * s * 0.08; // 탈락 직전 흔들림
       }
     }
+    if (oc && LIVE3D.put(id, info.av, { x, y, s, lift, face: e.face, mood: fall != null ? 'wow' : 'idle', rot: fall > 0 ? Math.min(1, fall) * (x > G.cx ? 1 : -1) * 1.2 : 0, still: fall != null, seed: id.charCodeAt(0) })) {
+      tags.push([x, y - lift - s * 1.95, s, info]);   // 이름표는 3D 캐릭터 위에 (모두 그린 뒤)
+      continue;
+    }
     IQ.drawChar(ctx, x, y - lift, s, info.color, t + info.id.charCodeAt(0) * 0.37, e.moving && fall == null, e.face, info.name, { alpha, av: info.av, pose: fall != null ? 'wow' : 'idle' });
   }
+  for (const [x, top, s, info] of tags) IQ.nameTag(ctx, x, top, s, info.name, info.color);
   for (const [x, y, u] of splashes) {
     ctx.save(); ctx.globalAlpha = Math.max(0, 1 - u / 0.9);
     ctx.strokeStyle = '#fff'; ctx.lineWidth = s * 0.18;
@@ -703,6 +720,7 @@ function frame(now) {
     $('#timer').classList.toggle('hot', sec <= 3);
     if (sec <= 3 && sec > 0 && sec !== lastBeep) { lastBeep = sec; sfx('tick'); }
   }
+  if (oc) { LIVE3D.end(); ctx = ctx0; }
 }
 requestAnimationFrame(frame);
 

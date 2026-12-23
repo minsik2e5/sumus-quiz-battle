@@ -10,7 +10,7 @@
   try { q = q || localStorage.getItem('sumus-live3d'); } catch (e) { }   // 시험용: '0' 끄기 · 'force' 느려도 끄지 않음
   const coarse = matchMedia && matchMedia('(pointer: coarse)').matches;
   const want = q === '1' || q === 'force' || (q !== '0' && !coarse && !/[?&]bg=2d/.test(location.search));
-  let core = null, pending = null, failed = false;
+  let core = null, pending = null, failed = false, paused = false;
   const L = {
     get ready() { return !!core; },
     get on() { return !!core && core.on; },
@@ -21,10 +21,16 @@
         try { core = m.create(q === 'force' ? { ...opts, auto: false, fallback: false } : opts); } catch (e) { failed = true; console.warn('[LIVE3D] 시작 실패', e); }
       }).catch((e) => { failed = true; console.warn('[LIVE3D] 불러오기 실패', e); });
     },
-    begin(W, H, DPR, P) { return core && core.on ? core.begin(W, H, DPR, P) : null; },
-    put(id, av, o) { return core && core.on ? core.put(id, av, o) : false; },
+    // 시상식(.cer)이 화면을 덮고 있으면 이 게임의 3D 는 쉰다 (GPU 아끼기 · 화질 자동 조절이 헷갈리지 않게). 그동안은 2D 로 그림(가려져 안 보임)
+    begin(W, H, DPR, P) {
+      if (!core || !core.on) return null;
+      const pause = !!document.querySelector('.cer');
+      if (pause !== paused) { paused = pause; core.pause(pause); }
+      return paused ? null : core.begin(W, H, DPR, P);
+    },
+    put(id, av, o) { return core && core.on && !paused ? core.put(id, av, o) : false; },
     warm(id, av, o) { if (core && core.on) core.warm(id, av, o || {}); },
-    end() { if (core && core.on) core.end(); },
+    end() { if (core && core.on && !paused) core.end(); },
     off() { core && core.off(); },
   };
   window.LIVE3D = L;

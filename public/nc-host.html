@@ -58,6 +58,7 @@ body.brk #num{visibility:hidden}
 
 <script src="/socket.io/socket.io.js"></script>
 <script src="/clay/av.js"></script>
+<script src="/clay/live3d.js"></script>
 <script src="/common.js"></script>
 <script src="/ceremony.js"></script>
 <script src="/g/scene.js"></script>
@@ -167,7 +168,8 @@ function syncEnts(list) {
   list.forEach((p, i) => {
     seen.add(p.id);
     let e = ents.get(p.id);
-    if (!e) { e = { id: p.id, jump: 0, boom: 0, bubble: null, ph: Math.random() * 6.28 }; ents.set(p.id, e); AV.warm(AV.of(p), ['idle', 'happy', 'sad', 'wow']); }
+    if (!e) { e = { id: p.id, jump: 0, boom: 0, bubble: null, ph: Math.random() * 6.28, seed: (Math.random() * 1e4) | 0 }; ents.set(p.id, e); AV.warm(AV.of(p), ['idle', 'happy', 'sad', 'wow']); }
+    if (window.LIVE3D) LIVE3D.warm(p.id, AV.of(p), { seed: e.seed });   // 3D 캐릭터 미리 만들기
     Object.assign(e, { idx: i, p, av: AV.of(p) });
   });
   for (const id of [...ents.keys()]) if (!seen.has(id)) ents.delete(id);
@@ -182,9 +184,16 @@ function paintAlive() {
 }
 
 /* ── 그리기 ── */
-const cv = $('#cv'), ctx = cv.getContext('2d');
+const cv = $('#cv'), ctx0 = cv.getContext('2d');
+let ctx = ctx0;   // 3D 캐릭터가 켜지면 캐릭터 위에 그릴 것(말풍선·이름표·하트)은 LIVE3D 위 캔버스(oc)로 바꿔 그림
+// 실시간 3D 캐릭터 (docs/live3d.md): 배경은 2D 섬 그림 → 그 바닥에 맞춘 정사영 카메라 (깊이에 따라 크기 안 바뀜 = 2D 와 같음)
+//   1칸 = H/9 px, 원점 = 화면 (W/2, H*0.72), 22° 내려다봄. 발 자리·크기는 2D 계산 그대로 put 에 넘김
+window.LIVE3D && LIVE3D.init({ kind: 'nc', under: cv,
+  camera: (H3, w, h, P) => H3.orthoCam(w, h, P.u, P.gy, 22 * Math.PI / 180),
+  light: (L) => { L.sun.color.set('#fff1d6'); L.sun.position.set(-5, 10, 7); L.hemi.color.set('#eaf6ff'); },
+  shadow: { opacity: .22, color: '#0a2a40' } });
 let W = 0, H = 0, DPR = 1;
-function resize() { DPR = Math.min(2, devicePixelRatio || 1); W = innerWidth; H = innerHeight; cv.width = W * DPR; cv.height = H * DPR; ctx.setTransform(DPR, 0, 0, DPR, 0, 0); }
+function resize() { DPR = Math.min(2, devicePixelRatio || 1); W = innerWidth; H = innerHeight; cv.width = W * DPR; cv.height = H * DPR; ctx0.setTransform(DPR, 0, 0, DPR, 0, 0); }
 addEventListener('resize', resize); resize();
 
 function frame(now) {
@@ -197,6 +206,9 @@ function frame(now) {
   SCENE.island(ctx, cx, H * 0.7, half * 0.96, H * 0.25, { grass: 0.86 });
   SCENE.palm(ctx, cx - half * 0.88, H * 0.58, H * 0.2, t, false);
   SCENE.palm(ctx, cx + half * 0.88, H * 0.58, H * 0.2, t, true);
+  // 여기부터 캐릭터 + 캐릭터 앞 것: 3D 가 켜져 있으면 위 캔버스에
+  const oc = window.LIVE3D && LIVE3D.begin(W, H, DPR, { u: Math.round(H / 9), gy: Math.round(H * 0.72) });
+  if (oc) { oc.setTransform(ctx0.getTransform()); ctx = oc; }
   // 캐릭터 배치: 섬 위에 줄줄이 (최대 3줄, 뒷줄은 살짝 좁게)
   const all = [...ents.values()], n = all.length;
   if (lobby && !n) {
@@ -229,11 +241,17 @@ function frame(now) {
       if (!out) { pose = 'happy'; feet -= Math.abs(Math.sin(t * 6 + e.ph)) * hgt * 0.12; } else { alpha = 0.5; pose = 'sad'; }
     } else { rot = Math.sin(t * 1.6 + e.ph) * 0.04; }
     if (!p.connected && !p.bot) alpha *= 0.5;
-    sprites.push({ e, x, feet, base: rowY[row], pose, rot, alpha, out });
+    // 3D 표정: 반투명이 없으니 탈락(가만히) = 시무룩하게 기울기, 연결 끊김 = 졸기
+    const mood = !p.connected && !p.bot ? 'sleep' : pose;
+    sprites.push({ e, x, feet, base: rowY[row], pose, mood, rot, alpha, out });
   });
   sprites.sort((a, b) => a.base - b.base);
   const fs = clamp(sp * 0.16, 11, 20);
   for (const s of sprites) {
+    // 3D: 숫자 외칠 때 폴짝(lift), 💥 동시 = 놀람→시무룩 흔들림. 두리번은 face 로 살짝 고개 돌리기
+    const look = (ph === 'play' && !s.out && !s.e.p.claimed && !s.e.p.pending) ? Math.sin(t * 1.1 + s.e.ph) * 0.5 : 0;
+    const mood = s.e.boom > 0.75 ? 'wow' : s.mood;
+    if (LIVE3D.put(s.e.id, s.e.av, { x: s.x, y: s.base, s: hgt / 2.1, lift: s.base - s.feet, yaw: look, mood, rot: s.rot, ghost: s.alpha < 0.9 ? Math.max(.3, s.alpha) : 0, seed: s.e.seed })) continue;
     SCENE.shadow(ctx, s.x, s.base, hgt * 0.3, 0.18);
     AV.draw(ctx, s.e.av, s.x, s.feet, hgt, { pose: s.pose, rot: s.rot, alpha: s.alpha });
   }
@@ -276,6 +294,7 @@ function frame(now) {
   } else if (ph === 'ready') { $('#barI').style.transform = 'scaleX(1)'; $('#tmV').textContent = (P.cfg || {}).time || 15; $('#top').classList.remove('warn'); }
   else if (ph === 'break') { const left = Math.max(0, (P.nextAt - clock.now()) / 1000); $('#tmV').textContent = '⏸'; $('#barI').style.transform = `scaleX(${clamp(left / 5.2, 0, 1)})`; $('#top').classList.remove('warn'); }
   if (ph === 'play' || ph === 'break') paintAlive();
+  if (oc) { LIVE3D.end(); ctx = ctx0; }
 }
 requestAnimationFrame(frame);
 </script>

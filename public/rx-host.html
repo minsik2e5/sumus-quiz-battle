@@ -49,6 +49,7 @@ body.final #tops{display:none}
 
 <script src="/socket.io/socket.io.js"></script>
 <script src="/clay/av.js"></script>
+<script src="/clay/live3d.js"></script>
 <script src="/common.js"></script>
 <script src="/ceremony.js"></script>
 <script src="/g/scene.js"></script>
@@ -143,7 +144,8 @@ function syncEnts(list) {
   list.forEach((p, i) => {
     seen.add(p.id);
     let e = ents.get(p.id);
-    if (!e) { e = { id: p.id, ph: Math.random() * 6.28, tapT: 0 }; ents.set(p.id, e); AV.warm(AV.of(p), ['idle', 'happy', 'sad', 'wow']); }
+    if (!e) { e = { id: p.id, ph: Math.random() * 6.28, tapT: 0, seed: (Math.random() * 1e4) | 0 }; ents.set(p.id, e); AV.warm(AV.of(p), ['idle', 'happy', 'sad', 'wow']); }
+    if (window.LIVE3D) LIVE3D.warm(p.id, AV.of(p), { seed: e.seed });   // 3D 캐릭터 미리 만들기
     Object.assign(e, { idx: i, p, av: AV.of(p) });
   });
   for (const id of [...ents.keys()]) if (!seen.has(id)) ents.delete(id);
@@ -155,9 +157,16 @@ function paintAlive() {
 }
 
 /* ── 그리기 ── */
-const cv = $('#cv'), ctx = cv.getContext('2d');
+const cv = $('#cv'), ctx0 = cv.getContext('2d');
+let ctx = ctx0;   // 3D 캐릭터가 켜지면 캐릭터 위에 그릴 것(말풍선·이름표·VS)은 LIVE3D 위 캔버스(oc)로 바꿔 그림
+// 실시간 3D 캐릭터 (docs/live3d.md): 배경은 2D 섬 그림 → 그 바닥에 맞춘 정사영 카메라 (깊이에 따라 크기 안 바뀜 = 2D 와 같음)
+//   1칸 = H/9 px, 원점 = 화면 (W/2, H*0.75), 22° 내려다봄. 발 자리·크기는 2D 계산 그대로 put 에 넘김
+window.LIVE3D && LIVE3D.init({ kind: 'rx', under: cv,
+  camera: (H3, w, h, P) => H3.orthoCam(w, h, P.u, P.gy, 22 * Math.PI / 180),
+  light: (L) => { L.sun.color.set('#fff1d6'); L.sun.position.set(-5, 10, 7); L.hemi.color.set('#eaf6ff'); },
+  shadow: { opacity: .22, color: '#0a2a40' } });
 let W = 0, H = 0, DPR = 1;
-function resize() { DPR = Math.min(2, devicePixelRatio || 1); W = innerWidth; H = innerHeight; cv.width = W * DPR; cv.height = H * DPR; ctx.setTransform(DPR, 0, 0, DPR, 0, 0); }
+function resize() { DPR = Math.min(2, devicePixelRatio || 1); W = innerWidth; H = innerHeight; cv.width = W * DPR; cv.height = H * DPR; ctx0.setTransform(DPR, 0, 0, DPR, 0, 0); }
 addEventListener('resize', resize); resize();
 
 function bubble(x, y, text, kind, r) {
@@ -184,7 +193,13 @@ function frame(now) {
   SCENE.palm(ctx, cx - half * 0.88, H * 0.6, H * 0.2, t, false);
   SCENE.palm(ctx, cx + half * 0.88, H * 0.6, H * 0.2, t, true);
   const final = !!P.final && (ph === 'play' || ph === 'break');
-  if (final && P.duel) return drawFinal(t, P, cx, half);
+  // 여기부터 캐릭터 + 캐릭터 앞 것: 3D 가 켜져 있으면 위 캔버스에
+  const oc = window.LIVE3D && LIVE3D.begin(W, H, DPR, { u: Math.round(H / 9), gy: Math.round(H * 0.75) });
+  if (oc) { oc.setTransform(ctx0.getTransform()); ctx = oc; }
+  if (final && P.duel) drawFinal(t, P, cx, half); else drawCrowd(t, P, ph, lobby, cx, half);
+  if (oc) { LIVE3D.end(); ctx = ctx0; }
+}
+function drawCrowd(t, P, ph, lobby, cx, half) {
   const all = [...ents.values()].filter(e => lobby || ph === 'ready' || ph === 'end' || e.p.state === 'in' || (ph === 'break' && P.outs.some(o => o.id === e.id)));
   const n = all.length;
   if (lobby && !n) {
@@ -216,7 +231,12 @@ function frame(now) {
     sprites.push({ e, x, feet, base, pose, rot, alpha, tp, out });
   });
   sprites.sort((a, b) => a.base - b.base);
-  for (const s of sprites) { SCENE.shadow(ctx, s.x, s.base, hgt * 0.3, 0.18); AV.draw(ctx, s.e.av, s.x, s.feet, hgt, { pose: s.pose, rot: s.rot, alpha: s.alpha }); }
+  for (const s of sprites) {
+    // 3D: 반투명이 없으니 탈락 = 시무룩하게 기울기, 연결 끊김 = 졸기
+    const off = !s.e.p.connected && !s.e.p.bot;
+    if (LIVE3D.put(s.e.id, s.e.av, { x: s.x, y: s.base, s: hgt / 2.1, lift: s.base - s.feet, mood: off ? 'sleep' : s.pose, rot: s.rot + (s.out ? 0.16 : 0), ghost: s.alpha < 0.9 ? Math.max(.3, s.alpha) : 0, seed: s.e.seed })) continue;
+    SCENE.shadow(ctx, s.x, s.base, hgt * 0.3, 0.18); AV.draw(ctx, s.e.av, s.x, s.feet, hgt, { pose: s.pose, rot: s.rot, alpha: s.alpha });
+  }
   const fs = clamp(sp * 0.16, 11, 20);
   for (const s of sprites) { // 기록 말풍선 먼저 → 이름표는 맨 마지막 (아랫줄 말풍선이 윗줄 이름표를 덮지 않게)
     const by = s.feet - hgt * 0.98, br = clamp(hgt * 0.15, 12, 24);
@@ -238,8 +258,12 @@ function drawFinal(t, P, cx, half) {
     const res = P.phase === 'break' ? (P.results || []).find(r => r.id === id) : null;
     if (P.phase === 'play') { if (tp && tp.early) pose = 'sad'; else if (tp) { pose = 'happy'; feet -= Math.sin(clamp((performance.now() - e.tapT) / 350, 0, 1) * Math.PI) * hgt * 0.12; } else if (sigS === 'go') pose = 'wow'; else rot = Math.sin(t * 2.5 + k) * 0.03; }
     else if (P.phase === 'break') { pose = P.winner === id ? 'happy' : P.winner ? 'sad' : 'idle'; if (P.winner === id) feet -= Math.abs(Math.sin(t * 6)) * hgt * 0.06; }
-    SCENE.shadow(ctx, x, y, hgt * 0.3, 0.2);
-    AV.draw(ctx, e.av, x, feet, hgt, { pose, rot, flip: k === 1 });
+    // 3D: 서로 마주 봄 (왼쪽은 오른쪽을, 오른쪽은 왼쪽을). 진 사람은 털썩 기울기
+    if (P.phase === 'break' && P.winner && P.winner !== id) rot += (k ? 1 : -1) * 0.14;
+    if (!LIVE3D.put(id, e.av, { x, y, s: hgt / 2.1, lift: y - feet, yaw: (k ? -1 : 1) * 0.7, mood: pose, rot, seed: e.seed })) {
+      SCENE.shadow(ctx, x, y, hgt * 0.3, 0.2);
+      AV.draw(ctx, e.av, x, feet, hgt, { pose, rot, flip: k === 1 });
+    }
     SCENE.tag(ctx, x, y + 6, e.p.name, e.p.color, Math.round(H * 0.032));
     // 승 표시
     for (let i = 0; i < 2; i++) { ctx.beginPath(); ctx.arc(x - 26 + i * 52, y + H * 0.085, H * 0.018, 0, 6.29); ctx.fillStyle = i < (wins[id] || 0) ? '#ffe15a' : 'rgba(255,255,255,.35)'; ctx.fill(); ctx.lineWidth = 3; ctx.strokeStyle = '#fff'; ctx.stroke(); }
