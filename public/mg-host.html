@@ -118,6 +118,7 @@ select{font:inherit}
 <script src="/socket.io/socket.io.js"></script>
 <script src="/clay/av.js"></script>
 <script src="/clay/mascot.js"></script>
+<script src="/clay/backdrop.js"></script>
 <script src="/common.js"></script>
 <script src="/ceremony.js"></script>
 <script>
@@ -314,13 +315,34 @@ function track(t) {
       const q = [P(za, xa), P(za, xb), P(zb, xb), P(zb, xa)].map(a => a.slice(0, 2));
       poly(q, (i + j) % 2 ? '#e2364f' : '#ffffff');
     }
-    for (const side of [-1, 1]) { const [px, py, s] = P(1, side * 1.1), h = 120 * s;
-      ctx.fillStyle = '#5a4630'; ctx.fillRect(px - 3 * s, py - h, 6 * s, h);
-      ctx.fillStyle = side < 0 ? '#e2364f' : '#3b6cf6'; const wv = Math.sin(t * 4 + side) * 6 * s;
-      ctx.beginPath(); ctx.moveTo(px, py - h); ctx.quadraticCurveTo(px + side * 30 * s, py - h + 8 * s + wv, px + side * 46 * s, py - h + 14 * s); ctx.lineTo(px, py - h + 30 * s); ctx.fill(); }
+    flags(t, true);
   }
   // 술래 언덕
   const [mx, my, ms] = P(1.16, 0); ctx.fillStyle = '#e8cf98'; ctx.beginPath(); ctx.ellipse(mx, my, 300 * ms, 60 * ms, 0, 0, 7); ctx.fill();
+}
+
+// 결승 깃발: pole = 깃대도 그림(2D 배경일 때). 3D 배경은 깃대가 그림에 있고 천만 펄럭인다
+const FLAG_PX = 120;
+function flags(t, pole) {
+  for (const side of [-1, 1]) { const [px, py, s] = P(1, side * 1.1), h = FLAG_PX * s;
+    if (pole) { ctx.fillStyle = '#5a4630'; ctx.fillRect(px - 3 * s, py - h, 6 * s, h); }
+    ctx.fillStyle = side < 0 ? '#FF6286' : '#4FA3FF'; const wv = Math.sin(t * 4 + side) * 6 * s;
+    ctx.beginPath(); ctx.moveTo(px, py - h); ctx.quadraticCurveTo(px + side * 30 * s, py - h + 8 * s + wv, px + side * 46 * s, py - h + 14 * s); ctx.lineTo(px, py - h + 30 * s); ctx.fill(); }
+}
+// 3D 점토 배경(한 장, /clay/bd-mg.js) + 움직이는 것만 2D: 물가 반짝임, 깃발
+function drawBackdrop3(img, t) {
+  ctx.drawImage(img, 0, 0, W, H);
+  // 둑길 양옆 물가에 일렁이는 하얀 빛 (가볍게)
+  ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.lineCap = 'round';
+  for (const side of [-1, 1]) for (let i = 0; i < 22; i++) {
+    const z = -0.1 + 1.1 * (i / 22), a = 0.5 + 0.5 * Math.sin(t * 1.7 + i * 1.9 + side * 2);
+    const w = 1.27 + 0.05 * Math.sin(t * 1.1 + i * 1.3 + side);
+    const [x0, y0, s0] = P(z, side * w), [x1, y1] = P(z + 0.02, side * w);
+    ctx.strokeStyle = `rgba(255,255,255,${0.32 * a})`; ctx.lineWidth = Math.max(1.5, 5 * s0);
+    ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke();
+  }
+  ctx.restore();
+  flags(t, false);
 }
 
 // ── 술래: 커다란 문어 선장 '무니' (오리지널 캐릭터) ──
@@ -455,7 +477,7 @@ function runner(x, y, s, color, t, moving, name, opts = {}) {
   ctx.translate(x, y); if (opts.rot) ctx.rotate(opts.rot); ctx.translate(-x, -y);
   const k = 1 - Math.min(0.5, lift / (s * 3));
   ctx.fillStyle = 'rgba(70,45,10,.25)'; ctx.beginPath(); ctx.ellipse(x, y, s * 0.6 * k, s * 0.19 * k, 0, 0, 7); ctx.fill();
-  const top = AV.draw(ctx, opts.av || AV.random(name || color), x, y - lift, s * 1.8, { pose: opts.pose || 'back', sx: 2 - sy, sy, rot: moving ? Math.sin(run) * 0.06 : 0 });
+  const top = AV.draw(ctx, opts.av || AV.random(name || color), x, y - lift, s * 1.8, { pose: opts.pose || 'back', sx: 2 - sy, sy, rot: moving ? Math.sin(run) * 0.06 : 0, still: !moving && !opts.pose, t: run / 13 });
   if (name && s > 9) IQ.nameTag(ctx, x, top - s * 0.04, s * 0.95, name, color, false);
   if (opts.badge) { const r = s * 0.4, bx = x + s * 0.7, by = top + s * 0.35; ctx.fillStyle = opts.badgeColor || '#f2c14e'; ctx.beginPath(); ctx.arc(bx, by, r, 0, 7); ctx.fill();
     ctx.fillStyle = '#2b1d00'; ctx.font = `900 ${r * 1.1}px Pretendard,sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(opts.badge, bx, by + r * 0.05); }
@@ -494,11 +516,12 @@ function frame(now) {
   const dt = Math.min(0.05, (now - lastT) / 1000); lastT = now; const t = now / 1000;
   HZ = H * 0.27; Y0 = H * 0.86; HW = W * 0.33;
   ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
-  IQ.drawWater(ctx, W, H, t);
-  sky(t);
-  track(t);
-  // 술래들
-  const [px, py, ps] = P(1.22, -0.55); palm(px, py, H * 0.2, t);
+  // 3D 배경 (굽는 중·실패면 null → 예전 2D 배경)
+  const bg3 = window.BACKDROP && BACKDROP.get('mg', { HZ, Y0, HW, fp: FLAG_PX }, W, H, DPR);
+  if (bg3) drawBackdrop3(bg3, t);
+  else { IQ.drawWater(ctx, W, H, t); sky(t); track(t); }
+  // 술래들 (야자수는 3D 배경에 들어 있음)
+  if (!bg3) { const [px, py] = P(1.22, -0.55); palm(px, py, H * 0.2, t); }
   const [ox, oy, os] = P(1.16, 0); octo(ox, oy, H * 0.3, t);
   const [kx, ky] = P(0.82, 1.55); crab(kx, ky, H * 0.085, t);
   // 학생들
