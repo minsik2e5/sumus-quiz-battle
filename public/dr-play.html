@@ -1,0 +1,220 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover, interactive-widget=resizes-content">
+<meta name="theme-color" content="#0b2a4a">
+<title>그림 맞히기 — SUMUS ISLAND</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
+<link rel="stylesheet" href="/g/theme.css">
+<link rel="stylesheet" href="/clay/candy.css">
+<style>
+#dr{position:absolute;inset:0;display:flex;flex-direction:column;align-items:stretch;padding:8px 10px calc(8px + env(safe-area-inset-bottom));gap:8px}
+#head{display:flex;align-items:center;justify-content:space-between;gap:8px;color:#fff;font-weight:900}
+#head .t{font-size:15px;opacity:.9}
+#head .tm{font-variant-numeric:tabular-nums;background:rgba(0,0,0,.3);border-radius:999px;padding:3px 12px;font-size:18px}
+#head .tm.warn{background:#ff4d6d}
+#head .tm:empty{display:none}
+#wordBox{text-align:center;font-weight:900;color:#fff}
+#wordBox .w{display:inline-block;background:var(--gold);color:var(--navy);border-radius:16px;padding:4px 18px;font-size:min(9vw,36px);box-shadow:0 5px 0 #c98f00}
+#wordBox .h{display:flex;gap:6px;justify-content:center;align-items:flex-end;font-size:min(8vw,32px)}
+#wordBox .h i{font-style:normal;min-width:.9em;height:1.15em;border-bottom:4px solid #fff;line-height:1.15}
+#wordBox .h i.sp{border:none;min-width:.4em}
+#wordBox .h small{font-size:13px;opacity:.85;margin-left:6px;align-self:center}
+#guess{display:flex;gap:8px}
+#guess input{flex:1;min-width:0;border:3px solid #fff;border-radius:16px;padding:10px 14px;font:800 19px Pretendard,sans-serif;background:#fff;color:var(--navy)}
+#guess input:focus{outline:none;border-color:var(--gold)}
+#guess button{background:var(--gold);color:var(--navy);border-radius:16px;padding:0 18px;font-weight:900;font-size:18px;box-shadow:0 4px 0 #c98f00}
+#fb{min-height:22px;text-align:center;font-weight:900;font-size:16px;color:#fff}
+#fb.close{color:#ffe15a}#fb.ok{color:#7dffb0;font-size:20px}
+#padBox{position:relative;align-self:center;border-radius:18px;background:#fffdf6;box-shadow:0 6px 0 rgba(0,0,0,.2),0 0 0 5px #f2d590;overflow:hidden}
+#pad{display:block;touch-action:none}
+#padOver{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;font-weight:900;color:var(--navy);font-size:20px;padding:12px;pointer-events:none}
+#tools{display:flex;gap:6px;justify-content:center;flex-wrap:wrap}
+#tools button{width:38px;height:38px;border-radius:50%;border:3px solid rgba(255,255,255,.5);box-shadow:0 3px 0 rgba(0,0,0,.25)}
+#tools button.on{border-color:#fff;transform:scale(1.15)}
+#tools .wd{background:#fff;display:flex;align-items:center;justify-content:center}
+#tools .wd i{display:block;border-radius:50%;background:var(--navy)}
+#tools .act{width:auto;border-radius:14px;padding:0 12px;background:#fff;color:var(--navy);font-weight:900;font-size:14px}
+#pick{display:flex;flex-direction:column;gap:12px;align-items:stretch;margin-top:10px}
+#pick button{font-size:min(8vw,30px);padding:16px}
+#mine{display:flex;flex-wrap:wrap;gap:6px;justify-content:center}
+#mine span{background:rgba(255,255,255,.18);color:#fff;border-radius:999px;padding:3px 10px;font-weight:800;font-size:13px}
+#msg{color:#fff;text-align:center}
+#msg .card{background:rgba(6,30,52,.92);border:3px solid var(--gold);border-radius:20px;padding:14px 16px}
+#msg h3{margin:0 0 8px;font-size:min(7vw,28px);font-weight:900;color:#ffe15a}
+#msg ol{margin:0;padding-left:20px;text-align:left;font-weight:800;font-size:min(3.9vw,15.5px);line-height:1.55}
+.hidden{display:none!important}
+</style>
+</head>
+<body>
+<script src="/socket.io/socket.io.js"></script>
+<script src="/clay/av.js"></script>
+<script src="/common.js"></script>
+<script src="/g/scene.js"></script>
+<script src="/g/phone-kit.js"></script>
+<script>
+'use strict';
+const $ = (s) => document.querySelector(s), esc = (s) => PK.esc(s);
+const INK = ['#222222', '#ff4d6d', '#3d7bff', '#22c55e', '#f5b324', '#a855f7', '#8b5a2b', '#fffdf6'];
+const WID = [5, 12, 30];
+let strokes = [], myWord = null, opts = null, sid = 0, ink = 0, wid = 1, cur = null, buf = [], mine = [], fbT = 0;
+
+PK.init({
+  kind: 'dr', no: 10, title: '그림 맞히기', emoji: '🎨', warm: ['idle', 'happy', 'sad'], goText: '시작!',
+  onJoined: () => render(),
+  onPhase: (p, prev) => {
+    if (p.phase !== 'play' || p.sub === 'pick') { if (p.sub === 'pick' && prevSub !== 'pick') { strokes = []; sid = 0; myWord = null; mine = []; fb(''); redraw(); } }
+    if (p.phase === 'play' && p.sub === 'reveal' && prevSub !== 'reveal') { const me = p.drawer === myId(); if (me) PK.fx(p.hits.length ? `${p.hits.length}명 맞힘!` : '아무도 못 맞혔어요', p.hits.length ? 'gold' : '', p.word); else if (!p.hits.includes(myId())) PK.fx(`정답: ${p.word}`, ''); }
+    if (p.phase === 'play' && p.sub === 'pick' && prevSub !== 'pick' && p.drawer !== myId()) { const d = PK.roster.get(p.drawer); PK.fx(`${d ? d.name : ''} 차례!`, 'gold', '그림을 보고 맞혀요'); }
+    if (p.phase !== 'play') { opts = null; myWord = null; }
+    prevSub = p.phase === 'play' ? p.sub : null;
+    render();
+  },
+  onRoster: () => render(),
+  on: {
+    pick: (d) => { opts = d.opts; PK.fx('내 차례!', 'gold', '그릴 단어를 골라요'); PK.sfx('go'); PK.buzz(60); render(); },
+    word: (d) => { myWord = d.word; opts = null; render(); },
+    s: (d) => { if (isDrawer()) return; let s = strokes.find(x => x.id === d.id); const from = s ? s.pts.length : 0; if (!s) { s = { id: d.id, c: d.c, w: d.w, pts: [] }; strokes.push(s); } s.pts.push(...d.pts); drawStroke(s, Math.max(0, from - 2)); },
+    all: (d) => { strokes = d.strokes || []; sid = strokes.reduce((m, s) => Math.max(m, s.id), 0); redraw(); },
+    undo: (d) => { if (isDrawer()) return; strokes = strokes.filter(s => s.id !== d.id); redraw(); },
+    clear: () => { if (isDrawer() && PK.phase.sub === 'draw') return; strokes = []; redraw(); },
+    me: (d) => {
+      if (d.res === 'ok') { fb(`정답! +${d.pts}점 (${(d.ms / 1000).toFixed(1)}초)`, 'ok'); PK.sfx('great'); PK.buzz(80); PK.fx('정답!', 'gold', `+${d.pts}`); $('#gIn').blur(); render(); }
+      else if (d.res === 'close') { fb(`「${d.text}」 거의 맞았어요!`, 'close'); PK.sfx('tap'); mine.push(d.text); render(); }
+      else { fb(`「${d.text}」 아니에요`); PK.sfx('bad'); mine.push(d.text); render(); }
+    },
+  },
+  endLine: (e) => `${e.score}점 · 맞힘 ${e.hits}${e.fastest != null ? ` · 최고 ${(e.fastest / 1000).toFixed(1)}초` : ''}`,
+  endStat: (x) => `${x.score}점`,
+});
+let prevSub = null;
+const clock = PK.clock;
+const myId = () => PK.me && PK.me.id;
+const isDrawer = () => PK.phase.phase === 'play' && PK.phase.drawer === myId();
+$('#stage').insertAdjacentHTML('afterbegin', `<div id="dr">
+  <div id="head"><span class="t" id="hT"></span><span class="tm" id="hTm"></span></div>
+  <div id="wordBox"></div>
+  <form id="guess" class="hidden" autocomplete="off"><input id="gIn" maxlength="20" placeholder="정답을 입력!" enterkeyhint="send" autocapitalize="off" autocorrect="off" spellcheck="false"><button>보내기</button></form>
+  <div id="fb"></div>
+  <div id="pick" class="hidden"></div>
+  <div id="padBox" class="hidden"><canvas id="pad"></canvas><div id="padOver"></div></div>
+  <div id="tools" class="hidden"></div>
+  <div id="mine"></div>
+  <div id="msg" class="hidden"></div>
+</div>`);
+
+function fb(t, cls) { $('#fb').textContent = t; $('#fb').className = cls || ''; clearTimeout(fbT); if (t && cls !== 'ok') fbT = setTimeout(() => { if ($('#fb').className !== 'ok') $('#fb').textContent = ''; }, 2500); }
+$('#guess').addEventListener('submit', (e) => {
+  e.preventDefault();
+  const t = $('#gIn').value.trim(); if (!t) return;
+  PK.act('g', { text: t }); $('#gIn').value = '';
+});
+
+function render() {
+  if (!PK.me) return;
+  const p = PK.phase, ph = p.phase, sub = p.sub, me = myId(), drawer = isDrawer(), d = PK.roster.get(p.drawer), mi = PK.myInfo() || {};
+  const play = ph === 'play';
+  PK.chip(play ? `${p.turn} / ${p.turns}번째` : '그림 맞히기');
+  $('#hT').textContent = play ? (drawer ? '✏️ 내가 그리는 차례' : `✏️ ${d ? d.name : ''} ${sub === 'pick' ? '단어 고르는 중' : sub === 'draw' ? '그리는 중' : ''}`) : '';
+  const canGuess = play && sub === 'draw' && !drawer && !mi.got;
+  $('#guess').classList.toggle('hidden', !canGuess);
+  $('#pick').classList.toggle('hidden', !(play && drawer && sub === 'pick' && opts));
+  if (play && drawer && sub === 'pick' && opts) $('#pick').innerHTML = opts.map((w, i) => `<button class="th-big ${['red', 'blue', 'green'][i]}" data-i="${i}">${esc(w)}</button>`).join('');
+  $('#padBox').classList.toggle('hidden', !(play && (sub === 'draw' || sub === 'reveal' || (sub === 'pick' && !drawer))));
+  $('#tools').classList.toggle('hidden', !(play && drawer && sub === 'draw'));
+  // 단어/힌트
+  let wb = '';
+  if (play && sub === 'draw' && drawer && myWord) wb = `<span class="w">${esc(myWord)}</span>`;
+  else if (play && sub === 'draw' && p.hint) wb = `<div class="h">${p.hint.map(c => c === ' ' ? '<i class="sp"></i>' : `<i>${c === '_' ? '&nbsp;' : esc(c)}</i>`).join('')}<small>${p.wordLen}글자</small></div>`;
+  else if (play && sub === 'reveal') wb = `<span class="w">${esc(p.word || '')}</span>`;
+  $('#wordBox').innerHTML = wb;
+  $('#padOver').textContent = play && sub === 'pick' ? '그림을 기다리는 중… ✏️' : '';
+  $('#mine').innerHTML = play && sub === 'draw' && !drawer ? mine.slice(-6).map(m => `<span>${esc(m)}</span>`).join('') : '';
+  const msg = $('#msg');
+  if (ph === 'lobby' || ph === 'none' || ph === 'ready') {
+    msg.classList.remove('hidden');
+    msg.innerHTML = `<div class="card"><h3>🎨 그림 맞히기</h3><ol><li>내 차례가 오면 <b style="color:#ffe15a">단어 3개 중 하나</b>를 골라 폰에 그려요 (글자 쓰기 금지!)</li><li>다른 친구 차례에는 그림을 보고 <b style="color:#ffe15a">정답을 입력</b></li><li>빨리 맞힐수록 점수가 높아요</li><li>내 그림을 많이 맞히면 나도 점수!</li></ol></div>`;
+  } else msg.classList.add('hidden');
+  sizePad();
+}
+$('#pick').addEventListener('click', (e) => { const b = e.target.closest('button[data-i]'); if (!b) return; PK.act('pick', { i: +b.dataset.i }); PK.sfx('tap'); opts = null; render(); });
+
+/* 도구 */
+function paintTools() {
+  $('#tools').innerHTML = INK.map((c, i) => `<button data-c="${i}" class="${i === ink ? 'on' : ''}" style="background:${c}">${i === 7 ? '🧽' : ''}</button>`).join('')
+    + WID.map((w, i) => `<button class="wd ${i === wid ? 'on' : ''}" data-w="${i}"><i style="width:${[6, 12, 22][i]}px;height:${[6, 12, 22][i]}px"></i></button>`).join('')
+    + `<button class="act" data-a="undo">↩ 되돌리기</button><button class="act" data-a="clear">🗑 지우기</button>`;
+}
+paintTools();
+$('#tools').addEventListener('click', (e) => {
+  const b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.c != null) { ink = +b.dataset.c; if (ink === 7) wid = 2; }
+  if (b.dataset.w != null) wid = +b.dataset.w;
+  if (b.dataset.a === 'undo') { const s = strokes.pop(); if (s) { PK.act('undo'); redraw(); } }
+  if (b.dataset.a === 'clear' && strokes.length && confirm('그림을 모두 지울까요?')) { strokes = []; PK.act('clear'); redraw(); }
+  paintTools(); PK.sfx('tap');
+});
+
+/* 그림판 */
+const pad = $('#pad'), pctx = pad.getContext('2d');
+let PW = 0, PH = 0;
+function sizePad() {
+  const box = $('#padBox'); if (box.classList.contains('hidden')) return;
+  const dr = $('#dr').getBoundingClientRect(); let used = 0;
+  for (const el of $('#dr').children) if (el !== box && !el.classList.contains('hidden')) used += el.getBoundingClientRect().height + 8;
+  let w = dr.width - 20, h = w * 0.75; const maxH = dr.height - used - 30;
+  if (h > maxH) { h = Math.max(120, maxH); w = h / 0.75; }
+  w = Math.floor(w); h = Math.floor(w * 0.75);
+  if (w === PW && h === PH) return;
+  PW = w; PH = h; const k = Math.min(2, devicePixelRatio || 1);
+  pad.width = w * k; pad.height = h * k; pad.style.width = w + 'px'; pad.style.height = h + 'px';
+  redraw();
+}
+addEventListener('resize', () => { PW = 0; sizePad(); });
+if (window.visualViewport) visualViewport.addEventListener('resize', () => { PW = 0; sizePad(); });
+function redraw() { pctx.setTransform(1, 0, 0, 1, 0, 0); pctx.clearRect(0, 0, pad.width, pad.height); for (const s of strokes) drawStroke(s, 0); }
+function drawStroke(s, from) {
+  const k = pad.width / 1000, yk = pad.height / 750, P = s.pts;
+  pctx.setTransform(1, 0, 0, 1, 0, 0);
+  pctx.strokeStyle = pctx.fillStyle = INK[s.c] || '#222'; pctx.lineWidth = WID[s.w] * k; pctx.lineCap = pctx.lineJoin = 'round';
+  if (P.length <= 2) { pctx.beginPath(); pctx.arc(P[0] * k, P[1] * yk, WID[s.w] * k / 2, 0, 6.29); pctx.fill(); return; }
+  pctx.beginPath(); pctx.moveTo(P[from] * k, P[from + 1] * yk);
+  for (let i = from + 2; i < P.length; i += 2) pctx.lineTo(P[i] * k, P[i + 1] * yk);
+  pctx.stroke();
+}
+const toPt = (e) => { const r = pad.getBoundingClientRect(); return [Math.round(Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)) * 1000), Math.round(Math.max(0, Math.min(1, (e.clientY - r.top) / r.height)) * 750)]; };
+pad.addEventListener('pointerdown', (e) => {
+  if (!isDrawer() || PK.phase.sub !== 'draw') return;
+  e.preventDefault(); pad.setPointerCapture(e.pointerId);
+  cur = { id: ++sid, c: ink, w: wid, pts: toPt(e), drawn: 0 }; strokes.push(cur); buf = cur.pts.slice(); drawStroke(cur, 0);
+});
+pad.addEventListener('pointermove', (e) => {
+  if (!cur) return; e.preventDefault();
+  const evs = e.getCoalescedEvents ? e.getCoalescedEvents() : [e];
+  for (const ev of (evs.length ? evs : [e])) {
+    const [x, y] = toPt(ev), n = cur.pts.length; if (Math.abs(cur.pts[n - 2] - x) + Math.abs(cur.pts[n - 1] - y) < 4) continue;
+    cur.pts.push(x, y); buf.push(x, y);
+  }
+  if (cur.pts.length > 2) { drawStroke(cur, cur.drawn); cur.drawn = cur.pts.length - 2; }
+});
+const endStroke = () => { if (!cur) return; flush(); cur = null; };
+pad.addEventListener('pointerup', endStroke); pad.addEventListener('pointercancel', endStroke);
+function flush() {
+  if (!cur || !buf.length) return;
+  // 조각에는 새 점만 보냄 — 서버와 다른 화면은 같은 id 획 끝에 이어 붙임
+  PK.act('s', { id: cur.id, c: cur.c, w: cur.w, pts: buf }); buf = [];
+}
+setInterval(flush, 50);
+
+function frame() {
+  requestAnimationFrame(frame);
+  if (!PK.joined) return;
+  const p = PK.phase, el = $('#hTm');
+  if (p.phase === 'play' && (p.sub === 'draw' || p.sub === 'pick')) { const s = Math.max(0, Math.ceil((p.subEnd - clock.now()) / 1000)); el.textContent = s; el.classList.toggle('warn', p.sub === 'draw' && s <= 10); }
+  else { el.textContent = ''; el.classList.remove('warn'); }
+}
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>

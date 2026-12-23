@@ -26,6 +26,10 @@ window.SUMUS_GAMES = (() => {
       cfg: 'sumus-ld:cfg', title: '섬 땅따먹기', defaults: { teams: 2, time: 90 },
       set: [{ k: 'teams', label: '팀 수', opts: [[2, '2팀'], [3, '3팀'], [4, '4팀']] }, { k: 'time', label: '시간', opts: [[30, '30초'], [60, '1분'], [90, '1분 30초'], [120, '2분']] }],
       hint: (c) => `${c.teams}팀으로 나뉘어 섬을 칠해요. 우리 땅 옆 칸만 칠할 수 있고, 상대 칸은 여러 번 눌러야 뺏어요. 시간이 끝났을 때 땅이 넓은 팀 승리.` },
+    { id: 'dr', no: 10, label: '그림 맞히기', emoji: '🎨', host: '/dr', phone: '/dp', key: 'sumus-dr:host', ev: 'dr:phase', busy: ['ready', 'play'],
+      cfg: 'sumus-dr:cfg', title: '그림 맞히기', defaults: { lang: 'mix', src: 'base', turns: 5, time: 80 },
+      set: [{ k: 'lang', label: '단어', opts: [['ko', '한국어'], ['en', '영어'], ['mix', '섞어서']] }, { k: 'turns', label: '그리는 차례', opts: [[3, '3번'], [5, '5번'], [8, '8번'], [12, '12번']] }, { k: 'time', label: '그리는 시간', opts: [[45, '45초'], [60, '60초'], [80, '80초'], [100, '100초']] }],
+      hint: (c) => `한 명이 폰으로 그리면 큰 화면에 실시간으로 나와요. 나머지는 폰으로 정답 입력! 빨리 맞힐수록 점수가 높고, 그린 사람도 점수를 받아요. (${c.turns}번 그리기)` },
   ];
   L.byId = (id) => L.find(g => g.id === id);
   L.cur = () => { const p = location.pathname.replace(/\/+$/, '') || '/'; return L.find(g => g.host === p) || L[0]; };

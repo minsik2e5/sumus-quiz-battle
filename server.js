@@ -16,6 +16,7 @@ const MINI = [
   ['ch', require('./ch'), '/cp', '/ch'],
   ['rx', require('./rx'), '/rp', '/rx'],
   ['ld', require('./ld'), '/lp', '/ld'],
+  ['dr', require('./dr'), '/dp', '/dr'],
 ];
 
 const PORT = process.env.PORT || 3000;
