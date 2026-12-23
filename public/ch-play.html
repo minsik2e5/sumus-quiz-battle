@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#0b2a4a">
+<title>의자 뺏기 — SUMUS ISLAND</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
+<link rel="stylesheet" href="/g/theme.css">
+<link rel="stylesheet" href="/clay/candy.css">
+<style>
+#chw{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;padding:10px 12px calc(12px + env(safe-area-inset-bottom));gap:10px}
+#stat{width:100%;max-width:480px;display:flex;align-items:center;justify-content:space-between;font-weight:900;color:#fff;font-size:15px}
+#stat span{background:rgba(6,22,46,.7);border-radius:999px;padding:6px 12px}
+#stat b{color:#ffe15a}
+#say{width:100%;max-width:480px;border-radius:20px;padding:14px;text-align:center;font-weight:900;color:#fff;font-size:min(6.2vw,25px);background:rgba(6,22,46,.8);border:3px solid rgba(255,255,255,.2)}
+#say.music{background:linear-gradient(90deg,#7b3fe4,#3d7bff)}
+#say.music .n{display:inline-block;animation:nb .45s ease-in-out infinite alternate}
+@keyframes nb{to{transform:translateY(-5px) rotate(14deg)}}
+#say.seat{background:linear-gradient(90deg,#ff4d6d,#ff9f43)}
+#say small{display:block;font-size:.55em;opacity:.9;margin-top:4px}
+#shells{flex:1 1 0;min-height:0;width:100%;max-width:480px;display:grid;gap:10px;align-content:center;justify-items:stretch}
+#shells button{aspect-ratio:1;border-radius:24px;font-size:min(13vw,56px);padding:0;gap:2px;max-height:24vh}
+#shells button small{font-size:min(3.4vw,13px);font-weight:900;max-width:92%;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+#shells button.closed{filter:grayscale(1) brightness(.72)}
+#shells button.closed span{transform:scale(.8);opacity:.75}
+#shells button.taken{filter:none;opacity:.55}
+#shells button.mine{outline:5px solid #ffe15a;opacity:1}
+#shells.n5 button{font-size:min(9vw,40px);border-radius:18px}
+#res{width:100%;max-width:420px;flex:1 1 0;display:flex;align-items:center}
+#res .card{width:100%;background:rgba(6,30,52,.88);border:3px solid var(--gold);border-radius:22px;padding:16px;text-align:center;color:#fff;box-shadow:0 6px 0 rgba(0,0,0,.25)}
+#res .card.ok{border-color:#22c55e}
+#res .card.bad{border-color:#ff4d6d}
+#res .e{font-size:min(16vw,70px);line-height:1.1}
+#res h3{margin:4px 0;font-size:min(7vw,28px);font-weight:900;color:#ffe15a}
+#res .card.ok h3{color:#7dffb0}
+#res .card.bad h3{color:#ff8a9a}
+#res p{margin:6px 0 0;font-weight:800;font-size:15px;opacity:.92;line-height:1.45}
+#res ol{margin:6px 0 0;padding-left:20px;text-align:left;font-weight:800;font-size:min(3.9vw,15.5px);line-height:1.6}
+</style>
+</head>
+<body>
+<script src="/socket.io/socket.io.js"></script>
+<script src="/clay/av.js"></script>
+<script src="/common.js"></script>
+<script src="/g/phone-kit.js"></script>
+<script>
+'use strict';
+const $ = (s) => document.querySelector(s), esc = (s) => PK.esc(s);
+let seats = [], mine = null, sent = -1, warned = false;
+
+PK.init({
+  kind: 'ch', no: 7, title: '의자 뺏기', emoji: '🐚', warm: ['idle', 'happy', 'sad'], goText: '🎵',
+  onJoined: () => render(),
+  onPhase: (p, prev) => {
+    const sub = p.phase === 'play' ? p.sub : '';
+    if (p.phase === 'play' && prev !== 'play') { mine = null; warned = false; if (p.round > 1) PK.fx(`ROUND ${p.round}`, 'gold', `의자 ${p.chairs}개`); }
+    if (sub === 'seat' && render.sub !== 'seat') { sent = -1; PK.fx('앉아!', 'gold'); PK.buzz([60, 30, 60]); PK.sfx('go'); }
+    seats = (p.seats || []).slice();
+    render.sub = sub;
+    if (p.phase === 'lobby' || p.phase === 'ready') { mine = null; seats = []; }
+    render();
+  },
+  onRoster: () => render(),
+  on: {
+    seat: (d) => { seats[d.i] = d.id; render(); },
+    me: (d) => {
+      if (d.seat != null) { mine = d; PK.fx('앉았다!', 'green', (d.ms / 1000).toFixed(2) + '초'); PK.sfx('great'); PK.buzz(40); }
+      else if (d.taken != null) { sent = -1; PK.fx('앗, 자리 뺏김!', 'red', d.by ? d.by + ' 이(가) 먼저' : '다른 조개를 눌러요'); PK.sfx('bad'); PK.buzz(80); }
+      else if (d.early) { warned = true; PK.fx('아직이야!', 'red', '반칙 — 이번 판은 1초 늦게 앉아요'); PK.sfx('bad'); PK.buzz([80, 40, 80]); PK.flash(); }
+      else if (d.out) { PK.fx(d.why === 'early' ? '반칙 탈락!' : '탈락!', 'red', d.why === 'early' ? '음악 중에 눌렀어요' : '의자를 못 찾았어요'); PK.sfx('out'); PK.buzz(200); PK.flash(); }
+      render();
+    },
+    round: () => render(),
+  },
+  endHead: (res, e) => { if (!e) return null; return e.alive ? { big: '우승!', sub: `${res.rounds}판 끝까지 앉았어요` } : { big: e.late ? '다음엔 처음부터!' : `${e.outRound}판 탈락`, sub: e.best != null ? `가장 빨리 ${(e.best / 1000).toFixed(2)}초` : '' }; },
+  endLine: (e) => `가장 빨리 ${e.best != null ? (e.best / 1000).toFixed(2) + '초' : '-'} · 먼저 누름 ${e.earlies}번`,
+  endStat: (x) => x.alive ? '우승' : `${x.outRound}판`,
+});
+const clock = PK.clock;
+$('#stage').insertAdjacentHTML('afterbegin', `<div id="chw"><div id="stat"><span id="stA"></span><span id="stB"></span></div><div id="say"></div><div id="main" style="flex:1 1 0;min-height:0;width:100%;display:flex;flex-direction:column;align-items:center"></div></div>`);
+
+const me = () => PK.myInfo() || PK.me || {};
+const ins = () => [...PK.roster.values()].filter(p => p.state === 'in');
+function render() {
+  if (!PK.me) return;
+  const p = PK.phase, ph = p.phase, m = me(), sub = ph === 'play' ? p.sub : '', out = m.state === 'out';
+  $('#stA').innerHTML = ph === 'lobby' || ph === 'none' ? '🐚 의자 뺏기' : `남은 사람 <b>${ins().length}</b>명`;
+  $('#stB').innerHTML = p.chairs && (ph === 'play' || ph === 'break') ? `의자 <b>${p.chairs}</b>개` : '';
+  PK.chip(ph === 'play' ? `ROUND ${p.round}` : ph === 'break' ? '쉬는 시간' : ph === 'ready' ? '준비!' : '의자 뺏기');
+  const say = $('#say'), main = $('#main');
+  say.style.display = ph === 'play' || ph === 'ready' ? '' : 'none';
+  if (ph === 'ready') { say.className = ''; say.innerHTML = '🎧 선생님 화면의 음악을 잘 들어요!'; }
+  if (ph === 'play') {
+    if (out) { say.className = ''; say.innerHTML = '👻 구경 중'; return setRes(`<div class="card bad"><div class="e">👻</div><h3>${m.late ? '이번 게임은 구경해요' : '탈락!'}</h3><p>친구들이 앉는 걸 지켜봐요</p></div>`); }
+    if (sub === 'music') { say.className = 'music'; say.innerHTML = `<span class="n">🎵</span> 음악이 흘러요…<small>${warned ? '반칙! 이번 판은 1초 늦게 앉아요' : '멈추면 조개를 탭! (미리 누르면 반칙)'}</small>`; }
+    else if (sub === 'fake') { say.className = 'music'; say.innerHTML = '🎵 …<small>멈춘 걸까?</small>'; }
+    else if (sub === 'seat') { say.className = 'seat'; say.innerHTML = mine ? `✅ 앉았어요! ${(mine.ms / 1000).toFixed(2)}초` : '🐚 빈 조개를 탭!'; }
+    const n = p.chairs || 1, cols = n <= 2 ? n : n <= 4 ? 2 : n <= 9 ? 3 : n <= 16 ? 4 : 5;
+    if (!$('#shells') || $('#shells').dataset.n !== String(n)) {
+      main.innerHTML = `<div id="shells" class="${cols >= 5 ? 'n5' : ''}" data-n="${n}" style="grid-template-columns:repeat(${cols},1fr)">${Array.from({ length: n }, (_, i) => `<button class="th-big gold" data-i="${i}"><span>🐚</span><small></small></button>`).join('')}</div>`;
+      $('#shells').addEventListener('pointerdown', (e) => { const b = e.target.closest('button'); if (!b) return; e.preventDefault(); sit(+b.dataset.i); });
+    }
+    const open = sub === 'seat';
+    $('#shells').querySelectorAll('button').forEach((b, i) => {
+      const who = seats[i], wp = who && PK.roster.get(who), isMe = who === PK.me.id;
+      b.className = 'th-big ' + (!open ? 'gray closed' : isMe ? 'green mine' : who ? 'gray taken' : 'gold');
+      b.querySelector('small').textContent = isMe ? '내 자리!' : wp ? wp.name : open ? '' : '';
+      b.style.background = who && !isMe && wp ? '' : '';
+    });
+    return;
+  }
+  if (ph === 'break') {
+    return setRes(out && !(m.outRound === p.round)
+      ? `<div class="card bad"><div class="e">👻</div><h3>구경 중</h3><p>잠시 뒤 다음 판</p></div>`
+      : out ? `<div class="card bad"><div class="e">😢</div><h3>${m.why === 'early' ? '반칙 탈락' : '못 앉았어요'}</h3><p>끝까지 친구들을 응원해요!</p></div>`
+      : `<div class="card ok"><div class="e">😎</div><h3>살아남았다!</h3><p>${mine ? `${(mine.ms / 1000).toFixed(2)}초 만에 앉았어요<br>` : ''}다음 판은 의자가 더 줄어요</p></div>`);
+  }
+  if (ph === 'ready') return setRes(`<div class="card"><div class="e">🐚</div><h3>곧 음악이 나와요</h3><p>음악이 <b>멈추면</b> 조개를 빨리 탭!</p></div>`);
+  if (ph === 'lobby' || ph === 'none') {
+    const c = p.cfg || {};
+    return setRes(`<div class="card"><h3>🐚 의자 뺏기</h3><ol>
+      <li>🎵 음악이 나오는 동안 모두 섬을 돌아요</li>
+      <li>음악이 <b style="color:#ffe15a">멈추면</b> 폰의 조개를 탭해서 앉아요</li>
+      <li>조개는 사람보다 적어요 — 못 앉으면 탈락</li>
+      <li>음악 중에 누르면 <b style="color:#ff8a9a">반칙</b> (${c.early === 'out' ? '바로 탈락' : '1초 늦게 앉기'})</li></ol>
+      <p>${c.fake === false ? '' : '가짜 멈춤에 속지 마세요! 😜'}</p></div>`);
+  }
+  main.innerHTML = '';
+}
+function setRes(html) { $('#main').innerHTML = `<div id="res">${html}</div>`; }
+function sit(i) {
+  const p = PK.phase, m = me();
+  if (p.phase !== 'play' || !clock.ready || m.state !== 'in' || mine) return;
+  if (p.sub === 'seat') { if (sent >= 0 || seats[i]) { if (seats[i]) { PK.sfx('bad'); } return; } sent = i; }
+  else if (warned) return;
+  PK.act('sit', { i, ts: Math.round(clock.now()) }); PK.sfx('tap');
+}
+</script>
+</body>
+</html>

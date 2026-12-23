@@ -13,6 +13,7 @@ const createBK = require('./bk');
 const MINI = [
   ['tw', require('./tw'), '/tp', '/tw'],
   ['nc', require('./nc'), '/np', '/nc'],
+  ['ch', require('./ch'), '/cp', '/ch'],
 ];
 
 const PORT = process.env.PORT || 3000;

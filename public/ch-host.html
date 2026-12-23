@@ -1,0 +1,274 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<script>try { if (!sessionStorage.getItem('sumus-sess')) location.replace('/?need=1'); } catch (e) { location.replace('/'); }</script>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SUMUS ISLAND PART 7 — 의자 뺏기</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
+<link rel="stylesheet" href="/g/theme.css">
+<link rel="stylesheet" href="/clay/candy.css">
+<style>
+#top{position:fixed;left:50%;top:14px;transform:translateX(-50%);z-index:5;display:flex;align-items:center;gap:16px;background:rgba(6,22,46,.84);border:2px solid rgba(255,255,255,.25);border-radius:20px;padding:8px 22px;color:#fff;white-space:nowrap}
+#top .rd{font-weight:900;font-size:clamp(14px,1.3vw,24px);color:var(--gold);letter-spacing:1px}
+#top .ch{font-weight:900;font-size:clamp(18px,1.7vw,32px)}
+#top .ch b{color:#ffb3c6}
+#state{position:fixed;left:50%;top:clamp(76px,8.4vh,96px);transform:translateX(-50%);z-index:5;font-weight:900;font-size:clamp(22px,2.3vw,44px);color:#fff;background:rgba(6,22,46,.84);border-radius:999px;padding:.25em 1.1em;white-space:nowrap;border:3px solid rgba(255,255,255,.2);transition:background .15s}
+#state.music{background:linear-gradient(90deg,#7b3fe4,#3d7bff)}
+#state.music .n{display:inline-block;animation:nb .5s ease-in-out infinite alternate}
+@keyframes nb{to{transform:translateY(-6px) rotate(12deg)}}
+#state.seat{background:linear-gradient(90deg,#ff4d6d,#ff9f43);animation:sp .4s ease-in-out infinite alternate}
+@keyframes sp{to{transform:translateX(-50%) scale(1.06)}}
+#state.fake{background:#334}
+#alive{position:fixed;right:20px;top:92px;z-index:5;background:rgba(6,22,46,.84);color:#fff;border-radius:20px;padding:10px 18px;text-align:right;border:2px solid rgba(255,255,255,.2)}
+#alive .n{font-weight:900;font-size:clamp(26px,2.6vw,48px);line-height:1}
+#alive .n b{color:var(--gold)}
+#alive .s{font-weight:800;font-size:clamp(12px,1vw,18px);opacity:.9;margin-top:4px}
+#rres{position:fixed;left:50%;top:30%;transform:translate(-50%,-50%);z-index:20;text-align:center;pointer-events:none}
+#rres .a{font-weight:900;font-size:clamp(46px,5vw,96px);color:#fff;text-shadow:0 6px 0 rgba(0,0,0,.3),0 0 40px rgba(0,0,0,.35);white-space:nowrap}
+#rres .b{display:inline-block;margin-top:1vh;font-weight:900;font-size:clamp(18px,1.7vw,32px);background:rgba(6,22,46,.88);color:#fff;border-radius:26px;padding:.4em 1.2em;max-width:70vw;line-height:1.35}
+#rres .b em{font-style:normal;color:#ff8a9a}
+#rres.show{animation:rr 4.6s ease forwards}
+@keyframes rr{0%{opacity:0;transform:translate(-50%,-50%) scale(.5)}8%{opacity:1;transform:translate(-50%,-50%) scale(1.08)}14%{transform:translate(-50%,-50%) scale(1)}85%{opacity:1}100%{opacity:0}}
+</style>
+</head>
+<body>
+<canvas id="cv"></canvas>
+<div id="top" class="hidden"><span class="rd" id="rdT">ROUND 1</span><span class="ch">🐚 의자 <b id="chN">0</b>개 · 사람 <span id="psN">0</span>명</span></div>
+<div id="state" class="hidden"></div>
+<div id="alive" class="hidden"><div class="n"><b id="alN">0</b>명 남음</div><div class="s" id="alS"></div></div>
+<div id="rres" class="hidden"><div class="a" id="rrA"></div><div class="b" id="rrB"></div></div>
+
+<script src="/socket.io/socket.io.js"></script>
+<script src="/clay/av.js"></script>
+<script src="/common.js"></script>
+<script src="/ceremony.js"></script>
+<script src="/g/scene.js"></script>
+<script src="/g/host-kit.js"></script>
+<script>
+'use strict';
+const $ = (s) => document.querySelector(s), esc = HK.esc;
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), lerp = (a, b, u) => a + (b - a) * u;
+const ents = new Map();
+let roster = [], spin = 0, lastF = performance.now(), openT = 0, prevSub = '';
+
+HK.init({
+  kind: 'ch', no: 7, title: '의자 뺏기', emoji: '🐚', cfgKey: 'sumus-ch:cfg', defaults: { cut: 'auto', early: 'slow', fake: 'on' },
+  settings: [
+    { k: 'cut', label: '못 앉는 사람', opts: [['auto', '여럿 (남은 사람의 25%)'], ['one', '한 명씩']] },
+    { k: 'early', label: '먼저 누르면', opts: [['slow', '1초 늦게 앉기'], ['out', '바로 탈락']] },
+    { k: 'fake', label: '가짜 멈춤', opts: [['on', '있음 (2판부터)'], ['off', '없음']] },
+  ],
+  summary: (c) => `못 앉는 사람 ${c.cut === 'one' ? '한 명씩' : '25%'} · 먼저 누르면 ${c.early === 'out' ? '탈락' : '1초 늦게'} · 가짜 멈춤 ${c.fake === 'off' ? '없음' : '있음'}`,
+  how: '① 🎵 음악이 나오는 동안 모두 섬을 빙글빙글 돌아요<br>② 음악이 <b>멈추면</b> 폰에 조개 의자가 열려요 — <b>빨리 탭해서 앉기!</b><br>③ 의자는 사람보다 적어요 · 못 앉으면 탈락<br>④ 음악 중에 누르면 반칙! <b>가짜 멈춤</b>에 속지 마세요',
+  startLabel: '의자 뺏기 시작!', goText: '🎵',
+  onPhase, onRoster: syncEnts,
+  on: {
+    seat: (d) => { const e = ents.get(d.id); if (e) { e.seat = d.i; e.seatT = performance.now(); } HK.tone(700 + d.i * 23, 0.12, 'sine', 0.1, 0, 1200); },
+    early: (d) => { const e = ents.get(d.id); if (e) e.oops = 1; HK.sfx('buzz'); },
+    round: (r) => showRound(r),
+  },
+});
+const clock = HK.clock;
+
+/* ── 음악 (선생님 PC 에서만) ── */
+const SONG = [ // [반음(도=0), 8분음표 길이]
+  [7, 1], [12, 1], [11, 1], [12, 1], [7, 1], [4, 1], [7, 2], [9, 1], [11, 1], [12, 1], [14, 1], [12, 2], [7, 2],
+  [5, 1], [9, 1], [7, 1], [5, 1], [4, 1], [5, 1], [7, 2], [2, 1], [4, 1], [5, 1], [7, 1], [4, 2], [0, 2]];
+const BASS = [0, 7, 5, 7, 0, 7, 5, 7, 5, 9, 7, 9, 0, 4, 7, 4];
+const mus = { on: false, t: 0, i: 0, k: 0, timer: 0 };
+const f0 = 392;
+function musicOn() {
+  if (mus.on) return; mus.on = true; mus.t = performance.now() / 1000 + 0.05;
+  mus.timer = setInterval(() => {
+    const now = performance.now() / 1000;
+    while (mus.on && mus.t < now + 0.12) {
+      const [n, len] = SONG[mus.i % SONG.length], step = 0.2, when = Math.max(0, mus.t - now);
+      HK.tone(f0 * Math.pow(2, n / 12), step * len * 0.9, 'square', 0.045, when);
+      HK.tone(f0 * Math.pow(2, n / 12) * 2, step * len * 0.5, 'triangle', 0.025, when);
+      for (let b = 0; b < len; b++) {
+        const bn = BASS[mus.k % BASS.length]; mus.k++;
+        HK.tone(98 * Math.pow(2, bn / 12), step * 0.8, 'triangle', 0.09, when + b * step);
+        if (mus.k % 2 === 0) HK.noise(0.04, 'highpass', 6000, 6000, 0.05, when + b * step);
+      }
+      mus.t += step * len; mus.i++;
+    }
+  }, 40);
+}
+function musicOff(scratch) {
+  if (!mus.on) return; mus.on = false; clearInterval(mus.timer);
+  if (scratch) { HK.noise(0.25, 'bandpass', 2400, 300, 0.18, 0, 1.5, 0.002); HK.tone(520, 0.22, 'sawtooth', 0.06, 0, 90); }
+}
+
+/* ── 단계 ── */
+function onPhase(p, prev) {
+  const ph = p.phase, game = ph === 'ready' || ph === 'play' || ph === 'break';
+  for (const id of ['#top', '#alive', '#state']) $(id).classList.toggle('hidden', !game);
+  $('#rdT').textContent = ph === 'ready' ? '준비' : `ROUND ${p.round || 1}`;
+  $('#chN').textContent = p.chairs || '-'; $('#psN').textContent = p.startN || p.aliveN;
+  const sub = ph === 'play' ? p.sub : '';
+  const st = $('#state');
+  if (ph === 'play' && sub === 'music') {
+    st.className = 'music'; st.innerHTML = '<span class="n">🎵</span> 음악이 흘러요… 멈추면 앉기!';
+    musicOn();
+    if (prevSub === 'fake') HK.banner('속았지? 😜', { cls: 'mid', ms: 1100 });
+    if (prev !== 'play') { for (const e of ents.values()) { e.seat = -1; e.oops = 0; } $('#rres').className = 'hidden'; if (p.round > 1) HK.banner(`ROUND ${p.round}`, { cls: 'mid', ms: 1100 }); }
+  } else if (ph === 'play' && sub === 'fake') {
+    st.className = 'fake'; st.innerHTML = '⏸ …?'; musicOff(false);
+  } else if (ph === 'play' && sub === 'seat') {
+    st.className = 'seat'; st.innerHTML = '🐚 앉아요! 지금 탭!'; musicOff(true); openT = performance.now();
+    if (prevSub !== 'seat') { HK.banner('앉아라!', { cls: 'mid', ms: 900 }); }
+  } else if (ph === 'break') { st.className = ''; st.innerHTML = '⏸ 쉬는 시간'; musicOff(false); }
+  else if (ph === 'ready') { st.className = ''; st.innerHTML = '곧 음악이 나와요'; }
+  else musicOff(false);
+  prevSub = sub;
+  if (ph === 'lobby') { $('#rres').className = 'hidden'; for (const e of ents.values()) { e.seat = -1; } }
+  if (ph === 'end' && prev !== 'end') { $('#rres').className = 'hidden'; showEnd(prev !== 'none'); }
+  paintAlive();
+}
+const nameOf = (id) => { const p = HK.roster.get(id); return p ? p.name : '?'; };
+function showRound(r) {
+  const outs = r.outs || [];
+  $('#rrA').textContent = `ROUND ${r.round} 끝!`;
+  const st = outs.filter(o => o.why === 'stand').map(o => nameOf(o.id)), ea = outs.filter(o => o.why === 'early').map(o => nameOf(o.id));
+  $('#rrB').innerHTML = (st.length ? `못 앉음 <em>${st.map(esc).join(', ')}</em>` : '모두 앉았어요!') + (ea.length ? `<br>먼저 눌러서 탈락 <em>${ea.map(esc).join(', ')}</em>` : '');
+  const el = $('#rres'); el.className = ''; void el.offsetWidth; el.className = 'show';
+  HK.sfx('whistleEnd'); if (outs.length) setTimeout(() => HK.sfx('out'), 300);
+}
+function showEnd(fresh) {
+  const r = HK.phase.result || { ranking: [] }, rk = r.ranking || [];
+  const win = rk.filter(x => x.alive);
+  HK.ceremony({
+    badge: 'PART 7 · 의자 뺏기',
+    title: win.length === 1 ? `🐚 ${win[0].name} 우승!` : win.length ? `🐚 ${win.length}명 생존!` : '🐚 의자 뺏기 끝!',
+    subtitle: `${r.rounds}판 · 오래 앉아 남은 순서 (같으면 빨리 앉은 사람)`,
+    ranking: rk.map(x => ({ id: x.id, name: x.name, color: x.color, av: x.av,
+      main: x.alive ? '끝까지 앉음' : x.late ? '중간 입장' : `${x.outRound}판 ${x.why === 'early' ? '반칙 탈락' : '탈락'}`,
+      tag: x.alive ? '우승' : null, tagColor: '#f2a91b',
+      stats: [`가장 빨리 ${x.best != null ? (x.best / 1000).toFixed(2) + '초' : '-'}`, `평균 ${x.avg ? (x.avg / 1000).toFixed(2) + '초' : '-'}`, `먼저 누름 ${x.earlies}`] })),
+  }, fresh);
+  if (fresh) { HK.sfx('whistleEnd'); setTimeout(() => HK.sfx('win'), 500); }
+}
+function syncEnts(list) {
+  roster = list;
+  const seen = new Set();
+  list.forEach((p, i) => {
+    seen.add(p.id);
+    let e = ents.get(p.id);
+    if (!e) { e = { id: p.id, seat: -1, oops: 0, ph: Math.random() * 6.28, x: null, y: null }; ents.set(p.id, e); AV.warm(AV.of(p), ['idle', 'happy', 'sad', 'wow']); }
+    Object.assign(e, { idx: i, p, av: AV.of(p) });
+    if (p.seat >= 0) e.seat = p.seat; else if (HK.phase.sub !== 'seat' && HK.phase.phase !== 'break') e.seat = -1;
+  });
+  for (const id of [...ents.keys()]) if (!seen.has(id)) ents.delete(id);
+  paintAlive();
+}
+function paintAlive() {
+  const ins = roster.filter(x => x.state === 'in');
+  $('#alN').textContent = ins.length; $('#alS').textContent = `전체 ${roster.length}명`;
+}
+
+/* ── 그리기 ── */
+const cv = $('#cv'), ctx = cv.getContext('2d');
+let W = 0, H = 0, DPR = 1;
+function resize() { DPR = Math.min(2, devicePixelRatio || 1); W = innerWidth; H = innerHeight; cv.width = W * DPR; cv.height = H * DPR; ctx.setTransform(DPR, 0, 0, DPR, 0, 0); }
+addEventListener('resize', resize); resize();
+
+function shell(x, y, s, open, tint) { // 조개 의자
+  ctx.save(); ctx.translate(x, y);
+  const sc = open ? 1 : 0.72; ctx.scale(s * sc, s * sc);
+  ctx.fillStyle = 'rgba(0,30,60,.2)'; ctx.beginPath(); ctx.ellipse(0, 2, 1.05, 0.3, 0, 0, 6.29); ctx.fill();
+  const g = ctx.createLinearGradient(0, -1.1, 0, 0.2);
+  g.addColorStop(0, open ? '#fff3f6' : '#e9e4ea'); g.addColorStop(1, open ? (tint || '#ff9ab4') : '#b8b0bd');
+  ctx.fillStyle = g; ctx.strokeStyle = open ? '#d9577a' : '#8d8492'; ctx.lineWidth = 0.07;
+  ctx.beginPath(); ctx.moveTo(-0.22, 0.1);
+  const N = 7; for (let i = 0; i <= N; i++) { const a = Math.PI + (i / N) * Math.PI, r = 1; const x1 = Math.cos(a) * r, y1 = Math.sin(a) * r * 0.95; ctx.lineTo(x1, y1 * (i % 2 ? 1 : 0.96)); }
+  ctx.lineTo(0.22, 0.1); ctx.closePath(); ctx.fill(); ctx.stroke();
+  ctx.strokeStyle = open ? 'rgba(217,87,122,.55)' : 'rgba(120,110,125,.5)'; ctx.lineWidth = 0.05;
+  for (let i = 1; i < N; i++) { const a = Math.PI + (i / N) * Math.PI; ctx.beginPath(); ctx.moveTo(0, 0.08); ctx.lineTo(Math.cos(a) * 0.92, Math.sin(a) * 0.88); ctx.stroke(); }
+  ctx.fillStyle = open ? '#ffd166' : '#9e95a3'; ctx.beginPath(); ctx.ellipse(0, 0.14, 0.32, 0.14, 0, 0, 6.29); ctx.fill();
+  if (open) { ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(0, -0.02, 0.14, 0, 6.29); ctx.fill(); }
+  ctx.restore();
+}
+function frame(now) {
+  requestAnimationFrame(frame);
+  const dt = Math.min(0.05, (now - lastF) / 1000); lastF = now;
+  const t = now / 1000, P = HK.phase, ph = P.phase, lobby = ph === 'lobby', sub = ph === 'play' ? P.sub : '';
+  const x0 = lobby ? Math.min(W * 0.33, 520) : 0, cx = (x0 + W) / 2, half = (W - x0) / 2;
+  const cy = H * 0.64, horizon = H * 0.3;
+  SCENE.sky(ctx, W, H, horizon, t);
+  SCENE.sea(ctx, W, H, horizon, t);
+  SCENE.island(ctx, cx, cy, half * 0.96, H * 0.29, { grass: 0.86 });
+  SCENE.palm(ctx, cx - half * 0.9, H * 0.52, H * 0.2, t, false);
+  SCENE.palm(ctx, cx + half * 0.9, H * 0.52, H * 0.2, t, true);
+  const all = [...ents.values()];
+  const ins = all.filter(e => e.p.state === 'in' || ph === 'lobby' || ph === 'ready'), outs = all.filter(e => !ins.includes(e));
+  const n = Math.max(1, ins.length);
+  const rxC = half * 0.64, ryC = H * 0.215;
+  const per = 2 * Math.PI * Math.sqrt((rxC * rxC + ryC * ryC) / 2);
+  const hgt = clamp(per / n * 1.15, H * 0.075, H * 0.15);
+  // 의자 고리
+  const chairs = (ph === 'play' || ph === 'break') ? (P.chairs || 0) : 0;
+  const rxS = rxC * (chairs > 12 ? 0.8 : 0.62), ryS = ryC * (chairs > 12 ? 0.72 : 0.55);
+  const sp = [];
+  for (let i = 0; i < chairs; i++) { const a = -Math.PI / 2 + (i / chairs) * Math.PI * 2; sp.push({ x: cx + Math.cos(a) * rxS, y: cy + Math.sin(a) * ryS }); }
+  const shellS = clamp(Math.min(2 * Math.PI * Math.sqrt((rxS * rxS + ryS * ryS) / 2) / Math.max(chairs, 1) * 0.4, hgt * 0.42), 16, 60);
+  const open = sub === 'seat' || ph === 'break';
+  const openU = open ? clamp((now - openT) / 250, 0, 1) : 0;
+  // 음악이 나오는 동안만 돈다
+  if (sub === 'music' || ph === 'lobby' || ph === 'ready') spin += dt * (sub === 'music' ? 0.32 : 0.06);
+  const draws = [];
+  for (let i = 0; i < chairs; i++) {
+    const occ = (P.seats || [])[i];
+    draws.push({ y: sp[i].y, f: () => shell(sp[i].x, sp[i].y, shellS, open, occ ? null : null) });
+  }
+  ins.forEach((e, i) => {
+    const a = spin + (i / n) * Math.PI * 2;
+    let tx = cx + Math.cos(a) * rxC, ty = cy + Math.sin(a) * ryC;
+    if (e.seat >= 0 && sp[e.seat]) { tx = sp[e.seat].x; ty = sp[e.seat].y + shellS * 0.15; }
+    if (e.x == null) { e.x = tx; e.y = ty; }
+    const k = e.seat >= 0 ? 0.25 : 0.2; e.x = lerp(e.x, tx, k); e.y = lerp(e.y, ty, k);
+    e.oops = Math.max(0, e.oops - dt * 0.8);
+    let pose = 'idle', rot = 0, hop = 0, h = hgt;
+    if (sub === 'music') { hop = Math.abs(Math.sin(t * 7 + e.ph)) * hgt * 0.08; rot = Math.sin(t * 7 + e.ph) * 0.08; pose = 'happy'; }
+    else if (sub === 'fake') pose = 'wow';
+    else if (sub === 'seat' || ph === 'break') { pose = e.seat >= 0 ? 'happy' : 'wow'; if (e.seat >= 0) h = hgt * 0.92; else rot = Math.sin(t * 14 + e.ph) * 0.08; }
+    if (ph === 'break' && e.seat < 0) pose = 'sad';
+    if (e.oops > 0) { pose = 'sad'; rot = Math.sin(t * 30) * 0.15 * e.oops; }
+    if (ph === 'end') { pose = 'happy'; hop = Math.abs(Math.sin(t * 6 + e.ph)) * hgt * 0.12; }
+    draws.push({ y: e.y + (e.seat >= 0 ? 1 : 0), f: () => {
+      SCENE.shadow(ctx, e.x, e.y, h * 0.28, 0.16);
+      AV.draw(ctx, e.av, e.x, e.y - hop, h, { pose, rot, alpha: e.p.connected ? 1 : 0.5 });
+    }, tag: () => {
+      const fs = clamp(hgt * 0.15, 11, 19);
+      SCENE.tag(ctx, e.x, e.y + 3, e.p.name, e.p.color, fs);
+      if (e.oops > 0) { ctx.font = `900 ${Math.round(fs * 1.6)}px Pretendard`; ctx.textAlign = 'center'; ctx.fillStyle = '#ff4d6d'; ctx.fillText('반칙!', e.x, e.y - h * 1.08); }
+    } });
+  });
+  draws.sort((a, b) => a.y - b.y);
+  for (const d of draws) d.f();
+  for (const d of draws) d.tag && d.tag();
+  // 탈락한 사람: 아래 모래사장에 작게
+  if (outs.length) {
+    const oh = clamp(hgt * 0.62, H * 0.05, H * 0.085), gap = Math.min(oh * 0.9, (W * 0.62) / outs.length);
+    const y = H * 0.975, x0o = W / 2 - gap * (outs.length - 1) / 2;
+    ctx.fillStyle = 'rgba(6,22,46,.6)'; SCENE.rr(ctx, x0o - gap / 2 - 70, y - oh - 6, gap * outs.length + 80, oh + 4, 16); ctx.fill();
+    ctx.fillStyle = '#fff'; ctx.font = `900 ${Math.round(oh * 0.28)}px Pretendard`; ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.fillText('탈락', x0o - gap / 2 - 60, y - oh / 2 - 4);
+    outs.forEach((e, i) => AV.draw(ctx, e.av, x0o + gap * i, y - 6, oh, { pose: 'sad', alpha: 0.85 }));
+  }
+  if (lobby && !all.length) {
+    ctx.fillStyle = 'rgba(6,22,46,.78)'; SCENE.rr(ctx, cx - 260, H * 0.6, 520, 70, 35); ctx.fill();
+    ctx.fillStyle = '#fff'; ctx.font = `900 ${Math.round(H * 0.03)}px Pretendard`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText('학생들이 들어오면 섬을 돌아요', cx, H * 0.6 + 36);
+  }
+  if (sub === 'seat') {
+    const left = Math.max(0, (P.seatEnd - clock.now()) / 1000);
+    $('#state').innerHTML = `🐚 앉아요! <span style="font-variant-numeric:tabular-nums">${left.toFixed(1)}</span>`;
+  }
+  void openU;
+}
+requestAnimationFrame(frame);
+</script>
+<script src="/games.js"></script>
+<script src="/session-bar.js"></script>
+</body>
+</html>

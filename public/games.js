@@ -14,6 +14,10 @@ window.SUMUS_GAMES = (() => {
       cfg: 'sumus-nc:cfg', title: '눈치게임', defaults: { mode: 'out', win: 450, time: 15 },
       set: [{ k: 'mode', label: '방식', opts: [['out', '탈락전'], ['life', '하트 3개']] }, { k: 'win', label: '동시 판정', opts: [[300, '0.3초'], [450, '0.45초'], [600, '0.6초']] }, { k: 'time', label: '한 판', opts: [[10, '10초'], [15, '15초'], [20, '20초']] }],
       hint: (c) => (c.mode === 'life' ? '하트 3개, 최대 8판. ' : '한 번 걸리면 탈락, 1명 남을 때까지. ') + '1부터 차례로 눈치껏! 동시에 누르거나 마지막까지 안 누르면 아웃.' },
+    { id: 'ch', no: 7, label: '의자 뺏기', emoji: '🐚', host: '/ch', phone: '/cp', key: 'sumus-ch:host', ev: 'ch:phase', busy: ['ready', 'play', 'break'],
+      cfg: 'sumus-ch:cfg', title: '의자 뺏기', defaults: { cut: 'auto', early: 'slow', fake: 'on' },
+      set: [{ k: 'cut', label: '못 앉는 사람', opts: [['auto', '여럿 (25%)'], ['one', '한 명씩']] }, { k: 'early', label: '먼저 누르면', opts: [['slow', '1초 늦게'], ['out', '바로 탈락']] }, { k: 'fake', label: '가짜 멈춤', opts: [['on', '있음'], ['off', '없음']] }],
+      hint: (c) => `음악이 멈추면 폰의 조개 의자를 탭! 의자는 사람보다 ${c.cut === 'one' ? '하나' : '25%'} 적어요. 음악 중에 누르면 ${c.early === 'out' ? '탈락' : '1초 늦게 앉아요'}.` },
   ];
   L.byId = (id) => L.find(g => g.id === id);
   L.cur = () => { const p = location.pathname.replace(/\/+$/, '') || '/'; return L.find(g => g.host === p) || L[0]; };
