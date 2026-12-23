@@ -58,6 +58,7 @@ body.b3 #top,body.b3 #tops,body.b3 #alive{z-index:6} #lamp.b3{will-change:transf
 body.b3 #rres{top:calc(var(--ly) - 8px);max-width:min(57vw,calc(100vw - 2*clamp(210px,16.5vw,320px) - 104px));min-width:calc(var(--lw) + 20px);min-height:calc(var(--lh) + 20px)}   /* 결과 카드가 신호등 몸통을 딱 덮게 (자리는 그대로) */
 body.b3 #rres.show{display:flex;flex-direction:column;justify-content:center}
 body.final #tops{display:none}
+@media (max-width:1180px){#top{left:316px;transform:none;gap:8px;padding:9px 12px} #top .rd{font-size:12px} #top .rd~*{font-size:13px}}   /* 좁은 창: 왼쪽 방 번호와 오른쪽 전환 막대 사이 */
 </style>
 </head>
 <body>
@@ -334,6 +335,20 @@ function drawCrowd(t, P, ph, lobby, cx, { hh, half, yy }) {
     plate(s.x, s.base + hgt * 0.02, s.e.p.name, s.e.p.color, fs, s.room * 0.95, rec);
   }
 }
+// 결승 이름표: 이름 오른쪽에 이긴 만큼 노란 별 (동그라미로 따로 두면 무대 앞 전구와 헷갈림)
+function star(x, y, r, on) {
+  ctx.beginPath(); for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, q = i % 2 ? r * 0.52 : r; ctx.lineTo(x + Math.cos(a) * q, y + Math.sin(a) * q); } ctx.closePath();
+  ctx.lineJoin = 'round'; ctx.lineWidth = r * 0.3; ctx.strokeStyle = on ? '#D98E00' : '#D3C6D8'; ctx.stroke(); ctx.fillStyle = on ? '#FFC928' : '#F3ECF4'; ctx.fill();
+}
+function duelPlate(x, y, name, color, fs, n) {
+  const bot = /\(봇\)$/.test(name), main = bot ? name.slice(0, -3) : name, F = (px) => `800 ${px}px Pretendard, 'Malgun Gothic', sans-serif`, sm = Math.round(fs * 0.62);
+  ctx.font = F(fs); const w1 = ctx.measureText(main).width; ctx.font = F(sm); const wb = bot ? ctx.measureText('봇').width + fs * 0.18 : 0;
+  const r = fs * 0.62, ws = r * 4.7, w = w1 + wb + ws + fs * 1.5, h = fs * 1.75, x0 = x - w / 2;
+  ctx.fillStyle = 'rgba(40,20,50,.22)'; SCENE.rr(ctx, x0, y + 3, w, h, h / 2); ctx.fill(); ctx.fillStyle = '#fff'; SCENE.rr(ctx, x0, y, w, h, h / 2); ctx.fill(); ctx.strokeStyle = color; ctx.lineWidth = Math.max(2, fs * 0.14); ctx.stroke();
+  ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.font = F(fs); ctx.fillStyle = '#2B2338'; ctx.fillText(main, x0 + fs * 0.7, y + h / 2 + fs * 0.06);
+  if (bot) { ctx.font = F(sm); ctx.fillStyle = '#9A90A6'; ctx.fillText('봇', x0 + fs * 0.7 + w1 + fs * 0.18, y + h / 2 + fs * 0.12); }
+  for (let i = 0; i < 2; i++) star(x0 + w - fs * 0.6 - ws + r * (1.25 + i * 2.35), y + h / 2, r, i < n);
+}
 function drawFinal(t, P, cx, { hh, half, yy }) {
   const ids = P.duel.ids, wins = P.duel.wins || {};
   const hgt = hh * 0.3, y = yy(0.88);
@@ -350,9 +365,7 @@ function drawFinal(t, P, cx, { hh, half, yy }) {
       SCENE.shadow(ctx, x, y, hgt * 0.3, 0.2);
       AV.draw(ctx, e.av, x, feet, hgt, { pose, rot, flip: k === 1 });
     }
-    SCENE.tag(ctx, x, y + 6, e.p.name, e.p.color, Math.round(hh * 0.032));
-    // 승 표시
-    for (let i = 0; i < 2; i++) { ctx.beginPath(); ctx.arc(x - 26 + i * 52, y + hh * 0.085, hh * 0.018, 0, 6.29); ctx.fillStyle = i < (wins[id] || 0) ? '#ffe15a' : 'rgba(255,255,255,.35)'; ctx.fill(); ctx.lineWidth = 3; ctx.strokeStyle = '#fff'; ctx.stroke(); }
+    duelPlate(x, y + 6, e.p.name, e.p.color, Math.round(hh * 0.036), wins[id] || 0);
     const show = res || (tp ? { ms: tp.ms, early: tp.early, fake: tp.fake } : null);
     if (show) bubble(x, feet - hgt * 1.02, show.early ? (show.fake ? '🐟 속음!' : '부정 출발!') : show.ms != null ? (show.ms / 1000).toFixed(3) + '초' : '안 누름', show.early || show.ms == null ? 'bad' : P.winner === id ? 'gold' : 'ok', hh * 0.04);
   });
