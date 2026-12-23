@@ -47,6 +47,49 @@
 #msg h3{margin:0 0 8px;font-size:min(7vw,28px);font-weight:900;color:#ffe15a}
 #msg ol{margin:0;padding-left:20px;text-align:left;font-weight:800;font-size:min(3.9vw,15.5px);line-height:1.55}
 .hidden{display:none!important}
+/* 세로 화면: 그림 칸은 폭 끝까지 */
+#dr{padding-left:6px;padding-right:6px}
+#padBox{border-radius:12px;box-shadow:0 5px 0 rgba(0,0,0,.2),0 0 0 4px #d9a066}
+#dr.g{justify-content:flex-start}
+/* 긴 단어(16자까지)도 화면 안에: 글자 수(--n)만큼 줄임. 104px = 양옆 여백 + 'N글자' */
+#dr.g #wordBox .h{font-size:min(9.5vw,40px,calc((100vw - 104px) / (var(--n,4) * 1.08)));gap:.17em;white-space:nowrap;max-width:100%;box-sizing:border-box;align-items:center} #dr.g #wordBox .h small{flex:0 0 auto}
+#flip{align-self:center}
+html #tools button.act,html #flip{width:auto;height:42px;border-radius:14px;padding:0 14px;background:#fff;color:var(--navy);font-weight:900;font-size:15px;border:0;box-shadow:0 3px 0 var(--c-lip,#d9cfe6)}
+/* 세로로 그릴 때: 색 한 줄 + 굵기·되돌리기·지우기 한 줄 */
+#dr:not(.wide) #tools{display:grid;grid-template-columns:repeat(8,1fr);gap:7px 5px;justify-items:center;align-self:center;width:100%;max-width:400px;padding:2px 8px;box-sizing:border-box}
+html #dr:not(.wide) #tools button.on{transform:scale(1.06)}
+html #dr:not(.wide) #tools button:not(.act){width:100%;height:auto;aspect-ratio:1;max-width:42px;border-width:3px}
+html #dr:not(.wide) #tools button.act{width:100%;height:100%;min-height:36px;padding:0 4px;grid-column:span 3;white-space:nowrap} html #dr:not(.wide) #tools button.act[data-a=clear]{grid-column:span 2;font-size:14px}
+#dr:not(.wide) #tools .sp{display:none}
+/* 그리는 사람: 화면을 다 쓰는 가로 그림판. 폰이 세로면 통째로 90도 눕힌다 → 폰을 왼쪽으로 돌려 쥐면 똑바로 보임 (화면 회전 잠금과 상관없음) */
+#dr.wide{position:fixed;left:0;top:0;right:auto;bottom:auto;z-index:18;box-sizing:border-box;width:var(--L);height:var(--S);transform-origin:0 0;flex-direction:row;align-items:center;justify-content:center;gap:12px;touch-action:none;
+  background:repeating-linear-gradient(0deg,transparent 0 62px,rgba(140,80,30,.28) 62px 64px,rgba(255,255,255,.22) 64px 66px),linear-gradient(90deg,#e6b77f,#f0c794 45%,#e4b277);padding:0} /* 나무 책상 */
+#dr.wide.rot{transform:translateX(var(--S)) rotate(90deg)}
+#dr.wide #padBox{flex:0 0 auto;order:1;align-self:center;border-radius:10px}
+#dr.wide #side{order:2;flex:0 0 auto;width:var(--side);max-height:calc(var(--S) - 8px);display:flex;flex-direction:column;gap:7px;align-items:stretch;justify-content:center}
+#dr.wide #head{order:0;gap:6px} #dr.wide #head .t{display:none} #dr.wide #head .tm{flex:1;text-align:center;font-size:24px;padding:4px 10px}
+#dr.wide #wordBox .w{display:block;box-sizing:border-box;width:100%;padding:5px 8px;font-size:var(--wf,24px);line-height:1.15;white-space:nowrap;overflow:hidden}
+#wordBox .n{display:table;margin:8px auto 0;background:#fff;color:var(--navy);border-radius:999px;padding:4px 14px;font-size:15px}
+#dr.wide #fb,#dr.wide #mine{display:none}
+#dr.wide #tools{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;justify-items:center}
+html #dr.wide #tools button{width:var(--b);height:var(--b);min-width:0;padding:0;border-width:3px}
+html #dr.wide #tools button.act{grid-column:span 2;width:100%;border-radius:12px;font-size:14px}
+html #dr.wide #tools .wd.sp{visibility:hidden}
+html #dr:not(.wide) #flip{height:36px}
+html #dr.wide #flip{height:32px;font-size:13px;width:100%;padding:0}
+#side{display:contents}
+/* 맞히는 사람이 글자판을 올렸을 때(화면이 낮음): 글자 수와 시간을 한 줄로 모으고 그림을 크게 */
+#dr.short{gap:6px;padding-top:6px} #dr.short #head{position:absolute;right:8px;top:6px;z-index:2} #dr.short #head .t{display:none}
+#dr.short #wordBox{align-self:flex-start;max-width:calc(100% - 70px)} #dr.short #wordBox .h{font-size:min(22px,calc((100vw - 178px) / (var(--n,4) * 1.08)));padding:3px 12px 6px}
+#dr.short #mine{display:none} #dr.short #fb{position:absolute;left:50%;bottom:66px;transform:translateX(-50%);z-index:4;white-space:nowrap}
+#dr:not(.wide) #head{order:0} #dr:not(.wide) #wordBox{order:1} #dr:not(.wide) #guess{order:4} #dr:not(.wide) #fb{order:5} #dr:not(.wide) #pick{order:2} #dr:not(.wide) #padBox{order:3} #dr:not(.wide) #tools{order:4} #dr:not(.wide) #flip{order:5} #dr:not(.wide) #mine{order:6} #dr:not(.wide) #msg{order:7}
+body.dr-rot #pkFx{rotate:90deg;top:42%} /* 눕힌 화면에서는 큰 글씨도 같이 눕힘 */
+#turn{position:absolute;inset:0;z-index:3;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;pointer-events:none;color:var(--navy);font-weight:900;font-size:22px;text-align:center;opacity:0}
+#turn.on{animation:tn 2.6s ease-out}
+#turn i{display:block;width:46px;height:78px;border:5px solid var(--navy);border-radius:11px;background:#fff;animation:tp 1.3s ease-in-out infinite alternate}
+#turn span{background:rgba(255,255,255,.92);border-radius:16px;padding:6px 16px}
+@keyframes tn{0%,78%{opacity:1}100%{opacity:0}}
+@keyframes tp{0%,20%{transform:rotate(-90deg)}80%,100%{transform:rotate(0)}}
 </style>
 </head>
 <body>
@@ -95,13 +138,13 @@ const clock = PK.clock;
 const myId = () => PK.me && PK.me.id;
 const isDrawer = () => PK.phase.phase === 'play' && PK.phase.drawer === myId();
 $('#stage').insertAdjacentHTML('afterbegin', `<div id="dr">
-  <div id="head"><span class="t" id="hT"></span><span class="tm" id="hTm"></span></div>
+  <div id="side"><div id="head"><span class="t" id="hT"></span><span class="tm" id="hTm"></span></div>
   <div id="wordBox"></div>
+  <div id="tools" class="hidden"></div><button id="flip" type="button" class="hidden"></button></div>
   <form id="guess" class="hidden" autocomplete="off"><input id="gIn" maxlength="20" placeholder="정답을 입력!" enterkeyhint="send" autocapitalize="off" autocorrect="off" spellcheck="false"><button>보내기</button></form>
   <div id="fb"></div>
   <div id="pick" class="hidden"></div>
-  <div id="padBox" class="hidden"><canvas id="pad"></canvas><div id="padOver"></div></div>
-  <div id="tools" class="hidden"></div>
+  <div id="padBox" class="hidden"><canvas id="pad"></canvas><div id="padOver"></div><div id="turn"><i></i><span>폰을 옆으로 돌려서 크게 그려요!</span></div></div>
   <div id="mine"></div>
   <div id="msg" class="hidden"></div>
 </div>`);
@@ -128,8 +171,8 @@ function render() {
   // 단어/힌트
   let wb = '';
   if (play && sub === 'draw' && drawer && myWord) wb = `<span class="w">${esc(myWord)}</span>`;
-  else if (play && sub === 'draw' && p.hint) wb = `<div class="h">${p.hint.map(c => c === ' ' ? '<i class="sp"></i>' : `<i>${c === '_' ? '&nbsp;' : esc(c)}</i>`).join('')}<small>${p.wordLen}글자</small></div>`;
-  else if (play && sub === 'reveal') wb = `<span class="w">${esc(p.word || '')}</span>`;
+  else if (play && sub === 'draw' && p.hint) wb = `<div class="h" style="--n:${p.hint.length}">${p.hint.map(c => c === ' ' ? '<i class="sp"></i>' : `<i>${c === '_' ? '&nbsp;' : esc(c)}</i>`).join('')}<small>${p.wordLen}글자</small></div>`;
+  else if (play && sub === 'reveal') wb = `<span class="w">${esc(p.word || '')}</span>${drawer ? `<div class="n">${(p.hits || []).length ? `${p.hits.length}명이 맞혔어요!` : '아무도 못 맞혔어요'}</div>` : ''}`;
   $('#wordBox').innerHTML = wb;
   $('#padOver').textContent = play && sub === 'pick' ? '그림을 기다리는 중… ✏️' : '';
   $('#mine').innerHTML = play && sub === 'draw' && !drawer ? mine.slice(-6).map(m => `<span>${esc(m)}</span>`).join('') : '';
@@ -138,15 +181,23 @@ function render() {
     msg.classList.remove('hidden');
     msg.innerHTML = `<div class="card"><h3>🎨 그림 맞히기</h3><ol><li>내 차례가 오면 <b class="hy">단어 3개 중 하나</b>를 골라 폰에 그려요 (글자 쓰기 금지!)</li><li>다른 친구 차례에는 그림을 보고 <b class="hy">정답을 입력</b></li><li>빨리 맞힐수록 점수가 높아요</li><li>내 그림을 많이 맞히면 나도 점수!</li></ol></div>`;
   } else msg.classList.add('hidden');
-  sizePad();
+  const w = play && drawer && (sub === 'draw' || sub === 'reveal') && wantWide(); $('#dr').classList.toggle('wide', w); $('#dr').classList.toggle('g', play && !w);
+  $('#dr').classList.toggle('short', canGuess && $('#stage').clientHeight < 430);
+  $('#flip').classList.toggle('hidden', !(play && drawer && sub === 'draw')); $('#flip').textContent = w ? '📱 세로로 보기' : '⤢ 옆으로 돌려 크게 그리기';
+  if (w && !wasWide && sub === 'draw' && innerHeight > innerWidth) { const e = $('#turn'); e.classList.remove('on'); void e.offsetWidth; e.classList.add('on'); }
+  wasWide = w; if (!w) document.body.classList.remove('dr-rot'); sizePad();
 }
+/* 그리는 사람은 처음부터 크게(옆으로). '세로로 보기' 를 고르면 이 폰에 기억 */
+let wasWide = false;
+const wantWide = () => { try { return localStorage.getItem('sumus-dr-wide') !== '0'; } catch (e) { return true; } };
+$('#flip').addEventListener('click', () => { if (cur) return; try { localStorage.setItem('sumus-dr-wide', wantWide() ? '0' : '1'); } catch (e) { } PK.sfx('tap'); render(); });
 $('#pick').addEventListener('click', (e) => { const b = e.target.closest('button[data-i]'); if (!b) return; PK.act('pick', { i: +b.dataset.i }); PK.sfx('tap'); opts = null; render(); });
 
 /* 도구 */
 function paintTools() {
   $('#tools').innerHTML = INK.map((c, i) => `<button data-c="${i}" class="${i === ink ? 'on' : ''}" style="background:${c}">${i === 7 ? '🧽' : ''}</button>`).join('')
     + WID.map((w, i) => `<button class="wd ${i === wid ? 'on' : ''}" data-w="${i}"><i style="width:${[6, 12, 22][i]}px;height:${[6, 12, 22][i]}px"></i></button>`).join('')
-    + `<button class="act" data-a="undo">↩ 되돌리기</button><button class="act" data-a="clear">🗑 지우기</button>`;
+    + '<button class="wd sp" tabindex="-1" aria-hidden="true"></button>' + `<button class="act" data-a="undo">↩ 되돌리기</button><button class="act" data-a="clear">🗑 지우기</button>`;
 }
 paintTools();
 $('#tools').addEventListener('click', (e) => {
@@ -161,20 +212,34 @@ $('#tools').addEventListener('click', (e) => {
 /* 그림판 */
 const pad = $('#pad'), pctx = pad.getContext('2d');
 let PW = 0, PH = 0;
+let rot = false; // 그림판을 90도 눕혔는지
 function sizePad() {
-  const box = $('#padBox'); if (box.classList.contains('hidden')) return;
-  const dr = $('#dr').getBoundingClientRect(); let used = 0;
-  for (const el of $('#dr').children) if (el !== box && !el.classList.contains('hidden')) used += el.getBoundingClientRect().height + 8;
-  let w = dr.width - 20, h = w * 0.75; const maxH = dr.height - used - 30;
-  if (h > maxH) { h = Math.max(120, maxH); w = h / 0.75; }
+  const box = $('#padBox'), D = $('#dr'); if (box.classList.contains('hidden')) return;
+  let w, h; rot = false;
+  if (D.classList.contains('wide')) { // 화면 전체: 그림 4:3 을 가장 크게, 남는 폭은 도구 칸
+    const vw = innerWidth, vh = innerHeight, L = Math.max(vw, vh), S = Math.min(vw, vh); rot = vh > vw;
+    const inset = safe(), M = rot ? 16 : 7, avail = L - inset; // M = 테두리 자리. 눕혔을 때는 폰 양옆 가장자리 쓸기(뒤로 가기)와 안 겹치게 조금 더
+    let side = Math.max(148, Math.min(220, avail - (S - M * 2) / 0.75 - 34)); w = Math.min((S - M * 2) / 0.75, avail - side - 34); h = w * 0.75;
+    const b = Math.min(44, (side - 18) / 4, (S - 8 - 44 - 46 - 32 - 5 * 7 - 24) / 5); // 단추 크기: 5줄이 높이 안에 들어가게
+    const st = D.style; st.setProperty('--L', L + 'px'); st.setProperty('--S', S + 'px'); st.setProperty('--side', side + 'px'); st.setProperty('--b', Math.floor(b) + 'px'); st.paddingLeft = inset + 'px';
+    const n = [...(myWord || PK.phase.word || '')].reduce((a, c) => a + (c.charCodeAt(0) > 255 ? 1 : 0.62), 0); st.setProperty('--wf', Math.max(14, Math.min(28, (side - 22) / Math.max(1, n))) + 'px');
+  } else {
+    const dr = D.getBoundingClientRect(); let used = 0; D.style.paddingLeft = '';
+    for (const el of [...D.children, ...$('#side').children]) if (el !== box && el.id !== 'side' && !el.classList.contains('hidden') && el.offsetHeight && getComputedStyle(el).position !== 'absolute') used += el.offsetHeight + 8;
+    w = dr.width - 20; h = w * 0.75; const maxH = dr.height - used - 24;
+    if (h > maxH) { h = Math.max(120, maxH); w = h / 0.75; }
+  }
+  D.classList.toggle('rot', rot); document.body.classList.toggle('dr-rot', rot);
   w = Math.floor(w); h = Math.floor(w * 0.75);
   if (w === PW && h === PH) return;
   PW = w; PH = h; const k = Math.min(2, devicePixelRatio || 1);
   pad.width = w * k; pad.height = h * k; pad.style.width = w + 'px'; pad.style.height = h + 'px';
   redraw();
 }
-addEventListener('resize', () => { PW = 0; sizePad(); });
-if (window.visualViewport) visualViewport.addEventListener('resize', () => { PW = 0; sizePad(); });
+const safe = () => { const e = safe.e || (safe.e = document.body.appendChild(Object.assign(document.createElement('div'), { style: 'position:fixed;visibility:hidden;width:0;height:env(safe-area-inset-top);padding-left:env(safe-area-inset-left)' }))); return Math.max(e.offsetHeight, e.offsetWidth); }; // 노치 자리
+const reSize = () => { PW = 0; render(); }; // 폰을 돌리거나 글자판이 올라왔을 때
+addEventListener('resize', reSize);
+if (window.visualViewport) visualViewport.addEventListener('resize', reSize);
 function redraw() { pctx.setTransform(1, 0, 0, 1, 0, 0); pctx.clearRect(0, 0, pad.width, pad.height); for (const s of strokes) drawStroke(s, 0); }
 function drawStroke(s, from) {
   const k = pad.width / 1000, yk = pad.height / 750, P = s.pts;
@@ -185,7 +250,11 @@ function drawStroke(s, from) {
   for (let i = from + 2; i < P.length; i += 2) pctx.lineTo(P[i] * k, P[i + 1] * yk);
   pctx.stroke();
 }
-const toPt = (e) => { const r = pad.getBoundingClientRect(); return [Math.round(Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)) * 1000), Math.round(Math.max(0, Math.min(1, (e.clientY - r.top) / r.height)) * 750)]; };
+// 손가락 자리 → 그림 좌표 (0~1000, 0~750). 눕힌 화면에서는 아래쪽 = 그림의 오른쪽, 왼쪽 = 그림의 아래
+const toPt = (e) => {
+  const r = pad.getBoundingClientRect(), u = (e.clientX - r.left) / r.width, v = (e.clientY - r.top) / r.height, x = rot ? v : u, y = rot ? 1 - u : v;
+  return [Math.round(Math.max(0, Math.min(1, x)) * 1000), Math.round(Math.max(0, Math.min(1, y)) * 750)];
+};
 pad.addEventListener('pointerdown', (e) => {
   if (!isDrawer() || PK.phase.sub !== 'draw') return;
   e.preventDefault(); pad.setPointerCapture(e.pointerId);
@@ -200,6 +269,7 @@ pad.addEventListener('pointermove', (e) => {
   }
   if (cur.pts.length > 2) { drawStroke(cur, cur.drawn); cur.drawn = cur.pts.length - 2; }
 });
+pad.addEventListener('touchstart', (e) => { if (isDrawer() && PK.phase.sub === 'draw') e.preventDefault(); }, { passive: false }); // 아이폰: 가장자리에서 시작한 획이 뒤로 가기가 되지 않게
 const endStroke = () => { if (!cur) return; flush(); cur = null; };
 pad.addEventListener('pointerup', endStroke); pad.addEventListener('pointercancel', endStroke);
 function flush() {

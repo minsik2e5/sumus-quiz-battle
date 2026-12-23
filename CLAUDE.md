@@ -28,6 +28,7 @@
   - PART 9 섬 땅따먹기 `/ld` · `/lp` — `ld.js`, `docs/ld-protocol.md` (팀 2~4, 우리 땅 옆 칸만, 상대 칸은 튼튼함만큼 눌러야 뺏음)
     - 선생님 화면은 구운 무대: `tools/blender/stage/ld_bake.py`(bg·atlas) → `ld_pack.py` → `public/img/baked/ld/`. 48° 정사영, 좌표 식은 파이썬과 ld-host.html `BK` 가 같아야 하고, 지도(`ld.js` MAP)를 바꾸면 다시 구워야 함(안 맞으면 예전 화면으로 나옴)
   - PART 10 그림 맞히기 `/dr` · `/dp` — `dr.js`, `docs/dr-protocol.md` (사람만 그림, 단어는 그리는 폰에만, 기본 단어는 묶음 8개(cfg `cats`), 선생님 단어는 PC localStorage `sumus-dr:words` + 이름 붙인 묶음 `sumus-dr:packs`)
+    - 선생님 화면은 구운 바닷가 화실(`dr_bake.py` → `img/baked/dr/`, 이젤이 종이 자리에 맞춰짐). 그리는 폰은 화면 전체를 90도 눕혀 씀(`rot`, 좌표 변환은 dr-play.html `toPt` 한곳, 「세로로 보기」는 폰에 기억)
 - 꾸미기 바탕: 세로 화면 `img/deco/avbg.webp`, 가로로 넓은 화면(PC) `img/deco/avbgw.webp` (avatar.html media query)
 - 캐릭터: 말랑 워드 레이스(`word-race` 브랜치)의 3D 클레이 동물을 `public/clay/` 에 복사해 씀. `public/clay/av.js`(AV.draw: three.js 로 자세별 그림을 한 번 만들어 2D 캔버스에 drawImage, 휴대폰 게임 중에는 lazy 로 새 그림 안 만듦), 꾸미기 화면 `/avatar`(public/avatar.html + clay/editor.js, 아이템 전부 열림), 학생 폰 localStorage `sumus-island-av` → 입장 때 `av` 로 보냄 → 서버 `avatar.js` cleanAv 로 정리해 roster·결과·리그에 실어 보냄(봇은 randomAv)
 - 이름표: `public/tags.js`(TAGS) — 모여 있어도 이름표끼리 비켜서고 머리까지 선으로 이어 줌(그리기만, 서버 위치 그대로). 퀴즈쇼·무궁화가 씀. 무궁화는 11명마다 한 줄씩 늘려 세움(mg-host.html `layoutRows`)
