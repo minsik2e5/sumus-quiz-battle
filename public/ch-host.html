@@ -41,6 +41,7 @@
 
 <script src="/socket.io/socket.io.js"></script>
 <script src="/clay/av.js"></script>
+<script src="/clay/backdrop.js"></script>
 <script src="/clay/live3d.js"></script>
 <script src="/common.js"></script>
 <script src="/ceremony.js"></script>
@@ -180,7 +181,7 @@ const angLerp = (a, b, u) => { let d = ((b - a + Math.PI) % (Math.PI * 2) + Math
 function shell(x, y, s, open, tint) { // 조개 의자
   ctx.save(); ctx.translate(x, y);
   const sc = open ? 1 : 0.72; ctx.scale(s * sc, s * sc);
-  ctx.fillStyle = 'rgba(0,30,60,.2)'; ctx.beginPath(); ctx.ellipse(0, 2, 1.05, 0.3, 0, 0, 6.29); ctx.fill();
+  ctx.fillStyle = 'rgba(0,30,60,.2)'; ctx.beginPath(); ctx.ellipse(0, 0.14, 1.05, 0.3, 0, 0, 6.29); ctx.fill();
   const g = ctx.createLinearGradient(0, -1.1, 0, 0.2);
   g.addColorStop(0, open ? '#fff3f6' : '#e9e4ea'); g.addColorStop(1, open ? (tint || '#ff9ab4') : '#b8b0bd');
   ctx.fillStyle = g; ctx.strokeStyle = open ? '#d9577a' : '#8d8492'; ctx.lineWidth = 0.07;
@@ -199,15 +200,20 @@ function frame(now) {
   const t = now / 1000, P = HK.phase, ph = P.phase, lobby = ph === 'lobby', sub = ph === 'play' ? P.sub : '';
   const x0 = lobby ? Math.min(W * 0.33, 520) : 0, cx = (x0 + W) / 2, half = (W - x0) / 2;
   const cy = H * 0.64, horizon = H * 0.3;
-  SCENE.sky(ctx, W, H, horizon, t);
-  SCENE.sea(ctx, W, H, horizon, t);
-  SCENE.island(ctx, cx, cy, half * 0.96, H * 0.29, { grass: 0.86 });
-  SCENE.palm(ctx, cx - half * 0.9, H * 0.52, H * 0.2, t, false);
-  SCENE.palm(ctx, cx + half * 0.9, H * 0.52, H * 0.2, t, true);
+  const rxC = half * 0.64, ryC = H * 0.215;
+  // 배경: 구운 3D 점토 원형 무대 (/clay/bd-ch.js, 캐릭터와 같은 카메라). 굽는 중·실패·?bg=2d 면 예전 2D
+  const bg3 = window.BACKDROP && BACKDROP.get('ch', { u: H / 10, gy: H * 0.5, cx, cy, half, rx: rxC, ry: ryC, hz: H * 0.27 }, W, H, DPR);
+  if (bg3) ctx.drawImage(bg3, 0, 0, W, H);
+  else {
+    SCENE.sky(ctx, W, H, horizon, t);
+    SCENE.sea(ctx, W, H, horizon, t);
+    SCENE.island(ctx, cx, cy, half * 0.96, H * 0.29, { grass: 0.86 });
+    SCENE.palm(ctx, cx - half * 0.9, H * 0.52, H * 0.2, t, false);
+    SCENE.palm(ctx, cx + half * 0.9, H * 0.52, H * 0.2, t, true);
+  }
   const all = [...ents.values()];
   const ins = all.filter(e => e.p.state === 'in' || ph === 'lobby' || ph === 'ready'), outs = all.filter(e => !ins.includes(e));
   const n = Math.max(1, ins.length);
-  const rxC = half * 0.64, ryC = H * 0.215;
   const per = 2 * Math.PI * Math.sqrt((rxC * rxC + ryC * ryC) / 2);
   const hgt = clamp(per / n * 1.15, H * 0.075, H * 0.15);
   // 의자 고리

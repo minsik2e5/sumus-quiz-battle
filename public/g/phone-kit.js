@@ -77,6 +77,8 @@ window.PK = (() => {
   function build(o) {
     const st = document.createElement('style'); st.textContent = CSS; document.head.appendChild(st);
     document.body.classList.add('th-body', 'th-phone');
+    // 게임별 배경 그림 (PC 에서 미리 구운 3D 점토 섬 한 장 — 폰은 그림만 받음)
+    if (o.bg !== false) document.documentElement.style.setProperty('--ph-img', `url(/img/phone/${o.bg || o.kind}.webp)`);
     document.body.insertAdjacentHTML('afterbegin', `
     <section id="join"><div class="jbox th-card">
       <h1>SUMUS ISLAND · PART ${o.no}</h1><h2>${esc(o.title)} ${o.emoji || ''}</h2>

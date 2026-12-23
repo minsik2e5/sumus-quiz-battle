@@ -11,13 +11,14 @@
 <style>
 #dr{position:absolute;inset:0;display:flex;flex-direction:column;align-items:stretch;padding:8px 10px calc(8px + env(safe-area-inset-bottom));gap:8px}
 #head{display:flex;align-items:center;justify-content:space-between;gap:8px;color:#fff;font-weight:900}
-#head .t{font-size:15px;opacity:.9}
-#head .tm{font-variant-numeric:tabular-nums;background:rgba(0,0,0,.3);border-radius:999px;padding:3px 12px;font-size:18px}
+#head .t{font-size:15px;background:rgba(6,22,46,.72);border-radius:999px;padding:5px 12px}
+#head .t:empty{visibility:hidden}
+#head .tm{font-variant-numeric:tabular-nums;background:rgba(6,22,46,.72);border-radius:999px;padding:3px 12px;font-size:18px}
 #head .tm.warn{background:#ff4d6d}
 #head .tm:empty{display:none}
 #wordBox{text-align:center;font-weight:900;color:#fff}
 #wordBox .w{display:inline-block;background:var(--gold);color:var(--navy);border-radius:16px;padding:4px 18px;font-size:min(9vw,36px);box-shadow:0 5px 0 #c98f00}
-#wordBox .h{display:flex;gap:6px;justify-content:center;align-items:flex-end;font-size:min(8vw,32px)}
+#wordBox .h{display:inline-flex;background:rgba(6,22,46,.72);border-radius:18px;padding:4px 16px 8px;gap:6px;justify-content:center;align-items:flex-end;font-size:min(8vw,32px)}
 #wordBox .h i{font-style:normal;min-width:.9em;height:1.15em;border-bottom:4px solid #fff;line-height:1.15}
 #wordBox .h i.sp{border:none;min-width:.4em}
 #wordBox .h small{font-size:13px;opacity:.85;margin-left:6px;align-self:center}
@@ -25,7 +26,7 @@
 #guess input{flex:1;min-width:0;border:3px solid #fff;border-radius:16px;padding:10px 14px;font:800 19px Pretendard,sans-serif;background:#fff;color:var(--navy)}
 #guess input:focus{outline:none;border-color:var(--gold)}
 #guess button{background:var(--gold);color:var(--navy);border-radius:16px;padding:0 18px;font-weight:900;font-size:18px;box-shadow:0 4px 0 #c98f00}
-#fb{min-height:22px;text-align:center;font-weight:900;font-size:16px;color:#fff}
+#fb{min-height:22px;text-align:center;font-weight:900;font-size:16px;color:#fff;text-shadow:0 1px 0 rgba(0,0,0,.5),0 0 8px rgba(6,22,46,.9)}
 #fb.close{color:#ffe15a}#fb.ok{color:#7dffb0;font-size:20px}
 #padBox{position:relative;align-self:center;border-radius:18px;background:#fffdf6;box-shadow:0 6px 0 rgba(0,0,0,.2),0 0 0 5px #f2d590;overflow:hidden}
 #pad{display:block;touch-action:none}
@@ -39,7 +40,7 @@
 #pick{display:flex;flex-direction:column;gap:12px;align-items:stretch;margin-top:10px}
 #pick button{font-size:min(8vw,30px);padding:16px}
 #mine{display:flex;flex-wrap:wrap;gap:6px;justify-content:center}
-#mine span{background:rgba(255,255,255,.18);color:#fff;border-radius:999px;padding:3px 10px;font-weight:800;font-size:13px}
+#mine span{background:rgba(6,22,46,.7);color:#fff;border-radius:999px;padding:3px 10px;font-weight:800;font-size:13px}
 #msg{color:#fff;text-align:center}
 #msg .card{background:rgba(6,30,52,.92);border:3px solid var(--gold);border-radius:20px;padding:14px 16px}
 #msg h3{margin:0 0 8px;font-size:min(7vw,28px);font-weight:900;color:#ffe15a}

@@ -58,6 +58,7 @@ body.brk #num{visibility:hidden}
 
 <script src="/socket.io/socket.io.js"></script>
 <script src="/clay/av.js"></script>
+<script src="/clay/backdrop.js"></script>
 <script src="/clay/live3d.js"></script>
 <script src="/common.js"></script>
 <script src="/ceremony.js"></script>
@@ -186,12 +187,12 @@ function paintAlive() {
 /* ── 그리기 ── */
 const cv = $('#cv'), ctx0 = cv.getContext('2d');
 let ctx = ctx0;   // 3D 캐릭터가 켜지면 캐릭터 위에 그릴 것(말풍선·이름표·하트)은 LIVE3D 위 캔버스(oc)로 바꿔 그림
-// 실시간 3D 캐릭터 (docs/live3d.md): 배경은 2D 섬 그림 → 그 바닥에 맞춘 정사영 카메라 (깊이에 따라 크기 안 바뀜 = 2D 와 같음)
-//   1칸 = H/9 px, 원점 = 화면 (W/2, H*0.72), 22° 내려다봄. 발 자리·크기는 2D 계산 그대로 put 에 넘김
-window.LIVE3D && LIVE3D.init({ kind: 'nc', under: cv,
-  camera: (H3, w, h, P) => H3.orthoCam(w, h, P.u, P.gy, 22 * Math.PI / 180),
-  light: (L) => { L.sun.color.set('#fff1d6'); L.sun.position.set(-5, 10, 7); L.hemi.color.set('#eaf6ff'); },
-  shadow: { opacity: .22, color: '#0a2a40' } });
+// 실시간 3D 캐릭터 (docs/live3d.md). 카메라·빛은 구운 배경 bd-nc.js 와 같은 함수(ncCam·ncLight) → 캐릭터가 구운 섬 광장 위에 정확히 선다
+//   정사영 (깊이에 따라 크기 안 바뀜 = 2D 와 같음): 1칸 = H/9 px, 원점 = 화면 (W/2, H*0.72), 22° 내려다봄. 발 자리·크기는 2D 계산 그대로 put 에 넘김
+if (window.LIVE3D) import('/clay/bd-nc.js').then((m) => LIVE3D.init({ kind: 'nc', under: cv,
+  camera: (H3, w, h, P) => m.ncCam(H3, w, h, P),
+  light: (L) => m.ncLight(L),
+  shadow: { opacity: .22, color: '#0a2a40' } })).catch((e) => console.warn('[nc] 3D 캐릭터 준비 실패', e));
 let W = 0, H = 0, DPR = 1;
 function resize() { DPR = Math.min(2, devicePixelRatio || 1); W = innerWidth; H = innerHeight; cv.width = W * DPR; cv.height = H * DPR; ctx0.setTransform(DPR, 0, 0, DPR, 0, 0); }
 addEventListener('resize', resize); resize();
@@ -200,14 +201,19 @@ function frame(now) {
   requestAnimationFrame(frame);
   const t = now / 1000, P = HK.phase, ph = P.phase, lobby = ph === 'lobby';
   const x0 = lobby ? Math.min(W * 0.33, 520) : 0, cx = (x0 + W) / 2, half = (W - x0) / 2;
-  const horizon = H * 0.34;
-  SCENE.sky(ctx, W, H, horizon, t);
-  SCENE.sea(ctx, W, H, horizon, t);
-  SCENE.island(ctx, cx, H * 0.7, half * 0.96, H * 0.25, { grass: 0.86 });
-  SCENE.palm(ctx, cx - half * 0.88, H * 0.58, H * 0.2, t, false);
-  SCENE.palm(ctx, cx + half * 0.88, H * 0.58, H * 0.2, t, true);
+  const horizon = H * 0.34, cam3 = { u: Math.round(H / 9), gy: Math.round(H * 0.72) };
+  // 배경: 구운 3D 섬 광장(bd-nc.js, 화면 가운데 고정 — 대기실에서도 다시 굽지 않음) · 굽는 중/실패/?bg=2d 면 예전 2D 그림
+  const bg3 = window.BACKDROP && BACKDROP.get('nc', { u: cam3.u, gy: cam3.gy, hz: Math.round(horizon) }, W, H, DPR);
+  if (bg3) ctx.drawImage(bg3, 0, 0, W, H);
+  else {
+    SCENE.sky(ctx, W, H, horizon, t);
+    SCENE.sea(ctx, W, H, horizon, t);
+    SCENE.island(ctx, cx, H * 0.7, half * 0.96, H * 0.25, { grass: 0.86 });
+    SCENE.palm(ctx, cx - half * 0.88, H * 0.58, H * 0.2, t, false);
+    SCENE.palm(ctx, cx + half * 0.88, H * 0.58, H * 0.2, t, true);
+  }
   // 여기부터 캐릭터 + 캐릭터 앞 것: 3D 가 켜져 있으면 위 캔버스에
-  const oc = window.LIVE3D && LIVE3D.begin(W, H, DPR, { u: Math.round(H / 9), gy: Math.round(H * 0.72) });
+  const oc = window.LIVE3D && LIVE3D.begin(W, H, DPR, cam3);
   if (oc) { oc.setTransform(ctx0.getTransform()); ctx = oc; }
   // 캐릭터 배치: 섬 위에 줄줄이 (최대 3줄, 뒷줄은 살짝 좁게)
   const all = [...ents.values()], n = all.length;

@@ -13,7 +13,7 @@ html,body{margin:0;height:100%;font-family:Pretendard,'Apple SD Gothic Neo',sans
 input{-webkit-user-select:text;user-select:text}
 button{font:inherit;border:0;cursor:pointer}
 .hidden{display:none!important}
-#join{position:fixed;inset:0;overflow:auto;display:grid;place-items:center;padding:24px;background:linear-gradient(#5fb8f0,#0f5e93)}
+#join{position:fixed;inset:0;overflow:auto;display:grid;place-items:center;padding:24px;background:url(/img/phone/mg.webp) center bottom/cover no-repeat,linear-gradient(#5fb8f0,#0f5e93)}
 .jbox{width:100%;max-width:380px;background:#fff;border-radius:24px;border:5px solid var(--gold);box-shadow:0 8px 0 var(--gold2);padding:22px 20px}
 .jbox h1{margin:0;font-size:13px;font-weight:800;color:var(--muted)}
 .jbox h2{margin:2px 0 14px;font-size:22px;font-weight:900;color:var(--navy)}
@@ -28,25 +28,26 @@ button{font:inherit;border:0;cursor:pointer}
 .conn{display:flex;align-items:center;justify-content:center;gap:6px;font-size:12.5px;font-weight:700;color:var(--muted)}
 .conn i{width:8px;height:8px;border-radius:50%;background:var(--yellow)}.conn.ok i{background:var(--green)}.conn.bad i{background:var(--red)}
 
-#game{position:fixed;inset:0;display:flex;flex-direction:column;padding:calc(10px + env(safe-area-inset-top)) 14px calc(14px + env(safe-area-inset-bottom));background:#123b66;transition:background .15s;color:#fff}
-#game.go{background:#14905a}#game.stop{background:#c42a43}#game.warn{background:#d98a0c}#game.wait{background:#123b66}#game.done{background:#0b2a4a}
+#game{position:fixed;inset:0;display:flex;flex-direction:column;padding:calc(10px + env(safe-area-inset-top)) 14px calc(14px + env(safe-area-inset-bottom));--tint:rgba(18,59,102,.5);background:linear-gradient(var(--tint),var(--tint)),url(/img/phone/mg.webp) center bottom/cover no-repeat,#123b66;color:#fff}
+/* 배경 = 미리 구운 3D 점토 섬 그림 + 상태 색 덮개 (달려=초록 · 멈춰=빨강 은 진하게 → 한눈에 구분) */
+#game.go{--tint:rgba(20,144,90,.8)}#game.stop{--tint:rgba(196,42,67,.84)}#game.warn{--tint:rgba(217,138,12,.8)}#game.wait{--tint:rgba(18,59,102,.5)}#game.done{--tint:rgba(11,42,74,.6)}
 .top{display:flex;align-items:center;gap:8px}
 .me{display:flex;align-items:center;gap:8px;background:rgba(0,0,0,.25);border-radius:999px;padding:6px 14px 6px 6px;font-weight:900}
 .me i{width:22px;height:22px;border-radius:50%;border:2px solid #fff}
 .pill{margin-left:auto;background:rgba(0,0,0,.25);border-radius:999px;padding:7px 12px;font-weight:900;font-size:14px}
 .syl{display:flex;justify-content:center;gap:4px;margin:14px 0 4px}
-.syl span{width:8.4vw;max-width:34px;aspect-ratio:1;border-radius:8px;background:rgba(255,255,255,.2);display:grid;place-items:center;font-weight:900;font-size:min(4.6vw,19px);color:rgba(255,255,255,.5)}
+.syl span{width:8.4vw;max-width:34px;aspect-ratio:1;border-radius:8px;background:rgba(6,22,46,.32);display:grid;place-items:center;font-weight:900;font-size:min(4.6vw,19px);color:rgba(255,255,255,.6)}
 .syl span.on{background:#fff;color:var(--navy)}
 #say{text-align:center;font-weight:900;font-size:min(15vw,72px);line-height:1.1;margin-top:2vh;text-shadow:0 4px 0 rgba(0,0,0,.18)}
 #sub{text-align:center;font-weight:800;font-size:16px;opacity:.9;min-height:22px}
-.prog{position:relative;height:16px;border-radius:999px;background:rgba(255,255,255,.22);margin:2.4vh 6px 0}
+.prog{position:relative;height:16px;border-radius:999px;background:rgba(6,22,46,.3);box-shadow:0 0 0 2px rgba(255,255,255,.35);margin:2.4vh 6px 0}
 .prog b{position:absolute;left:0;top:0;bottom:0;border-radius:999px;background:#fff;width:0;transition:width .12s linear}
 .prog .flag{position:absolute;right:-6px;top:-10px;font-size:22px}
 .prog .dot{position:absolute;top:50%;width:26px;height:26px;margin:-13px 0 0 -13px;border-radius:50%;border:3px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,.3);transition:left .12s linear}
 .space{flex:1}
 #runBtn{align-self:center;width:min(62vw,280px);aspect-ratio:1;border-radius:50%;background:#fff;color:var(--navy);font-weight:900;font-size:min(7vw,30px);line-height:1.25;box-shadow:0 12px 0 rgba(0,0,0,.25);touch-action:none;transition:transform .06s}
 #runBtn.down{transform:translateY(8px) scale(.97);box-shadow:0 4px 0 rgba(0,0,0,.25);background:#ffe15a}
-#runBtn:disabled{opacity:.45}
+#runBtn:disabled{background:#d5dee8;color:#7a8aa0}
 #runBtn small{display:block;font-size:.5em;font-weight:800;opacity:.6}
 #over{position:fixed;inset:0;display:grid;place-items:center;text-align:center;z-index:10;padding:24px;color:#fff}
 #over .b{font-size:min(16vw,76px);font-weight:900;text-shadow:0 5px 0 rgba(0,0,0,.2)}

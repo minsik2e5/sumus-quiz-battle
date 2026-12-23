@@ -43,6 +43,7 @@
 
 <script src="/socket.io/socket.io.js"></script>
 <script src="/clay/av.js"></script>
+<script src="/clay/backdrop.js"></script>
 <script src="/clay/live3d.js"></script>
 <script src="/common.js"></script>
 <script src="/ceremony.js"></script>
@@ -143,44 +144,75 @@ addEventListener('resize', resize); resize();
 HK.live3d(cv, { elev: 32 });
 const disp = new Map();   // id → 화면에 보이는 발 자리 (칸을 옮기면 톡 뛰어 건너감)
 
-function frame(now) {
-  requestAnimationFrame(frame);
-  const t = now / 1000, P = HK.phase, ph = P.phase, lobby = ph === 'lobby';
-  // 바다 배경
+// 지도 배치 (대기실은 왼쪽 패널 옆, 게임은 가운데)
+function layout(lobby) {
+  const x0 = lobby ? Math.min(W * 0.33, 520) : 0;
+  const cs = Math.floor(Math.min((H - (lobby ? 130 : 200)) / map.h, (W - x0) * (lobby ? 0.8 : 0.42) / map.w));
+  const mw = cs * map.w, mh = cs * map.h, ox = Math.round(x0 + (W - x0 - mw) / 2), oy = Math.round(lobby ? (H - mh) / 2 : 104 + (H - 104 - 84 - mh) / 2);
+  return { cs, mw, mh, ox, oy };
+}
+// 3D 배경에 넘기는 배치 값 (bd-ld.js 참고)
+const bgP = (L, lobby) => ({ ox: L.ox, oy: L.oy, cs: L.cs, mw: map.w, mh: map.h, land: map.land.join(''), pad: L.cs * 0.06, side: L.cs * 0.12, lobby: lobby ? 1 : 0 });
+function drawSea2d(t) {
   const g = ctx.createLinearGradient(0, 0, 0, H); g.addColorStop(0, '#2fb6e8'); g.addColorStop(1, '#0d6aa6');
   ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
   ctx.strokeStyle = 'rgba(255,255,255,.18)'; ctx.lineWidth = 3;
   for (let k = 0; k < 14; k++) { const y = (k / 14) * H + Math.sin(t + k) * 6; ctx.beginPath(); for (let x = 0; x <= W; x += 40) ctx.lineTo(x, y + Math.sin(x / 90 + t * 1.5 + k) * 5); ctx.stroke(); }
-  if (!map || !map.land) return;
-  const x0 = lobby ? Math.min(W * 0.33, 520) : 0;
-  const cs = Math.floor(Math.min((H - (lobby ? 130 : 200)) / map.h, (W - x0) * (lobby ? 0.8 : 0.42) / map.w));
-  const mw = cs * map.w, mh = cs * map.h, ox = Math.round(x0 + (W - x0 - mw) / 2), oy = Math.round(lobby ? (H - mh) / 2 : 104 + (H - 104 - 84 - mh) / 2);
-  // 양옆 작은 야자수 섬 (지도 칸을 가리지 않는 바다 위)
-  if (!lobby) {
-    const sx = Math.min(ox * 0.5, ox - cs * 2.2);
-    for (const [ix, iy, fl] of [[sx, oy + mh * 0.62, false], [W - sx, oy + mh * 0.38, true]]) {
-      if (ix < cs * 1.6 || ix > W - cs * 1.6) continue;
-      SCENE.island(ctx, ix, iy, cs * 1.7, cs * 0.75, { grass: 0.6 });
-      SCENE.palm(ctx, ix + (fl ? cs * 0.3 : -cs * 0.3), iy, cs * 1.9, t, fl);
+}
+
+function frame(now) {
+  requestAnimationFrame(frame);
+  const t = now / 1000, P = HK.phase, ph = P.phase, lobby = ph === 'lobby';
+  if (!map || !map.land) { drawSea2d(t); return; }
+  const L = layout(lobby), { cs, mw, mh, ox, oy } = L;
+  // 3D 점토 배경 (바다·모래섬·빈 땅 타일·야자수 섬) — 대기실/게임은 배치가 달라 따로 구워 둠. 배치가 꼭 맞는 그림일 때만 씀
+  const bgKind = lobby ? 'ldl' : 'ld';
+  const bg3 = window.BACKDROP && BACKDROP.get(bgKind, bgP(L, lobby), W, H, DPR);
+  const b3 = !!(bg3 && BACKDROP.fresh(bgKind));
+  if (b3) {
+    ctx.drawImage(bg3, 0, 0, W, H);
+    // 다른 쪽 배치도 미리 구워 둠 (시작·대기실로 돌아갈 때 바로)
+    if (!frame.warm) { frame.warm = 1; setTimeout(() => { const o = !lobby; BACKDROP.get(o ? 'ldl' : 'ld', bgP(layout(o), o), W, H, DPR); }, 2000); }
+  } else {
+    drawSea2d(t);
+    // 양옆 작은 야자수 섬 (지도 칸을 가리지 않는 바다 위)
+    if (!lobby) {
+      const sx = Math.min(ox * 0.5, ox - cs * 2.2);
+      for (const [ix, iy, fl] of [[sx, oy + mh * 0.62, false], [W - sx, oy + mh * 0.38, true]]) {
+        if (ix < cs * 1.6 || ix > W - cs * 1.6) continue;
+        SCENE.island(ctx, ix, iy, cs * 1.7, cs * 0.75, { grass: 0.6 });
+        SCENE.palm(ctx, ix + (fl ? cs * 0.3 : -cs * 0.3), iy, cs * 1.9, t, fl);
+      }
     }
   }
   const land = (i) => map.land[i];
   const each = (fn) => { for (let i = 0; i < map.land.length; i++) if (land(i)) fn(ox + (i % map.w) * cs + cs / 2, oy + ((i / map.w) | 0) * cs + cs / 2, i); };
   // 얕은 물빛 → 파도 거품 → 모래 옆면 → 모래 윗면
+  if (!b3) {
   ctx.fillStyle = 'rgba(150,240,235,.28)'; each((x, y) => { ctx.beginPath(); ctx.arc(x, y + cs * 0.15, cs * 1.35, 0, 6.29); ctx.fill(); });
   const fr = cs * (1.0 + Math.sin(t * 1.6) * 0.06);
   ctx.fillStyle = 'rgba(255,255,255,.55)'; each((x, y) => { ctx.beginPath(); ctx.arc(x, y + cs * 0.15, fr, 0, 6.29); ctx.fill(); });
   ctx.fillStyle = '#d9a866'; each((x, y) => { ctx.beginPath(); ctx.arc(x, y + cs * 0.22, cs * 0.86, 0, 6.29); ctx.fill(); });
   ctx.fillStyle = '#f6dc98'; each((x, y) => { ctx.beginPath(); ctx.arc(x, y, cs * 0.86, 0, 6.29); ctx.fill(); });
+  }
   for (let i = 0; i < map.land.length; i++) if (map.land[i]) {
     const x = ox + (i % map.w) * cs, y = oy + ((i / map.w) | 0) * cs, o = own[i];
     const f = fx.find(e => e.i === i), age = f ? (now - f.t) / 400 : 1;
     const s = f && age < 1 ? 1 + Math.sin(age * Math.PI) * (f.steal ? 0.22 : 0.12) : 1;
     const pad = cs * 0.06, sz = (cs - pad * 2) * s, cx = x + cs / 2, cy = y + cs / 2;
+    if (b3) {   // 3D 배경: 빈 땅은 구운 점토 타일 그대로, 팀 칸만 2D 로 도톰하게 (옆면 → 윗면) 덮음
+      if (o >= 0) {
+        const sd = cs * 0.12;
+        ctx.fillStyle = TEAM[o].d; SCENE.rr(ctx, cx - sz / 2, cy - sz / 2 + sd, sz, sz, cs * 0.2); ctx.fill();
+        ctx.fillStyle = TEAM[o].c; SCENE.rr(ctx, cx - sz / 2, cy - sz / 2, sz, sz, cs * 0.2); ctx.fill();
+        ctx.fillStyle = 'rgba(255,255,255,.22)'; SCENE.rr(ctx, cx - sz * 0.38, cy - sz * 0.42, sz * 0.76, sz * 0.16, sz * 0.08); ctx.fill();
+      }
+    } else {
     ctx.fillStyle = o >= 0 ? TEAM[o].c : '#8fd96a';
     SCENE.rr(ctx, cx - sz / 2, cy - sz / 2, sz, sz, cs * 0.2); ctx.fill();
     ctx.fillStyle = o >= 0 ? TEAM[o].d : '#6dbf4a';
     SCENE.rr(ctx, cx - sz / 2, cy + sz / 2 - cs * 0.12, sz, cs * 0.12, cs * 0.06); ctx.fill();
+    }
     if (o >= 0 && hp[i] < 99) { // 튼튼함 점
       ctx.fillStyle = 'rgba(255,255,255,.85)';
       for (let k = 0; k < Math.min(3, hp[i]); k++) { ctx.beginPath(); ctx.arc(cx - cs * 0.2 + k * cs * 0.2, cy + sz * 0.22, cs * 0.06, 0, 6.29); ctx.fill(); }

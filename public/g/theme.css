@@ -11,8 +11,11 @@
   --font:Pretendard,'Apple SD Gothic Neo','Malgun Gothic',sans-serif;
   /* 배경 */
   --bg-host:linear-gradient(#7fd0ff 0%,#bfe9ff 42%,#2a9fd6 42.2%,#0f6ea8 100%);
-  --bg-phone:radial-gradient(ellipse at 50% -10%,#2d8fc4 0%,rgba(45,143,196,0) 60%),linear-gradient(#0e4f7c,#082c4a);
-  --bg-join:radial-gradient(ellipse at 50% 0%,#5fb8f0 0%,rgba(95,184,240,0) 60%),linear-gradient(#1f7fc0,#0b3d66);
+  /* 학생 폰: 미리 구운 3D 점토 섬 그림 (public/img/phone/<게임>.webp, tools/bake-phone-bg.js) — phone-kit 이 --ph-img 를 게임별로 넣음.
+     폰은 그림 한 장만 받음 (실시간 3D 없음). 그림이 오기 전/없을 때는 아래 하늘→바다 색 */
+  --ph-fall:linear-gradient(#a9dcff 0%,#dff4ff 24%,#7fd8ea 25%,#4fc3dc 80%,#f3dcae 84%);
+  --bg-phone:var(--ph-img,none) center bottom/cover no-repeat,var(--ph-fall);
+  --bg-join:var(--ph-img,none) center bottom/cover no-repeat,var(--ph-fall);
   /* 카드 */
   --card-bg:#fff; --card-bd:6px solid var(--gold); --card-sh:0 10px 0 var(--gold2); --card-r:24px;
   /* 큰 버튼 (폰) */
@@ -20,7 +23,7 @@
 }
 .th-body{margin:0;font-family:var(--font);color:var(--navy)}
 .th-host{background:#0a3a5e}
-.th-phone{background:#082c4a}
+.th-phone{background:#4fc3dc}
 
 /* 카드 */
 .th-card{background:var(--card-bg);border:var(--card-bd);box-shadow:var(--card-sh);border-radius:var(--card-r)}

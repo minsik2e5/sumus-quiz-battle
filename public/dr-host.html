@@ -66,6 +66,7 @@
 
 <script src="/socket.io/socket.io.js"></script>
 <script src="/clay/av.js"></script>
+<script src="/clay/backdrop.js"></script>
 <script src="/common.js"></script>
 <script src="/ceremony.js"></script>
 <script src="/g/scene.js"></script>
@@ -169,13 +170,14 @@ function paintChat() { $('#chat').innerHTML = chat.map(c => `<div class="c ${c.o
 
 /* 종이(그림판) */
 const paper = $('#paper'), pctx = paper.getContext('2d');
-let PW = 0, PH = 0, PD = 1;
+let PW = 0, PH = 0, PD = 1, paperR = { x: 0, y: 0, w: 1, h: 1 };   // paperR = 그림판 자리 (3D 배경 이젤도 여기에 맞춤)
 function layout() {
   const W = innerWidth, H = innerHeight;
   const avail = { x: Math.min(W * 0.2, 360), y: 96, w: W - Math.min(W * 0.2, 360) - Math.min(W * 0.2, 370), h: H - 96 - 150 };
   let w = avail.w, h = w * 0.75; if (h > avail.h) { h = avail.h; w = h / 0.75; }
   const x = avail.x + (avail.w - w) / 2, y = avail.y + (avail.h - h) / 2;
   Object.assign($('#paperBox').style, { left: x + 'px', top: y + 'px', width: w + 'px', height: h + 'px' });
+  paperR = { x, y, w, h };
   $('#hint').style.top = (y + h + 18) + 'px';
   PD = Math.min(2, devicePixelRatio || 1);
   if (Math.round(w * PD) !== paper.width) { PW = w; PH = h; paper.width = Math.round(w * PD); paper.height = Math.round(h * PD); redraw(); }
@@ -207,17 +209,22 @@ function showEnd(fresh) {
 
 /* 배경 + 타이머 */
 const cv = $('#cv'), ctx = cv.getContext('2d');
-let W = 0, H = 0;
-function resize() { const d = Math.min(2, devicePixelRatio || 1); W = innerWidth; H = innerHeight; cv.width = W * d; cv.height = H * d; ctx.setTransform(d, 0, 0, d, 0, 0); }
+let W = 0, H = 0, DPR = 1;
+function resize() { const d = DPR = Math.min(2, devicePixelRatio || 1); W = innerWidth; H = innerHeight; cv.width = W * d; cv.height = H * d; ctx.setTransform(d, 0, 0, d, 0, 0); }
 addEventListener('resize', resize); resize(); layout();
 function frame(now) {
   requestAnimationFrame(frame);
   const t = now / 1000, P = HK.phase;
-  const g = ctx.createLinearGradient(0, 0, 0, H); g.addColorStop(0, '#7dd3fc'); g.addColorStop(1, '#38bdf8');
-  ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
-  ctx.fillStyle = 'rgba(255,255,255,.18)';
-  for (let k = 0; k < 7; k++) { const x = ((k * 330 + t * 14) % (W + 300)) - 150, y = 120 + (k * 137) % (H - 200); ctx.beginPath(); ctx.ellipse(x, y, 90, 30, 0, 0, 6.29); ctx.ellipse(x + 50, y - 18, 60, 28, 0, 0, 6.29); ctx.fill(); }
-  ctx.fillStyle = '#f2d590'; ctx.beginPath(); ctx.ellipse(W / 2, H + 60, W * 0.7, 150, 0, 0, 6.29); ctx.fill();
+  // 3D 점토 배경: 바닷가 그림 작업실 (이젤 판 = 그림판 자리). 굽는 중·실패·?bg=2d 이면 예전 2D
+  const bg3 = window.BACKDROP && BACKDROP.get('dr', { x: paperR.x, y: paperR.y, w: paperR.w, h: paperR.h }, W, H, DPR);
+  if (bg3) ctx.drawImage(bg3, 0, 0, W, H);
+  else {
+    const g = ctx.createLinearGradient(0, 0, 0, H); g.addColorStop(0, '#7dd3fc'); g.addColorStop(1, '#38bdf8');
+    ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = 'rgba(255,255,255,.18)';
+    for (let k = 0; k < 7; k++) { const x = ((k * 330 + t * 14) % (W + 300)) - 150, y = 120 + (k * 137) % (H - 200); ctx.beginPath(); ctx.ellipse(x, y, 90, 30, 0, 0, 6.29); ctx.ellipse(x + 50, y - 18, 60, 28, 0, 0, 6.29); ctx.fill(); }
+    ctx.fillStyle = '#f2d590'; ctx.beginPath(); ctx.ellipse(W / 2, H + 60, W * 0.7, 150, 0, 0, 6.29); ctx.fill();
+  }
   if (P.phase === 'play' && (P.sub === 'draw' || P.sub === 'pick')) {
     const left = Math.max(0, Math.ceil(((P.subEnd || 0) - clock.now()) / 1000));
     $('#tmV').textContent = left; $('#top').classList.toggle('warn', P.sub === 'draw' && left <= 10);

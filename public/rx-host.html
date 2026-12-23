@@ -49,6 +49,7 @@ body.final #tops{display:none}
 
 <script src="/socket.io/socket.io.js"></script>
 <script src="/clay/av.js"></script>
+<script src="/clay/backdrop.js"></script>
 <script src="/clay/live3d.js"></script>
 <script src="/common.js"></script>
 <script src="/ceremony.js"></script>
@@ -159,12 +160,12 @@ function paintAlive() {
 /* ── 그리기 ── */
 const cv = $('#cv'), ctx0 = cv.getContext('2d');
 let ctx = ctx0;   // 3D 캐릭터가 켜지면 캐릭터 위에 그릴 것(말풍선·이름표·VS)은 LIVE3D 위 캔버스(oc)로 바꿔 그림
-// 실시간 3D 캐릭터 (docs/live3d.md): 배경은 2D 섬 그림 → 그 바닥에 맞춘 정사영 카메라 (깊이에 따라 크기 안 바뀜 = 2D 와 같음)
-//   1칸 = H/9 px, 원점 = 화면 (W/2, H*0.75), 22° 내려다봄. 발 자리·크기는 2D 계산 그대로 put 에 넘김
-window.LIVE3D && LIVE3D.init({ kind: 'rx', under: cv,
-  camera: (H3, w, h, P) => H3.orthoCam(w, h, P.u, P.gy, 22 * Math.PI / 180),
-  light: (L) => { L.sun.color.set('#fff1d6'); L.sun.position.set(-5, 10, 7); L.hemi.color.set('#eaf6ff'); },
-  shadow: { opacity: .22, color: '#0a2a40' } });
+// 실시간 3D 캐릭터 (docs/live3d.md). 카메라·빛은 구운 배경 bd-rx.js 와 같은 함수(rxCam·rxLight) → 캐릭터가 구운 결투장 위에 정확히 선다
+//   정사영 (깊이에 따라 크기 안 바뀜 = 2D 와 같음): 1칸 = H/9 px, 원점 = 화면 (W/2, H*0.75), 22° 내려다봄. 발 자리·크기는 2D 계산 그대로 put 에 넘김
+if (window.LIVE3D) import('/clay/bd-rx.js').then((m) => LIVE3D.init({ kind: 'rx', under: cv,
+  camera: (H3, w, h, P) => m.rxCam(H3, w, h, P),
+  light: (L) => m.rxLight(L),
+  shadow: { opacity: .22, color: '#0a2a40' } })).catch((e) => console.warn('[rx] 3D 캐릭터 준비 실패', e));
 let W = 0, H = 0, DPR = 1;
 function resize() { DPR = Math.min(2, devicePixelRatio || 1); W = innerWidth; H = innerHeight; cv.width = W * DPR; cv.height = H * DPR; ctx0.setTransform(DPR, 0, 0, DPR, 0, 0); }
 addEventListener('resize', resize); resize();
@@ -182,19 +183,25 @@ function frame(now) {
   requestAnimationFrame(frame);
   const t = now / 1000, P = HK.phase, ph = P.phase, lobby = ph === 'lobby';
   const x0 = lobby ? Math.min(W * 0.33, 520) : 0, cx = (x0 + W) / 2, half = (W - x0) / 2;
-  const horizon = H * 0.34;
+  const horizon = H * 0.34, cam3 = { u: Math.round(H / 9), gy: Math.round(H * 0.75) };
+  // 배경: 구운 3D 섬 결투장(bd-rx.js, 화면 가운데 고정 — 대기실에서도 다시 굽지 않음) · 굽는 중/실패/?bg=2d 면 예전 2D 그림
+  //   lampB = 2D 신호 동그라미(#lamp, CSS 크기 식 그대로) 아래 끝 → 그 바로 밑에 신호등 기둥 머리를 둔다
+  const lampB = Math.round(clamp(H * 0.09, 80, 100) + clamp(W * 0.13, 150, 250) + 20);
+  const bg3 = window.BACKDROP && BACKDROP.get('rx', { u: cam3.u, gy: cam3.gy, hz: Math.round(horizon), lampB }, W, H, DPR);
   // 신호 색이 하늘에도 살짝
-  SCENE.sky(ctx, W, H, horizon, t);
+  if (bg3) ctx.drawImage(bg3, 0, 0, W, H); else SCENE.sky(ctx, W, H, horizon, t);
   if (ph === 'play' && (P.sub === 'go' || sigS === 'go')) { ctx.fillStyle = 'rgba(80,255,140,.18)'; ctx.fillRect(0, 0, W, horizon); }
   else if (ph === 'play' && sigS === 'fake') { ctx.fillStyle = 'rgba(60,120,255,.18)'; ctx.fillRect(0, 0, W, horizon); }
   else if (ph === 'play') { ctx.fillStyle = 'rgba(255,60,90,.12)'; ctx.fillRect(0, 0, W, horizon); }
-  SCENE.sea(ctx, W, H, horizon, t);
-  SCENE.island(ctx, cx, H * 0.72, half * 0.96, H * 0.24, { grass: 0.86 });
-  SCENE.palm(ctx, cx - half * 0.88, H * 0.6, H * 0.2, t, false);
-  SCENE.palm(ctx, cx + half * 0.88, H * 0.6, H * 0.2, t, true);
+  if (!bg3) {
+    SCENE.sea(ctx, W, H, horizon, t);
+    SCENE.island(ctx, cx, H * 0.72, half * 0.96, H * 0.24, { grass: 0.86 });
+    SCENE.palm(ctx, cx - half * 0.88, H * 0.6, H * 0.2, t, false);
+    SCENE.palm(ctx, cx + half * 0.88, H * 0.6, H * 0.2, t, true);
+  }
   const final = !!P.final && (ph === 'play' || ph === 'break');
   // 여기부터 캐릭터 + 캐릭터 앞 것: 3D 가 켜져 있으면 위 캔버스에
-  const oc = window.LIVE3D && LIVE3D.begin(W, H, DPR, { u: Math.round(H / 9), gy: Math.round(H * 0.75) });
+  const oc = window.LIVE3D && LIVE3D.begin(W, H, DPR, cam3);
   if (oc) { oc.setTransform(ctx0.getTransform()); ctx = oc; }
   if (final && P.duel) drawFinal(t, P, cx, half); else drawCrowd(t, P, ph, lobby, cx, half);
   if (oc) { LIVE3D.end(); ctx = ctx0; }

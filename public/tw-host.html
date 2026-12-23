@@ -67,6 +67,7 @@
 
 <script src="/socket.io/socket.io.js"></script>
 <script src="/clay/av.js"></script>
+<script src="/clay/backdrop.js"></script>
 <script src="/clay/live3d.js"></script>
 <script src="/common.js"></script>
 <script src="/ceremony.js"></script>
@@ -209,20 +210,26 @@ function frame(now) {
   tension += ((Math.abs(rope.vel) * 6) - tension) * 0.05;
 
   const horizon = H * 0.36;
-  SCENE.sky(ctx, W, H, horizon, t);
-  SCENE.sea(ctx, W, H, horizon, t);
-  SCENE.island(ctx, L.cx, H * 0.66, L.half * 0.98, H * 0.22, { grass: 0.86 });
-  SCENE.palm(ctx, L.cx - L.half * 0.9, H * 0.53, H * 0.2, t, false);
-  SCENE.palm(ctx, L.cx + L.half * 0.9, H * 0.53, H * 0.2, t, true);
   // 가운데 선 · 승리 선
   const gy0 = H * 0.5, gy1 = H * 0.82;
+  // 배경: 구운 3D 점토 모래 경기장 (/clay/bd-tw.js, 캐릭터와 같은 카메라). 굽는 중·실패·?bg=2d 면 예전 2D
+  const bg3 = window.BACKDROP && BACKDROP.get('tw', { u: H / 10, gy: H * 0.5, cx: L.cx, half: L.half, D: L.D, cy: H * 0.66, ry: H * 0.22, gy0, gy1, hz: horizon }, W, H, DPR);
+  if (bg3) ctx.drawImage(bg3, 0, 0, W, H);
+  else {
+    SCENE.sky(ctx, W, H, horizon, t);
+    SCENE.sea(ctx, W, H, horizon, t);
+    SCENE.island(ctx, L.cx, H * 0.66, L.half * 0.98, H * 0.22, { grass: 0.86 });
+    SCENE.palm(ctx, L.cx - L.half * 0.9, H * 0.53, H * 0.2, t, false);
+    SCENE.palm(ctx, L.cx + L.half * 0.9, H * 0.53, H * 0.2, t, true);
+  }
   ctx.lineWidth = Math.max(3, H * 0.005); ctx.setLineDash([H * 0.02, H * 0.014]);
   ctx.strokeStyle = 'rgba(255,255,255,.85)'; ctx.beginPath(); ctx.moveTo(L.cx, gy0); ctx.lineTo(L.cx, gy1); ctx.stroke();
   ctx.setLineDash([]);
   for (const [k, c] of [[-1, TEAM[0].c], [1, TEAM[1].c]]) {
     const x = L.cx + k * L.D;
     ctx.strokeStyle = c; ctx.lineWidth = Math.max(5, H * 0.008); ctx.beginPath(); ctx.moveTo(x, gy0 + H * 0.02); ctx.lineTo(x, gy1 - H * 0.02); ctx.stroke();
-    // 작은 깃대
+    // 작은 깃대 (3D 배경에는 깃대가 구워져 있음)
+    if (bg3) continue;
     ctx.fillStyle = '#fff'; ctx.fillRect(x - 2, gy0 - H * 0.04, 4, H * 0.06);
     ctx.fillStyle = c; ctx.beginPath(); ctx.moveTo(x + (k < 0 ? -2 : 2), gy0 - H * 0.04); ctx.lineTo(x + k * H * 0.045, gy0 - H * 0.027); ctx.lineTo(x + (k < 0 ? -2 : 2), gy0 - H * 0.014); ctx.fill();
   }

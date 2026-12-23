@@ -27,6 +27,7 @@ window.BACKDROP = (() => {
     let s = S.get(kind); if (!s) S.set(kind, (s = { img: null, key: '', want: null, timer: 0, busy: false, fail: false }));
     if (s.fail) return null;
     const pw = Math.round(w * dpr), ph = Math.round(h * dpr), key = keyOf(P, pw, ph);
+    s.cur = key;
     if (key !== s.key && (!s.want || s.want.key !== key)) {
       // 화면 px 기준 배치를 그림 px 로 (배율 곱하기)
       const PP = {}; for (const k in P) PP[k] = typeof P[k] === 'number' ? P[k] * dpr : P[k];
@@ -35,7 +36,9 @@ window.BACKDROP = (() => {
     }
     return s.img;
   }
+  /** 마지막 get 에 준 배치 그대로 구운 그림인가 (배치가 바뀌어 다시 굽는 동안은 false — 칸처럼 자리가 꼭 맞아야 하는 화면용) */
+  function fresh(kind) { const s = S.get(kind); return !!(s && s.img && s.key === s.cur); }
   function ready(kind) { const s = S.get(kind); return !!(s && s.img); }
   function info(kind) { const s = S.get(kind); return s ? { ready: !!s.img, ms: s.ms, busy: s.busy, fail: s.fail } : null; }
-  return { get, ready, info, off };
+  return { get, ready, fresh, info, off };
 })();
