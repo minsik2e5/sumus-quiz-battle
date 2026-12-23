@@ -183,7 +183,7 @@ const BK = (() => {
   function layout(lobby, now) {
     const key = [W, H, DPR, lobby, HK.phase.phase === 'end'].join();
     if (L && L.key === key && now - L.at < 700) return L;
-    const box = (q) => { const r = $(q).getBoundingClientRect(); return r.width ? r : null; };
+    const box = (q) => { const e = $(q), r = e && e.getBoundingClientRect(); return r && r.width ? r : null; };   // 시상식 때는 팀 점수판(.tp)이 없음
     let x0 = 0, side = 12, yT = 74, yB = H * 0.965;
     if (lobby) { const r = box('#lobby'); x0 = r ? r.right : Math.min(W * 0.33, 520); }
     else {
