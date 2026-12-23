@@ -15,3 +15,6 @@
 3. 화면 비율이 달라도 잘리지 않게: 게임에 필요한 부분은 가운데 두고 바깥은 넉넉히 굽는다. 바다·하늘과 섬·무대를 나눠 구워도 된다
 4. 저장은 `public/img/baked/<게임>/<조각>.webp` (한 장 300KB 안쪽), 화면에서는 `public/clay/baked.js` 의 `BAKED.get()`·`BAKED.cover()`. 그림이 없거나 `?bake=0` 이면 지금 배경이 그대로 나와야 한다
 5. 빛 방향·바다색은 시안과 같게: 해 `sun((-5,-5,8))` 왼쪽 앞 위, 바다 `#8ff0e0 → #3cc9d6 → #2aa3d8`. 실시간 캐릭터의 그림자 방향도 여기에 맞춘다
+
+## 게임별 굽기
+- 땅따먹기: `python ld_bake.py bg 2592 36` · `python ld_bake.py atlas 100 28` → `python ld_pack.py 2592 96 86` (조각 표가 바뀌면 출력된 값을 ld-host.html `BK.A` 에 붙임). 미리보기는 `bg 960 8`

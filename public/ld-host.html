@@ -44,6 +44,7 @@
 <script src="/socket.io/socket.io.js"></script>
 <script src="/clay/av.js"></script>
 <script src="/clay/backdrop.js"></script>
+<script src="/clay/baked.js"></script>
 <script src="/clay/live3d.js"></script>
 <script src="/common.js"></script>
 <script src="/ceremony.js"></script>
@@ -70,7 +71,7 @@ HK.init({
   onPhase, onRoster: (l) => { roster = l; for (const p of l) { AV.warm(AV.of(p), ['idle', 'happy']); } paintPanels(); },
   on: {
     c: (d) => {
-      for (let k = 0; k < d.c.length; k += 3) { const i = d.c[k], o = d.c[k + 1]; const was = own[i]; own[i] = o; hp[i] = d.c[k + 2]; fx.push({ i, t: performance.now(), steal: was >= 0 && was !== o, cap: was !== o }); }
+      for (let k = 0; k < d.c.length; k += 3) { const i = d.c[k], o = d.c[k + 1]; const was = own[i], h0 = hp[i]; own[i] = o; hp[i] = d.c[k + 2]; const e = { i, was, t: performance.now(), steal: was >= 0 && was !== o, cap: was !== o, hit: was === o && hp[i] < h0 }; fx.push(e); if (BKOK) BK.hit(e); }
       for (let k = 0; k < d.t.length; k += 3) { pos.set(d.t[k], { i: d.t[k + 1], t: performance.now() }); }
       counts = d.n; paintPanels();
       if (d.t.some((v, k) => k % 3 === 2 && v === 2)) HK.tone(300, 0.12, 'square', 0.06, 0, 180); else if (d.t.length) HK.tone(600 + Math.random() * 400, 0.05, 'sine', 0.05);
@@ -99,6 +100,7 @@ function onPhase(p, prev) {
   map = { w: p.w, h: p.h, land: p.land, bases: p.bases };
   if (p.own) { own = p.own.slice(); hp = p.hp.slice(); } else { own = p.land.map(l => l ? -1 : -2); hp = own.map(() => 0); (p.bases || []).forEach((b, t) => { own[b] = t; }); }
   counts = p.counts || [];
+  if (BKOK && (ph !== prev || !p.own)) BK.reset();
   $('#top').classList.toggle('hidden', !game); $('#tip').classList.toggle('hidden', !game);
   if (ph === 'ready' && prev !== 'ready') { pos.clear(); HK.banner(`<small style="font-size:.4em">${p.cfg.teams}팀 대결</small>본진에서 출발!`, { cls: 'mid', ms: 1500 }); HK.sfx('drum'); }
   if (ph === 'lobby') pos.clear();
@@ -113,11 +115,11 @@ function paintPanels() {
   const total = (map && map.land) ? map.land.reduce((a, b) => a + b, 0) : 1;
   const tn = p.teamN || [];
   const best = Math.max(...(counts.length ? counts : [0]));
-  const pos4 = [['left', 90], ['right', 90], ['left', 300], ['right', 300]];
+  const pos4 = n === 3 ? [['left', 90], ['left', 300], ['right', 90]] : [['left', 90], ['right', 90], ['left', 300], ['right', 300]];   // 본부가 있는 쪽 (3팀: 파랑 왼쪽 아래, 노랑 오른쪽 아래)
   if (el.children.length !== n) el.innerHTML = Array.from({ length: n }, (_, t) => `<div class="tp t${t}" id="tp${t}"><div class="nm"><span>${TEAM[t].e} ${TEAM[t].name}</span><b id="tc${t}">0</b></div><div class="bar"><i id="tb${t}"></i></div><div class="sub" id="ts${t}"></div></div>`).join('');
   for (let t = 0; t < n; t++) {
     const c = counts[t] || 0, d = $('#tp' + t);
-    d.style[pos4[t][0]] = '20px'; d.style.top = pos4[t][1] + 'px';
+    d.style.left = d.style.right = ''; d.style[pos4[t][0]] = '20px'; d.style.top = pos4[t][1] + 'px';
     $('#tc' + t).textContent = c; $('#tb' + t).style.width = (c / total * 100).toFixed(1) + '%';
     $('#ts' + t).textContent = `${tn[t] || 0}명 · ${Math.round(c / total * 100)}%`;
     d.classList.toggle('lead', p.phase === 'play' && c === best && counts.filter(x => x === best).length === 1);
@@ -141,7 +143,9 @@ let W = 0, H = 0, DPR = 1;
 function resize() { DPR = Math.min(2, devicePixelRatio || 1); W = innerWidth; H = innerHeight; cv.width = W * DPR; cv.height = H * DPR; ctx.setTransform(DPR, 0, 0, DPR, 0, 0); }
 addEventListener('resize', resize); resize();
 // 실시간 3D 캐릭터 (켜져 있으면). 지도는 위에서 본 평면이라 조금 더 내려다봄. 꺼짐·준비 전에는 예전 2D 그림
-HK.live3d(cv, { elev: 32 });
+// 구운 무대(BK)를 쓰면 빛·그림자도 구운 그림과 같은 왼쪽 앞에서
+const BKOK = !!(window.BAKED && !BAKED.off);
+HK.live3d(cv, BKOK ? { elev: 48, light: (L) => { L.sun.position.set(-5, 9, 4); L.sun.intensity = 3.0; L.sun.color.set('#fff0d2'); L.hemi.intensity = 0.7; L.fill.position.set(5, 3, 5); L.rim.intensity = 1.3; }, shadow: { opacity: 0.3, color: '#0b2a55' } } : { elev: 32 });
 const disp = new Map();   // id → 화면에 보이는 발 자리 (칸을 옮기면 톡 뛰어 건너감)
 
 // 지도 배치 (대기실은 왼쪽 패널 옆, 게임은 가운데)
@@ -160,10 +164,194 @@ function drawSea2d(t) {
   for (let k = 0; k < 14; k++) { const y = (k / 14) * H + Math.sin(t + k) * 6; ctx.beginPath(); for (let x = 0; x <= W; x += 40) ctx.lineTo(x, y + Math.sin(x / 90 + t * 1.5 + k) * 5); ctx.stroke(); }
 }
 
+/* BK_START ── 구운 무대 (블렌더 → public/img/baked/ld, 만든 곳 tools/blender/stage/ld_bake.py) ──
+ * bg.webp = 바다·모래섬·빈 땅(풀 블록)·옆 섬까지 한 장. 팀 칸만 조각(tiles.webp)을 그 위에 뒷줄부터 그린다.
+ * 비스듬히(48°) 내려다봐서 한 칸 = 가로 u, 세로 u·SE. 칸 순서·방향은 폰 지도와 같다(열 → 오른쪽, 줄 → 아래).
+ *   칸 (c, r) 바닥 가운데 = (cx + (c-4.5)u, cy - (6.5-r)·SE·u), 높이 z 는 위로 z·CE·u  ← ld_bake.py 카메라와 같은 식 */
+const BK = (() => {
+  const EL = 48 * Math.PI / 180, SE = Math.sin(EL), CE = Math.cos(EL);
+  const MAP = '..####....|.#######..|.########.|##########|##########|###..#####|###..#####|##########|##########|.#########|.########.|..#######.|...#####..|....##....'.replace(/\|/g, '').replace(/#/g, '1').replace(/\./g, '0');
+  const BW = 36, BH = 18, GH = 0.42, HH = [0, 0.62, 0.84, 1.06], BASEH = 0.66, TALL = 1.5, POLE = 2.0;   // 튼튼함 1·2·3 → 블록 높이
+  const A = {b00:[0,0,108,184,-0.56,-1.46],b01:[112,0,108,184,-0.56,-1.46],h0:[224,0,154,200,-0.8,-1.62],f0:[382,0,77,56,-0.06,-0.14],b10:[463,0,108,184,-0.56,-1.46],b11:[575,0,108,184,-0.56,-1.46],h1:[687,0,154,200,-0.8,-1.62],f1:[845,0,77,56,-0.06,-0.14],b20:[0,204,108,184,-0.56,-1.46],b21:[112,204,108,184,-0.56,-1.46],h2:[224,204,154,200,-0.8,-1.62],f2:[382,204,77,56,-0.06,-0.14],b30:[463,204,108,184,-0.56,-1.46],b31:[575,204,108,184,-0.56,-1.46],h3:[687,204,154,200,-0.8,-1.62],f3:[845,204,77,56,-0.06,-0.14],boat0:[0,408,216,184,-1.05,-1.42],boat1:[220,408,216,184,-1.05,-1.42]}, APX = 96;
+  let C = [], T = null, bgc = null, L = null, lastT = 0, bits = [], rings = [], spots = null, spotKey = '';
+  const isLand = (i) => map.land[i];
+  function ready() { const a = BAKED.get('ld/bg'), b = BAKED.get('ld/tiles'); return !!(a && b) && map.w === 10 && map.land.join('') === MAP; }
+  const target = (i) => (map.bases.includes(i) ? BASEH : own[i] >= 0 ? HH[clamp(hp[i] || 1, 1, 3)] : GH);
+  function reset() { C = map.land.map((l, i) => (l ? { h: target(i), v: 0, fl: 0, sh: 0 } : null)); bits = []; rings = []; }
+
+  /* 배치: 위 시계·아래 안내글 사이에 꽉 차게 (맨 윗줄 모래성 깃발이 시계에 안 가리게) */
+  function layout(lobby, now) {
+    const key = [W, H, DPR, lobby, HK.phase.phase === 'end'].join();
+    if (L && L.key === key && now - L.at < 700) return L;
+    const box = (q) => { const r = $(q).getBoundingClientRect(); return r.width ? r : null; };
+    let x0 = 0, side = 12, yT = 74, yB = H * 0.965;
+    if (lobby) { const r = box('#lobby'); x0 = r ? r.right : Math.min(W * 0.33, 520); }
+    else {
+      const a = box('#top'), b = box('#tip'), c = box('.tp');
+      if (!a && L && L.key.split(',')[3] === 'false') return (L.at = now, L);   // 결과 화면: 판 자리 그대로
+      yT = (a ? a.bottom : 72) + 8; yB = (b ? b.top : H * 0.92) - 6; side = c ? c.right / (c.width > 0 ? 1 : 1) + 6 : W * 0.22;
+    }
+    const u = Math.min((yB - yT) / ((BASEH + 1.46) * CE + 13.5 * SE), (W - x0 - side * 2) / 11.3);
+    const cx = Math.round(x0 + (W - x0) / 2), hh = ((BASEH + 1.46) * CE + 13.5 * SE) * u, cy = Math.round(yB - ((yB - yT) - hh) / 2 - 7 * SE * u);
+    const n = { key, at: now, u, cx, cy, lobby };
+    if (!L || L.u !== u || L.cx !== cx || L.cy !== cy || L.key !== key) bgc = null;
+    return (L = n);
+  }
+  const px = (i) => L.cx + (i % map.w - 4.5) * L.u, py = (i) => L.cy - (6.5 - ((i / map.w) | 0)) * SE * L.u;
+
+  function background() {
+    if (!bgc) {
+      bgc = document.createElement('canvas'); bgc.width = cv.width; bgc.height = cv.height;
+      const c = bgc.getContext('2d'); c.scale(DPR, DPR); c.fillStyle = '#3cc3d8'; c.fillRect(0, 0, W, H); c.imageSmoothingQuality = 'high';
+      c.drawImage(BAKED.get('ld/bg'), L.cx - BW / 2 * L.u, L.cy - BH / 2 * L.u, BW * L.u, BH * L.u);
+    }
+    ctx.drawImage(bgc, 0, 0, W, H);
+  }
+  /* 조각을 지금 크기로 한 번만 만들어 둠 (매 프레임은 1:1 로 찍기만) — 가로: 팀×무늬 8칸, 세로: 튼튼함 점 0~3개 + 흰 번쩍임 */
+  function tiles() {
+    const k = L.u * DPR; if (T && T.k === k) return T;
+    const im = BAKED.get('ld/tiles'), mk = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; const x = c.getContext('2d'); x.imageSmoothingQuality = 'high'; return [c, x]; };
+    const cw = Math.ceil(1.12 * k), ch = Math.ceil(1.92 * k), [c, x] = mk(cw * 8, ch * 5);
+    for (let t = 0; t < 4; t++) for (let v = 0; v < 2; v++) for (let d = 0; d < 5; d++) {
+      const a = A['b' + t + v], X = (t * 2 + v) * cw, Y = d * ch;
+      x.drawImage(im, a[0], a[1], a[2], a[3], X, Y, a[2] / APX * k, a[3] / APX * k);
+      if (d === 4) { x.save(); x.globalCompositeOperation = 'source-atop'; x.fillStyle = '#fff'; x.fillRect(X, Y, cw, ch); x.restore(); continue; }
+      const ox = X + 0.56 * k, oy = Y + (1.46 - TALL * CE + 0.27 * SE) * k, r = 0.075 * k;
+      for (let j = 0; j < d; j++) {
+        const dx = ox + (j - (d - 1) / 2) * 0.25 * k;
+        x.fillStyle = TEAM[t].d; x.globalAlpha = 0.45; x.beginPath(); x.ellipse(dx + r * 0.18, oy + r * 0.32, r * 1.12, r * 0.9, 0, 0, 6.29); x.fill(); x.globalAlpha = 1;
+        x.fillStyle = '#fff'; x.beginPath(); x.ellipse(dx, oy, r, r * 0.8, 0, 0, 6.29); x.fill();
+      }
+    }
+    // 왼쪽 옆 블록이 더 높을 때 드리우는 그림자 (가로로 늘려 씀)
+    const [s, sx] = mk(48, 8), g = sx.createLinearGradient(0, 0, 48, 0); g.addColorStop(0, 'rgba(20,20,60,.34)'); g.addColorStop(0.7, 'rgba(20,20,60,.26)'); g.addColorStop(1, 'rgba(20,20,60,0)'); sx.fillStyle = g; sx.fillRect(0, 0, 48, 8);
+    // 튀는 점토 조각 (작은 블록)
+    const bk = Math.ceil(0.36 * k), [b, bx] = mk(bk * 4, bk);
+    for (let t = 0; t < 4; t++) { const a = A['b' + t + '1']; bx.drawImage(im, a[0], a[1], a[2], a[2] * 1.05, t * bk, 0, bk, bk * 1.05); }
+    T = { k, cw, ch, c, s, b, bk };
+    // 가만히 있는 칸은 완성된 그림 한 장으로 (칸 번호 → 높이 3가지)
+    const [q, qx] = mk(cw * 8, ch * 3), cut = (h) => Math.round((TALL - h) * CE * k), bot = Math.round(0.26 * k);
+    for (let d = 1; d <= 3; d++) for (let col = 0; col < 8; col++) { const u = cut(HH[d]), top = ch - u - bot; qx.drawImage(c, col * cw, d * ch, cw, top, col * cw, (d - 1) * ch + u, cw, top); qx.drawImage(c, col * cw, d * ch + ch - bot, cw, bot, col * cw, d * ch - bot, cw, bot); }
+    T.q = q; return T;
+  }
+  // 높이 h 짜리 블록: 윗부분 + 바닥 부분을 이어 붙임 (기기 픽셀 단위 1:1)
+  function block(x, X, Y, h, col, row, alpha) {
+    const { k, cw, ch, c } = T, cut = Math.round((TALL - h) * CE * k), bot = Math.round(0.26 * k), top = ch - cut - bot, dx = Math.round(X * DPR - 0.56 * k), dy = Math.round(Y * DPR - 1.46 * k);
+    if (alpha != null) x.globalAlpha = alpha;
+    x.drawImage(c, col * cw, row * ch, cw, top, dx, dy + cut, cw, top);
+    x.drawImage(c, col * cw, row * ch + ch - bot, cw, bot, dx, dy + ch - bot, cw, bot);
+    if (alpha != null) x.globalAlpha = 1;
+  }
+  const piece = (x, n, X, Y, s = 1) => { const a = A[n], u = L.u * s; x.drawImage(BAKED.get('ld/tiles'), a[0], a[1], a[2], a[3], X + a[4] * u, Y + a[5] * u, a[2] / APX * u, a[3] / APX * u); };
+  function flag(x, t, X, Y, tt) {   // 깃발 천: 세로로 잘라 물결치듯
+    const a = A['f' + t], u = L.u * 1.15, im = BAKED.get('ld/tiles'), N = 9, sw = a[2] / N, w = a[2] / APX * u / N, h = a[3] / APX * u;
+    for (let j = 0; j < N; j++) x.drawImage(im, a[0] + j * sw, a[1], sw, a[3], X + a[4] * u + j * w, Y + a[5] * u + Math.sin(tt * 6 - j * 0.75) * u * 0.035 * (j / N), w + 0.6, h);
+  }
+
+  /* 칸이 바뀐 순간 (own·hp 는 이미 새 값) */
+  function hit(e) {
+    const c = C[e.i]; if (!c || !L) return;
+    if (e.steal) { c.h = 0.2; c.v = 7; c.fl = 1; burst(e.i, e.was, 6, 1); rings.push({ i: e.i, t: e.t, o: own[e.i], big: 1 }); }
+    else if (e.cap) { c.h = GH; c.v = 4.5; c.fl = 0.55; }
+    else if (e.hit) { c.v = -5; c.fl = 0.8; c.sh = 1; burst(e.i, own[e.i], 2, 0.75); }
+    else { c.v = 3.4; c.fl = 0.3; rings.push({ i: e.i, t: e.t, o: own[e.i] }); }
+  }
+  function burst(i, t, n, p) {
+    if (t < 0 || bits.length > 90) return;
+    for (let k = 0; k < n; k++) { const a = (k + Math.random() * 0.8) / n * 6.28; bits.push({ x: px(i), y: py(i) - 0.7 * CE * L.u, vx: Math.cos(a) * (1.6 + Math.random() * 1.6) * p, vy: Math.sin(a) * 0.9 * p, z: 0, vz: (3.6 + Math.random() * 2.4) * p, r: Math.random() * 6, w: (Math.random() - 0.5) * 14, s: (0.55 + Math.random() * 0.6) * (0.5 + p * 0.5), t, a: 0 }); }
+  }
+
+  /* 아직 안 움직인 학생들이 서 있을 자리: 본부 둘레 칸부터 가까운 순서로 */
+  function startSpots() {
+    const key = map.bases.join() + '|' + roster.map(p => p.id + p.team).join();
+    if (key === spotKey) return spots; spotKey = key; spots = new Map();
+    const dist = (a, b) => Math.hypot(a % map.w - b % map.w, ((a / map.w) | 0) - ((b / map.w) | 0));
+    map.bases.forEach((b, t) => {
+      const ps = roster.filter(p => p.team === t), cells = map.land.map((l, i) => i).filter(i => isLand(i) && !map.bases.includes(i) && i !== b + map.w && map.bases.every(o => dist(i, b) <= dist(i, o))).sort((x, y) => dist(x, b) - dist(y, b));
+      const per = ps.length > 12 ? 2 : 1;   // 본부 바로 앞 칸은 비워서 모래성이 보이게
+      ps.forEach((p, k) => spots.set(p.id, cells[Math.min(cells.length - 1, (k / per) | 0)]));
+    });
+    return spots;
+  }
+  const SEAT = [[[0, 0]], [[-0.24, 0.02], [0.24, -0.02]], [[-0.26, 0.1], [0.26, 0.1], [0, -0.2]], [[-0.26, 0.12], [0.26, 0.12], [-0.22, -0.22], [0.26, -0.22]]];
+
+  function frame(now, t, P, ph, lobby) {
+    const real = Math.min(0.5, (now - (lastT || now)) / 1000), dt = Math.min(0.05, real); lastT = now;   // real = 번쩍임·조각이 사라지는 시간 (느린 PC 에서도 오래 안 남게)
+    layout(lobby, now); if (C.length !== map.land.length) reset();
+    background(); tiles();
+    const u = L.u, m = map.w;
+    // 돛단배 (물 위에서 까딱까딱) — 팀 판 아래 빈 바다에
+    const four = !lobby && (P.cfg || {}).teams > 2;
+    for (const [k, bx, by] of lobby ? [[1, 7.2, -7.2]] : [[0, -8.1, -5.9], [1, 8.7, four ? -1.7 : 0.6]]) {
+      const X = L.cx + bx * u, Y = L.cy - (by * SE - 0.5 * CE) * u, r = Math.sin(t * 1.1 + k * 2) * 0.05, dy = Math.sin(t * 1.5 + k) * u * 0.05;
+      ctx.fillStyle = 'rgba(8,84,120,.25)'; ctx.beginPath(); ctx.ellipse(X + u * 0.3, Y - u * 0.12, u * 1.0, u * 0.36, -0.25, 0, 6.29); ctx.fill();
+      ctx.strokeStyle = 'rgba(255,255,255,.75)'; ctx.lineWidth = Math.max(1.5, u * 0.035); ctx.beginPath(); ctx.ellipse(X, Y + u * 0.02, u * (0.95 + Math.sin(t * 1.5 + k) * 0.03), u * 0.36, k ? 0.2 : -0.2, 0, 6.29); ctx.stroke();
+      ctx.save(); ctx.translate(X, Y + dy); ctx.rotate(r); piece(ctx, 'boat' + k, 0, 0); ctx.restore();
+    }
+    // 블록: 뒷줄 → 앞줄
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    const k = T.k, strip = (i, h) => {   // 왼쪽 옆이 더 높으면 윗면에 그림자
+      const j = i % m ? i - 1 : -1, l = j >= 0 && C[j] ? C[j].h : 0, w = Math.min(0.94, (l - h) * 0.62); if (w < 0.05) return;
+      ctx.drawImage(T.s, Math.round((px(i) - 0.485 * u) * DPR), Math.round((py(i) - h * CE * u - 0.47 * SE * u) * DPR), w * k, 0.94 * SE * k);
+    };
+    for (let i = 0; i < C.length; i++) {
+      const c = C[i]; if (!c) continue;
+      const tg = target(i); c.v += ((tg - c.h) * 260 - c.v * 15) * dt; c.h = clamp(c.h + c.v * dt, 0.12, TALL - 0.05); if (Math.abs(tg - c.h) < 0.002 && Math.abs(c.v) < 0.02) { c.h = tg; c.v = 0; }
+      c.fl = Math.max(0, c.fl - real * 3.6); c.sh = Math.max(0, c.sh - real * 3.2);
+      const o = own[i], X = px(i) + Math.sin(c.sh * 26) * c.sh * u * 0.09, Y = py(i), b = map.bases.indexOf(i);
+      if (b >= 0) { ctx.setTransform(DPR, 0, 0, DPR, 0, 0); piece(ctx, 'h' + b, X, Y); flag(ctx, b, X + u * 0.03, Y - (POLE - 0.04) * CE * u, t + b); ctx.setTransform(1, 0, 0, 1, 0, 0); continue; }
+      if (o >= 0) {
+        const col = o * 2 + (i + ((i / m) | 0)) % 2, d = clamp(hp[i], 0, 3);
+        if (c.h === HH[d] && d && !c.sh) ctx.drawImage(T.q, col * T.cw, (d - 1) * T.ch, T.cw, T.ch, Math.round(X * DPR - 0.56 * k), Math.round(Y * DPR - 1.46 * k), T.cw, T.ch);
+        else block(ctx, X, Y, c.h, col, d);
+        if (c.fl > 0.02) block(ctx, X, Y, c.h, col, 4, Math.min(1, c.fl) * 0.8);
+      }
+      strip(i, o >= 0 ? c.h : GH);
+    }
+    ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+    // 뺏기·튼튼 고리 (캐릭터 얼굴을 안 가리게 아래에)
+    for (const r of rings) {
+      const q = (now - r.t) / (r.big ? 520 : 380); if (q >= 1 || !C[r.i]) continue;
+      const e = 1 - (1 - q) * (1 - q), R = u * (r.big ? 0.5 + e * 0.85 : 0.35 + e * 0.35), X = px(r.i), Y = py(r.i) - C[r.i].h * CE * u;
+      ctx.globalAlpha = 1 - q; ctx.lineWidth = u * (r.big ? 0.16 : 0.09) * (1 - q * 0.6); ctx.strokeStyle = '#fff'; ctx.beginPath(); ctx.ellipse(X, Y, R, R * SE, 0, 0, 6.29); ctx.stroke();
+      if (r.big) { ctx.lineWidth *= 0.5; ctx.strokeStyle = TEAM[r.o >= 0 ? r.o : 0].c; ctx.stroke(); }
+      ctx.globalAlpha = 1;
+    }
+    rings = rings.filter(r => now - r.t < 520);
+    // 학생 캐릭터: 마지막으로 칠한 칸 위에서 콩콩
+    const oc = HK.l3begin(W, H, DPR, { e: 48 }), fg = oc || ctx, n = roster.length, ck = n > 32 ? 0.8 : n > 22 ? 0.9 : 1.0, st = lobby || roster.some(p => !pos.has(p.id)) ? startSpots() : null, at = new Map();
+    for (const p of roster) { const a = lobby ? null : pos.get(p.id), i = a ? a.i : st && st.get(p.id); if (i == null || i < 0) continue; if (!at.has(i)) at.set(i, []); at.get(i).push([p, a]); }
+    for (const i of [...at.keys()].sort((a, b) => a - b)) {
+      const l = at.get(i), seat = SEAT[Math.min(l.length, 4) - 1];
+      l.forEach(([p, a], k2) => {
+        const s = seat[k2 % seat.length], x = px(i) + (s[0] + (k2 >= 4 ? 0.12 : 0)) * u, y = py(i) - (C[i] ? C[i].h : GH) * CE * u + (0.2 + s[1]) * SE * u;
+        const age = a ? (now - a.t) / 320 : 1, hop = age < 1 ? Math.sin(age * Math.PI) * u * 0.5 : 0;
+        let d = disp.get(p.id); if (!d || d.L !== L.key || ph !== 'play') { d = { x, y, L: L.key }; disp.set(p.id, d); }
+        const f = 1 - Math.exp(-dt * 24); d.x += (x - d.x) * f; d.y += (y - d.y) * f;
+        HK.drawAv(ctx, p.id, AV.of(p), d.x, d.y, u * ck, { pose: hop > 0 ? 'happy' : 'idle', lift: hop, alpha: p.connected ? 1 : 0.5, mood: p.connected ? null : 'sleep', still: true, face: (p.team % 2 ? -1 : 1) * 0.5, seed: k2 + i, k: 0.72, shadow2d: [u * 0.3, 0.2] });
+      });
+    }
+    // 뺏긴 칸에서 튀는 점토 조각 (캐릭터 위)
+    for (const b of bits) {
+      b.a += real; b.vz -= 13 * dt; b.z += b.vz * dt; if (b.z < 0) { b.z = 0; b.vz *= -0.35; b.vx *= 0.6; b.vy *= 0.6; } b.x += b.vx * u * dt; b.y += b.vy * u * dt; b.r += b.w * dt;
+      const s = T.bk / DPR * b.s; fg.save(); fg.globalAlpha = clamp((0.6 - b.a) * 6, 0, 1); fg.translate(b.x, b.y - b.z * u); fg.rotate(b.r); fg.drawImage(T.b, b.t * T.bk, 0, T.bk, T.bk, -s / 2, -s / 2, s, s); fg.restore();
+    }
+    bits = bits.filter(b => b.a < 0.6);
+    if (oc) HK.l3end();
+    fx.length = 0;
+  }
+  return { ready, frame, reset, hit, get L() { return L; }, get C() { return C; }, px, py };
+})();
+/* BK_END */
+
 function frame(now) {
   requestAnimationFrame(frame);
   const t = now / 1000, P = HK.phase, ph = P.phase, lobby = ph === 'lobby';
   if (!map || !map.land) { drawSea2d(t); return; }
+  if (BKOK) {
+    if (BK.ready()) { BK.frame(now, t, P, ph, lobby); hudTick(P, ph); return; }
+    if (now < 5000) { drawSea2d(t); return; }   // 구운 그림을 받는 중 (그림이 없으면 아래 예전 배경으로)
+  }
   const L = layout(lobby), { cs, mw, mh, ox, oy } = L;
   // 3D 점토 배경 (바다·모래섬·빈 땅 타일·야자수 섬) — 대기실/게임은 배치가 달라 따로 구워 둠. 배치가 꼭 맞는 그림일 때만 씀
   const bgKind = lobby ? 'ldl' : 'ld';
@@ -244,7 +432,10 @@ function frame(now) {
     }
   }
   if (oc) HK.l3end();
-  // 이름표는 너무 많아 생략 — 팀 판에 인원
+  hudTick(P, ph);
+}
+// 이름표는 너무 많아 생략 — 팀 판에 인원
+function hudTick(P, ph) {
   if (ph === 'play') {
     const left = Math.max(0, Math.ceil(((P.roundEnd || 0) - clock.now()) / 1000));
     $('#tmV').textContent = mmss(left); $('#top').classList.toggle('warn', left <= 10);
