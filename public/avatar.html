@@ -14,6 +14,18 @@ body { background: var(--bg); color: var(--ink); font-family: var(--f-body); }
   background: rgba(58, 48, 70, .92); color: #fff; font-weight: 800; font-size: 15px; padding: 12px 18px; border-radius: 16px; z-index: 20; text-align: center;
   opacity: 0; transition: opacity .2s; pointer-events: none; }
 .toast.on { opacity: 1; }
+/* ── 3D 점토 섬 겉모양 (게임 화면과 같은 그림체) — 이 화면에만 적용 (editor.css 는 학생 게임 화면도 같이 씀)
+   바탕 /img/deco/avbg.webp (하늘 → 바다), 미리보기 무대 /img/deco/avstage.webp (가운데 모래섬에 캐릭터가 섬)
+   그림은 tools/bake-phone-bg.js avbg avstage 로 미리 구움 (폰은 그림 두 장만 받음, 실시간 효과 없음) */
+#app { background: #b7f9ff url(/img/deco/avbg.webp) center top / cover no-repeat; }
+.ed .appbar h1 { color: #3A3046; text-shadow: 0 2px 0 #fff, 0 0 12px rgba(255, 255, 255, .9); }
+/* 무대: 그림 높이를 무대 높이에 맞추고 가운데·아래 기준 → 섬이 늘 캐릭터 발밑. 넓은 화면 양옆은 같은 하늘·바다 색으로 이어짐 */
+#edBody .stage { background: url(/img/deco/avstage.webp) center bottom / auto 100% no-repeat,
+  linear-gradient(#b7dcf4 0, #d0e7f6 20%, #edf6f7 40%, #ebf8fd 43%, #c7f4f7 44%, #baf7fa 46%, #b8f6fe 60%, #a8f4ff 80%, #a7f5ff 100%); }
+#edBody .stage .floor { opacity: .7; }
+/* 바다 위에 놓이는 글자는 흰 알약 위에 */
+#edBody .sh { width: fit-content; max-width: 100%; padding: 6px 14px; border-radius: 999px; background: rgba(255, 255, 255, .92); box-shadow: 0 3px 0 rgba(239, 226, 212, .9); }
+#edBody .sh .r:empty { display: none; }
 </style>
 </head>
 <body>

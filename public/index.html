@@ -41,6 +41,23 @@ a.btn,button.btn{display:inline-flex;align-items:center;justify-content:center;b
 .more{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-top:14px;padding-top:14px;border-top:2px dashed var(--line)}
 .more a{font-size:13px;padding:8px 12px}
 </style><link rel="stylesheet" href="/clay/candy.css">
+<style>
+/* ── 3D 점토 섬 겉모양 (게임 화면과 같은 그림체) ──
+   배경 그림: /img/deco/home.webp (tools/bake-phone-bg.js home · 장면 public/clay/bd-deco.js). 위쪽 양옆 섬에 마스코트, 가운데 제목 자리, 아래는 바다.
+   자리(레이아웃)는 그대로 두고 배경·장식·색만 바꿈. 큰 흰 판은 투명하게 → 설정 카드가 바다 위에 떠 있는 모양 */
+html body{background:#8ae6f6 url(/img/deco/home.webp) center top/cover no-repeat fixed}
+html body > .b, html body > .b:has(.part){background:transparent;border:0;box-shadow:none}
+html body h1{width:fit-content;margin:0 auto;padding:4px 30px 8px;font-size:40px;letter-spacing:1px;color:#fff;
+  -webkit-text-stroke:7px #3A3046;paint-order:stroke fill;text-shadow:0 5px 0 #3A3046,0 10px 18px rgba(40,20,60,.28)}
+html body .sub{width:fit-content;max-width:100%;margin:8px auto 20px;padding:7px 18px;border-radius:999px;background:rgba(255,255,255,.92);color:#5a4d6b;font-weight:700;
+  box-shadow:0 3px 0 var(--c-lip),0 10px 22px -12px rgba(0,50,90,.45)}
+html .part{box-shadow:0 5px 0 var(--c-lip),0 18px 34px -16px rgba(0,50,90,.55)}
+html .need{box-shadow:0 4px 0 #f3a5a5}
+html .resume{background:#fff;box-shadow:0 4px 0 var(--c-lip),0 14px 30px -14px rgba(0,50,90,.5)}
+html .more{border-top:0;padding-top:4px}
+html .more a.btn{background:#fff;box-shadow:0 4px 0 var(--c-lip),0 10px 22px -12px rgba(0,50,90,.5)}
+html .dock{border-radius:26px;box-shadow:0 6px 0 var(--c-lip),0 -6px 30px -10px rgba(0,50,90,.45)}
+</style>
 </head>
 <body><div class="b">
   <h1>SUMUS ISLAND</h1>

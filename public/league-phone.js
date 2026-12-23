@@ -11,23 +11,23 @@
 
   const css = document.createElement('style');
   css.textContent = `
-  #lpToast{position:fixed;left:50%;top:calc(64px + env(safe-area-inset-top));transform:translate(-50%,-20px);z-index:120;background:#0b2a4a;color:#fff;border:2px solid #f2c14e;border-radius:16px;padding:10px 16px;font:800 15px Pretendard,sans-serif;box-shadow:0 8px 24px rgba(0,0,0,.35);opacity:0;transition:.35s;pointer-events:none;text-align:center;max-width:92vw}
-  #lpToast.on{opacity:1;transform:translate(-50%,0)}#lpToast b{color:#ffe15a}
-  #lpOv{position:fixed;inset:0;z-index:130;display:none;place-items:center;background:rgba(4,14,30,.9);font-family:Pretendard,sans-serif;padding:18px}
+  #lpToast{position:fixed;left:50%;top:calc(64px + env(safe-area-inset-top));transform:translate(-50%,-20px);z-index:120;background:#fff;color:#3A3046;border:0;border-radius:18px;padding:10px 16px;font:800 15px Pretendard,sans-serif;box-shadow:0 4px 0 #EFE2D4,0 12px 28px -8px rgba(40,20,60,.5);opacity:0;transition:.35s;pointer-events:none;text-align:center;max-width:92vw}
+  #lpToast.on{opacity:1;transform:translate(-50%,0)}#lpToast b{color:#E0507F}
+  #lpOv{position:fixed;inset:0;z-index:130;display:none;place-items:center;background:rgba(24,20,56,.8);font-family:Pretendard,sans-serif;padding:18px}
   #lpOv.on{display:grid}
   #lpOv canvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
-  #lpOv .card{position:relative;width:min(420px,100%);max-height:100%;overflow:auto;background:#fff;border-radius:24px;border:5px solid #f2c14e;box-shadow:0 8px 0 #d9a21b;padding:20px 18px;text-align:center;color:#0b2a4a;animation:lpIn .6s cubic-bezier(.2,1.5,.4,1)}
-  #lpOv .k{font-weight:900;letter-spacing:3px;color:#c27c3a;font-size:13px}
-  #lpOv .big{font-weight:900;font-size:64px;line-height:1;margin:6px 0}
-  #lpOv .sub{font-weight:800;color:#516b88;font-size:15px}
-  #lpOv .pts{display:inline-block;margin-top:10px;background:#0b2a4a;color:#ffe15a;font-weight:900;font-size:22px;border-radius:14px;padding:6px 18px}
+  #lpOv .card{position:relative;width:min(420px,100%);max-height:100%;overflow:auto;background:url(/img/deco/league.webp) right top/auto 96px no-repeat,linear-gradient(#d9c3f6,#e1c7f4 10%,#eecdf1 20%,#fbcfee 30%,#ffcfe4 40%,#ffd2dd 50%,#fedad6 60%,#fee2d5 70%,#ffead3 78%,#ffedd4 83.5%,#cdf7f4 84%,#c4f8f9 86%,#c6f8fa 95%,#cdf8f9) left top/100% 96px no-repeat,#fff;border-radius:28px;border:0;box-shadow:0 8px 0 #EFE2D4,0 24px 50px -16px rgba(0,0,0,.5);padding:20px 18px;text-align:center;color:#3A3046;animation:lpIn .6s cubic-bezier(.2,1.5,.4,1)}
+  #lpOv .k{display:inline-block;margin:58px 0 8px;font-weight:900;letter-spacing:2px;color:#5a4d6b;font-size:12px;background:#fff;border-radius:999px;padding:5px 12px;box-shadow:0 3px 0 #EFE2D4}
+  #lpOv .big{font-weight:400;font-family:Ssurround,Pretendard,sans-serif;font-size:64px;line-height:1;margin:8px 0 6px;color:#3A3046}
+  #lpOv .sub{font-weight:800;color:#6f6380;font-size:15px}
+  #lpOv .pts{display:inline-block;margin-top:10px;background:#FF6FA0;color:#fff;font-weight:400;font-family:Ssurround,Pretendard,sans-serif;font-size:24px;border-radius:16px;padding:6px 20px;box-shadow:0 4px 0 #E0507F}
   #lpOv ul{list-style:none;padding:0;margin:14px 0 0;text-align:left}
-  #lpOv li{display:flex;gap:8px;align-items:center;padding:8px 4px;border-top:1px solid #eef2f7;font-weight:700;font-size:14px}
+  #lpOv li{display:flex;gap:8px;align-items:center;padding:8px 4px;border-top:1px solid #F4ECE2;font-weight:700;font-size:14px}
   #lpOv li .r{margin-left:auto;font-weight:900}
   #lpOv .lptop{display:flex;justify-content:center;gap:8px;margin-top:12px;font-weight:800;font-size:13px;flex-wrap:wrap}
-  #lpOv .lptop span{background:#f4f7fb;border-radius:10px;padding:6px 10px}
-  #lpOv .close{margin-top:16px;border:0;border-radius:14px;background:#f2c14e;color:#2b1d00;font:900 17px Pretendard,sans-serif;padding:12px 28px}
-  #lpOv.rec .card{background:linear-gradient(180deg,#fff7d6,#fff);}
+  #lpOv .lptop span{background:#FFF5EA;border-radius:12px;padding:6px 10px;box-shadow:0 2px 0 #EFE2D4}
+  #lpOv .close{margin-top:18px;border:0;border-radius:16px;background:#FFC23C;color:#5B3B00;font:400 18px Ssurround,Pretendard,sans-serif;padding:12px 34px;box-shadow:0 5px 0 #E5A00F}
+  #lpOv.rec .card{background:url(/img/deco/league.webp) right top/auto 96px no-repeat,linear-gradient(#d9c3f6,#e1c7f4 10%,#eecdf1 20%,#fbcfee 30%,#ffcfe4 40%,#ffd2dd 50%,#fedad6 60%,#fee2d5 70%,#ffead3 78%,#ffedd4 83.5%,#cdf7f4 84%,#c4f8f9 86%,#c6f8fa 95%,#cdf8f9) left top/100% 96px no-repeat,linear-gradient(180deg,#fff7d6,#fff);}
   #lpOv.rec .big{font-size:52px;background:linear-gradient(180deg,#ffcf33,#e89b00);-webkit-background-clip:text;background-clip:text;color:transparent}
   @keyframes lpIn{from{transform:scale(.4);opacity:0}}`;
   document.head.appendChild(css);

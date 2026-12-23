@@ -151,9 +151,9 @@ function renderer() {
   return R;
 }
 const GRADE = {
-  uniforms: { tDiffuse: { value: null } },
+  uniforms: { tDiffuse: { value: null }, vig: { value: .5 } },   // vig = 가장자리 어둡게 세기 (장면이 out.vignette 로 바꿀 수 있음)
   vertexShader: 'varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-  fragmentShader: 'uniform sampler2D tDiffuse;varying vec2 vUv;void main(){vec4 c=texture2D(tDiffuse,vUv);vec2 d=vUv-.5;c.rgb*=1.-dot(d,d)*.5;'
+  fragmentShader: 'uniform sampler2D tDiffuse;uniform float vig;varying vec2 vUv;void main(){vec4 c=texture2D(tDiffuse,vUv);vec2 d=vUv-.5;c.rgb*=1.-dot(d,d)*vig;'
     + 'c.rgb=mix(c.rgb,c.rgb*vec3(1.03,1.,.97),.6);c.rgb=clamp((c.rgb-.5)*1.07+.5,0.,1.);float l=dot(c.rgb,vec3(.299,.587,.114));c.rgb=mix(vec3(l),c.rgb,1.1);gl_FragColor=vec4(c.rgb,1.);}',
 };
 
@@ -182,7 +182,7 @@ export async function render(kind, P, w, h, { hq = true, ss = 1.25 } = {}) {
     // (GTAO 접촉 그림자는 뺐다: 정사영 카메라에서 원점 둘레에 네모 얼룩·세로 띠를 만든다)
     comp.addPass(new UnrealBloomPass(new T.Vector2(bw, bh), .14, .5, .93));
     comp.addPass(new OutputPass());
-    comp.addPass(new ShaderPass(GRADE));
+    const grade = new ShaderPass(GRADE); grade.uniforms.vig.value = out.vignette ?? .5; comp.addPass(grade);
     comp.render();
     comp.dispose();
   }
