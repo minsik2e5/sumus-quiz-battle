@@ -36,6 +36,8 @@
 
    순서: 두구두구 → 3등(동) → 2등(은) → 두구두구 → 1등(금, 왕관·폭죽·환호) → 나머지 순위표.
    순위표는 절대 '…'로 자르지 않음: 칸 수·글자 크기를 화면에 맞추고, 그래도 넘치면 자동으로 쪽을 넘김.
+   무대: 구운 그림 /img/baked/cer/{bg,arch,bits}.webp (tools/blender/stage/cer_bake.py) — 하늘·바다·모래 → 불꽃놀이(실시간) → 풍선 아치 → 시상대 → 캐릭터.
+         그림이 없거나 ?bake=0 이면 3D 점토 배경(bd-cer.js), 그것도 없으면 2D 무대.
    ═══════════════════════════════════════════════════════════════════════════ */
 (() => {
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -46,12 +48,12 @@
   const rnd = Math.random;
   const okColor = (c) => /^#[0-9a-f]{6}$/i.test(c || '') ? c : '#7dd3fc';
   const MET = {
-    1: { name: 'gold', c: ['#fff4b8', '#f6cf55', '#d39b16', '#8c5c00'], top: '#ffe98a', txt: '#7a4d00', plate: '#f7cd4f', glow: 'rgba(255,205,80,' },
-    2: { name: 'silver', c: ['#ffffff', '#dfe6ef', '#a5b2c3', '#5f6d80'], top: '#f4f7fb', txt: '#4a5668', plate: '#d6e0ec', glow: 'rgba(210,225,245,' },
-    3: { name: 'bronze', c: ['#ffd9b5', '#e7a066', '#b0652e', '#6e3a14'], top: '#ffc79a', txt: '#5c2c0a', plate: '#eba26b', glow: 'rgba(240,160,100,' },
+    1: { name: 'gold', c: ['#fff4b8', '#f6cf55', '#d39b16', '#8c5c00'], top: '#ffe98a', txt: '#7a4d00', ink: '#d97a00', lip: '#c98312', plate: '#f7cd4f', glow: 'rgba(255,205,80,' },
+    2: { name: 'silver', c: ['#ffffff', '#dfe6ef', '#a5b2c3', '#5f6d80'], top: '#f4f7fb', txt: '#4a5668', ink: '#2f74dc', lip: '#2c5fb8', plate: '#d6e0ec', glow: 'rgba(210,225,245,' },
+    3: { name: 'bronze', c: ['#ffd9b5', '#e7a066', '#b0652e', '#6e3a14'], top: '#ffc79a', txt: '#5c2c0a', ink: '#e23f72', lip: '#b93263', plate: '#eba26b', glow: 'rgba(240,160,100,' },
   };
   const CANDY = { 1: '#FFC23C', 2: '#4FA3FF', 3: '#FF6286' }; // 3D 배경일 때 시상대 색 (사탕색)
-  const CCOL = ['#f2c14e', '#ef4565', '#3b6cf6', '#1fb36b', '#f5a524', '#c084fc', '#7dd3fc', '#ffffff', '#ff8fd0'];
+  const CCOL = ['#ffd35c', '#ff7f9f', '#7fd0ff', '#7fe6b8', '#ffb35c', '#b99bff', '#ffffff', '#ff9cd0'];
 
   /* ── CSS ── */
   const CSS = `
@@ -62,18 +64,23 @@
 .cer-badge{display:inline-block;font-weight:900;font-size:clamp(12px,1.9vh,20px);letter-spacing:.06em;color:#ffe9a8;background:rgba(255,215,110,.12);border:1.5px solid rgba(255,215,110,.45);border-radius:999px;padding:.28em 1em;margin-bottom:.45vh}
 .cer-title{font-weight:900;font-size:clamp(26px,6vh,72px);line-height:1.08;letter-spacing:-.02em;word-break:keep-all;overflow-wrap:anywhere;
   background:linear-gradient(180deg,#fff8d6 0%,#ffd75e 45%,#f0a92a 100%);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 3px 0 rgba(0,0,0,.45)) drop-shadow(0 0 22px rgba(255,190,60,.35))}
-.cer-sub{font-weight:800;font-size:clamp(14px,2.5vh,30px);color:#dfe6ff;margin-top:.5vh;word-break:keep-all;overflow-wrap:anywhere;text-shadow:0 2px 0 rgba(0,0,0,.4)}
+.cer-sub{font-weight:800;font-size:clamp(14px,2.5vh,30px);color:#dfe6ff;margin-top:.5vh;word-break:keep-all;overflow-wrap:anywhere;text-shadow:0 2px 0 rgba(20,8,50,.55),0 0 10px rgba(20,8,50,.65)}
+.cer-em{color:#fff;-webkit-text-fill-color:#fff}
 .cer-head.anim{animation:cerHead .8s .15s cubic-bezier(.2,1.3,.4,1) both}
 @keyframes cerHead{from{opacity:0;transform:translateY(-40px) scale(.9)}}
-.cer-plate{position:absolute;text-align:center;color:#fff;padding:.3em .45em .42em;border-radius:.42em;
-  background:linear-gradient(180deg,rgba(28,30,70,.94),rgba(10,10,32,.94));border:max(2px,.07em) solid var(--pc);
-  box-shadow:0 0 1em var(--pg),0 .25em 0 rgba(0,0,0,.45);transform-origin:50% 100%;opacity:0;transform:translateY(.5em) scale(.6);
-  transition:opacity .3s ease,transform .45s cubic-bezier(.2,1.6,.4,1);pointer-events:none}
+.cer-plate{position:absolute;text-align:center;color:#32265c;padding:.26em .5em .34em;border-radius:.5em;
+  background:linear-gradient(180deg,#fffefa,#fff1dc);border:max(2px,.08em) solid #fff;
+  box-shadow:0 .12em 0 var(--pd),0 .3em .7em rgba(50,16,70,.3);transform-origin:50% 60%;opacity:0;transform:scale(.4);
+  transition:opacity .2s ease,transform .45s cubic-bezier(.2,1.7,.4,1);pointer-events:none}
+.cer-st{position:absolute;left:-.98em;top:-1.12em;width:2em;height:2em;transform:rotate(-10deg)}
+.cer-nl{display:flex;flex-wrap:wrap;justify-content:center;align-items:baseline;column-gap:.4em}
+.cer-plate.r1 .cer-nl{flex-direction:column;align-items:center}
+.cer-plate.r1 .cer-chips{font-size:max(12px,.385em)}
 .cer-plate.on{opacity:1;transform:none}
-.cer-pn{font-weight:900;font-size:1em;line-height:1.12;word-break:keep-all;overflow-wrap:anywhere}
-.cer-pm{font-weight:900;font-size:1.22em;line-height:1.08;color:var(--pc);font-variant-numeric:tabular-nums;letter-spacing:-.01em;margin-top:.06em;text-shadow:0 0 .5em var(--pg)}
-.cer-chips{display:flex;flex-wrap:wrap;justify-content:center;gap:.28em;margin-top:.3em;font-size:max(12px,.44em)}
-.cer-chips span{background:rgba(255,255,255,.13);border-radius:999px;padding:.16em .62em;font-weight:800;color:#e3eaf7;white-space:nowrap}
+.cer-pn{font-weight:900;font-size:1em;line-height:1.16;word-break:keep-all;overflow-wrap:anywhere}
+.cer-pm{font-weight:900;font-size:1.22em;line-height:1.08;color:var(--pc);font-variant-numeric:tabular-nums;letter-spacing:-.01em;white-space:nowrap}
+.cer-chips{display:flex;flex-wrap:wrap;justify-content:center;gap:.28em;margin-top:.26em;font-size:max(12px,.44em)}
+.cer-chips span{background:rgba(96,66,160,.13);border-radius:999px;padding:.16em .62em;font-weight:800;color:#5b4790;white-space:nowrap}
 .cer-tag{display:inline-block;font-style:normal;font-weight:900;font-size:.52em;vertical-align:.25em;margin-left:.35em;padding:.12em .55em;border-radius:999px;background:var(--tc);color:#fff;white-space:nowrap}
 .cer-tbl{position:absolute;opacity:0;transform:translateY(16px);transition:opacity .5s ease,transform .6s cubic-bezier(.2,1.2,.4,1);pointer-events:none}
 .cer-tbl.on{opacity:1;transform:none}
@@ -112,6 +119,13 @@
 .cer.bg3 .cer-tl{color:#fff;text-shadow:0 1px 0 rgba(20,10,60,.7),0 0 8px rgba(20,10,60,.6)}
 .cer.bg3 .cer-tl .ln{background:linear-gradient(90deg,rgba(255,255,255,.6),rgba(255,255,255,0))}
 .cer.bg3 .cer-skip{color:rgba(255,255,255,.75);text-shadow:0 1px 2px rgba(30,10,60,.8)}
+.cer.bk .cer-row{background:linear-gradient(90deg,rgba(38,26,100,.9),rgba(46,32,112,.8));border-color:rgba(190,170,255,.28)}
+.cer.bk .cer-title,.cer.bk .cer-badge,.cer.bk .cer-rk,.cer.bk .cer-btn{font-family:Ssurround,Pretendard,sans-serif;font-weight:400}
+.cer.bk .cer-badge{background:rgba(40,24,100,.72)}
+.cer.bk .cer-bar{background:none}
+.cer.bk .cer-btn{border-radius:14px;box-shadow:0 4px 0 #d8c8ee,0 10px 22px -8px rgba(30,10,60,.6)}
+.cer.bk .cer-btn.primary{background:linear-gradient(180deg,#ffd76a,#ffbe35);color:#5b3b00;box-shadow:0 4px 0 #dd9a10,0 10px 22px -8px rgba(30,10,60,.6)}
+.cer.bk .cer-skip{background:rgba(34,20,86,.72);color:#e9e0ff;border-radius:999px;padding:.35em 1em}
 .cer-skip{position:absolute;left:16px;bottom:clamp(14px,2.2vh,24px);font-size:clamp(11px,1.6vh,15px);font-weight:800;color:rgba(255,255,255,.5);pointer-events:none;transition:opacity .4s}
 `;
   let cssDone = false;
@@ -208,7 +222,89 @@
   const viewW = () => Math.max(320, document.documentElement.clientWidth || innerWidth), viewH = () => Math.max(240, document.documentElement.clientHeight || innerHeight);
   const dprNow = () => Math.min(2, window.devicePixelRatio || 1);
   function bg3(W, H, D) { return needBackdrop() ? BACKDROP.get('cer', bgP(W, H), W, H, D) : null; }
-  function prebake() { if (S) return; try { bg3(viewW(), viewH(), dprNow()); } catch (e) { } }
+  function prebake() { if (S) return; try { if (bkState() === 'no') bg3(viewW(), viewH(), dprNow()); } catch (e) { } }
+
+  /* ── 구운 무대 그림 (블렌더, /clay/baked.js) ──
+     bg = 하늘·달·바다·모래, arch = 풍선 아치·야자수·등불(투명), bits = 시상대·별·트로피·왕관·응원단 조각.
+     셋이 다 준비돼야 쓴다. 꺼짐(?bake=0)·없음(8초 안에 안 옴)이면 'no' → 위의 3D 점토 배경. */
+  const BK = { t0: 0, bg: null, arch: null, bits: null, ok: false };
+  function bkState() { // 'ok' | 'wait' | 'no'
+    if (BK.ok) return 'ok';
+    if (!BK.t0) BK.t0 = performance.now();
+    const late = performance.now() - BK.t0 > 8000;
+    if (!window.BAKED) {
+      if (!document.querySelector('script[src*="/clay/baked.js"]')) { const sc = document.createElement('script'); sc.src = '/clay/baked.js'; document.head.appendChild(sc); }
+      return late ? 'no' : 'wait';
+    }
+    if (BAKED.off) return 'no';
+    for (const n of ['bg', 'arch', 'bits']) BK[n] = BAKED.get('cer/' + n);
+    if (BK.bg && BK.arch && BK.bits) { BK.ok = true; return 'ok'; }
+    return late ? 'no' : 'wait';
+  }
+  // bits.webp 안의 조각 자리 [x, y, w, h] (cer_pack.py 가 출력한 값)
+  const BITS = {
+    pod1: [2, 2, 588, 439], pod2: [594, 2, 588, 439], pod3: [1186, 2, 588, 439], star1: [2, 445, 205, 196], star2: [211, 445, 205, 196], star3: [420, 445, 205, 196],
+    cup: [629, 445, 230, 228], crown: [863, 445, 271, 178], f_star: [1138, 445, 266, 266], f_seal: [1408, 445, 247, 218], f_fish: [2, 715, 289, 204], f_crab: [295, 715, 286, 177],
+  };
+  const bit = (g, n, x, y, w, h) => { const r = BITS[n]; g.drawImage(BK.bits, r[0], r[1], r[2], r[3], x, y, w, h); };
+  const bitC = (g, n, cx, by, h) => { const r = BITS[n], w = h * r[2] / r[3]; bit(g, n, cx - w / 2, by - h, w, h); }; // 가운데 x, 아래 y, 높이
+  const SAND = 0.735; // 이 높이(화면 비율) 아래면 시상대가 모래 위
+  // 등불 자리 (그림 비율, cer_bake.py 의 LAMPS)
+  const LAMPS = [[-0.0054, 0.3515, '#7fcaff'], [0.0352, 0.3669, '#ffc94f'], [0.0748, 0.3672, '#ff86ab'], [0.1136, 0.3528, '#7fcaff'], [0.1517, 0.3263, '#ffc94f'],
+    [1.0054, 0.3515, '#7fcaff'], [0.9648, 0.3669, '#ffc94f'], [0.9252, 0.3672, '#ff86ab'], [0.8864, 0.3528, '#7fcaff'], [0.8483, 0.3263, '#ffc94f']];
+  function bkRect(W, H) { // 그림을 화면에 덮는 자리. 옆으로 넓으면 위를 더 자르고, 좁으면 살짝(12%까지) 눌러서 아치가 덜 잘리게
+    const A = BK.bg.naturalWidth / BK.bg.naturalHeight;
+    if (W / H >= A) { const h = W / A; return { x: 0, y: (H - h) * 0.7, w: W, h }; }
+    const w = Math.max(W, H * A * 0.88); return { x: (W - w) / 2, y: 0, w, h: H };
+  }
+  // 화면 크기로 미리 줄여 둔 층 (매 프레임 1:1 로 얹기만)
+  function bkLayers() {
+    if (S.bkL) return S.bkL;
+    const r = bkRect(S.W, S.H), D = S.DPR, mk = (im, x, y, w, h, solid) => {
+      const c = document.createElement('canvas'); c.width = Math.max(1, Math.round(w * D)); c.height = Math.max(1, Math.round(h * D));
+      const g = c.getContext('2d', { alpha: !solid }); g.imageSmoothingQuality = 'high'; g.setTransform(D, 0, 0, D, -x * D, -y * D); g.drawImage(im, r.x, r.y, r.w, r.h); return { c, x, y, w, h, g };
+    };
+    const bg = mk(BK.bg, 0, 0, S.W, S.H, true), fl = S.fin ? S.fin.floor : S.y1;
+    if (fl < S.H * SAND) { // 좁은 화면: 시상대가 위쪽에 서면 모래를 거기까지 끌어올림
+      const n = BK.bg.naturalHeight, w = BK.bg.naturalWidth, y = fl - S.H * 0.16; bg.g.drawImage(BK.bg, 0, n * 0.62, w, n * 0.38, 0, y, S.W, S.H - y);
+    }
+    const cut = r.y + r.h * 0.86; // 아치 층은 이 아래가 비어 있음
+    const arch = mk(BK.arch, 0, 0, S.W, Math.min(S.H, cut));
+    const all = document.createElement('canvas'); all.width = bg.c.width; all.height = bg.c.height; { const g = all.getContext('2d', { alpha: false }); g.drawImage(bg.c, 0, 0); g.drawImage(arch.c, 0, 0); } // 배경+아치 한 장 (평소에는 이것만)
+    const m = document.createElement('canvas'); m.width = 160; m.height = 90; const mg = m.getContext('2d', { willReadFrequently: true }); mg.drawImage(arch.c, 0, 0, 160, 90 * arch.h / S.H); const md = mg.getImageData(0, 0, 160, 90).data;
+    S.sky = S.stars.filter((q) => { const y = q.y * S.H; return y < r.y + r.h * 0.4 && md[(Math.min(89, (q.y * 90) | 0) * 160 + Math.min(159, (q.x * 160) | 0)) * 4 + 3] < 8; }); // 아치에 안 가리는 별만
+    return (S.bkL = { bg, arch, all: { c: all, x: 0, y: 0, w: S.W, h: S.H }, r });
+  }
+  function fwBox() { // 지금 떠 있는 불꽃이 차지하는 자리 (그 안만 배경 → 불꽃 → 아치 순서로 다시 그림)
+    let x0 = 1e9, x1 = -1e9, y0 = 1e9; const H = S.H, add = (x, y, r) => { x0 = Math.min(x0, x - r); x1 = Math.max(x1, x + r); y0 = Math.min(y0, y - r); };
+    for (const r of S.rockets) { add(r.x, r.y1, H * 0.02); add(r.x1, r.y1, H * (r.t > 0.7 ? 0.3 : 0.02)); }
+    for (const p of S.sparks) add(p.x, p.y, p.R * 2.25);
+    if (x1 < x0) return null;
+    x0 = Math.max(0, Math.floor(x0)); y0 = Math.max(0, Math.floor(y0)); return [x0, y0, Math.min(S.W, Math.ceil(x1)) - x0, Math.ceil(H * 0.78) - y0];
+  }
+  const put = (g, L) => g.drawImage(L.c, L.x, L.y, L.w, L.h);
+
+  /* 미리 그려 둔 빛 조각 (그라디언트를 매 프레임 만들지 않게) */
+  const LT = {};
+  const light = (k, w, h, fn) => LT[k] || (LT[k] = (() => { const c = document.createElement('canvas'); c.width = w; c.height = h; fn(c.getContext('2d'), w, h); return c; })());
+  const rgba = (hex, a) => { const n = parseInt(hex.slice(1), 16); return `rgba(${n >> 16},${(n >> 8) & 255},${n & 255},${a})`; };
+  const glowOf = (c) => light('g' + c, 128, 128, (g) => { const r = g.createRadialGradient(64, 64, 0, 64, 64, 64); r.addColorStop(0, rgba(c, 1)); r.addColorStop(0.25, rgba(c, 0.5)); r.addColorStop(0.6, rgba(c, 0.12)); r.addColorStop(1, rgba(c, 0)); g.fillStyle = r; g.fillRect(0, 0, 128, 128); });
+  const beamOf = (c) => light('b' + c, 128, 256, (g, w, h) => { // 위(좁음) → 아래(넓음), 가장자리는 흐리게
+    const id = g.createImageData(w, h), n = parseInt(c.slice(1), 16);
+    for (let y = 0; y < h; y++) { const v = y / h, hw = 0.1 + 0.4 * v, fa = Math.min(1, v * 5) * (1 - 0.62 * v) * (1 - Math.pow(v, 10));
+      for (let x = 0; x < w; x++) { const u = Math.abs(x / w - 0.5) / hw, a = u >= 1 ? 0 : Math.pow(Math.cos(u * Math.PI / 2), 1.4) * fa, i = (y * w + x) * 4; id.data[i] = n >> 16; id.data[i + 1] = (n >> 8) & 255; id.data[i + 2] = n & 255; id.data[i + 3] = a * 255; } }
+    g.putImageData(id, 0, 0); });
+  const raysOf = () => light('rays', 512, 512, (g) => { // 1등 뒤 햇살 (반지름 안에서 사라짐)
+    g.translate(256, 256);
+    for (let i = 0; i < 16; i++) { g.rotate(Math.PI / 8); const w = i % 2 ? 0.075 : 0.13; g.beginPath(); g.moveTo(0, 0); g.arc(0, 0, 256, -w, w); g.closePath(); g.fillStyle = `rgba(255,226,150,${i % 2 ? 0.55 : 0.9})`; g.fill(); }
+    g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = 'destination-in'; const r = g.createRadialGradient(256, 256, 0, 256, 256, 256); r.addColorStop(0, 'rgba(0,0,0,.95)'); r.addColorStop(0.35, 'rgba(0,0,0,.5)'); r.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = r; g.fillRect(0, 0, 512, 512); });
+  const holeOf = () => light('hole', 256, 256, (g) => { const r = g.createRadialGradient(128, 128, 0, 128, 128, 128); r.addColorStop(0, 'rgba(16,8,58,0)'); r.addColorStop(0.1, 'rgba(16,8,58,.06)'); r.addColorStop(0.3, 'rgba(16,8,58,.72)'); r.addColorStop(0.55, 'rgba(16,8,58,1)'); r.addColorStop(1, 'rgba(16,8,58,1)'); g.fillStyle = r; g.fillRect(0, 0, 256, 256); });
+  // (x0, y0) 에서 (x1, y1) 로 비추는 조명. wid = 닿는 곳의 폭
+  function beam(g, x0, y0, x1, y1, wid, c, a) {
+    if (a <= 0.01) return; const d = Math.hypot(x1 - x0, y1 - y0);
+    g.save(); g.globalAlpha *= a; g.translate(x0, y0); g.rotate(Math.atan2(y1 - y0, x1 - x0) - Math.PI / 2); g.drawImage(beamOf(c), -wid * 0.62, 0, wid * 1.24, d * 1.04); g.restore();
+  }
+  const glow = (g, x, y, r, c, a, ry) => { g.globalAlpha = a; g.drawImage(glowOf(c), x - r, y - (ry || r), r * 2, (ry || r) * 2); };
   { // 미리 굽기: 첫 화면이 자리 잡은 뒤 (게임 화면 첫 그림과 겹치지 않게 조금 늦게)
     const go = () => setTimeout(() => { needBackdrop(); setTimeout(prebake, 1500); setTimeout(() => { if (!S) live3d(); }, 4500); }, 2500); // 3D 캐릭터 무대도 미리 (굽기와 안 겹치게 더 늦게)
     if (document.readyState === 'complete') go(); else addEventListener('load', go);
@@ -240,11 +336,11 @@
             camera: cerCam,
             light: (L) => { // bd-cer.js 의 빛과 같게 (달빛 + 분홍 무대 빛)
               L.hemi.color.set('#d8d2ff'); L.hemi.groundColor.set('#f4c6d8'); L.hemi.intensity = 1.05;
-              L.sun.color.set('#fff1ea'); L.sun.intensity = 3.3; L.sun.position.set(-5, 9, 8);
+              L.sun.color.set('#fff1e0'); L.sun.intensity = 3.2; L.sun.position.set(-4, 8, 9);
               L.fill.color.set('#c8c0ff'); L.fill.intensity = 0.7;
               L.rim.color.set('#ff8fc7'); L.rim.intensity = 2.6;
             },
-            shadow: { opacity: 0.2, color: '#4a1e48' },
+            shadow: { opacity: 0, color: '#4a1e48' },   // 바닥 그림자는 시상대 윗면에 직접 그림 (footShadow) — 무대 밖 하늘에 그림자가 떨어지지 않게
             ...(L3.force ? { auto: false, fallback: false } : {}),
           });
           L3.core.gl.style.display = 'none';
@@ -278,7 +374,7 @@
     const parent = typeof o.parent === 'string' ? document.querySelector(o.parent) : (o.parent || document.body);
     const root = document.createElement('div'); root.className = 'cer'; root.style.zIndex = o.zIndex;
     root.innerHTML = `<canvas class="cer-cv"></canvas>
-      <div class="cer-head${o.instant ? '' : ' anim'}">${o.badge ? `<div class="cer-badge">${esc(o.badge)}</div><br>` : ''}<div class="cer-title">${esc(o.title)}</div>${o.subtitle ? `<div class="cer-sub">${esc(o.subtitle)}</div>` : ''}</div>
+      <div class="cer-head${o.instant ? '' : ' anim'}">${o.badge ? `<div class="cer-badge">${esc(o.badge)}</div><br>` : ''}<div class="cer-title">${esc(o.title).replace(/\p{Extended_Pictographic}\uFE0F?/gu, '<span class="cer-em">$&</span>')}</div>${o.subtitle ? `<div class="cer-sub">${esc(o.subtitle)}</div>` : ''}</div>
       <div class="cer-tbl"><div class="cer-tl"><span class="lb"></span><span class="ln"></span><span class="cer-pg"></span></div><div class="cer-pages"></div></div>
       <div class="cer-meas"></div>
       <div class="cer-skip">클릭 또는 Space — 바로 결과 보기</div>
@@ -304,8 +400,8 @@
     S.podium.forEach((e, idx) => {
       const m = MET[idx + 1];
       const el = document.createElement('div'); el.className = 'cer-plate';
-      el.style.setProperty('--pc', m.plate); el.style.setProperty('--pg', m.glow + '.45)');
-      el.innerHTML = `<div class="cer-pn">${esc(e.name)}${tagHtml(e)}</div>${e.main != null && e.main !== '' ? `<div class="cer-pm">${esc(e.main)}</div>` : ''}${e.stats.length ? `<div class="cer-chips">${e.stats.slice(0, 3).map(s => `<span>${esc(s)}</span>`).join('')}</div>` : ''}`;
+      el.classList.add('r' + (idx + 1)); el.style.setProperty('--pc', m.ink); el.style.setProperty('--pd', m.lip);
+      el.innerHTML = `<canvas class="cer-st" width="128" height="128"></canvas><div class="cer-nl"><div class="cer-pn">${esc(e.name)}${tagHtml(e)}</div>${e.main != null && e.main !== '' ? `<div class="cer-pm">${esc(e.main)}</div>` : ''}</div>${e.stats.length ? `<div class="cer-chips">${e.stats.slice(0, 3).map(s => `<span>${esc(s)}</span>`).join('')}</div>` : ''}`;
       root.insertBefore(el, S.tbl); S.plates[idx + 1] = el;
     });
     // 순위표 줄 (측정용)
@@ -408,21 +504,24 @@
     // 제목: 오른쪽 위 막대와 겹치지 않게
     const ob = obstruction(), hd = S.head.style; hd.top = '0px';
     const side = ob ? W - ob.left + 14 : pad;
-    if (!ob || W - 2 * side >= Math.min(560, W * 0.5)) { hd.left = side + 'px'; hd.right = side + 'px'; hd.textAlign = 'center'; }
+    if (ob && W / H >= 1.25 && ob.left - 2 * pad >= 300) { hd.left = pad + 'px'; hd.right = (W - ob.left + 12) + 'px'; hd.textAlign = 'left'; } // 넓은 화면: 왼쪽 위 (풍선 아치·달을 안 가리게)
+    else if (!ob || W - 2 * side >= Math.min(560, W * 0.5)) { hd.left = side + 'px'; hd.right = side + 'px'; hd.textAlign = 'center'; }
     else if (ob.left - 2 * pad >= 300) { hd.left = pad + 'px'; hd.right = (W - ob.left + 12) + 'px'; hd.textAlign = 'left'; }
     else { hd.left = pad + 'px'; hd.right = pad + 'px'; hd.textAlign = 'center'; hd.top = Math.round(ob.bottom - rb.top + 2) + 'px'; }
     const hb = S.head.offsetTop + S.head.offsetHeight;
+    { let r = 0; for (const el of S.head.children) { const q = document.createRange(); q.selectNodeContents(el); r = Math.max(r, q.getBoundingClientRect().right - rb.left); } S.headR = hd.textAlign === 'left' ? r + H * 0.05 : 0; } // 왼쪽 위 제목이 끝나는 x (그 위에서는 불꽃을 낮게)
+    S.skipEl.style.cssText = `left:${pad}px;top:${hb + H * 0.012}px;bottom:auto`;
     const barTop = H - S.bar.offsetHeight;
     S.skipEl.style.display = W < 900 || S.o.buttons.length > 2 ? 'none' : '';
     const y0 = hb + H * 0.018, y1 = barTop - H * 0.01;
     S.y0 = y0; S.y1 = y1; S.pad = pad;
     // 시상대 칸 폭
     const P = S.P;
-    S.gap = W * 0.014;
-    S.cw = P >= 2 ? Math.min((W - 2 * pad - 2 * S.gap) / 3, H * 0.62, 470) : Math.min(W * 0.42, H * 0.7, 480);
+    S.gap = 0;
+    S.cw = P >= 2 ? Math.min((W - 2 * pad) / 3, H * 0.43) : Math.min(W * 0.42, H * 0.5);
     S.order = P === 3 ? [2, 1, 3] : P === 2 ? [2, 1] : P === 1 ? [1] : [];
     S.groupW = S.order.length * S.cw + (S.order.length - 1) * S.gap;
-    S.baseFs = clamp(Math.min(H * 0.043, S.cw * 0.125), 15, 52);
+    S.baseFs = clamp(Math.min(H * 0.043, S.cw * 0.115), 15, 52);
     const tblW = Math.min(W - 2 * pad, 1700), tblX = (W - tblW) / 2;
     const R = S.rest.length, F1 = Math.max(15, H * 0.025), F2 = Math.max(13, H * 0.02), FP = R > 24 ? F2 : F1;
     S.fit = null; S.tblRect = { x: tblX, y: y0, w: tblW, h: y1 - y0 }; S.tblCenter = !P;
@@ -432,17 +531,17 @@
       if (R) {
         // ① 위: 시상대(작게) / 아래: 순위표   ② 옆: 왼쪽 시상대 / 오른쪽 순위표 — 더 크게 보이는 쪽
         const cands = [];
+        const wide = W / H >= 1.25; // 넓은 화면은 옆으로 나란히 (시상대가 늘 모래 위)
         const tryV = (k, floor) => { const L = podLayout(k, y0, y1, W / 2, 1), top = y0 + L.used + H * 0.02, rect = { x: tblX, y: top, w: tblW, h: y1 - top }; return { mode: 'v', L, rect, fit: fitTable(rect.w, rect.h, floor) }; };
         let v = null;
         for (const k of [1, 0.9, 0.82, 0.75, 0.68]) { const c = tryV(k, F1); if (c.fit) { v = c; break; } }
         if (!v) for (const k of [0.62, 0.56]) { const c = tryV(k, F2); if (c.fit) { v = c; break; } }
         if (!v) { v = tryV(0.62, 99); v.fit = fitPaged(v.rect.w, v.rect.h, FP); }
-        cands.push(v);
-        if (!v.fit.pages || v.fit.pages.length > 1) { const c = tryV(0.5, 99); c.fit = fitTable(c.rect.w, c.rect.h, F2) || fitPaged(c.rect.w, c.rect.h, FP); cands.push(c); }
-        if (W / H >= 1.4) for (const tf of [0.36, 0.46, 0.56]) {
+        if (!wide || (v.fit.pages.length === 1 && y0 + v.L.used >= H * SAND)) cands.push(v);
+        if (!wide && v.fit.pages.length > 1) { const c = tryV(0.5, 99); c.fit = fitTable(c.rect.w, c.rect.h, F2) || fitPaged(c.rect.w, c.rect.h, FP); cands.push(c); }
+        if (wide) for (const tf of [0.36, 0.42, 0.48]) {
           const tw = clamp(W * tf, 300, 1000), regW = W - 2 * pad - tw - W * 0.025, kw = Math.min(1, regW / S.groupW);
-          if (kw < 0.45) continue;
-          const L = podLayout(kw, y0, y1, pad + regW / 2, kw), rect = { x: W - pad - tw, y: y0 + H * 0.01, w: tw, h: y1 - y0 - H * 0.01 };
+          const L = podLayout(1, y0, y1, pad + regW / 2, kw), rect = { x: W - pad - tw, y: y0 + H * 0.01, w: tw, h: y1 - y0 - H * 0.01 };
           cands.push({ mode: 's', L, rect, fit: fitTable(rect.w, rect.h, F1) || fitPaged(rect.w, rect.h, FP) });
         }
         const score = (c) => (c.fit.pages.length === 1 ? 1000 : 0) - c.fit.pages.length * 25 + c.L.s / H * 100 + c.fit.fs / H * 60;
@@ -454,26 +553,29 @@
     } else { S.big = S.fin = null; if (R) S.fit = fitTable(tblW, y1 - y0, F2) || fitPaged(tblW, y1 - y0, FP); }
     for (const k in S.plates) S.plates[k]._k = null;
     buildTable();
-    S.bg = null; // 배경 다시 그림
+    S.bg = null; S.bkL = null; S.blk = {}; // 배경·시상대 다시 그림
+    paintStars();
+    S.barBox = [...S.bar.querySelectorAll('.cer-btn')].map(b => b.getBoundingClientRect()).reduce((a, b) => ({ l: Math.min(a.l, b.left - rb.left), r: Math.max(a.r, b.right - rb.left) }), { l: W, r: 0 });
+  }
+  function paintStars() { // 이름표 모서리의 순위 별
+    for (const k in S.plates) { const c = S.plates[k].querySelector('.cer-st'), g = c.getContext('2d'); g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, 128, 128);
+      if (BK.ok) { const r = BITS['star' + k], h = 122 * r[3] / r[2]; bit(g, 'star' + k, 3, (128 - h) / 2, 122, h); } else vecStar(g, 64, 66, 52, +k); }
   }
   function measurePlate(r, fs, w) { const el = S.plates[r]; el.style.fontSize = fs + 'px'; el.style.width = w + 'px'; return el.offsetHeight; }
-  // k: 크기 배율(캐릭터·시상대·글자), cx0: 가운데, wk: 칸 폭 배율
+  // k: 크기 배율(캐릭터·시상대·글자), cx0: 가운데, wk: 칸 폭 배율. 이름·점수는 시상대 앞면의 팻말에 들어간다
   function podLayout(k, top, bottom, cx0, wk) {
-    const H = S.H, cw = S.cw * wk, gap = S.gap * wk, fs = S.baseFs * Math.max(0.72, k), pw = cw * 0.98, avail = bottom - top;
-    let s = Math.min(H * 0.098 * k, cw * 0.33), h1 = H * 0.19 * k;
-    const cols = {}, cx = {}; let q = 9, used = 0;
-    const dpt = cw * 0.07, gw = S.order.length * cw + (S.order.length - 1) * gap;
+    const H = S.H, cw = S.cw * wk, gap = S.gap * wk, fs = S.baseFs * Math.max(0.74, Math.min(k, 0.25 + 0.75 * wk)), bw = cw * 0.965, pw = bw * 0.9, avail = bottom - top;
+    const s0 = Math.min(H * 0.116 * k, cw * 0.355), h0 = H * 0.3 * k, lid = bw * 0.085, m = bw * 0.04;
+    const cols = {}, cx = {}, gw = S.order.length * cw + (S.order.length - 1) * gap;
     S.order.forEach((r, i) => { cx[r] = cx0 - gw / 2 + cw / 2 + i * (cw + gap); });
-    for (const r of S.order) {
-      const pfs = fs * (r === 1 ? 1.1 : 1), ph = measurePlate(r, pfs, pw);
-      const hr = [1, 0.68, 0.48][r - 1];
-      const charK = 2.32 + (r === 1 ? 0.95 : 0.15); // 1등은 왕관 + 점프 여유
-      cols[r] = { r, pfs, ph, hr, charK };
-      q = Math.min(q, (avail - ph - H * 0.012 - dpt * 0.6) / (charK * s + hr * h1));
+    for (const r of S.order) { let pfs = fs * (r === 1 ? 1.12 : 1), ph = measurePlate(r, pfs, pw); const pm = S.plates[r].querySelector('.cer-pm'); if (pm && pm.offsetWidth > pw * 0.88) { pfs *= pw * 0.88 / pm.offsetWidth; ph = measurePlate(r, pfs, pw); } cols[r] = { r, pfs, ph, sk: r === 1 ? 1.1 : 0.95, charK: r === 1 ? 3.45 : 2.35 }; } // charK: 1등은 왕관 + 점프 여유
+    let s = s0, h1 = h0, used = 0;
+    for (let q = 1; ; q *= 0.96) { // 다 들어갈 때까지 캐릭터·시상대를 같이 줄임 (팻말 글자는 그대로)
+      s = s0 * q; h1 = h0 * q; used = 0; let low = 0;
+      for (const r of [3, 2, 1]) { const c = cols[r]; if (!c) continue; c.hb = Math.max(h1 * [1, 0.76, 0.55][r - 1], c.ph + lid + m * 2 + c.pfs * 0.35, low ? low + h1 * 0.14 : 0); low = c.hb; used = Math.max(used, c.hb + c.charK * s); }
+      if (used <= avail || q < 0.3) break;
     }
-    if (q < 1) { s *= Math.max(0.2, q); h1 *= Math.max(0.2, q); }
-    for (const r of S.order) { const c = cols[r]; used = Math.max(used, c.ph + H * 0.012 + c.charK * s + c.hr * h1 + dpt * 0.6); }
-    return { k, fs, pw, cw, cx, s, h1, dpt, cols, floor: bottom, used: Math.min(used, avail) };
+    return { k, fs, pw, cw, bw, cx, s, h1, dpt: bw * 0.1, cols, floor: bottom, used: Math.min(used, avail) };
   }
   function tableCfg(Wt, Ht, fs, cols) {
     const gapC = Math.max(10, Wt * 0.012), gapR = fs * 0.3, colH = Ht - fs * 0.82 * 1.7 - 4;
@@ -553,22 +655,57 @@
       S.parts.push({ x, y, vx: Math.cos(a) * v * 0.8, vy: Math.sin(a) * v, r: 5 + rnd() * 7, a: rnd() * 6, va: (rnd() - 0.5) * 14, c: (cols || CCOL)[i % (cols || CCOL).length], life: 0 }); }
   }
   function rain(n) { const W = S.W, H = S.H; for (let i = 0; i < n; i++) S.parts.push({ x: rnd() * W, y: -rnd() * H * 0.5, vx: (rnd() - 0.5) * 60, vy: rnd() * 80, r: 5 + rnd() * 6, a: rnd() * 6, va: (rnd() - 0.5) * 10, c: CCOL[i % CCOL.length], life: 0 }); }
-  function rocket(loud) {
-    const W = S.W, H = S.H, x = W * (0.12 + rnd() * 0.76);
-    S.rockets.push({ x, y: H, vx: (rnd() - 0.5) * W * 0.08, vy: -H * (1.05 + rnd() * 0.35), ty: H * (0.12 + rnd() * 0.28), c: CCOL[(rnd() * CCOL.length) | 0], c2: CCOL[(rnd() * CCOL.length) | 0], loud });
+  // 불꽃놀이: 점으로 된 동심원 (시안) + 별·하트 모양. 하늘 층에 그려서 풍선 아치 뒤에서 터진다
+  const FW = ['#ff9cc6', '#ffd45e', '#7fdcff', '#c9a6ff', '#8df0c0', '#ff9a7a'];
+  function rocket(loud, x) {
+    const W = S.W, H = S.H, tx = S.fit && S.fin && S.tblCenter && T() > S.tl.trans ? S.tblRect.x : W; // 순위표가 옆에 있으면 주로 그 왼쪽 하늘에서
+    if (x == null) x = rnd() < 0.72 ? tx * (0.06 + rnd() * 0.88) : W * (0.06 + rnd() * 0.88);
+    const i = (rnd() * FW.length) | 0;
+    S.rockets.push({ x: x + (rnd() - 0.5) * W * 0.05, x1: x, y: H * 0.7, y0: H * 0.7, y1: H * (x > tx ? 0.08 + rnd() * 0.08 : x < S.headR ? 0.24 + rnd() * 0.12 : 0.09 + rnd() * 0.26), t: 0, d: 0.75 + rnd() * 0.25, c: FW[i], c2: rnd() < 0.55 ? '#fff6dc' : FW[(i + 1 + ((rnd() * 4) | 0)) % FW.length], loud });
   }
+  const outline = { // 모양 불꽃의 점 자리 (-1~1)
+    star: Array.from({ length: 40 }, (_, i) => { const k = i / 40 * 10, j = Math.floor(k), f = k - j, q = (n) => { const a = -Math.PI / 2 + n * Math.PI / 5, r = n % 2 ? 0.46 : 1; return [Math.cos(a) * r, Math.sin(a) * r]; }, A = q(j), B = q(j + 1); return [lerp(A[0], B[0], f), lerp(A[1], B[1], f)]; }),
+    heart: Array.from({ length: 40 }, (_, i) => { const a = i / 40 * Math.PI * 2; return [Math.pow(Math.sin(a), 3), -(13 * Math.cos(a) - 5 * Math.cos(2 * a) - 2 * Math.cos(3 * a) - Math.cos(4 * a)) / 16]; }),
+  };
   function explode(r) {
-    const n = 60 + ((rnd() * 30) | 0), sp = S.H * (0.22 + rnd() * 0.12);
-    for (let i = 0; i < n; i++) { const a = (i / n) * Math.PI * 2 + rnd() * 0.1, v = sp * (0.75 + rnd() * 0.3);
-      S.sparks.push({ x: r.x, y: r.y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: 0, max: 1.1 + rnd() * 0.7, c: i % 3 ? r.c : r.c2 }); }
-    S.flash = Math.max(S.flash || 0, 0.25);
+    const q = rnd(), kind = q < 0.16 ? 'star' : q < 0.3 ? 'heart' : 'ring';
+    S.sparks.push({ x: r.x1, y: r.y1, kind, R: S.H * (kind === 'ring' ? 0.105 + rnd() * 0.075 : 0.1 + rnd() * 0.03), n: 20 + ((rnd() * 4) | 0) * 2, rot: rnd() * 6, c: r.c, c2: r.c2, life: 0, max: 1.9 + rnd() * 0.5 });
+    S.flash = Math.max(S.flash || 0, 0.18);
     if (r.loud) SND.pop();
+  }
+  function drawFireworks(ctx, dt) { // 하늘 층 (아치보다 먼저)
+    if (!S.rockets.length && !S.sparks.length) return;
+    const W = S.W, H = S.H, hz = BK.ok ? S.bkL.r.y + S.bkL.r.h * 0.455 : bgP(W, H).hz, z = H / 720;
+    ctx.save(); ctx.globalCompositeOperation = 'lighter';
+    for (let i = S.rockets.length - 1; i >= 0; i--) { // 올라가는 불씨
+      const r = S.rockets[i]; r.t += dt / r.d; const u = easeOut(Math.min(1, r.t)); r.y = lerp(r.y0, r.y1, u); const x = lerp(r.x, r.x1, u);
+      for (let j = 0; j < 6; j++) { ctx.globalAlpha = 0.8 - j * 0.13; ctx.fillStyle = r.c; ctx.beginPath(); ctx.arc(x + Math.sin(j * 2 + r.t * 30) * j * 0.4 * z, r.y + j * 7 * z * (1.1 - u), (2.6 - j * 0.3) * z, 0, 7); ctx.fill(); }
+      if (r.t >= 1) { S.rockets.splice(i, 1); explode(r); }
+    }
+    for (let i = S.sparks.length - 1; i >= 0; i--) {
+      const p = S.sparks[i]; p.life += dt; if (p.life > p.max) { S.sparks.splice(i, 1); continue; }
+      const v = p.life / p.max, e = easeOut(Math.min(1, p.life / 0.75)), R = p.R * e, a = v < 0.55 ? 1 : 1 - (v - 0.55) / 0.45, drop = p.life * p.life * H * 0.012, dot = (1.5 + 1.1 * (1 - v)) * z * (p.R / (H * 0.14));
+      // 번쩍 + 하늘빛, 바다에 비친 빛
+      glow(ctx, p.x, p.y, p.R * (1.2 + v), p.c, 0.42 * a * a * (1 - v * 0.6));
+      glow(ctx, p.x, hz + H * 0.05, p.R * 1.1, p.c, 0.26 * a * (0.8 + 0.2 * Math.sin(p.life * 17)), H * 0.09);
+      ctx.globalCompositeOperation = 'source-over';
+      const late = v > 0.5 ? (Math.sin(p.life * 40) > 0 ? 1 : 0.55) : 1; // 끝에는 깜빡깜빡
+      ctx.globalAlpha = a * late;
+      const pts = [[], []];
+      if (p.kind === 'ring') for (let s = 0; s < p.n; s++) {
+        const an = p.rot + s / p.n * Math.PI * 2, k = s % 2 ? 1 : 0.7, ca = Math.cos(an), sa = Math.sin(an);
+        for (let j = 0; j < 5; j++) { const u = (j + 2) / 6 * k; pts[s % 2].push(p.x + ca * R * u, p.y + sa * R * u + drop * u, dot * (0.55 + 0.17 * j)); }
+      } else { const o = outline[p.kind]; for (const k of [1, 0.62]) o.forEach((q, j) => { if (k < 1 && j % 2) return; pts[k < 1 ? 1 : 0].push(p.x + q[0] * R * k * 0.85, p.y + q[1] * R * k * 0.85 + drop * k, dot * (k < 1 ? 0.85 : 1.15)); }); }
+      pts.forEach((q, j) => { ctx.fillStyle = j ? p.c2 : p.c; ctx.beginPath(); for (let n = 0; n < q.length; n += 3) { ctx.moveTo(q[n] + q[n + 2], q[n + 1]); ctx.arc(q[n], q[n + 1], q[n + 2], 0, 6.29); } ctx.fill(); });
+      ctx.globalCompositeOperation = 'lighter';
+    }
+    ctx.restore();
   }
   function winBurst(loud) {
     const L = cur(), cx = L ? L.cx[1] : S.W / 2, fy = L ? feetY(L, 1) : S.H * 0.5;
     confetti(cx, fy - (L ? L.s * 1.2 : 0), 200, 2.2); rain(140);
     S.trickleUntil = T() + 6;
-    for (let i = 0; i < 5; i++) setTimeout(() => { if (S) rocket(loud); }, i * 260);
+    [0.16, 0.84, 0.32, 0.68, 0.5, 0.1, 0.9].forEach((f, i) => setTimeout(() => { if (S) rocket(loud && i < 5, S.W * (f + (rnd() - 0.5) * 0.06)); }, i * 240));
     S.nextRocket = T() + 2.2;
     S.flash = 0.6;
   }
@@ -581,7 +718,7 @@
       const L = cur(); if (L) { const fy = feetY(L, r); for (let i = 0; i < 16; i++) S.dust.push({ x: L.cx[r] + (rnd() - 0.5) * L.s, y: fy, vx: (rnd() - 0.5) * L.s * 6, vy: -rnd() * L.s * 1.5, life: 0, r: L.s * (0.12 + rnd() * 0.12) }); }
       if (r === 1) return; // 1등은 'win' 에서
       if (!quiet) SND.land(r);
-      { const L2 = cur(); if (L2) confetti(L2.cx[r], S.y0 + (S.y1 - S.y0) * 0.45, 45, 1.2, [MET[r].plate, '#ffffff', MET[r].c[1]]); }
+      { const L2 = cur(); if (L2) confetti(L2.cx[r], feetY(L2, r) - L2.s, 45, 1.2, [CANDY[r], '#ffffff', '#ffe08a']); if (BK.ok) rocket(!quiet, L2.cx[r]); }
       return;
     }
     if (key === 'win') { if (S.silentEnd) { S.nextRocket = T() + 2; return; } winBurst(!quiet); if (!quiet) { SND.fanfare(); setTimeout(() => { if (S) SND.cheer(); }, 450); } return; }
@@ -594,12 +731,12 @@
     const m = S.fin === S.big ? 0 : ease((T() - S.tl.trans) / 0.9);
     if (m <= 0) return S.big; if (m >= 1) return S.fin;
     const a = S.big, b = S.fin, cols = {};
-    for (const r of S.order) cols[r] = Object.assign({}, a.cols[r], { pfs: lerp(a.cols[r].pfs, b.cols[r].pfs, m) });
+    for (const r of S.order) cols[r] = Object.assign({}, a.cols[r], { pfs: lerp(a.cols[r].pfs, b.cols[r].pfs, m), hb: lerp(a.cols[r].hb, b.cols[r].hb, m), ph: lerp(a.cols[r].ph, b.cols[r].ph, m) });
     const cx = {}; for (const r of S.order) cx[r] = lerp(a.cx[r], b.cx[r], m);
-    return { k: lerp(a.k, b.k, m), s: lerp(a.s, b.s, m), h1: lerp(a.h1, b.h1, m), dpt: lerp(a.dpt, b.dpt, m), floor: lerp(a.floor, b.floor, m), pw: lerp(a.pw, b.pw, m), cw: lerp(a.cw, b.cw, m), cx, cols, m };
+    return { k: lerp(a.k, b.k, m), s: lerp(a.s, b.s, m), h1: lerp(a.h1, b.h1, m), dpt: lerp(a.dpt, b.dpt, m), floor: lerp(a.floor, b.floor, m), pw: lerp(a.pw, b.pw, m), cw: lerp(a.cw, b.cw, m), bw: lerp(a.bw, b.bw, m), cx, cols, m };
   }
-  const blockTop = (L, r) => L.floor - L.cols[r].hr * L.h1;
-  const feetY = (L, r) => blockTop(L, r) - L.dpt * 0.45;
+  const blockTop = (L, r) => L.floor - L.cols[r].hb; // 윗판 앞 모서리
+  const feetY = (L, r) => blockTop(L, r) - L.dpt * 0.42;
   function bgCanvas() {
     const W = S.W, H = S.H, c = document.createElement('canvas'); c.width = S.cv.width; c.height = S.cv.height;
     const g = c.getContext('2d'); g.setTransform(S.DPR, 0, 0, S.DPR, 0, 0);
@@ -656,23 +793,35 @@
   function draw(t, dt) {
     let ctx = S.ctx; const W = S.W, H = S.H, D = S.DPR;
     ctx.setTransform(1, 0, 0, 1, 0, 0);
-    // 3D 배경: 준비되면 쓰고, 시상식 도중에 준비되면 0.6초 동안 서서히 바꾼다
-    const img = bg3(W, H, D);
-    if (img && S.b3t == null) S.b3t = S.b3a != null ? performance.now() : performance.now() - 1e4;
-    S.b3a = img ? clamp((performance.now() - S.b3t) / 600, 0, 1) : 0;
-    if (S.root.classList.contains('bg3') !== S.b3a > 0) S.root.classList.toggle('bg3', S.b3a > 0);
-    if (S.b3a < 1) { if (!S.bg) S.bg = bgCanvas(); ctx.drawImage(S.bg, 0, 0); }
-    if (img) { ctx.globalAlpha = S.b3a; ctx.drawImage(img, 0, 0, S.cv.width, S.cv.height); ctx.globalAlpha = 1; }
+    // 배경: 구운 그림(bk) → 없으면 3D 점토(b3) → 없으면 2D. 시상식 도중에 준비되면 0.6초 동안 서서히 바꾼다
+    const st = bkState(), img = st === 'no' ? bg3(W, H, D) : null, has = st === 'ok' || !!img;
+    if (has && S.b3t == null) { S.b3t = S.b3a != null ? performance.now() : performance.now() - 1e4; paintStars(); }
+    S.b3a = has ? clamp((performance.now() - S.b3t) / 600, 0, 1) : 0; const bk = st === 'ok', b3 = S.b3a;
+    if (S.root.classList.contains('bg3') !== b3 > 0) S.root.classList.toggle('bg3', b3 > 0);
+    if (S.root.classList.contains('bk') !== bk) { S.root.classList.toggle('bk', bk); S.dirty = true; }
+    if (b3 < 1) { if (!S.bg) S.bg = bgCanvas(); ctx.drawImage(S.bg, 0, 0); }
+    if (img) { ctx.globalAlpha = b3; ctx.drawImage(img, 0, 0, S.cv.width, S.cv.height); ctx.globalAlpha = 1; }
     ctx.setTransform(D, 0, 0, D, 0, 0);
-    const L = cur(), tl = S.tl, won = tl.win != null && t >= tl.win, b3 = S.b3a;
-    // 반짝이는 별 (3D 배경이면 하늘 위쪽만)
-    const skyY = bgP(W, H).hz * 0.8;
-    for (const s of S.stars) {
-      const y = s.y * H; if (b3 >= 1 && y > skyY) continue;
-      const a = (0.25 + 0.55 * Math.max(0, Math.sin(t * s.sp + s.p))) * (y > skyY ? 1 - b3 : 1); ctx.fillStyle = `rgba(255,240,210,${a})`; ctx.beginPath(); ctx.arc(s.x * W, y, s.r, 0, 7); ctx.fill();
+    const L = cur(), tl = S.tl, won = tl.win != null && t >= tl.win, B = bk ? bkLayers() : null;
+    if (won && S.nextRocket && t > S.nextRocket) { S.nextRocket = t + 1.1 + rnd() * 1.9; rocket(t - tl.win < 4.5 && !S.silentEnd); }
+    // 구운 무대: 배경+아치 → (불꽃 자리만 배경·불꽃·아치 다시) → 조명 → 별·등불. 조명이 멈춰 있으면 조명까지 합친 한 장(lit)만 얹는다
+    const floor = L ? L.floor : S.y1, box = B && b3 >= 1 ? fwBox() : null, still = L ? lightUp(L, t, won, floor) : null, lit = B && b3 >= 1 && still ? stageLayer('lit', B, L, still, S.dim, S.lon) : null;
+    if (B) {
+      const u = L && !lit && S.dimTo ? S.dim / S.dimTo : 0, dk = u > 0.02 ? stageLayer('dark', B, L, [S.dimTo, L.cx[1].toFixed(1), feetY(L, 1).toFixed(1), L.s.toFixed(1)].join(), S.dimTo) : null; // 원래 그림과 섞으면 어느 밝기든 됨
+      if (lit) put(ctx, lit); else { if (!dk || u < 0.97 || b3 < 1) { ctx.globalAlpha = b3; put(ctx, B.all); } if (dk) { ctx.globalAlpha = Math.min(1, u) * b3; put(ctx, dk); } ctx.globalAlpha = 1; }
     }
-    // 바닥 (3D 배경이면 모래가 바닥)
-    const floor = L ? L.floor : S.y1;
+    if (box) { ctx.save(); ctx.beginPath(); ctx.rect(...box); ctx.clip(); put(ctx, B.bg); }
+    if (B) drawFireworks(ctx, dt);
+    if (box) { put(ctx, B.arch); if (L) shade(ctx, L, S.dim); if (lit && S.lon) addLight(ctx); ctx.restore(); }
+    if (B && L && !lit && S.lon) addLight(ctx);
+    // 반짝이는 별 (배경 그림이면 하늘 위쪽만)
+    const skyY = bk ? B.r.y + B.r.h * 0.4 : bgP(W, H).hz * 0.8;
+    for (const q of B ? S.sky : S.stars) {
+      const y = q.y * H; if (b3 >= 1 && y > skyY) continue;
+      const a = (0.2 + 0.6 * Math.max(0, Math.sin(t * q.sp + q.p))) * (y > skyY ? 1 - b3 : 1); ctx.fillStyle = `rgba(255,240,210,${a})`; ctx.beginPath(); ctx.arc(q.x * W, y, q.r, 0, 7); ctx.fill();
+    }
+    if (B) lamps(ctx, B.r, t, b3);
+    // 바닥 (2D 무대만. 그림 배경이면 모래가 바닥)
     if (b3 < 1) {
       ctx.globalAlpha = 1 - b3;
       let fg = ctx.createLinearGradient(0, floor - H * 0.02, 0, H); fg.addColorStop(0, '#1d1640'); fg.addColorStop(1, '#07061a');
@@ -680,38 +829,17 @@
       ctx.fillStyle = 'rgba(255,220,140,.18)'; ctx.fillRect(0, floor - 1, W, 2);
       ctx.globalAlpha = 1;
     }
-    ctx.save(); ctx.globalCompositeOperation = 'lighter';
-    // 1등 뒤 빛줄기
-    if (L && won) {
-      const a = Math.min(1, (t - tl.win) / 0.8), cx = L.cx[1], cy = feetY(L, 1) - L.s * 1.3, R = Math.max(W, H);
-      ctx.save(); ctx.translate(cx, cy); ctx.rotate(t * 0.18);
-      const rg = ctx.createRadialGradient(0, 0, 0, 0, 0, R * 0.7); rg.addColorStop(0, `rgba(255,214,110,${0.22 * a})`); rg.addColorStop(1, 'rgba(255,214,110,0)');
-      ctx.fillStyle = rg;
-      for (let i = 0; i < 14; i++) { const a0 = (i / 14) * Math.PI * 2; ctx.beginPath(); ctx.moveTo(0, 0); ctx.arc(0, 0, R, a0, a0 + Math.PI / 28); ctx.closePath(); ctx.fill(); }
-      ctx.restore();
+    if (!B && L) { shade(ctx, L, S.dim); if (S.lon) addLight(ctx); }
+    if (L && won) rays(ctx, L, t);
+    // 시상대
+    if (L) for (const r of [3, 2, 1]) if (L.cols[r]) {
+      if (b3 < 1) drawBlock(ctx, L, r, t);
+      if (b3 > 0) { ctx.globalAlpha = b3; if (bk) drawBaked(ctx, L, r, t); else drawCandyBlock(ctx, L, r, t); ctx.globalAlpha = 1; }
+      if (!bk) bigStar(ctx, L, r, t, 1);
+      footShadow(ctx, L, r, t);
     }
-    // 핀 조명
-    if (L) {
-      for (const r of S.order) {
-        const tr = tl.reveal[r]; if (tr == null || t < tr - 0.05) continue;
-        const a = Math.min(1, (t - tr + 0.05) / 0.25) * (r === 1 ? 1 : 0.85);
-        spot(ctx, L.cx[r], -H * 0.05, L.cx[r], feetY(L, r), L.cw * 0.42, MET[r].glow, a);
-      }
-      // 두구두구: 찾는 조명
-      const drumming = !won && tl.drums.some(d => t >= d[0] && t < d[0] + d[1] + 0.35);
-      if (drumming) for (let i = 0; i < 2; i++) {
-        const sx = i ? W * 0.85 : W * 0.15, tx = W / 2 + Math.sin(t * (2.2 + i * 0.7) + i * 2) * W * 0.32;
-        spot(ctx, sx, -H * 0.05, tx, floor - H * 0.04, L.cw * 0.3, 'rgba(190,210,255,', 0.6);
-      }
-    }
-    ctx.restore();
-    // 시상대 + 캐릭터
-    if (L) {
-      for (const r of [3, 2, 1]) if (L.cols[r]) {
-        if (b3 < 1) drawBlock(ctx, L, r, t);
-        if (b3 > 0) { ctx.globalAlpha = b3; drawCandyBlock(ctx, L, r, t); ctx.globalAlpha = 1; }
-      }
-    }
+    if (L && won) { const a = Math.min(1, (t - tl.win) / 0.5); ctx.save(); ctx.globalCompositeOperation = 'lighter'; glow(ctx, L.cx[1], feetY(L, 1), L.bw * 0.5, '#ffe6a0', 0.75 * a, L.dpt * 0.9); ctx.restore(); }
+    if (B) fans(ctx, t, won, dt); else drawFireworks(ctx, dt);
     // 여기부터는 캐릭터 위: 3D 가 켜져 있으면 3D 무대 위 캔버스(oc)에 그림 (왕관·글자·관중·폭죽·꽃가루)
     const c3 = L && !S.o.drawCharacter ? live3d() : null;
     const oc = c3 && c3.gl.parentNode === S.root ? c3.begin(W, H, D, bgP(W, H)) : null;
@@ -720,8 +848,8 @@
       for (const r of [3, 2, 1]) if (L.cols[r]) drawPerson(ctx, L, r, t, !!oc);
       // 이름표 위치
       for (const r of S.order) {
-        const el = S.plates[r], c = L.cols[r], top = feetY(L, r) - c.charK * L.s - H * 0.012;
-        const key = `${L.cx[r] | 0},${L.pw | 0},${top | 0},${c.pfs.toFixed(1)}`;
+        const el = S.plates[r], c = L.cols[r], top = (blockTop(L, r) + L.bw * 0.085 + L.floor) / 2 + c.ph / 2 + c.pfs * 0.08; // top = 팻말의 아래쪽 y (앞면 가운데)
+        const key = `${L.cx[r].toFixed(1)},${L.pw | 0},${top.toFixed(1)},${c.pfs.toFixed(1)}`;
         if (el._k !== key) { el._k = key; el.style.fontSize = c.pfs + 'px'; el.style.width = L.pw + 'px'; el.style.left = (L.cx[r] - L.pw / 2) + 'px'; el.style.bottom = (H - top) + 'px'; }
       }
       // 두구두구 글자
@@ -735,38 +863,136 @@
         ctx.fillStyle = '#fff2c4'; ctx.fillText(txt, 0, 0); ctx.restore();
       }
     }
-    // 관중 실루엣
-    crowd(ctx, t, won);
-    // 먼지, 폭죽, 꽃가루
+    // 관중 실루엣 (구운 무대에서는 바다 친구 응원단 = fans)
+    if (!bk) crowd(ctx, t, won);
+    if (L && won && bk) trophy(ctx, L, t);
+    // 먼지, 꽃가루
     for (let i = S.dust.length - 1; i >= 0; i--) { const p = S.dust[i]; p.life += dt; if (p.life > 0.7) { S.dust.splice(i, 1); continue; } p.x += p.vx * dt; p.y += p.vy * dt; p.vx *= 0.92; ctx.fillStyle = `rgba(255,240,220,${0.45 * (1 - p.life / 0.7)})`; ctx.beginPath(); ctx.arc(p.x, p.y, p.r * (1 + p.life * 2), 0, 7); ctx.fill(); }
-    if (won && S.nextRocket && t > S.nextRocket) { S.nextRocket = t + 1.6 + rnd() * 2.4; rocket(t - tl.win < 4.5 && !S.silentEnd); }
     if (S.trickleUntil && t < S.trickleUntil && rnd() < 0.5) rain(1);
-    ctx.save(); ctx.globalCompositeOperation = 'lighter';
-    for (let i = S.rockets.length - 1; i >= 0; i--) { const r = S.rockets[i]; r.x += r.vx * dt; r.y += r.vy * dt; r.vy += H * 0.5 * dt;
-      ctx.fillStyle = 'rgba(255,230,180,.9)'; ctx.beginPath(); ctx.arc(r.x, r.y, 2.6, 0, 7); ctx.fill();
-      ctx.fillStyle = 'rgba(255,180,90,.35)'; ctx.beginPath(); ctx.arc(r.x - r.vx * 0.03, r.y - r.vy * 0.03, 2, 0, 7); ctx.fill();
-      if (r.y <= r.ty || r.vy >= 0) { S.rockets.splice(i, 1); explode(r); } }
-    for (let i = S.sparks.length - 1; i >= 0; i--) { const p = S.sparks[i]; p.life += dt; if (p.life > p.max) { S.sparks.splice(i, 1); continue; }
-      p.vx *= Math.pow(0.25, dt); p.vy = p.vy * Math.pow(0.25, dt) + H * 0.22 * dt; p.x += p.vx * dt; p.y += p.vy * dt;
-      const a = 1 - p.life / p.max; ctx.globalAlpha = a; ctx.fillStyle = p.c; ctx.beginPath(); ctx.arc(p.x, p.y, 1.4 + 2.2 * a, 0, 7); ctx.fill(); }
-    ctx.globalAlpha = 1;
-    if (S.flash > 0) { ctx.fillStyle = `rgba(255,240,200,${S.flash * 0.25})`; ctx.fillRect(0, 0, W, H); S.flash = Math.max(0, S.flash - dt * 1.5); }
-    ctx.restore();
+    if (S.flash > 0) { ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = `rgba(255,240,200,${S.flash * 0.22})`; ctx.fillRect(0, 0, W, H); S.flash = Math.max(0, S.flash - dt * 1.5); ctx.restore(); }
     for (let i = S.parts.length - 1; i >= 0; i--) {
       const p = S.parts[i]; p.life += dt; p.vy += H * 0.9 * dt; p.vx *= Math.pow(0.35, dt); p.vy = Math.min(p.vy, H * 0.26); p.x += p.vx * dt + Math.sin(p.life * 5 + p.a) * 30 * dt; p.y += p.vy * dt; p.a += p.va * dt;
       if (p.y > H + 20 || p.life > 10) { S.parts.splice(i, 1); continue; }
-      ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.a); ctx.scale(1, Math.cos(p.life * 8 + p.a)); ctx.fillStyle = p.c; ctx.fillRect(-p.r / 2, -p.r / 4, p.r, p.r / 2); ctx.restore();
+      const ca = Math.cos(p.a) * D, sa = Math.sin(p.a) * D, f = Math.cos(p.life * 8 + p.a), r = p.r * H / 860; // 팔랑팔랑
+      ctx.setTransform(ca, sa, -sa * f, ca * f, p.x * D, p.y * D); ctx.fillStyle = p.c; ctx.fillRect(-r / 2, -r * 0.32, r, r * 0.64);
     }
+    ctx.setTransform(D, 0, 0, D, 0, 0);
     if (oc) c3.end();
   }
-  function spot(ctx, sx, sy, tx, ty, wid, glow, a) {
-    const g = ctx.createLinearGradient(sx, sy, tx, ty); g.addColorStop(0, glow + (0.0) + ')'); g.addColorStop(0.35, glow + (0.12 * a) + ')'); g.addColorStop(1, glow + (0.3 * a) + ')');
-    ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(sx - wid * 0.06, sy); ctx.lineTo(sx + wid * 0.06, sy); ctx.lineTo(tx + wid * 0.5, ty); ctx.lineTo(tx - wid * 0.5, ty); ctx.closePath(); ctx.fill();
-    const pg = ctx.createRadialGradient(tx, ty, 0, tx, ty, wid * 0.6); pg.addColorStop(0, glow + (0.45 * a) + ')'); pg.addColorStop(1, glow + '0)');
-    ctx.fillStyle = pg; ctx.beginPath(); ctx.ellipse(tx, ty, wid * 0.6, wid * 0.16, 0, 0, 7); ctx.fill();
+  /* 무대 조명: 두구두구 = 어두워지고 조명이 이리저리 → 발표 = 그 자리로 → 1등 = 네 줄기가 한꺼번에 모이고 햇살 */
+  /* 빛은 다 흐릿하니 작은 캔버스 S.lc(가로 400)에 모아 그린 뒤 한 번에 늘려 얹는다 (화면 크기 겹치기를 여러 번 하지 않게).
+     돌려주는 값: 빛이 멈춰 있으면 그 상태의 이름표(key), 움직이는 중이면 null. S.lon = 얹을 빛이 있는지 */
+  function lightUp(L, t, won, floor) {
+    const W = S.W, H = S.H, tl = S.tl, cx = L.cx[1], cy = feetY(L, 1) - L.s * 1.0, w = won ? t - tl.win : 0;
+    const drum = !won && tl.drums.find(d => t >= d[0] && t < d[0] + d[1] + 0.35), side = S.order.filter(r => r !== 1 && tl.reveal[r] != null && t >= tl.reveal[r] - 0.05);
+    // 어둡게 (1등 둘레만 밝음)
+    let dim = 0; if (drum) dim = Math.min(1, (t - drum[0]) / 0.4) * 0.5; else if (won) dim = lerp(DIM, 0.18, ease((w - 2.4) / 1.6)); else if (t < tl.trans) dim = 0.3;
+    S.dim = S.dim == null || S.freezeT != null || Math.abs(dim - S.dim) < 0.004 ? dim : S.dim + (dim - S.dim) * 0.12;
+    { const to = won ? DIM : drum ? 0.5 : 0.3; if (!S.dimTo || S.dim <= to + 0.01) S.dimTo = to; } // 밝아지는 중에는 앞의 어두운 그림과 섞는다
+    S.lon = won || !!drum || side.length > 0; S.lfl = floor;
+    const key = [won, S.dim.toFixed(3), side, cx.toFixed(1), cy.toFixed(1), L.s.toFixed(1), floor | 0].join();
+    const still = !drum && !(won && w < 4.1) && !side.some(r => t < tl.reveal[r] + 0.25) && key === S.lkey ? key : null; S.lkey = key;
+    if (!S.lon || (still && S.ldrawn === key)) return still; S.ldrawn = still;
+    const lc = S.lc || (S.lc = document.createElement('canvas')), k = 400 / W, lw = 400, lh = Math.round(H * k); if (lc.width !== lw || lc.height !== lh) { lc.width = lw; lc.height = lh; }
+    const ctx = S.lg || (S.lg = lc.getContext('2d')); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over'; ctx.clearRect(0, 0, lw, lh); ctx.setTransform(k, 0, 0, lh / H, 0, 0);
+    ctx.globalCompositeOperation = 'lighter';
+    if (won) { glow(ctx, cx, cy, L.s * 2.6, '#ffc860', 0.34 * Math.min(1, w / 0.6)); ctx.globalAlpha = 1; }
+    const src = [[0.1, '#ffd0ea'], [0.36, '#fff0c4'], [0.64, '#fff0c4'], [0.9, '#c8e2ff']], y0 = -H * 0.06;
+    if (drum) src.forEach(([fx, c], i) => beam(ctx, W * fx, y0, W / 2 + Math.sin(t * (2 + i * 0.45) + i * 2.1) * W * 0.34, floor - H * 0.04, H * 0.26, c, 0.42 * Math.min(1, (t - drum[0]) / 0.3)));
+    for (const r of side) { // 2·3등 자리
+      const a = Math.min(1, (t - tl.reveal[r] + 0.05) / 0.25) * (won ? 0.2 : 0.46); beam(ctx, L.cx[r] + (r === 2 ? -1 : 1) * W * 0.05, y0, L.cx[r], feetY(L, r) + L.dpt * 0.5, L.bw * 0.95, r === 2 ? '#cfe2ff' : '#ffd3e2', a);
+    }
+    if (won) { // 네 줄기가 1등에게 모임 (4초쯤 뒤에는 멈춤)
+      const u = easeOut(w / 0.55), ty = feetY(L, 1) + L.dpt * 0.4, q = ease((w - 2.4) / 1.6), calm = lerp(1, 0.62, q);
+      src.forEach(([fx, c], i) => beam(ctx, W * fx, y0, lerp(W * (0.2 + i * 0.2), cx + Math.sin(t * 0.9 + i * 1.7) * L.bw * 0.05 * (1 - q), u), ty, L.bw * (0.95 - 0.1 * (i % 2)), c, (0.36 * calm) * Math.min(1, w / 0.2)));
+    }
+    return still;
+  }
+  // 배경+아치에 어둡기 dim(과 멈춘 조명)을 미리 입혀 둔 불투명한 한 장. 상태(key)가 바뀔 때만 다시 만든다
+  function stageLayer(name, B, L, key, dim, withLight) {
+    const o = S[name]; if (o && o.key === key && o.B === B) return o;
+    const c = (o && o.c) || document.createElement('canvas'); if (c.width !== B.all.c.width || c.height !== B.all.c.height) { c.width = B.all.c.width; c.height = B.all.c.height; }
+    const g = c.getContext('2d', { alpha: false }); g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(B.all.c, 0, 0); g.setTransform(S.DPR, 0, 0, S.DPR, 0, 0); shade(g, L, dim); if (withLight) addLight(g);
+    return (S[name] = { key, B, c, x: 0, y: 0, w: S.W, h: S.H });
+  }
+  const DIM = 0.58; // 가장 어두울 때
+  function shade(g, L, a) { // 1등 둘레만 밝게 남기고 어둡게
+    if (a < 0.01) return; const R = Math.max(S.W, S.H) * 1.3, x = L.cx[1], y = feetY(L, 1) - L.s; g.globalAlpha = a; g.drawImage(holeOf(), x - R, y - R, R * 2, R * 2); g.globalAlpha = 1;
+  }
+  function addLight(g) { g.globalCompositeOperation = 'lighter'; const f = Math.min(1, (S.lfl + S.H * 0.03) / S.H); g.drawImage(S.lc, 0, 0, S.lc.width, S.lc.height * f, 0, 0, S.W, S.H * f); g.globalCompositeOperation = 'source-over'; }
+  function rays(ctx, L, t) { // 1등 뒤 햇살 (천천히 돎)
+    const w = t - S.tl.win, a = Math.min(1, w / 0.6), R = L.s * (2.7 + 0.1 * Math.sin(t * 2)) * (0.6 + 0.4 * easeOut(w / 0.7));
+    ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.translate(L.cx[1], feetY(L, 1) - L.s * 1.2); ctx.rotate(t * 0.16); ctx.globalAlpha = 0.4 * a; ctx.drawImage(raysOf(), -R, -R, R * 2, R * 2); ctx.restore();
+  }
+  function lamps(ctx, R, t, al) { // 등불이 차례로 은은하게
+    ctx.save(); ctx.globalCompositeOperation = 'lighter';
+    LAMPS.forEach(([x, y, c], i) => { const a = 0.3 + 0.3 * Math.sin(t * 2.2 - (i % 5) * 0.8); glow(ctx, R.x + x * R.w, R.y + y * R.h, R.h * 0.055, c, a * al); });
+    ctx.restore();
+  }
+  const footOf = () => light('foot', 128, 128, (g) => { const q = g.createRadialGradient(64, 64, 0, 64, 64, 64); q.addColorStop(0, 'rgba(70,20,60,1)'); q.addColorStop(0.5, 'rgba(70,20,60,.75)'); q.addColorStop(1, 'rgba(70,20,60,0)'); g.fillStyle = q; g.fillRect(0, 0, 128, 128); });
+  function footShadow(ctx, L, r, t) { // 캐릭터 발밑 그림자 (시상대 윗면). 뛰면 작고 옅게
+    const tr = S.tl.reveal[r]; if (tr == null || t < tr - 0.3) return;
+    const s = L.s * L.cols[r].sk, up = clamp((t < tr ? 1 - (t - tr + 0.42) / 0.42 : r === 1 && S.tl.win != null && t > S.tl.win + 0.15 ? Math.abs(Math.sin((t - S.tl.win) * Math.PI * 1.7)) * 0.45 : 0), 0, 1), k = 1 - up * 0.5;
+    ctx.globalAlpha = 0.34 * k; ctx.drawImage(footOf(), L.cx[r] - s * 0.8 * k, feetY(L, r) - s * 0.17 * k, s * 1.6 * k, s * 0.34 * k); ctx.globalAlpha = 1;
+  }
+  // 구운 시상대: 윗판·바닥 모서리는 그대로, 가운데 몸통만 높이에 맞춰 늘림. 크기가 바뀔 때만 다시 만듦 (밝음 / 발표 전 어두움)
+  function blockImg(r, bw, hb, dark) {
+    const key = `${r}${dark ? 'd' : ''}`, id = `${bw.toFixed(1)},${hb.toFixed(1)}`, o = S.blk[key]; if (o && o.id === id) return o;
+    const q = BITS['pod' + r], D = S.DPR, k = bw * POD.lidK / q[2], topSrc = q[3] - POD.lid * q[2], h = hb + topSrc * k, c = (o && o.c) || document.createElement('canvas');
+    c.width = Math.ceil(q[2] * k * D) + 2; c.height = Math.ceil(h * D) + 2; const g = c.getContext('2d'); g.imageSmoothingQuality = 'high'; g.setTransform(k * D, 0, 0, k * D, 1, 1);
+    const top = Math.round(q[3] * POD.cutT), bot = Math.round(q[3] * POD.cutB), H = h / k;
+    g.drawImage(BK.bits, q[0], q[1], q[2], top, 0, 0, q[2], top + 0.5);
+    g.drawImage(BK.bits, q[0], q[1] + top, q[2], q[3] - top - bot, 0, top, q[2], H - top - bot + 0.5);
+    g.drawImage(BK.bits, q[0], q[1] + q[3] - bot, q[2], bot, 0, H - bot, q[2], bot);
+    if (dark) { g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = 'source-atop'; g.fillStyle = 'rgba(30,16,86,.5)'; g.fillRect(0, 0, c.width, c.height); }
+    return (S.blk[key] = { id, c, w: c.width / D, h: c.height / D });
+  }
+  const POD = { lidK: 2.84 / 2.7, lid: 1.9 / 2.84, cutT: 0.34, cutB: 0.12 }; // lid: 그림에서 윗판 앞 모서리까지의 높이 / 그림 폭
+  function drawBaked(ctx, L, r, t) {
+    const cx = L.cx[r], bw = L.bw, hb = L.cols[r].hb, bot = L.floor, tr = S.tl.reveal[r], lit = tr != null && t >= tr, al = ctx.globalAlpha;
+    // 모래 위 접촉 그림자
+    glowShadow(ctx, cx + bw * 0.03, bot, bw * 0.68, Math.max(8, bw * 0.075));
+    const b = blockImg(r, bw, hb, !lit), b2 = lit && t - tr < 0.3 ? blockImg(r, bw, hb, true) : null;
+    ctx.drawImage(b.c, cx - b.w / 2, bot - b.h + 1, b.w, b.h);
+    if (b2) { ctx.globalAlpha = al * (1 - (t - tr) / 0.3); ctx.drawImage(b2.c, cx - b2.w / 2, bot - b2.h + 1, b2.w, b2.h); ctx.globalAlpha = al; }
+    bigStar(ctx, L, r, t, al);
+    // 윗판 앞 모서리의 전구 (차례로 반짝. 1등 발표 뒤에는 빠르게)
+    const won = S.tl.win != null && t >= S.tl.win, n = Math.max(7, Math.round(bw / (S.H * 0.042))), y = blockTop(L, r) + bw * 0.036, R = Math.min(bw * 0.019, S.H * 0.0085), x0 = cx - bw * 0.5, st = bw / (n - 1);
+    for (let i = 0; i < n; i++) { const on = lit ? ((i + Math.floor(t * (won ? 6 : 2.5))) % 3 === 0 ? 1 : 0.55) : 0.12, x = x0 + i * st;
+      ctx.globalAlpha = al; ctx.fillStyle = '#e09a2c'; ctx.beginPath(); ctx.arc(x, y + R * 0.18, R * 1.08, 0, 7); ctx.fill(); ctx.fillStyle = on > 0.9 ? '#fffbe0' : on > 0.3 ? '#ffe27a' : '#b98a5a'; ctx.beginPath(); ctx.arc(x, y, R, 0, 7); ctx.fill();
+      if (on > 0.3) { ctx.globalCompositeOperation = 'lighter'; glow(ctx, x, y, R * (on > 0.9 ? 4.2 : 2.8), '#ffcf5a', al * on * 0.75); ctx.globalCompositeOperation = 'source-over'; } }
+    ctx.globalAlpha = al;
+  }
+  function glowShadow(ctx, x, y, rx, ry) { const a = ctx.globalAlpha; ctx.globalAlpha = a * 0.6; ctx.drawImage(light('gs', 128, 128, (g) => { const q = g.createRadialGradient(64, 64, 0, 64, 64, 64); q.addColorStop(0, 'rgba(66,22,70,1)'); q.addColorStop(0.72, 'rgba(66,22,70,.72)'); q.addColorStop(1, 'rgba(66,22,70,0)'); g.fillStyle = q; g.fillRect(0, 0, 128, 128); }), x - rx, y - ry, rx * 2, ry * 2); ctx.globalAlpha = a; }
+  // 발표 전 앞면의 큰 별 숫자. 발표되면 팻말(이름·점수)로 바뀐다
+  function bigStar(ctx, L, r, t, al) {
+    const tr = S.tl.reveal[r], u = tr == null ? 0 : (t - tr - 0.08) / 0.25; if (u >= 1) return;
+    const top = blockTop(L, r) + L.bw * 0.085, h = L.floor - top, R = Math.min(h * 0.42, L.bw * 0.2) * (1 + Math.max(0, u) * 0.35), y = top + h * 0.5, lit = tr != null && t >= tr;
+    ctx.globalAlpha = al * (u > 0 ? 1 - u : lit ? 1 : 0.8);
+    if (BK.ok) { const q = BITS['star' + r]; bit(ctx, 'star' + r, L.cx[r] - R, y - R * q[3] / q[2], R * 2, R * 2 * q[3] / q[2]); } else vecStar(ctx, L.cx[r], y, R, r);
+    ctx.globalAlpha = al;
+  }
+  function vecStar(ctx, x, y, R, r) {
+    ctx.save(); ctx.lineJoin = 'round'; ctx.lineWidth = R * 0.2; starPath(ctx, x, y, R * 0.92, R * 0.48); ctx.fillStyle = ctx.strokeStyle = '#fffaf0'; ctx.stroke(); ctx.fill();
+    ctx.font = `900 ${R * 0.8}px Pretendard, sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = MET[r].ink; ctx.fillText(String(r), x, y + R * 0.1); ctx.restore();
+  }
+  function trophy(ctx, L, t) { // 1등 발표 0.4초 뒤 시상대 위에 뿅
+    const w = t - S.tl.win - 0.4; if (w < 0) return;
+    const u = Math.min(1, w / 0.45), k = u < 1 ? easeOut(u) * (1 + 0.35 * Math.sin(u * Math.PI)) : 1, h = L.s * 1.02, x = L.cx[1] + L.bw * 0.355, y = feetY(L, 1) + L.dpt * 0.3;
+    ctx.save(); ctx.globalAlpha = 0.35; ctx.drawImage(footOf(), x - h * 0.4, y - h * 0.09, h * 0.8, h * 0.18); ctx.globalAlpha = 1;
+    ctx.translate(x, y); ctx.scale(k, k * (1 + 0.02 * Math.sin(t * 3))); bitC(ctx, 'cup', 0, 0, h);
+    const tw = Math.max(0, Math.sin(t * 2.6)); if (tw > 0.05) { ctx.globalAlpha = tw; ctx.fillStyle = '#fff'; ctx.translate(-h * 0.2, -h * 0.8); ctx.rotate(t); ctx.beginPath(); for (let i = 0; i < 8; i++) { const rr = (i % 2 ? 0.03 : 0.13) * h * tw; ctx.lineTo(Math.cos(i * Math.PI / 4) * rr, Math.sin(i * Math.PI / 4) * rr); } ctx.closePath(); ctx.fill(); }
+    ctx.restore();
+  }
+  function fans(ctx, t, won) { // 맨 앞줄 바다 친구 응원단: 버튼 양옆에서 콩콩
+    const W = S.W, H = S.H, h = H * 0.098, gap = h * 1.12, l = S.barBox ? S.barBox.l - h * 0.7 : W * 0.3, r = S.barBox ? S.barBox.r + h * 0.7 : W * 0.7, ks = ['f_star', 'f_seal', 'f_fish', 'f_crab'];
+    const one = (x, i) => { const sp = won ? 5.2 : 2.6, ph = Math.abs(Math.sin(t * sp + i * 1.3)), up = ph * h * (won ? 0.26 : 0.07), sq = 1 + (1 - ph) * (won ? 0.07 : 0.03), y = H * 0.985 + (i % 2) * h * 0.06, n = ks[(i * 3 + 1) % 4], hh = h * (n === 'f_crab' ? 0.8 : n === 'f_fish' ? 0.82 : 1);
+      glowShadow(ctx, x, y, h * 0.5 * (1 - ph * 0.25), h * 0.1); ctx.save(); ctx.translate(x, y - up); ctx.rotate(Math.sin(t * sp + i * 1.3) * (won ? 0.12 : 0.04)); ctx.scale(sq, 2 - sq); bitC(ctx, n, 0, 0, hh); ctx.restore(); };
+    for (let x = h * 0.75, i = 0; x < l && i < 7; x += gap, i++) one(x, i);
+    for (let x = W - h * 0.75, i = 3; x > r && i < 10; x -= gap, i++) one(x, i);
   }
   function drawBlock(ctx, L, r, t) {
-    const m = MET[r], cx = L.cx[r], bw = L.cw * 0.86, top = blockTop(L, r), bot = L.floor, d = L.dpt;
+    const m = MET[r], cx = L.cx[r], bw = L.bw, top = blockTop(L, r), bot = L.floor, d = L.dpt;
     const lit = S.tl.reveal[r] != null && t >= S.tl.reveal[r] ? 1 : 0.45;
     ctx.save();
     // 그림자
@@ -789,14 +1015,6 @@
       ctx.fillStyle = sg; ctx.transform(1, 0, -0.35, 1, (top + bot) / 2 * 0.35, 0); ctx.fillRect(sx - bw * 0.2, top - d, bw * 0.4, bot - top + d); ctx.restore();
     }
     ctx.strokeStyle = 'rgba(255,255,255,.55)'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(cx - bw / 2, top + 0.5); ctx.lineTo(cx + bw / 2, top + 0.5); ctx.stroke();
-    // 순위 숫자
-    const h = bot - top, fs = Math.min(h * 0.7, bw * 0.45);
-    if (fs > 10) {
-      ctx.font = `900 ${fs}px Pretendard, sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-      const ny = top + h * 0.52 + fs * 0.04;
-      ctx.fillStyle = 'rgba(255,255,255,.45)'; ctx.fillText(String(r), cx, ny + fs * 0.035);
-      ctx.fillStyle = m.txt; ctx.fillText(String(r), cx, ny);
-    }
     if (lit < 1) { ctx.fillStyle = 'rgba(6,6,26,.45)'; ctx.beginPath(); ctx.moveTo(cx - bw / 2, top); ctx.lineTo(cx - bw / 2 + d * 0.8, top - d); ctx.lineTo(cx + bw / 2 - d * 0.8, top - d); ctx.lineTo(cx + bw / 2, top); ctx.lineTo(cx + bw / 2, bot); ctx.lineTo(cx - bw / 2, bot); ctx.closePath(); ctx.fill(); }
     ctx.restore();
   }
@@ -807,7 +1025,7 @@
   }
   function starPath(ctx, x, y, R, ri) { ctx.beginPath(); for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, rr = i % 2 ? ri : R; ctx.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr); } ctx.closePath(); }
   function drawCandyBlock(ctx, L, r, t) {
-    const col = CANDY[r], cx = L.cx[r], bw = L.cw * 0.86, top = blockTop(L, r), bot = L.floor, d = L.dpt, h = bot - top, x0 = cx - bw / 2;
+    const col = CANDY[r], cx = L.cx[r], bw = L.bw, top = blockTop(L, r), bot = L.floor, d = L.dpt, h = bot - top, x0 = cx - bw / 2;
     const lit = S.tl.reveal[r] != null && t >= S.tl.reveal[r];
     const sh = Math.max(4, Math.min(d * 0.62, h * 0.2)), rad = Math.min(bw * 0.07, h * 0.18), ex = bw * 0.025;
     ctx.save();
@@ -842,17 +1060,6 @@
     // 윗판 아래 그늘
     const ug = ctx.createLinearGradient(0, top + sh * 0.65, 0, top + sh * 0.65 + Math.max(4, h * 0.08)); ug.addColorStop(0, 'rgba(70,20,70,.28)'); ug.addColorStop(1, 'rgba(70,20,70,0)');
     ctx.fillStyle = ug; ctx.fillRect(x0 + 1, top + sh * 0.65, bw - 2, Math.max(4, h * 0.08));
-    // 하얀 별 + 순위 숫자
-    const bodyT = top + sh * 0.65, bh = bot - bodyT, R = Math.min(bh * 0.4, bw * 0.2);
-    if (R > 8) {
-      const sy = bodyT + bh * 0.5 + R * 0.06;
-      ctx.lineJoin = 'round'; ctx.lineWidth = R * 0.2;
-      starPath(ctx, cx + R * 0.04, sy + R * 0.09, R, R * 0.5); ctx.fillStyle = ctx.strokeStyle = IQ_shade(col, -0.32); ctx.globalAlpha *= 0.7; ctx.stroke(); ctx.fill(); ctx.globalAlpha /= 0.7;
-      starPath(ctx, cx, sy, R, R * 0.5); const stg = ctx.createLinearGradient(0, sy - R, 0, sy + R); stg.addColorStop(0, '#ffffff'); stg.addColorStop(1, '#efe8f6');
-      ctx.fillStyle = ctx.strokeStyle = stg; ctx.stroke(); ctx.fill();
-      const fs = R * 0.78; ctx.font = `900 ${fs}px Pretendard, sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-      ctx.fillStyle = IQ_shade(col, -0.18); ctx.fillText(String(r), cx, sy + R * 0.1);
-    }
     if (!lit) { // 아직 발표 전: 어둡게
       ctx.fillStyle = 'rgba(28,18,72,.45)'; rrect(ctx, x0, top, bw, h, rad); ctx.fill();
       ctx.beginPath(); ctx.moveTo(sx0 + tr, ty); ctx.lineTo(sx0 + sw - tr, ty); ctx.lineTo(sx0 + sw - ins, ty - d); ctx.lineTo(sx0 + ins, ty - d); ctx.closePath(); ctx.fill();
@@ -868,7 +1075,7 @@
   }
   function drawPerson(ctx, L, r, t, use3d) {
     const tr = S.tl.reveal[r]; if (tr == null || t < tr - 0.42) return;
-    const e = S.podium[r - 1], s = L.s, x = L.cx[r], fy = feetY(L, r), H = S.H, won = S.tl.win != null && t >= S.tl.win;
+    const e = S.podium[r - 1], s = L.s * L.cols[r].sk, x = L.cx[r], fy = feetY(L, r), H = S.H, won = S.tl.win != null && t >= S.tl.win;
     let y = fy, sx = 1, sy = 1, pose = 'idle';
     const u = (t - (tr - 0.42)) / 0.42; // 떨어지기
     if (u < 1) y = fy - (1 - u * u) * (fy + s * 3);
@@ -904,6 +1111,7 @@
   function crown(ctx, x, y, s, t, a) {
     const w = s * 1.0, h = s * 0.62; y -= (1 - easeOut(a)) * s * 2.5;
     ctx.save(); ctx.globalAlpha = a; ctx.translate(x, y); ctx.rotate(-0.08 + Math.sin(t * 3) * 0.04);
+    if (BK.ok) { bitC(ctx, 'crown', 0, s * 0.12, s * 0.74); ctx.restore(); return; }
     const g = ctx.createLinearGradient(0, -h, 0, 0); g.addColorStop(0, '#fff3a6'); g.addColorStop(0.5, '#ffcf3a'); g.addColorStop(1, '#c48a0a');
     ctx.fillStyle = g; ctx.strokeStyle = '#7a4d00'; ctx.lineWidth = Math.max(1.5, s * 0.05); ctx.lineJoin = 'round';
     ctx.beginPath(); ctx.moveTo(-w / 2, 0); ctx.lineTo(-w / 2 - w * 0.04, -h); ctx.lineTo(-w * 0.25, -h * 0.45); ctx.lineTo(0, -h * 1.1); ctx.lineTo(w * 0.25, -h * 0.45); ctx.lineTo(w / 2 + w * 0.04, -h); ctx.lineTo(w / 2, 0); ctx.closePath(); ctx.fill(); ctx.stroke();

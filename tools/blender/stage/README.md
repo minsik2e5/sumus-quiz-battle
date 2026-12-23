@@ -19,3 +19,4 @@
 ## 게임별 굽기
 - 땅따먹기: `python ld_bake.py bg 2592 36` · `python ld_bake.py atlas 100 28` → `python ld_pack.py 2592 96 86` (조각 표가 바뀌면 출력된 값을 ld-host.html `BK.A` 에 붙임). 미리보기는 `bg 960 8`
 - 바나나킥: `python bake_bk.py stage 2400 40` · `goal 2400 40` · `post 2400 40` · `fans 230 40` → `python bake_bk.py pack`. 미리보기는 `stage 640 8`
+- 시상식: `cer_bake.py bg|arch 2048 48` · `cer_bake.py bits 2.2 40` → `cer_pack.py <PNG 폴더>` → `public/img/baked/cer/{bg,arch,bits}.webp`. 불꽃은 bg 와 arch 사이에 실시간으로 그림. 조각 자리(BITS)·등불 자리(LAMPS)는 `public/ceremony.js` 와 같아야 함
