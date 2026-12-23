@@ -33,6 +33,8 @@
 - `npm test` (약 1분) — `tests/run.js` 가 빈 포트에 서버를 띄우고 `tests/*.test.js` 실행. 일부만: `npm test -- bk`
 - 서버 흐름(수업 방·4게임·봇·리그·기록 알림)과 `bk-common.js`/`jr-common.js` 계산을 점검. 화면은 브라우저로 따로 확인
 - 고친 뒤 push 전에 꼭 돌릴 것
+- `tests/15-reconnect.test.js`: 10게임 모두 게임 중 학생 끊김→같은 pid 재입장(이름·색·팀·점수 유지)·선생님 화면 새로고침 이어짐
+- 부하 점검(별도): `npm run load` (학생 50명, 약 3분) · `npm run load -- 60 ld` — 서버 CPU·지연·학생 1명 수신량, 기준 넘으면 실패. 명단(roster)은 `coalesce.js` 로 0.2초(눈치게임 0.4초) 안의 여러 번을 한 번으로 모아 보냄
 
 ## 새 게임/큰 화면 작업 방식
 서버 모듈(`jr.js`·`bk.js` 패턴) + `docs/*-protocol.md` 작성 → 선생님 화면/폰 화면을 서브에이전트 2개로 병렬 제작 → 통합·테스트. 테스트는 socket.io-client 스크립트로 서버 흐름 확인 + 브라우저 확인.

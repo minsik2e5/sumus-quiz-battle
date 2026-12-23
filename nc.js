@@ -79,7 +79,7 @@ module.exports = function createNC(ctx) {
   }
 
   const game = makeGame(ctx, {
-    kind: 'nc', name: 'PART 6 눈치게임', readyMs: 4000, recKey: (r) => 'nc:' + r.cfg.mode,
+    kind: 'nc', rosterMs: 400, name: 'PART 6 눈치게임', readyMs: 4000, recKey: (r) => 'nc:' + r.cfg.mode,
     cfg(c) { return { mode: c.mode === 'life' ? 'life' : 'out', win: [300, 450, 600].includes(+c.win) ? +c.win : 450, time: [10, 15, 20].includes(+c.time) ? +c.time : 15 }; },
     label: (res) => (res.cfg.mode === 'life' ? '하트 3개' : '탈락전') + ' · ' + res.rounds + '판',
     initPlayer(r, p, late) {

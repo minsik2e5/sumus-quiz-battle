@@ -8,6 +8,7 @@ const QRCode = require('qrcode');
 const { Server } = require('socket.io');
 const createJR = require('./jr');
 const { cleanAv, randomAv, botName } = require('./avatar');
+const coalesce = require('./coalesce');
 const createBK = require('./bk');
 // PART 5~10 (공용 틀 minigame.js 위에 만든 게임들): [모듈, 학생 주소, 선생님 주소, 선생님 화면 파일, 학생 화면 파일]
 const MINI = [
@@ -211,7 +212,8 @@ function hostInfo(room) {
   return { answer: q ? q.answer : null, next: nq ? { text: nq.text, options: nq.options.map(o => o.text) } : null, left: Math.max(0, room.questions.length - room.qIndex - 1) };
 }
 function emitPhase(room) { io.to(room.pin).emit('phase', phasePayload(room)); io.to(room.pin + '#h').emit('hostinfo', hostInfo(room)); }
-function emitRoster(room) { io.to(room.pin).emit('roster', roster(room)); }
+const emitRosterNow = coalesce((room) => io.to(room.pin).emit('roster', roster(room))); // 0.2초 안의 여러 번은 한 번으로
+function emitRoster(room) { emitRosterNow(room); }
 
 function zoneOf(room, p) {
   if (!room.zones) return -1;
@@ -599,7 +601,7 @@ function mgPhaseMsg(r) {
 function mgWatch(r) { return { main: r.main, syl: r.syl, crab: r.crab, level: r.level, cycle: r.cycle, crabOn: r.level >= 3 && MG_LV[r.level].crab > 0 }; }
 const mgEmitPhase = (r) => io.to('mg' + r.pin).emit('mg:phase', mgPhaseMsg(r));
 const mgEmitWatch = (r) => io.to('mg' + r.pin).emit('mg:w', mgWatch(r));
-const mgEmitRoster = (r) => io.to('mg' + r.pin).emit('mg:roster', mgRoster(r));
+const mgEmitRoster = coalesce((r) => io.to('mg' + r.pin).emit('mg:roster', mgRoster(r)));
 
 function mgLane(r) { const i = r.laneN = (r.laneN || 0) + 1; return ((i * 0.6180339) % 1) * 1.6 - 0.8; }
 

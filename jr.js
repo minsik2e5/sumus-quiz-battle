@@ -2,6 +2,7 @@
 // 줄이 땅을 스치는 순간(hit)마다 모든 학생이 동시에 뛰어넘어야 함. 단계가 오를수록 빠르고 박자가 어려워짐.
 // 판정은 전부 서버 시계 기준: 폰이 "눌렀을 때의 서버 시각 추정값(ts)"을 보내고, 서버가 hit 시각과 비교.
 const { cleanAv, randomAv, botName } = require('./avatar');
+const coalesce = require('./coalesce');
 
 module.exports = function createJR(ctx) {
   const { io, uid, rand, COLORS, linked, inactive, carryFrom, activeRedirect, removeFromPeers } = ctx;
@@ -45,7 +46,7 @@ module.exports = function createJR(ctx) {
       slot: p.slot, connected: p.connected || p.bot, bot: !!p.bot };
   }
   const rosterOf = (r) => [...r.players.values()].map(pub);
-  const emitRoster = (r) => io.to(room(r)).emit('jr:roster', rosterOf(r));
+  const emitRoster = coalesce((r) => io.to(room(r)).emit('jr:roster', rosterOf(r)));
   function phaseMsg(r) {
     return { phase: r.phase, mode: r.mode, startLevel: r.startLevel, stage: r.stage, stages: LAST, readyRemain: r.readyAt ? Math.max(0, r.readyAt - Date.now()) : 0,
       serverT: Date.now(), result: r.phase === 'end' ? r.result : null };

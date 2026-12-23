@@ -18,8 +18,10 @@
 //     rec(result) → SUMUS RECORD 후보 {key,label,v,text,low} (봇 제외는 여기서)
 //     onJoin(r, p), onLeave(r, p), onReset(r)
 //     readyMs: 카운트다운 길이(ms)
+//     rosterMs: 명단을 모아 보내는 간격(ms, 기본 200) — 누를 때마다 명단이 바뀌는 게임은 길게
 //   });
 const { cleanAv, randomAv, botName } = require('./avatar');
+const coalesce = require('./coalesce');
 
 module.exports = function makeGame(ctx, spec) {
   const { io, uid, COLORS, linked, inactive, carryFrom, activeRedirect, removeFromPeers } = ctx;
@@ -34,7 +36,7 @@ module.exports = function makeGame(ctx, spec) {
     return Object.assign({ id: p.id, name: p.name, color: p.color, av: p.av, connected: !!(p.connected || p.bot), bot: !!p.bot }, spec.pub ? spec.pub(p, r) : {});
   }
   const rosterOf = (r) => [...r.players.values()].map(p => pub(p, r));
-  const emitRoster = (r) => io.to(sock(r)).emit(ev('roster'), rosterOf(r));
+  const emitRoster = coalesce((r) => io.to(sock(r)).emit(ev('roster'), rosterOf(r)), spec.rosterMs || 200); // 짧은 시간 안의 여러 번은 한 번으로
   function phaseMsg(r) {
     return Object.assign({ phase: r.phase, cfg: r.cfg, serverT: Date.now(), readyRemain: r.readyAt ? Math.max(0, r.readyAt - Date.now()) : 0,
       result: r.phase === 'end' ? r.result : null, recKey: spec.recKey ? spec.recKey(r) : K }, spec.phaseExtra ? spec.phaseExtra(r) : {});

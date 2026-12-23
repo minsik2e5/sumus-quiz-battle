@@ -4,6 +4,7 @@
 const BK = require('./public/bk-common.js');
 
 const { cleanAv, randomAv, botName } = require('./avatar');
+const coalesce = require('./coalesce');
 
 module.exports = function createBK(ctx) {
   const { io, uid, rand, COLORS, linked, inactive, carryFrom, activeRedirect, removeFromPeers } = ctx;
@@ -29,7 +30,7 @@ module.exports = function createBK(ctx) {
     return { id: p.id, name: p.name, color: p.color, av: p.av, state: p.state, score: p.score, saves: p.saves, goals: p.goals, combo: p.combo, best: p.best, perfect: p.perfect, slot: p.slot, connected: p.connected || p.bot, bot: !!p.bot };
   }
   const rosterOf = (r) => [...r.players.values()].map(pub);
-  const emitRoster = (r) => io.to(room(r)).emit('bk:roster', rosterOf(r));
+  const emitRoster = coalesce((r) => io.to(room(r)).emit('bk:roster', rosterOf(r)));
   function diff(r, now) {
     if (r.phase !== 'play') return 0;
     const el = Math.max(0, (now - r.playAt) / 1000);
