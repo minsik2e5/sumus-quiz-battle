@@ -131,6 +131,7 @@ button{font:inherit;cursor:pointer;border:0}
 <script src="/clay/av.js"></script>
 <script src="/clay/mascot.js"></script>
 <script src="/clay/backdrop.js"></script>
+<script src="/clay/live3d.js"></script>
 <script src="/common.js"></script>
 <script src="/jr-common.js"></script>
 <script src="/ceremony.js"></script>
@@ -326,7 +327,13 @@ function showStage(stage, name, final) {
 }
 
 /* ═════════ 장면 배치 ═════════ */
-const cv = $('#cv'), ctx = cv.getContext('2d');
+const cv = $('#cv'), ctx0 = cv.getContext('2d');
+let ctx = ctx0;   // 3D 캐릭터가 켜지면 캐릭터 위에 그릴 것(앞줄·문어·꽃게·이름표·효과)은 LIVE3D 의 위 캔버스로 바꿔 그림
+// 실시간 3D 캐릭터: 구운 배경과 같은 카메라(30° 내려다보는 정사영, 1칸 = s0 px, 원점 = 화면 (W/2, groundY))
+window.LIVE3D && LIVE3D.init({ kind: 'jr', under: cv,
+  camera: (H3, w, h, P) => H3.orthoCam(w, h, P.s0, P.gy, 30 * Math.PI / 180),
+  light: (L) => { L.sun.color.set('#ffdcb8'); L.sun.position.set(6, 9, 8); L.rim.color.set('#ff9fbf'); L.rim.intensity = 2.4; L.hemi.color.set('#fff0f4'); } });
+const moodOf = (mouth) => mouth === 'x' ? 'sad' : mouth === 'o' ? 'wow' : mouth === 'yay' ? 'happy' : 'idle';
 const fxc = $('#fxc'), fctx = fxc.getContext('2d');
 let W = 0, H = 0, DPR = 1;
 function resize() {
@@ -887,6 +894,11 @@ function drawCrowd(now, t, air, rest, tags) {
     const fy = e.y + deckBounce(e.x, now);
     // 그림자 (높이 뜰수록 작아짐)
     const shk = 1 - clamp(lift / (s * 2.2), 0, 0.6);
+    if (LIVE3D.put(e.id, info.av, { x: e.x, y: fy, s, lift, face, mood: moodOf(mouth), rot: rot + (flail ? Math.sin(flail * 30) * 0.12 : 0), hide: alpha != null && alpha < 0.5, seed: e.seed })) {
+      if (ta2 >= 0 && ta2 < 900) stars(e.x, fy - lift - s * 2.5, s * 0.6, t);
+      tags.push({ e, info, x: e.x, y: fy - lift - s * (2.3 - 0.26 * sq) * (1 + 0.12 * st), s, name: showNames || topCombo.includes(e) });
+      continue;
+    }
     ctx.fillStyle = `rgba(40,15,10,${0.3 * shk})`; ctx.beginPath(); ctx.ellipse(e.x, fy, s * 0.5 * shk, s * 0.16 * shk, 0, 0, 7); ctx.fill();
     kid(e.x, fy - lift, s, info.color, e.seed, { av: info.av, face, arms, tuck, sq, st, mouth, rot, flail, alpha, blink: ((t + (e.seed % 50) / 10) % 4.2) < 0.12 });
     if (ta2 >= 0 && ta2 < 900) stars(e.x, fy - lift - s * 2.5, s * 0.6, t);
@@ -933,6 +945,14 @@ function drawFallers(now, t) {
       }
     }
     if (alpha <= 0) continue;
+    if (LIVE3D.on) {   // 3D: 바닥 자리(앞으로 미끄러지며 물 쪽) + 포물선 높이
+      const u = a < 0.25 ? 0 : Math.min(1, (a - 0.25) / 0.75), gy = a < 0.25 ? f.y0 : lerp(f.y0, Lg.waterY, u * u);
+      const lift = a < 0.25 ? Math.sin(a / 0.25 * Math.PI) * s * 0.3 : Math.sin(u * Math.PI) * s * 2.2;
+      if (LIVE3D.put(e.id, info.av, { x, y: gy, s, lift, face: f.dir, mood: 'sad', rot, hide: a > 1.0, still: true, seed: e.seed })) {
+        if (a < 1.0) { const fs = Math.max(13, s * 0.45); ctx.font = `900 ${fs}px Pretendard,sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineWidth = fs * 0.2; ctx.strokeStyle = 'rgba(40,10,20,.7)'; ctx.strokeText('으앗!', x, y - s * 2.9); ctx.fillStyle = '#fff'; ctx.fillText('으앗!', x, y - s * 2.9); }
+        continue;
+      }
+    }
     ctx.save();
     if (a > 1.0) { ctx.beginPath(); ctx.rect(0, 0, W, Lg.waterY + s * 0.2); ctx.clip(); }
     kid(x, y, s, info.color, e.seed, { av: info.av, rot, flail, arms: 1, mouth: 'x', alpha, face: f.dir });
@@ -1021,6 +1041,9 @@ function render() {
   drawRopeShadow(sw, now);
   let ropePts = null;
   if (!front) ropePts = drawRope(sw, now);
+  // 여기부터는 캐릭터 위: 3D 가 켜져 있으면 위 캔버스에 (흔들림도 같이)
+  const oc = window.LIVE3D && LIVE3D.begin(W, H, DPR, { s0: Lg.s0, gy: Lg.groundY });
+  if (oc) { oc.setTransform(ctx.getTransform()); ctx = oc; }
   const tags = []; drawCrowd(now, t, air, rest, tags);
   if (front) ropePts = drawRope(sw, now);
   const mid = [ropePts[NSEG / 2 * 3], ropePts[NSEG / 2 * 3 + 1]];
@@ -1031,6 +1054,7 @@ function render() {
   drawFx(now, t);
   ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
   drawLane(now);
+  if (oc) { LIVE3D.end(); ctx = ctx0; }
   // 카운트다운 (서버 시각 기준)
   if ((phase.phase === 'ready' || phase.phase === 'play') && readyAt && clock.ready) {
     const rem = readyAt - now, n = Math.ceil(rem / 1000);
