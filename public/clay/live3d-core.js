@@ -39,7 +39,7 @@ export function create(opts) {
   ground.rotation.x = -Math.PI / 2; ground.position.y = shadow.y ?? 0; ground.receiveShadow = true; ground.renderOrder = -1; scene.add(ground);
 
   let W = 0, H = 0, DPR = 1, camKey = '', cam = null, lvl = 0;
-  const actors = new Map(), queue = [];
+  const actors = new Map(), queue = [], failedBuild = new WeakSet();
   const ray = new T.Raycaster(), plane = new T.Plane(new T.Vector3(0, 1, 0), 0), v2 = new T.Vector2(), hit = new T.Vector3(), tmp = new T.Vector3();
   const stats = { fps: 60, frames: 0, t0: performance.now(), slow: 0, bad: 0, last: performance.now(), drawn: 0 };
   const api = { on: true, level: 0, octx, gl, ov, stats, actors, scene, T };
@@ -116,7 +116,8 @@ export function create(opts) {
     if (!api.on || !cam) return false;
     const a = api.warm(id, av, o);
     a.seen = true; a.lastSeen = performance.now();
-    if (!a.api) return false;
+    // 아직 만드는 중: 2D 로 그리게 하면 2D 그림도 아직 없어서 '얼굴 없는 동그라미'(AV 임시 그림)가 보인다 → 몇 프레임 그냥 비워 둠
+    if (!a.api) return !failedBuild.has(a);
     const g = a.api.group;
     if (o.hide) { g.visible = false; return true; }
     const G = groundAt(o.x, o.y); if (!G) { g.visible = false; return true; }
@@ -167,9 +168,9 @@ export function create(opts) {
       if (a.api) a.api.group.visible = false;
       if (now - a.lastSeen > 20000) api.drop(a.id);
     }
-    // 만들기: 한 프레임에 최대 2명 (끊김 방지)
-    let budget = 2, t0 = performance.now();
-    while (queue.length && budget-- > 0 && performance.now() - t0 < 24) build(queue.shift());
+    // 만들기: 한 프레임에 12ms 까지(최소 1명) — 빠른 PC 는 대기실에서 한꺼번에, 느린 PC 는 나눠서
+    const t0 = performance.now();
+    do { const a = queue.shift(); if (!a) break; try { build(a); } catch (e) { failedBuild.add(a); console.warn('[LIVE3D] 캐릭터 만들기 실패', e); } } while (queue.length && performance.now() - t0 < 12);
     if (api.on) renderer.render(scene, cam);
     // 빠르기 재기 → 화질 자동
     const dt = now - stats.last; stats.last = now; stats.frames++;
