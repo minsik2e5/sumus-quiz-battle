@@ -15,7 +15,7 @@
 - PART 1 퀴즈쇼 `/host` · `/play` (server.js 안, 문제 글 400자까지 — 긴 문제는 화면에서 글자 크기 자동 줄임)
 - PART 2 무궁화 `/mg` · `/m` (server.js 안, 거리 설정 dist 1/1.5/2)
 - PART 3 단체 줄넘기 `/jr` · `/j` — 서버 `jr.js`, 공용 계산 `public/jr-common.js`, 규약 `docs/jr-protocol.md`
-  - 선생님 화면 노을 부두는 `tools/blender/stage/bake_jr.py` 로 구움 → `public/img/baked/jr/`(sky·deck·lamps). 카메라 값은 bake_jr.py 와 jr-host.html `JRD` 가 같아야 함. 부두(deck)는 하늘 위에 따로 얹어 줄이 땅을 칠 때 출렁이고, 등불은 게임이 흔듦
+  - 선생님 화면 노을 부두는 `tools/blender/stage/bake_jr.py` 로 구움 → `public/img/baked/jr/`(sky·deck·lamps). 카메라 값은 bake_jr.py 와 jr-host.html `JRD` 가 같아야 함. 25명부터 네 줄(`cellPos4`, 그리는 자리만) 부두(deck)는 하늘 위에 따로 얹어 줄이 땅을 칠 때 출렁이고, 등불은 게임이 흔듦
   - 폰 경기 장면(줄넘기·바나나킥)도 구운 그림: `bake_jr.py phone·mates`, `bake_bk.py pground·pback` → 값은 jr-play.html·bk-play.html 의 `PHD` 와 같아야 함. 폰은 실시간 3D 없음, `?bake=0` 이면 예전 그림
 - PART 4 바나나킥 `/bk` · `/b` — 서버 `bk.js`, 공용 계산 `public/bk-common.js`(서버·폰이 같은 골키퍼 계산), 규약 `docs/bk-protocol.md`
   - 선생님 화면 경기장은 `tools/blender/stage/bake_bk.py` 로 구움 → `public/img/baked/bk/`. 카메라 값은 bake_bk.py 와 bk-host.html `BKD` 가 같아야 함. 골키퍼는 `formation()` 이 그리는 자리만 벌림(판정은 서버 위치 그대로)
