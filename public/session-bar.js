@@ -1,65 +1,83 @@
-// 수업 방(홈에서 연 방) 선생님 화면 공용: PART 1·2·3 중 아무 때나 골라서 넘어가는 전환 막대
-// host.html / mg-host.html / jr-host.html 끝에서 불러옴 — 각 페이지의 socket, phase 를 그대로 사용
+// 수업 방(홈에서 연 방) 선생님 화면 공용: 게임 전환 막대
+// 지금 게임 표시 + 「게임 바꾸기 ▾」 → 게임 10개 판에서 골라 넘어감 (학생 화면도 함께 넘어감)
+// 각 게임 선생님 화면 끝에서 불러옴 — 각 페이지의 socket, phase 를 그대로 사용. 게임 목록은 /games.js
 (() => {
   const SESS = 'sumus-sess';
-  const KEYS = { quiz: 'sumus-island-quiz:v1:host', mg: 'sumus-mg:host', jr: 'sumus-jr:host', bk: 'sumus-bk:host' };
-  const GAMES = [
-    { id: 'quiz', label: '퀴즈쇼', no: '1', path: '/host', busy: ['question', 'reveal'] },
-    { id: 'mg', label: '무궁화', no: '2', path: '/mg', busy: ['ready', 'play'] },
-    { id: 'jr', label: '줄넘기', no: '3', path: '/jr', busy: ['ready', 'play'] },
-    { id: 'bk', label: '바나나킥', no: '4', path: '/bk', busy: ['ready', 'play'] },
-  ];
   let sess = null; try { sess = JSON.parse(sessionStorage.getItem(SESS) || 'null'); } catch (e) {}
   if (!sess) return;
-  const cur = location.pathname.startsWith('/mg') ? 'mg' : location.pathname.startsWith('/jr') ? 'jr' : location.pathname.startsWith('/bk') ? 'bk' : 'quiz';
-  const mine = () => { try { return JSON.parse(sessionStorage.getItem(KEYS[cur]) || 'null'); } catch (e) { return null; } };
-  const inSession = () => { const c = mine(); return !!(c && c.pin === sess.pin); };
-
-  const css = document.createElement('style');
-  css.textContent = `
-    #gameSwitch{display:flex;gap:3px;padding:4px;border-radius:14px;background:rgba(11,42,74,.82);box-shadow:0 2px 10px rgba(0,0,0,.25);align-items:center}
-    #gameSwitch button{border:0;cursor:pointer;font:inherit;font-weight:800;font-size:13px;line-height:1;padding:9px 12px;border-radius:10px;background:transparent;color:#cfe0f5;white-space:nowrap;display:flex;gap:6px;align-items:center}
-    #gameSwitch button b{display:inline-grid;place-items:center;width:18px;height:18px;border-radius:50%;background:rgba(255,255,255,.18);font-size:11px}
-    #gameSwitch button:hover{background:rgba(255,255,255,.14);color:#fff}
-    #gameSwitch button.on{background:#f2c14e;color:#2b1d00;cursor:default}
-    #gameSwitch button.on b{background:rgba(0,0,0,.15)}
-    #gameSwitch button:disabled{opacity:.6;cursor:wait}
-    @media (max-width:760px){#gameSwitch button span{display:none}}
-    @media (max-width:1100px){#gameSwitch button{padding:8px 9px}}`;
-  document.head.appendChild(css);
-
-  const bar = document.createElement('div'); bar.id = 'gameSwitch'; bar.title = '게임 바꾸기 — 학생 화면도 함께 넘어갑니다';
-  bar.innerHTML = GAMES.map(g => `<button data-g="${g.id}" class="${g.id === cur ? 'on' : ''}"><b>${g.no}</b><span>${g.label}</span></button>`).join('');
-  let mount = document.querySelector('.hud-tr') || document.getElementById('hudR');
-  if (!mount) { mount = document.createElement('div'); mount.style.cssText = 'position:fixed;right:18px;top:18px;z-index:5;display:flex;gap:8px'; document.body.appendChild(mount); }
-  mount.prepend(bar);
-  const paint = () => { bar.style.display = inSession() ? '' : 'none'; };
-  paint(); setInterval(paint, 1000);
-
-  bar.onmousedown = (e) => e.preventDefault(); // 포커스가 남아 Space(진행)로 다시 눌리지 않게
-  bar.onclick = (e) => {
-    const b = e.target.closest('button'); if (!b || b.classList.contains('on') || !inSession()) return;
-    const to = GAMES.find(g => g.id === b.dataset.g), from = GAMES.find(g => g.id === cur);
-    const busy = from.busy.includes(typeof phase !== 'undefined' && phase ? phase.phase : '');
-    if (!confirm((busy ? `진행 중인 ${from.label}을(를) 끝내고 ` : '') + `학생 화면을 ${to.no}. ${to.label}(으)로 넘길까요?`)) return;
-    bar.querySelectorAll('button').forEach(x => x.disabled = true);
-    socket.emit('sess:switch', to.id, (r) => {
-      bar.querySelectorAll('button').forEach(x => x.disabled = false);
-      if (!r || !r.ok) return alert((r && r.error) || '넘기지 못했습니다. 다시 눌러 주세요.');
-      for (const k of Object.keys(KEYS)) if (r[k]) sessionStorage.setItem(KEYS[k], JSON.stringify(r[k]));
-      location.href = to.path;
-    });
-  };
-
-  // 방에 문제가 없으면(홈에서 못 보냈거나 서버가 방을 새로 만든 경우) 이 화면의 문제 목록으로 채움
-  if (cur === 'quiz') {
+  // 방에 문제가 없으면(홈에서 못 보냈거나 서버가 방을 새로 만든 경우) 이 화면의 문제 목록으로 채움 (첫 phase 를 놓치지 않게 바로 등록)
+  if (location.pathname.replace(/\/+$/, '') === '/host') {
+    const KQ = 'sumus-island-quiz:v1:host';
     let checked = false;
     socket.on('phase', (p) => {
-      if (checked || !inSession()) return;
+      let c = null; try { c = JSON.parse(sessionStorage.getItem(KQ) || 'null'); } catch (e) {}
+      if (checked || !(c && c.pin === sess.pin)) return;
       checked = true;
       if (p.phase === 'lobby' && !p.total && typeof validQuestions === 'function') { const qs = validQuestions(); if (qs.length) socket.emit('host:config', { questions: qs }); }
     });
   }
-  // 오늘의 리그 · SUMUS RECORD (선생님 화면 공용)
-  const lg = document.createElement('script'); lg.src = '/league.js'; document.body.appendChild(lg);
+  if (!window.SUMUS_GAMES) { const s = document.createElement('script'); s.src = '/games.js'; s.onload = init; document.body.appendChild(s); } else init();
+
+  function init() {
+    const GAMES = window.SUMUS_GAMES, curG = GAMES.cur(), cur = curG.id;
+    const mine = () => { try { return JSON.parse(sessionStorage.getItem(curG.key) || 'null'); } catch (e) { return null; } };
+    const inSession = () => { const c = mine(); return !!(c && c.pin === sess.pin); };
+
+    const css = document.createElement('style');
+    css.textContent = `
+    #gameSwitch{display:flex;gap:3px;padding:4px;border-radius:14px;background:rgba(11,42,74,.82);box-shadow:0 2px 10px rgba(0,0,0,.25);align-items:center;position:relative;font-family:Pretendard,'Malgun Gothic',sans-serif}
+    #gameSwitch > button{border:0;cursor:pointer;font:inherit;font-weight:800;font-size:13px;line-height:1;padding:9px 12px;border-radius:10px;background:transparent;color:#cfe0f5;white-space:nowrap;display:flex;gap:6px;align-items:center}
+    #gameSwitch > button b{display:inline-grid;place-items:center;min-width:18px;height:18px;padding:0 3px;border-radius:9px;background:rgba(255,255,255,.18);font-size:11px}
+    #gameSwitch > button:hover{background:rgba(255,255,255,.14);color:#fff}
+    #gameSwitch > button.on{background:#f2c14e;color:#2b1d00;cursor:default}
+    #gameSwitch > button.on b{background:rgba(0,0,0,.15)}
+    #gameSwitch > button.more.open{background:rgba(255,255,255,.2);color:#fff}
+    #gameSwitch button:disabled{opacity:.6;cursor:wait}
+    #gsPanel{position:absolute;right:0;top:calc(100% + 8px);z-index:200;display:none;grid-template-columns:repeat(2,minmax(180px,1fr));gap:8px;padding:12px;border-radius:18px;background:#0b2a4a;border:3px solid #f2c14e;box-shadow:0 14px 40px rgba(0,0,0,.45)}
+    #gsPanel.on{display:grid}
+    #gsPanel .h{grid-column:1/-1;color:#ffe79a;font-weight:900;font-size:14px;padding:2px 4px 4px;display:flex;justify-content:space-between;gap:12px}
+    #gsPanel .h small{color:#9fb6d3;font-weight:700;font-size:12px}
+    #gsPanel button{border:0;cursor:pointer;font:inherit;display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:12px;background:rgba(255,255,255,.08);color:#fff;font-weight:800;font-size:16px;text-align:left}
+    #gsPanel button:hover{background:rgba(255,255,255,.2)}
+    #gsPanel button.on{background:#f2c14e;color:#2b1d00;cursor:default}
+    #gsPanel button i{font-style:normal;font-size:22px;width:28px;text-align:center}
+    #gsPanel button b{font-size:12px;opacity:.7;min-width:22px}
+    @media (max-width:760px){#gameSwitch > button span{display:none}}`;
+    document.head.appendChild(css);
+
+    const bar = document.createElement('div'); bar.id = 'gameSwitch'; bar.title = '게임 바꾸기 — 학생 화면도 함께 넘어갑니다';
+    bar.innerHTML = `<button class="on" data-g="${cur}"><b>${curG.no}</b><span>${curG.label}</span></button><button class="more" title="다른 게임으로 바꾸기"><span>게임 바꾸기</span> ▾</button>
+      <div id="gsPanel"><div class="h">게임 바꾸기 <small>학생 화면도 함께 넘어가요 · 이름·캐릭터 그대로</small></div>
+      ${GAMES.map(g => `<button data-g="${g.id}" class="${g.id === cur ? 'on' : ''}"><b>${g.no}</b><i>${g.emoji}</i>${g.label}</button>`).join('')}</div>`;
+    let mount = document.querySelector('.hud-tr') || document.getElementById('hudR');
+    if (!mount) { mount = document.createElement('div'); mount.style.cssText = 'position:fixed;right:18px;top:18px;z-index:5;display:flex;gap:8px'; document.body.appendChild(mount); }
+    mount.prepend(bar);
+    const panel = bar.querySelector('#gsPanel'), more = bar.querySelector('.more');
+    const paint = () => { bar.style.display = inSession() ? '' : 'none'; };
+    paint(); setInterval(paint, 1000);
+    const close = () => { panel.classList.remove('on'); more.classList.remove('open'); };
+    document.addEventListener('pointerdown', (e) => { if (!bar.contains(e.target)) close(); });
+    document.addEventListener('keydown', (e) => { if (e.key === 'Escape') close(); });
+
+    bar.onmousedown = (e) => e.preventDefault(); // 포커스가 남아 Space(진행)로 다시 눌리지 않게
+    bar.onclick = (e) => {
+      const b = e.target.closest('button'); if (!b) return;
+      if (b === more) { panel.classList.toggle('on'); more.classList.toggle('open', panel.classList.contains('on')); return; }
+      if (b.classList.contains('on') || !inSession()) return;
+      const to = GAMES.byId(b.dataset.g); if (!to) return;
+      close();
+      const busy = curG.busy.includes(typeof phase !== 'undefined' && phase ? phase.phase : '');
+      if (!confirm((busy ? `진행 중인 ${curG.label}을(를) 끝내고 ` : '') + `학생 화면을 ${to.no}. ${to.label}(으)로 넘길까요?`)) return;
+      bar.querySelectorAll('button').forEach(x => x.disabled = true);
+      socket.emit('sess:switch', to.id, (r) => {
+        bar.querySelectorAll('button').forEach(x => x.disabled = false);
+        if (!r || !r.ok) return alert((r && r.error) || '넘기지 못했습니다. 다시 눌러 주세요.');
+        for (const g of GAMES) if (r[g.id]) sessionStorage.setItem(g.key, JSON.stringify(r[g.id]));
+        location.href = to.host;
+      });
+    };
+
+    // 오늘의 리그 · SUMUS RECORD (선생님 화면 공용)
+    const lg = document.createElement('script'); lg.src = '/league.js'; document.body.appendChild(lg);
+  }
 })();

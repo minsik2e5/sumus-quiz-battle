@@ -5,7 +5,7 @@
   if (window.__sumusLeague) return; window.__sumusLeague = true;
   let sess = null; try { sess = JSON.parse(sessionStorage.getItem('sumus-sess') || 'null'); } catch (e) {}
   if (!sess || typeof socket === 'undefined') return;
-  const cur = location.pathname.startsWith('/mg') ? 'mg' : location.pathname.startsWith('/jr') ? 'jr' : location.pathname.startsWith('/bk') ? 'bk' : 'quiz';
+  const cur = window.SUMUS_GAMES ? SUMUS_GAMES.cur().id : location.pathname.startsWith('/mg') ? 'mg' : location.pathname.startsWith('/jr') ? 'jr' : location.pathname.startsWith('/bk') ? 'bk' : 'quiz';
   const LKEY = 'sumus-league:' + sess.pin + ':' + sess.key, RKEY = 'sumus-records';
   const esc = (s) => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const load = (k, d) => { try { return JSON.parse(localStorage.getItem(k) || 'null') || d; } catch (e) { return d; } };
@@ -168,6 +168,7 @@
     if (kind === 'quiz') { const b = rk.reduce((a, e) => ((e.correct ?? Math.round((e.score || 0) / 100)) > (a.correct ?? Math.round((a.score || 0) / 100)) ? e : a)); const v = b.correct ?? Math.round((b.score || 0) / 100); return v > 0 && { key: 'quiz', label: 'PART 1 퀴즈쇼 · 한 판 최다 정답', v, text: v + '개', low: false, e: b }; }
     if (kind === 'mg') { const f = rk.filter(e => e.fin && e.t); if (!f.length) return null; const b = f.reduce((a, e) => (e.t < a.t ? e : a)); const d = res.dist || ph.dist || 1.5; return { key: 'mg:' + d, label: `PART 2 무궁화 · 최단 결승 (거리 ${DIST[d] || d})`, v: b.t, text: b.t.toFixed(1) + '초', low: true, e: b }; }
     if (kind === 'jr') { const b = rk.reduce((a, e) => ((e.score || 0) > (a.score || 0) ? e : a)); return b.score > 0 && { key: 'jr', label: 'PART 3 줄넘기 · 한 판 최고 점수', v: b.score, text: b.score.toLocaleString() + '점', low: false, e: b }; }
+    if (res.rec && res.rec.e) return res.rec; // PART 5~ : 서버가 봇을 빼고 골라 둔 후보
     if (kind === 'bk') { const b = rk.reduce((a, e) => ((e.score || 0) > (a.score || 0) ? e : a)); const k = res.mode === 'score' ? String(res.time) : 'out'; return b.score > 0 && { key: 'bk:' + k, label: `PART 4 바나나킥 · 최고 점수 (${res.mode === 'score' ? '점수전 ' + Math.round(res.time / 60) + '분' : '탈락'})`, v: b.score, text: b.score.toLocaleString() + '점', low: false, e: b }; }
     return null;
   }
@@ -175,7 +176,7 @@
   function onPhase(p) {
     if (!p) return; lastPhase = p; pill();
     if (p.phase !== 'end' || !p.result) return;
-    const sig = cur + ':' + JSON.stringify((p.result.ranking || []).slice(0, 5).map(e => [e.id, e.score, e.t]));
+    const sig = cur + ':' + (p.result.at || '') + JSON.stringify((p.result.ranking || []).slice(0, 5).map(e => [e.id, e.score, e.t]));
     if (seen.has(sig) || sessionStorage.getItem('sumus-recsig') === sig) return;
     seen.add(sig); sessionStorage.setItem('sumus-recsig', sig);
     const c = candidate(cur, p.result, p); if (!c) return;
@@ -187,13 +188,14 @@
     const prev = old ? `이전 기록 ${old.name} · ${old.text}` : '첫 기록!';
     setTimeout(() => { celebrate(c, prev); socket.emit('rec:new', { kind: cur, label: c.label, value: c.text, prev, name: c.e.name, id: c.e.id }); }, 7600); // 시상식이 끝난 뒤
   }
-  for (const ev of ['phase', 'mg:phase', 'jr:phase', 'bk:phase']) socket.on(ev, onPhase);
+  for (const ev of window.SUMUS_GAMES ? [...new Set(SUMUS_GAMES.map(g => g.ev))] : ['phase', 'mg:phase', 'jr:phase', 'bk:phase']) socket.on(ev, onPhase);
 
   // 대기실에서 이 게임의 현재 기록 보여 주기 (도전 목표)
   const pillEl = document.createElement('div'); pillEl.id = 'recPill'; document.body.appendChild(pillEl);
   function recKey() {
     if (cur === 'mg') return 'mg:' + (lastPhase.dist || 1.5);
     if (cur === 'bk') return 'bk:' + (lastPhase.mode === 'score' ? String(lastPhase.time || 120) : 'out');
+    if (lastPhase.recKey) return lastPhase.recKey;
     return cur;
   }
   function pill() {

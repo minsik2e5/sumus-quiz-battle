@@ -1,0 +1,54 @@
+/* ═══════════════════════════════════════════════════════════════════════
+   SUMUS ISLAND — PART 5~10 공용 테마 (배경·버튼·카드·글자)
+   새 게임 화면(선생님 /tw 등 · 학생 /tp 등)의 "모양"은 여기 한곳에 모아 둠.
+   → 말랑 디자인(three.js) 작업이 끝나면 이 파일의 변수·클래스만 바꾸면 6개 게임이 함께 바뀜.
+   캔버스 배경(하늘·바다·섬)은 /g/scene.js 의 SCENE.* 함수에 모여 있음.
+   ═══════════════════════════════════════════════════════════════════════ */
+:root{
+  --navy:#0b2a4a; --navy2:#123b66; --gold:#f2c14e; --gold2:#d9a21b; --muted:#6b7c93; --line:#dde5ee; --soft:#eef2f7;
+  --red:#e2364f; --green:#1fb36b; --yellow:#f5a524; --blue:#3d7bff;
+  --team0:#ff4d6d; --team0d:#b8203d; --team1:#3d7bff; --team1d:#1c48b8;   /* 팀 색 (빨강 / 파랑) */
+  --font:Pretendard,'Apple SD Gothic Neo','Malgun Gothic',sans-serif;
+  /* 배경 */
+  --bg-host:linear-gradient(#7fd0ff 0%,#bfe9ff 42%,#2a9fd6 42.2%,#0f6ea8 100%);
+  --bg-phone:radial-gradient(ellipse at 50% -10%,#2d8fc4 0%,rgba(45,143,196,0) 60%),linear-gradient(#0e4f7c,#082c4a);
+  --bg-join:radial-gradient(ellipse at 50% 0%,#5fb8f0 0%,rgba(95,184,240,0) 60%),linear-gradient(#1f7fc0,#0b3d66);
+  /* 카드 */
+  --card-bg:#fff; --card-bd:6px solid var(--gold); --card-sh:0 10px 0 var(--gold2); --card-r:24px;
+  /* 큰 버튼 (폰) */
+  --big-top:#7fe8ff; --big-mid:#2bb7e6; --big-bot:#1895c4; --big-sh:#0c5f80; --big-ink:#062030;
+}
+.th-body{margin:0;font-family:var(--font);color:var(--navy)}
+.th-host{background:#0a3a5e}
+.th-phone{background:#082c4a}
+
+/* 카드 */
+.th-card{background:var(--card-bg);border:var(--card-bd);box-shadow:var(--card-sh);border-radius:var(--card-r)}
+.th-dark{background:rgba(6,22,46,.84);color:#fff;border:2px solid rgba(255,255,255,.18);border-radius:18px}
+
+/* 버튼 */
+.th-btn{font:inherit;cursor:pointer;border:0;padding:11px 16px;border-radius:12px;background:#fff;color:var(--navy);border:1px solid var(--line);font-weight:800;font-size:14px;box-shadow:0 3px 0 rgba(0,0,0,.18)}
+.th-btn.ghost{background:rgba(255,255,255,.85)}
+.th-btn.gold{background:var(--gold);color:#2b1d00;border-color:var(--gold)}
+.th-btn.navy{background:var(--navy);color:#fff;border-color:var(--navy)}
+.th-btn:active{transform:translateY(2px);box-shadow:0 1px 0 rgba(0,0,0,.18)}
+.th-start{font:inherit;cursor:pointer;border:0;padding:1.6vh;border-radius:16px;background:var(--navy);color:#fff;font-weight:900;font-size:clamp(17px,1.5vw,26px);box-shadow:0 6px 0 #061a2f}
+.th-start:active{transform:translateY(3px);box-shadow:0 3px 0 #061a2f}
+
+/* 폰의 큰 누름 버튼 */
+.th-big{position:relative;border:0;font:inherit;cursor:pointer;border-radius:28px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;color:var(--big-ink);
+  background:linear-gradient(var(--big-top),var(--big-mid) 68%,var(--big-bot));box-shadow:0 10px 0 var(--big-sh),0 12px 18px rgba(0,0,0,.35);font-weight:900;touch-action:none;-webkit-user-select:none;user-select:none}
+.th-big.on{transform:translateY(8px);box-shadow:0 2px 0 var(--big-sh),0 0 26px rgba(127,232,255,.85);filter:brightness(1.12)}
+.th-big.off{filter:grayscale(.7) brightness(.8)}
+.th-big.red{--big-top:#ff9aab;--big-mid:#ff4d6d;--big-bot:#e2364f;--big-sh:#8c1426;--big-ink:#fff}
+.th-big.blue{--big-top:#9cc0ff;--big-mid:#3d7bff;--big-bot:#2a5fe0;--big-sh:#163a8f;--big-ink:#fff}
+.th-big.gold{--big-top:#ffe9a0;--big-mid:#f2c14e;--big-bot:#d9a21b;--big-sh:#8a6208;--big-ink:#3a2600}
+.th-big.green{--big-top:#9ff5c4;--big-mid:#22c55e;--big-bot:#16a34a;--big-sh:#0b5f2b;--big-ink:#fff}
+.th-big.gray{--big-top:#9aa6b8;--big-mid:#6b7a90;--big-bot:#56657a;--big-sh:#2c3646;--big-ink:#e8eef6}
+
+/* 칩·알약 */
+.th-chip{background:rgba(6,22,46,.86);color:#fff;border-radius:999px;padding:9px 16px;font-weight:800;font-size:clamp(13px,1.2vw,21px);display:flex;align-items:center;gap:8px;white-space:nowrap;border:1px solid rgba(255,255,255,.2)}
+.th-chip b{color:var(--gold)}
+
+/* 큰 글씨 연출 */
+.th-banner{font-weight:900;color:#fff;text-shadow:0 6px 0 rgba(0,0,0,.3),0 0 40px rgba(0,0,0,.35);letter-spacing:-1px}

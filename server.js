@@ -9,6 +9,10 @@ const { Server } = require('socket.io');
 const createJR = require('./jr');
 const { cleanAv, randomAv } = require('./avatar');
 const createBK = require('./bk');
+// PART 5~10 (공용 틀 minigame.js 위에 만든 게임들): [모듈, 학생 주소, 선생님 주소, 선생님 화면 파일, 학생 화면 파일]
+const MINI = [
+  ['tw', require('./tw'), '/tp', '/tw'],
+];
 
 const PORT = process.env.PORT || 3000;
 const app = express();
@@ -35,6 +39,10 @@ app.get('/jr', (_, res) => res.type('html').send(fileOr('', 'jr-host.html')));
 app.get('/j', (_, res) => res.type('html').send(fileOr('', 'jr-play.html')));
 app.get('/bk', (_, res) => res.type('html').send(fileOr('', 'bk-host.html')));
 app.get('/b', (_, res) => res.type('html').send(fileOr('', 'bk-play.html')));
+for (const [k, , play, host] of MINI) {
+  app.get(host, (_, res) => res.type('html').send(fileOr('', k + '-host.html')));
+  app.get(play, (_, res) => res.type('html').send(fileOr('', k + '-play.html')));
+}
 app.get('/host-remote.js', (_, res) => res.type('js').send(fileOr('F_HOSTREMOTE', 'host-remote.js')));
 app.use(express.static(path.join(__dirname, 'public')));
 app.get('/', (_, res) => res.sendFile(path.join(__dirname, 'public', 'index.html')));
@@ -148,9 +156,10 @@ function adoptOrphans(kind, pin, isLinked) {
   if (!isLinked) KINDS.quiz.rooms.delete(pin); else sessions.get(pin).active = kind;
   io.to(pin).emit('goto', KINDS[kind].path + '?pin=' + pin + '&auto=1');
 }
-const gameCtx = { io, uid, rand, COLORS, linked, inactive, carryFrom, activeRedirect, removeFromPeers, claimPin, linkSession, adoptOrphans, FULL, onFinish: (r, kind) => leagueAdd(r, kind, r.result) };
+const gameCtx = { io, uid, rand, COLORS, KINDS, linked, inactive, carryFrom, activeRedirect, removeFromPeers, claimPin, linkSession, adoptOrphans, FULL, onFinish: (r, kind) => leagueAdd(r, kind, r.result) };
 const jr = createJR(gameCtx);
 const bk = createBK(gameCtx);
+const minis = MINI.map(([k, make, play, host]) => ({ k, play, host, g: make(gameCtx) }));
 
 function spawnPos(room) {
   const zs = room.zones || [];
@@ -299,6 +308,7 @@ setInterval(() => {
   try { mgTick(); } catch (e) { console.error('[mgtick]', e); }
   try { jr.tick(Date.now(), tickN); } catch (e) { console.error('[jrtick]', e); }
   try { bk.tick(Date.now(), tickN); } catch (e) { console.error('[bktick]', e); }
+  for (const m of minis) try { m.g.tick(Date.now(), tickN); } catch (e) { console.error('[' + m.k + 'tick]', e); }
 }, TICK);
 function tickRooms() {
   const dt = TICK / 1000;
@@ -371,6 +381,7 @@ io.on('connection', (socket) => {
   setupMG(socket, on);
   jr.setup(socket, on);
   bk.setup(socket, on);
+  for (const m of minis) m.g.setup(socket, on);
   setupSession(socket, on);
   setupLeague(socket, on);
 });
@@ -770,7 +781,9 @@ KINDS.jr = { rooms: jr.rooms, path: '/j', host: '/jr', kicked: 'jr:kicked', role
 KINDS.bk = { rooms: bk.rooms, path: '/b', host: '/bk', kicked: 'bk:kicked', role: 'bkhost', emitRoster: bk.emitRoster, sockRoom: (pin) => 'bk' + pin,
   make: (pin, cfg, key) => Object.assign(bk.newRoom(pin, cfg), { sk: key }),
   reset: (r) => { if (r.phase !== 'lobby') bk.reset(r); } };
+for (const m of minis) KINDS[m.k] = m.g.entry(m.play, m.host);
 const roleKind = { host: 'quiz', mghost: 'mg', jrhost: 'jr', bkhost: 'bk' };
+for (const m of minis) roleKind[m.k + 'host'] = m.k;
 const credsOf = (pin) => Object.fromEntries(kindList().map(k => [k, { ok: true, pin, hostKey: KINDS[k].rooms.get(pin).hostKey }]));
 
 // ═══════════════════════════════════════════════════════════════
@@ -779,11 +792,13 @@ const credsOf = (pin) => Object.fromEntries(kindList().map(k => [k, { ok: true, 
 // ═══════════════════════════════════════════════════════════════
 const leaguePts = (rank, n) => (rank === 1 ? 10 : rank === 2 ? 8 : rank === 3 ? 6 : rank <= Math.ceil(n * 0.3) ? 4 : 2);
 const KIND_NAME = { quiz: 'PART 1 퀴즈쇼', mg: 'PART 2 무궁화', jr: 'PART 3 줄넘기', bk: 'PART 4 바나나킥' };
+for (const m of minis) KIND_NAME[m.k] = m.g.name;
 function roundLabel(kind, r, result) {
   if (kind === 'quiz') return result.mode === 'score' ? '점수전' : '서바이벌';
   if (kind === 'mg') return ({ 1: '거리 보통', 1.5: '거리 길게', 2: '거리 아주 길게' })[result.dist] || '';
   if (kind === 'jr') return result.mode === 'life' ? '하트 3개' : '탈락';
   if (kind === 'bk') return result.mode === 'score' ? '점수전 ' + Math.round(result.time / 60) + '분' : '탈락';
+  const m = minis.find(x => x.k === kind); if (m) { try { return m.g.label(result) || ''; } catch (e) { return ''; } }
   return '';
 }
 function leagueOf(pin) { const s = sessions.get(pin); if (!s) return null; return s.league || (s.league = { rounds: [], seq: 0 }); }
@@ -843,6 +858,7 @@ function setupSession(socket, on) {
     const key = uid(), active = KINDS[cfg.first] ? cfg.first : 'quiz';
     // 한쪽 방이 사라져 다시 만들 때 쓰도록 홈 설정을 함께 보관
     const cfgs = { quiz: { questions: sanitizeQuestions(q.questions), mode: q.mode === 'score' ? 'score' : 'survival', gather: q.gather !== false, auto: q.auto !== false }, mg: cfg.mg || {}, jr: cfg.jr || {}, bk: cfg.bk || {} };
+    for (const m of minis) cfgs[m.k] = (cfg[m.k] && typeof cfg[m.k] === 'object') ? cfg[m.k] : {};
     sessions.set(pin, { key, active, cfgs });
     for (const k of kindList()) KINDS[k].rooms.set(pin, KINDS[k].make(pin, cfgs[k], key));
     console.log('[session]', pin, 'opened', cfgs.quiz.questions.length + ' questions', 'first=' + active);

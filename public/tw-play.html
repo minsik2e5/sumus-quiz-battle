@@ -1,0 +1,203 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#0b2a4a">
+<title>줄다리기 — SUMUS ISLAND</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
+<link rel="stylesheet" href="/g/theme.css">
+<style>
+#tw{position:absolute;inset:0;display:flex;flex-direction:column}
+#teamBar{flex:0 0 auto;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 12px;font-weight:900;font-size:17px;color:#fff;background:#334}
+#teamBar.t0{background:linear-gradient(90deg,var(--team0),var(--team0d))}
+#teamBar.t1{background:linear-gradient(90deg,var(--team1d),var(--team1))}
+#teamBar .w{display:flex;gap:5px}
+#teamBar .w i{width:16px;height:16px;border-radius:50%;border:2px solid rgba(255,255,255,.8)}
+#teamBar .w i.on{background:#ffe15a;border-color:#fff}
+#scv{flex:0 0 30%;width:100%;display:block;min-height:120px}
+#area{flex:1 1 0;min-height:0;position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:10px 14px calc(14px + env(safe-area-inset-bottom))}
+/* 영차 버튼 */
+#tapWrap{position:relative;width:min(74vw,46vh,340px);aspect-ratio:1}
+#tapBtn{position:absolute;inset:0;border-radius:50%;font-size:min(13vw,58px)}
+#tapBtn small{font-size:.3em;opacity:.85}
+#appr{position:absolute;inset:-34%;border-radius:50%;border:6px solid #ffe15a;pointer-events:none;opacity:0}
+#cmb{margin-top:12px;font-weight:900;font-size:18px;min-height:24px;color:#ffe15a;text-shadow:0 2px 0 rgba(0,0,0,.4)}
+/* 영어 문제 */
+#quiz{width:100%;max-width:480px;display:flex;flex-direction:column;gap:12px;height:100%}
+#qText{background:#fff;color:var(--navy);border-radius:20px;padding:16px;font-weight:900;font-size:min(7vw,28px);text-align:center;border:4px solid var(--gold);box-shadow:0 6px 0 var(--gold2);word-break:keep-all;min-height:90px;display:grid;place-items:center}
+#qOpts{flex:1;display:grid;grid-template-columns:1fr 1fr;gap:12px;min-height:0}
+#qOpts button{border-radius:20px;font-size:min(6vw,24px);padding:8px;word-break:keep-all;line-height:1.15}
+#qOpts.n2{grid-template-columns:1fr}
+#qLock{position:absolute;inset:0;display:grid;place-items:center;background:rgba(20,6,12,.55);border-radius:20px;font-weight:900;font-size:22px;text-align:center}
+#qLock b{display:block;font-size:56px;color:#ff8a9a}
+/* 대기·쉬는 시간 카드 */
+#msg{text-align:center;max-width:420px}
+#msg .card{background:rgba(6,30,52,.86);border:3px solid var(--gold);border-radius:20px;padding:14px 16px;box-shadow:0 6px 0 rgba(0,0,0,.25)}
+#msg h3{margin:0 0 8px;font-size:min(7vw,28px);font-weight:900;color:#ffe15a}
+#msg ol{margin:0;padding-left:20px;text-align:left;font-weight:800;font-size:min(3.9vw,15.5px);line-height:1.55}
+#msg p{margin:8px 0 0;font-weight:800;font-size:14px;opacity:.9}
+#msg .big{font-size:min(10vw,44px);font-weight:900}
+</style>
+</head>
+<body>
+<script src="/socket.io/socket.io.js"></script>
+<script src="/clay/av.js"></script>
+<script src="/common.js"></script>
+<script src="/g/scene.js"></script>
+<script src="/g/phone-kit.js"></script>
+<script>
+'use strict';
+const $ = (s) => document.querySelector(s), esc = (s) => PK.esc(s);
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const TEAM = [{ name: '빨강', c: '#ff4d6d', d: '#b8203d', e: '🔴', cls: 'red' }, { name: '파랑', c: '#3d7bff', d: '#1c48b8', e: '🔵', cls: 'blue' }];
+let rope = { x: 0, vel: 0, t: 0 }, dispX = 0, q = null, lockUntil = 0, myPulse = 0, myStumble = 0, lastBeatK = -1, roundRes = null;
+
+PK.init({
+  kind: 'tw', no: 5, title: '줄다리기', emoji: '💪', warm: ['idle', 'happy', 'sad'], goText: '당겨라!',
+  onJoined: () => { render(); },
+  onPhase: (p, prev) => {
+    if (p.phase === 'ready' && prev !== 'ready') { const t = myTeam(); PK.fx(`${TEAM[t].e} ${TEAM[t].name} 팀!`, TEAM[t].cls); roundRes = null; }
+    if (p.phase === 'play' && prev !== 'play') { roundRes = null; rope = { x: 0, vel: 0, t: 0 }; dispX = 0; q = null; lockUntil = 0; }
+    if (p.phase === 'lobby') { roundRes = null; q = null; }
+    render();
+  },
+  onRoster: () => render(),
+  on: {
+    s: (a) => { rope = { x: a[0] / 1000, vel: a[1] / 1000, t: a[2] }; },
+    q: (d) => { q = d; lockUntil = d.lock ? performance.now() + d.lock : 0; render(); },
+    r: (d) => {
+      if (d.k === 'beat') {
+        if (d.res === 2) { PK.fx('PERFECT!', 'gold', d.combo >= 3 ? `${d.combo} 콤보` : ''); PK.sfx('great'); myPulse = 1; }
+        else if (d.res === 1) { PK.fx('GOOD', 'green'); PK.sfx('good'); myPulse = 0.7; }
+        else { PK.fx('MISS', 'red', '박자에 맞춰 눌러요'); PK.sfx('bad'); PK.buzz(60); myStumble = 1; }
+        $('#cmb').textContent = d.combo >= 2 ? `🔥 ${d.combo} 콤보` : '';
+      } else {
+        if (d.ok) { PK.fx('정답! 영차!', 'green', d.combo >= 2 ? `${d.combo}연속` : ''); PK.sfx('great'); myPulse = 1; PK.buzz(30); }
+        else { PK.fx('땡!', 'red', '1.5초 쉬어요'); PK.sfx('bad'); PK.buzz([60, 40, 60]); lockUntil = performance.now() + (d.lock || 1500); myStumble = 1; }
+        render();
+      }
+    },
+    round: (r) => {
+      roundRes = r; const mine = r.winner === myTeam();
+      PK.fx(mine ? '이겼다!' : '졌다…', mine ? 'gold' : 'blue', `ROUND ${r.round}`); PK.sfx(mine ? 'win' : 'out'); PK.buzz(mine ? [60, 40, 160] : 200);
+      render();
+    },
+  },
+  endHead: (res, e) => { if (!e) return null; const win = res.winner === e.team; return { big: win ? '승리!' : '아쉽!', sub: `${TEAM[e.team].e} ${TEAM[e.team].name} 팀 · ${(res.wins || [0, 0]).join(' : ')}` }; },
+  endLine: (e, res) => res.cfg.mode === 'quiz' ? `힘 ${e.power} · 정답 ${e.correct}개` : `힘 ${e.power} · PERFECT ${e.perfect}번`,
+  endStat: (x) => `힘 ${x.power}`,
+});
+const clock = PK.clock;
+const myTeam = () => { const m = PK.myInfo(); return m && (m.team === 0 || m.team === 1) ? m.team : 0; };
+
+const stage = $('#stage');
+stage.insertAdjacentHTML('afterbegin', `<div id="tw"><div id="teamBar"><span id="tbName"></span><span class="w" id="tbW"></span></div><canvas id="scv"></canvas><div id="area"></div></div>`);
+
+function render() {
+  if (!PK.me) return;
+  const p = PK.phase, t = myTeam(), ph = p.phase, quiz = (p.cfg || {}).mode === 'quiz';
+  $('#teamBar').className = 't' + t;
+  $('#tbName').textContent = `${TEAM[t].e} 나는 ${TEAM[t].name} 팀`;
+  const w = p.wins || [0, 0];
+  $('#tbW').innerHTML = ph === 'lobby' ? '' : `<span style="font-size:13px;opacity:.9">우리 ${w[t]}승 · 상대 ${w[1 - t]}승</span>`;
+  PK.chip(ph === 'play' ? `ROUND ${p.round}` : ph === 'break' ? '쉬는 시간' : ph === 'ready' ? '준비!' : quiz ? '영어 모드' : '영차 모드');
+  const area = $('#area');
+  if (ph === 'play' && !quiz) {
+    if (!$('#tapBtn')) {
+      area.innerHTML = `<div id="tapWrap"><div id="appr"></div><button class="th-big ${TEAM[t].cls}" id="tapBtn">영차!<small>박자에 맞춰 탭</small></button></div><div id="cmb"></div>`;
+      const b = $('#tapBtn');
+      b.addEventListener('pointerdown', (e) => { e.preventDefault(); b.classList.add('on'); tap(); });
+      for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) b.addEventListener(ev, () => b.classList.remove('on'));
+    }
+    $('#tapBtn').className = `th-big ${TEAM[t].cls}`;
+  } else if (ph === 'play' && quiz) {
+    if (!q) { area.innerHTML = '<div id="msg"><div class="card"><div class="big">문제 받는 중…</div></div></div>'; return; }
+    if (!$('#quiz') || $('#quiz').dataset.n !== String(q.n)) {
+      area.innerHTML = `<div id="quiz" data-n="${q.n}"><div id="qText">${esc(q.text)}</div><div id="qOpts" class="${q.options.length === 2 ? 'n2' : ''}">${q.options.map((o, i) => `<button class="th-big ${['red', 'blue', 'gold', 'green'][i]}" data-i="${i}">${esc(o)}</button>`).join('')}</div></div>`;
+      $('#qOpts').onclick = (e) => { const b = e.target.closest('button'); if (!b || performance.now() < lockUntil) return; PK.act('ans', { n: q.n, c: +b.dataset.i }); PK.sfx('tap'); b.classList.add('on'); setTimeout(() => b.classList.remove('on'), 150); };
+    }
+    paintLock();
+  } else if (ph === 'break') {
+    const r = roundRes || p.last, mine = r && r.winner === t;
+    area.innerHTML = `<div id="msg"><div class="card"><h3>${r ? (mine ? '🎉 우리 팀 승리!' : '😢 이번 판은 졌어요') : '쉬는 시간'}</h3><div class="big">${w[t]} : ${w[1 - t]}</div><p>${Math.max(w[0], w[1]) >= 2 ? '곧 결과 발표!' : '잠시 뒤 다음 판 — 숨 고르기!'}</p></div></div>`;
+  } else if (ph === 'ready') {
+    area.innerHTML = `<div id="msg"><div class="card"><h3>${TEAM[t].e} ${TEAM[t].name} 팀!</h3><p>${quiz ? '문제를 맞히면 우리 팀이 당겨요' : '“영차” 박자에 맞춰 버튼을 탭!'}</p></div></div>`;
+  } else if (ph === 'lobby' || ph === 'none') {
+    area.innerHTML = `<div id="msg"><div class="card"><h3>곧 시작해요!</h3><ol>${quiz
+      ? '<li>폰에 <b style="color:#ffe15a">영어 문제</b>가 나와요</li><li>맞히면 우리 팀이 <b>영차!</b> 당겨요</li><li>틀리면 1.5초 쉬어요 — 침착하게!</li>'
+      : '<li>선생님 화면의 <b style="color:#ffe15a">“영~차!”</b> 박자를 들어요</li><li>박자에 맞춰 큰 버튼을 <b>탭!</b></li><li>막 누르면 오히려 <b style="color:#ff8a9a">손해</b> — 한 박자에 한 번!</li>'}</ol>
+      <p>깃발을 우리 쪽으로 끌어오면 승리 · 3판 2선승</p></div></div>`;
+  } else area.innerHTML = '';
+}
+function paintLock() {
+  const l = $('#qLock'), left = lockUntil - performance.now();
+  if (left > 0) { if (!l) $('#quiz').insertAdjacentHTML('beforeend', '<div id="qLock"><div><b>⏳</b>잠깐 쉬어요</div></div>'); }
+  else if (l) l.remove();
+}
+function tap() {
+  if (PK.phase.phase !== 'play' || !clock.ready) return;
+  PK.act('tap', { ts: Math.round(clock.now()) }); PK.sfx('tap');
+}
+
+/* ── 위쪽 그림: 줄과 내 캐릭터 ── */
+const cv = $('#scv'), ctx = cv.getContext('2d');
+let W = 0, H = 0;
+function resize() { const r = cv.getBoundingClientRect(), d = Math.min(2, devicePixelRatio || 1); W = r.width; H = r.height; cv.width = W * d; cv.height = H * d; ctx.setTransform(d, 0, 0, d, 0, 0); }
+addEventListener('resize', resize);
+function frame(now) {
+  requestAnimationFrame(frame);
+  if (!PK.joined) return;
+  if (!W || cv.width < 2) resize();
+  const t = now / 1000, p = PK.phase, ph = p.phase, tm = myTeam(), k = tm === 0 ? -1 : 1;
+  let target = rope.x;
+  if (ph === 'play' && clock.ready && rope.t) target = clamp(rope.x + rope.vel * Math.min(0.15, (clock.now() - rope.t) / 1000), -1, 1);
+  if (ph !== 'play' && ph !== 'break') target = Math.sin(t * 1.4) * 0.04;
+  dispX += (target - dispX) * 0.2;
+  myPulse = Math.max(0, myPulse - 0.04); myStumble = Math.max(0, myStumble - 0.035);
+  // 배경
+  const g = ctx.createLinearGradient(0, 0, 0, H); g.addColorStop(0, '#7fd0ff'); g.addColorStop(0.55, '#c8eeff'); g.addColorStop(0.56, '#f6dd9a'); g.addColorStop(1, '#e9c477');
+  ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+  const cx = W / 2, D = W * 0.3, ry = H * 0.62, off = dispX * D;
+  // 승리선
+  for (const [kk, c] of [[-1, TEAM[0].c], [1, TEAM[1].c]]) { ctx.fillStyle = c; ctx.fillRect(cx + kk * D - 3, H * 0.5, 6, H * 0.45); }
+  ctx.fillStyle = 'rgba(255,255,255,.9)'; for (let y = H * 0.5; y < H * 0.95; y += 12) ctx.fillRect(cx - 1.5, y, 3, 7);
+  // 줄
+  ctx.strokeStyle = '#8a5a2b'; ctx.lineWidth = 9; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(-10, ry); ctx.lineTo(W + 10, ry); ctx.stroke();
+  ctx.strokeStyle = '#d9a15b'; ctx.lineWidth = 6; ctx.beginPath(); ctx.moveTo(-10, ry); ctx.lineTo(W + 10, ry); ctx.stroke();
+  // 깃발
+  const fx = cx + off;
+  ctx.fillStyle = '#ffe15a'; ctx.beginPath(); ctx.moveTo(fx - 8, ry); ctx.lineTo(fx + 8, ry); ctx.lineTo(fx, ry + H * 0.25); ctx.fill(); ctx.strokeStyle = '#c58a00'; ctx.lineWidth = 2; ctx.stroke();
+  // 내 캐릭터 + 우리 팀 / 상대 팀 실루엣
+  const h = H * 0.62;
+  for (let i = 2; i >= 0; i--) {
+    for (const side of [-1, 1]) {
+      const mine = side === k && i === 0;
+      const x = cx + side * (D * 0.55 + i * h * 0.42) + off;
+      const lean = (ph === 'play' ? 0.22 : 0.06) + (mine ? myPulse * 0.2 - myStumble * 0.4 : 0);
+      if (mine) { SCENE.shadow(ctx, x, ry + h * 0.4, h * 0.3); AV.draw(ctx, PK.av, x, ry + h * 0.42, h, { pose: myStumble > 0.3 ? 'sad' : roundRes && ph === 'break' ? (roundRes.winner === tm ? 'happy' : 'sad') : 'idle', rot: side * lean, lazy: ph === 'play' }); }
+      else { ctx.save(); ctx.globalAlpha = 0.85; ctx.translate(x, ry + h * 0.42); ctx.rotate(side * lean); ctx.fillStyle = side === -1 ? TEAM[0].c : TEAM[1].c; ctx.beginPath(); ctx.ellipse(0, -h * 0.36, h * 0.24, h * 0.34, 0, 0, 6.29); ctx.fill(); ctx.beginPath(); ctx.arc(0, -h * 0.8, h * 0.17, 0, 6.29); ctx.fill(); ctx.restore(); }
+    }
+  }
+  // 시간
+  if (ph === 'play') {
+    const left = Math.max(0, Math.ceil((p.roundEnd - clock.now()) / 1000));
+    ctx.fillStyle = 'rgba(6,22,46,.8)'; SCENE.rr(ctx, cx - 38, 8, 76, 30, 15); ctx.fill();
+    ctx.fillStyle = left <= 10 ? '#ff8a9a' : '#fff'; ctx.font = '900 19px Pretendard'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(`${left}초`, cx, 24);
+    // 이기는 중?
+    const lead = dispX * k;
+    if (Math.abs(dispX) > 0.08) { ctx.font = '900 15px Pretendard'; ctx.fillStyle = lead > 0 ? '#0d7a40' : '#b8203d'; ctx.fillText(lead > 0 ? '이기는 중!' : '힘내!', cx, 52); }
+  }
+  // 박자 (영차 모드) — 버튼 바깥 고리가 줄어들어 버튼에 닿을 때가 박자
+  if (ph === 'play' && (p.cfg || {}).mode === 'beat' && clock.ready && $('#appr')) {
+    const ms = p.beatMs, u = ((clock.now() - p.beatStart) % ms + ms) % ms / ms, kb = Math.floor((clock.now() - p.beatStart) / ms);
+    const a = $('#appr'); const s = 1 - u; a.style.transform = `scale(${0.6 + s * 0.4})`; a.style.opacity = String(0.35 + u * 0.65);
+    a.style.inset = `${-34 * (1 - u)}%`; a.style.transform = '';
+    if (kb !== lastBeatK && kb >= 0) { lastBeatK = kb; $('#tapBtn').firstChild.nodeValue = kb % 2 ? '차!' : '영~'; }
+  }
+  if (ph === 'play' && (p.cfg || {}).mode === 'quiz' && $('#quiz')) paintLock();
+}
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
