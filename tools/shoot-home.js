@@ -12,9 +12,9 @@ const freePort = () => new Promise((res) => { const s = net.createServer(); s.li
 const SHOT = {
   quiz: { n: 24, wait: 11000, clip: [250, 250, 1100] },
   mg: { n: 14, wait: 1500, clip: [440, 75, 720], freeze: "(() => { chantHUD = () => {}; const o = onWatch; onWatch = (a) => { o(a); if (W8.main === 'look') { socket.off('mg:w'); socket.off('mg:s'); window.__ok = 1; } }; })()" },
-  jr: { n: 12, wait: 7000, clip: [330, 300, 900] }, bk: { n: 10, wait: 8000, clip: [440, 170, 720] }, tw: { n: 14, wait: 4200, clip: [130, 330, 860] },
-  nc: { n: 10, wait: 6500, clip: [230, 340, 900] }, ch: { n: 10, wait: 7000, clip: [280, 240, 1040] }, rx: { n: 16, wait: 6500, clip: [330, 300, 940] }, ld: { n: 14, wait: 14000, clip: [500, 200, 640] },
-  dr: { n: 6, wait: 6000, clip: [250, 30, 1130], draw: true },
+  jr: { n: 12, wait: 7000, clip: [60, 60, 1480] }, bk: { n: 10, wait: 8000, clip: [380, 195, 1190] }, tw: { n: 14, wait: 4200, clip: [100, 110, 1400] },
+  nc: { n: 10, wait: 4500, clip: [280, 300, 1040] }, ch: { n: 10, wait: 7000, clip: [170, 110, 1260] }, rx: { n: 16, wait: 1500, clip: [130, 60, 1400], keep: '#lamp', freeze: "(() => { const t = setInterval(() => { if (document.querySelector('#lamp').classList.contains('go')) { clearInterval(t); socket.off(); window.__ok = 1; } }, 30); })()" }, ld: { n: 14, wait: 14000, clip: [330, 150, 1000] },
+  dr: { n: 6, wait: 6000, clip: [200, 10, 1240], draw: true },
 };
 (async () => {
   const port = await freePort(), base = 'http://localhost:' + port, srv = spawn(process.execPath, ['server.js'], { cwd: ROOT, env: { ...process.env, PORT: String(port) }, stdio: 'ignore' });
@@ -25,7 +25,8 @@ const SHOT = {
     const want = process.argv.slice(2), jobs = all.filter(g => !want.length || want.includes(g.id));
     const one = async (g) => {
       const S = SHOT[g.id] || { n: 10, wait: 9000 }, cx = await br.newContext({ viewport: { width: 1600, height: 900 } });
-      await cx.addInitScript(() => { try { localStorage.setItem('sumus-live3d', 'force'); } catch (e) {} });
+      await cx.addInitScript(() => { try { localStorage.setItem('sumus-live3d', 'force'); } catch (e) {}
+        let T; Object.defineProperty(window, 'TAGS', { get: () => T, set(v) { const mk = v.create; T = { ...v, create: (o) => Object.assign(mk(o), { draw() {} }) }; } }); });   // 공용 이름표(/tags.js) 끄기
       const p = await cx.newPage(); p.on('pageerror', (e) => console.log(g.id, 'pageerror', e.message));
       try {
         await p.goto(base + '/', { waitUntil: 'domcontentloaded' });
@@ -47,7 +48,7 @@ const SHOT = {
           put('#ffb52e', 14, el(150, 150, 60, 60)); for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4; put('#ffb52e', 12, [[150 + Math.cos(a) * 85, 150 + Math.sin(a) * 85], [150 + Math.cos(a) * 115, 150 + Math.sin(a) * 115]]); }
           put('#22c39c', 14, Array.from({ length: 41 }, (_, i) => [60 + i * 22, 640 + Math.sin(i * .8) * 22])); });
         await p.evaluate(() => { window.requestAnimationFrame = () => 0; });   // 여기서 멈춤
-        await p.addStyleTag({ content: 'body *:not(canvas):not(:has(canvas)){visibility:hidden!important} canvas:not(#ovAv){visibility:visible!important}' }); await sleep(150);
+        await p.addStyleTag({ content: 'body *:not(canvas):not(:has(canvas)){visibility:hidden!important} canvas:not(#ovAv){visibility:visible!important}' + (S.keep ? ` ${S.keep},${S.keep} *{visibility:visible!important}` : '') }); await sleep(150);
         const [x, y, w] = process.env.RAW || !S.clip ? [0, 0, 1600] : S.clip, png = await p.screenshot({ clip: { x, y, width: w, height: Math.round(w * 9 / 16) } });
         const url = await p.evaluate(async (b64) => { const im = new Image(); im.src = 'data:image/png;base64,' + b64; await im.decode(); const c = document.createElement('canvas'); c.width = 800; c.height = 450; const q = c.getContext('2d'); q.imageSmoothingQuality = 'high'; q.drawImage(im, 0, 0, 800, 450); return c.toDataURL('image/webp', 0.8); }, png.toString('base64'));
         const buf = Buffer.from(url.split(',')[1], 'base64'); fs.writeFileSync(path.join(OUT, g.id + '.webp'), buf); console.log(g.id.padEnd(5), Math.round(buf.length / 1024) + ' KB');
