@@ -563,7 +563,7 @@ function sanitizeQuestions(qs, allowBlank) {
     })).filter(o => o.text || o.image);
     const answer = Math.max(0, Math.min(options.length - 1, Number(q.answer) || 0));
     return {
-      text: String(q.text || '').slice(0, 140),
+      text: String(q.text || '').slice(0, 400),
       image: typeof q.image === 'string' && q.image.startsWith('data:image/') ? q.image : null,
       options, answer, time: Math.max(5, Math.min(60, Number(q.time) || 10)),
     };

@@ -12,7 +12,7 @@
 
 ## 구조
 - 한 "수업 방"(세션) = 방 번호 하나에 4게임 방이 묶임. 선생님 화면 오른쪽 위 ①②③④ 버튼으로 전환, 학생은 `goto` 로 자동 이동(이름·색 유지). `server.js` 의 `KINDS`·`sessions` 참고
-- PART 1 퀴즈쇼 `/host` · `/play` (server.js 안)
+- PART 1 퀴즈쇼 `/host` · `/play` (server.js 안, 문제 글 400자까지 — 긴 문제는 화면에서 글자 크기 자동 줄임)
 - PART 2 무궁화 `/mg` · `/m` (server.js 안, 거리 설정 dist 1/1.5/2)
 - PART 3 단체 줄넘기 `/jr` · `/j` — 서버 `jr.js`, 공용 계산 `public/jr-common.js`, 규약 `docs/jr-protocol.md`
 - PART 4 바나나킥 `/bk` · `/b` — 서버 `bk.js`, 공용 계산 `public/bk-common.js`(서버·폰이 같은 골키퍼 계산), 규약 `docs/bk-protocol.md`
@@ -22,7 +22,8 @@
   - PART 7 의자 뺏기 `/ch` · `/cp` — `ch.js`, `docs/ch-protocol.md` (음악은 선생님 PC 에서 합성)
   - PART 8 반응속도 결투 `/rx` · `/rp` — `rx.js`, `docs/rx-protocol.md` (반응 시간은 폰이 직접 잼)
   - PART 9 섬 땅따먹기 `/ld` · `/lp` — `ld.js`, `docs/ld-protocol.md` (팀 2~4, 우리 땅 옆 칸만, 상대 칸은 튼튼함만큼 눌러야 뺏음)
-  - PART 10 그림 맞히기 `/dr` · `/dp` — `dr.js`, `docs/dr-protocol.md` (사람만 그림, 단어는 그리는 폰에만, 선생님 단어는 PC localStorage `sumus-dr:words`)
+  - PART 10 그림 맞히기 `/dr` · `/dp` — `dr.js`, `docs/dr-protocol.md` (사람만 그림, 단어는 그리는 폰에만, 기본 단어는 묶음 8개(cfg `cats`), 선생님 단어는 PC localStorage `sumus-dr:words` + 이름 붙인 묶음 `sumus-dr:packs`)
+- 꾸미기 바탕: 세로 화면 `img/deco/avbg.webp`, 가로로 넓은 화면(PC) `img/deco/avbgw.webp` (avatar.html media query)
 - 캐릭터: 말랑 워드 레이스(`word-race` 브랜치)의 3D 클레이 동물을 `public/clay/` 에 복사해 씀. `public/clay/av.js`(AV.draw: three.js 로 자세별 그림을 한 번 만들어 2D 캔버스에 drawImage, 휴대폰 게임 중에는 lazy 로 새 그림 안 만듦), 꾸미기 화면 `/avatar`(public/avatar.html + clay/editor.js, 아이템 전부 열림), 학생 폰 localStorage `sumus-island-av` → 입장 때 `av` 로 보냄 → 서버 `avatar.js` cleanAv 로 정리해 roster·결과·리그에 실어 보냄(봇은 randomAv)
 - 공용: `public/common.js`(IQ.makeClock 서버 시계, 스냅샷 보간, drawChar), `public/session-bar.js`(게임 전환 막대), `public/ceremony.js`(공용 시상식 CEREMONY.show)
 - 오늘의 리그: server.js `setupLeague` + `public/league.js`(선생님) + `public/league-phone.js`(학생). 순위 점수 10/8/6/상위30% 4/참가 2, 중간에 멈춘 판은 기본 미반영

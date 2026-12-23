@@ -4,20 +4,31 @@
 // 단어: 기본 한국어/영어 목록 + 선생님이 넣은 단어 ('사과/apple' 처럼 / 로 여러 답 허용).
 const makeGame = require('./minigame');
 
-// [한국어, 영어] — 초등~중등 수준, 그리기 쉬운 것
-const BASE = [
-  ['사과', 'apple'], ['바나나', 'banana'], ['고양이', 'cat'], ['강아지', 'dog'], ['물고기', 'fish'], ['새', 'bird'], ['토끼', 'rabbit'], ['거북이', 'turtle'],
-  ['코끼리', 'elephant'], ['기린', 'giraffe'], ['뱀', 'snake'], ['돼지', 'pig'], ['곰', 'bear'], ['사자', 'lion'], ['원숭이', 'monkey'], ['오리', 'duck'],
-  ['나비', 'butterfly'], ['거미', 'spider'], ['문어', 'octopus'], ['상어', 'shark'], ['고래', 'whale'], ['펭귄', 'penguin'], ['개구리', 'frog'], ['달팽이', 'snail'],
-  ['집', 'house'], ['학교', 'school'], ['자동차', 'car'], ['버스', 'bus'], ['자전거', 'bike'], ['비행기', 'airplane'], ['배', 'ship'], ['기차', 'train'],
-  ['해', 'sun'], ['달', 'moon'], ['별', 'star'], ['구름', 'cloud'], ['비', 'rain'], ['눈사람', 'snowman'], ['무지개', 'rainbow'], ['나무', 'tree'],
-  ['꽃', 'flower'], ['산', 'mountain'], ['섬', 'island'], ['바다', 'sea'], ['우산', 'umbrella'], ['모자', 'hat'], ['안경', 'glasses'], ['신발', 'shoes'],
-  ['시계', 'clock'], ['책', 'book'], ['연필', 'pencil'], ['가방', 'bag'], ['의자', 'chair'], ['침대', 'bed'], ['컴퓨터', 'computer'], ['전화기', 'phone'],
-  ['피자', 'pizza'], ['케이크', 'cake'], ['아이스크림', 'ice cream'], ['햄버거', 'hamburger'], ['계란', 'egg'], ['당근', 'carrot'], ['수박', 'watermelon'], ['포도', 'grape'],
-  ['공', 'ball'], ['풍선', 'balloon'], ['선물', 'gift'], ['로봇', 'robot'], ['왕관', 'crown'], ['열쇠', 'key'], ['칼', 'knife'], ['컵', 'cup'],
-  ['기타', 'guitar'], ['피아노', 'piano'], ['북', 'drum'], ['축구', 'soccer'], ['눈', 'eye'], ['손', 'hand'], ['발', 'foot'], ['귀', 'ear'],
-  ['유령', 'ghost'], ['괴물', 'monster'], ['외계인', 'alien'], ['로켓', 'rocket'], ['성', 'castle'], ['다리', 'bridge'], ['텐트', 'tent'], ['불', 'fire'],
-];
+// 기본 단어 묶음: [한국어, 영어] — 초등~중등 수준, 그리기 쉬운 것. 선생님이 묶음(cats)을 골라 쓴다(안 고르면 전부)
+const CATS = {
+  animal: ['동물', [['고양이', 'cat'], ['강아지', 'dog'], ['물고기', 'fish'], ['새', 'bird'], ['토끼', 'rabbit'], ['거북이', 'turtle'], ['코끼리', 'elephant'], ['기린', 'giraffe'],
+    ['뱀', 'snake'], ['돼지', 'pig'], ['곰', 'bear'], ['사자', 'lion'], ['원숭이', 'monkey'], ['오리', 'duck'], ['나비', 'butterfly'], ['거미', 'spider'], ['문어', 'octopus'],
+    ['상어', 'shark'], ['고래', 'whale'], ['펭귄', 'penguin'], ['개구리', 'frog'], ['달팽이', 'snail'], ['소', 'cow'], ['말', 'horse'], ['닭', 'chicken'], ['쥐', 'mouse'], ['호랑이', 'tiger'], ['게', 'crab']]],
+  school: ['학교 물건', [['책', 'book'], ['연필', 'pencil'], ['가방', 'bag'], ['의자', 'chair'], ['책상', 'desk'], ['지우개', 'eraser'], ['자', 'ruler'], ['가위', 'scissors'], ['풀', 'glue'],
+    ['공책', 'notebook'], ['칠판', 'blackboard'], ['시계', 'clock'], ['컴퓨터', 'computer'], ['학교', 'school'], ['필통', 'pencil case'], ['크레용', 'crayon'], ['지도', 'map'], ['종', 'bell'], ['붓', 'brush']]],
+  food: ['음식', [['사과', 'apple'], ['바나나', 'banana'], ['피자', 'pizza'], ['케이크', 'cake'], ['아이스크림', 'ice cream'], ['햄버거', 'hamburger'], ['계란', 'egg'], ['당근', 'carrot'],
+    ['수박', 'watermelon'], ['포도', 'grape'], ['빵', 'bread'], ['우유', 'milk'], ['치즈', 'cheese'], ['딸기', 'strawberry'], ['밥', 'rice'], ['사탕', 'candy'], ['쿠키', 'cookie'], ['핫도그', 'hot dog'],
+    ['국수', 'noodles'], ['레몬', 'lemon'], ['컵', 'cup']]],
+  job: ['직업', [['선생님', 'teacher'], ['의사', 'doctor'], ['간호사', 'nurse'], ['경찰관', 'police officer'], ['소방관', 'firefighter'], ['요리사', 'cook'], ['농부', 'farmer'], ['가수', 'singer'],
+    ['화가', 'painter'], ['조종사', 'pilot'], ['우주비행사', 'astronaut'], ['어부', 'fisher'], ['운전기사', 'driver'], ['과학자', 'scientist'], ['제빵사', 'baker'], ['우체부', 'mail carrier'], ['치과의사', 'dentist'], ['댄서', 'dancer']]],
+  nature: ['날씨·자연', [['해', 'sun'], ['달', 'moon'], ['별', 'star'], ['구름', 'cloud'], ['비', 'rain'], ['눈', 'snow'], ['눈사람', 'snowman'], ['무지개', 'rainbow'], ['나무', 'tree'], ['꽃', 'flower'],
+    ['산', 'mountain'], ['섬', 'island'], ['바다', 'sea'], ['바람', 'wind'], ['번개', 'lightning'], ['우산', 'umbrella'], ['강', 'river'], ['불', 'fire'], ['잎', 'leaf'], ['화산', 'volcano'], ['폭풍', 'storm'], ['모래', 'sand']]],
+  verb: ['동사(동작)', [['달리다', 'run'], ['점프하다', 'jump'], ['수영하다', 'swim'], ['자다', 'sleep'], ['먹다', 'eat'], ['마시다', 'drink'], ['울다', 'cry'], ['웃다', 'laugh'], ['춤추다', 'dance'],
+    ['노래하다', 'sing'], ['읽다', 'read'], ['쓰다', 'write'], ['요리하다', 'cook'], ['날다', 'fly'], ['차다', 'kick'], ['던지다', 'throw'], ['앉다', 'sit'], ['걷다', 'walk'], ['씻다', 'wash'], ['그리다', 'draw'], ['낚시하다', 'fish'], ['밀다', 'push']]],
+  thing: ['집·탈것·물건', [['집', 'house'], ['자동차', 'car'], ['버스', 'bus'], ['자전거', 'bike'], ['비행기', 'airplane'], ['배', 'ship'], ['기차', 'train'], ['모자', 'hat'], ['안경', 'glasses'],
+    ['신발', 'shoes'], ['침대', 'bed'], ['전화기', 'phone'], ['열쇠', 'key'], ['칼', 'knife'], ['다리', 'bridge'], ['텐트', 'tent'], ['성', 'castle'], ['로켓', 'rocket']]],
+  fun: ['놀이·몸·상상', [['공', 'ball'], ['풍선', 'balloon'], ['선물', 'gift'], ['로봇', 'robot'], ['왕관', 'crown'], ['기타', 'guitar'], ['피아노', 'piano'], ['북', 'drum'], ['축구', 'soccer'],
+    ['눈(얼굴)', 'eye'], ['손', 'hand'], ['발', 'foot'], ['귀', 'ear'], ['유령', 'ghost'], ['괴물', 'monster'], ['외계인', 'alien']]],
+};
+const CAT_KEYS = Object.keys(CATS);
+const BASE = []; // [한국어, 영어, 묶음]
+for (const k of CAT_KEYS) for (const [ko, en] of CATS[k][1]) BASE.push([ko, en, k]);
+const cleanCats = (v) => { const a = (Array.isArray(v) ? v : String(v || '').split(',')).filter(k => CAT_KEYS.includes(k)); return a.length === CAT_KEYS.length ? [] : [...new Set(a)]; };
 
 const norm = (s) => String(s || '').toLowerCase().normalize('NFC').replace(/[\s\-_.,!?'"~·]/g, '');
 function lev(a, b) { // 편집 거리 (짧은 문자열용)
@@ -47,7 +58,8 @@ module.exports = function createDR(ctx) {
 
   function pool(r) {
     const mine = r.words || [], lang = r.cfg.lang;
-    const base = BASE.map(([k, e]) => lang === 'en' ? [e] : lang === 'ko' ? [k] : (Math.random() < 0.5 ? [k] : [e]));
+    const cats = r.cfg.cats.length ? r.cfg.cats : CAT_KEYS;
+    const base = BASE.filter(w => cats.includes(w[2])).map(([k, e]) => { k = k.replace(/\(.*\)$/, ''); return lang === 'en' ? [e] : lang === 'ko' ? [k] : (Math.random() < 0.5 ? [k] : [e]); });
     if (r.cfg.src === 'mine' && mine.length >= 3) return mine;
     if (r.cfg.src === 'both') return base.concat(mine);
     return base;
@@ -144,9 +156,9 @@ module.exports = function createDR(ctx) {
     kind: 'dr', name: 'PART 10 그림 맞히기', readyMs: 3600, recKey: () => 'dr',
     cfg(c) {
       return { lang: ['ko', 'en', 'mix'].includes(c.lang) ? c.lang : 'mix', src: ['base', 'mine', 'both'].includes(c.src) ? c.src : 'base',
-        turns: [3, 5, 8, 12].includes(+c.turns) ? +c.turns : 5, time: [45, 60, 80, 100].includes(+c.time) ? +c.time : 80 };
+        turns: [3, 5, 8, 12].includes(+c.turns) ? +c.turns : 5, time: [45, 60, 80, 100].includes(+c.time) ? +c.time : 80, cats: cleanCats(c.cats) };
     },
-    label: (res) => `${{ ko: '한국어', en: '영어', mix: '한+영' }[res.cfg.lang]} · ${res.turnsDone}턴`,
+    label: (res) => `${{ ko: '한국어', en: '영어', mix: '한+영' }[res.cfg.lang]} · ${res.turnsDone}턴` + (res.cfg.src !== 'mine' && res.cfg.cats && res.cfg.cats.length ? ' · ' + res.cfg.cats.map(k => CATS[k][0]).join('·') : ''),
     initPlayer(r, p) { Object.assign(p, { score: 0, hits: 0, wrong: 0, fastest: null, drew: 0, drawPts: 0, got: false, gotMs: 0, turnPts: 0, bp: null }); },
     pub: (p) => ({ score: p.score, got: !!p.got, drew: p.drew }),
     canStart(r) {
@@ -160,7 +172,7 @@ module.exports = function createDR(ctx) {
       return { sub: g.sub || null, turn: g.turn || 0, turns: g.turns || r.cfg.turns, drawer: g.drawer || null, subEnd: g.subEnd || 0,
         hint: g.sub === 'draw' ? hintOf(r) : null, wordLen: g.word ? [...g.word[0]].filter(c => c !== ' ').length : 0,
         word: g.sub === 'reveal' ? g.word[0] : null, why: g.why || '', hits: g.hits || [], myWords: (r.words || []).length,
-        log: g.log || [] };
+        log: g.log || [], catInfo: r.phase === 'lobby' ? CAT_KEYS.map(k => [k, CATS[k][0], CATS[k][1].length]) : null };
     },
     start(r) {
       const g = r.g; g.turns = r.cfg.turns; g.turn = 0; g.used = new Set(); g.log = [];
@@ -230,6 +242,6 @@ module.exports = function createDR(ctx) {
       return { key: 'dr', label: 'PART 10 그림 맞히기 · 가장 빨리 맞힌 시간', v: b.fastest, text: (b.fastest / 1000).toFixed(1) + '초', low: true, e: { id: b.id, name: b.name, color: b.color } };
     },
   });
-  game.BASE = BASE; game.parseWords = parseWords; game.norm = norm;
+  game.BASE = BASE; game.CATS = CATS; game.parseWords = parseWords; game.norm = norm;
   return game;
 };

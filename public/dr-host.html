@@ -40,13 +40,23 @@
 #chat .c.ok{background:#22c55e;color:#fff}
 @keyframes cin{from{transform:translateX(-30px);opacity:0}}
 #chatT{position:fixed;left:18px;top:96px;z-index:4;color:#fff;font-weight:900;font-size:clamp(14px,1.1vw,20px);background:rgba(6,22,46,.84);border-radius:14px;padding:6px 12px}
-#words{position:fixed;right:3vw;top:14vh;bottom:6vh;width:min(30vw,520px);z-index:6;display:flex;flex-direction:column;gap:10px;padding:18px 20px}
-#words h3{margin:0;font-size:20px;font-weight:900;color:var(--navy)}
-#words p{margin:0;font-size:13.5px;font-weight:700;color:var(--muted);line-height:1.45}
-#words textarea{flex:1;min-height:120px;border-radius:14px;border:2px solid #e5dcc8;padding:12px;font:700 16px/1.5 Pretendard,sans-serif;resize:none;background:#fffdf6}
-#words .row{display:flex;gap:10px;align-items:center;justify-content:space-between;font-weight:800;color:var(--navy);font-size:14px}
-#words button{background:var(--navy);color:#fff;border-radius:12px;padding:9px 16px;font-weight:900;font-size:15px}
+#words{position:fixed;right:3vw;top:12vh;bottom:4vh;width:min(31vw,540px);z-index:6;display:flex;flex-direction:column;gap:8px;padding:14px 18px;overflow:auto}
+#words h3{margin:0;font-size:clamp(16px,1.15vw,20px);font-weight:900;color:var(--navy);display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+#words h3 small{font-size:12.5px;color:var(--muted);font-weight:800}
+#words p{margin:0;font-size:13px;font-weight:700;color:var(--muted);line-height:1.4}
+#words .cats{display:flex;flex-wrap:wrap;gap:6px}
+#words .cats button{background:#f4efe2;color:var(--navy);border:2px solid #e5dcc8;border-radius:999px;padding:5px 11px;font-weight:800;font-size:13.5px}
+#words .cats button.on{background:var(--navy);color:#fff;border-color:var(--navy)}
+#words .cats button small{opacity:.65;font-size:.85em;margin-left:3px}
+#words hr{border:none;border-top:2px dashed #e5dcc8;margin:4px 0;width:100%}
+#words textarea{flex:1;min-height:90px;border-radius:14px;border:2px solid #e5dcc8;padding:10px 12px;font:700 15px/1.45 Pretendard,sans-serif;resize:none;background:#fffdf6}
+#words .row{display:flex;gap:8px;align-items:center;justify-content:space-between;font-weight:800;color:var(--navy);font-size:14px}
+#words button.b{background:var(--navy);color:#fff;border-radius:12px;padding:8px 14px;font-weight:900;font-size:14px;white-space:nowrap}
+#words button.b.g{background:#f4efe2;color:var(--navy)}
+#words button.b:disabled{opacity:.4}
 #words .row span.saved{color:#16a34a}
+#words select,#words input{flex:1;min-width:0;border-radius:12px;border:2px solid #e5dcc8;padding:7px 10px;font:800 14px Pretendard,sans-serif;background:#fffdf6;color:var(--navy)}
+#words .dim{opacity:.45;pointer-events:none}
 </style>
 </head>
 <body>
@@ -58,10 +68,16 @@
 <div id="chatT" class="hidden">💬 틀린 답</div>
 <div id="chat" class="hidden"></div>
 <section id="words" class="th-card hidden">
-  <h3>📝 선생님 단어</h3>
-  <p>한 줄에 하나(또는 쉼표로 구분). <b>사과/apple</b> 처럼 쓰면 앞 단어를 그리고, 둘 다 정답으로 인정해요.<br>위 설정의 <b>단어 목록</b>에서 「내 단어만」 또는 「기본+내 단어」를 고르면 섞여 나와요.</p>
+  <div id="catBox">
+    <h3>📚 기본 단어 묶음 <small id="catN"></small></h3>
+    <div class="cats" id="cats"></div>
+  </div>
+  <hr>
+  <h3>📝 선생님 단어 <small id="wCnt">0개</small></h3>
+  <p>한 줄에 하나(또는 쉼표). <b>사과/apple</b> 처럼 쓰면 앞 단어를 그리고 둘 다 정답. 위 설정 <b>단어 목록</b>에서 「내 단어만」·「기본+내 단어」를 고르면 나와요.</p>
+  <div class="row"><select id="pkSel"></select><button class="b g" id="pkDel" title="고른 묶음 지우기">🗑</button></div>
   <textarea id="wTxt" placeholder="예)&#10;사과/apple&#10;선생님/teacher&#10;칠판&#10;homework"></textarea>
-  <div class="row"><span id="wCnt">0개</span><button id="wSave">저장</button></div>
+  <div class="row"><input id="pkName" maxlength="20" placeholder="묶음 이름 (예: 교재 3과)"><button class="b g" id="pkSave">💾 묶음 저장</button><button class="b" id="wSave">이 단어로 쓰기</button></div>
 </section>
 
 <script src="/socket.io/socket.io.js"></script>
@@ -107,20 +123,64 @@ $('#ctrl').insertAdjacentHTML('afterbegin', '<button class="th-btn btn ghost" id
 $('#skipBtn').onmousedown = (e) => e.preventDefault();
 $('#skipBtn').onclick = () => HK.hostAct('skip');
 
-/* 선생님 단어 */
-const wKey = 'sumus-dr:words';
+/* 기본 단어 묶음 (여러 개 고르기, 안 고르면 전부) */
+function paintCats() {
+  const info = HK.phase.catInfo || paintCats.info; if (!info) return; paintCats.info = info;
+  const on = HK.cfg.cats || [], all = !on.length;
+  $('#cats').innerHTML = `<button data-c="" class="${all ? 'on' : ''}">전부</button>` + info.map(([k, n, c]) => `<button data-c="${k}" class="${on.includes(k) ? 'on' : ''}">${esc(n)}<small>${c}</small></button>`).join('');
+  const n = all ? info.reduce((a, x) => a + x[2], 0) : info.filter(x => on.includes(x[0])).reduce((a, x) => a + x[2], 0);
+  $('#catN').textContent = `${n}쌍 · 한/영`;
+  $('#catBox').classList.toggle('dim', HK.cfg.src === 'mine');
+}
+$('#cats').onclick = (e) => {
+  const b = e.target.closest('button'); if (!b) return;
+  const info = paintCats.info || []; let on = (HK.cfg.cats || []).slice(); const k = b.dataset.c;
+  if (!k) on = []; else { on = on.includes(k) ? on.filter(x => x !== k) : on.concat(k); if (on.length === info.length) on = []; }
+  HK.cfg.cats = on; HK.lsSet('sumus-dr:cfg', JSON.stringify(HK.cfg)); HK.socket.emit('dr:config', HK.cfg); paintCats();
+};
+
+/* 선생님 단어 + 이름 붙인 묶음 (선생님 PC localStorage) */
+const wKey = 'sumus-dr:words', pKey = 'sumus-dr:packs';
+const packs = () => { try { const a = JSON.parse(HK.lsGet(pKey) || '[]'); return Array.isArray(a) ? a.filter(x => x && x.name) : []; } catch (e) { return []; } };
+const savePacks = (a) => HK.lsSet(pKey, JSON.stringify(a));
+let curPack = HK.lsGet('sumus-dr:pack') || '';
+function paintPacks() {
+  const a = packs(); if (!a.some(x => x.name === curPack)) curPack = '';
+  $('#pkSel').innerHTML = `<option value="">📂 저장한 묶음 ${a.length ? `불러오기 (${a.length}개)` : '없음'}</option>` + a.map(x => `<option value="${esc(x.name)}" ${x.name === curPack ? 'selected' : ''}>${esc(x.name)} · ${countOf(x.text)}개</option>`).join('');
+  $('#pkDel').disabled = !curPack;
+  if (curPack && !$('#pkName').value) $('#pkName').value = curPack;
+}
+$('#pkSel').onchange = () => {
+  const name = $('#pkSel').value, x = packs().find(p => p.name === name);
+  curPack = name; HK.lsSet('sumus-dr:pack', name);
+  if (x) { $('#wTxt').value = x.text; $('#pkName').value = x.name; sendWords(); }
+  paintPacks();
+};
+$('#pkSave').onclick = () => {
+  const name = $('#pkName').value.trim().slice(0, 20), text = $('#wTxt').value;
+  if (!name) { $('#pkName').focus(); $('#pkName').placeholder = '묶음 이름을 먼저 써 주세요'; return; }
+  if (!countOf(text)) { $('#wTxt').focus(); return; }
+  const a = packs().filter(x => x.name !== name); a.unshift({ name, text, at: Date.now() }); savePacks(a.slice(0, 60));
+  curPack = name; HK.lsSet('sumus-dr:pack', name); sendWords(); paintPacks();
+  $('#pkSave').textContent = '저장됨 ✓'; setTimeout(() => { $('#pkSave').textContent = '💾 묶음 저장'; }, 1400);
+};
+$('#pkDel').onclick = () => {
+  if (!curPack || !confirm(`「${curPack}」 묶음을 지울까요?`)) return;
+  savePacks(packs().filter(x => x.name !== curPack)); curPack = ''; HK.lsSet('sumus-dr:pack', ''); $('#pkName').value = ''; paintPacks();
+};
 $('#wTxt').value = HK.lsGet(wKey) || '';
-const countWords = () => { const n = new Set($('#wTxt').value.split(/[\n,]/).map(s => s.split('/')[0].trim()).filter(Boolean)).size; return n; };
-const paintW = (saved) => { $('#wCnt').innerHTML = `${countWords()}개 ${saved ? '<span class="saved">· 저장됨 ✓</span>' : ''}`; };
+const countOf = (t) => new Set(String(t || '').split(/[\n,]/).map(s => s.split('/')[0].trim()).filter(Boolean)).size;
+const paintW = (saved) => { $('#wCnt').innerHTML = `${countOf($('#wTxt').value)}개 ${saved ? '<span class="saved" style="color:#16a34a">· 쓰는 중 ✓</span>' : ''}`; };
 $('#wTxt').addEventListener('input', () => paintW(false));
 function sendWords(cb) { HK.lsSet(wKey, $('#wTxt').value); HK.hostAct('words', { text: $('#wTxt').value }, (r) => { paintW(true); cb && cb(r); }); }
 $('#wSave').onclick = () => sendWords();
-paintW(true);
+paintW(true); paintPacks();
 
 function onPhase(p, prev) {
   if (!sentWords && p.phase) { sentWords = true; if ($('#wTxt').value.trim()) sendWords(); }
   const ph = p.phase, game = ph === 'play' || ph === 'ready';
   $('#words').classList.toggle('hidden', ph !== 'lobby');
+  if (ph === 'lobby') paintCats();
   for (const id of ['#top', '#paperBox', '#board', '#chat']) $(id).classList.toggle('hidden', !game);
   if (ph === 'ready' && prev !== 'ready') { strokes = []; chat = []; paintChat(); }
   if (ph === 'play') {

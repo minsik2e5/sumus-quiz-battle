@@ -119,4 +119,28 @@ module.exports = [
     assert.deepEqual(parseWords('Ice Cream / 아이스크림, ,x'), [['Ice Cream', '아이스크림'], ['x']]);
     assert.equal(norm(' Ice-cream! '), 'icecream');
   } },
+
+  { name: 'base word packs: chosen cats only (ko/en pairs), bad keys dropped, all = empty, label shows packs', timeout: 25000, async fn() {
+    const s = await createSession({ first: 'dr', dr: { lang: 'en', turns: 3, cats: ['job', 'verb', 'nope'] } });
+    const h = await hostFor(s, 'dr');
+    const P0 = h.phase0;
+    assert.deepEqual(P0.cfg.cats, ['job', 'verb']);
+    assert.ok(P0.catInfo.length >= 6 && P0.catInfo.every(c => c[2] >= 15), JSON.stringify(P0.catInfo));
+    const D = require('../dr')({ io: { to: () => ({ emit() {} }) }, rand: (a, b) => a + Math.random() * (b - a) });
+    const ok = new Set(D.BASE.filter(w => w[2] === 'job' || w[2] === 'verb').map(w => w[1]));
+    const a = await phone('dr', s.pin, '학생');
+    h.emit('dr:bots', 2); await waitFor(h, 'dr:roster', (l) => l.length === 3);
+    let opts = null; a.on('dr:pick', (d) => { opts = d.opts; });
+    const pk = sub(h, (p) => p.sub === 'pick', 8000);
+    assert.equal((await ask(h, 'dr:start', null)).ok, true); await pk; await sleep(100);
+    assert.ok(opts.every(o => ok.has(o)), opts.join());
+    h.emit('dr:stop'); await phaseOf(h, 'dr', (p) => p.phase === 'end', 3000);
+    const L = await ask(h, 'league:get', null); // 멈춘 판은 기본 미반영이라 label 은 직접 확인
+    assert.match(D.label({ cfg: { lang: 'en', src: 'base', cats: ['job', 'verb'] }, turnsDone: 2 }), /영어 · 2턴 · 직업·동사/);
+    h.emit('dr:reset'); await phaseOf(h, 'dr', (p) => p.phase === 'lobby', 3000);
+    h.emit('dr:config', { cats: D.BASE.map(w => w[2]).filter((v, i, x) => x.indexOf(v) === i) });
+    const P1 = await phaseOf(h, 'dr', (p) => p.phase === 'lobby' && p.cfg.cats.length === 0, 3000);
+    assert.deepEqual(P1.cfg.cats, []); assert.ok(L);
+    assert.ok(D.BASE.length >= 150 && new Set(D.BASE.map(w => w[2] + w[1])).size === D.BASE.length);
+  } },
 ];

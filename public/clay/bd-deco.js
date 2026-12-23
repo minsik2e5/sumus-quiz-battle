@@ -3,6 +3,7 @@
 // P = { theme }
 //   home    (가로 1600×900)  홈: 위쪽 띠 = 하늘 + 왼쪽·오른쪽 작은 섬에 마스코트 (가운데는 제목 자리) / 그 아래는 잔잔한 바다 (설정 카드가 올라감)
 //   avbg    (세로 540×1100)  꾸미기 화면 바탕: 연한 하늘 → 잔잔한 바다 (카드 사이로만 보임, 아주 단순하게)
+//   avbgw   (가로 1920×1080) 꾸미기 화면 바탕의 넓은 화면(PC·가로) 판: avbg 와 같은 색, 양옆·아래 바다에 작은 섬들
 //   avstage (가로 2700×300)  꾸미기 미리보기 무대: 가운데 둥근 모래섬(캐릭터가 서는 곳) + 양쪽 야자수. 가장자리는 하늘·바다뿐(넓은 화면에서 CSS 색으로 이어짐)
 //   league  (가로 1600×150)  리그 창 머리띠: 파스텔 하늘 + 오른쪽에 시상대(문어·꽃게·거북) + 트로피. 왼쪽은 제목 자리
 import { H3 } from './backdrop3d.js';
@@ -13,6 +14,7 @@ const C5 = ['#FF6286', '#4FA3FF', '#FFC23C', '#22C39C', '#a77bff'];
 const THEMES = {
   home: { sky: ['#9fd8ff', '#cdeeff', '#f2fbff'], sea: '#62cfe6', sea2: '#a6ecf2', hz: .118, u: 1 / 17 },
   avbg: { sky: ['#ffd3e4', '#ffe9dc', '#fff6ea'], sea: '#8fdcec', sea2: '#d2f4f4', hz: .2, u: 1 / 8 },
+  avbgw: { sky: ['#ffd3e4', '#ffe9dc', '#fff6ea'], sea: '#8fdcec', sea2: '#d2f4f4', hz: .2, u: 1 / 17 },
   avstage: { sky: ['#bfe3ff', '#dcf0ff', '#f4fbff'], sea: '#7fd7ea', sea2: '#c4f1f4', hz: .44, u: 0 },
   league: { sky: ['#d9ccff', '#ffd6ea', '#fff1dc'], sea: '#8fdcec', sea2: '#c8f2f4', hz: .84, u: 0 },
 };
@@ -40,7 +42,7 @@ export default function (scene, W, H, P) {
     const c = document.createElement('canvas'); c.width = 4; c.height = 256; const g = c.getContext('2d'), gr = g.createLinearGradient(0, 0, 0, 256);
     gr.addColorStop(0, th.sea2); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(0, 0, 4, 256);
     const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace;
-    const d = id === 'home' ? 3.2 : id === 'avbg' ? 5 : 2.2;
+    const d = id === 'home' ? 3.2 : id === 'avbg' || id === 'avbgw' ? 5 : 2.2;
     const m = mk(new T.PlaneGeometry(1, 1), new T.MeshBasicMaterial({ map: t, transparent: true, opacity: .8, depthWrite: false }), [0, yW + .01, zFar + d / 2], [hw * 2 + 40, d, 1], [-PI / 2, 0, 0]);
     m.castShadow = m.receiveShadow = false; m.renderOrder = 2; scene.add(m);
   }
@@ -110,6 +112,17 @@ export default function (scene, W, H, P) {
     { const I = islet(hw * .86, H * .32, .75); scene.add(palm(hw * .86, I.y, I.z, 1.1, -1)); }
     { const I = islet(-hw * .9, H * .62, .65); scene.add(masc('fan', { kind: 'star', color: '#FFC23C', mood: 'happy' }, -hw * .9, I.y, I.z + .1, .5, .3)); }
     { const I = islet(hw * .88, H * .93, .7); scene.add(masc('fan', { kind: 'fish', color: '#FF8a6b', mood: 'happy' }, hw * .82, I.y, I.z + .1, .5, -.3)); }
+  } else if (id === 'avbgw') { // 가운데는 카드가 덮으니 비워 두고, 양옆·아래에 섬이 보이게
+    sun(-.72, H * .07, .7, '#fff6d8');
+    clouds([[-.4, H * .06, .7], [.2, H * .1, .6], [.62, H * .05, .55], [-.88, H * .15, .45]], '#fffafc');
+    sparkle(160, HZ + 3, H);
+    { const I = islet(-hw * .86, H * .3, 1.2, '#f6e2b0', '#8fdc7a'); scene.add(palm(-hw * .86, I.y, I.z - .1, 1.3, 1)); scene.add(masc('octo', { mood: 'happy', hat: 'captain' }, -hw * .8 + .5, I.y, I.z + .2, .55, .3)); }
+    { const I = islet(hw * .84, H * .33, 1.1); scene.add(palm(hw * .84, I.y, I.z, 1.25, -1)); scene.add(masc('crab', { mood: 'happy', claws: { L: 'up', R: 'up' } }, hw * .84 - .6, I.y, I.z + .25, .42, -.3)); }
+    { const I = islet(-hw * .9, H * .66, 1); scene.add(masc('fan', { kind: 'star', color: '#FFC23C', mood: 'happy' }, -hw * .9, I.y, I.z + .1, .6, .3)); }
+    { const I = islet(hw * .9, H * .7, 1, '#f6e2b0', '#8fdc7a'); scene.add(masc('fan', { kind: 'fish', color: '#FF8a6b', mood: 'happy' }, hw * .9, I.y, I.z + .1, .6, -.3)); }
+    { const I = islet(-hw * .35, H * .95, 1.1); scene.add(palm(-hw * .35, I.y, I.z - .1, 1.1, 1)); }
+    { const I = islet(hw * .4, H * .97, 1); scene.add(masc('turtle', { mood: 'happy', restBoot: false }, hw * .4, I.y, I.z + .1, .55, -.2)); }
+    buoy(-hw * .6, H * .5, .42); buoy(hw * .62, H * .55, .4, '#4FA3FF'); buoy(0, H * .82, .38, '#FFC23C'); buoy(-hw * .12, H * .42, .3, '#22C39C');
   } else if (id === 'avstage') {
     sun(.11, H * .1, .45);
     clouds([[-.1, H * .12, .42], [.07, H * .06, .34], [.2, H * .2, .3], [-.05, H * .26, .22], [-.36, H * .1, .4], [.42, H * .08, .38], [-.7, H * .18, .34], [.74, H * .2, .32]]);
@@ -173,6 +186,6 @@ export default function (scene, W, H, P) {
     },
     shadowBox: [hw + 3, 24],
     vignette: id === 'home' ? .12 : 0,   // 가장자리를 어둡게 하지 않음: CSS 색으로 이어 붙이는 그림
-    blur: id === 'avbg' ? { y0: HZ - H * .02, y1: HZ + H * .1, px: 1.2 } : null,
+    blur: id === 'avbg' || id === 'avbgw' ? { y0: HZ - H * .02, y1: HZ + H * .1, px: 1.2 } : null,
   };
 }

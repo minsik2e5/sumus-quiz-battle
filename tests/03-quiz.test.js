@@ -101,4 +101,15 @@ module.exports = [
     h.emit('host:finish'); // 결과 화면에서 한 번 더 눌러도 리그에 두 번 쌓이면 안 됨
     assert.equal((await ask(h, 'league:get', null)).rounds.length, 1);
   } },
+
+  { name: 'long question text (blank-fill passage) kept up to 400 chars', timeout: 15000, async fn() {
+    const long = 'Read the passage and choose the word for the blank. '.repeat(10);
+    const s = await createSession({ first: 'quiz', quiz: { questions: [Q(long, 0), Q('Q2', 1)], mode: 'score', gather: false, auto: false } });
+    const h = await hostFor(s, 'quiz');
+    const a = await phone('quiz', s.pin, '에이', COLORS[0]);
+    const q1 = phaseOf(a, 'quiz', (ph) => ph.phase === 'question');
+    h.emit('host:next');
+    const ph1 = await q1;
+    assert.equal(ph1.q.text, long.slice(0, 400)); assert.equal(ph1.q.text.length, 400);
+  } },
 ];

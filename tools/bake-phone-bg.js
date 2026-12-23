@@ -1,11 +1,12 @@
 // 미리 구운 3D 점토 그림 만들기 (PC 에서 한 번만 돌림 → 결과 webp 를 저장소에 넣음. 화면은 그림만 받아 씀)
 //   node tools/bake-phone-bg.js            → 전부 (학생 폰 10게임 + 장식 그림)
 //   node tools/bake-phone-bg.js tw nc      → 일부만
-//   node tools/bake-phone-bg.js deco       → 장식 그림만 (home avbg avstage league)
+//   node tools/bake-phone-bg.js deco       → 장식 그림만 (home avbg avbgw avstage league)
 // 학생 폰 배경: public/clay/bd-phone.js (THEMES 에 게임별 색·소품) → public/img/phone/<게임>.webp (세로 540×1100, 약 20~60KB)
 // 장식 그림:   public/clay/bd-deco.js → public/img/deco/<이름>.webp
 //   home    홈(/) 위쪽 섬·마스코트 + 바다 (가로 1600×900)
 //   avbg    캐릭터 꾸미기(/avatar) 바탕 (세로 540×1100)
+//   avbgw   캐릭터 꾸미기 바탕의 넓은 화면(PC) 판 (가로 1920×1080)
 //   avstage 캐릭터 꾸미기 미리보기 무대 섬 (가로 2700×300)
 //   league  리그 창 머리띠 (선생님 league.js · 학생 league-phone.js, 가로 1600×150)
 // 필요: playwright (전역 설치된 것도 찾음). 서버는 이 도구가 빈 포트로 잠깐 띄웠다가 끔.
@@ -15,11 +16,11 @@ let pw; try { pw = require('playwright'); } catch (e) { pw = require('/opt/node-
 const PHONE = ['quiz', 'mg', 'jr', 'bk', 'tw', 'nc', 'ch', 'rx', 'ld', 'dr'];
 const Q = +(process.env.Q || .8);
 const job = (id) => {
-  const DECO = { home: [1600, 900, .8], avbg: [540, 1100, .72], avstage: [2700, 300, .8], league: [1600, 150, .85] };
+  const DECO = { home: [1600, 900, .8], avbg: [540, 1100, .72], avbgw: [1920, 1080, .72], avstage: [2700, 300, .8], league: [1600, 150, .85] };
   if (DECO[id]) { const [W, H, q] = DECO[id]; return { kind: 'deco', P: { theme: id }, W, H, Q: process.env.Q ? Q : q, out: path.join(ROOT, 'public', 'img', 'deco', id + '.webp') }; }
   return { kind: 'phone', P: { theme: id }, W: 540, H: 1100, Q, out: path.join(ROOT, 'public', 'img', 'phone', id + '.webp') };
 };
-const DECOS = ['home', 'avbg', 'avstage', 'league'];
+const DECOS = ['home', 'avbg', 'avbgw', 'avstage', 'league'];
 
 const freePort = () => new Promise((res) => { const s = net.createServer(); s.listen(0, () => { const p = s.address().port; s.close(() => res(p)); }); });
 (async () => {

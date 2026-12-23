@@ -15,9 +15,11 @@ body { background: var(--bg); color: var(--ink); font-family: var(--f-body); }
   opacity: 0; transition: opacity .2s; pointer-events: none; }
 .toast.on { opacity: 1; }
 /* ── 3D 점토 섬 겉모양 (게임 화면과 같은 그림체) — 이 화면에만 적용 (editor.css 는 학생 게임 화면도 같이 씀)
-   바탕 /img/deco/avbg.webp (하늘 → 바다), 미리보기 무대 /img/deco/avstage.webp (가운데 모래섬에 캐릭터가 섬)
+   바탕 /img/deco/avbg.webp (하늘 → 바다, 넓은 화면은 avbgw.webp), 미리보기 무대 /img/deco/avstage.webp (가운데 모래섬에 캐릭터가 섬)
    그림은 tools/bake-phone-bg.js avbg avstage 로 미리 구움 (폰은 그림 두 장만 받음, 실시간 효과 없음) */
 #app { background: #b7f9ff url(/img/deco/avbg.webp) center top / cover no-repeat; }
+/* 가로로 넓은 화면(PC·태블릿 가로): 세로 그림을 늘이면 하늘만 보임 → 가로 그림(avbgw 1920×1080, 양옆·아래에 섬)으로 */
+@media (min-aspect-ratio: 4/5) { #app { background: #b7f9ff url(/img/deco/avbgw.webp) center bottom / cover no-repeat; } }
 .ed .appbar h1 { color: #3A3046; text-shadow: 0 2px 0 #fff, 0 0 12px rgba(255, 255, 255, .9); }
 /* 무대: 그림 높이를 무대 높이에 맞추고 가운데·아래 기준 → 섬이 늘 캐릭터 발밑. 넓은 화면 양옆은 같은 하늘·바다 색으로 이어짐 */
 #edBody .stage { background: url(/img/deco/avstage.webp) center bottom / auto 100% no-repeat,

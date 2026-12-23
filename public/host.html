@@ -84,7 +84,9 @@ code{background:#eef2f7;border-radius:6px;padding:1px 6px;font-size:13px}
 #qcard{position:absolute;left:50%;top:2.2vh;transform:translateX(-50%);width:min(62vw,1150px);z-index:4;
   background:#fff;border:6px solid var(--gold);border-radius:26px;box-shadow:0 10px 0 var(--gold2),0 18px 40px rgba(0,50,90,.25);padding:1.6vh 2vw 1.8vh;text-align:center}
 #qcard .qn{position:absolute;left:18px;top:-18px;background:var(--navy);color:var(--gold);font-weight:900;border-radius:999px;padding:6px 16px;font-size:clamp(13px,1.1vw,20px)}
-#qcard .qt{font-weight:900;font-size:clamp(22px,2.6vw,52px);line-height:1.2;letter-spacing:-.5px;color:#2a1a00;word-break:keep-all}
+#qcard .qt{font-weight:900;font-size:clamp(22px,2.6vw,52px);line-height:1.2;letter-spacing:-.5px;color:#2a1a00;word-break:keep-all;overflow-wrap:anywhere;white-space:pre-line}
+#qcard.long{width:min(80vw,1500px)}
+#qcard .qt.long{text-align:left;letter-spacing:-.2px;line-height:1.28;padding:0 .6vw}
 #qcard .qi{max-height:11vh;max-width:40%;margin:.8vh auto 0;display:block;border-radius:10px}
 #qcard .ops{display:flex;gap:1.2vw;justify-content:center;margin-top:1.4vh;flex-wrap:nowrap}
 #qcard .op{flex:1;max-width:25%;border-radius:16px;border:4px solid currentColor;background:#fff;padding:.8vh .8vw;display:flex;align-items:center;gap:.6vw;justify-content:center;min-height:6vh;transition:transform .25s,opacity .25s}
@@ -258,7 +260,7 @@ code{background:#eef2f7;border-radius:6px;padding:1px 6px;font-size:13px}
     <div class="lh"><b>즉석 문제</b>
       <div class="tpl"><button data-tpl="ox">O / X</button><button data-tpl="num">번호만</button><button data-tpl="clear">비우기</button></div>
       <span class="sp"></span><button class="x" id="liveClose" title="닫기 (Esc)">✕</button></div>
-    <textarea id="liveQ" placeholder="문제 (비워 두면 '문제를 잘 들어 보세요'로 표시 — 말로 내거나 칠판에 쓸 때)"></textarea>
+    <textarea id="liveQ" maxlength="400" placeholder="문제 (비워 두면 '문제를 잘 들어 보세요'로 표시 — 말로 내거나 칠판에 쓸 때)"></textarea>
     <div class="los" id="liveOpts"></div>
     <div class="lf">보기 <div class="seg2" id="liveN"><button data-n="2">2</button> <button data-n="3">3</button> <button data-n="4">4</button></div>
       시간 <div class="seg2" id="liveT"><button data-t="5">5</button> <button data-t="10">10</button> <button data-t="15">15</button> <button data-t="20">20</button> <button data-t="30">30</button></div>초
@@ -316,7 +318,7 @@ function renderList() {
     <div class="qcard" data-q="${qi}">
       <div class="qtop">
         <div class="qnum">${qi + 1}</div>
-        <textarea class="qtext" rows="1" data-f="text" placeholder="문제를 입력하세요">${esc(q.text)}</textarea>
+        <textarea class="qtext" rows="1" maxlength="400" data-f="text" placeholder="문제를 입력하세요 (긴 지문도 400자까지)">${esc(q.text)}</textarea>
         <button class="thumb qimg ${q.image ? 'has' : ''}" data-img="q" title="문제 사진" style="${q.image ? `background-image:url(${q.image})` : ''}">${q.image ? '' : '🖼'}</button>
       </div>
       <div class="opts">
@@ -555,7 +557,8 @@ function onPhase(prev) {
     const q = phase.q;
     $('#hQn').innerHTML = `문제 <b>${phase.qIndex + 1}</b> / ${phase.total}`;
     $('#qt').textContent = q.text || '문제를 잘 들어 보세요!';
-    $('#qi').classList.toggle('hidden', !q.image); if (q.image) $('#qi').src = q.image;
+    $('#qi').classList.toggle('hidden', !q.image); if (q.image) { $('#qi').src = q.image; $('#qi').onload = fitQ; }
+    fitQ();
     $('#ops').innerHTML = q.options.map((o, i) => `
       <div class="op" data-i="${i}" style="color:${ZC[i].ink || ZC[i].fill}">
         <span class="n" style="background:${ZC[i].fill}">${i + 1}</span>
@@ -733,6 +736,16 @@ requestAnimationFrame(frame);
 
 /* ═════════ 소리 ═════════ */
 let AC = null, muted = false;
+// 긴 문제(빈칸 지문 등 최대 400자): 글자 크기를 줄여 카드 안 2~5줄로 맞춤. 길면 왼쪽 정렬
+function fitQ() {
+  const el = $('#qt'); if (!el || $('#qcard').classList.contains('hidden')) return;
+  const n = el.textContent.length, base = Math.max(22, Math.min(52, innerWidth * 0.026));
+  el.classList.toggle('long', n > 70); $('#qcard').classList.toggle('long', n > 140);
+  const maxH = innerHeight * ($('#qi').classList.contains('hidden') ? 0.27 : 0.2);
+  let fs = base; el.style.fontSize = fs + 'px';
+  while (el.scrollHeight > maxH && fs > 15) { fs *= 0.93; el.style.fontSize = fs + 'px'; }
+}
+addEventListener('resize', fitQ);
 $('#muteBtn').onclick = () => { muted = !muted; $('#muteBtn').textContent = muted ? '🔇' : '🔊'; };
 function tone(f, d, type = 'sine', v = 0.18, when = 0, slide) {
   if (muted) return; AC = AC || new AudioContext();
