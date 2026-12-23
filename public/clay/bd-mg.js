@@ -11,6 +11,9 @@
 import { H3 } from './backdrop3d.js';
 
 export const MG_K = 2.2;
+/** 문어 무대 (배경 굽기 + 선생님 화면이 전구를 켤 때 같이 씀). z = 트랙 자리, rx = 트랙 x, rz·h = 세계 단위 */
+export const MG_STAGE = { z: 1.2, rx: 1.02, rz: 1.45, h: .5,
+  lamps: (S) => Array.from({ length: 11 }, (_, i) => { const a = Math.PI * (.06 + .88 * i / 10); return [Math.cos(a) * S.rx * 1.03, S.h * .55, Math.sin(a) * S.rz * 1.03]; }) };
 /**
  * 무궁화 카메라 (배경 굽기 + 선생님 화면 실시간 3D 캐릭터 LIVE3D 가 같이 씀 → 캐릭터가 구운 둑길 위에 정확히 선다)
  * W, H, P 는 같은 배율이면 css px · 그림 px 어느 쪽이든 결과 카메라가 같다.
@@ -52,7 +55,7 @@ export default function (scene, W, H, P) {
   // 해 (오른쪽 위) — 빛 번짐이 둘레를 감싼다
   { const D = 400; scene.add(mk(k.sph(40), basic('#fff6d2'), [xAt(.66, D), yAt(HZ * .36, D), camZ - D], [D * .045, D * .045, 2])); }
   // 구름 (멀리, 가운데 위 글자판은 피해서)
-  [[-.78, .5, 2.3], [-.42, .28, 1.7], [.36, .3, 1.9], [.86, .58, 1.5], [.05, .62, 1.2]].forEach(([fx, fy, s]) => {
+  [[-.86, .62, 2.1], [-.5, .82, 1.3], [.44, .84, 1.4], [.9, .66, 1.7]].forEach(([fx, fy, s]) => {
     const D = 95 + rnd() * 20; scene.add(cloud(xAt(fx, D), yAt(HZ * fy, D), camZ - D, s * D / 40, '#ffffff'));
   });
 
@@ -142,12 +145,12 @@ export default function (scene, W, H, P) {
     if (Math.abs(ex) < X(1.3)) continue;
     scene.add(mk(k.sph(12), k.clay('#ffffff'), [ex, yW + .02, ez + (rnd() - .5) * .3], [.6 + rnd() * .4, .05, .25]));
   }
-  // 문어 무대 (윗면 = 바닥 높이, 2D 문어가 그 위에 선다)
-  { const R = X(.55);
-    scene.add(mk(k.cyl(R, R * 1.04, .3, 64), k.clay('#FF6FA0'), [0, -.13, Z(1.16)]));
-    scene.add(mk(k.cyl(R * .9, R * .92, .06, 64), k.clay('#ffe9f1'), [0, 0, Z(1.16)]));
-    for (let i = 0; i < 18; i++) { const a = i / 18 * PI * 2; scene.add(mk(k.sph(14), k.clay(C[i % 4]), [Math.cos(a) * R * 1.02, .03, Z(1.16) + Math.sin(a) * R * 1.02], .11)); }
-  }
+  // 문어 무대: 앞면에 전구가 줄지어 박힌 납작한 단 (윗면에 2D 문어가 서고, 전구 불빛은 mg-host.html 이 초록·빨강으로 켠다)
+  { const RX = X(MG_STAGE.rx), RZ = MG_STAGE.rz, HH = MG_STAGE.h, z = Z(MG_STAGE.z);
+    scene.add(mk(k.cyl(1, 1.03, HH, 72), k.clay('#FF6FA0'), [0, HH / 2 - .02, z], [RX, 1, RZ]));
+    scene.add(mk(k.cyl(1.045, 1.06, .12, 72), k.clay('#ffffff'), [0, .05, z], [RX, 1, RZ]));
+    scene.add(mk(k.cyl(.99, 1.03, .1, 72), k.clay('#fff1f6'), [0, HH, z], [RX, 1, RZ]));
+    for (const [x, y, zz] of MG_STAGE.lamps(MG_STAGE)) scene.add(mk(k.sph(18), k.clay('#fff6da'), [X(x), y, z + zz], .13)); }
   // 야자수 (섬 뒤쪽, 문어 양옆)
   scene.add(palm(X(-.58), 0, Z(1.26), 4.6, 1)); scene.add(palm(X(-1.05), 0, Z(1.42), 3.8, 1));
   scene.add(palm(X(1.1), 0, Z(1.36), 4.4, -1)); scene.add(palm(X(1.6), 0, Z(1.48), 3.4, -1));

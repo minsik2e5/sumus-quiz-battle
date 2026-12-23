@@ -287,6 +287,7 @@ code{background:#eef2f7;border-radius:6px;padding:1px 6px;font-size:13px}
 <script src="/clay/live3d.js"></script>
 <script src="/clay/mascot.js"></script>
 <script src="/common.js"></script>
+<script src="/tags.js"></script>
 <script src="/ceremony.js"></script>
 <script>
 const $ = (s) => document.querySelector(s);
@@ -620,6 +621,7 @@ window.LIVE3D && LIVE3D.init({ kind: 'quiz', k: .95, under: cv,
   camera: (H3, w, h, P) => H3.orthoCam(w, h, P.u, P.gy, Math.asin(0.52)),
   light: (L) => { L.sun.color.set('#fff2dc'); L.sun.position.set(-3, 12, 5); L.hemi.color.set('#f2fbff'); L.hemi.groundColor.set('#ffe6b0'); },
   shadow: { opacity: .24, color: '#5a3a10' } });
+const tagger = TAGS.create();   // 이름표: 캐릭터가 모여도 서로 비켜서게 (/tags.js)
 let W = 0, H = 0, DPR = 1, layoutX = 0.5;
 function resize() { DPR = Math.min(2, devicePixelRatio || 1); W = innerWidth; H = innerHeight; cv.width = W * DPR; cv.height = H * DPR; }
 addEventListener('resize', resize);
@@ -635,7 +637,7 @@ function frame(now) {
 
   // 섬 배치: 문제 카드 아래 공간에 맞춤, 대기실에선 오른쪽으로
   const lobby = phase.phase === 'lobby';
-  layoutX += ((lobby ? 0.66 : 0.5) - layoutX) * Math.min(1, dt * 4);
+  layoutX += ((lobby ? 0.655 : 0.5) - layoutX) * Math.min(1, dt * 4);
   // 문제 카드는 위쪽 막대(방 번호 · 게임 바꾸기 · 문제 n/5) 아래에 둠 — 겹치지 않게
   const qc = $('#qcard'), qOn = !qc.classList.contains('hidden');
   if (qOn) {
@@ -645,8 +647,8 @@ function frame(now) {
   }
   const cardH = qOn ? qc.offsetTop + qc.offsetHeight + H * 0.028 : H * 0.1;
   const topY = Math.max(H * 0.12, cardH + H * 0.03), bottomY = H * 0.97;
-  const ry = Math.min((bottomY - topY) / 2.2, W * (lobby ? 0.29 : 0.4) * 0.52);
-  const G = IQ.geom(W * layoutX, topY + ry, ry / 0.52);
+  const ry = Math.min((bottomY - topY) / 2.2, W * (lobby ? 0.258 : 0.37) * 0.52);   // 섬 둘레 모래톱(소품)까지 화면에 들어오게
+  const G = IQ.geom(W * layoutX, lobby ? Math.max(topY + ry * 1.25, H * 0.53) : topY + ry, ry / 0.52);   // 대기실은 화면 가운데 높이 (위쪽 버튼에 안 가리게)
   IQ.drawIsland(ctx, G);
 
   // 구역
@@ -685,7 +687,8 @@ function frame(now) {
         const u = Math.min(1, fall);
         let dx = e.x, dy = e.y; const d = Math.hypot(dx, dy) || 1; dx /= d; dy /= d;
         if (Math.hypot(e.x, e.y) < 0.01) { dx = 1; dy = 0; }
-        const [ex, ey] = IQ.proj(G, dx * 1.18, dy * 1.18 + 0.12);
+        const far = IQ.QB.island ? IQ.QB.shore(Math.atan2(dy, dx)) + 0.13 : 1.18;   // 모래톱 너머 물에 빠지게
+        const [ex, ey] = IQ.proj(G, dx * far, dy * far + 0.12);
         x = x + (ex - x) * u; y = y + (ey - y) * u; lift = Math.sin(Math.PI * u) * s * 4;
         if (fall >= 1) { splashes.push([ex, ey + G.th, fall - 1]); continue; }
       } else {
@@ -693,12 +696,12 @@ function frame(now) {
       }
     }
     if (oc && LIVE3D.put(id, info.av, { x, y, s, lift, face: e.face, mood: fall != null ? 'wow' : 'idle', rot: fall > 0 ? Math.min(1, fall) * (x > G.cx ? 1 : -1) * 1.2 : 0, still: fall != null, seed: id.charCodeAt(0) })) {
-      tags.push([x, y - lift - s * 1.95, s, info]);   // 이름표는 3D 캐릭터 위에 (모두 그린 뒤)
+      tags.push([id, x, y - lift - s * 1.9, info]);   // 이름표는 3D 캐릭터 위에 (모두 그린 뒤)
       continue;
     }
-    IQ.drawChar(ctx, x, y - lift, s, info.color, t + info.id.charCodeAt(0) * 0.37, e.moving && fall == null, e.face, info.name, { alpha, av: info.av, pose: fall != null ? 'wow' : 'idle' });
+    IQ.drawChar(ctx, x, y - lift, s, info.color, t + info.id.charCodeAt(0) * 0.37, e.moving && fall == null, e.face, '', { alpha, seed: info.name, av: info.av, pose: fall != null ? 'wow' : 'idle' });
+    tags.push([id, x, y - lift - s * 2.05, info]);
   }
-  for (const [x, top, s, info] of tags) IQ.nameTag(ctx, x, top, s, info.name, info.color);
   for (const [x, y, u] of splashes) {
     ctx.save(); ctx.globalAlpha = Math.max(0, 1 - u / 0.9);
     ctx.strokeStyle = '#fff'; ctx.lineWidth = s * 0.18;
@@ -707,16 +710,20 @@ function frame(now) {
     ctx.restore();
   }
 
-  // 구역 이름표 + 인원수
-  if (zones) zones.forEach((z, i) => {
-    const [x, y] = IQ.proj(G, z.x, z.y - z.r);
-    const fs = Math.max(14, G.rx * 0.042);
-    ctx.font = `900 ${fs}px Pretendard, sans-serif`;
-    const label = `${i + 1}  ·  ${counts[i]}명`;
-    const w = ctx.measureText(label).width + fs * 1.2, h = fs * 1.6;
+  // 구역 이름표(번호 · 인원수) 자리 → 학생 이름표는 서로, 그리고 이 자리와 안 겹치게 (/tags.js)
+  const zfs = Math.max(14, G.rx * 0.042); ctx.font = `900 ${zfs}px Pretendard, sans-serif`;
+  const zl = (zones || []).map((z, i) => {
+    const [x, y] = IQ.proj(G, z.x, z.y - z.r), label = `${i + 1}  ·  ${counts[i]}명`, w = ctx.measureText(label).width + zfs * 1.2, h = zfs * 1.6;
+    return { x, y: y - h - zfs * 0.3, w, h, label };
+  });
+  const tfs = TAGS.sizeFor(tags.length, H);
+  tagger.begin({ bounds: [lobby ? W * 0.33 : 6, qOn ? cardH - H * 0.02 : H * 0.1, W - 6, H - 6], avoid: zl.map(l => [l.x - l.w / 2, l.y, l.w, l.h]) });
+  for (const [id, x, top, info] of tags) tagger.add(id, { x, top, name: info.name, color: info.color, fs: tfs, r: s });
+  tagger.draw(ctx);
+  zl.forEach((l, i) => {
     ctx.save(); if (phase.phase === 'reveal' && i !== revealFx.correct) ctx.globalAlpha = 0.45;
-    ctx.fillStyle = IQ.ZONE[i].dark; IQ.roundRect(ctx, x - w / 2, y - h - fs * 0.3, w, h, h / 2); ctx.fill();
-    ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(label, x, y - h / 2 - fs * 0.3);
+    ctx.fillStyle = IQ.ZONE[i].dark; IQ.roundRect(ctx, l.x - l.w / 2, l.y, l.w, l.h, l.h / 2); ctx.fill();
+    ctx.font = `900 ${zfs}px Pretendard, sans-serif`; ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(l.label, l.x, l.y + l.h / 2);
     ctx.restore();
   });
   document.querySelectorAll('#ops .op .cnt').forEach((el, i) => { el.textContent = counts[i] != null ? `${counts[i]}명` : ''; });

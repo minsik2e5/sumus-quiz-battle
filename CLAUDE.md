@@ -25,6 +25,9 @@
   - PART 10 그림 맞히기 `/dr` · `/dp` — `dr.js`, `docs/dr-protocol.md` (사람만 그림, 단어는 그리는 폰에만, 기본 단어는 묶음 8개(cfg `cats`), 선생님 단어는 PC localStorage `sumus-dr:words` + 이름 붙인 묶음 `sumus-dr:packs`)
 - 꾸미기 바탕: 세로 화면 `img/deco/avbg.webp`, 가로로 넓은 화면(PC) `img/deco/avbgw.webp` (avatar.html media query)
 - 캐릭터: 말랑 워드 레이스(`word-race` 브랜치)의 3D 클레이 동물을 `public/clay/` 에 복사해 씀. `public/clay/av.js`(AV.draw: three.js 로 자세별 그림을 한 번 만들어 2D 캔버스에 drawImage, 휴대폰 게임 중에는 lazy 로 새 그림 안 만듦), 꾸미기 화면 `/avatar`(public/avatar.html + clay/editor.js, 아이템 전부 열림), 학생 폰 localStorage `sumus-island-av` → 입장 때 `av` 로 보냄 → 서버 `avatar.js` cleanAv 로 정리해 roster·결과·리그에 실어 보냄(봇은 randomAv)
+- 이름표: `public/tags.js`(TAGS) — 모여 있어도 이름표끼리 비켜서고 머리까지 선으로 이어 줌(그리기만, 서버 위치 그대로). 퀴즈쇼·무궁화가 씀. 무궁화는 11명마다 한 줄씩 늘려 세움(mg-host.html `layoutRows`)
+- 퀴즈쇼 섬·바다 그림: `tools/blender/quiz_island.py` 로 구움(블렌더 없이 `pip install bpy` 로도 됨) → `png2webp.py` → `public/img/quiz/*.webp`. 물가 모양 식은 파이썬 `RW()` 와 `common.js` `QB.shore()` 가 같아야 함. `?bake=0` = 예전 2D
+- 배경 속 마스코트: `MASCOT` 자세에 `set:'mg'` 를 넣으면 스티커 테두리 없이 그 배경과 같은 빛·바닥 그림자로 구움(mascots3d.js `SETS`)
 - 공용: `public/common.js`(IQ.makeClock 서버 시계, 스냅샷 보간, drawChar), `public/session-bar.js`(게임 전환 막대), `public/ceremony.js`(공용 시상식 CEREMONY.show)
 - 오늘의 리그: server.js `setupLeague` + `public/league.js`(선생님) + `public/league-phone.js`(학생). 순위 점수 10/8/6/상위30% 4/참가 2, 중간에 멈춘 판은 기본 미반영
 - SUMUS RECORD: 게임별 역대 최고 기록, **선생님 PC 브라우저 localStorage `sumus-records`** 에 저장(학원 전체 하나). 다른 PC/브라우저로 옮길 때는 리그 창의 「💾 기록 백업」(JSON 파일) → 새 PC에서 「📂 불러오기」(기록은 더 좋은 쪽만 남김, 리그는 선택해서 덮어씀)

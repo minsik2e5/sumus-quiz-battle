@@ -601,7 +601,7 @@ async function ensureR() {
     const sh = L.sun.shadow; sh.radius = 6; sh.bias = -.0005; sh.normalBias = .02; sh.camera.near = .1; sh.camera.far = 30;
     scene.add(L.sun.target);
     const cam = new T.PerspectiveCamera(24, 1, .1, 50);
-    R = { T, renderer, scene, cam, canvas, sun: L.sun };
+    R = { T, renderer, scene, cam, canvas, sun: L.sun, L };
   }
   clearTimeout(rTimer);
   return R;
@@ -648,25 +648,33 @@ function stickerize(src, px) {
 /**
  * 아무 3D 무리(마스코트·배경 소품)를 캐릭터와 같은 조명·그림자·스티커 테두리로 한 장 그린다.
  * build(T, k) → Object3D (바닥 y=0, 앞 = +z). o: { rect:[x0,y0,x1,y1] 보일 범위(세계 단위), ppu: 세계 1 = 몇 px(화면 배율 곱하기 전),
- *   rotY, tilt(앞으로 기울여 위에서 본 듯, 라디안), sticker(기본 true), band(테두리 굵기, 세계 단위), shadow(기본 true) }
+ *   rotY, tilt(앞으로 기울여 위에서 본 듯, 라디안), sticker(기본 true), band(테두리 굵기, 세계 단위), shadow(기본 true),
+ *   light(L): 이 그림만 다른 빛으로 (돌려준 값 = 해 방향), ground: 바닥 그림자 진하기(0~1, 없으면 안 그림), filter: 다 그린 뒤 캔버스 색 보정 }
  * 돌려줌: { url, w, h, ax, ay(세계 원점 = 발 기준점의 그림 px), ppu(그림 px / 세계 1) }
  */
 export async function renderScene(build, o = {}) {
-  const { T, renderer, scene, canvas, sun } = await ensureR();
+  const { T, renderer, scene, canvas, sun, L } = await ensureR();
   const k = clayKit(T), root = new T.Group(), obj = build(T, k);
   root.add(obj); obj.rotation.y = o.rotY || 0; root.rotation.x = o.tilt ?? .12; scene.add(root);
   obj.traverse(m => { if (m.isMesh && !m.material?.transparent) { m.castShadow = o.shadow !== false; m.receiveShadow = true; } });
+  let gm = null;
+  if (o.ground) { gm = new T.Mesh(new T.PlaneGeometry(8, 8), new T.ShadowMaterial({ color: '#5a2a3a', opacity: o.ground })); gm.rotation.x = -Math.PI / 2; gm.position.y = .004; gm.receiveShadow = true; root.add(gm); }
+  const keep = o.light ? [L.sun, L.hemi, L.rim].map((l) => [l, l.color.clone(), l.intensity, l.groundColor && l.groundColor.clone()]) : null;
+  const dir = (o.light && o.light(L)) || [-4.5, 7, 6];
   root.updateMatrixWorld(true);
   const [x0, y0, x1, y1] = o.rect || [-1, 0, 1, 2], dpr = Math.min(2, Math.max(1, (typeof devicePixelRatio === 'number' ? devicePixelRatio : 1)));
   const ppu = (o.ppu || 200) * dpr, w = Math.max(2, Math.round((x1 - x0) * ppu)), h = Math.max(2, Math.round((y1 - y0) * ppu));
   const cam = new T.OrthographicCamera(x0, x1, y1, y0, .1, 60); cam.position.set(0, 0, 20); cam.lookAt(0, 0, 0);
   const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2, rad = Math.max(x1 - x0, y1 - y0) * .75, sc = sun.shadow.camera;
-  sun.target.position.set(cx, cy, 0); sun.position.set(cx, cy, 0).add(new T.Vector3(-4.5, 7, 6).normalize().multiplyScalar(10));
+  sun.target.position.set(cx, cy, 0); sun.position.set(cx, cy, 0).add(new T.Vector3(...dir).normalize().multiplyScalar(10));
   sc.left = sc.bottom = -rad; sc.right = sc.top = rad; sc.far = 40; sc.updateProjectionMatrix(); sun.target.updateMatrixWorld(); sun.shadow.needsUpdate = true;
   const ss = w * h <= 700 * 700 ? 2 : 1.5, bw = Math.round(w * ss), bh = Math.round(h * ss);
   renderer.setSize(bw, bh, false); renderer.render(scene, cam);
+  if (keep) for (const [l, c, i, gc] of keep) { l.color.copy(c); l.intensity = i; if (gc) l.groundColor.copy(gc); }
+  if (gm) { gm.material.dispose(); }
   const src = downsample(canvas, w, h);
   let out = src;
+  if (o.filter) { out = document.createElement('canvas'); out.width = w; out.height = h; const g = out.getContext('2d'); if ('filter' in g) g.filter = o.filter; g.drawImage(src, 0, 0); }
   if (o.sticker !== false) {
     out = document.createElement('canvas'); out.width = w; out.height = h; const g = out.getContext('2d', { willReadFrequently: true }); g.drawImage(src, 0, 0);
     const band = (o.band || .035) * ppu; stickerBand(g, w, h, Math.max(2, band), Math.max(1.5, band * .68));

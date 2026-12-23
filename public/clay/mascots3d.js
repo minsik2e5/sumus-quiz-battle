@@ -103,10 +103,11 @@ function headband(k, head, A, B, C, y, col, stripe, back = true) {
 }
 
 // ═════════ 문어 ═════════
-// o = { mood, hat: 'captain'|'band', legs(개수 기본 8), ph(다리 흔들기 0..1), cheer(손 흔드는 팔), restBoot }
+// o = { mood, hat: 'captain'|'band', legs(개수 기본 8), ph(다리 흔들기 0..1), cheer(손 흔드는 팔), restBoot,
+//       col(몸 색), eye(눈·입 크기 배율), arms: 'eyes'(두 다리로 눈을 가림: 술래가 셀 때) | 'up'(두 다리를 번쩍: 돌아봤을 때) }
 const OCTO = '#ff8d80';
 function buildOcto(T, k, o) {
-  const g = new T.Group(), col = OCTO, M = k.clay(col), Ml = k.clay(lighter(col, .55)), sk = k.clay('#ffd3cb');
+  const g = new T.Group(), col = o.col || OCTO, M = k.clay(col), Ml = k.clay(lighter(col, .55)), sk = k.clay('#ffd3cb');
   const hy = .66, A = .36, B = .38, C = .34;
   const head = new T.Group(); head.position.set(0, hy, 0); g.add(head);
   head.add(mk(k, k.sph(30), M, [0, 0, 0], [A, B, C]));
@@ -115,7 +116,8 @@ function buildOcto(T, k, o) {
     const d = new T.Vector3(x / A, y / B, z / C).normalize(), p = new T.Vector3(d.x * A, d.y * B, d.z * C);
     const m = mk(k, k.sph(12), Ml, [p.x, p.y, p.z], [r, r, r * .35]); m.quaternion.setFromUnitVectors(new T.Vector3(0, 0, 1), d); head.add(m);
   }
-  face(k, head, A, B, C, { eyeX: .13, eyeY: .02, cheekX: .23, cheekY: -.1, mouthY: -.12, s: 1.25, mood: o.mood });
+  const es = o.eye || 1;
+  face(k, head, A, B, C, { eyeX: .13 * (es > 1 ? 1.12 : 1), eyeY: .02, cheekX: .23 * (es > 1 ? 1.1 : 1), cheekY: -.1 - (es - 1) * .05, mouthY: -.12 - (es - 1) * .1, s: 1.25 * es, mood: o.mood });
   // 모자
   if (o.hat === 'captain') {
     const hat = new T.Group(); hat.position.set(0, B * .88, -.02); hat.rotation.x = -.18; head.add(hat);
@@ -123,18 +125,35 @@ function buildOcto(T, k, o) {
     hat.add(mk(k, k.cyl(.25, .27, .1, 40), k.clay('#ffffff'), [0, .02, 0]));
     hat.add(mk(k, k.sph(30), navy, [0, .09, 0], [.29, .09, .29]));
     hat.add(mk(k, k.cyl(.255, .255, .025, 40), navy, [0, .07, 0]));
+    if (o.arms) { // 술래: 뒤에서 봐도 선장 모자로 보이게 뒤쪽 리본 두 가닥 + 꼭대기 단추
+      const red = k.clay('#ff5a6e');
+      hat.add(mk(k, k.cyl(.262, .272, .034, 40), red, [0, .015, 0]));
+      hat.add(mk(k, k.sph(16), red, [0, .185, 0], [.05, .035, .05]));
+      hat.add(mk(k, k.sph(14), red, [0, -.005, -.285], [.05, .04, .03]));
+      for (const sd of [-1, 1]) hat.add(mk(k, k.cap(.03, .15), red, [sd * .065, -.1, -.325], [1.25, 1, .4], [.18, 0, sd * .32]));
+    }
     const visor = mk(k, k.sph(24), k.clay('#1d355e'), [0, -.015, .2], [.21, .03, .13]); hat.add(visor);
     const badge = mk(k, k.star(.045, .02, .02), k.gold(), [0, .03, .26]); hat.add(badge);
   } else if (o.hat === 'band') headband(k, head, A, B, C, .2, '#ffffff', '#4f8dff');
   // 다리: 머리 아래에서 바깥으로 뻗어 바닥에 닿고 끝이 말려 올라감
   const n = o.legs || 8, ph = (o.ph || 0) * PI * 2;
   for (let i = 0; i < n; i++) {
+    if (o.arms && (i === 1 || i === 2)) continue;   // 앞쪽 두 다리는 팔로 씀
     const a = (i + .5) / n * PI * 2 + PI / n * .2, sw = Math.sin(ph + i * 1.7) * .14, cs = Math.cos(a + sw * .35), sn = Math.sin(a + sw * .35);
     const R0 = .1, R1 = .38 + .03 * Math.sin(i * 2.3), R2 = .52 + sw * .1;
     const pts = [[cs * R0, hy - .2, sn * R0], [cs * (R0 + .12), hy - .38, sn * (R0 + .12)], [cs * R1, .1 + Math.max(0, sw) * .05, sn * R1], [cs * R2, .05, sn * R2], [cs * (R2 + .05), .13 + sw * .06, sn * (R2 + .05)], [cs * (R2 - .01), .18 + sw * .08, sn * (R2 - .01)]];
     const { g: geo, curve } = taperTube(T, pts, .1, .022);
     g.add(new T.Mesh(geo, M)); g.add(mk(k, k.sph(10), M, pts[5], .022));
     for (let j = 0; j < 4; j++) { const p = curve.getPointAt(.45 + j * .12); g.add(mk(k, k.sph(10), sk, [p.x * 1.03, p.y - .045 + j * .006, p.z * 1.03], [.022, .012, .022])); }
+  }
+  if (o.arms) for (const sd of [-1, 1]) {
+    const w = Math.sin(ph + (sd > 0 ? 0 : 1.2)) * .03;
+    const pts = o.arms === 'up'
+      ? [[sd * .2, hy - .26, .16], [sd * .46, hy - .22, .26], [sd * .66, hy + .06, .24], [sd * .64 + w, hy + .34, .2], [sd * .5 + w, hy + .44, .2], [sd * .43 + w, hy + .34, .22]]
+      : [[sd * .16, hy - .28, .16], [sd * .42, hy - .24 + w, .3], [sd * .47, hy - .02 + w, .32], [sd * .3, hy + .08, .4], [sd * .12, hy + .04, .42], [sd * .06, hy - .02, .42]];
+    const { g: geo, curve } = taperTube(T, pts, .1, .05);
+    g.add(new T.Mesh(geo, M)); g.add(mk(k, k.sph(14), M, pts[5], .05));
+    if (o.arms === 'up') for (let j = 0; j < 4; j++) { const p = curve.getPointAt(.42 + j * .13); g.add(mk(k, k.sph(10), sk, [p.x - sd * .012, p.y, p.z + .07 - j * .008], [.032 - j * .003, .032 - j * .003, .014])); }
   }
   if (o.restBoot) { const b = boot(k, '#2a3a64', '#ff6a5e', .9); b.position.set(-.38 * (o.back ? -1 : 1), 0, .16); b.rotation.y = .4; g.add(b); }
   return g;
@@ -326,6 +345,10 @@ function buildIsland(T, k, o) {
 export const BUILDERS = { octo: buildOcto, crab: buildCrab, turtle: buildTurtle, puffer: buildPuffer, fan: buildFan, palm: buildPalm, island: buildIsland };
 // 그림 범위 (세계 단위): 모든 자세가 같은 범위·같은 발 기준점이라 자세를 바꿔도 크기·자리가 그대로
 export const RECTS = { octo: [-.86, -.1, .86, 1.42], crab: [-.92, -.1, .92, 1.3], turtle: [-.64, -.1, .64, 1.38], puffer: [-.62, -.1, .62, 1.12], fan: [-.72, -.12, .72, 1.08], palm: [-.62, -.08, .82, 1.32] };
+// 배경 장면별 빛 (구운 배경 bd-*.js 의 light 와 같은 값) + 배경 마감(대비·채도, backdrop3d.js GRADE)과 같은 색 보정
+const SETS = {
+  mg: { filter: 'contrast(1.06) saturate(1.1)', light(L) { L.sun.color.set('#fff4e4'); L.sun.intensity = 3.6; L.hemi.color.set('#eaf6ff'); L.hemi.groundColor.set('#f0d8b8'); L.hemi.intensity = .95; L.rim.color.set('#ffe0ee'); L.rim.intensity = 1.6; return [-5, 10, 6]; } },
+};
 /** 한 장 그리기 (캐시는 clay.js 줄). key 는 부르는 쪽이 opts 로 만든 문자열 */
 export function mascotImage(kind, opts = {}, ppu = 200) {
   const b = BUILDERS[kind]; if (!b) return Promise.resolve(null);
@@ -333,6 +356,11 @@ export function mascotImage(kind, opts = {}, ppu = 200) {
   if (kind === 'island') { // 섬: 윗면 타원 비율에 맞춰 기울이고, 테두리 없이 (가장자리는 2D 파도가 감쌈)
     const e = Math.asin(opts.ratio || .52), th = opts.th || .1;
     return queueScene(key, (T, k) => b(T, k, opts), { rect: [-1.12, -(Math.sin(e) + th * Math.cos(e) + .06), 1.12, Math.sin(e) * .8 + .45], ppu, rotY: 0, tilt: e, sticker: false });
+  }
+  // set: 구운 배경 속에 서는 마스코트 — 스티커 테두리 없이, 그 장면과 같은 빛·색 보정, 바닥에 지는 부드러운 그림자까지 한 장에
+  if (opts.set) {
+    const look = SETS[opts.set] || {}, R = RECTS[kind];
+    return queueScene(key, (T, k) => b(T, k, opts), { rect: [R[0] - .22, R[1] - .1, R[2] + .4, R[3] + .06], ppu, rotY: opts.rotY ?? (opts.back ? PI : 0), tilt: opts.tilt ?? .133, sticker: false, ground: .34, light: look.light, filter: look.filter });
   }
   return queueScene(key, (T, k) => b(T, k, opts), { rect: RECTS[kind], ppu, rotY: opts.back ? PI : (opts.rotY ?? (kind === 'fan' ? 0 : -.18)), tilt: opts.tilt ?? .14, band: opts.band ?? .03 });
 }

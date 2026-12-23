@@ -46,13 +46,14 @@ window.IQ = (() => {
     const g = c.getContext('2d'); const img = g.createImageData(size, size); const r = rng(seed);
     const pts = []; for (let i = 0; i < cells; i++) pts.push([r() * size, r() * size]);
     for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
-      let d1 = 1e9, d2 = 1e9;
+      let d1 = 1e9, d2 = 1e9; const TW = Math.PI * 2 / size;   // 살짝 휘게 (반복 무늬라 이음새 없음)
+      const X = x + 9 * Math.sin(y * TW * 2 + 1) + 5 * Math.sin(y * TW * 5), Y = y + 9 * Math.sin(x * TW * 2 + 2) + 5 * Math.sin(x * TW * 4 + 1);
       for (const [px, py] of pts) for (let ox = -1; ox <= 1; ox++) for (let oy = -1; oy <= 1; oy++) {
-        const dx = x - (px + ox * size), dy = y - (py + oy * size), d = dx * dx + dy * dy;
+        const dx = X - (px + ox * size), dy = Y - (py + oy * size), d = dx * dx + dy * dy;
         if (d < d1) { d2 = d1; d1 = d; } else if (d < d2) d2 = d;
       }
-      const e = Math.sqrt(d2) - Math.sqrt(d1), a = Math.max(0, 1 - e / 4);
-      const i = (y * size + x) * 4; img.data[i] = img.data[i + 1] = img.data[i + 2] = 255; img.data[i + 3] = Math.pow(a, 2) * 200;
+      const e = Math.sqrt(d2) - Math.sqrt(d1), a = Math.max(0, 1 - e / 9);
+      const i = (y * size + x) * 4; img.data[i] = img.data[i + 1] = img.data[i + 2] = 255; img.data[i + 3] = Math.pow(a, 2.4) * 210;
     }
     g.putImageData(img, 0, 0); return c;
   }
@@ -65,11 +66,16 @@ window.IQ = (() => {
   // ── 바다 ──
   const glints = (() => { const r = rng(12345); return Array.from({ length: 170 }, () => ({ x: r(), y: r(), p: r() * 6.28, sp: 0.6 + r() * 1.6, w: 0.5 + r() })); })();
   // 바다는 부드러운 그림이라 절반 해상도로 그린 뒤 확대 (저사양 PC 대비)
-  let off = null;
+  let off = null, CAUS = null;
   /* 블렌더(Cycles)로 구운 퀴즈쇼 섬·바다 (tools/blender/quiz_island.py → public/img/quiz/*.webp)
    * 선생님 화면(mascot.js 가 있는 화면)에서만. ?bake=0 이면 끔(이 PC 에 기억, ?bake=1 로 다시 켬). 그림이 오기 전에는 예전 그림.
-   * 섬 그림 틀 = 섬 반지름 단위 [X0..X1]×[Y0..Y1] (화면 아래 +), 가운데 = 섬 윗면 가운데 (quiz_island.py 와 같은 값) */
-  const QB = { X0: -1.42, X1: 1.42, Y0: -0.80, Y1: 0.80, island: null, sea: null };
+   * 섬 그림 틀 = 섬 반지름 단위 [X0..X1]×[Y0..Y1] (화면 아래 +), 가운데 = 섬 윗면 가운데 (quiz_island.py 와 같은 값)
+   * shore(a) = 물가까지의 거리 (섬 반지름 = 1, a = 방향), ZW = 물 높이 — quiz_island.py 의 RW·ZW 와 같은 식. 파도 거품·탈락 물보라가 이 선을 따라감 */
+  const QB = { X0: -1.76, X1: 1.76, Y0: -0.98, Y1: 0.94, ZW: -0.1, island: null, sea: null,
+    shore(a) {
+      const g = (c, w) => { const P = Math.PI, d = ((a - c + P) % (2 * P) + 2 * P) % (2 * P) - P; return Math.exp(-((d / w) ** 2)); };
+      return 1.125 + 0.016 * Math.sin(3 * a + 0.6) + 0.011 * Math.sin(5 * a + 2.1) + 0.19 * g(-2.62, 0.30) + 0.18 * g(-0.47, 0.30) + 0.075 * g(2.58, 0.24) + 0.07 * g(0.60, 0.24);
+    } };
   (() => {
     const offQ = /[?&]bake=0\b/.test(location.search);
     try { if (offQ) localStorage.setItem('sumus-bake', '0'); else if (/[?&]bake=1\b/.test(location.search)) localStorage.removeItem('sumus-bake'); } catch (e) {}
@@ -84,26 +90,34 @@ window.IQ = (() => {
     if (!off || off.width !== w || off.height !== h) { off = document.createElement('canvas'); off.width = w; off.height = h; }
     const o = off.getContext('2d'); o.setTransform(k, 0, 0, k, 0, 0);
     const sea = QB.sea;
-    if (sea) {   // 구운 바다: 화면 해상도로 한 번 깔고, 물결·반짝임은 반 해상도로 만들어 반만 섞음 (그림 결은 살리고 움직임은 남김)
+    if (sea) {   // 구운 바다: 그림 한 장 + 천천히 흐르는 빛 그물 한 겹 + 햇빛 반짝임 (섞기 모드를 안 써서 예전보다 가벼움)
       const sc = Math.max(W / sea.width, H / sea.height), dw = sea.width * sc, dh = sea.height * sc;
       ctx.drawImage(sea, (W - dw) / 2, (H - dh) / 2, dw, dh);
-      waterRaw(o, W, H, t, sea);
-      ctx.save(); ctx.globalAlpha = 0.6; ctx.imageSmoothingEnabled = true; ctx.drawImage(off, 0, 0, W, H); ctx.restore();
+      const ks = Math.max(1.4, Math.min(W, H) / 330);
+      ctx.save(); ctx.globalAlpha = 0.13 + 0.03 * Math.sin(t * 0.7);
+      ctx.scale(ks, ks * 0.55); const ox = (t * 7) % 256, oy = (t * 4) % 256; ctx.translate(-ox, -oy);
+      ctx.fillStyle = CAUS || (CAUS = ctx.createPattern(tiles().caus, 'repeat')); ctx.fillRect(0, 0, W / ks + 256, H / (ks * 0.55) + 256);
+      ctx.restore();
+      drawGlints(ctx, W, H, t, 70);
       return;
     }
     waterRaw(o, W, H, t);
     ctx.save(); ctx.imageSmoothingEnabled = true; ctx.drawImage(off, 0, 0, W, H); ctx.restore();
   }
-  function waterRaw(ctx, W, H, t, base) {   // base: 구운 바다 그림 (있으면 그라데이션 대신 바탕으로)
-    const tl = tiles();
-    if (base) {
-      const sc = Math.max(W / base.width, H / base.height), dw = base.width * sc, dh = base.height * sc;
-      ctx.drawImage(base, (W - dw) / 2, (H - dh) / 2, dw, dh);
-    } else {
-    const gr = ctx.createLinearGradient(0, 0, 0, H);
-    gr.addColorStop(0, '#0a3d66'); gr.addColorStop(0.45, '#0f5e93'); gr.addColorStop(1, '#1479ad');
-    ctx.fillStyle = gr; ctx.fillRect(0, 0, W, H);
+  function drawGlints(ctx, W, H, t, n) {   // 햇빛 반짝임
+    for (let i = 0; i < n; i++) {
+      const g = glints[i], a = Math.pow(Math.max(0, Math.sin(t * g.sp + g.p)), 10);
+      if (a < 0.03) continue;
+      const y = g.y * H, persp = 0.45 + 0.75 * (y / H), x = ((g.x * W + t * 8 * persp) % W + W) % W;
+      ctx.fillStyle = `rgba(255,255,248,${a * 0.85})`;
+      ctx.beginPath(); ctx.ellipse(x, y, 7 * g.w * persp, 1.5 * persp, 0, 0, 7); ctx.fill();
     }
+  }
+  function waterRaw(ctx, W, H, t) {
+    const tl = tiles();
+    const gr = ctx.createLinearGradient(0, 0, 0, H);   // 다른 게임과 같은 밝은 청록 바다
+    gr.addColorStop(0, '#35b4cd'); gr.addColorStop(0.45, '#56cfd6'); gr.addColorStop(1, '#7fe0d6');
+    ctx.fillStyle = gr; ctx.fillRect(0, 0, W, H);
     // 물결: 두 겹의 노이즈를 반대 방향으로 흘림
     const sc = Math.max(1.2, Math.min(W, H) / 300);
     const layer = (tile, sx, sy, k, alpha, op) => {
@@ -117,20 +131,10 @@ window.IQ = (() => {
     };
     layer(tl.wave, 6, 3, 1.4, 0.55, 'overlay');
     layer(tl.wave2, -4, 5, 0.9, 0.35, 'soft-light');
-    // 햇빛 반짝임
-    ctx.save(); ctx.globalCompositeOperation = 'lighter';
-    for (const g of glints) {
-      const a = Math.pow(Math.max(0, Math.sin(t * g.sp + g.p)), 10);
-      if (a < 0.03) continue;
-      const y = g.y * H, persp = 0.45 + 0.75 * (y / H);
-      const x = ((g.x * W + t * 8 * persp) % W + W) % W;
-      ctx.fillStyle = `rgba(255,255,240,${a * 0.75})`;
-      ctx.beginPath(); ctx.ellipse(x, y, 7 * g.w * persp, 1.4 * persp, 0, 0, 7); ctx.fill();
-    }
-    ctx.restore();
+    drawGlints(ctx, W, H, t, glints.length);
     // 가장자리 어둡게
     const vg = ctx.createRadialGradient(W / 2, H * 0.6, Math.min(W, H) * 0.35, W / 2, H * 0.6, Math.max(W, H) * 0.8);
-    vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, base ? 'rgba(0,20,40,.15)' : 'rgba(0,20,40,.35)');
+    vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(0,60,90,.18)');
     ctx.fillStyle = vg; ctx.fillRect(0, 0, W, H);
   }
 
@@ -158,8 +162,34 @@ window.IQ = (() => {
     ctx.restore();
   }
 
+  // 구운 섬 둘레의 얕은 물빛 + 파도 거품 (섬 그림 '뒤'에 그려서 나무·상자를 덮지 않음). 물가 선 QB.shore 를 따라감
+  let SH = null;
+  const SN = 144;
+  function surf(ctx, cx, wy, rx, ry, t) {
+    if (!SH) SH = Array.from({ length: SN + 1 }, (_, i) => { const a = i / SN * Math.PI * 2; return [Math.cos(a), Math.sin(a), QB.shore(a), a]; });
+    const ring = (f, back) => { for (let k = 0; k <= SN; k++) { const p = SH[back ? SN - k : k], r = p[2] + f(p[3]), x = cx + p[0] * r * rx, y = wy + p[1] * r * ry; k ? ctx.lineTo(x, y) : ctx.moveTo(x, y); } ctx.closePath(); };
+    const fill = (f, col) => { ctx.fillStyle = col; ctx.beginPath(); ring(f); ctx.fill(); };
+    ctx.save();
+    // 얕은 물: 물가로 올수록 밝은 옥빛 (겹겹이)
+    for (const [g, al] of [[0.34, .10], [0.27, .12], [0.20, .15], [0.135, .20], [0.08, .28]]) fill((a) => g + 0.012 * Math.sin(a * 5 + g * 30), `rgba(205,255,238,${al})`);
+    // 멀리서 다가오는 잔물결
+    const v = (t * 0.14) % 1;
+    ctx.beginPath(); ring((a) => 0.30 - 0.20 * v + 0.010 * Math.sin(a * 11 + t)); ctx.strokeStyle = `rgba(255,255,255,${0.55 * Math.sin(Math.PI * v)})`; ctx.lineWidth = Math.max(1.5, rx * 0.008); ctx.stroke();
+    // 거품 띠: 바깥 가장자리가 들쭉날쭉, 밀려왔다 빠짐
+    const u = (Math.sin(t * 0.9) + 1) / 2;
+    const edge = (a, k) => 0.020 + 0.022 * u + k * (0.012 * Math.sin(a * 9 + t * 0.7) + 0.009 * Math.sin(a * 17 - t * 0.5) + 0.006 * Math.sin(a * 31 + 2));
+    fill((a) => edge(a, 1.1) + 0.030, 'rgba(255,255,255,.35)'); fill((a) => edge(a, 1), 'rgba(255,255,255,.96)');
+    ctx.restore();
+  }
   function drawIsland(ctx, G, simple) {
     const { cx, cy, rx, ry, th } = G; const t = now(); const tl = tiles();
+    // 블렌더로 구운 섬 (선생님 화면만): 섬 반지름(rx)에 맞춰 늘려 그림 — 카메라가 정사영이라 크기만 맞추면 모양이 같음
+    if (!simple && QB.island) {
+      const wy = cy - QB.ZW * 0.854 * rx;   // 물 높이의 화면 자리 (0.854 = cos(내려다보는 각))
+      surf(ctx, cx, wy, rx, ry, t);
+      ctx.drawImage(QB.island, cx + QB.X0 * rx, cy + QB.Y0 * rx, (QB.X1 - QB.X0) * rx, (QB.Y1 - QB.Y0) * rx);
+      return;
+    }
     if (!simple) {
       // 얕은 바다(석호) + 바닥 빛무늬
       ctx.save();
@@ -188,11 +218,6 @@ window.IQ = (() => {
         }
         ctx.restore();
       }
-    }
-    // 블렌더로 구운 섬 (선생님 화면만): 섬 반지름(rx)에 맞춰 늘려 그림 — 카메라가 정사영이라 크기만 맞추면 모양이 같음
-    if (!simple && QB.island) {
-      ctx.drawImage(QB.island, cx + QB.X0 * rx, cy + QB.Y0 * rx, (QB.X1 - QB.X0) * rx, (QB.Y1 - QB.Y0) * rx);
-      return;
     }
     // 3D 점토 섬 (선생님 화면만, /clay/mascot.js): 윗면·옆면·야자수·바위를 한 장으로 구워 둔 그림
     if (!simple && window.MASCOT) {
@@ -229,31 +254,34 @@ window.IQ = (() => {
     }
   }
 
+  // 정답 구역: 모래 위에 놓인 도톰한 점토 원판 (흰 테 + 옆면 두께 + 큰 숫자)
   // state: 'question' | 'correct' | 'wrong'
   function drawZone(ctx, G, z, i, state, t) {
     const c = ZONE[i]; const [x, y] = proj(G, z.x, z.y);
-    const zx = z.r * G.rx, zy = z.r * G.ry;
+    const zx = z.r * G.rx, zy = z.r * G.ry, hh = zy * 0.10;   // hh = 원판 두께
+    const el = (kx, ky, dy, f) => { ctx.fillStyle = f; ctx.beginPath(); ctx.ellipse(x, y + dy, zx * kx, zy * ky, 0, 0, 7); ctx.fill(); };
     ctx.save();
-    if (state === 'wrong') ctx.globalAlpha = 0.25;
+    if (state === 'wrong') ctx.globalAlpha = 0.3;
     if (state === 'correct') {
       const pulse = 1 + Math.sin(t * 6) * 0.04;
-      ctx.shadowColor = c.light; ctx.shadowBlur = G.rx * 0.1;
-      ctx.fillStyle = c.light; ctx.beginPath(); ctx.ellipse(x, y, zx * 1.12 * pulse, zy * 1.12 * pulse, 0, 0, 7); ctx.fill();
-      ctx.shadowBlur = 0;
+      ctx.shadowColor = c.light; ctx.shadowBlur = G.rx * 0.1; el(1.16 * pulse, 1.18 * pulse, 0, '#fff7c9'); ctx.shadowBlur = 0; el(1.12 * pulse, 1.13 * pulse, 0, c.light);
     }
-    ctx.fillStyle = 'rgba(255,255,255,.9)'; ctx.beginPath(); ctx.ellipse(x, y, zx * 1.04, zy * 1.06, 0, 0, 7); ctx.fill();
-    ctx.fillStyle = c.dark; ctx.beginPath(); ctx.ellipse(x, y + zy * 0.05, zx * 0.98, zy * 0.98, 0, 0, 7); ctx.fill();
-    const gr = ctx.createRadialGradient(x - zx * 0.3, y - zy * 0.45, zx * 0.05, x, y, zx);
-    gr.addColorStop(0, c.light); gr.addColorStop(0.7, c.fill); gr.addColorStop(1, c.dark);
-    ctx.fillStyle = gr; ctx.beginPath(); ctx.ellipse(x, y, zx * 0.95, zy * 0.92, 0, 0, 7); ctx.fill();
+    if (state !== 'wrong') { el(1.13, 1.14, hh * 1.5, 'rgba(110,70,20,.13)'); el(1.08, 1.09, hh * 1.3, 'rgba(110,70,20,.20)'); }   // 모래 위 그림자
+    el(1.04, 1.05, hh, '#e9dccb'); el(1.04, 1.05, 0, '#ffffff');                      // 흰 테 (두께)
+    el(0.93, 0.92, 0, c.dark);
+    ctx.save(); ctx.beginPath(); ctx.ellipse(x, y, zx * 0.93, zy * 0.92, 0, 0, 7); ctx.clip();
+    const gr = ctx.createRadialGradient(x - zx * 0.25, y - zy * 0.35, zx * 0.05, x, y, zx * 1.05);
+    gr.addColorStop(0, shade(c.fill, 0.30)); gr.addColorStop(0.55, c.fill); gr.addColorStop(1, shade(c.fill, -0.07));
+    el(0.93, 0.92, hh * 0.9, gr);                                                          // 안쪽은 살짝 파인 접시
+    ctx.restore();
     if (state === 'question') {
       const u = (t * 0.6) % 1;
-      ctx.strokeStyle = `rgba(255,255,255,${0.5 * (1 - u)})`; ctx.lineWidth = Math.max(2, G.rx * 0.008);
-      ctx.beginPath(); ctx.ellipse(x, y, zx * (0.5 + u * 0.45), zy * (0.5 + u * 0.42), 0, 0, 7); ctx.stroke();
+      ctx.strokeStyle = `rgba(255,255,255,${0.55 * (1 - u)})`; ctx.lineWidth = Math.max(2, G.rx * 0.008);
+      ctx.beginPath(); ctx.ellipse(x, y + hh * 0.5, zx * (0.5 + u * 0.4), zy * (0.5 + u * 0.38), 0, 0, 7); ctx.stroke();
     }
-    ctx.fillStyle = 'rgba(255,255,255,.28)';
-    ctx.font = `900 ${zy * 1.1}px Pretendard, sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    ctx.save(); ctx.translate(x, y); ctx.scale(1, 0.62); ctx.fillText(c.label, 0, zy * 0.08); ctx.restore();
+    ctx.font = `900 ${zy * 1.35}px Ssurround, Pretendard, sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.save(); ctx.translate(x, y + hh * 0.5); ctx.scale(1, 0.62);
+    ctx.fillStyle = shade(c.fill, -0.22); ctx.fillText(c.label, 0, zy * 0.16); ctx.fillStyle = 'rgba(255,255,255,.72)'; ctx.fillText(c.label, 0, zy * 0.08); ctx.restore();
     ctx.restore();
   }
 

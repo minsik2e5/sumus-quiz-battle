@@ -57,7 +57,8 @@ select{font:inherit}
 #lobby .small button{background:none;color:#123b66;font-weight:700;font-size:12px;padding:0;text-decoration:underline}
 
 /* 카운트다운·배너 */
-#big{position:fixed;left:50%;top:44%;transform:translate(-50%,-50%);z-index:8;font-weight:900;color:#fff;text-shadow:0 6px 0 rgba(0,0,0,.25);font-size:clamp(80px,12vw,220px);pointer-events:none}
+#big{position:fixed;left:50%;top:44%;transform:translate(-50%,-50%);z-index:8;font-weight:900;color:#fff;text-shadow:0 6px 0 rgba(0,0,0,.25);font-size:clamp(80px,12vw,220px);white-space:nowrap;pointer-events:none}
+#big.long{font-size:clamp(56px,8vw,150px)}
 .pop{animation:pop .5s cubic-bezier(.2,1.6,.4,1)}
 @keyframes pop{from{transform:translate(-50%,-50%) scale(.3);opacity:0}}
 
@@ -121,6 +122,7 @@ select{font:inherit}
 <script src="/clay/backdrop.js"></script>
 <script src="/clay/live3d.js"></script>
 <script src="/common.js"></script>
+<script src="/tags.js"></script>
 <script src="/ceremony.js"></script>
 <script>
 const $ = (s) => document.querySelector(s);
@@ -184,7 +186,7 @@ socket.on('mg:s', (arr, st) => {
   for (const id of [...players.keys()]) if (!seen.has(id)) players.delete(id);
 });
 const fx = []; // 연출: 잡힘/통과
-socket.on('mg:caught', ({ id, back }) => { const e = players.get(id); if (!e) return; fx.push({ type: back ? 'poof' : 'fall', id, z: e.dz, x: e.x, t0: performance.now() }); sfx(back ? 'boing' : 'buzz'); });
+socket.on('mg:caught', ({ id, back }) => { const e = players.get(id); if (!e) return; fx.push({ type: back ? 'poof' : 'fall', id, z: drawZ(e), x: e.px ?? e.x, t0: performance.now() }); sfx(back ? 'boing' : 'buzz'); });
 socket.on('mg:fin', ({ id, order }) => { fx.push({ type: 'fin', id, order, t0: performance.now() }); sfx('fin'); });
 
 function onPhase(prev) {
@@ -232,7 +234,7 @@ addEventListener('keydown', (e) => {
 
 let bigTimer = 0;
 function showBig(text, ms, color) {
-  const b = $('#big'); b.textContent = text; b.style.color = color || '#fff'; b.classList.remove('hidden', 'pop'); void b.offsetWidth; b.classList.add('pop');
+  const b = $('#big'); b.textContent = text; b.classList.toggle('long', String(text).length > 3); b.style.color = color || '#fff'; b.classList.remove('hidden', 'pop'); void b.offsetWidth; b.classList.add('pop');
   clearTimeout(bigTimer); bigTimer = setTimeout(() => b.classList.add('hidden'), ms);
 }
 function countdown() {
@@ -262,7 +264,9 @@ function showEnd(fresh) { // 시상식: /ceremony.js
 const cv = $('#cv'), ctx0 = cv.getContext('2d');
 let ctx = ctx0;   // 3D 캐릭터가 켜지면 캐릭터 위에 그릴 것(이름표·말풍선·효과·글자)은 LIVE3D 의 위 캔버스로 바꿔 그림
 // 실시간 3D 캐릭터 (docs/live3d.md). 카메라·빛은 구운 배경 bd-mg.js 와 같은 함수(mgCam·mgLight)를 그대로 써서 둑길 위에 정확히 선다
-if (window.LIVE3D) import('/clay/bd-mg.js').then((m) => LIVE3D.init({ kind: 'mg', under: cv,
+let STAGE = null;   // 문어 무대 치수 (bd-mg.js 와 같은 값)
+const bdMg = import('/clay/bd-mg.js').then((m) => { STAGE = m.MG_STAGE; return m; });
+if (window.LIVE3D) bdMg.then((m) => LIVE3D.init({ kind: 'mg', under: cv,
   camera: (H3, w, h, P) => m.mgCam(H3.T, w, h, P).cam,
   light: (L) => m.mgLight(L),
   shadow: { opacity: .24 } })).catch((e) => console.warn('[mg] 3D 캐릭터 준비 실패', e));
@@ -353,31 +357,34 @@ function drawBackdrop3(img, t) {
 }
 
 // ── 술래: 커다란 문어 선장 '무니' (오리지널 캐릭터) ──
+// 배경과 같은 점토 그림(테두리 없음, 같은 빛·바닥 그림자: mascots3d.js 의 set:'mg'). 세 모습이 한눈에 다르게:
+//   세는 중 = 뒷모습 + 두 팔로 눈 가림(연분홍, 작게) · 돌아봄 = 새빨개진 앞모습 + 큰 눈 + 두 팔 번쩍(크게) · 대기실 = 웃으며 인사
+const OCTO = (() => {
+  const B = { hat: 'captain', set: 'mg' }, HOT = { ...B, mood: 'look', arms: 'up', eye: 1.45, col: '#ff5d58' };
+  return { back: { ...B, mood: 'idle', arms: 'eyes', back: true, frames: 4 }, look: { ...HOT, frames: 4 }, hi: { ...B, mood: 'happy', arms: 'up', frames: 4 },
+    t1: { ...B, mood: 'idle', arms: 'eyes', rotY: 2.2 }, t2: { ...HOT, rotY: 1.1 } };
+})();
+const CRAB = { back: { back: true, y: 0.3, set: 'mg' }, warn: { mood: 'focus', claws: { L: 'up', R: 'up' }, y: 0.3, set: 'mg' }, look: { mood: 'look', claws: { L: 'up', R: 'up' }, y: 0.3, set: 'mg' } };
 function octo(cx, by, size, t) {
-  if (window.MASCOT && octo.warmed !== Math.round(size)) { // 모든 자세를 미리 (돌아볼 때 예전 그림이 번쩍이지 않게)
-    octo.warmed = Math.round(size);
-    MASCOT.warm('octo', [{ back: true, hat: 'captain', frames: 6 }, { mood: 'idle', hat: 'captain', frames: 6 }, { mood: 'look', hat: 'captain', frames: 6 }], size);
-    MASCOT.warm('crab', [{ back: true, y: 0.3 }, { mood: 'focus', claws: { L: 'up', R: 'up' }, y: 0.3 }, { mood: 'look', claws: { L: 'up', R: 'up' }, y: 0.3 }], H * 0.085);
+  const warmed = octo.warmed || [];
+  if (window.MASCOT && Math.abs((warmed[0] || 0) - size) > 1) { // 모든 자세를 미리 (돌아볼 때 예전 그림이 번쩍이지 않게)
+    octo.warmed = [size];
+    MASCOT.warm('octo', [OCTO.hi, OCTO.back, OCTO.look, OCTO.t1, OCTO.t2], size);
+    MASCOT.warm('crab', Object.values(CRAB), H * 0.085);
   }
-  const st = W8.main, since = (performance.now() - turnT0) / 1000;
-  // 도는 연출: 가로로 접혔다 펴짐
-  let face = st === 'look' || st === 'turn', sx = 1;
-  if (st === 'turn') { const u = Math.min(1, since / 0.35); sx = Math.abs(Math.cos(u * Math.PI)); face = u > 0.5; }
-  if (st === 'back' && since < 0.3) { const u = since / 0.3; sx = Math.abs(Math.cos(u * Math.PI)); face = u < 0.5; }
-  const bob = Math.sin(t * 1.6) * size * 0.01;
-  ctx.save(); ctx.translate(cx, by + bob); ctx.scale(Math.max(0.04, sx), 1);
+  const st = W8.main, now = performance.now(), since = (now - turnT0) / 1000, hello = phase.phase === 'lobby' || phase.phase === 'none';
+  // 도는 연출: 옆모습 두 장을 거쳐 실제로 몸을 돌림. 돌아본 순간 용수철처럼 커졌다가 자리 잡음
+  let pose = hello ? OCTO.hi : OCTO.back, k = hello ? 0.94 : 0.9, sq = 0;
+  if (!hello && st === 'turn') { const u = since / 0.35; pose = u < 0.22 ? OCTO.back : u < 0.5 ? OCTO.t1 : u < 0.78 ? OCTO.t2 : OCTO.look; k = 0.9 + 0.1 * Math.min(1, u); sq = u < 0.22 ? -0.07 * u / 0.22 : 0; }
+  else if (!hello && st === 'look') { pose = OCTO.look; k = 1 + 0.13 * Math.exp(-since * 6) * Math.cos(since * 20); }
+  else if (!hello && since < 0.3 && turnT0) { const u = since / 0.3; pose = u < 0.3 ? OCTO.look : u < 0.6 ? OCTO.t2 : u < 0.9 ? OCTO.t1 : OCTO.back; k = 1 - 0.1 * Math.min(1, u); }
+  if (st === 'back' && !hello) sq += 0.05 * Math.exp(-(now - sylT0) / 120);   // 한 글자 외칠 때마다 톡 튐
+  const face = pose !== OCTO.back && pose !== OCTO.t1, bob = Math.sin(t * 1.6) * 0.008;
+  ctx.save(); ctx.translate(cx, by); ctx.scale(k, k);
+  if (window.MASCOT && MASCOT.draw(ctx, 'octo', pose, 0, 0, size, { t, fps: st === 'look' && !hello ? 7 : 5, sx: 1 - sq * 0.6, sy: 1 + sq + bob })) { ctx.restore(); return; }
+  // 그림이 아직 없을 때: 예전 2D 문어
   const R = size * 0.36, hy = -size * 0.62;
   ctx.fillStyle = 'rgba(80,50,10,.25)'; ctx.beginPath(); ctx.ellipse(0, 0, size * 0.42, size * 0.07, 0, 0, 7); ctx.fill();
-  // 3D 점토 문어 그림 (/clay/mascot.js). 아직 없으면 아래 예전 그림
-  const pose = face ? { mood: st === 'look' ? 'look' : 'idle', hat: 'captain', frames: 6 } : { back: true, hat: 'captain', frames: 6 };
-  if (window.MASCOT && MASCOT.draw(ctx, 'octo', pose, 0, 0, size, { t })) {
-    if (st === 'look') { // 눈에 빨간 빛
-      ctx.globalCompositeOperation = 'lighter';
-      for (const k of [-1, 1]) { const ex = k * size * 0.13, ey = -size * 0.68, rr = size * 0.13, gl = ctx.createRadialGradient(ex, ey, 0, ex, ey, rr); gl.addColorStop(0, 'rgba(255,60,60,.55)'); gl.addColorStop(1, 'rgba(255,60,60,0)'); ctx.fillStyle = gl; ctx.beginPath(); ctx.arc(ex, ey, rr, 0, 7); ctx.fill(); }
-      ctx.globalCompositeOperation = 'source-over';
-    }
-    ctx.restore(); return;
-  }
   // 다리 8개
   for (let i = 0; i < 8; i++) {
     const a = (i / 7 - 0.5) * 2.1, sw = Math.sin(t * 2 + i) * 0.12;
@@ -419,18 +426,18 @@ function octo(cx, by, size, t) {
 }
 // ── 꽃게 술래 (3단계부터) ──
 let crabSeen = 0;
-function crab(cx, by, size, t) {
+function crab(cx, by, size, t, bg3) {
   const st = W8.crab; if (st === 'off') { crabSeen = 0; return; }
   if (!crabSeen) crabSeen = performance.now();
   const rise = Math.min(1, (performance.now() - crabSeen) / 700);
   const since = (performance.now() - crabT0) / 1000;
   const shake = st === 'warn' ? Math.sin(t * 60) * size * 0.03 : 0;
   ctx.save(); ctx.translate(cx + shake, by + (1 - rise) * size * 0.6); ctx.globalAlpha = rise;
-  // 바위
-  ctx.fillStyle = '#7d8187'; ctx.beginPath(); ctx.ellipse(0, size * 0.05, size * 0.75, size * 0.2, 0, 0, 7); ctx.fill();
-  ctx.fillStyle = '#9ea3a9'; ctx.beginPath(); ctx.ellipse(-size * 0.15, -size * 0.02, size * 0.5, size * 0.13, 0, 0, 7); ctx.fill();
+  // 바위 (3D 배경에는 바위가 그림에 있음)
+  if (!bg3) { ctx.fillStyle = '#7d8187'; ctx.beginPath(); ctx.ellipse(0, size * 0.05, size * 0.75, size * 0.2, 0, 0, 7); ctx.fill();
+  ctx.fillStyle = '#9ea3a9'; ctx.beginPath(); ctx.ellipse(-size * 0.15, -size * 0.02, size * 0.5, size * 0.13, 0, 0, 7); ctx.fill(); }
   const face = st === 'look' || st === 'warn';
-  const pose = face ? { mood: st === 'look' ? 'look' : 'focus', claws: { L: 'up', R: 'up' }, y: 0.3 } : { back: true, y: 0.3 };
+  const pose = st === 'look' ? CRAB.look : st === 'warn' ? CRAB.warn : CRAB.back;
   if (window.MASCOT && MASCOT.draw(ctx, 'crab', pose, 0, size * 0.02, size, { t })) {
     if (st === 'look') { ctx.globalCompositeOperation = 'lighter';
       for (const k of [-1, 1]) { const ex = k * size * 0.12, ey = -size * 0.69, rr = size * 0.16, gl = ctx.createRadialGradient(ex, ey, 0, ex, ey, rr); gl.addColorStop(0, 'rgba(255,60,60,.6)'); gl.addColorStop(1, 'rgba(255,60,60,0)'); ctx.fillStyle = gl; ctx.beginPath(); ctx.arc(ex, ey, rr, 0, 7); ctx.fill(); }
@@ -475,6 +482,7 @@ function palm(x, y, h, t) {
 }
 // ── 뒤에서 본 달리는 캐릭터 (말랑 동물, /clay/av.js) ──
 // opts: av(캐릭터), pose(기본 'back' 뒷모습 · 통과하면 'happy' 돌아서 기뻐함 · 잡히면 'wow'), alpha, rot, badge
+const tagger = TAGS.create(); let tags = [];   // 이름표: 모여 서도 서로 비켜서게 (/tags.js)
 function runner(x, y, s, color, t, moving, name, opts = {}) {
   const h = IQ.hash(name || color), run = t * 13 + (h % 10);
   // 3D: (x, y) = 발 자리(바닥), opts.lift = 뜬 높이. 걷기 동작은 LIVE3D(motion.js) 가 자동
@@ -486,10 +494,9 @@ function runner(x, y, s, color, t, moving, name, opts = {}) {
     ghost: opts.alpha != null && opts.alpha < 1 ? Math.max(0.05, opts.alpha) : 0, hide: opts.alpha != null && opts.alpha < 0.08, seed: h })) {
     if (opts.alpha != null && opts.alpha < 0.08) return;
     const top = y - (opts.lift || 0) - s * 1.8;
-    ctx.save(); if (opts.alpha != null) ctx.globalAlpha = opts.alpha;
-    if (name && s > 9) IQ.nameTag(ctx, x, top - s * 0.04, s * 0.95, name, color, false);
+    if (name) tags.push([opts.id, x, top, s, name, color, opts.alpha]);
     if (opts.badge) badge(x, top, s, opts);
-    ctx.restore(); return;
+    return;
   }
   y -= opts.lift || 0;
   const lift = moving ? Math.abs(Math.sin(run)) * s * 0.3 : 0;
@@ -500,7 +507,7 @@ function runner(x, y, s, color, t, moving, name, opts = {}) {
   const k = 1 - Math.min(0.5, lift / (s * 3));
   ctx.fillStyle = 'rgba(70,45,10,.25)'; ctx.beginPath(); ctx.ellipse(x, y, s * 0.6 * k, s * 0.19 * k, 0, 0, 7); ctx.fill();
   const top = AV.draw(ctx, opts.av || AV.random(name || color), x, y - lift, s * 1.8, { pose: opts.pose || 'back', sx: 2 - sy, sy, rot: moving ? Math.sin(run) * 0.06 : 0, still: !moving && !opts.pose, t: run / 13 });
-  if (name && s > 9) IQ.nameTag(ctx, x, top - s * 0.04, s * 0.95, name, color, false);
+  if (name) tags.push([opts.id, x, top, s, name, color, opts.alpha]);
   if (opts.badge) badge(x, top, s, opts);
   ctx.restore();
 }
@@ -514,47 +521,87 @@ function bubble(x, y, text, color, s) {
   ctx.beginPath(); ctx.moveTo(x - fs * 0.3, y - 1); ctx.lineTo(x, y + fs * 0.35); ctx.lineTo(x + fs * 0.3, y - 1); ctx.fill();
   ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(text, x, y - h / 2 + fs * 0.05);
 }
-// 글자판 자리: 왼쪽 위 칩(방·레벨·시간)과 오른쪽 위 막대(게임 바꾸기·리그·통과 칩) 사이에 들어가면 그 가운데,
-// 안 들어가면 두 줄 아래로 내림 (막대 폭이 상황마다 달라서 0.5초마다 다시 잼)
+// 글자판 자리: 문어 양옆으로 「무궁화 꽃이」 | 「피었습니다」 다섯 글자씩 → 문어 모자를 가리지 않음. 위쪽 막대(방·레벨 / 게임 바꾸기) 바로 아래.
+// 대기실은 왼쪽 입장 카드 때문에 문어 오른쪽에 두 줄로. 막대·카드 크기가 상황마다 달라서 0.5초마다 다시 잼
 let slot = null, slotAt = 0;
 function chantSlot() {
-  const now = performance.now();
-  if (slot && slot.W === W && slot.H === H && now - slotAt < 500) return slot;
+  const now = performance.now(), lob = phase.phase === 'lobby';
+  if (slot && slot.W === W && slot.H === H && slot.lob === lob && now - slotAt < 500) return slot;
   slotAt = now;
-  const big = Math.min(W * 0.055, H * 0.085), K = 11.62; // 글자 10칸 + 사이 9칸(0.18)
   // #hudL·#hudR 는 position:fixed 라 offsetParent 로 보임 여부를 볼 수 없음 → hidden 클래스와 크기로 판단
-  const r = (el) => { const b = el && !el.classList.contains('hidden') ? el.getBoundingClientRect() : null; return b && b.width ? b : null; };
-  const L = r(document.getElementById('hudL')), R = r(document.getElementById('hudR'));
-  const LB = r(document.getElementById('lobby')); // 대기실 왼쪽 카드도 피함
-  const m = Math.max(12, W * 0.012), lo = Math.max(L ? L.right : 0, LB ? LB.right : 0), left = lo + m, right = (R ? R.left : W) - m;
-  let box = Math.min(big, (right - left) / K), x0, y0 = H * 0.03;
-  if (box >= big * 0.8) x0 = left + (right - left - box * K) / 2; // 사이에 넉넉히 들어감
-  else { // 아래로 (대기실 카드가 있으면 그 오른쪽 공간 가운데)
-    const a = (LB ? LB.right : 0) + m, b = W - m;
-    box = Math.min(big, H * 0.075, ((b - a) * 0.95) / K);
-    x0 = (LB ? (a + b) / 2 : W / 2) - box * K / 2;
-    y0 = Math.max(L ? L.bottom : 0, R ? R.bottom : 0) + H * 0.015;
+  const r = (id) => { const el = document.getElementById(id), b = el && !el.classList.contains('hidden') ? el.getBoundingClientRect() : null; return b && b.width ? b : null; };
+  const L = r('hudL'), R = r('hudR'), LB = r('lobby'), C = r('ctrl');
+  const hud = Math.max(L ? L.bottom : 0, R ? R.bottom : 0) || H * 0.03, y0 = hud + H * 0.02, m = Math.max(12, W * 0.012);
+  const oy = octoAt()[1], size = Math.min(H * 0.3, (oy - hud - H * 0.006) / 1.22), half = size * 0.8;   // 문어 크기(모자 끝이 막대 아래), 팔 벌린 반너비
+  const G = 0.16, WG = 0.3, K5 = 5 + G * 4 + WG, pos = [];
+  let box;
+  if (lob) {
+    const a = W / 2 + half + m, w = W - m * 2 - a; box = Math.min(W * 0.05, H * 0.082, w / K5); const x0 = a + (w - box * K5) / 2;
+    for (let i = 0; i < 10; i++) { const j = i % 5; pos.push([x0 + j * box * (1 + G) + (i < 5 && j > 2 ? box * WG : 0), y0 + (i > 4 ? box * 1.24 : 0)]); }
+  } else {
+    box = Math.min(W * 0.05, H * 0.085, (W / 2 - half - m * 2) / K5); const xl = W / 2 - half - m - box * K5, xr = W / 2 + half + m;
+    for (let i = 0; i < 10; i++) { const j = i % 5; pos.push([(i < 5 ? xl : xr) + j * box * (1 + G) + (i < 5 && j > 2 ? box * WG : 0), y0]); }
   }
-  return (slot = { W, H, box, x0, y0 });
+  const p0 = pos[0], p4 = pos[4], p5 = pos[5], p9 = pos[9];
+  return (slot = { W, H, lob, box, pos, size, hud, y1: Math.max(p0[1], p9[1]) + box, cl: (p0[0] + p4[0] + box) / 2, cr: (p5[0] + p9[0] + box) / 2,
+    rects: [[p0[0], p0[1], p4[0] + box - p0[0], box], [p5[0], p5[1], p9[0] + box - p5[0], box], ...(C ? [[C.left, C.top, C.width, C.height]] : [])] });
 }
+/** 문어 발 자리(무대 윗면) [x, y, s] */
+function octoAt() { const S = STAGE || { z: 1.16, h: 0 }, [x, y, s] = P(S.z, 0); return [x, y - S.h * HW * s / 3, s]; }
 function chantHUD(t) {
-  const n = W8.syl, look = W8.main === 'look' || W8.main === 'turn';
-  const { box, x0, y0 } = chantSlot(), gap = box * 0.18;
+  const lob = phase.phase === 'lobby', n = lob ? 10 : W8.syl, look = !lob && (W8.main === 'look' || W8.main === 'turn');
+  const { box, pos } = chantSlot(), r = box * 0.26, e = Math.max(2, box * 0.075);
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.font = `900 ${box * 0.62}px Pretendard,sans-serif`;
   for (let i = 0; i < 10; i++) {
-    const on = i < n, x = x0 + i * (box + gap), pop = on && i === n - 1 ? 1 + Math.max(0, 0.25 - (performance.now() - sylT0) / 800) : 1;
-    ctx.save(); ctx.translate(x + box / 2, y0 + box / 2); ctx.scale(pop, pop);
-    ctx.fillStyle = on ? (look ? '#e2364f' : '#ffffff') : 'rgba(255,255,255,.35)';
-    IQ.roundRect(ctx, -box / 2, -box / 2, box, box, box * 0.22); ctx.fill();
-    ctx.fillStyle = on ? (look ? '#fff' : '#0b2a4a') : 'rgba(11,42,74,.35)';
-    ctx.font = `900 ${box * 0.6}px Pretendard,sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(SYL[i], 0, box * 0.03);
+    const on = i < n, pop = on && !lob && i === n - 1 ? 1 + Math.max(0, 0.25 - (performance.now() - sylT0) / 800) : 1;
+    ctx.save(); ctx.translate(pos[i][0] + box / 2, pos[i][1] + box / 2); if (pop !== 1) ctx.scale(pop, pop);
+    ctx.fillStyle = on ? (look ? '#a81632' : '#f0a9c0') : 'rgba(120,150,175,.35)'; IQ.roundRect(ctx, -box / 2, -box / 2 + e, box, box, r); ctx.fill();   // 글자판 두께
+    ctx.fillStyle = on ? (look ? '#ff3b57' : '#ffffff') : 'rgba(255,255,255,.62)'; IQ.roundRect(ctx, -box / 2, -box / 2, box, box, r); ctx.fill();
+    ctx.fillStyle = on ? (look ? '#fff' : lob ? '#FF5C93' : '#33283f') : 'rgba(90,110,135,.6)'; ctx.fillText(SYL[i], 0, box * 0.035);
     ctx.restore();
   }
-  if (W8.main === 'look') {
-    const a = 0.75 + Math.sin(t * 10) * 0.25; ctx.fillStyle = `rgba(226,54,79,${a})`;
-    ctx.font = `900 ${H * 0.09}px Pretendard,sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'top';
-    ctx.strokeStyle = '#fff'; ctx.lineWidth = H * 0.008;
-    for (const mx of [W * 0.2, W * 0.8]) { ctx.strokeText('멈춰!', mx, HZ * 0.55); ctx.fillText('멈춰!', mx, HZ * 0.55); }
+  if (!lob && W8.main === 'look') { // 멈춰! 표지판 두 개 (글자판 바로 아래 양옆)
+    const u = (performance.now() - turnT0) / 1000, k = 1 + 0.35 * Math.exp(-u * 7) * Math.cos(u * 18), img = stopSign(Math.round(H * 0.105)), { cl, cr, y1 } = chantSlot();
+    const w = img.width / DPR, h = img.height / DPR, cy = y1 + H * 0.028 + h / 2;
+    for (const [i, cx] of [cl, cr].entries()) { ctx.save(); ctx.translate(cx, cy); ctx.rotate((i ? 1 : -1) * (0.035 + Math.sin(t * 9) * 0.012)); ctx.scale(k, k); ctx.drawImage(img, -w / 2, -h / 2, w, h); ctx.restore(); }
   }
+}
+let stopC = null;
+function stopSign(h) { // 「멈춰!」 빨간 점토 표지판 (한 번 그려 두고 씀)
+  if (stopC && stopC.key === h + '|' + DPR) return stopC;
+  const c = document.createElement('canvas'), g = c.getContext('2d'), fs = h * 0.66, F = `900 ${fs}px Pretendard,sans-serif`;
+  g.font = F; const w = g.measureText('멈춰!').width + h * 0.8, p = h * 0.14;
+  c.width = Math.ceil((w + p * 2) * DPR); c.height = Math.ceil((h * 1.1 + p * 2) * DPR); g.scale(DPR, DPR); g.translate(p, p);
+  g.fillStyle = 'rgba(60,20,40,.22)'; IQ.roundRect(g, 0, h * 0.13, w, h, h * 0.36); g.fill();
+  g.fillStyle = '#b3162f'; IQ.roundRect(g, 0, h * 0.08, w, h, h * 0.36); g.fill();
+  g.fillStyle = '#fff'; IQ.roundRect(g, 0, 0, w, h, h * 0.36); g.fill();
+  g.fillStyle = '#ff3b57'; IQ.roundRect(g, h * 0.075, h * 0.075, w - h * 0.15, h * 0.85, h * 0.29); g.fill();
+  g.font = F; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#fff'; g.fillText('멈춰!', w / 2, h * 0.54);
+  c.key = h + '|' + DPR; return (stopC = c);
+}
+// 무대 전구: 세는 동안 초록 불이 한 글자마다 늘어나고, 돌아보면 전부 빨강
+const GLOW = {};
+function glow(col) { // 번지는 불빛 한 점 (한 번 그려 둠)
+  if (GLOW[col]) return GLOW[col]; const c = GLOW[col] = document.createElement('canvas'), g = c.getContext('2d'); c.width = c.height = 64;
+  const gr = g.createRadialGradient(32, 32, 0, 32, 32, 32); gr.addColorStop(0, '#ffffff'); gr.addColorStop(0.2, col); gr.addColorStop(0.38, col + 'cc'); gr.addColorStop(0.45, col + '55'); gr.addColorStop(1, col + '00');
+  g.fillStyle = gr; g.fillRect(0, 0, 64, 64); return c;
+}
+function stageLamps(t) {
+  if (!STAGE || phase.phase === 'end') return;
+  const lob = phase.phase === 'lobby' || phase.phase === 'none', red = !lob && W8.main !== 'back', L = STAGE.lamps(STAGE), Lz = 1.25 * H * 3 / HW * K;
+  for (let i = 0; i < L.length; i++) {
+    const [x, y, dz] = L[L.length - 1 - i], [px, py, s] = P(STAGE.z - dz / Lz, x), u = HW * s / 3;
+    const on = red ? (Math.sin(t * 14) > -0.4) : lob ? (Math.floor(t * 3) + i) % 3 === 0 : i <= W8.syl; if (!on) continue;
+    const r = u * (red ? 0.52 : 0.4); ctx.drawImage(glow(red ? '#ff2f4a' : lob ? '#ffc23c' : '#2fd06a'), px - r, py - y * u - r, r * 2, r * 2);
+  }
+}
+// 돌아봤을 때: 트랙이 붉게 물들고, 눈에서 나온 빛이 트랙을 훑음 (학생·이름표 아래에 깔림)
+function gaze(t, size, ox, oy) {
+  if (W8.main !== 'look' || phase.phase !== 'play') return;
+  const u = Math.min(1, (performance.now() - turnT0) / 180), [ax, ay] = P(-0.42, -1.02), [bx, by] = P(-0.42, 1.02), [cx, cy] = P(1.02, 1.02), [dx, dy] = P(1.02, -1.02);
+  poly([[ax, ay], [bx, by], [cx, cy], [dx, dy]], `rgba(255,45,75,${0.2 * u})`);
+  const ey = oy - size * 0.66, y1 = H * 0.98, g = ctx.createLinearGradient(0, ey, 0, y1); g.addColorStop(0, 'rgba(255,244,200,0)'); g.addColorStop(0.16, `rgba(255,240,190,${0.5 * u})`); g.addColorStop(0.5, `rgba(255,228,170,${0.26 * u})`); g.addColorStop(1, 'rgba(255,215,160,0)');
+  for (const sd of [-1, 1]) { const ex = ox + sd * size * 0.15, m = W / 2 + (sd * 0.5 + Math.sin(t * 1.5) * 0.42) * HW * 1.15; poly([[ex, ey], [m + HW * 0.4, y1], [m - HW * 0.4, y1]], g); }
 }
 let sylT0 = 0;
 let lbRect = null, lbAt = 0;
@@ -563,6 +610,24 @@ function lobbyRect() { // 0.5초마다 다시 잼 (창 크기·카드 표시가 
   const el = document.getElementById('lobby'), b = el && !el.classList.contains('hidden') ? el.getBoundingClientRect() : null;
   return (lbRect = b && b.width ? b : null);
 }
+
+// ── 여러 줄로 세우기 (그리기만: 서버의 거리 z·판정은 그대로) ──
+// 10명 넘으면 한 줄에 열 명쯤씩 앞뒤로 나눠 서고, 가로는 서버가 준 순서대로 고르게. 앞서거니 뒤서거니 벌어지면(진짜 등수가 보이게) 줄 간격이 저절로 사라짐
+const ROW_Z = [[0], [-0.03, 0.03], [-0.035, 0.015, 0.068], [-0.035, 0.008, 0.054, 0.104]];
+const rows = { at: 0, n: -1, f: 1, tf: 1, R: 1, z0: 0 };
+function layoutRows(now, dt) {
+  const ids = [...players.entries()].filter(([id, e]) => roster.has(id));
+  if (ids.length !== rows.n || now - rows.at > 400) {
+    rows.at = now; rows.n = ids.length;
+    const L = ids.sort((a, b) => a[1].x - b[1].x || (a[0] < b[0] ? -1 : 1)), n = L.length, R = Math.min(4, Math.max(1, Math.ceil(n / 11))), Z = ROW_Z[R - 1]; rows.R = R; rows.z0 = Z[0];
+    L.forEach(([, e], i) => { e.tx = n > 6 ? -0.9 + 1.8 * (i + 0.5) / n : e.x; e.ti = (i * (R === 4 ? 3 : R === 3 ? 2 : 1)) % R; e.tr = Z[e.ti]; });   // 옆 사람과 늘 다른 줄
+    const zs = L.map(([, e]) => e.dz).filter((z, i) => !L[i][1].fin && !L[i][1].out), m = zs.reduce((a, b) => a + b, 0) / (zs.length || 1), sd = Math.sqrt(zs.reduce((a, b) => a + (b - m) ** 2, 0) / (zs.length || 1));
+    rows.tf = phase.phase === 'play' ? Math.max(0, Math.min(1, (0.17 - sd) / 0.11)) : 1;
+  }
+  const k = 1 - Math.exp(-dt * 5); rows.f += (rows.tf - rows.f) * (1 - Math.exp(-dt * 1.5));
+  for (const [, e] of ids) { if (e.px == null) { e.px = e.tx; e.pr = e.tr; } e.px += (e.tx - e.px) * k; e.pr += (e.tr - e.pr) * k; }
+}
+const drawZ = (e) => e.dz + (e.pr || 0) * rows.f * Math.max(0, 1 - e.dz);
 
 let lastT = performance.now();
 function frame(now) {
@@ -576,26 +641,26 @@ function frame(now) {
   else { IQ.drawWater(ctx, W, H, t); sky(t); track(t); }
   // 술래들 (야자수는 3D 배경에 들어 있음)
   if (!bg3) { const [px, py] = P(1.22, -0.55); palm(px, py, H * 0.2, t); }
-  const [ox, oy, os] = P(1.16, 0); octo(ox, oy, H * 0.3, t);
-  const [kx, ky] = P(0.82, 1.55); crab(kx, ky, H * 0.085, t);
+  const [ox, oy] = octoAt(), SL = chantSlot(); if (bg3) stageLamps(t); octo(ox, oy, SL.size, t); gaze(t, SL.size, ox, oy);
+  const [kx, ky] = P(0.82, 1.55); crab(kx, ky, H * 0.085, t, bg3);
   // 여기부터는 캐릭터 위: 3D 가 켜져 있으면 위 캔버스에
   const oc = window.LIVE3D && LIVE3D.begin(W, H, DPR, { HZ, Y0, HW });
   if (oc) { oc.setTransform(ctx.getTransform()); ctx = oc; }
   // 학생들
-  const k = 1 - Math.exp(-dt * 12);
-  const list = [];
+  const list = []; tags = [];
+  layoutRows(now, dt);
   for (const [id, e] of players) {
     const info = roster.get(id); if (!info) continue;
     if (e.sb && e.sb.length) { const q = IQ.sampleBuf(e.sb); e.dz = q.a.z + (q.c.z - q.a.z) * q.u; }
     if (e.out && !fx.some(f => f.id === id && f.type === 'fall')) continue;
     list.push([id, e, info]);
   }
-  list.sort((a, b) => b[1].dz - a[1].dz);
+  list.sort((a, b) => drawZ(b[1]) - drawZ(a[1]));
   const base = H * 0.055;
   // 대기실: 왼쪽 입장(QR) 카드에 가려지지 않게, 캐릭터 줄을 카드 오른쪽 빈 공간에 세움
   const LBr = phase.phase === 'lobby' ? lobbyRect() : null, la = LBr ? LBr.right + W * 0.03 : 0, lb = LBr ? Math.min(W - W * 0.02, W * 0.95) : 0;
   for (const [id, e, info] of list) {
-    let z = e.dz, x = e.x, opts = { av: info.av, id };
+    let z = drawZ(e), x = e.px, opts = { av: info.av, id };
     if (e.fin) { z = 1.04 + (info.order % 4) * 0.012; opts.badge = String(info.order); opts.pose = 'happy'; }
     const f = fx.find(f => f.id === id && f.type === 'fall');
     if (f) { const u = (now - f.t0) / 1000; if (u > 1.6) continue; const side = x < 0 ? -1 : 1; x = f.x + side * Math.min(1, u / 0.9) * 0.9; z = f.z; opts.rot = side * Math.min(1, u / 0.6) * 1.4; opts.pose = 'wow'; opts.alpha = Math.max(0, 1 - Math.max(0, u - 0.9) / 0.6); }
@@ -607,6 +672,21 @@ function frame(now) {
     runner(sx, sy, base * s, info.color, t + (IQ.hash(id) % 100) / 10, (e.run && !e.fin) || (e.fin && false), info.name, opts);
     if (f && (now - f.t0) < 1100) bubble(sx, sy - base * s * 3.3 - lift, '잡았다!', '#e2364f', base * s * 0.55);
   }
+  // 이름표 (캐릭터보다 앞, 연출·글자판보다 뒤): 글자 크기는 빔에서 읽히는 크기 아래로 줄지 않음
+  { const mn = TAGS.sizeFor(tags.length, H), n = tags.length;
+    tagger.begin({ bounds: [LBr ? LBr.right + 8 : 8, SL.hud + 4, W - 8, H - 6], avoid: phase.phase === 'end' ? [] : [...SL.rects, [ox - SL.size * 0.4, oy - SL.size * 1.1, SL.size * 0.8, SL.size * 0.75]] });
+    // 한꺼번에 뭉쳐 달릴 때(rows.f → 1): 이름표를 줄마다 한 층씩, 가로로 부채꼴처럼 펴서 멀리 갈수록 좁아지는 길에서도 겹치지 않게. 순서는 그대로라 선이 꼬이지 않음
+    const R = Math.max(1, rows.R), per = Math.ceil(n / R), step = mn * 1.5 + 4;
+    for (const [id, x, top, s, name, color, alpha] of tags) {
+      const e = players.get(id), fs = Math.max(mn, Math.min(s * 0.46, H * (n > 24 ? 0.021 : n > 12 ? 0.024 : 0.03))); let hx = 0, hy = 0;
+      if (e && !e.fin && !LBr && n > 6 && rows.f > 0.02) {
+        const have = 1.8 * HW * s / base, need = Math.min(W * 0.9, per * mn * 4.3), f = rows.f;
+        if (need > have) hx = (x - W / 2) * (need / have - 1) * f;
+        const [, y0, s0] = P(e.dz + rows.z0 * rows.f * Math.max(0, 1 - e.dz), 0); hy = Math.min(0, y0 - base * s0 * 1.8 - (e.ti || 0) * step - top) * f;   // ti = 앞에서 몇째 줄
+      }
+      tagger.add(id, { x, top, name, color, alpha, r: s * 0.8, fs, hx, hy });
+    }
+    tagger.draw(ctx); }
   // 연출
   for (let i = fx.length - 1; i >= 0; i--) {
     const f = fx[i], u = (now - f.t0) / 1000;
@@ -623,7 +703,7 @@ function frame(now) {
   }
   // 술래가 볼 때 화면 테두리 붉게
   if (W8.main === 'look' || W8.crab === 'look') {
-    const a = 0.25 + Math.sin(t * 8) * 0.1, vg = ctx.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.35, W / 2, H / 2, Math.max(W, H) * 0.75);
+    const a = 0.42 + Math.sin(t * 8) * 0.12, vg = ctx.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.72, W / 2, H / 2, Math.hypot(W, H) * 0.52);
     vg.addColorStop(0, 'rgba(226,54,79,0)'); vg.addColorStop(1, `rgba(226,54,79,${a})`); ctx.fillStyle = vg; ctx.fillRect(0, 0, W, H);
   }
   if (phase.phase === 'play' || phase.phase === 'ready' || phase.phase === 'lobby') chantHUD(t);
