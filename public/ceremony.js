@@ -50,6 +50,7 @@
     2: { name: 'silver', c: ['#ffffff', '#dfe6ef', '#a5b2c3', '#5f6d80'], top: '#f4f7fb', txt: '#4a5668', plate: '#d6e0ec', glow: 'rgba(210,225,245,' },
     3: { name: 'bronze', c: ['#ffd9b5', '#e7a066', '#b0652e', '#6e3a14'], top: '#ffc79a', txt: '#5c2c0a', plate: '#eba26b', glow: 'rgba(240,160,100,' },
   };
+  const CANDY = { 1: '#FFC23C', 2: '#4FA3FF', 3: '#FF6286' }; // 3D 배경일 때 시상대 색 (사탕색)
   const CCOL = ['#f2c14e', '#ef4565', '#3b6cf6', '#1fb36b', '#f5a524', '#c084fc', '#7dd3fc', '#ffffff', '#ff8fd0'];
 
   /* ── CSS ── */
@@ -107,6 +108,10 @@
 .cer-btn:active{transform:translateY(2px);box-shadow:0 .1em 0 rgba(0,0,0,.4)}
 .cer-btn.primary{background:linear-gradient(180deg,#ffe07a,#f2b928);color:#3a2600}
 .cer-static *{transition:none!important;animation:none!important}
+.cer.bg3 .cer-row{background:linear-gradient(90deg,rgba(30,22,84,.86),rgba(30,22,84,.72));border-color:rgba(255,255,255,.16);box-shadow:0 .12em .4em rgba(20,10,50,.25)}
+.cer.bg3 .cer-tl{color:#fff;text-shadow:0 1px 0 rgba(20,10,60,.7),0 0 8px rgba(20,10,60,.6)}
+.cer.bg3 .cer-tl .ln{background:linear-gradient(90deg,rgba(255,255,255,.6),rgba(255,255,255,0))}
+.cer.bg3 .cer-skip{color:rgba(255,255,255,.75);text-shadow:0 1px 2px rgba(30,10,60,.8)}
 .cer-skip{position:absolute;left:16px;bottom:clamp(14px,2.2vh,24px);font-size:clamp(11px,1.6vh,15px);font-weight:800;color:rgba(255,255,255,.5);pointer-events:none;transition:opacity .4s}
 `;
   let cssDone = false;
@@ -189,6 +194,26 @@
     },
     whoosh() { if (!bus()) return; noise(0.5, 'bandpass', 400, 2400, 0.07, 0, 1.4, 0.3); },
   };
+
+  /* ── 3D 점토 배경 (/clay/backdrop.js → bd-cer.js) ──
+     밤바다 해변 무대를 한 장 구워 bgCanvas() 대신 깐다. 시상대·캐릭터·꽃가루는 그대로 2D.
+     시상식은 게임 끝에 갑자기 뜨므로, 페이지가 열리고 조금 뒤(·화면 크기가 바뀔 때) 미리 구워 둔다.
+     BACKDROP 이 없거나(?bg=2d·굽는 중·실패) 그림이 없으면 예전 2D 무대. */
+  const bgP = (W, H) => ({ hz: H * 0.5, shore: H * 0.585, gy: H * 1.3 }); // 수평선·모래 시작·세계 원점 (px). 원점은 화면 밖에 (GTAO 가 원점 둘레에 네모 얼룩을 만듦)
+  function needBackdrop() { // 페이지에 backdrop.js 가 없으면 직접 붙인다 (HTML 을 고치지 않아도 되게)
+    if (window.BACKDROP) return true;
+    if (!document.querySelector('script[src*="/clay/backdrop.js"]')) { const sc = document.createElement('script'); sc.src = '/clay/backdrop.js'; document.head.appendChild(sc); }
+    return false;
+  }
+  const viewW = () => Math.max(320, document.documentElement.clientWidth || innerWidth), viewH = () => Math.max(240, document.documentElement.clientHeight || innerHeight);
+  const dprNow = () => Math.min(2, window.devicePixelRatio || 1);
+  function bg3(W, H, D) { return needBackdrop() ? BACKDROP.get('cer', bgP(W, H), W, H, D) : null; }
+  function prebake() { if (S) return; try { bg3(viewW(), viewH(), dprNow()); } catch (e) { } }
+  { // 미리 굽기: 첫 화면이 자리 잡은 뒤 (게임 화면 첫 그림과 겹치지 않게 조금 늦게)
+    const go = () => setTimeout(() => { needBackdrop(); setTimeout(prebake, 1500); }, 2500);
+    if (document.readyState === 'complete') go(); else addEventListener('load', go);
+    let rt = 0; addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(prebake, 900); });
+  }
 
   /* ── 시작 / 끝 ── */
   function show(o) {
@@ -575,17 +600,30 @@
   function draw(t, dt) {
     const ctx = S.ctx, W = S.W, H = S.H, D = S.DPR;
     ctx.setTransform(1, 0, 0, 1, 0, 0);
-    if (!S.bg) S.bg = bgCanvas();
-    ctx.drawImage(S.bg, 0, 0);
+    // 3D 배경: 준비되면 쓰고, 시상식 도중에 준비되면 0.6초 동안 서서히 바꾼다
+    const img = bg3(W, H, D);
+    if (img && S.b3t == null) S.b3t = S.b3a != null ? performance.now() : performance.now() - 1e4;
+    S.b3a = img ? clamp((performance.now() - S.b3t) / 600, 0, 1) : 0;
+    if (S.root.classList.contains('bg3') !== S.b3a > 0) S.root.classList.toggle('bg3', S.b3a > 0);
+    if (S.b3a < 1) { if (!S.bg) S.bg = bgCanvas(); ctx.drawImage(S.bg, 0, 0); }
+    if (img) { ctx.globalAlpha = S.b3a; ctx.drawImage(img, 0, 0, S.cv.width, S.cv.height); ctx.globalAlpha = 1; }
     ctx.setTransform(D, 0, 0, D, 0, 0);
-    const L = cur(), tl = S.tl, won = tl.win != null && t >= tl.win;
-    // 반짝이는 별
-    for (const s of S.stars) { const a = 0.25 + 0.55 * Math.max(0, Math.sin(t * s.sp + s.p)); ctx.fillStyle = `rgba(255,240,210,${a})`; ctx.beginPath(); ctx.arc(s.x * W, s.y * H, s.r, 0, 7); ctx.fill(); }
-    // 바닥
+    const L = cur(), tl = S.tl, won = tl.win != null && t >= tl.win, b3 = S.b3a;
+    // 반짝이는 별 (3D 배경이면 하늘 위쪽만)
+    const skyY = bgP(W, H).hz * 0.8;
+    for (const s of S.stars) {
+      const y = s.y * H; if (b3 >= 1 && y > skyY) continue;
+      const a = (0.25 + 0.55 * Math.max(0, Math.sin(t * s.sp + s.p))) * (y > skyY ? 1 - b3 : 1); ctx.fillStyle = `rgba(255,240,210,${a})`; ctx.beginPath(); ctx.arc(s.x * W, y, s.r, 0, 7); ctx.fill();
+    }
+    // 바닥 (3D 배경이면 모래가 바닥)
     const floor = L ? L.floor : S.y1;
-    let fg = ctx.createLinearGradient(0, floor - H * 0.02, 0, H); fg.addColorStop(0, '#1d1640'); fg.addColorStop(1, '#07061a');
-    ctx.fillStyle = fg; ctx.fillRect(0, floor - 1, W, H - floor + 1);
-    ctx.fillStyle = 'rgba(255,220,140,.18)'; ctx.fillRect(0, floor - 1, W, 2);
+    if (b3 < 1) {
+      ctx.globalAlpha = 1 - b3;
+      let fg = ctx.createLinearGradient(0, floor - H * 0.02, 0, H); fg.addColorStop(0, '#1d1640'); fg.addColorStop(1, '#07061a');
+      ctx.fillStyle = fg; ctx.fillRect(0, floor - 1, W, H - floor + 1);
+      ctx.fillStyle = 'rgba(255,220,140,.18)'; ctx.fillRect(0, floor - 1, W, 2);
+      ctx.globalAlpha = 1;
+    }
     ctx.save(); ctx.globalCompositeOperation = 'lighter';
     // 1등 뒤 빛줄기
     if (L && won) {
@@ -613,7 +651,10 @@
     ctx.restore();
     // 시상대 + 캐릭터
     if (L) {
-      for (const r of [3, 2, 1]) if (L.cols[r]) drawBlock(ctx, L, r, t);
+      for (const r of [3, 2, 1]) if (L.cols[r]) {
+        if (b3 < 1) drawBlock(ctx, L, r, t);
+        if (b3 > 0) { ctx.globalAlpha = b3; drawCandyBlock(ctx, L, r, t); ctx.globalAlpha = 1; }
+      }
       for (const r of [3, 2, 1]) if (L.cols[r]) drawPerson(ctx, L, r, t);
       // 이름표 위치
       for (const r of S.order) {
@@ -696,6 +737,72 @@
     if (lit < 1) { ctx.fillStyle = 'rgba(6,6,26,.45)'; ctx.beginPath(); ctx.moveTo(cx - bw / 2, top); ctx.lineTo(cx - bw / 2 + d * 0.8, top - d); ctx.lineTo(cx + bw / 2 - d * 0.8, top - d); ctx.lineTo(cx + bw / 2, top); ctx.lineTo(cx + bw / 2, bot); ctx.lineTo(cx - bw / 2, bot); ctx.closePath(); ctx.fill(); }
     ctx.restore();
   }
+  // 3D 배경용 시상대: 사탕색 점토 블록 + 하얀 윗판 + 하얀 별 안에 순위 숫자 (bd-cer 시안과 같은 모양)
+  function rrect(ctx, x, y, w, h, rad) {
+    rad = Math.max(0, Math.min(rad, w / 2, h / 2)); ctx.beginPath();
+    ctx.moveTo(x + rad, y); ctx.arcTo(x + w, y, x + w, y + h, rad); ctx.arcTo(x + w, y + h, x, y + h, rad); ctx.arcTo(x, y + h, x, y, rad); ctx.arcTo(x, y, x + w, y, rad); ctx.closePath();
+  }
+  function starPath(ctx, x, y, R, ri) { ctx.beginPath(); for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, rr = i % 2 ? ri : R; ctx.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr); } ctx.closePath(); }
+  function drawCandyBlock(ctx, L, r, t) {
+    const col = CANDY[r], cx = L.cx[r], bw = L.cw * 0.86, top = blockTop(L, r), bot = L.floor, d = L.dpt, h = bot - top, x0 = cx - bw / 2;
+    const lit = S.tl.reveal[r] != null && t >= S.tl.reveal[r];
+    const sh = Math.max(4, Math.min(d * 0.62, h * 0.2)), rad = Math.min(bw * 0.07, h * 0.18), ex = bw * 0.025;
+    ctx.save();
+    // 모래 위 접촉 그림자
+    const sg0 = ctx.createRadialGradient(cx, bot, 0, cx, bot, bw * 0.66);
+    sg0.addColorStop(0, 'rgba(110,50,80,.42)'); sg0.addColorStop(0.7, 'rgba(110,50,80,.16)'); sg0.addColorStop(1, 'rgba(110,50,80,0)');
+    ctx.fillStyle = sg0; ctx.save(); ctx.translate(cx, bot); ctx.scale(1, Math.max(6, d * 0.9) / (bw * 0.66)); ctx.translate(-cx, -bot); ctx.beginPath(); ctx.arc(cx, bot, bw * 0.66, 0, 7); ctx.fill(); ctx.restore();
+    // 몸통 (왼쪽 위에서 빛)
+    const bg = ctx.createLinearGradient(x0, 0, x0 + bw, 0);
+    bg.addColorStop(0, IQ_shade(col, -0.2)); bg.addColorStop(0.07, IQ_shade(col, 0.1)); bg.addColorStop(0.3, IQ_shade(col, 0.2)); bg.addColorStop(0.62, col); bg.addColorStop(0.93, IQ_shade(col, -0.14)); bg.addColorStop(1, IQ_shade(col, -0.3));
+    rrect(ctx, x0, top, bw, h, rad); ctx.fillStyle = bg; ctx.fill();
+    ctx.save(); ctx.clip();
+    const vg = ctx.createLinearGradient(0, top, 0, bot); vg.addColorStop(0, 'rgba(60,20,60,.22)'); vg.addColorStop(0.16, 'rgba(60,20,60,0)'); vg.addColorStop(0.72, 'rgba(60,20,60,0)'); vg.addColorStop(1, 'rgba(70,20,60,.3)');
+    ctx.fillStyle = vg; ctx.fillRect(x0, top, bw, h);
+    // 지나가는 반짝임
+    const ph = ((t * 0.35 + r * 0.31) % 1.6) - 0.3;
+    if (ph > -0.3 && ph < 1.3) {
+      const sx = x0 + ph * bw, g2 = ctx.createLinearGradient(sx - bw * 0.15, 0, sx + bw * 0.15, 0);
+      g2.addColorStop(0, 'rgba(255,255,255,0)'); g2.addColorStop(0.5, 'rgba(255,255,255,.28)'); g2.addColorStop(1, 'rgba(255,255,255,0)');
+      ctx.fillStyle = g2; ctx.transform(1, 0, -0.35, 1, (top + bot) / 2 * 0.35, 0); ctx.fillRect(sx - bw * 0.2, top, bw * 0.4, h);
+    }
+    ctx.restore();
+    // 하얀 윗판: 앞면 + 윗면
+    const sx0 = x0 - ex, sw = bw + ex * 2, ins = d * 0.8;
+    rrect(ctx, sx0, top - sh * 0.35, sw, sh, Math.min(sh * 0.45, rad));
+    const fg = ctx.createLinearGradient(0, top - sh * 0.35, 0, top + sh * 0.65); fg.addColorStop(0, '#fbf7ff'); fg.addColorStop(1, '#ddd2ec');
+    ctx.fillStyle = fg; ctx.fill();
+    const ty = top - sh * 0.35, tr = Math.min(d * 0.35, sh * 0.6);
+    ctx.beginPath(); ctx.moveTo(sx0 + tr, ty + 0.5); ctx.lineTo(sx0 + sw - tr, ty + 0.5); ctx.lineTo(sx0 + sw - ins, ty - d); ctx.lineTo(sx0 + ins, ty - d); ctx.closePath();
+    const tg = ctx.createLinearGradient(0, ty - d, 0, ty); tg.addColorStop(0, '#f1ecfb'); tg.addColorStop(1, '#ffffff');
+    ctx.fillStyle = tg; ctx.strokeStyle = tg; ctx.lineJoin = 'round'; ctx.lineWidth = tr * 1.2; ctx.stroke(); ctx.fill();
+    // 윗판 아래 그늘
+    const ug = ctx.createLinearGradient(0, top + sh * 0.65, 0, top + sh * 0.65 + Math.max(4, h * 0.08)); ug.addColorStop(0, 'rgba(70,20,70,.28)'); ug.addColorStop(1, 'rgba(70,20,70,0)');
+    ctx.fillStyle = ug; ctx.fillRect(x0 + 1, top + sh * 0.65, bw - 2, Math.max(4, h * 0.08));
+    // 하얀 별 + 순위 숫자
+    const bodyT = top + sh * 0.65, bh = bot - bodyT, R = Math.min(bh * 0.4, bw * 0.2);
+    if (R > 8) {
+      const sy = bodyT + bh * 0.5 + R * 0.06;
+      ctx.lineJoin = 'round'; ctx.lineWidth = R * 0.2;
+      starPath(ctx, cx + R * 0.04, sy + R * 0.09, R, R * 0.5); ctx.fillStyle = ctx.strokeStyle = IQ_shade(col, -0.32); ctx.globalAlpha *= 0.7; ctx.stroke(); ctx.fill(); ctx.globalAlpha /= 0.7;
+      starPath(ctx, cx, sy, R, R * 0.5); const stg = ctx.createLinearGradient(0, sy - R, 0, sy + R); stg.addColorStop(0, '#ffffff'); stg.addColorStop(1, '#efe8f6');
+      ctx.fillStyle = ctx.strokeStyle = stg; ctx.stroke(); ctx.fill();
+      const fs = R * 0.78; ctx.font = `900 ${fs}px Pretendard, sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillStyle = IQ_shade(col, -0.18); ctx.fillText(String(r), cx, sy + R * 0.1);
+    }
+    if (!lit) { // 아직 발표 전: 어둡게
+      ctx.fillStyle = 'rgba(28,18,72,.45)'; rrect(ctx, x0, top, bw, h, rad); ctx.fill();
+      ctx.beginPath(); ctx.moveTo(sx0 + tr, ty); ctx.lineTo(sx0 + sw - tr, ty); ctx.lineTo(sx0 + sw - ins, ty - d); ctx.lineTo(sx0 + ins, ty - d); ctx.closePath(); ctx.fill();
+      rrect(ctx, sx0, top - sh * 0.35, sw, sh, Math.min(sh * 0.45, rad)); ctx.fill();
+    }
+    ctx.restore();
+  }
+  // #rrggbb 를 밝게(+)/어둡게(-)
+  function IQ_shade(hex, a) {
+    const n = parseInt(hex.slice(1), 16); let rr = n >> 16, gg = (n >> 8) & 255, bb = n & 255;
+    const f = (v) => Math.round(a >= 0 ? v + (255 - v) * a : v * (1 + a));
+    return `rgb(${f(rr)},${f(gg)},${f(bb)})`;
+  }
   function drawPerson(ctx, L, r, t) {
     const tr = S.tl.reveal[r]; if (tr == null || t < tr - 0.42) return;
     const e = S.podium[r - 1], s = L.s, x = L.cx[r], fy = feetY(L, r), H = S.H, won = S.tl.win != null && t >= S.tl.win;
@@ -743,7 +850,7 @@
     const W = S.W, H = S.H, n = Math.ceil(W / 40), base = H + 4, hh = Math.min(H * 0.07, 60);
     ctx.save();
     for (let row = 0; row < 2; row++) {
-      ctx.fillStyle = row ? '#0b0a1e' : '#15123a';
+      ctx.fillStyle = S.b3a > 0.5 ? (row ? '#2a1d5e' : '#3d2c7c') : (row ? '#0b0a1e' : '#15123a'); // 3D 해변이면 보랏빛 관중
       for (let i = 0; i <= n; i++) {
         const x = (i + (row ? 0.5 : 0)) * (W / n), seed = (i * 7.3 + row * 3.1) % 1;
         const amp = won ? hh * 0.18 : hh * 0.04, b = Math.abs(Math.sin(t * (won ? 6 : 2) + i * 1.7 + row)) * amp;

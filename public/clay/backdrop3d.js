@@ -1,5 +1,5 @@
 // backdrop3d.js — 선생님 화면(빔) 배경을 three.js 점토로 "한 장" 굽는다. 게임은 그 그림을 drawImage 로 깔고 그 위에 2D 로 그린다.
-// 고급 마감: 접촉 그림자(GTAO) · 빛 번짐(bloom) · 색 보정·가장자리 어둡게 · 위쪽(먼 곳) 흐림(미니어처 초점)
+// 고급 마감: 부드러운 그림자 · 빛 번짐(bloom) · 색 보정·가장자리 어둡게 · 위쪽(먼 곳) 흐림(미니어처 초점)
 // 학생 폰에서는 쓰지 않는다 (무겁다). 한 화면 크기에 한 번만 굽고, 화면 크기가 바뀌면 다시 굽는다.
 //
 // render(kind, P, w, h) → canvas(w×h)   P = 게임이 넘겨 주는 배치 값(px). 장면마다 아래 SCENES[kind] 참고.
@@ -9,7 +9,6 @@ import { clayKit, clayLook, lighter } from './clay.js';
 import { BUILDERS } from './mascots3d.js';
 import { EffectComposer } from './jsm/postprocessing/EffectComposer.js';
 import { RenderPass } from './jsm/postprocessing/RenderPass.js';
-import { GTAOPass } from './jsm/postprocessing/GTAOPass.js';
 import { UnrealBloomPass } from './jsm/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from './jsm/postprocessing/OutputPass.js';
 import { ShaderPass } from './jsm/postprocessing/ShaderPass.js';
@@ -73,7 +72,7 @@ function hill(x, y, z, sx, sy, sz, col) { return mk(k.sph(40), k.clay(col), [x, 
 // ── 정사영(앞에서 비스듬히 내려다봄) 카메라: 화면 px 와 세계를 맞춘다 ──
 // 세계 1 = u px. 세계 원점 (0,0,0) = 화면 (W/2, gy). 바닥(y=0) 위 깊이 z 는 화면에서 -z·sin(e)·u 만큼 위, 높이 y 는 y·cos(e)·u 만큼 위.
 function orthoCam(W, H, u, gy, e) {
-  const cam = new T.OrthographicCamera(-W / 2 / u, W / 2 / u, gy / u, -(H - gy) / u, .1, 400);
+  const cam = new T.OrthographicCamera(-W / 2 / u, W / 2 / u, gy / u, -(H - gy) / u, 60, 260);   // 가까운·먼 면을 좁게: 깊이 정밀도 (AO)
   const fwd = new T.Vector3(0, -Math.sin(e), -Math.cos(e));
   cam.position.copy(fwd.clone().multiplyScalar(-150)); cam.up.set(0, 1, 0); cam.lookAt(0, 0, 0);
   return cam;
@@ -180,16 +179,12 @@ export async function render(kind, P, w, h, { hq = true, ss = 1.25 } = {}) {
     const comp = new EffectComposer(r, new T.WebGLRenderTarget(bw, bh, { type: T.HalfFloatType, samples: 4 }));
     comp.setPixelRatio(1); comp.setSize(bw, bh);
     comp.addPass(new RenderPass(scene, out.cam));
-    const ao = new GTAOPass(scene, out.cam, bw, bh);
-    ao.updateGtaoMaterial({ radius: .5, distanceExponent: 1.5, thickness: 1, scale: 1.1, samples: 16 }); ao.blendIntensity = .85;
-    const ov = ao.overrideVisibility.bind(ao);   // 반투명·평면 그림은 AO 계산에서 뺀다 (검은 네모 방지)
-    ao.overrideVisibility = function () { ov(); scene.traverse((o) => { if (o.isSprite || (o.isMesh && o.material && (o.material.transparent || o.material.isMeshBasicMaterial))) o.visible = false; }); };
-    comp.addPass(ao);
+    // (GTAO 접촉 그림자는 뺐다: 정사영 카메라에서 원점 둘레에 네모 얼룩·세로 띠를 만든다)
     comp.addPass(new UnrealBloomPass(new T.Vector2(bw, bh), .14, .5, .93));
     comp.addPass(new OutputPass());
     comp.addPass(new ShaderPass(GRADE));
     comp.render();
-    comp.dispose(); ao.dispose && ao.dispose();
+    comp.dispose();
   }
   // 줄이기 + 먼 곳 흐림
   const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d');
