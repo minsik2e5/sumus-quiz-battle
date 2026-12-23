@@ -31,17 +31,17 @@
     #gameSwitch > button:hover{background:rgba(255,255,255,.14);color:#fff}
     #gameSwitch > button.on{background:#f2c14e;color:#2b1d00;cursor:default}
     #gameSwitch > button.on b{background:rgba(0,0,0,.15)}
-    #gameSwitch > button.more.open{background:rgba(255,255,255,.2);color:#fff}
+    html body #gameSwitch > button.more.open{background:var(--c-soft,rgba(255,255,255,.2));color:var(--c-ink,#fff)}
     #gameSwitch button:disabled{opacity:.6;cursor:wait}
-    #gsPanel{position:absolute;right:0;top:calc(100% + 8px);z-index:200;display:none;grid-template-columns:repeat(2,minmax(180px,1fr));gap:8px;padding:12px;border-radius:18px;background:#0b2a4a;border:3px solid #f2c14e;box-shadow:0 14px 40px rgba(0,0,0,.45)}
+    #gsPanel{position:absolute;right:0;top:calc(100% + 10px);z-index:200;display:none;grid-template-columns:repeat(2,minmax(190px,1fr));gap:8px;padding:14px;border-radius:24px;background:#fff;box-shadow:0 6px 0 var(--c-lip,#dde5ee),0 24px 50px -14px rgba(20,20,50,.55)}
     #gsPanel.on{display:grid}
-    #gsPanel .h{grid-column:1/-1;color:#ffe79a;font-weight:900;font-size:14px;padding:2px 4px 4px;display:flex;justify-content:space-between;gap:12px}
-    #gsPanel .h small{color:#9fb6d3;font-weight:700;font-size:12px}
-    #gsPanel button{border:0;cursor:pointer;font:inherit;display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:12px;background:rgba(255,255,255,.08);color:#fff;font-weight:800;font-size:16px;text-align:left}
-    #gsPanel button:hover{background:rgba(255,255,255,.2)}
-    #gsPanel button.on{background:#f2c14e;color:#2b1d00;cursor:default}
+    html body #gameSwitch #gsPanel .h{grid-column:1/-1;color:var(--c-ink,#0b2a4a);font-family:var(--f-disp,inherit);font-weight:900;font-size:16px;padding:2px 4px 4px;display:flex;justify-content:space-between;align-items:baseline;gap:12px}
+    #gsPanel .h small{color:var(--c-sub,#6b7c93);font-family:Pretendard,sans-serif;font-weight:700;font-size:12px}
+    html body #gameSwitch #gsPanel button{border:0;cursor:pointer;display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:14px;background:var(--c-soft,#eef2f7);color:var(--c-ink,#0b2a4a);font-size:17px;text-align:left;box-shadow:0 3px 0 var(--c-lip,#dde5ee)}
+    html body #gameSwitch #gsPanel button:hover{filter:brightness(.97)}
+    html body #gameSwitch #gsPanel button.on{background:var(--c-pink,#f2c14e);color:#fff;cursor:default;box-shadow:0 3px 0 var(--c-pink-d,#d9a21b)}
     #gsPanel button i{font-style:normal;font-size:22px;width:28px;text-align:center}
-    #gsPanel button b{font-size:12px;opacity:.7;min-width:22px}
+    html body #gameSwitch #gsPanel button b{font-size:12px;opacity:.75;min-width:22px;background:none;color:inherit}
     @media (max-width:760px){#gameSwitch > button span{display:none}}`;
     document.head.appendChild(css);
 

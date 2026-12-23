@@ -7,6 +7,7 @@
 <title>줄다리기 — SUMUS ISLAND</title>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
 <link rel="stylesheet" href="/g/theme.css">
+<link rel="stylesheet" href="/clay/candy.css">
 <style>
 #tw{position:absolute;inset:0;display:flex;flex-direction:column}
 #teamBar{flex:0 0 auto;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 12px;font-weight:900;font-size:17px;color:#fff;background:#334}
@@ -58,7 +59,8 @@ PK.init({
   onJoined: () => { render(); },
   onPhase: (p, prev) => {
     if (p.phase === 'ready' && prev !== 'ready') { const t = myTeam(); PK.fx(`${TEAM[t].e} ${TEAM[t].name} 팀!`, TEAM[t].cls); roundRes = null; }
-    if (p.phase === 'play' && prev !== 'play') { roundRes = null; rope = { x: 0, vel: 0, t: 0 }; dispX = 0; q = null; lockUntil = 0; }
+    if (p.phase === 'play' && prev !== 'play') { roundRes = null; rope = { x: 0, vel: 0, t: 0 }; dispX = 0; }
+    if (p.phase === 'break') { q = null; lockUntil = 0; } // 다음 판 문제는 판 시작 직전에 따로 옴
     if (p.phase === 'lobby') { roundRes = null; q = null; }
     render();
   },

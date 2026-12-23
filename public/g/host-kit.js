@@ -62,9 +62,9 @@ window.HK = (() => {
     const st = document.createElement('style'); st.textContent = CSS; document.head.appendChild(st);
     document.body.classList.add('th-body', 'th-host');
     const html = `
-    <div id="hudL"><div class="th-chip">방 <b id="hPin">----</b></div><div class="th-chip" id="hTitle">${o.emoji || ''} PART ${o.no} · ${esc(o.title)}</div></div>
+    <div id="hudL"><div class="th-chip chip">방 <b id="hPin">----</b></div><div class="th-chip chip" id="hTitle">${o.emoji || ''} PART ${o.no} · ${esc(o.title)}</div></div>
     <div id="hudR"><button class="ibtn" id="muteBtn" title="소리">🔊</button><button class="ibtn" id="fsBtn" title="전체 화면">⛶</button></div>
-    <div id="ctrl" class="hidden"><button class="th-btn ghost" id="stopBtn">그만하고 결과 보기</button><button class="th-btn ghost" id="resetBtn">대기실로</button></div>
+    <div id="ctrl" class="hidden"><button class="th-btn btn ghost" id="stopBtn">그만하고 결과 보기</button><button class="th-btn btn ghost" id="resetBtn">대기실로</button></div>
     <div id="hkBig" class="th-banner hidden"></div>
     <div id="conn" class="hidden">서버와 다시 연결하는 중…</div>
     <section id="lobby" class="th-card hidden">
@@ -76,7 +76,7 @@ window.HK = (() => {
       ${o.how ? `<div class="how">${o.how}</div>` : ''}
       <div class="small">테스트: <button id="bot10">봇 10명 추가</button><button id="botClr">봇 지우기</button><span id="lExtra"></span></div>
       <div class="err" id="lErr"></div>
-      <div class="row"><button class="th-start" id="startBtn">${esc(o.startLabel || '시작!')} <span style="font-size:.6em;opacity:.6">Space</span></button></div>
+      <div class="row"><button class="th-start start" id="startBtn">${esc(o.startLabel || '시작!')} <span style="font-size:.6em;opacity:.6">Space</span></button></div>
     </section>`;
     document.body.insertAdjacentHTML('beforeend', html);
   }
