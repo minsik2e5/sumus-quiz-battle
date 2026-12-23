@@ -32,6 +32,7 @@
 - 무궁화 배경(산호 둑길 + 야자수 문어 섬): `tools/blender/stage/bake_mg.py` 로 구움(카메라 = 게임 원근 그대로, 끝나면 px 차이를 스스로 검사) → `public/img/baked/mg/bg.webp`. mg-host.html 이 `BAKED.get('mg/bg')` 로 화면에 꽉 늘려 그림(비율이 달라도 트랙 자리 그대로). 그림이 없거나 `?bake=0` 이면 예전 배경(bd-mg.js)
 - 의자 뺏기 무대(회전목마)는 구운 조각 + 실시간: `tools/blender/stage/bake_ch_nc_rx.py <조각> <배율> <샘플>` → `… webp <조각>` → `public/img/baked/ch/`(bg·stage·chair·note). 카메라 값은 파이썬 `CH` 와 ch-host.html `CAM`(`public/clay/bakecam.js`)이 같아야 함. 전구 불빛·의자·걷는 자리는 게임이 그리고, 지붕·기둥은 위 캔버스에 한 번 더 그려 학생 앞에 옴. `?bake=0` = 예전 배경
 - 눈치게임 광장(조개 모자이크 + 돌계단 응원석)도 같은 스크립트(`nc.bg·stage·fan·ball`, 파이썬 `NC`·`NT` = nc-host.html `CAM`·`STEP`). 살아 있는 사람은 광장 1~3줄, 지난 판까지 탈락한 사람은 돌계단에 앉음(`place()`), 판 결과는 까닭별 한 줄씩
+- 반응속도 결투 나무 무대도 같은 스크립트(`rx.bg·stage`, 파이썬 `RX`·`RLX/RLY/RLZ` = rx-host.html `CAM`·`rig()`). 신호등 몸통만 굽고 불은 `#lamp.b3`(DOM, 전환 효과 없음 = 즉시), 신호를 기다리는 동안 장식 전구는 꺼 둠
 - 홈(/) 게임 고르기: 그림 타일 10개 → 고른 게임 설정만 크게, 「수업 방 열기」는 아래 막대에 늘 보임. 타일 그림 `public/img/home/<id>.webp` 는 `node tools/shoot-home.js` 로 실제 게임 화면을 찍어 만듦(새 게임이면 다시 돌리기)
 - 학생 폰 모양: `public/clay/candy-phone.css` 한곳(흰 카드·번호 동그라미·큰 버튼, 폰 화면 10개에 맨 마지막으로 얹음, 새 게임은 phone-kit.js 가 자동으로 불러 줌). 글자 강조는 색 대신 `<b class="hy|hr|hg|hb">`(노랑 형광펜·빨강·초록·파랑)
 - 폰 배경 그림: `tools/blender/phone_bg.py`(블렌더 PNG) → `BG=<폴더> node tools/bake-phone-bg.js phone`(마스코트 얹기) → `public/img/phone/<id>.webp` 장당 약 50KB. 폰 퀴즈쇼 섬은 `node tools/bake-phone-bg.js island`(퀴즈쇼 섬을 다시 구우면 이것도 다시), 의자 뺏기 조개는 `phone_bg.py -- shell`. 폰에서 실시간 3D 는 안 돌림

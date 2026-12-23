@@ -194,7 +194,7 @@ function stepBeat(now, sub, idle) {   // 음악이 흐르면 노래 박자, 대�
 }
 function lampAt(i, now, sub, idle) {  // 전구 i 의 밝기 0~1
   if (sub === 'seat') return 0.75 + 0.25 * Math.sin(now / 45);                       // 앉아라! = 모두 켜짐
-  if (sub === 'music' || idle) { const on = (i + beat.n) % 3 === 0; return on ? 1 - Math.min(0.45, (now - beat.at) / 500) : 0.1; }
+  if (sub === 'music' || idle) { const on = (i + beat.n) % 3 === 0; return on ? 1 - Math.min(0.45, (now - beat.at) / 500) : 0; }
   return 0;                                                                            // 음악이 멈추면 꺼짐
 }
 function drawLamp(g, c, x, y, r, a) { if (a < 0.03) return; g.globalAlpha = a; g.drawImage(GLOW[c], x - r, y - r, r * 2, r * 2); }

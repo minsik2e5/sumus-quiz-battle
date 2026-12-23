@@ -43,6 +43,20 @@
 #rres.show{animation:rr .5s cubic-bezier(.2,1.5,.4,1)}
 @keyframes rr{0%{opacity:0;transform:translateX(-50%) scale(.6)}100%{opacity:1;transform:translateX(-50%)}}
 body.res #lamp{opacity:0}
+/* 구운 나무 무대: 무대 위 큰 신호등에 불이 들어온다. #lamp = 신호등 몸통 자리(--lx~--lh 는 rig() 가 넣음), 안쪽 동그라미 = 켜진 불(왼쪽 빨강 ✋ · 가운데 준비/물고기 · 오른쪽 초록 ⚡), 몸통 둘레도 같은 색으로 빛남 */
+#lamp.b3{left:var(--lx);top:var(--ly);width:var(--lw);height:var(--lh);transform:none;transition:none;border:0;background:none;border-radius:calc(var(--lh)*.14);box-shadow:none}
+#lamp.b3>div{position:absolute;left:calc(50% + var(--lg)*var(--n,0));top:50%;width:var(--ld);height:var(--ld);transform:translate(-50%,-50%) scale(var(--z,1.12));border-radius:50%;display:grid;place-content:center;text-shadow:0 .06em .12em rgba(0,0,0,.35)}
+#lamp.b3 .e{font-size:calc(var(--ld)*.42)} #lamp.b3 .t{font-size:calc(var(--ld)*.17);margin-top:0;white-space:nowrap}
+#lamp.b3>div{background:radial-gradient(circle at 36% 28%,#fff6d0,#ffc93c 58%,#d08a10);color:#4a2e00;text-shadow:none}
+#lamp.b3.wait>div{--n:-1;color:#fff;background:radial-gradient(circle at 36% 28%,#ffb3bd,#ff3355 52%,#c3122f)}
+#lamp.b3.fake>div{--z:1.3;color:#fff;background:radial-gradient(circle at 36% 28%,#c3dcff,#3d7bff 55%,#1c49b8)}
+#lamp.b3.go>div{--n:1;--z:1.36;color:#fff;background:radial-gradient(circle at 36% 28%,#d8ffe6,#1fdc68 52%,#0a9a42);box-shadow:0 0 0 calc(var(--ld)*.05) #fff,0 0 calc(var(--ld)*.5) calc(var(--ld)*.12) #6dff9e}
+#lamp.b3.wait{box-shadow:0 0 0 calc(var(--lh)*.035) #ff4f6b,0 0 calc(var(--lh)*.3) calc(var(--lh)*.05) rgba(255,70,100,.6)}
+#lamp.b3.fake{box-shadow:0 0 0 calc(var(--lh)*.045) #5b9bff,0 0 calc(var(--lh)*.4) calc(var(--lh)*.1) rgba(70,140,255,.75)}
+#lamp.b3.go{box-shadow:0 0 0 calc(var(--lh)*.06) #5dff9a,0 0 calc(var(--lh)*.6) calc(var(--lh)*.2) rgba(90,255,150,.95)}
+body.b3 #top,body.b3 #tops,body.b3 #alive{z-index:6} #lamp.b3{will-change:transform}   /* 신호등 빛 번짐이 글자판을 덮지 않게 */
+body.b3 #rres{top:calc(var(--ly) - 8px);max-width:min(57vw,calc(100vw - 2*clamp(210px,16.5vw,320px) - 104px));min-width:calc(var(--lw) + 20px);min-height:calc(var(--lh) + 20px)}   /* 결과 카드가 신호등 몸통을 딱 덮게 (자리는 그대로) */
+body.b3 #rres.show{display:flex;flex-direction:column;justify-content:center}
 body.final #tops{display:none}
 </style>
 </head>
@@ -57,6 +71,8 @@ body.final #tops{display:none}
 <script src="/socket.io/socket.io.js"></script>
 <script src="/clay/av.js"></script>
 <script src="/clay/backdrop.js"></script>
+<script src="/clay/baked.js"></script>
+<script src="/clay/bakecam.js"></script>
 <script src="/clay/live3d.js"></script>
 <script src="/common.js"></script>
 <script src="/ceremony.js"></script>
@@ -67,7 +83,7 @@ body.final #tops{display:none}
 const $ = (s) => document.querySelector(s), esc = HK.esc;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const ents = new Map();
-let roster = [], taps = new Map(), sigS = '', sigT = 0, lastRound = null;
+let roster = [], taps = new Map(), sigS = '', sigT = 0, lastRound = null, rigK = '';   // rigK: 구운 무대의 신호등 자리 (있으면 그 자리에 불을 켬)
 const secs = (ms) => (ms / 1000).toFixed(3) + '초';
 
 HK.init({
@@ -93,7 +109,7 @@ function onSig(d) {
   if (d.s === 'go') { paintLamp('go'); HK.tone(1320, 0.25, 'square', 0.1); HK.tone(1760, 0.3, 'triangle', 0.08, 0.02); }
 }
 function paintLamp(s) {
-  const L = $('#lamp'); L.className = s;
+  const L = $('#lamp'); L.className = s + (rigK ? ' b3' : '');
   const m = { wait: ['✋', '기다려…'], fake: ['🐟', '물고기?!'], go: ['⚡', '지금!'], res: ['⏱', '결과'], '': ['⏳', '준비'] }[s] || ['⏳', ''];
   $('#lampE').textContent = m[0]; $('#lampT').textContent = m[1];
 }
@@ -168,10 +184,31 @@ const cv = $('#cv'), ctx0 = cv.getContext('2d');
 let ctx = ctx0;   // 3D 캐릭터가 켜지면 캐릭터 위에 그릴 것(말풍선·이름표·VS)은 LIVE3D 위 캔버스(oc)로 바꿔 그림
 // 실시간 3D 캐릭터 (docs/live3d.md). 카메라·빛은 구운 배경 bd-rx.js 와 같은 함수(rxCam·rxLight) → 캐릭터가 구운 결투장 위에 정확히 선다
 //   정사영 (깊이에 따라 크기 안 바뀜 = 2D 와 같음): 1칸 = H/9 px, 원점 = 화면 (W/2, H*0.75), 22° 내려다봄. 발 자리·크기는 2D 계산 그대로 put 에 넘김
-if (window.LIVE3D) import('/clay/bd-rx.js').then((m) => LIVE3D.init({ kind: 'rx', under: cv,
-  camera: (H3, w, h, P) => m.rxCam(H3, w, h, P),
-  light: (L) => m.rxLight(L),
-  shadow: { opacity: .22, color: '#0a2a40' } })).catch((e) => console.warn('[rx] 3D 캐릭터 준비 실패', e));
+//   구운 나무 무대(img/baked/rx, 굽기 = tools/blender/stage/bake_ch_nc_rx.py 의 RX 와 같은 값)를 쓰면 그 카메라 + 왼쪽 앞 위 해
+const CAM = BAKECAM({ e: 22, D: 60, ppu: 120, x: 960, y: 810 }), T0 = performance.now(), STAGE = [-330, 40, 2580, 1290];   // STAGE = 무대 조각 자리 (기준 그림 1920×1080 의 px)
+if (window.LIVE3D) import('/clay/bd-rx.js').then((m) => LIVE3D.init(Object.assign({ kind: 'rx', under: cv,
+  camera: (H3, w, h, P) => (P.F ? CAM.camera(H3, w, h, P) : m.rxCam(H3, w, h, P)) }, BAKED.off ? { light: (L) => m.rxLight(L), shadow: { opacity: .22, color: '#0a2a40' } }
+  : { light: (L) => { L.sun.position.set(-5, 8, 5); L.sun.intensity = 3.3; L.hemi.intensity = 0.72; L.fill.position.set(5, 3, 5); L.fill.intensity = 0.45; }, shadow: { opacity: 0.3, color: '#4a2410' } })))
+  .catch((e) => console.warn('[rx] 3D 캐릭터 준비 실패', e));
+/* ── 구운 무대: 신호등 불 자리(#lamp) · 장식 전구 ── */
+function rig() {   // 신호등 몸통(6.85×2.36칸, 가운데 높이 3.21, 깊이 -5)과 불(간격 2.15, 반지름 .915)의 화면 자리를 CSS 로
+  const q = CAM.pj(0, 3.21, -5), w = 6.85 * q.s, h = 2.36 * q.s * 0.955, k = [q.x - w / 2, q.y - h / 2, w, h, 2.15 * q.s, 1.83 * q.s].map(v => v.toFixed(1)).join();
+  if (k === rigK) return; rigK = k; const st = document.body.style;
+  k.split(',').forEach((v, i) => st.setProperty(['--lx', '--ly', '--lw', '--lh', '--lg', '--ld'][i], v + 'px')); document.body.classList.add('b3'); $('#lamp').classList.add('b3');
+}
+const BULB = [...Array.from({ length: 31 }, (_, i) => [(i - 15) * 14.9 / 30.4, -0.07, 4.11]), ...Array.from({ length: 23 }, (_, i) => [(i - 11) * 0.63, 4.49, -5.3])];
+const GLOW = ['255,205,70', '255,240,170'].map(c => { const g = document.createElement('canvas'); g.width = g.height = 64; const q = g.getContext('2d'), gr = q.createRadialGradient(32, 32, 0, 32, 32, 32); gr.addColorStop(0, 'rgba(255,255,245,1)'); gr.addColorStop(0.2, `rgba(${c},.95)`); gr.addColorStop(0.45, `rgba(${c},.35)`); gr.addColorStop(1, `rgba(${c},0)`); q.fillStyle = gr; q.fillRect(0, 0, 64, 64); return g; });
+function bulbs(now, ph, P) {   // 신호를 기다리는 동안에는 꺼 둠 (신호보다 먼저 눈에 띄면 안 됨). 대기실·쉬는 시간에는 물결처럼, 결승 승부가 나면 빠르게
+  if (ph === 'play') return;
+  const v = ph === 'break' && P.final && P.winner ? 9 : ph === 'lobby' ? 1.6 : 3.2;
+  for (let i = 0; i < BULB.length; i++) { const a = 0.25 + 0.75 * Math.max(0, Math.sin(now / 1000 * v - i * 0.9)) ** 2, q = CAM.pj(...BULB[i]), r = q.s * (0.16 + 0.12 * a); ctx0.globalAlpha = a; ctx0.drawImage(GLOW[i % 2], q.x - r, q.y - r, r * 2, r * 2); }
+  ctx0.globalAlpha = 1;
+}
+let tint = [0, null, null, null];
+function signalSky(k) {   // 하늘에 신호 색: 위는 진하고 무대 바닥 쪽으로 사라짐
+  if (tint[0] !== H) tint = [H, ...['255,60,90', '60,120,255', '60,255,130'].map((c, i) => { const g = ctx0.createLinearGradient(0, 0, 0, H * 0.52), a = [0.2, 0.34, 0.42][i]; g.addColorStop(0, `rgba(${c},${a})`); g.addColorStop(0.6, `rgba(${c},${a * 0.8})`); g.addColorStop(1, `rgba(${c},0)`); return g; })];
+  ctx0.fillStyle = tint[k + 1]; ctx0.fillRect(0, 0, W, H * 0.52);
+}
 let W = 0, H = 0, DPR = 1;
 function resize() { DPR = Math.min(2, devicePixelRatio || 1); W = innerWidth; H = innerHeight; cv.width = W * DPR; cv.height = H * DPR; ctx0.setTransform(DPR, 0, 0, DPR, 0, 0); }
 addEventListener('resize', resize); resize();
@@ -219,13 +256,22 @@ function frame(now) {
   // 배경: 구운 3D 섬 결투장(bd-rx.js, 화면 가운데 고정 — 대기실에서도 다시 굽지 않음) · 굽는 중/실패/?bg=2d 면 예전 2D 그림
   //   lampB = 2D 신호 동그라미(#lamp, CSS 크기 식 그대로) 아래 끝 → 그 바로 밑에 신호등 기둥 머리를 둔다
   const lampB = Math.round(clamp(H * 0.09, 80, 100) + clamp(W * 0.13, 150, 250) + 20);
-  const bg3 = window.BACKDROP && BACKDROP.get('rx', { u: cam3.u, gy: cam3.gy, hz: Math.round(horizon), lampB }, W, H, DPR);
+  // 배경 1순위: 블렌더로 구운 나무 무대 (img/baked/rx). 없거나 ?bake=0 이면 아래 예전 배경
+  const iBg = BAKED.get('rx/bg'), iSt = BAKED.get('rx/stage'), B = !!(iBg && iSt);
+  if (B) {
+    const k = lobby ? Math.min(H / 1080, (W - x0) / 1960) : Math.min(H / 1080, W / 1900);
+    CAM.view(cx, lobby ? H * 0.2 + 725 * k : H * 0.75, k); rig();
+    ctx.drawImage(CAM.compose(W, H, DPR, iBg, [[iSt, ...STAGE]]), 0, 0, W, H); bulbs(now, ph, P);
+  }
+  const wait = !B && !BAKED.off && now - T0 < 4000;   // 구운 그림을 받는 동안은 예전 배경을 굽지 않고 잠깐 기다림
+  const bg3 = !B && !wait && window.BACKDROP && BACKDROP.get('rx', { u: cam3.u, gy: cam3.gy, hz: Math.round(horizon), lampB }, W, H, DPR);
   // 신호 색이 하늘에도 살짝
-  if (bg3) ctx.drawImage(bg3, 0, 0, W, H); else SCENE.sky(ctx, W, H, horizon, t);
-  if (ph === 'play' && (P.sub === 'go' || sigS === 'go')) { ctx.fillStyle = 'rgba(80,255,140,.18)'; ctx.fillRect(0, 0, W, horizon); }
+  if (B) { if (ph === 'play') signalSky(P.sub === 'go' || sigS === 'go' ? 2 : sigS === 'fake' ? 1 : 0); }
+  else if (bg3) ctx.drawImage(bg3, 0, 0, W, H); else SCENE.sky(ctx, W, H, horizon, t);
+  if (B) {} else if (ph === 'play' && (P.sub === 'go' || sigS === 'go')) { ctx.fillStyle = 'rgba(80,255,140,.18)'; ctx.fillRect(0, 0, W, horizon); }
   else if (ph === 'play' && sigS === 'fake') { ctx.fillStyle = 'rgba(60,120,255,.18)'; ctx.fillRect(0, 0, W, horizon); }
   else if (ph === 'play') { ctx.fillStyle = 'rgba(255,60,90,.12)'; ctx.fillRect(0, 0, W, horizon); }
-  if (!bg3) {
+  if (!bg3 && !B) {
     SCENE.sea(ctx, W, H, horizon, t);
     SCENE.island(ctx, cx, H * 0.72, half * 0.96, H * 0.24, { grass: 0.86 });
     SCENE.palm(ctx, cx - half * 0.88, H * 0.6, H * 0.2, t, false);
@@ -233,12 +279,14 @@ function frame(now) {
   }
   const final = !!P.final && (ph === 'play' || ph === 'break');
   // 여기부터 캐릭터 + 캐릭터 앞 것: 3D 가 켜져 있으면 위 캔버스에
-  const oc = window.LIVE3D && LIVE3D.begin(W, H, DPR, cam3);
+  const oc = window.LIVE3D && LIVE3D.begin(W, H, DPR, B ? CAM.live() : cam3);
   if (oc) { oc.setTransform(ctx0.getTransform()); ctx = oc; }
-  if (final && P.duel) drawFinal(t, P, cx, half); else drawCrowd(t, P, ph, lobby, cx, half);
+  // 자리 재는 자: 구운 무대에서는 무대와 같은 배율 (hh = 화면 높이 구실, yy(비율) = 화면 y). 16:9 게임 중에는 예전과 똑같은 자리
+  const G = B ? { hh: 1080 * CAM.k, half: 960 * CAM.k, yy: (v) => CAM.Y(v * 1080) } : { hh: H, half, yy: (v) => v * H };
+  if (final && P.duel) drawFinal(t, P, cx, G); else drawCrowd(t, P, ph, lobby, cx, G);
   if (oc) { LIVE3D.end(); ctx = ctx0; }
 }
-function drawCrowd(t, P, ph, lobby, cx, half) {
+function drawCrowd(t, P, ph, lobby, cx, { hh, half, yy }) {
   const all = [...ents.values()].filter(e => lobby || ph === 'ready' || ph === 'end' || e.p.state === 'in' || (ph === 'break' && P.outs.some(o => o.id === e.id)));
   const n = all.length;
   if (lobby && !n) {
@@ -248,9 +296,9 @@ function drawCrowd(t, P, ph, lobby, cx, half) {
   }
   const rows = n > 20 ? 3 : n > 9 ? 2 : 1, per = Math.ceil(n / rows) || 1;
   // 발 자리: 줄 사이 = 캐릭터 키 + 이름판 두 줄. 맨 뒷줄 머리는 결과 카드(화면 47%까지) 아래, 맨 앞줄 이름판은 왼쪽 아래 버튼 위
-  const rowY = rows === 1 ? [H * 0.77] : rows === 2 ? [H * 0.613, H * 0.833] : [H * 0.565, H * 0.70, H * 0.836];
+  const rowY = (rows === 1 ? [0.77] : rows === 2 ? [0.613, 0.833] : [0.565, 0.70, 0.836]).map(yy);
   const width = half * 1.5, sp = width / per;
-  const hgt = clamp(sp * 1.05, H * 0.08, H * (rows === 1 ? 0.19 : rows === 2 ? 0.145 : 0.084));
+  const hgt = clamp(sp * 1.05, hh * 0.08, hh * (rows === 1 ? 0.19 : rows === 2 ? 0.145 : 0.084));
   const ranks = new Map((P.results || []).filter(e => !e.early && e.ms != null).map((e, i) => [e.id, i]));
   const sprites = [];
   all.forEach((e, i) => {
@@ -277,7 +325,7 @@ function drawCrowd(t, P, ph, lobby, cx, half) {
     if (LIVE3D.put(s.e.id, s.e.av, { x: s.x, y: s.base, s: hgt / 2.1, lift: s.base - s.feet, mood: off ? 'sleep' : s.pose, rot: s.rot + (s.out ? 0.16 : 0), ghost: s.alpha < 0.9 ? Math.max(.3, s.alpha) : 0, seed: s.e.seed })) continue;
     SCENE.shadow(ctx, s.x, s.base, hgt * 0.3, 0.18); AV.draw(ctx, s.e.av, s.x, s.feet, hgt, { pose: s.pose, rot: s.rot, alpha: s.alpha });
   }
-  const fs = Math.min(sp * 0.19, H * (rows === 3 ? 0.0205 : 0.0255)), live = ph === 'play' || ph === 'break';
+  const fs = Math.min(sp * 0.19, hh * (rows === 3 ? 0.0205 : 0.0255)), live = ph === 'play' || ph === 'break';
   for (const s of sprites) {
     const tp = live ? s.tp : null, rk = ranks.get(s.e.id); let rec = null;
     if (tp && tp.early) rec = { text: tp.fake ? '🐟 속음' : '✋ 부정', kind: 'out' };
@@ -286,9 +334,9 @@ function drawCrowd(t, P, ph, lobby, cx, half) {
     plate(s.x, s.base + hgt * 0.02, s.e.p.name, s.e.p.color, fs, s.room * 0.95, rec);
   }
 }
-function drawFinal(t, P, cx, half) {
+function drawFinal(t, P, cx, { hh, half, yy }) {
   const ids = P.duel.ids, wins = P.duel.wins || {};
-  const hgt = H * 0.3, y = H * 0.88;
+  const hgt = hh * 0.3, y = yy(0.88);
   ids.forEach((id, k) => {
     const e = ents.get(id); if (!e) return;
     const x = cx + (k ? 1 : -1) * half * 0.42, tp = taps.get(id);
@@ -302,14 +350,14 @@ function drawFinal(t, P, cx, half) {
       SCENE.shadow(ctx, x, y, hgt * 0.3, 0.2);
       AV.draw(ctx, e.av, x, feet, hgt, { pose, rot, flip: k === 1 });
     }
-    SCENE.tag(ctx, x, y + 6, e.p.name, e.p.color, Math.round(H * 0.032));
+    SCENE.tag(ctx, x, y + 6, e.p.name, e.p.color, Math.round(hh * 0.032));
     // 승 표시
-    for (let i = 0; i < 2; i++) { ctx.beginPath(); ctx.arc(x - 26 + i * 52, y + H * 0.085, H * 0.018, 0, 6.29); ctx.fillStyle = i < (wins[id] || 0) ? '#ffe15a' : 'rgba(255,255,255,.35)'; ctx.fill(); ctx.lineWidth = 3; ctx.strokeStyle = '#fff'; ctx.stroke(); }
+    for (let i = 0; i < 2; i++) { ctx.beginPath(); ctx.arc(x - 26 + i * 52, y + hh * 0.085, hh * 0.018, 0, 6.29); ctx.fillStyle = i < (wins[id] || 0) ? '#ffe15a' : 'rgba(255,255,255,.35)'; ctx.fill(); ctx.lineWidth = 3; ctx.strokeStyle = '#fff'; ctx.stroke(); }
     const show = res || (tp ? { ms: tp.ms, early: tp.early, fake: tp.fake } : null);
-    if (show) bubble(x, feet - hgt * 1.02, show.early ? (show.fake ? '🐟 속음!' : '부정 출발!') : show.ms != null ? (show.ms / 1000).toFixed(3) + '초' : '안 누름', show.early || show.ms == null ? 'bad' : P.winner === id ? 'gold' : 'ok', H * 0.04);
+    if (show) bubble(x, feet - hgt * 1.02, show.early ? (show.fake ? '🐟 속음!' : '부정 출발!') : show.ms != null ? (show.ms / 1000).toFixed(3) + '초' : '안 누름', show.early || show.ms == null ? 'bad' : P.winner === id ? 'gold' : 'ok', hh * 0.04);
   });
-  ctx.font = `400 ${Math.round(H * 0.1)}px Ssurround,Pretendard`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-  ctx.lineJoin = 'round'; ctx.lineWidth = H * 0.026; ctx.strokeStyle = '#fff'; ctx.strokeText('VS', cx, H * 0.62); ctx.fillStyle = '#ff4b70'; ctx.fillText('VS', cx, H * 0.62);
+  ctx.font = `400 ${Math.round(hh * 0.1)}px Ssurround,Pretendard`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.lineJoin = 'round'; ctx.lineWidth = hh * 0.026; ctx.strokeStyle = '#fff'; ctx.strokeText('VS', cx, yy(0.62)); ctx.fillStyle = '#ff4b70'; ctx.fillText('VS', cx, yy(0.62));
 }
 requestAnimationFrame(frame);
 </script>
