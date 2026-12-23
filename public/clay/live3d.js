@@ -24,9 +24,10 @@
     },
     // 시상식(.cer)이 화면을 덮고 있으면 이 게임의 3D 는 쉰다 (GPU 아끼기 · 화질 자동 조절이 헷갈리지 않게). 그동안은 2D 로 그림(가려져 안 보임)
     begin(W, H, DPR, P) {
-      if (!core || !core.on) return null;
+      if (!core || !core.on) { if (window.AV) AV.hold = false; return null; }
       const pause = !!document.querySelector('.cer');
       if (pause !== paused) { paused = pause; core.pause(pause); }
+      if (window.AV) AV.hold = !paused;   // 3D 로 그리는 동안에는 2D 손동작 장을 만들지 않음 (av.js)
       return paused ? null : core.begin(W, H, DPR, P);
     },
     put(id, av, o) {

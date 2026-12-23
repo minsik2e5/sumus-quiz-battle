@@ -2,7 +2,9 @@
 // - 학생 캐릭터 스펙 v2 { animal, color, hat, face, outfit, hand, fx, eyes, mouth, pattern, back, shoes, pet, vestColor, vestNum }
 //   는 휴대폰 localStorage 'sumus-island-av' 에 저장하고, 입장할 때 서버로 보낸다(av).
 // - 그림은 /clay/clay.js(three.js)가 자세별로 한 장씩 만들고(처음 한 번), 게임은 그 그림을 drawImage 로 그린다.
-//   그림이 아직 없으면 동그란 동물 색 얼굴로 대신 그린다.
+//   만드는 순서: 지금 화면에 나온 사람 → 모두의 첫 자세 → 나머지 자세 → 손동작 장 (RANK)
+//   그림이 아직 없으면: 있는 다른 자세 → 미리 구운 '동물×색' 그림(STAND, 선생님 화면만) → 동그란 얼굴
+//   한 번 만든 그림은 이 브라우저(IndexedDB 'sumus-av')에 남겨 두고 다음 화면·다음 수업에서 바로 쓴다. 끄기 ?avcache=0
 // 사용: AV.draw(ctx, spec, x, y, h, { pose, flip, alpha, sx, sy, rot })  — (x, y) = 발 위치, h = 캐릭터 키(px)
 window.AV = (() => {
   const KEY = 'sumus-island-av';
@@ -30,7 +32,8 @@ window.AV = (() => {
     back: { fps: 8, seq: [0, 1, 2, 1], f: [{ arms: [.75, 1.1, .75, -1.1], lz: -.05 }, { arms: [.6, 0, .6, 0] }, { arms: [.75, -1.1, .75, 1.1], lz: .05 }] },
   };
 
-  let anim = !(window.matchMedia && matchMedia('(pointer: coarse)').matches);
+  const coarse = !!(window.matchMedia && matchMedia('(pointer: coarse)').matches);
+  let anim = !coarse;
 
   function hash(str) { let h = 2166136261; for (const c of String(str)) { h ^= c.charCodeAt(0); h = Math.imul(h, 16777619); } return h >>> 0; }
   const isSpec = (s) => !!(s && typeof s === 'object' && ANIMALS.includes(s.animal));
@@ -47,13 +50,14 @@ window.AV = (() => {
   /** 캐릭터가 없는 사람(예전 화면·봇)은 이름으로 정해진 동물 */
   const of = (p) => (p && isSpec(p.av) ? p.av : random((p && (p.id || p.name)) || 'x'));
   /** SUMUS 표시 색 (이름표 테두리 등) */
-  function colorOf(s) {
-    if (!isSpec(s)) return SUMUS[0];
-    if (typeof s.color === 'number') return TO_SUMUS[s.color] || SUMUS[0];
+  function colorOf(s) { return isSpec(s) ? TO_SUMUS[palIdx(s)] || SUMUS[0] : SUMUS[0]; }
+  /** 가장 가까운 PALETTE 번호 */
+  function palIdx(s) {
+    if (typeof s.color === 'number') return s.color;
     const n = parseInt(hexOf(s.color).slice(1), 16), r = n >> 16, g = n >> 8 & 255, b = n & 255;
     let best = 0, bd = 1e9;
     PALETTE.forEach((p, i) => { const m = parseInt(p.slice(1), 16), d = (r - (m >> 16)) ** 2 + (g - (m >> 8 & 255)) ** 2 + (b - (m & 255)) ** 2; if (d < bd) { bd = d; best = i; } });
-    return TO_SUMUS[best];
+    return best;
   }
 
   // ── 그림 만들기 (한 번에 하나씩, 화면이 멈칫하지 않게 사이사이 쉬면서) ──
@@ -62,35 +66,112 @@ window.AV = (() => {
   const TIERS = [128, 256, 384], FILL = 0.72;   // FILL = 그림 칸에서 캐릭터가 차지하는 키 비율(대략)
   const tierFor = (px) => TIERS.find((t) => t >= px) || TIERS[TIERS.length - 1];
   const sigOf = (s) => JSON.stringify(s);
-  const CACHE = new Map();          // key → { best: { img, bx, by, bw, bh, size } | null, req: 요청한 가장 큰 단계, fail }
-  const queue = []; let busy = false, clayP = null, hideBlob = false;
+  const RANK = { now: 0, first: 1, pose: 2, hand: 3, later: 4 };   // 지금 화면에 필요 · 모두의 첫 자세 · 나머지 자세 · 화면에 나온 자세의 손동작 · 미리 만드는 손동작
+  const CACHE = new Map();          // key → { best: { img, bx, by, bw, bh, size } | null, req: 요청한 가장 큰 단계, job: 줄 서 있는 일, fail }
+  const queue = []; let busy = false, clayP = null, hideBlob = false, hold = false, seq = 0, timer = 0;
   const loadClay = () => (clayP ||= import('/clay/clay.js').catch((e) => { console.warn('[AV] clay.js', e); return null; }));
   function keyOf(s, pose) { return sigOf(s) + '|' + pose; }
-  function request(k, s, pose, size, front) {
+  function request(k, s, pose, size, rank) {
     let e = CACHE.get(k);
-    if (!e) CACHE.set(k, (e = { best: null, req: 0, fail: false }));
-    if (e.fail || e.req >= size) return;
+    if (!e) CACHE.set(k, (e = { best: null, req: 0, fail: false, job: null }));
+    if (e.fail) return;
+    if (e.job && rank < e.job.rank) { e.job.rank = rank; pump(); }   // 미리 만들기로 줄 서 있던 그림이 화면에 필요해지면 앞으로
+    if (e.req >= size) return;
     e.req = size;
-    const job = { k, s, pose, size }, i = queue.findIndex((j) => j.k === k);
-    if (i >= 0) queue.splice(i, 1);   // 같은 그림의 작은 단계 요청은 버린다
-    if (front) queue.unshift(job);
-    else if (pose.includes('#')) queue.push(job);   // 손동작 장은 맨 뒤
-    else { const j = queue.findIndex((q) => q.pose.includes('#')); j < 0 ? queue.push(job) : queue.splice(j, 0, job); }   // 기본 자세는 손동작 장들보다 먼저 (모두의 얼굴부터)
-    pump();
+    if (e.job) { e.job.size = size; return; }   // 같은 그림의 작은 단계는 건너뛰고 큰 단계로 한 번만
+    queue.push((e.job = { k, s, pose, size, rank, n: seq++, ready: false }));
+    DISK.look(e.job);
   }
+  // 실시간 3D 가 켜져 있는 동안(hold)은 2D 손동작 장을 만들지 않는다 (3D 가 꺼지면 그때 이어서)
+  const can = (j) => !(hold && j.rank >= RANK.hand);
+  function unqueue(job) { const i = queue.indexOf(job), e = CACHE.get(job.k); if (i >= 0) queue.splice(i, 1); if (e && e.job === job) e.job = null; }
   function pump() {
-    if (busy || !queue.length) return;
-    busy = true;
-    const job = queue.shift();
+    if (busy || timer) return;
+    let job = null;
+    for (const j of queue) if (j.ready && can(j) && (!job || j.rank < job.rank || (j.rank === job.rank && j.n < job.n))) job = j;
+    if (!job) return;
+    busy = true; unqueue(job);
     loadClay().then(async (clay) => {
       if (!clay) throw new Error('no clay');
       const url = await clay.avatarImage(job.s, Math.round(job.size / clayDpr()), poseOpts(job.pose));   // clay.js 가 화면 배율(최대 2)을 다시 곱하므로 나눠서 보냄
       const img = new Image(); img.decoding = 'async';
       await new Promise((ok, no) => { img.onload = ok; img.onerror = no; img.src = url; });
       const e = CACHE.get(job.k), t = trim(img); t.size = job.size; if (job.pose.includes('#')) t.zoom = clay.ARM_ZOOM || 1.3;
-      if (e && (!e.best || e.best.size < job.size)) e.best = t;
-    }).catch((err) => { const e = CACHE.get(job.k); if (e && !e.best) e.fail = true; }).finally(() => { busy = false; setTimeout(pump, document.hidden ? 400 : 16); });
+      if (e && (!e.best || e.best.size < job.size)) { e.best = t; DISK.save(job.k, t); }
+    }).catch((err) => { const e = CACHE.get(job.k); if (e && !e.best) e.fail = true; }).finally(() => {
+      busy = false;   // 얼굴부터는 쉬지 않고, 나머지는 화면이 멈칫하지 않게 사이사이 쉬면서
+      timer = setTimeout(() => { timer = 0; pump(); }, document.hidden ? 400 : hold ? 60 : job.rank <= RANK.first ? 2 : 16);
+    });
   }
+
+  // ── 만든 그림 남겨 두기 (IndexedDB) ── 게임을 바꿀 때마다(화면이 새로 열림) 처음부터 다시 만들지 않게
+  // 캐릭터 모양 코드(clay.js·items.js)가 바뀌면(서버가 주는 ETag 로 앎) 싹 비우고 새로 만든다. 저장을 못 하는 브라우저면 그냥 예전처럼.
+  const DISK = (() => {
+    const MAX = coarse ? 300 : 3000; let db = null, state = 'wait', wait = [];   // wait → (slow) → on | off
+    const free = (l) => { l.forEach((j) => { j.ready = true; }); pump(); };
+    function finish(v) { if (state === 'on' || state === 'off' || state === v) return; state = v; const l = wait; wait = []; v === 'on' ? read([...new Set([...l, ...queue])]) : free(l); }
+    async function open() {
+      if (!window.indexedDB || /[?&]avcache=0/.test(location.search)) return finish('off');
+      setTimeout(() => finish('slow'), 1500);   // 늦으면 기다리지 않고 만들기 시작 (열리면 그때부터 씀)
+      try {
+        const ver = Promise.all(['clay.js', 'items.js'].map((f) => fetch('/clay/' + f, { method: 'HEAD', cache: 'no-cache' }).then((r) => (r.ok && r.headers.get('etag')) || Promise.reject(new Error('no etag')))));
+        const d = await new Promise((ok, no) => { const r = indexedDB.open('sumus-av', 1); r.onupgradeneeded = () => { r.result.createObjectStore('img', { keyPath: 'k' }).createIndex('t', 't'); r.result.createObjectStore('meta'); }; r.onsuccess = () => ok(r.result); r.onerror = r.onblocked = () => no(r.error); });
+        const v = (await ver).join('|'), tx = d.transaction(['img', 'meta'], 'readwrite'), im = tx.objectStore('img'), me = tx.objectStore('meta');
+        await new Promise((ok, no) => {
+          tx.oncomplete = ok; tx.onerror = tx.onabort = () => no(tx.error);
+          const g = me.get('v'); g.onsuccess = () => { if (g.result !== v) { im.clear(); me.put(v, 'v'); return; }
+            const c = im.count(); c.onsuccess = () => { let over = c.result - MAX; if (over <= 0) return; over += MAX * .3; const cur = im.index('t').openCursor(); cur.onsuccess = () => { const x = cur.result; if (x && over-- > 0) { x.delete(); x.continue(); } }; }; };   // 너무 많으면 오래된 것부터
+        });
+        db = d; finish('on');
+      } catch (e) { finish('off'); }
+    }
+    function read(jobs) {
+      if (!jobs.length) return;
+      let st; try { st = db.transaction('img').objectStore('img'); } catch (e) { return free(jobs); }
+      for (const job of jobs) {
+        const r = st.get(job.k); r.onerror = () => free([job]);
+        r.onsuccess = async () => {
+          const v = r.result, e = CACHE.get(job.k); if (!v) return free([job]);
+          try { const img = await createImageBitmap(v.blob); if (e && (!e.best || e.best.size < v.size)) e.best = { img, bx: 0, by: 0, bw: v.bw, bh: v.bh, f: v.f, size: v.size, ...(v.zoom ? { zoom: v.zoom } : {}) }; } catch (err) { return free([job]); }
+          if (v.size >= job.size) unqueue(job); else job.rank = Math.max(job.rank, RANK.pose);   // 작은 그림이라도 있으면 급하지 않음
+          free([job]);
+        };
+      }
+    }
+    let batch = null;
+    function look(job) {
+      if (state === 'off' || state === 'slow') { job.ready = true; pump(); return; }
+      if (state === 'wait') { wait.push(job); return; }
+      if (batch) { batch.push(job); return; }
+      batch = [job]; queueMicrotask(() => { const l = batch; batch = null; read(l); });
+    }
+    // clay.js 가 3D 를 못 써서 돌려주는 동그라미 그림이나 빈 그림은 남기지 않는다
+    const bad = (f) => (Math.abs(f[0] - .12) < .02 && Math.abs(f[1] - .17) < .02 && Math.abs(f[2] - .76) < .02 && Math.abs(f[3] - .76) < .02) || (f[2] > .995 && f[3] > .995);
+    function save(k, t) {
+      if (state !== 'on' || !t.img.toBlob || bad(t.f)) return;
+      t.img.toBlob((blob) => { if (!blob) return; try { db.transaction('img', 'readwrite').objectStore('img').put({ k, blob, f: t.f, bw: t.bw, bh: t.bh, size: t.size, zoom: t.zoom, t: Date.now() }); } catch (e) { } });
+    }
+    open();
+    return { look, save };
+  })();
+
+  // ── 임시 그림 ── 미리 구운 '동물 12 × 색 10' 한 장 (tools/bake-av.js). 꾸미기는 없지만 동물·색은 맞다. 진짜 그림이 되면 바뀐다
+  const STAND = {
+    idle: { cw: 122, ch: 146, wh: [[115, 116], [114, 144], [116, 120], [109, 112], [109, 126], [115, 115], [114, 113], [115, 115], [118, 130], [115, 114], [120, 113], [115, 113]] },
+    back: { cw: 122, ch: 135, wh: [[113, 105], [112, 133], [112, 107], [109, 102], [108, 116], [113, 106], [113, 103], [113, 106], [118, 119], [113, 105], [120, 104], [113, 104]] },
+  };
+  const SHEET = {};
+  /** 임시 그림 (없으면 null). 휴대폰은 받을 양을 아끼려고 안 씀 */
+  function stand(s, pose) {
+    if (coarse || !isSpec(s)) return null;
+    const p = pose === 'back' ? 'back' : 'idle', S = STAND[p]; let a = SHEET[p];
+    if (!a) { a = SHEET[p] = { im: new Image(), ok: false, c: [] }; a.im.onload = () => { const done = () => { a.ok = true; if (p === 'idle') stand(s, 'back'); }; a.im.decode ? a.im.decode().then(done, done) : done(); }; a.im.src = '/img/baked/av/' + p + '.webp'; }
+    if (!a.ok) return null;
+    const i = ANIMALS.indexOf(s.animal), c = palIdx(s) % 10, n = c * 12 + i;
+    return a.c[n] || (a.c[n] = { img: a.im, bx: i * S.cw + 1, by: c * S.ch + 1, bw: S.wh[i][0], bh: S.wh[i][1], size: 0 });
+  }
+  stand({ animal: 'bear', color: 0 }, 'idle');   // 화면이 열리면 바로 받아 둠 (학생이 들어올 때는 이미 있게)
+
   // 그림에서 실제로 칠해진 부분(투명 아닌 곳)만 잘라 둔다 → 발 위치·키를 정확히 맞추고 메모리도 아낀다
   function trim(img) {
     const w = img.naturalWidth, h = img.naturalHeight;
@@ -114,11 +195,11 @@ window.AV = (() => {
     const fr = ANIM[b] && ANIM[b].f[+i]; return fr ? Object.assign({}, base, fr) : base;
   }
   const validPose = (p) => { const [b, i] = p.split('#'); return !!POSES[b] && (i == null || !!(ANIM[b] && ANIM[b].f[+i])); };
-  function sprite(s, pose = 'idle', front = false, lazy = false, px = 128) {
+  function sprite(s, pose = 'idle', front = false, lazy = false, px = 128, rank = null, sig = null) {
     if (!isSpec(s)) return null;
     if (!validPose(pose)) pose = 'idle';
-    const k = keyOf(s, pose), e = CACHE.get(k), size = tierFor(px / FILL);
-    if (!lazy && (!e || e.req < size)) request(k, s, pose, size, front);
+    const k = (sig || sigOf(s)) + '|' + pose, e = CACHE.get(k), size = tierFor(px / FILL);
+    if (!lazy && (!e || e.req < size || e.job)) request(k, s, pose, size, front ? RANK.now : rank != null ? rank : pose.includes('#') ? RANK.later : RANK.pose);
     return e && e.best;
   }
   const dpr = () => Math.min(3, window.devicePixelRatio || 1);
@@ -126,11 +207,11 @@ window.AV = (() => {
   /** 미리 만들어 두기 (대기실 등). px = 화면에 그려질 키(CSS px) */
   function warm(s, poses = ['idle'], front = false, px = 110) {
     if (!isSpec(s)) return;
-    poses.forEach((p) => sprite(s, p, front, false, px * dpr()));
-    if (anim) poses.forEach((p) => { const A = ANIM[p]; if (A) A.f.forEach((_, i) => sprite(s, p + '#' + i, false, false, px * dpr())); });
+    poses.forEach((p, i) => sprite(s, p, front, false, px * dpr(), i ? RANK.pose : RANK.first));
+    if (anim) poses.forEach((p) => { const A = ANIM[p]; if (A) A.f.forEach((_, i) => sprite(s, p + '#' + i, false, false, px * dpr(), RANK.later)); });
   }
-  /** 아직 만들 그림이 남았는지 */
-  const pending = () => queue.length + (busy ? 1 : 0);
+  /** 아직 만들 그림이 남았는지 (3D 가 켜져 있어 미뤄 둔 것은 빼고) */
+  const pending = () => queue.filter(can).length + (busy ? 1 : 0);
 
   // 그림이 없을 때: 몸 색 동그라미 + 점 눈 + 볼
   function blob(ctx, s, x, y, h) {
@@ -152,8 +233,14 @@ window.AV = (() => {
     const pose = o.pose || 'idle';
     const t = ctx.getTransform ? ctx.getTransform() : null, scale = t ? Math.hypot(t.a, t.b) : dpr();
     const px = h * scale * Math.max(Math.abs(o.sx || 1), Math.abs(o.sy || 1));   // 실제로 그려질 픽셀 키
-    let sp = sprite(s, pose, o.front, o.lazy, px);
-    if (!sp && pose !== 'idle') sp = sprite(s, 'idle', o.front, o.lazy, px);   // 그 자세가 아직이면 기본 자세로
+    const sig = sigOf(s), k0 = CACHE.get(sig + '|' + pose);
+    let sp = sprite(s, pose, o.front, o.lazy, px, k0 && k0.best ? RANK.pose : RANK.now, sig);
+    if (!sp) {   // 그 자세가 아직이면: 뒷모습은 임시 뒷모습, 나머지는 이미 있는 내 기본 자세 → 임시 그림
+      if (pose === 'back') sp = stand(s, pose);
+      if (!sp && pose !== 'idle') sp = sprite(s, 'idle', false, true, px, null, sig);
+      if (!sp) sp = stand(s, pose);
+      if (!sp && pose !== 'idle') sp = sprite(s, 'idle', o.front, o.lazy, px, RANK.now, sig);
+    }
     if (!sp && hideBlob) return;   // 3D 가 꺼지고 2D 로 돌아온 직후: 임시 동그라미 대신 그림이 준비될 때까지 안 그림
     const sx = o.sx || 1, sy = o.sy || 1;
     ctx.save();
@@ -165,11 +252,11 @@ window.AV = (() => {
     let fr = null;
     const A = anim && !o.still && sp && sp.f && ANIM[pose];
     if (A) {
-      const tt = (o.t != null ? o.t : performance.now() / 1000) + (hash(sigOf(s)) % 997) / 997 * 4;   // 사람마다 박자를 살짝 다르게
+      const tt = (o.t != null ? o.t : performance.now() / 1000) + (hash(sig) % 997) / 997 * 4;   // 사람마다 박자를 살짝 다르게
       const n = A.seq.length, j = A.seq[Math.floor(tt * A.fps) % n];
-      fr = sprite(s, pose + '#' + j, false, o.lazy, px * 1.3);
-      if (!fr) for (let q = 0; q < A.f.length && !fr; q++) fr = sprite(s, pose + '#' + q, false, true, px);   // 그 장이 아직이면 다른 장
-      if (!o.lazy) A.f.forEach((_, q) => sprite(s, pose + '#' + q, false, false, px * 1.3));
+      fr = sprite(s, pose + '#' + j, false, o.lazy, px * 1.3, RANK.hand, sig);
+      if (!fr) for (let q = 0; q < A.f.length && !fr; q++) fr = sprite(s, pose + '#' + q, false, true, px, null, sig);   // 그 장이 아직이면 다른 장
+      if (!o.lazy) A.f.forEach((_, q) => sprite(s, pose + '#' + q, false, false, px * 1.3, RANK.hand, sig));
       if (fr && !fr.f) fr = null;
     }
     if (fr) {
@@ -233,5 +320,5 @@ window.AV = (() => {
     };
   }
 
-  return { get anim() { return anim; }, set anim(v) { anim = !!v; }, get hideBlob() { return hideBlob; }, set hideBlob(v) { hideBlob = !!v; }, ANIM, KEY, ANIMALS, NAMES, PALETTE, POSES, isSpec, load, save, mine, random, of, colorOf, hexOf, sprite, warm, pending, draw, aspect, fill, mount, hash };
+  return { get anim() { return anim; }, set anim(v) { anim = !!v; }, get hideBlob() { return hideBlob; }, set hideBlob(v) { hideBlob = !!v; }, get hold() { return hold; }, set hold(v) { if (hold === !!v) return; hold = !!v; if (!hold) pump(); }, stand, ANIM, KEY, ANIMALS, NAMES, PALETTE, POSES, isSpec, load, save, mine, random, of, colorOf, hexOf, sprite, warm, pending, draw, aspect, fill, mount, hash };
 })();

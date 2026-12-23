@@ -88,10 +88,18 @@ export function create(opts) {
     av.group.rotation.order = 'ZXY';   // 방향(yaw) → 카메라 쪽 젖힘 → 화면 기울기(rot) 순: 뒤돌아 있어도 rot 이 화면에서 같은 쪽으로 기움
     a.api = av; a.m = makeMotion(av, (a.seed || 0) % 97); a.h0 = av.height || 1.3;
     av.group.visible = false; scene.add(av.group);
+    // 셰이더를 화면을 멈추지 않고 미리 준비 (다 되면 2D 그림과 바꿔 끼움). 못 하는 환경이거나 너무 늦으면 그냥 그린다
+    a.ok = false; const go = () => { a.ok = true; };
+    try { renderer.compileAsync(av.group, cam, scene).then(go, go); } catch (e) { go(); }
+    setTimeout(go, 6000);
   }
   const avKey = (av) => { try { return JSON.stringify(av || null); } catch (e) { return ''; } };
 
+  // 화질 낮추기·3D 끄기는 '다음 장면을 그리기 직전'에 한다 (그린 뒤에 하면 캔버스가 지워져 캐릭터가 한 장면 통째로 사라짐)
+  let relevel = false, quit = false;
   api.begin = (w, h, dpr, camP) => {
+    if (quit) { quit = false; api.off(); return null; }
+    if (relevel) { relevel = false; applyLevel(); }
     const k = JSON.stringify(camP || {});
     if (w !== W || h !== H || dpr !== DPR) { W = w; H = h; DPR = dpr; ov.width = Math.round(W * DPR); ov.height = Math.round(H * DPR); applyLevel(); camKey = ''; }
     if (k !== camKey || !cam) { camKey = k; cam = camera(H3, W, H, camP || {}); cam.updateMatrixWorld(true); fitShadow(); }
@@ -116,8 +124,9 @@ export function create(opts) {
     if (!api.on || !cam) return false;
     const a = api.warm(id, av, o);
     a.seen = true; a.lastSeen = performance.now();
-    // 아직 만드는 중: 2D 로 그리게 하면 2D 그림도 아직 없어서 '얼굴 없는 동그라미'(AV 임시 그림)가 보인다 → 몇 프레임 그냥 비워 둠
-    if (!a.api) return !failedBuild.has(a);
+    // 아직 만드는 중: 2D 임시 그림(AV.stand: 미리 구운 동물·색)이 있으면 그걸로 그리게 하고, 없으면 '얼굴 없는 동그라미'가 안 보이게 비워 둠
+    // (만들었어도 셰이더 준비가 덜 끝났으면(ok 아님) 아직 2D 로: 준비 중에 그리면 화면이 통째로 멈춘다)
+    if (!a.api || !a.ok) { const st = !!(window.AV && AV.stand && AV.stand(av)); if (!a.api || st) { if (a.api) a.api.group.visible = false; return !failedBuild.has(a) && !st; } }
     const g = a.api.group;
     if (o.hide) { g.visible = false; return true; }
     const G = groundAt(o.x, o.y); if (!G) { g.visible = false; return true; }
@@ -170,7 +179,8 @@ export function create(opts) {
     }
     // 만들기: 한 프레임에 12ms 까지(최소 1명) — 빠른 PC 는 대기실에서 한꺼번에, 느린 PC 는 나눠서
     const t0 = performance.now();
-    do { const a = queue.shift(); if (!a) break; try { build(a); } catch (e) { failedBuild.add(a); console.warn('[LIVE3D] 캐릭터 만들기 실패', e); } } while (queue.length && performance.now() - t0 < 12);
+    do { const i = Math.max(0, queue.findIndex((q) => q.seen)), a = queue.splice(i, 1)[0]; if (!a) break;   // 지금 화면에 나온 사람부터
+      try { build(a); } catch (e) { failedBuild.add(a); console.warn('[LIVE3D] 캐릭터 만들기 실패', e); } } while (queue.length && performance.now() - t0 < 12);
     if (api.on) renderer.render(scene, cam);
     // 빠르기 재기 → 화질 자동
     const dt = now - stats.last; stats.last = now; stats.frames++;
@@ -178,9 +188,9 @@ export function create(opts) {
       stats.fps = stats.frames * 1000 / (now - stats.t0); stats.frames = 0; stats.t0 = now;
       if (!document.hidden && opts.auto !== false) {
         stats.slow = stats.fps < 42 ? stats.slow + 1 : 0;
-        if (stats.slow >= 2 && lvl < LEVELS.length - 1) { lvl++; stats.slow = 0; applyLevel(); console.info('[LIVE3D] 화질 낮춤 →', lvl); }
+        if (stats.slow >= 2 && lvl < LEVELS.length - 1) { lvl++; stats.slow = 0; relevel = true; console.info('[LIVE3D] 화질 낮춤 →', lvl); }
         stats.bad = lvl === LEVELS.length - 1 && stats.fps < 22 ? stats.bad + 1 : 0;
-        if (stats.bad >= 4 && opts.fallback !== false) { console.warn('[LIVE3D] 너무 느려서 3D 끔'); api.off(); }
+        if (stats.bad >= 4 && opts.fallback !== false) { console.warn('[LIVE3D] 너무 느려서 3D 끔'); quit = true; stats.bad = 0; }
       }
     }
     void dt;
