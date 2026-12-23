@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SUMUS ISLAND · 3D 무대 시험</title>
+<link rel="stylesheet" href="/clay/candy.css">
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #ffe9d6; font-family: Pretendard, sans-serif; }
+  canvas { display: block; width: 100vw; height: 100vh; }
+  .hud { position: fixed; left: 18px; top: 18px; background: #fff; border-radius: 20px; padding: 14px 16px; box-shadow: 0 5px 0 #f2c4d4; width: 330px; color: #2b2129; }
+  .hud h1 { margin: 0 0 8px; font: 900 20px Ssurround, Pretendard, sans-serif; }
+  .hud h1 span { color: #FF6FA0; }
+  .big { display: flex; align-items: baseline; gap: 10px; margin: 2px 0 8px; }
+  #fps { font: 900 54px Ssurround, Pretendard, sans-serif; line-height: 1; }
+  #fps.ok { color: #22C39C; } #fps.mid { color: #E5A00F; } #fps.bad { color: #FF6286; }
+  .small { font-size: 12.5px; color: #7c6f78; line-height: 1.5; }
+  .row { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 2px; align-items: center; }
+  .row b { width: 44px; font-size: 13px; }
+  button { border: 0; border-radius: 12px; padding: 7px 11px; font: 800 13.5px Pretendard, sans-serif; background: #f6ece6; color: #4a3f52; box-shadow: 0 3px 0 #e6d6cc; cursor: pointer; }
+  button.on { background: #FF6FA0; color: #fff; box-shadow: 0 3px 0 #e0507f; }
+  #copy { background: #4FA3FF; color: #fff; box-shadow: 0 3px 0 #2F7FDB; margin-top: 8px; width: 100%; padding: 10px; font-size: 15px; }
+  .clean .hud { opacity: 0; pointer-events: none; }
+  #hide { position: fixed; right: 18px; top: 18px; }
+  .gpu { word-break: break-all; }
+</style>
+</head>
+<body>
+<div class="hud">
+  <h1>3D 무대 시험 <span>(실시간)</span></h1>
+  <div class="big"><span id="fps">–</span><span class="small">FPS (1초에 그리는 장 수)<br>50 넘으면 아주 좋음 · 30 아래면 버벅임</span></div>
+  <div class="small">화질 <b id="qName"></b> · 그림 크기 <span id="res"></span><br>그리기 <span id="calls"></span>번 · 삼각형 <span id="tris"></span> · 학생 <span id="nKids"></span>명<br>그래픽: <span class="gpu" id="gpu"></span></div>
+  <div class="row"><b>장면</b><button data-mode="jr">줄넘기</button><button data-mode="walk">걷기·뛰기</button><button data-mode="mg">무궁화</button></div>
+  <div class="row"><b>학생</b><button data-n="10">10</button><button data-n="20">20</button><button data-n="30">30</button><button data-n="40">40</button></div>
+  <div class="row"><b>화질</b><button id="autoBtn">자동</button><button data-q="0">최고</button><button data-q="1">높음</button><button data-q="2">중간</button><button data-q="3">낮음</button><button data-q="4">최저</button></div>
+  <button id="copy">결과 복사</button>
+  <div class="small" style="margin-top:6px">학생 30명 · 화질 「최고」로 10초쯤 둔 뒤 「결과 복사」를 눌러 붙여 보내 주세요.</div>
+</div>
+<button id="hide">화면만 보기</button>
+<script type="module" src="/clay/stage-test.js"></script>
+</body>
+</html>
