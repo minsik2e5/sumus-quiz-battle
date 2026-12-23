@@ -67,11 +67,14 @@ window.IQ = (() => {
   // 바다는 부드러운 그림이라 절반 해상도로 그린 뒤 확대 (저사양 PC 대비)
   let off = null;
   /* 블렌더(Cycles)로 구운 퀴즈쇼 섬·바다 (tools/blender/quiz_island.py → public/img/quiz/*.webp)
-   * 선생님 화면(mascot.js 가 있는 화면)에서만. ?bake=0 이면 끔. 그림이 오기 전에는 예전 그림.
+   * 선생님 화면(mascot.js 가 있는 화면)에서만. ?bake=0 이면 끔(이 PC 에 기억, ?bake=1 로 다시 켬). 그림이 오기 전에는 예전 그림.
    * 섬 그림 틀 = 섬 반지름 단위 [X0..X1]×[Y0..Y1] (화면 아래 +), 가운데 = 섬 윗면 가운데 (quiz_island.py 와 같은 값) */
   const QB = { X0: -1.42, X1: 1.42, Y0: -0.80, Y1: 0.80, island: null, sea: null };
   (() => {
-    if (typeof window === 'undefined' || !window.MASCOT || /[?&]bake=0\b/.test(location.search)) return;
+    const offQ = /[?&]bake=0\b/.test(location.search);
+    try { if (offQ) localStorage.setItem('sumus-bake', '0'); else if (/[?&]bake=1\b/.test(location.search)) localStorage.removeItem('sumus-bake'); } catch (e) {}
+    let offL = false; try { offL = localStorage.getItem('sumus-bake') === '0'; } catch (e) {}
+    if (typeof window === 'undefined' || !window.MASCOT || offQ || offL) return;   // ?bake=0 한 번이면 이 PC 에서 계속 꺼짐, ?bake=1 로 다시 켬
     const load = (k, src) => { const im = new Image(); im.decoding = 'async'; im.onload = () => { QB[k] = im; }; im.src = src; };
     load('island', '/img/quiz/island.webp'); load('sea', '/img/quiz/sea.webp');
   })();
