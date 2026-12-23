@@ -179,7 +179,7 @@ button{font:inherit;border:0;cursor:pointer}
     <div class="hud"><div class="chip" id="stageChip">대기실</div><div id="scoreBox"><b id="score">0</b><em id="combo"></em></div></div>
     <div class="layer" id="lobbyCard"><div class="card">
       <h3>곧 시작해요!</h3>
-      <ol><li>두 거인이 큰 줄을 돌려요</li><li>줄이 발밑으로 올 때 <b class="hy">점프</b>를 톡!</li><li>줄이 땅을 칠 때 공중에 있으면 통과</li></ol>
+      <ol><li>문어와 꽃게가 큰 줄을 돌려요</li><li>줄이 발밑으로 올 때 <b class="hy">점프</b>를 톡!</li><li>줄이 땅을 칠 때 공중에 있으면 통과</li></ol>
       <p id="modeLine">아래 버튼으로 연습해 보세요</p>
     </div></div>
     <div class="layer" id="banner"><div></div></div>
@@ -199,6 +199,7 @@ button{font:inherit;border:0;cursor:pointer}
 
 <script src="/socket.io/socket.io.js"></script>
 <script src="/clay/av.js"></script>
+<script src="/clay/baked.js"></script>
 <script src="/common.js"></script>
 <script src="/jr-common.js"></script>
 <script>
@@ -573,14 +574,22 @@ function resize() {
   HY = G - 1.6 * CH; DN = G - HY; UP = 1.0 * CH; DEP = 0.2 * CH;
   HXL = Math.max(W * 0.1, 28); HXR = W - HXL;
   BACK = G - H * 0.1; HORIZON = H * 0.5;
+  if (day()) { HXL = W * 0.2; HXR = W * 0.8; HORIZON = H * PHD.hz; BACK = H * PHD.back; }
   drawBg(); buildOthers();
 }
+/* ── 구운 노을 부두 (tools/blender/stage/bake_jr.py 의 PC 와 똑같이) ── 폰은 그림만 그림(실시간 3D 없음)
+   phone = 높이 1H × 가로 2·xh·H 배경 한 장, mates = [문어·신난 문어·꽃게·신난 꽃게] 네 칸(발밑 = 아래에서 foot 칸). 그림이 없거나 ?bake=0 이면 예전 배경·거인 */
+const PHD = { hz: 0.42, back: 0.76, xh: 0.72, cell: 2.0, foot: 0.036 };
+let dayArt = null, dayWas = false;
+function day() { if (!dayArt && window.BAKED) { const a = BAKED.get('jr/phone'), b = BAKED.get('jr/mates'); if (a && b) dayArt = { a, b }; } return dayArt; }
+{ const T = setInterval(() => { if (day()) { clearInterval(T); if (!dayWas) resize(); } else if (!window.BAKED || BAKED.off || performance.now() > 20000) clearInterval(T); }, 150); }
 new ResizeObserver(() => resize()).observe($('#scene'));
 addEventListener('resize', resize);
 
 function drawBg() {
   bg.width = cv.width; bg.height = cv.height;
   const c = bgx; c.setTransform(DPR, 0, 0, DPR, 0, 0);
+  if (day()) { dayWas = true; c.imageSmoothingQuality = 'high'; const w = Math.max(W, 2 * PHD.xh * H); c.drawImage(dayArt.a, (W - w) / 2, 0, w, H); return; }
   // 맑은 낮 하늘 (줄이 잘 보이게 옅은 색)
   let g = c.createLinearGradient(0, 0, 0, HORIZON);
   g.addColorStop(0, '#6cc6ff'); g.addColorStop(0.6, '#b4e6ff'); g.addColorStop(1, '#fff3da');
@@ -628,10 +637,10 @@ function buildOthers() {
   const per = Math.max(1, Math.ceil(ins.length / 2));
   others = ins.map((p, i) => {
     const row = i < per ? 0 : 1, j = row ? i - per : i, n = row ? ins.length - per : per;
-    const x0 = W * 0.17, x1 = W * 0.83, x = n <= 1 ? (row ? W * 0.62 : W * 0.38) : x0 + (x1 - x0) * (j + (row ? 0.5 : 0)) / (n - (row ? 0 : 1) || 1);
+    const x0 = W * (dayArt ? 0.27 : 0.17), x1 = W - x0, x = n <= 1 ? (row ? W * 0.62 : W * 0.38) : x0 + (x1 - x0) * (j + (row ? 0.5 : 0)) / (n - (row ? 0 : 1) || 1);
     return { id: p.id, color: p.color, av: AV.of(p), x, y: G - H * (row ? 0.075 : 0.045), s: S * (row ? 0.34 : 0.42), seed: IQ.hash(p.id) % 1000, out: false };
   });
-  for (const p of outs) others.push({ id: p.id, color: p.color, av: AV.of(p), out: true, seed: IQ.hash(p.id) % 1000, x: W * (0.06 + (IQ.hash(p.id) % 880) / 1000), y: HORIZON + (BACK - HORIZON) * (0.35 + (IQ.hash(p.id + 'y') % 500) / 1000) });
+  for (const p of outs) others.push({ id: p.id, color: p.color, av: AV.of(p), out: true, seed: IQ.hash(p.id) % 1000, x: dayArt ? W * (0.28 + (IQ.hash(p.id) % 440) / 1000) : W * (0.06 + (IQ.hash(p.id) % 880) / 1000), y: HORIZON + (BACK - HORIZON) * ((dayArt ? 0.2 : 0.35) + (IQ.hash(p.id + 'y') % 500) / 1000) });
 }
 
 /* 파티클 */
@@ -684,8 +693,45 @@ function drawFloater(x, y, s, col, t, seed, mine, av) {
   ctx.strokeStyle = 'rgba(200,230,255,.55)'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.ellipse(x, y + s * 0.18, s * (1.1 + Math.sin(t * 3 + seed) * 0.1), s * 0.18, 0, 0, Math.PI); ctx.stroke();
 }
 
-/* 거인 (줄 돌리는 술래) */
-function drawGiant(side, theta, t) {
+/* 술래: 노을 부두의 문어(왼쪽)·꽃게(오른쪽) — 몸은 구운 그림, 줄 잡은 팔만 여기서 그림 */
+const LIMB = { l: ['#c9505a', '#f77f78', '#ffaea2'], r: ['#c8502e', '#fb7f58', '#ffb394'] };
+function limb(p, w0, w1, pal) {   // p = [x0,y0, 꺾이는 점 x,y, x1,y1], 끝으로 갈수록 가는 둥근 점토 팔
+  const N = 14, q = [];
+  for (let i = 0; i <= N; i++) { const u = i / N, v = 1 - u, dx = v * (p[2] - p[0]) + u * (p[4] - p[2]), dy = v * (p[3] - p[1]) + u * (p[5] - p[3]), d = Math.hypot(dx, dy) || 1; q.push(v * v * p[0] + 2 * v * u * p[2] + u * u * p[4], v * v * p[1] + 2 * v * u * p[3] + u * u * p[5], (w0 + (w1 - w0) * u) / 2, -dy / d, dx / d); }
+  for (const [col, k, o] of [[pal[0], 1.08, 0.12], [pal[1], 0.94, -0.06], [pal[2], 0.36, -0.4]]) {   // 그늘 → 몸색 → 위쪽 밝은 줄 (색마다 한 번에 칠함)
+    ctx.fillStyle = col; ctx.beginPath();
+    for (let i = 0; i <= N; i++) { const j = i * 5, w = q[j + 2]; ctx.lineTo(q[j] + q[j + 3] * w * k, q[j + 1] + q[j + 4] * w * k + o * w); }
+    for (let i = N; i >= 0; i--) { const j = i * 5, w = q[j + 2]; ctx.lineTo(q[j] - q[j + 3] * w * k, q[j + 1] - q[j + 4] * w * k + o * w); }
+    ctx.fill();
+  }
+}
+let mateCv = [], mateKey = '';
+function mateSprite(i, z) {   // 화면 크기로 한 번만 줄여 둔 그림 (매 프레임 큰 그림을 줄이지 않게)
+  const k = Math.round(CH * DPR); if (mateKey !== k) { mateKey = k; mateCv = []; }
+  if (!mateCv[i]) { const im = dayArt.b, n = im.naturalHeight, c = document.createElement('canvas'), top = 0.2; c.width = Math.ceil(z * DPR); c.height = Math.ceil(z * DPR * (1 - top)); const x = c.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(im, i * n, n * top, n, n * (1 - top), 0, 0, c.width, c.height); mateCv[i] = c; }
+  return mateCv[i];
+}
+function drawMate(side, theta, t, happy) {
+  const L = side < 0, hx = L ? HXL : HXR, R = CH * 0.1, hy = HY + Math.cos(theta) * R - Math.sin(theta) * R * 0.6;
+  const z = CH * PHD.cell * (L ? 1 : 0.92), x = W * (L ? 0.115 : 0.875), y = G - H * 0.02;
+  const pull = Math.sin(theta) * CH * 0.02, hop = happy ? Math.abs(Math.sin(t * 9)) * CH * 0.07 : 0, br = 1 + Math.sin(t * 2.2 + side) * 0.012;
+  ctx.fillStyle = 'rgba(110,40,50,.30)'; ctx.beginPath(); ctx.ellipse(x + CH * 0.06, y - CH * 0.01, z * 0.36, z * 0.05, 0, 0, 7); ctx.fill();
+  if (L) limb([x + z * 0.13, y - z * 0.36 - hop, x + z * 0.36, y - z * 0.34 - hop, hx, hy], CH * 0.24, CH * 0.13, LIMB.l);
+  else limb([x - z * 0.24, y - z * 0.34 - hop, x - z * 0.34, y - z * 0.46 - hop, hx, hy], CH * 0.13, CH * 0.12, LIMB.r);
+  ctx.save(); ctx.translate(x + pull, y - hop); ctx.scale(2 - br, br); ctx.drawImage(mateSprite((L ? 0 : 2) + (happy ? 1 : 0), z), -z / 2, -z * (0.8 - PHD.foot), z, z * 0.8); ctx.restore();
+  return [hx, hy];
+}
+// 줄 잡은 손 (줄 앞에): 문어는 말린 촉수 끝, 꽃게는 집게
+function drawGrip(side, p) {
+  const r = CH * 0.115, pal = side < 0 ? LIMB.l : LIMB.r; ctx.lineCap = 'round';
+  if (side < 0) { ctx.lineWidth = r * 1.05; ctx.strokeStyle = pal[0]; ctx.beginPath(); ctx.arc(p[0], p[1] + r * 0.12, r * 0.62, 0, 7); ctx.stroke(); ctx.lineWidth = r * 0.9; ctx.strokeStyle = pal[1]; ctx.beginPath(); ctx.arc(p[0], p[1], r * 0.62, 0, 7); ctx.stroke(); ctx.lineWidth = r * 0.3; ctx.strokeStyle = pal[2]; ctx.beginPath(); ctx.arc(p[0], p[1], r * 0.78, Math.PI * 1.05, Math.PI * 1.6); ctx.stroke(); return; }
+  ctx.fillStyle = pal[1]; ctx.strokeStyle = pal[0]; ctx.lineWidth = Math.max(1, r * 0.14);
+  for (const k of [-1, 1]) { ctx.beginPath(); ctx.moveTo(p[0] + r * 0.9, p[1]); ctx.quadraticCurveTo(p[0] + r * 0.1, p[1] + k * r * 1.75, p[0] - r * 1.35, p[1] + k * r * 0.42); ctx.quadraticCurveTo(p[0] - r * 0.1, p[1] + k * r * 0.5, p[0] + r * 0.9, p[1]); ctx.closePath(); ctx.fill(); ctx.stroke(); }
+  ctx.beginPath(); ctx.arc(p[0] + r * 0.75, p[1], r * 0.72, 0, 7); ctx.fill(); ctx.fillStyle = pal[2]; ctx.beginPath(); ctx.ellipse(p[0] + r * 0.55, p[1] - r * 0.3, r * 0.3, r * 0.18, -0.4, 0, 7); ctx.fill();
+}
+/* 예전 거인 (구운 그림이 없을 때) */
+function drawGiant(side, theta, t, happy) {
+  if (dayArt) return drawMate(side, theta, t, happy);
   const hx = side < 0 ? HXL : HXR, R = CH * 0.08;
   const hy = HY + Math.cos(theta) * R, hz = -Math.sin(theta) * R * 0.6;
   const bx = hx + side * CH * 0.5, top = G - 2.35 * CH, bw = CH * 1.25;
@@ -706,7 +752,7 @@ function drawGiant(side, theta, t) {
   ctx.beginPath(); ctx.moveTo(sx, sy); ctx.quadraticCurveTo((sx + hx) / 2, (sy + hy) / 2 + CH * 0.25 + hz, hx, hy + hz); ctx.stroke();
   return [hx, hy + hz];
 }
-function drawHand(p) { ctx.fillStyle = '#ffd9b8'; ctx.strokeStyle = 'rgba(120,60,30,.55)'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(p[0], p[1], CH * 0.12, 0, 7); ctx.fill(); ctx.stroke(); }
+function drawHand(p, side) { if (dayArt) return drawGrip(side, p); ctx.fillStyle = '#ffd9b8'; ctx.strokeStyle = 'rgba(120,60,30,.55)'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(p[0], p[1], CH * 0.12, 0, 7); ctx.fill(); ctx.stroke(); }
 
 /* 줄 */
 const NSEG = 34;
@@ -728,6 +774,11 @@ function drawRope(theta, idle, t, alpha, lhand, rhand) {
       if (i) ctx.lineTo(x, y); else ctx.moveTo(x, y);
     }
     ctx.lineWidth = pass ? lw : lw + 3; ctx.strokeStyle = pass ? (front > 0 ? '#ff4b70' : '#ff8fa6') : (front > 0 ? '#7a1f3a' : 'rgba(122,31,58,.55)');   // 밝은 배경에서도 줄이 제일 또렷하게
+    ctx.stroke();
+  }
+  if (dayArt && alpha === 1) {   // 크림색 꼬임 줄무늬
+    ctx.strokeStyle = 'rgba(255,240,214,.92)'; ctx.lineWidth = Math.max(1.2, lw * 0.3); ctx.lineCap = 'butt'; ctx.beginPath(); const NT = 22;
+    for (let i = 1; i < NT; i++) { const s = i / NT, y = ropeY(theta, s, idle ? Math.sin(t * 3 + s * 9) * CH * 0.025 : 0), x = HXL + (HXR - HXL) * s; ctx.moveTo(x - lw * 0.4, y + lw * 0.44); ctx.lineTo(x + lw * 0.4, y - lw * 0.44); }
     ctx.stroke();
   }
   ctx.globalAlpha = 1;
@@ -808,11 +859,11 @@ function draw() {
   for (const o of others) if (o.out) drawFloater(o.x, o.y, CH * 0.13, o.color, ts, o.seed, false, o.av);
   // 나도 빠졌으면
   let fallP = fallAt ? Math.min(1, (pnow - fallAt) / 1100) : 1;
-  const seaX = W * 0.78, seaY = HORIZON + (BACK - HORIZON) * 0.62;
+  const seaX = W * (dayArt ? 0.5 : 0.78), seaY = HORIZON + (BACK - HORIZON) * (dayArt ? 0.42 : 0.62);
   if (out && fallP >= 1) drawFloater(seaX, seaY, CH * 0.2, me.color, ts, 1, true);
   // 거인 + 줄 (뒤)
   const front = JR.ropeInFront(theta);
-  const lh = drawGiant(-1, theta, ts), rh = drawGiant(1, theta, ts);
+  const glad = now - happyAt < 900 || ph === 'end', lh = drawGiant(-1, theta, ts, glad), rh = drawGiant(1, theta, ts, glad);
   if (!idle) ropeShadow(theta);
   const drawRopes = () => {
     if (!idle && pl && sw.swingMs && sw.swingMs < 1400) { // 빠를 때 잔상
@@ -865,7 +916,7 @@ function draw() {
   }
   if (fallAt && fallP >= 1 && splashFor !== fallAt) { splashFor = fallAt; if (pnow - fallAt < 2000) { burst(seaX, seaY, 30, PAL_SEA, 0.8, 600); sfx('splash'); } }
   if (front) drawRopes();
-  drawHand(lh); drawHand(rh);
+  drawHand(lh, -1); drawHand(rh, 1);
   // 줄이 땅을 칠 때 반짝
   if (!idle && pl) {
     const near = Math.min(Math.abs(sw.hitIn), Math.abs(now - (sw.k > 0 ? pl.hits[sw.k - 1] : -1e15)));

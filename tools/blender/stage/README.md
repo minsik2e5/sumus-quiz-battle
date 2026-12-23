@@ -23,3 +23,4 @@
 - 시상식: `cer_bake.py bg|arch 2048 48` · `cer_bake.py bits 2.2 40` → `cer_pack.py <PNG 폴더>` → `public/img/baked/cer/{bg,arch,bits}.webp`. 불꽃은 bg 와 arch 사이에 실시간으로 그림. 조각 자리(BITS)·등불 자리(LAMPS)는 `public/ceremony.js` 와 같아야 함
 - 의자 뺏기·눈치게임·반응속도: `python bake_ch_nc_rx.py <조각> <배율> <샘플>`(미리보기 `ch.stage .4 6`, 확정 `ch.stage 1 36`) → `python bake_ch_nc_rx.py webp <조각> 80 64`(뒤 숫자 = 투명도 품질. 무대처럼 물가가 서서히 사라지는 조각은 64 여야 300KB 안쪽). 카메라 값은 `public/clay/bakecam.js` 를 쓰는 화면의 `CAM` 과 같아야 함
 - 줄넘기: `python bake_jr.py sky 2400 32` · `deck 2400 36` · `lamps 200 48` → `python bake_jr.py pack`. 미리보기는 `deck 640 8`
+- 두 게임 폰 장면: `python bake_jr.py phone 1320 36` · `mates 340 36`, `python bake_bk.py pground 1400 24` · `pback 1600 32` → 각각 `pack`

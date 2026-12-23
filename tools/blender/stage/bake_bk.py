@@ -3,6 +3,7 @@
 #   python bake_bk.py goal  <가로px> <샘플>  → bk_goal.png  (골대 전체, 투명 — 응원단 위·골키퍼 뒤)
 #   python bake_bk.py post  <가로px> <샘플>  → bk_post.png  (앞 기둥·크로스바만, 투명 — 골키퍼 위에 덮음)
 #   python bake_bk.py fans  <한 칸 px> <샘플> → bk_fans.png  (응원단 4종 × 2자세, 투명 — 게임이 뛰게 함)
+#   python bake_bk.py pground <가로px> <샘플> · pback <가로px> <샘플> → 폰 경기 장면의 잔디 · 골대 뒤 관중석
 #   python bake_bk.py pack                    → 위 네 장을 public/img/baked/bk/*.webp 로 (골대는 GBOX 만큼 잘라서)
 # ── 게임과 맞춘 값 (public/bk-host.html 의 BKD 와 똑같이 유지할 것) ──
 #   단위 1 = 골대 반쪽 너비(화면 GWp px @골라인). 카메라는 수평 시선, 높이 CAM, 골라인까지 거리 DG, 공 차는 자리까지 DG/ZK
@@ -103,19 +104,63 @@ def fans(px):
     return 4*px, round(2*px*hh/cell)
 
 GBOX = (-1.12, .27, 1.12, 1.06)            # 골대 그림 범위 (골대 가운데·수평선 기준 단위)
+# ── 폰 (bk-play.html, 값은 PHD 와 같게): 잔디는 바닥만 있는 그림이라 화면 비율에 맞춰 세로로 늘여도 원근이 맞음(수평 시선 투영)
+#   s = 원근 배율 1/(ZN+(1-ZN)u), 단위 = 골대 반쪽. 잔디 그림: 가로 ±PG.x, s 는 s0(먼 쪽)~s1(앞), 세로 1 s = PG.k 단위
+PN = 1.38; ZN = 1/PN; PG = dict(x=2.3, s0=.78, s1=1.46, k=4.0); PB = dict(x=2.65, t=.95, b=.03, cam=.43, d=7.0)
+def pground(w):
+    k = w/(2*PG['x']); h = round((PG['s1']-PG['s0'])*PG['k']*k); D = 6.8
+    c = bpy.data.cameras.new('c'); o = bpy.data.objects.new('c', c); COL.objects.link(o); sc.camera = o; o.location = (0, 0, PG['k']*G); o.rotation_euler = (pi/2, 0, 0)
+    c.sensor_fit = 'HORIZONTAL'; c.sensor_width = 36; c.lens = 36*D/(2*PG['x']); c.clip_end = 600; c.shift_y = -((PG['s1']+PG['s0'])/2*PG['k']*k)/w
+    Y = lambda u: D*(ZN+(1-ZN)*u)*G; X = lambda x: x*G
+    sky(); sun((-5, -5, 8)); A, B = clay('#86df5c', .85, .15, .2, 48, .4, var='#74d04c', vs=5), clay('#6ccb48', .85, .15, .2, 48, .4, var='#5cbd40', vs=5)
+    for i in range(22):
+        u0, u1 = 1.0+.14*(i-12), 1.0+.14*(i-11); box((0, (Y(u0)+Y(u1))/2, -.06), (7.4*G, Y(u1)-Y(u0)+.004, .12), A if i % 2 else B, bev=.012)
+    for M in (A, B): blades([(cx+R.uniform(-.06, .06), cy+R.uniform(-.05, .05), R.uniform(.016, .024), R.uniform(.05, .10)) for cx, cy in ((R.choice((-1, 1))*G*R.uniform(1.06, 2.6), Y(R.uniform(1.02, 1.6))) for _ in range(26)) for _ in range(9)], M)
+    for i in range(10): flower(R.choice((-1, 1))*G*R.uniform(1.08, 2.4), Y(R.uniform(1.08, 1.5)), R.uniform(.04, .055), .05, R.choice(['#ffffff', '#ffe27a', '#ffb3cb']), .3)
+    W = clay('#ffffff', .7, .1, .05); top = .004
+    def line(x0, u0, x1, u1, w=.06): box(((X(x0)+X(x1))/2, (Y(u0)+Y(u1))/2, top-.01), (abs(X(x1)-X(x0))+w, abs(Y(u1)-Y(u0))+w, .03), W, bev=.01)
+    line(-3.6, 1, 3.6, 1); bx = 1.45
+    for s in (-1, 1): line(s*bx, 1, s*bx, .78); line(s*3.2, 1, s*3.2, .22)
+    line(-bx, .78, bx, .78); line(-3.2, .22, 3.2, .22); ball((0, Y(.45), 0), (.09, .14, .02), W, seg=24)
+    arc = [(X(sin(a)*1.35), Y(.45-cos(a)*.42), -.012) for a in [(-1.2+.05*i) for i in range(49)] if .45-cos(a)*.42 < .22]; tube(arc, .034, W, res=4)
+    return w, h
+def pback(w):       # 골대 뒤: 하늘·바다·관중석·응원단 (아래끝 = 관중석 앞 잔디 선)
+    k = w/(2*PB['x']); h = round((PB['t']+PB['b'])*k); D = PB['d']; kit.sky.h = (PB['b']+PB['cam'])/(PB['t']+PB['b'])
+    c = bpy.data.cameras.new('c'); o = bpy.data.objects.new('c', c); COL.objects.link(o); sc.camera = o; o.location = (0, 0, PB['cam']*G); o.rotation_euler = (pi/2, 0, 0)
+    c.sensor_fit = 'HORIZONTAL'; c.sensor_width = 36; c.lens = 36*D/(2*PB['x']); c.clip_end = 600; c.shift_y = ((PB['t']-PB['b'])/2*k-PB['cam']*k)/w
+    sky(); sun((-5, -5, 8)); Yb = D*G; sea(-.3, [(0, Yb-1, 9, 2.5)], y0=Yb)
+    box((0, Yb+.9, -.1), (16, 2.0, .2), clay('#7ad552', .85, .15, .2, 48, .4), bev=.02)
+    cs = ['#ff9db3', '#ffd27a', '#8fd0ff']; w1 = wood('#e8b27a', '#c98a50'); hw = 1.36*G
+    for r, z in enumerate((.10, .215, .33)):
+        y = Yb+.30+.55*r; box((0, y, z*G/2-.05), (2*hw, .55, z*G), w1, bev=.02); box((0, y-.03, z*G-.03), (2*hw+.08, .52, .08), clay(cs[r], .6, .15, .05), bev=.035)
+        n = 13
+        for i in range(n):
+            x = ((i+(.75 if r % 2 else .4))/n-.5)*2*(hw-.12)+R.uniform(-.05, .05)
+            if R.random() < .08: continue
+            q = R.randrange(4); animal(('fan_fish', 'fan_jelly', 'fan_seal', 'fan_star')[q], x, y-.05, .36, R.uniform(-.25, .25), z*G+.01)
+    yF = Yb+2.0
+    for i, cc in enumerate(['#ff6f91', '#5cb8ff', '#ffc94a', '#4fd3a0', '#ff6f91', '#5cb8ff', '#ffc94a']): flag((i-3)*.44*G, yF, .70*G, cc, side=1, w=.5)
+    bunting((-3*.44*G, yF, .60*G), (3*.44*G, yF, .60*G), .08, 34, s=.07)
+    for s in (-1, 1): palm(s*1.62*G, Yb+.7, 1.55, -s*.55); bush(s*1.55*G, Yb+.35, .5); bush(s*1.95*G, Yb+.4, .6); rock(s*1.78*G, Yb+.2, .4); palm(s*2.35*G, Yb+.9, 1.7, s*.5)
+    far_isle(-9, 46, 1.0, palms=1); far_isle(12, 50, 1.1, palms=2)
+    for x, z, q in ((-5.5, 3.0, .55), (3.5, 3.3, .5), (12, 3.0, .6)): cloud(x, 44, z, q)
+    for a in list(kit._A.values()): [fixn(m) for m, _ in a[0]]
+    return w, h
+
 def pack():
     from PIL import Image
     src, dst = WORK+'/out/bk_%s.png', os.path.join(D, '../../../public/img/baked/bk'); os.makedirs(dst, exist_ok=True)
-    for n, q in (('stage', 80), ('goal', 86), ('post', 86), ('fans', 86)):
+    for n, q in (('stage', 80), ('goal', 86), ('post', 86), ('fans', 86), ('pground', 76), ('pback', 82)):
+        if not os.path.exists(src % n): continue
         im = Image.open(src % n)
-        if n == 'stage': im = im.convert('RGB')
+        if n in ('stage', 'pground', 'pback'): im = im.convert('RGB')
         if n in ('goal', 'post'): k = im.width/(XL+XR); im = im.crop([round(v*k) for v in (XL+GBOX[0], YT+GBOX[1], XL+GBOX[2], YT+GBOX[3])])
         f = '%s/%s.webp' % (dst, n); im.save(f, 'WEBP', quality=q, alpha_quality=90, method=6); print(f, im.size, os.path.getsize(f)//1024, 'KB')
 
 if __name__ == '__main__':
     if sys.argv[1] == 'pack': pack(); sys.exit()
     what, w, spp = sys.argv[1], int(sys.argv[2]), int(sys.argv[3]); os.makedirs(WORK+'/out', exist_ok=True); out = '%s/out/bk_%s.png' % (WORK, what)
-    if what == 'fans': W_, H_ = fans(w)
+    if what in ('fans', 'pground', 'pback'): W_, H_ = {'fans': fans, 'pground': pground, 'pback': pback}[what](w)
     else:
         W_, H_ = camera(w)
         if what == 'stage': stage()

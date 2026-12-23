@@ -200,6 +200,7 @@ button{font:inherit;border:0;cursor:pointer}
 <script src="/socket.io/socket.io.js"></script>
 <script src="/clay/av.js"></script>
 <script src="/clay/mascot.js"></script>
+<script src="/clay/baked.js"></script>
 <script src="/common.js"></script>
 <script src="/bk-common.js"></script>
 <script>
@@ -665,7 +666,7 @@ function resize() {
   DPR = Math.min(2, window.devicePixelRatio || 1); W = r.width; H = r.height;
   cv.width = Math.round(W * DPR); cv.height = Math.round(H * DPR);
   CX = W / 2; YBOT = H * 0.97;
-  const top = 54;                               // 위쪽 HUD 아래에 크로스바
+  const top = 54 + (day() ? Math.max(0, Math.min(70, (H - 400) * 0.34)) : 0);   // 위쪽 HUD 아래에 크로스바 (긴 폰은 조금 내려서 관중석이 보이게)
   GH = Math.min(W * 0.455, (YBOT - top - H * 0.42) / GOALH);
   YGL = top + GOALH * GH + GH * 0.06;
   K = (YBOT - YGL) / (NEAR - 1); YH = YGL - K;
@@ -675,12 +676,32 @@ function resize() {
 new ResizeObserver(() => resize()).observe($('#scene'));
 addEventListener('resize', resize);
 
+// ── 구운 낮 축구장 (tools/blender/stage/bake_bk.py 의 PG·PB 와 똑같이) ── 폰은 그림만 그림(실시간 3D 없음)
+//   잔디: 가로 ±x(골대 반쪽 단위), 원근 배율 s0~s1. 관중석: 가로 ±x, 바닥선 위 t · 아래 b, 카메라 거리 d. 그림이 없거나 ?bake=0 이면 예전 배경
+const PHD = { x: 2.3, s0: 0.78, s1: 1.46, bx: 2.65, bt: 0.95, bb: 0.03 };
+let dayArt = null, dayWas = false;
+function day() { if (!dayArt && window.BAKED) { const a = BAKED.get('bk/pground'), b = BAKED.get('bk/pback'); if (a && b) dayArt = { a, b }; } return dayArt; }
+{ const T = setInterval(() => { if (day()) { clearInterval(T); if (!dayWas) resize(); } else if (!window.BAKED || BAKED.off || performance.now() > 20000) clearInterval(T); }, 150); }
+function drawDay(c) {
+  dayWas = true; c.imageSmoothingQuality = 'high';
+  const yb = PY(NETD + 0.35, 0), k = GH * scl(NETD + 0.35), bw = 2 * PHD.bx * k, bh = (PHD.bt + PHD.bb) * k, y0 = yb - PHD.bt * k, im = dayArt.b, x0 = Math.min(0, CX - bw / 2), x1 = Math.max(W, CX + bw / 2);
+  // 잔디 (바닥만 있는 그림이라 화면 비율에 맞춰 세로로 늘여도 원근이 그대로 맞음)
+  c.fillStyle = '#86d95f'; c.fillRect(0, yb - 2, W, H - yb + 2);
+  const gw = 2 * PHD.x * GH, gy = YH + K * PHD.s0; if (W > gw) c.drawImage(dayArt.a, 0, gy, W, K * (PHD.s1 - PHD.s0)); else c.drawImage(dayArt.a, CX - gw / 2, gy, gw, K * (PHD.s1 - PHD.s0));
+  // 하늘 + 관중석
+  if (y0 > 0) c.drawImage(im, 0, 0, im.naturalWidth, 2, 0, 0, W, y0 + 1);
+  c.drawImage(im, x0, y0, x1 - x0, bh);
+  // 관중석이 잔디에 드리운 옅은 그늘
+  let gr = c.createLinearGradient(0, yb, 0, yb + GH * 0.12); gr.addColorStop(0, 'rgba(20,90,50,.22)'); gr.addColorStop(1, 'rgba(20,90,50,0)'); c.fillStyle = gr; c.fillRect(0, yb, W, GH * 0.12);
+}
 function drawBg() {
   bg.width = cv.width; bg.height = cv.height;
   const c = bgx; c.setTransform(DPR, 0, 0, DPR, 0, 0);
+  const D = day(); let gr;
+  if (D) drawDay(c); else {
   // 맑은 하늘 + 알록달록 관중석
   const standB = PY(NETD + 0.35, 0), skyB = standB * 0.34;
-  let gr = c.createLinearGradient(0, 0, 0, skyB);
+  gr = c.createLinearGradient(0, 0, 0, skyB);
   gr.addColorStop(0, '#6cc6ff'); gr.addColorStop(1, '#c9efff');
   c.fillStyle = gr; c.fillRect(0, 0, W, skyB + 2);
   const rowsN = 5, rh = (standB - skyB) / rowsN;
@@ -715,9 +736,10 @@ function drawBg() {
     const X = PX(wx, wu), Y = PY(wu, 0); if (first) { c.moveTo(X, Y); first = false; } else c.lineTo(X, Y);
   }
   c.stroke();
+  }
   // 골대: 그물 (뒤)
   const bx = 1.0, bt = GOALH * 0.86, ub = NETD;
-  c.fillStyle = 'rgba(52,92,130,.42)';   // 골대 안은 조금 어둡게: 공·골키퍼가 도드라지게
+  c.fillStyle = D ? 'rgba(30,78,110,.30)' : 'rgba(52,92,130,.42)';   // 골대 안은 조금 어둡게: 공·골키퍼가 도드라지게
   c.beginPath(); c.moveTo(PX(-bx, 1), PY(1, GOALH)); c.lineTo(PX(bx, 1), PY(1, GOALH)); c.lineTo(PX(bx, ub), PY(ub, bt)); c.lineTo(PX(bx, ub), PY(ub, 0));
   c.lineTo(PX(-bx, ub), PY(ub, 0)); c.lineTo(PX(-bx, ub), PY(ub, bt)); c.closePath(); c.fill();
   c.strokeStyle = 'rgba(255,255,255,.42)'; c.lineWidth = 1;
@@ -731,6 +753,15 @@ function drawBg() {
   // 앞 기둥·크로스바 (도톰한 흰 기둥)
   const post = () => { c.beginPath(); c.moveTo(PX(-1, 1), PY(1, 0)); c.lineTo(PX(-1, 1), PY(1, GOALH)); c.lineTo(PX(1, 1), PY(1, GOALH)); c.lineTo(PX(1, 1), PY(1, 0)); };
   c.save(); c.lineJoin = 'round';
+  if (D) {   // 선생님 화면 골대처럼 둥근 흰 기둥 + 분홍 구슬, 그림자는 오른쪽 뒤로
+    const w = GH * 0.062, yT = PY(1, GOALH), yB = PY(1, 0), lg = (x0, y0, x1, y1) => { const q = c.createLinearGradient(x0, y0, x1, y1); q.addColorStop(0, '#ffffff'); q.addColorStop(0.45, '#fbfdff'); q.addColorStop(1, '#b9c6d8'); return q; };
+    c.strokeStyle = 'rgba(20,80,40,.30)'; c.lineWidth = w * 0.8; c.lineCap = 'round';
+    for (const s of [-1, 1]) { c.beginPath(); c.moveTo(PX(s, 1), yB); c.lineTo(PX(s, 1) + GH * 0.16, yB - GH * 0.045); c.stroke(); }
+    for (const s of [-1, 1]) { const x = PX(s, 1); c.fillStyle = lg(x - w / 2, 0, x + w / 2, 0); IQ.roundRect(c, x - w / 2, yT, w, yB - yT + w * 0.15, w * 0.3); c.fill(); }
+    c.fillStyle = lg(0, yT - w / 2, 0, yT + w / 2); c.fillRect(PX(-1, 1), yT - w / 2, 2 * GH, w); c.fillStyle = 'rgba(40,70,100,.18)'; c.fillRect(PX(-1, 1) + w / 2, yT + w / 2, 2 * GH - w, Math.max(1, w * 0.12));
+    for (const s of [-1, 1]) { const x = PX(s, 1), r = w * 0.86, q = c.createRadialGradient(x - r * 0.35, yT - r * 0.4, r * 0.1, x, yT, r); q.addColorStop(0, '#ffc0d0'); q.addColorStop(0.5, '#ff7f9f'); q.addColorStop(1, '#dd4f78'); c.fillStyle = q; c.beginPath(); c.arc(x, yT, r, 0, 7); c.fill(); }
+    c.restore(); return;
+  }
   c.fillStyle = 'rgba(30,90,50,.28)'; for (const s of [-1, 1]) { c.beginPath(); c.ellipse(PX(s, 1), PY(1, 0), GH * 0.075, GH * 0.022, 0, 0, 7); c.fill(); }
   c.strokeStyle = '#3a3046'; c.lineWidth = GH * 0.068; post(); c.stroke();
   c.strokeStyle = '#ffffff'; c.lineWidth = GH * 0.048; post(); c.stroke();
@@ -800,7 +831,7 @@ function drawGhost(x, y, q, col, av) {
 const SHOOTER_NAME = { octo: '문어', crab: '꽃게', turtle: '바다거북', puffer: '복어' };
 // 슈터 3D 그림: 뒷모습만, 폰은 다리 흔들기 4장. SHOOTER_G = 그림 1 단위가 m 의 몇 배인지 (예전 2D 머리 크기에 맞춤)
 const SHOOTER_G = 0.83;
-const shooterPose = (kind) => ({ octo: { hat: 'band', restBoot: true, frames: 4, back: true }, crab: { restBoot: true, y: 0.42, back: true }, turtle: { back: true }, puffer: { back: true } }[kind] || { back: true });
+const shooterPose = (kind) => Object.assign(BAKED.off ? {} : { set: 'mg' }, { octo: { hat: 'band', restBoot: true, frames: 4, back: true }, crab: { restBoot: true, y: 0.42, back: true }, turtle: { back: true }, puffer: { back: true } }[kind] || { back: true });
 function warmShooters() { if (window.MASCOT && GH) for (const k of ['octo', 'crab', 'turtle', 'puffer']) MASCOT.warm(k, [shooterPose(k)], GH * 0.95 * SHOOTER_G); }
 // (x,y)=발 기준점, m=크기, kk: -1..0 와인드업, 0..1 차고 난 뒤, t 시간
 function drawShooter(kind, x, y, m, kk, t, alpha, flip) {
@@ -822,7 +853,8 @@ function drawShooter(kind, x, y, m, kk, t, alpha, flip) {
   const mp = shooterPose(kind);
   if (window.MASCOT && MASCOT.ready(kind, mp)) {
     const LC = { octo: '#ff8d80', crab: '#ff9066', turtle: '#86d473', puffer: '#ffae4a' }, lw = m * (kind === 'turtle' ? 0.1 : kind === 'crab' ? 0.055 : 0.08);
-    limb('#2b2129', lw + m * 0.035); limb(LC[kind] || LC.octo, lw);
+    if (mp.set) { limb({ octo: '#cf5a55', crab: '#c8562f', turtle: '#4f9a48', puffer: '#cf7f22' }[kind] || '#cf5a55', lw + m * 0.014); limb(LC[kind] || LC.octo, lw); }
+    else { limb('#2b2129', lw + m * 0.035); limb(LC[kind] || LC.octo, lw); }
     MASCOT.draw(ctx, kind, mp, 0, bob, m * SHOOTER_G, { t, lazy: true });
     ctx.restore(); drawShooterTag(kind, x, y, m, alpha); return;
   }
