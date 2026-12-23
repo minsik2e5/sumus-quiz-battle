@@ -606,43 +606,78 @@ async function ensureR() {
   clearTimeout(rTimer);
   return R;
 }
-// 큰 그림을 px 크기로 반씩 줄이기 (한 번에 줄이면 거칠어서)
-function downsample(src, px) {
-  let cur = src, w = src.width;
-  while (w > px) {
-    const nw = Math.max(px, Math.round(w / 2)), c = document.createElement('canvas'); c.width = c.height = nw;
-    const g = c.getContext('2d'); g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high'; g.drawImage(cur, 0, 0, nw, nw); cur = c; w = nw;
+// 큰 그림을 (w, h) 크기로 반씩 줄이기 (한 번에 줄이면 거칠어서)
+function downsample(src, w, h = w) {
+  let cur = src, cw = src.width, ch = src.height;
+  while (cw > w || ch > h) {
+    const nw = Math.max(w, Math.round(cw / 2)), nh = Math.max(h, Math.round(ch / 2)), c = document.createElement('canvas'); c.width = nw; c.height = nh;
+    const g = c.getContext('2d'); g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high'; g.drawImage(cur, 0, 0, nw, nh); cur = c; cw = nw; ch = nh;
   }
   return cur;
 }
-// 손그림 스티커 테두리: 그림 둘레에 흰 띠 + 먹색 띠 (그림은 테두리 자리만큼 살짝 줄여 가운데)
-function stickerize(src, px) {
-  // 빠른 버전: 그림을 한 번만 읽어 거리(테두리까지 몇 px)를 계산해서 흰 띠·먹색 띠를 칠한다 (예전: 캔버스 128번 겹쳐 그리기)
-  const out = document.createElement('canvas'); out.width = out.height = px; const g = out.getContext('2d', { willReadFrequently: true });
-  const pad = Math.round(px * .06), inner = px - pad * 2, wB = Math.max(2, px * .032), wW = Math.max(1.5, px * .022);
-  g.drawImage(src, pad, pad, inner, inner);
-  const id = g.getImageData(0, 0, px, px), d = id.data, n = px * px, INF = 1e9, D = new Float32Array(n);
+// 스티커 테두리 칠하기 (제자리): 그림 둘레에 흰 띠(wW) + 먹색 띠(wB). 그림을 한 번만 읽어 거리(테두리까지 몇 px)를 계산한다.
+function stickerBand(g, w, h, wB, wW) {
+  const id = g.getImageData(0, 0, w, h), d = id.data, n = w * h, INF = 1e9, D = new Float32Array(n);
   for (let i = 0; i < n; i++) D[i] = d[i * 4 + 3] > 110 ? 0 : INF;   // 반 넘게 불투명한 곳 = 그림 (희미한 점은 털처럼 번지지 않게 뺀다)
   // 2번 훑는 거리 근사 (가로·세로 1, 대각선 1.414)
   const R2 = Math.SQRT2;
-  for (let y = 0; y < px; y++) for (let x = 0; x < px; x++) { const i = y * px + x; let v = D[i]; if (!v) continue;
-    if (x) v = Math.min(v, D[i - 1] + 1); if (y) { v = Math.min(v, D[i - px] + 1); if (x) v = Math.min(v, D[i - px - 1] + R2); if (x < px - 1) v = Math.min(v, D[i - px + 1] + R2); } D[i] = v; }
-  for (let y = px - 1; y >= 0; y--) for (let x = px - 1; x >= 0; x--) { const i = y * px + x; let v = D[i]; if (!v) continue;
-    if (x < px - 1) v = Math.min(v, D[i + 1] + 1); if (y < px - 1) { v = Math.min(v, D[i + px] + 1); if (x < px - 1) v = Math.min(v, D[i + px + 1] + R2); if (x) v = Math.min(v, D[i + px - 1] + R2); } D[i] = v; }
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const i = y * w + x; let v = D[i]; if (!v) continue;
+    if (x) v = Math.min(v, D[i - 1] + 1); if (y) { v = Math.min(v, D[i - w] + 1); if (x) v = Math.min(v, D[i - w - 1] + R2); if (x < w - 1) v = Math.min(v, D[i - w + 1] + R2); } D[i] = v; }
+  for (let y = h - 1; y >= 0; y--) for (let x = w - 1; x >= 0; x--) { const i = y * w + x; let v = D[i]; if (!v) continue;
+    if (x < w - 1) v = Math.min(v, D[i + 1] + 1); if (y < h - 1) { v = Math.min(v, D[i + w] + 1); if (x < w - 1) v = Math.min(v, D[i + w + 1] + R2); if (x) v = Math.min(v, D[i + w - 1] + R2); } D[i] = v; }
   const cl = v => v < 0 ? 0 : v > 1 ? 1 : v;
   for (let i = 0; i < n; i++) {
     const dd = D[i]; if (dd > wB + 1) continue;
     const j = i * 4, aB = cl(wB + .5 - dd), aW = cl(wW + .5 - dd);
     // 띠 색: 흰 띠(안쪽) 위에 먹색 띠(바깥) → 띠 알파 aB, 흰 비율 aW/aB
     const k = aB ? aW / aB : 0, rr = 43 + (255 - 43) * k, gg = 33 + (255 - 33) * k, bb = 41 + (255 - 41) * k;
-    // 원래 그림(src)을 띠 위에 얹기
     const sa = d[j + 3] / 255, oa = sa + aB * (1 - sa);
     if (oa <= 0) { d[j + 3] = 0; continue; }
     d[j] = (d[j] * sa + rr * aB * (1 - sa)) / oa; d[j + 1] = (d[j + 1] * sa + gg * aB * (1 - sa)) / oa; d[j + 2] = (d[j + 2] * sa + bb * aB * (1 - sa)) / oa; d[j + 3] = oa * 255;
   }
   g.putImageData(id, 0, 0);
+}
+// 손그림 스티커 테두리 (아바타): 그림은 테두리 자리만큼 살짝 줄여 가운데
+function stickerize(src, px) {
+  const out = document.createElement('canvas'); out.width = out.height = px; const g = out.getContext('2d', { willReadFrequently: true });
+  const pad = Math.round(px * .06), inner = px - pad * 2;
+  g.drawImage(src, pad, pad, inner, inner);
+  stickerBand(g, px, px, Math.max(2, px * .032), Math.max(1.5, px * .022));
   return out.toDataURL('image/png');
 }
+/**
+ * 아무 3D 무리(마스코트·배경 소품)를 캐릭터와 같은 조명·그림자·스티커 테두리로 한 장 그린다.
+ * build(T, k) → Object3D (바닥 y=0, 앞 = +z). o: { rect:[x0,y0,x1,y1] 보일 범위(세계 단위), ppu: 세계 1 = 몇 px(화면 배율 곱하기 전),
+ *   rotY, tilt(앞으로 기울여 위에서 본 듯, 라디안), sticker(기본 true), band(테두리 굵기, 세계 단위), shadow(기본 true) }
+ * 돌려줌: { url, w, h, ax, ay(세계 원점 = 발 기준점의 그림 px), ppu(그림 px / 세계 1) }
+ */
+export async function renderScene(build, o = {}) {
+  const { T, renderer, scene, canvas, sun } = await ensureR();
+  const k = clayKit(T), root = new T.Group(), obj = build(T, k);
+  root.add(obj); obj.rotation.y = o.rotY || 0; root.rotation.x = o.tilt ?? .12; scene.add(root);
+  obj.traverse(m => { if (m.isMesh && !m.material?.transparent) { m.castShadow = o.shadow !== false; m.receiveShadow = true; } });
+  root.updateMatrixWorld(true);
+  const [x0, y0, x1, y1] = o.rect || [-1, 0, 1, 2], dpr = Math.min(2, Math.max(1, (typeof devicePixelRatio === 'number' ? devicePixelRatio : 1)));
+  const ppu = (o.ppu || 200) * dpr, w = Math.max(2, Math.round((x1 - x0) * ppu)), h = Math.max(2, Math.round((y1 - y0) * ppu));
+  const cam = new T.OrthographicCamera(x0, x1, y1, y0, .1, 60); cam.position.set(0, 0, 20); cam.lookAt(0, 0, 0);
+  const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2, rad = Math.max(x1 - x0, y1 - y0) * .75, sc = sun.shadow.camera;
+  sun.target.position.set(cx, cy, 0); sun.position.set(cx, cy, 0).add(new T.Vector3(-4.5, 7, 6).normalize().multiplyScalar(10));
+  sc.left = sc.bottom = -rad; sc.right = sc.top = rad; sc.far = 40; sc.updateProjectionMatrix(); sun.target.updateMatrixWorld(); sun.shadow.needsUpdate = true;
+  const ss = w * h <= 700 * 700 ? 2 : 1.5, bw = Math.round(w * ss), bh = Math.round(h * ss);
+  renderer.setSize(bw, bh, false); renderer.render(scene, cam);
+  const src = downsample(canvas, w, h);
+  let out = src;
+  if (o.sticker !== false) {
+    out = document.createElement('canvas'); out.width = w; out.height = h; const g = out.getContext('2d', { willReadFrequently: true }); g.drawImage(src, 0, 0);
+    const band = (o.band || .035) * ppu; stickerBand(g, w, h, Math.max(2, band), Math.max(1.5, band * .68));
+  }
+  const url = out.toDataURL('image/png');
+  root.removeFromParent(); root.traverse(m => { if (m.isMesh && m.geometry && !k.cached.has(m.geometry)) m.geometry.dispose(); });
+  clearTimeout(rTimer); rTimer = setTimeout(() => { try { R.renderer.dispose(); R.renderer.forceContextLoss(); } catch (e) { } R = null; }, 90000);
+  return { url, w, h, ax: (0 - x0) * ppu, ay: (y1 - 0) * ppu, ppu };
+}
+/** renderScene 을 아바타 그림과 같은 줄(한 번에 하나)에 세운다 */
+export function queueScene(key, build, o) { return queue('sc|' + key, () => renderScene(build, o), () => null); }
 // 아바타 하나를 그려 PNG dataURL 로. o: {mood, teamColor, rotY, elev, ghost, minExt}
 // ghost 면 아이템만 화면에 꽉 차게 잡는다 (꾸미기 탭 썸네일). 몸은 ghost:'hide' 면 안 보이게(깊이만 써서 몸 뒤 부분은 가림),
 // ghost:'soft' 거나 아이템이 없으면(none) 옅은 실루엣으로 그린다.
@@ -679,7 +714,7 @@ async function renderImg(s, size, o = {}) {
   // 2배로 그려 줄이기: 테두리·눈이 매끈하게 (큰 그림은 화면 버퍼 한도 안에서)
   const ss = px <= 768 ? 2 : 1.5, big = Math.round(px * ss);
   renderer.setSize(big, big, false); renderer.render(scene, cam);
-  const src = big === px ? canvas : downsample(canvas, px);
+  const src = big === px ? canvas : downsample(canvas, px, px);
   const url = o.ghost || o.frame || o.noSticker ? src.toDataURL('image/png') : stickerize(src, px);
   av.dispose();
   // 그림 도구(WebGL)는 90초 동안 살려 둔다: 친구가 들어올 때마다 새로 만들면 셰이더를 다시 만드느라 화면이 멈칫한다

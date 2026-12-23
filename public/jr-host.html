@@ -128,6 +128,7 @@ button{font:inherit;cursor:pointer;border:0}
 
 <script src="/socket.io/socket.io.js"></script>
 <script src="/clay/av.js"></script>
+<script src="/clay/mascot.js"></script>
 <script src="/common.js"></script>
 <script src="/jr-common.js"></script>
 <script src="/ceremony.js"></script>
@@ -624,6 +625,13 @@ function taper(pts, w0, w1, fill, stroke, lw) { // pts=[x,y,...] 두께가 줄�
   for (let i = n - 1; i >= 0; i--) ctx.lineTo(Rr[i * 2], Rr[i * 2 + 1]);
   ctx.closePath(); ctx.fillStyle = fill; ctx.fill(); if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = lw; ctx.stroke(); }
 }
+// 점토 스티커 팔·촉수 (3D 마스코트 그림과 어울리게: 먹색 띠 + 흰 띠 + 몸색 + 위쪽 밝은 줄)
+function clayLimb(pts, w0, w1, col, hi, G) {
+  taper(pts, w0 + G * 0.05, w1 + G * 0.05, '#2b2129'); taper(pts, w0 + G * 0.028, w1 + G * 0.028, '#ffffff'); taper(pts, w0, w1, col);
+  const up = pts.map((v, i) => (i % 2 ? v - w0 * 0.22 : v)); taper(up, w0 * 0.35, w1 * 0.3, hi);
+}
+const JR_OCTO = { c: '#ff8d80', hi: '#ffc0b6' }, JR_CRAB = { c: '#ff9066', hi: '#ffc2a6' };
+function jrPoseMood(m, tempo) { return m.cheer ? 'happy' : m.dizzy ? 'dizzy' : m.squint > 0.3 ? 'squint' : tempo > 1.1 ? 'focus' : 'idle'; }
 function bez(x0, y0, x1, y1, x2, y2, x3, y3, n) { const o = []; for (let i = 0; i <= n; i++) { const u = i / n, v = 1 - u; o.push(v * v * v * x0 + 3 * v * v * u * x1 + 3 * v * u * u * x2 + u * u * u * x3, v * v * v * y0 + 3 * v * v * u * y1 + 3 * v * u * u * y2 + u * u * u * y3); } return o; }
 function mood(now) {
   return { squint: clamp(1 - (now - giant.squintT) / 200, 0, 1), cheer: clamp(1 - (now - giant.cheerT) / 2400, 0, 1) > 0 ? 1 : 0, dizzy: now - giant.dizzyT < 1800 ? 1 : 0 };
@@ -654,6 +662,26 @@ function octo(hand, look, now, t, sw) {
   const R = G * 0.36, hx = cx + strain, hy = by - G * 0.62 + hop + Math.sin(t * 1.6) * G * 0.01;
   ctx.save();
   ctx.fillStyle = 'rgba(40,15,10,.3)'; ctx.beginPath(); ctx.ellipse(cx, by, G * 0.5, G * 0.07, 0, 0, 7); ctx.fill();
+  // 3D 점토 문어 (/clay/mascot.js) — 몸·다리는 그림, 응원하는 팔과 줄 잡은 촉수는 여기서 그린다
+  if (window.MASCOT) {
+    if (octo.warmed !== Math.round(G)) { octo.warmed = Math.round(G); for (const md of ['idle', 'happy', 'dizzy', 'squint', 'focus']) MASCOT.warm('octo', [{ mood: md, hat: 'captain', frames: 6 }], G); }
+    const pose = { mood: jrPoseMood(m, tempo), hat: 'captain', frames: 6 };
+    if (MASCOT.ready('octo', pose)) {
+      const ay = by + hop + Math.sin(t * 1.6) * G * 0.01, top = ay - G * 0.66;
+      { const wave = m.cheer ? Math.sin((now - giant.cheerT) / 1000 * 12) : 0, x0 = hx - G * 0.27, y0 = top + G * 0.12;
+        const ex = m.cheer ? x0 - G * 0.18 + wave * G * 0.08 : x0 - G * 0.2, ey = m.cheer ? top - G * 0.45 : by - G * 0.15;
+        clayLimb(bez(x0, y0, x0 - G * 0.15, y0 + (m.cheer ? -G * 0.1 : G * 0.1), ex + G * 0.05, ey + G * 0.1, ex, ey, 12), G * 0.1, G * 0.035, JR_OCTO.c, JR_OCTO.hi, G); }
+      MASCOT.draw(ctx, 'octo', pose, hx, ay, G, { t });
+      if (tempo > 1.15 && !m.cheer) { ctx.fillStyle = 'rgba(160,220,255,.9)'; const sy = top - R * 0.2 + ((t * 0.8) % 1) * R * 0.5, sx2 = hx + R * 0.95; ctx.beginPath(); ctx.moveTo(sx2, sy - R * 0.12); ctx.quadraticCurveTo(sx2 + R * 0.1, sy + R * 0.05, sx2, sy + R * 0.08); ctx.quadraticCurveTo(sx2 - R * 0.1, sy + R * 0.05, sx2, sy - R * 0.12); ctx.fill(); }
+      if (m.dizzy) stars(hx, top - R * 1.25, R * 0.7, t);
+      const x0 = hx + G * 0.27, y0 = top + G * 0.16;
+      const pts = bez(x0, y0, x0 + G * 0.15, y0 + G * 0.12, hand[0] - G * 0.16, hand[1] + G * 0.12, hand[0], hand[1], 16);
+      clayLimb(pts, G * 0.12, G * 0.055, JR_OCTO.c, JR_OCTO.hi, G);
+      ctx.fillStyle = '#ffd3cb'; for (let i = 3; i < 15; i += 2) { ctx.beginPath(); ctx.arc(pts[i * 2], pts[i * 2 + 1] + G * 0.025 * (1 - i / 18), G * 0.012, 0, 7); ctx.fill(); }
+      ctx.strokeStyle = JR_OCTO.c; ctx.lineWidth = G * 0.04; ctx.beginPath(); ctx.arc(hand[0], hand[1], G * 0.035, -0.5, 4.2); ctx.stroke();
+      ctx.restore(); return;
+    }
+  }
   // 다리
   for (let i = 0; i < 7; i++) {
     const a = (i / 6 - 0.5) * 2.2, sw2 = Math.sin(t * 2 + i) * 0.1;
@@ -711,6 +739,23 @@ function crabG(hand, look, now, t, sw) {
   const bx = cx + strain, bY = by - G * 0.36 + hop + Math.sin(t * 1.9) * G * 0.008;
   ctx.save(); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
   ctx.fillStyle = 'rgba(40,15,10,.3)'; ctx.beginPath(); ctx.ellipse(cx, by, G * 0.55, G * 0.07, 0, 0, 7); ctx.fill();
+  // 3D 점토 꽃게 — 몸·다리·오른쪽 집게는 그림, 줄 잡은 왼쪽 집게는 여기서
+  if (window.MASCOT) {
+    const poseOf = (md, up) => ({ mood: md, claws: { L: 'none', R: up ? 'up' : 'down' }, y: 0.36 });
+    if (crabG.warmed !== Math.round(G)) { crabG.warmed = Math.round(G); for (const md of ['idle', 'dizzy', 'squint', 'focus']) MASCOT.warm('crab', [poseOf(md, false)], G); MASCOT.warm('crab', [poseOf('happy', true)], G); }
+    const pose = poseOf(jrPoseMood(m, tempo), !!m.cheer);
+    if (MASCOT.ready('crab', pose)) {
+      const ay = by + hop + Math.sin(t * 1.9) * G * 0.008, bYc = ay - G * 0.36;
+      MASCOT.draw(ctx, 'crab', pose, bx, ay, G, { t });
+      if (m.dizzy) stars(bx, bYc - G * 0.6, G * 0.25, t);
+      const sx = bx - G * 0.3, sy = bYc - G * 0.02, mx = lerp(sx, hand[0], 0.5) - G * 0.02, my = Math.max(sy, hand[1]) + G * 0.1;
+      const p = [sx, sy, mx, my, hand[0] + G * 0.05, hand[1] + G * 0.03];
+      for (const [w, c] of [[G * 0.11, '#2b2129'], [G * 0.088, '#ffffff'], [G * 0.06, JR_CRAB.c]]) { ctx.strokeStyle = c; ctx.lineWidth = w; ctx.beginPath(); ctx.moveTo(p[0], p[1]); ctx.lineTo(p[2], p[3]); ctx.lineTo(p[4], p[5]); ctx.stroke(); }
+      ctx.fillStyle = JR_CRAB.hi; ctx.beginPath(); ctx.arc(mx, my, G * 0.03, 0, 7); ctx.fill();
+      claw(hand[0] + G * 0.03, hand[1], G * 0.8, Math.PI, 0.06, JR_CRAB);
+      ctx.restore(); return;
+    }
+  }
   // 다리
   ctx.strokeStyle = '#c4381e';
   for (const k of [-1, 1]) for (let i = 0; i < 3; i++) {
@@ -755,11 +800,11 @@ function crabG(hand, look, now, t, sw) {
   }
   ctx.restore();
 }
-function claw(x, y, G, ang, open) {
+function claw(x, y, G, ang, open, pal) {
   ctx.save(); ctx.translate(x, y); ctx.rotate(ang);
-  ctx.fillStyle = '#e8532f'; ctx.strokeStyle = 'rgba(90,20,10,.45)'; ctx.lineWidth = G * 0.012;
+  ctx.fillStyle = pal ? pal.c : '#e8532f'; ctx.strokeStyle = pal ? '#2b2129' : 'rgba(90,20,10,.45)'; ctx.lineWidth = G * (pal ? 0.022 : 0.012);
   ctx.beginPath(); ctx.ellipse(-G * 0.02, 0, G * 0.1, G * 0.075, 0, 0, 7); ctx.fill(); ctx.stroke();
-  for (const k of [-1, 1]) { ctx.save(); ctx.rotate(k * open); ctx.beginPath(); ctx.moveTo(G * 0.04, k * G * 0.01); ctx.quadraticCurveTo(G * 0.14, k * G * 0.07, G * 0.2, k * G * 0.01); ctx.quadraticCurveTo(G * 0.12, k * G * 0.02, G * 0.05, -k * G * 0.02); ctx.closePath(); ctx.fillStyle = k < 0 ? '#ff7a52' : '#e8532f'; ctx.fill(); ctx.stroke(); ctx.restore(); }
+  for (const k of [-1, 1]) { ctx.save(); ctx.rotate(k * open); ctx.beginPath(); ctx.moveTo(G * 0.04, k * G * 0.01); ctx.quadraticCurveTo(G * 0.14, k * G * 0.07, G * 0.2, k * G * 0.01); ctx.quadraticCurveTo(G * 0.12, k * G * 0.02, G * 0.05, -k * G * 0.02); ctx.closePath(); ctx.fillStyle = pal ? (k < 0 ? pal.hi : pal.c) : k < 0 ? '#ff7a52' : '#e8532f'; ctx.fill(); ctx.stroke(); ctx.restore(); }
   ctx.restore();
 }
 

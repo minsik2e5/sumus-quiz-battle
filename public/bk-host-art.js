@@ -390,9 +390,34 @@
   }
   function shadowE(g, G, k) { g.fillStyle = 'rgba(0,12,22,.4)'; g.beginPath(); g.ellipse(0, 0, G * 0.5 * (k || 1), G * 0.085 * (k || 1), 0, 0, TAU); g.fill(); }
 
+  // ── 3D 점토 마스코트 그림 (/clay/mascot.js). 그림이 준비됐으면 몸을 그림으로 그리고 차는 다리만 여기서 (뒤 모습: 다리 먼저, 앞: 다리 나중)
+  const MBASE = { octo: { hat: 'band', restBoot: true, frames: 6 }, crab: { restBoot: true, y: 0.42 }, turtle: {}, puffer: {} };
+  const warmed = {};
+  function bodySprite(g, kind, G, t, o, kick) {
+    if (!window.MASCOT) return false;
+    const base = MBASE[kind], poseOf = (mood, back) => back ? Object.assign({}, base, { back: true }) : Object.assign({}, base, { mood }, kind === 'crab' && mood === 'happy' ? { claws: { L: 'up', R: 'up' } } : null);
+    const wk = kind + Math.round(G / 8);
+    if (!warmed[wk]) { warmed[wk] = 1; MASCOT.warm(kind, [poseOf('idle', true), poseOf('idle'), poseOf('focus'), poseOf('happy'), poseOf('sad')], G); }
+    const pose = poseOf(o.mood || 'idle', !!o.back);
+    if (!MASCOT.ready(kind, pose)) return false;
+    if (o.back) kick();
+    const p = kind === 'puffer' ? 1 + 0.22 * (o.puff || 0) : 1, cy = -G * 0.62;
+    g.save(); if (p !== 1) { g.translate(0, cy); g.scale(p, p); g.translate(0, -cy); }
+    MASCOT.draw(g, kind, pose, 0, 0, G, { t }); g.restore();
+    if (!o.back) kick();
+    return true;
+  }
   function octo(g, G, t, o, kx, ky) {
     const R = G * 0.36, hy = -G * 0.68, back = o.back, m = o.mood;
     shadowE(g, G);
+    const kick = () => {
+      const x0 = R * 0.42, y0 = hy + R * 0.72;
+      const pts = bez(x0, y0, x0 + G * 0.12, y0 + G * 0.16, kx - G * 0.14, ky + G * 0.02, kx, ky, 14);
+      taper(g, pts, G * 0.12, G * 0.06, '#ff8d80', '#2b2129', G * 0.018);
+      if (!back) { g.fillStyle = '#ffc2b8'; for (let i = 3; i < 13; i += 2) { g.beginPath(); g.arc(pts[i * 2], pts[i * 2 + 1], G * 0.011, 0, TAU); g.fill(); } }
+      boot(g, kx, ky, G * 0.19, angTo(pts[20], pts[21], kx, ky) * 0.35, '#1d2a4a', '#ff5a4e');
+    };
+    if (bodySprite(g, 'octo', G, t, o, kick)) return;
     for (let i = 0; i < 7; i++) {
       const a = (i / 6 - 0.5) * 2.2, sw = Math.sin(t * 2.2 + i) * 0.1;
       const x0 = Math.sin(a) * R * 0.7, y0 = hy + R * 0.6, x1 = Math.sin(a) * R * 1.45, y1 = -G * 0.01;
@@ -401,13 +426,6 @@
     }
     // 쉬는 발 (축구화)
     boot(g, -R * 1.02, -G * 0.04, G * 0.17, 0.1, '#1d2a4a', '#ff5a4e');
-    const kick = () => {
-      const x0 = R * 0.42, y0 = hy + R * 0.72;
-      const pts = bez(x0, y0, x0 + G * 0.12, y0 + G * 0.16, kx - G * 0.14, ky + G * 0.02, kx, ky, 14);
-      taper(g, pts, G * 0.12, G * 0.06, '#e8665a', 'rgba(90,20,20,.35)', G * 0.008);
-      if (!back) { g.fillStyle = '#ffc2b8'; for (let i = 3; i < 13; i += 2) { g.beginPath(); g.arc(pts[i * 2], pts[i * 2 + 1], G * 0.011, 0, TAU); g.fill(); } }
-      boot(g, kx, ky, G * 0.19, angTo(pts[20], pts[21], kx, ky) * 0.35, '#1d2a4a', '#ff5a4e');
-    };
     if (back) kick();
     const grd = g.createRadialGradient(-R * 0.35, hy - R * 0.45, R * 0.1, 0, hy, R * 1.15); grd.addColorStop(0, '#ffa596'); grd.addColorStop(1, '#d64c40');
     const head = () => { g.beginPath(); g.ellipse(0, hy, R, R * 1.05, 0, 0, TAU); };
@@ -435,6 +453,8 @@
   function crab(g, G, t, o, kx, ky) {
     const back = o.back, m = o.mood, bY = -G * 0.42;
     shadowE(g, G, 1.1);
+    const kick = () => { limb2(g, G * 0.26, bY + G * 0.12, kx, ky, -0.35, G * 0.05, '#ff9066', '#2b2129'); boot(g, kx, ky, G * 0.17, 0, '#202a3c', '#ffd23f'); };
+    if (bodySprite(g, 'crab', G, t, o, kick)) return;
     g.lineCap = 'round'; g.lineJoin = 'round';
     for (const k of [-1, 1]) for (let i = 0; i < 3; i++) {
       if (k === 1 && i === 2) continue;
@@ -442,7 +462,6 @@
       g.strokeStyle = '#c4381e'; g.lineWidth = G * 0.045; g.beginPath(); g.moveTo(sx, sy); g.lineTo(qx, qy); g.lineTo(fx, fy); g.stroke();
       if (k === -1 && i === 2) boot(g, fx - G * 0.02, fy - G * 0.03, G * 0.15, 0, '#202a3c', '#ffd23f');
     }
-    const kick = () => { limb2(g, G * 0.26, bY + G * 0.12, kx, ky, -0.35, G * 0.05, '#c4381e'); boot(g, kx, ky, G * 0.17, 0, '#202a3c', '#ffd23f'); };
     if (back) kick();
     // 집게
     const up = m === 'happy', sn = up ? Math.sin(t * 14) : Math.sin(t * 1.3) * 0.2;
@@ -472,10 +491,11 @@
     const back = o.back, m = o.mood, sy = -G * 0.56, sr = G * 0.33, hy = sy - sr * 1.12 - G * 0.1, hr = G * 0.2;
     shadowE(g, G, 0.9);
     const SK = '#6dbb58', SK2 = '#4f9a42';
+    const kick = () => { limb2(g, G * 0.15, -G * 0.3, kx, ky, -0.12, G * 0.11, '#86d473', '#2b2129'); boot(g, kx, ky, G * 0.19, 0, '#1b2236', '#4fe3ff'); };
+    if (bodySprite(g, 'turtle', G, t, o, kick)) return;
     // 쉬는 다리
     limb2(g, -G * 0.15, -G * 0.3, -G * 0.2, -G * 0.06, 0.1, G * 0.13, SK, 'rgba(20,50,20,.5)');
     boot(g, -G * 0.2, -G * 0.04, G * 0.18, 0, '#1b2236', '#4fe3ff');
-    const kick = () => { limb2(g, G * 0.15, -G * 0.3, kx, ky, -0.12, G * 0.13, SK, 'rgba(20,50,20,.5)'); boot(g, kx, ky, G * 0.19, 0, '#1b2236', '#4fe3ff'); };
     if (back) kick();
     // 팔
     const up = m === 'happy';
@@ -515,9 +535,10 @@
     const back = o.back, m = o.mood, p = o.puff || 0, R = G * 0.33 * (1 + 0.22 * p), cy = -G * 0.62 + Math.sin(t * 3) * G * 0.025;
     shadowE(g, G, 0.75);
     // 지느러미 다리 (축구화)
-    const finLeg = (x0, y0, x1, y1) => { const pts = bez(x0, y0, x0, y0 + G * 0.1, x1, y1 - G * 0.12, x1, y1, 10); taper(g, pts, G * 0.09, G * 0.05, '#f0a020', 'rgba(110,60,0,.4)', G * 0.008); return pts; };
-    finLeg(-R * 0.42, cy + R * 0.8, -G * 0.2, -G * 0.06); boot(g, -G * 0.2, -G * 0.04, G * 0.16, 0, '#2a1f48', '#ff8ad8');
+    const finLeg = (x0, y0, x1, y1) => { const pts = bez(x0, y0, x0, y0 + G * 0.1, x1, y1 - G * 0.12, x1, y1, 10); taper(g, pts, G * 0.09, G * 0.05, '#ffae4a', '#2b2129', G * 0.016); return pts; };
     const kick = () => { finLeg(R * 0.42, cy + R * 0.8, kx, ky); boot(g, kx, ky, G * 0.17, 0, '#2a1f48', '#ff8ad8'); };
+    if (bodySprite(g, 'puffer', G, t, o, kick)) return;
+    finLeg(-R * 0.42, cy + R * 0.8, -G * 0.2, -G * 0.06); boot(g, -G * 0.2, -G * 0.04, G * 0.16, 0, '#2a1f48', '#ff8ad8');
     if (back) kick();
     // 가시
     g.fillStyle = '#c98a14';
@@ -574,28 +595,34 @@
       if (gasp) { g.fillStyle = '#5a1020'; g.beginPath(); g.ellipse(ex, ey + er * 2.6, er * 0.9, er * 1.3, 0, 0, TAU); g.fill(); }
       else { g.strokeStyle = '#5a1020'; g.lineWidth = er * 0.5; g.beginPath(); g.arc(ex, ey + er * 1.6, er * (happy ? 1.3 : 0.9), 0.15 * Math.PI, 0.85 * Math.PI); g.stroke(); }
     };
-    if (f.kind === 'fish') {
-      g.fillStyle = shade(f.color, -0.15); g.beginPath(); g.moveTo(s * 0.35, -s * 0.5); g.lineTo(s * 0.62, -s * 0.78 + Math.sin(ph * 4) * s * 0.06); g.lineTo(s * 0.62, -s * 0.22); g.closePath(); g.fill();
-      g.fillStyle = f.color; g.beginPath(); g.ellipse(0, -s * 0.5, s * 0.42, s * 0.34, 0, 0, TAU); g.fill();
-      g.fillStyle = 'rgba(255,255,255,.35)'; g.beginPath(); g.ellipse(-s * 0.05, -s * 0.38, s * 0.28, s * 0.12, 0, 0, TAU); g.fill();
-      face(-s * 0.12, -s * 0.56, s * 0.055);
-      g.fillStyle = shade(f.color, -0.25); for (const k of [-1, 1]) { g.beginPath(); g.ellipse(k * s * 0.4, -s * 0.45 + armUp * s * 0.25, s * 0.08, s * 0.16, k * (0.6 - armUp), 0, TAU); g.fill(); }
-    } else if (f.kind === 'star') {
-      g.save(); g.translate(0, -s * 0.48); g.rotate(Math.sin(ph) * 0.12 + (happy ? Math.sin(t * 12) * 0.15 : 0));
-      g.fillStyle = f.color; g.beginPath(); for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, q = (i % 2 ? s * 0.2 : s * 0.48) * (i === 2 || i === 8 ? 1 + 0.15 * -armUp : 1); g.lineTo(Math.cos(a) * q, Math.sin(a) * q); } g.closePath(); g.fill();
-      g.fillStyle = 'rgba(255,255,255,.4)'; for (let i = 0; i < 5; i++) { const a = -Math.PI / 2 + i * TAU / 5; g.beginPath(); g.arc(Math.cos(a) * s * 0.28, Math.sin(a) * s * 0.28, s * 0.03, 0, TAU); g.fill(); }
-      face(0, -s * 0.02, s * 0.05); g.restore();
-    } else if (f.kind === 'jelly') {
-      g.strokeStyle = shade(f.color, -0.1); g.lineWidth = s * 0.05; g.lineCap = 'round';
-      for (let i = 0; i < 4; i++) { const xx = (i - 1.5) * s * 0.16; g.beginPath(); g.moveTo(xx, -s * 0.4); g.quadraticCurveTo(xx + Math.sin(ph * 3 + i) * s * 0.1, -s * 0.2, xx, -s * 0.02); g.stroke(); }
-      g.fillStyle = f.color; g.globalAlpha = 0.92; g.beginPath(); g.ellipse(0, -s * 0.45, s * 0.38, s * 0.32, 0, Math.PI, 0); g.closePath(); g.fill(); g.globalAlpha = 1;
-      face(0, -s * 0.55, s * 0.05);
-    } else { // seal
-      g.fillStyle = f.color; g.beginPath(); g.ellipse(0, -s * 0.4, s * 0.34, s * 0.42, 0, 0, TAU); g.fill();
-      g.fillStyle = 'rgba(255,255,255,.3)'; g.beginPath(); g.ellipse(0, -s * 0.3, s * 0.22, s * 0.26, 0, 0, TAU); g.fill();
-      g.fillStyle = shade(f.color, -0.2); for (const k of [-1, 1]) { g.beginPath(); g.ellipse(k * s * 0.32, -s * 0.38 + armUp * s * 0.3, s * 0.08, s * 0.18, k * (0.5 - armUp * 0.8), 0, TAU); g.fill(); }
-      face(0, -s * 0.6, s * 0.05);
-      g.fillStyle = '#16161e'; g.beginPath(); g.arc(0, -s * 0.52, s * 0.035, 0, TAU); g.fill();
+    const fanMood = happy ? 'happy' : gasp ? 'gasp' : 'idle';
+    if (window.MASCOT && !warmed['fan' + f.kind + f.color]) { warmed['fan' + f.kind + f.color] = 1; MASCOT.warm('fan', ['idle', 'happy', 'gasp'].map((mood) => ({ kind: f.kind, color: f.color, mood })), s); }
+    const fanPose = { kind: f.kind, color: f.color, mood: fanMood };
+    if (window.MASCOT && MASCOT.ready('fan', fanPose)) MASCOT.draw(g, 'fan', fanPose, 0, 0, s, { t });
+    else {
+      if (f.kind === 'fish') {
+        g.fillStyle = shade(f.color, -0.15); g.beginPath(); g.moveTo(s * 0.35, -s * 0.5); g.lineTo(s * 0.62, -s * 0.78 + Math.sin(ph * 4) * s * 0.06); g.lineTo(s * 0.62, -s * 0.22); g.closePath(); g.fill();
+        g.fillStyle = f.color; g.beginPath(); g.ellipse(0, -s * 0.5, s * 0.42, s * 0.34, 0, 0, TAU); g.fill();
+        g.fillStyle = 'rgba(255,255,255,.35)'; g.beginPath(); g.ellipse(-s * 0.05, -s * 0.38, s * 0.28, s * 0.12, 0, 0, TAU); g.fill();
+        face(-s * 0.12, -s * 0.56, s * 0.055);
+        g.fillStyle = shade(f.color, -0.25); for (const k of [-1, 1]) { g.beginPath(); g.ellipse(k * s * 0.4, -s * 0.45 + armUp * s * 0.25, s * 0.08, s * 0.16, k * (0.6 - armUp), 0, TAU); g.fill(); }
+      } else if (f.kind === 'star') {
+        g.save(); g.translate(0, -s * 0.48); g.rotate(Math.sin(ph) * 0.12 + (happy ? Math.sin(t * 12) * 0.15 : 0));
+        g.fillStyle = f.color; g.beginPath(); for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, q = (i % 2 ? s * 0.2 : s * 0.48) * (i === 2 || i === 8 ? 1 + 0.15 * -armUp : 1); g.lineTo(Math.cos(a) * q, Math.sin(a) * q); } g.closePath(); g.fill();
+        g.fillStyle = 'rgba(255,255,255,.4)'; for (let i = 0; i < 5; i++) { const a = -Math.PI / 2 + i * TAU / 5; g.beginPath(); g.arc(Math.cos(a) * s * 0.28, Math.sin(a) * s * 0.28, s * 0.03, 0, TAU); g.fill(); }
+        face(0, -s * 0.02, s * 0.05); g.restore();
+      } else if (f.kind === 'jelly') {
+        g.strokeStyle = shade(f.color, -0.1); g.lineWidth = s * 0.05; g.lineCap = 'round';
+        for (let i = 0; i < 4; i++) { const xx = (i - 1.5) * s * 0.16; g.beginPath(); g.moveTo(xx, -s * 0.4); g.quadraticCurveTo(xx + Math.sin(ph * 3 + i) * s * 0.1, -s * 0.2, xx, -s * 0.02); g.stroke(); }
+        g.fillStyle = f.color; g.globalAlpha = 0.92; g.beginPath(); g.ellipse(0, -s * 0.45, s * 0.38, s * 0.32, 0, Math.PI, 0); g.closePath(); g.fill(); g.globalAlpha = 1;
+        face(0, -s * 0.55, s * 0.05);
+      } else { // seal
+        g.fillStyle = f.color; g.beginPath(); g.ellipse(0, -s * 0.4, s * 0.34, s * 0.42, 0, 0, TAU); g.fill();
+        g.fillStyle = 'rgba(255,255,255,.3)'; g.beginPath(); g.ellipse(0, -s * 0.3, s * 0.22, s * 0.26, 0, 0, TAU); g.fill();
+        g.fillStyle = shade(f.color, -0.2); for (const k of [-1, 1]) { g.beginPath(); g.ellipse(k * s * 0.32, -s * 0.38 + armUp * s * 0.3, s * 0.08, s * 0.18, k * (0.5 - armUp * 0.8), 0, TAU); g.fill(); }
+        face(0, -s * 0.6, s * 0.05);
+        g.fillStyle = '#16161e'; g.beginPath(); g.arc(0, -s * 0.52, s * 0.035, 0, TAU); g.fill();
+      }
     }
     if (f.flag) {
       const hx = s * 0.42, hy = -s * 0.55 - (happy ? s * 0.25 : 0), top = hy - s * 0.95;

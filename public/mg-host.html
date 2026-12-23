@@ -116,6 +116,7 @@ select{font:inherit}
 
 <script src="/socket.io/socket.io.js"></script>
 <script src="/clay/av.js"></script>
+<script src="/clay/mascot.js"></script>
 <script src="/common.js"></script>
 <script src="/ceremony.js"></script>
 <script>
@@ -323,6 +324,11 @@ function track(t) {
 
 // ── 술래: 커다란 문어 선장 '무니' (오리지널 캐릭터) ──
 function octo(cx, by, size, t) {
+  if (window.MASCOT && octo.warmed !== Math.round(size)) { // 모든 자세를 미리 (돌아볼 때 예전 그림이 번쩍이지 않게)
+    octo.warmed = Math.round(size);
+    MASCOT.warm('octo', [{ back: true, hat: 'captain', frames: 6 }, { mood: 'idle', hat: 'captain', frames: 6 }, { mood: 'look', hat: 'captain', frames: 6 }], size);
+    MASCOT.warm('crab', [{ back: true, y: 0.3 }, { mood: 'focus', claws: { L: 'up', R: 'up' }, y: 0.3 }, { mood: 'look', claws: { L: 'up', R: 'up' }, y: 0.3 }], H * 0.085);
+  }
   const st = W8.main, since = (performance.now() - turnT0) / 1000;
   // 도는 연출: 가로로 접혔다 펴짐
   let face = st === 'look' || st === 'turn', sx = 1;
@@ -332,6 +338,16 @@ function octo(cx, by, size, t) {
   ctx.save(); ctx.translate(cx, by + bob); ctx.scale(Math.max(0.04, sx), 1);
   const R = size * 0.36, hy = -size * 0.62;
   ctx.fillStyle = 'rgba(80,50,10,.25)'; ctx.beginPath(); ctx.ellipse(0, 0, size * 0.42, size * 0.07, 0, 0, 7); ctx.fill();
+  // 3D 점토 문어 그림 (/clay/mascot.js). 아직 없으면 아래 예전 그림
+  const pose = face ? { mood: st === 'look' ? 'look' : 'idle', hat: 'captain', frames: 6 } : { back: true, hat: 'captain', frames: 6 };
+  if (window.MASCOT && MASCOT.draw(ctx, 'octo', pose, 0, 0, size, { t })) {
+    if (st === 'look') { // 눈에 빨간 빛
+      ctx.globalCompositeOperation = 'lighter';
+      for (const k of [-1, 1]) { const ex = k * size * 0.13, ey = -size * 0.68, rr = size * 0.13, gl = ctx.createRadialGradient(ex, ey, 0, ex, ey, rr); gl.addColorStop(0, 'rgba(255,60,60,.55)'); gl.addColorStop(1, 'rgba(255,60,60,0)'); ctx.fillStyle = gl; ctx.beginPath(); ctx.arc(ex, ey, rr, 0, 7); ctx.fill(); }
+      ctx.globalCompositeOperation = 'source-over';
+    }
+    ctx.restore(); return;
+  }
   // 다리 8개
   for (let i = 0; i < 8; i++) {
     const a = (i / 7 - 0.5) * 2.1, sw = Math.sin(t * 2 + i) * 0.12;
@@ -384,6 +400,15 @@ function crab(cx, by, size, t) {
   ctx.fillStyle = '#7d8187'; ctx.beginPath(); ctx.ellipse(0, size * 0.05, size * 0.75, size * 0.2, 0, 0, 7); ctx.fill();
   ctx.fillStyle = '#9ea3a9'; ctx.beginPath(); ctx.ellipse(-size * 0.15, -size * 0.02, size * 0.5, size * 0.13, 0, 0, 7); ctx.fill();
   const face = st === 'look' || st === 'warn';
+  const pose = face ? { mood: st === 'look' ? 'look' : 'focus', claws: { L: 'up', R: 'up' }, y: 0.3 } : { back: true, y: 0.3 };
+  if (window.MASCOT && MASCOT.draw(ctx, 'crab', pose, 0, size * 0.02, size, { t })) {
+    if (st === 'look') { ctx.globalCompositeOperation = 'lighter';
+      for (const k of [-1, 1]) { const ex = k * size * 0.12, ey = -size * 0.69, rr = size * 0.16, gl = ctx.createRadialGradient(ex, ey, 0, ex, ey, rr); gl.addColorStop(0, 'rgba(255,60,60,.6)'); gl.addColorStop(1, 'rgba(255,60,60,0)'); ctx.fillStyle = gl; ctx.beginPath(); ctx.arc(ex, ey, rr, 0, 7); ctx.fill(); }
+      ctx.globalCompositeOperation = 'source-over'; }
+    if (st === 'warn') { ctx.fillStyle = '#ffe15a'; ctx.strokeStyle = '#7a5a00'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(0, -size * 1.15, size * 0.17, 0, 7); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#3a2600'; ctx.font = `900 ${size * 0.24}px Pretendard,sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('!', 0, -size * 1.14); }
+    ctx.restore(); return;
+  }
   ctx.strokeStyle = '#c4381e'; ctx.lineWidth = size * 0.05; ctx.lineCap = 'round';
   for (const k of [-1, 1]) for (let i = 0; i < 3; i++) { ctx.beginPath(); ctx.moveTo(k * size * 0.25, -size * 0.15); ctx.lineTo(k * size * (0.45 + i * 0.07), -size * (0.05 - i * 0.03)); ctx.lineTo(k * size * (0.55 + i * 0.07), size * 0.05); ctx.stroke(); }
   // 집게

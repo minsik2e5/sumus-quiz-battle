@@ -197,6 +197,7 @@ button{font:inherit;border:0;cursor:pointer}
 
 <script src="/socket.io/socket.io.js"></script>
 <script src="/clay/av.js"></script>
+<script src="/clay/mascot.js"></script>
 <script src="/common.js"></script>
 <script src="/bk-common.js"></script>
 <script>
@@ -274,7 +275,7 @@ function join(auto) {
       }
       retries = 0;
       const same = !!(me && me.id === r.pid);   // 끊겼다가 같은 학생으로 다시 들어옴 → 서버가 내 골키퍼 기록을 그대로 가지고 있음
-      me = r.me; joined = true; $('#jerr').textContent = '';
+      me = r.me; joined = true; $('#jerr').textContent = ''; setTimeout(warmShooters, 600);   // 대기실에서 슈터 그림을 미리
       saved = { pin, name: me.name, color: me.color, pid: r.pid }; lsSet(LS, JSON.stringify(saved));
       $('#meDot').style.background = me.color; $('#meName').textContent = me.name;
       $('#join').classList.add('hidden'); $('#game').classList.remove('hidden');
@@ -803,6 +804,10 @@ function drawGhost(x, y, q, col, av) {
 
 /* ── 슈터 (섬 마스코트, 뒤에서 본 모습) ── */
 const SHOOTER_NAME = { octo: '문어', crab: '꽃게', turtle: '바다거북', puffer: '복어' };
+// 슈터 3D 그림: 뒷모습만, 폰은 다리 흔들기 4장. SHOOTER_G = 그림 1 단위가 m 의 몇 배인지 (예전 2D 머리 크기에 맞춤)
+const SHOOTER_G = 0.83;
+const shooterPose = (kind) => ({ octo: { hat: 'band', restBoot: true, frames: 4, back: true }, crab: { restBoot: true, y: 0.42, back: true }, turtle: { back: true }, puffer: { back: true } }[kind] || { back: true });
+function warmShooters() { if (window.MASCOT && GH) for (const k of ['octo', 'crab', 'turtle', 'puffer']) MASCOT.warm(k, [shooterPose(k)], GH * 0.95 * SHOOTER_G); }
 // (x,y)=발 기준점, m=크기, kk: -1..0 와인드업, 0..1 차고 난 뒤, t 시간
 function drawShooter(kind, x, y, m, kk, t, alpha, flip) {
   ctx.save(); ctx.globalAlpha = alpha; ctx.translate(x, y); if (flip) ctx.scale(-1, 1); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
@@ -819,6 +824,14 @@ function drawShooter(kind, x, y, m, kk, t, alpha, flip) {
   const limb = (col, w) => { ctx.strokeStyle = col; ctx.lineWidth = w; ctx.beginPath(); ctx.moveTo(m * 0.12, -m * 0.3); ctx.quadraticCurveTo(m * 0.36, -m * 0.2 + (fy - ry) * 0.3, fx, fy); ctx.stroke(); };
   ctx.rotate(lean * 0.6);
   const bob = Math.sin(t * 5) * m * 0.01;
+  // 3D 점토 마스코트 뒷모습 (대기실에서 미리 만든 그림만 씀: lazy)
+  const mp = shooterPose(kind);
+  if (window.MASCOT && MASCOT.ready(kind, mp)) {
+    const LC = { octo: '#ff8d80', crab: '#ff9066', turtle: '#86d473', puffer: '#ffae4a' }, lw = m * (kind === 'turtle' ? 0.1 : kind === 'crab' ? 0.055 : 0.08);
+    limb('#2b2129', lw + m * 0.035); limb(LC[kind] || LC.octo, lw);
+    MASCOT.draw(ctx, kind, mp, 0, bob, m * SHOOTER_G, { t, lazy: true });
+    ctx.restore(); drawShooterTag(kind, x, y, m, alpha); return;
+  }
   if (kind === 'octo') {
     for (let i = 0; i < 7; i++) { // 다리
       const a = (i / 6 - 0.5) * 2.2, sw = Math.sin(t * 3 + i) * 0.1;
@@ -875,6 +888,9 @@ function drawShooter(kind, x, y, m, kk, t, alpha, flip) {
     for (const k of [-1, 1]) { ctx.fillStyle = '#ffcf5a'; ctx.beginPath(); ctx.ellipse(k * R * 1.02, cy + R * 0.1, R * 0.2, R * 0.12, k * 0.5 + Math.sin(t * 10) * 0.2, 0, 7); ctx.fill(); }
   }
   ctx.restore();
+  drawShooterTag(kind, x, y, m, alpha);
+}
+function drawShooterTag(kind, x, y, m, alpha) {
   // 이름표
   ctx.save(); ctx.globalAlpha = alpha * 0.9;
   const fs = Math.max(10, m * 0.085); ctx.font = `900 ${fs}px Pretendard, sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
