@@ -5,6 +5,7 @@ import { RoomEnvironment } from './RoomEnvironment.js';
 import { clayLook, buildAvatar, randomAvatar } from './clay.js';
 import { H3 } from './backdrop3d.js';
 import { makeMotion } from './motion.js';
+import { optimizeAvatar, mergeStatic } from './live.js';
 import { EffectComposer } from './jsm/postprocessing/EffectComposer.js';
 import { RenderPass } from './jsm/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from './jsm/postprocessing/UnrealBloomPass.js';
@@ -14,6 +15,7 @@ import { ShaderPass } from './jsm/postprocessing/ShaderPass.js';
 const { k, mk, rbox, gradTex, woodM, basic, cloud, masc, palm, foam, hill } = H3;
 const PI = Math.PI, $ = (s) => document.querySelector(s);
 const Q = new URLSearchParams(location.search);
+if (Q.has('seed')) { let a = +Q.get('seed') || 1; Math.random = () => { a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }   // 비교용: 같은 캐릭터
 
 /* ═════════ 렌더러 ═════════ */
 const renderer = new T.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' });
@@ -48,17 +50,25 @@ scene.background = gradTex([[0, '#ffb0c8'], [.32, '#ffc8b4'], [.46, '#ffe0b0'], 
   scene.add(mk(k.cyl(.03, .03, 13.6, 10), k.clay('#fff3e0'), [0, .62, -3.55], null, [0, 0, PI / 2]));
   scene.add(palm(-7.4, 0, -4.4, 3.4, 1)); scene.add(palm(-8.4, 0, -5, 2.6, 1)); scene.add(palm(7.4, 0, -4.4, 3.1, -1)); scene.add(palm(8.5, 0, -5.2, 2.4, -1));
 }
+// 정지 소품을 재질별로 합치기 (그리기 수 줄이기). ?merge=0 이면 끔
+const MERGE = Q.get('merge') !== '0';
+if (MERGE) mergeStatic(T, scene, scene.children.filter((o) => (o.isMesh || o.isGroup) && !o.isLight));
 // 줄 돌리는 문어·꽃게 (살랑살랑)
-const octo = masc('octo', { mood: 'happy', hat: 'captain' }, -5.6, 0, .3, 1.5, .5); scene.add(octo);
-const crab = masc('crab', { mood: 'happy', claws: { L: 'none', R: 'up' }, y: .36 }, 5.6, 0, .3, 1.5, -.5); scene.add(crab);
+const octo = masc('octo', { mood: 'happy', hat: 'captain' }, -6.7, 0, .3, 1.6, .5); scene.add(octo);
+const crab = masc('crab', { mood: 'happy', claws: { L: 'none', R: 'up' }, y: .36 }, 6.7, 0, .3, 1.6, -.5); scene.add(crab);
+if (MERGE) [octo, crab].forEach((g) => mergeStatic(T, g, [...g.children]));
 // 줄
-const ROPE = { a: new T.Vector3(-4.7, 1.12, .3), b: new T.Vector3(4.7, 1.12, .3), R: 1.08, period: 1.15 };
+// 줄: 두 끝을 잇는 축을 중심으로 돈다. 빨리 도는 줄처럼 가운데가 넓게 부풀고(sin^0.35), 바닥 밑으로는 안 내려간다.
+// 학생은 줄이 도는 원 안쪽(축에서 앞뒤 ±0.65, 좌우 ±3.2)에만 서서, 줄이 자기 발밑을 지나는 순간에 맞춰 뛴다.
+const ROPE = { a: new T.Vector3(-5.9, 1.5, .3), b: new T.Vector3(5.9, 1.5, .3), R: 2.0, period: 1.15 };
+const ropeR = (x) => ROPE.R * Math.pow(Math.max(0, Math.sin(PI * (x - ROPE.a.x) / (ROPE.b.x - ROPE.a.x))), .35);
 const ropeM = k.clay('#FF6FA0'); let ropeMesh = null;
 const ropePts = Array.from({ length: 25 }, () => new T.Vector3());
 function ropeAt(th) {
   for (let i = 0; i < ropePts.length; i++) {
-    const s = i / (ropePts.length - 1), r = ROPE.R * Math.sin(PI * s);
+    const s = i / (ropePts.length - 1), r = ROPE.R * Math.pow(Math.sin(PI * s), .35);
     ropePts[i].lerpVectors(ROPE.a, ROPE.b, s).add(new T.Vector3(0, Math.cos(th) * r, Math.sin(th) * r));
+    ropePts[i].y = Math.max(.04, ropePts[i].y);
   }
   const g = new T.TubeGeometry(new T.CatmullRomCurve3(ropePts), 48, .045, 8);
   if (ropeMesh) { ropeMesh.geometry.dispose(); ropeMesh.geometry = g; } else { ropeMesh = mk(g, ropeM); scene.add(ropeMesh); }
@@ -68,14 +78,16 @@ function ropeAt(th) {
 let kids = [];
 function setKids(n) {
   kids.forEach((c) => c.api.dispose()); kids = [];
-  const rows = n > 24 ? 3 : n > 10 ? 2 : 1, cols = Math.ceil(n / rows), sc = n > 24 ? .5 : n > 12 ? .58 : .7, span = Math.min(7.4, cols * .95);
+  const rows = n > 24 ? 3 : n > 10 ? 2 : 1, cols = Math.ceil(n / rows), sc = n > 24 ? .5 : n > 12 ? .58 : .7, span = Math.min(6.2, cols * .95);
+  const specs = Array.from({ length: n }, () => randomAvatar()), rnd = specs.map(() => [Math.random(), Math.random(), Math.random(), Math.random()]);
   for (let i = 0; i < n; i++) {
-    const api = buildAvatar(T, randomAvatar(), {}); api.setMood(i % 3 ? 'happy' : 'idle');
+    const api = buildAvatar(T, specs[i], {}), mood = i % 3 ? 'happy' : 'idle'; api.setMood(mood);
     api.group.traverse((m) => { if (m.isMesh && !m.material?.transparent) { m.castShadow = true; m.receiveShadow = true; } });
+    if (MERGE) api.opt = optimizeAvatar(T, api, { mood });
     const c = i % cols, r = Math.floor(i / cols);
-    const home = new T.Vector3(cols > 1 ? (c / (cols - 1) - .5) * span + (r % 2) * .3 : 0, 0, (r - (rows - 1) / 2) * .95 + .3 + (c % 2) * .14);
+    const home = new T.Vector3(cols > 1 ? (c / (cols - 1) - .5) * span + (r % 2) * .3 : 0, 0, (r - (rows - 1) / 2) * .62 + .3 + ((c % 2) - .5) * .1);
     api.group.position.copy(home); api.group.scale.setScalar(sc); scene.add(api.group);
-    kids.push({ api, m: makeMotion(api, i), home, pos: home.clone(), dir: 0, ph: Math.random() * 10, lag: (Math.random() - .5) * .06, path: { r: 1.6 + Math.random() * 3, w: 0, a: Math.random() * PI * 2 } });
+    kids.push({ api, mood, m: makeMotion(api, i), home, pos: home.clone(), dir: 0, ph: rnd[i][0] * 10, lag: (rnd[i][1] - .5) * .04, path: { r: 1.6 + rnd[i][2] * 3, w: 0, a: rnd[i][3] * PI * 2 } });
   }
   $('#nKids').textContent = n;
 }
@@ -166,7 +178,9 @@ function frame(now) {
     const th = (t / ROPE.period) * 2 * PI; ropeAt(th);
     // 줄이 바닥(θ=π)을 지날 때 점프: 바닥 지나는 시각 기준 ±0.24초 공중
     kids.forEach((c, i) => {
-      const ph = ((t + c.lag) / ROPE.period + .5) % 1;   // 0 = 줄이 바닥
+      // 줄이 이 학생 자리(앞뒤 dz)를 바닥 근처에서 지나는 각도 θc = π − asin(dz/r) 에 점프 한가운데를 맞춘다
+      const rk = ropeR(c.home.x), thc = PI - Math.asin(Math.max(-1, Math.min(1, (c.home.z - ROPE.a.z) / Math.max(.3, rk))));
+      const ph = (((t + c.lag) / ROPE.period - thc / (2 * PI)) % 1 + 1) % 1;   // 0 = 줄이 발밑
       const u = (ph < .5 ? ph : ph - 1) * ROPE.period, air = .25, hmax = .42;
       const x = u / air;   // -1..1 공중
       const h = Math.abs(x) < 1 ? hmax * (1 - x * x) : 0, v = Math.abs(x) < 1 ? -2 * hmax * x / air : 0;
@@ -234,4 +248,4 @@ applyQuality(); setMode(mode);
 if (MANUAL) { last = t0 = 0; } else requestAnimationFrame(frame);
 let fake = 0;
 if (Q.get('cam') === 'close') { cam.position.set(0, 2.6, 7.5); cam.lookAt(0, .6, 0); }
-window.STAGE = { step(ms) { fake += ms; frame(fake); }, kids: () => kids, get fps() { return fps; }, setKids, setMode, get q() { return Q_.name; } };
+window.STAGE = { optimizeAll: () => kids.forEach((c) => (c.api.opt = optimizeAvatar(T, c.api, { mood: c.mood }))), info: () => ({ ...renderer.info.render }), rope: () => ropePts, step(ms) { fake += ms; frame(fake); }, kids: () => kids, get fps() { return fps; }, setKids, setMode, get q() { return Q_.name; } };
