@@ -39,8 +39,14 @@ module.exports = [
     const play = phaseOf(a, 'ld', (p) => p.phase === 'play', 8000);
     assert.equal((await ask(h, 'ld:start', null)).ok, true);
     const P = await play;
-    const ta = a.join.me.team, free = near(P, P.bases[ta]).flatMap(i => near(P, i)).find(i => P.own[i] === -1);
-    await sleep(300); assert.equal((await tapAck(a, free)).res, 'cap');
+    // 봇이 같은 빈칸을 먼저 칠할 수 있으니, 지금 비어 있는 옆 칸을 골라 될 때까지 몇 번 누름
+    const ta = a.join.me.team, own = P.own.slice(); let got = null;
+    h.on('ld:c', (d) => { for (let k = 0; k < d.c.length; k += 3) own[d.c[k]] = d.c[k + 1]; });
+    for (let n = 0; n < 6 && got !== 'cap'; n++) {
+      await sleep(n ? 680 : 300);
+      got = (await tapAck(a, own.findIndex((o, i) => o === -1 && P.land[i] && near(P, i).some(j => own[j] === ta)))).res;
+    }
+    assert.equal(got, 'cap');
     let steals = 0; h.on('ld:c', (d) => { for (let k = 2; k < d.t.length; k += 3) if (d.t[k] === 2) steals++; });
     const end = await phaseOf(h, 'ld', (p) => p.phase === 'end', 40000);
     const res = end.result;
