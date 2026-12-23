@@ -65,6 +65,10 @@
 .cer-title{font-weight:900;font-size:clamp(26px,6vh,72px);line-height:1.08;letter-spacing:-.02em;word-break:keep-all;overflow-wrap:anywhere;
   background:linear-gradient(180deg,#fff8d6 0%,#ffd75e 45%,#f0a92a 100%);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 3px 0 rgba(0,0,0,.45)) drop-shadow(0 0 22px rgba(255,190,60,.35))}
 .cer-sub{font-weight:800;font-size:clamp(14px,2.5vh,30px);color:#dfe6ff;margin-top:.5vh;word-break:keep-all;overflow-wrap:anywhere;text-shadow:0 2px 0 rgba(20,8,50,.55),0 0 10px rgba(20,8,50,.65)}
+.cer-tt{display:grid}.cer-tt>*{grid-area:1/1}
+.cer-head.wt .cer-title:not(.cer-pre),.cer-head.ws .cer-sub,.cer-head:not(.wt) .cer-pre{visibility:hidden}
+.cer-head.tell .cer-tt{animation:cerTell .55s cubic-bezier(.2,1.5,.4,1) both;transform-origin:20% 50%}
+@keyframes cerTell{from{opacity:0;transform:scale(.7)}}
 .cer-em{color:#fff;-webkit-text-fill-color:#fff}
 .cer-head.anim{animation:cerHead .8s .15s cubic-bezier(.2,1.3,.4,1) both}
 @keyframes cerHead{from{opacity:0;transform:translateY(-40px) scale(.9)}}
@@ -280,7 +284,7 @@
     for (const r of S.rockets) { add(r.x, r.y1, H * 0.02); add(r.x1, r.y1, H * (r.t > 0.7 ? 0.3 : 0.02)); }
     for (const p of S.sparks) add(p.x, p.y, p.R * 2.25);
     if (x1 < x0) return null;
-    x0 = Math.max(0, Math.floor(x0)); y0 = Math.max(0, Math.floor(y0)); return [x0, y0, Math.min(S.W, Math.ceil(x1)) - x0, Math.ceil(H * 0.78) - y0];
+    const D = S.DPR; return [Math.max(0, Math.floor(x0 * D)), Math.max(0, Math.floor(y0 * D)), Math.min(S.cv.width, Math.ceil(x1 * D)), Math.min(S.bkL.arch.c.height, Math.ceil(H * 0.78 * D))]; // [왼쪽, 위, 오른쪽, 아래]
   }
   const put = (g, L) => g.drawImage(L.c, L.x, L.y, L.w, L.h);
 
@@ -367,14 +371,16 @@
 
   /* ── 시작 / 끝 ── */
   function show(o) {
-    hide(); injectCss();
+    const under = S && S.o; hide(); injectCss(); // under: 이 시상식이 덮은 앞의 시상식 (게임 결과 위에 리그 최종 정산)
     o = Object.assign({ title: '', subtitle: '', badge: '', ranking: [], buttons: [], sound: true, muted: () => false, instant: false, delay: 0, zIndex: 40, above: [] }, o || {});
     const ranking = (o.ranking || []).map((e, i) => Object.assign({}, e, { color: okColor(e.color), rank: e.rank != null ? e.rank : i + 1, stats: (e.stats || []).filter(x => x != null && x !== '') }));
     const P = clamp(o.podium != null ? Math.floor(o.podium) : 3, 0, Math.min(3, ranking.length));
     const parent = typeof o.parent === 'string' ? document.querySelector(o.parent) : (o.parent || document.body);
+    // 제목·설명에 시상대에 오를 사람 이름이 있으면 1등이 나올 때까지 가려 둔다 (제목 자리에는 「결과 발표!」)
+    const names = o.instant ? [] : ranking.slice(0, P).map(e => String(e.name || '').trim()).filter(Boolean), tells = (x) => names.some(n => String(x || '').includes(n)), hideT = tells(o.title), hideS = tells(o.subtitle);
     const root = document.createElement('div'); root.className = 'cer'; root.style.zIndex = o.zIndex;
     root.innerHTML = `<canvas class="cer-cv"></canvas>
-      <div class="cer-head${o.instant ? '' : ' anim'}">${o.badge ? `<div class="cer-badge">${esc(o.badge)}</div><br>` : ''}<div class="cer-title">${esc(o.title).replace(/\p{Extended_Pictographic}\uFE0F?/gu, '<span class="cer-em">$&</span>')}</div>${o.subtitle ? `<div class="cer-sub">${esc(o.subtitle)}</div>` : ''}</div>
+      <div class="cer-head${o.instant ? '' : ' anim'}${hideT ? ' wt' : ''}${hideS ? ' ws' : ''}">${o.badge ? `<div class="cer-badge">${esc(o.badge)}</div><br>` : ''}<div class="cer-tt"><div class="cer-title">${esc(o.title).replace(/\p{Extended_Pictographic}\uFE0F?/gu, '<span class="cer-em">$&</span>')}</div>${hideT ? '<div class="cer-title cer-pre">결과 발표!</div>' : ''}</div>${o.subtitle ? `<div class="cer-sub">${esc(o.subtitle)}</div>` : ''}</div>
       <div class="cer-tbl"><div class="cer-tl"><span class="lb"></span><span class="ln"></span><span class="cer-pg"></span></div><div class="cer-pages"></div></div>
       <div class="cer-meas"></div>
       <div class="cer-skip">클릭 또는 Space — 바로 결과 보기</div>
@@ -386,13 +392,14 @@
       rest: ranking.slice(P), podium: ranking.slice(0, P), plates: {}, raised: [], fired: new Set(), parts: [], rockets: [], sparks: [], dust: [],
       t0: performance.now() + (o.instant ? 0 : o.delay || 0), lastPn: performance.now(), done: false, doneAt: 0, table: null, page: 0, pageT: 0, tableOn: false,
     };
+    S.hideT = hideT; S.hideS = hideS; S.lite = LITE || slowPc();
     S.ctx = S.cv.getContext('2d'); if (o.sound && !o.instant) audio();
     S.tl = timeline(P, S.rest.length);
     // 버튼
     for (const b of o.buttons || []) {
       const el = document.createElement('button'); el.className = 'cer-btn' + (b.primary ? ' primary' : ''); el.textContent = b.label;
       el.addEventListener('mousedown', (e) => e.preventDefault());
-      el.addEventListener('click', (e) => { e.stopPropagation(); try { b.onClick && b.onClick(); } catch (err) { console.error(err); } });
+      el.addEventListener('click', (e) => { e.stopPropagation(); try { b.onClick && b.onClick(); } catch (err) { console.error(err); } if (!S && under && b.label === '닫기') show(Object.assign({}, under, { instant: true })); }); // 닫으면 앞의 결과 화면으로
       S.bar.appendChild(el);
     }
     if (!(o.buttons || []).length) S.bar.style.minHeight = '20px';
@@ -498,7 +505,7 @@
   function layout() {
     S.dirty = false;
     const rb = S.root.getBoundingClientRect(), W = Math.max(320, rb.width), H = Math.max(240, rb.height);
-    S.W = W; S.H = H; S.DPR = Math.min(2, window.devicePixelRatio || 1);
+    S.W = W; S.H = H; S.DPR = Math.min(2, window.devicePixelRatio || 1) * (S.lite ? 0.7 : 1);
     S.cv.width = Math.round(W * S.DPR); S.cv.height = Math.round(H * S.DPR);
     const pad = Math.max(14, W * 0.015);
     // 제목: 오른쪽 위 막대와 겹치지 않게
@@ -553,7 +560,7 @@
     } else { S.big = S.fin = null; if (R) S.fit = fitTable(tblW, y1 - y0, F2) || fitPaged(tblW, y1 - y0, FP); }
     for (const k in S.plates) S.plates[k]._k = null;
     buildTable();
-    S.bg = null; S.bkL = null; S.blk = {}; // 배경·시상대 다시 그림
+    S.bg = null; S.bkL = null; S.blk = {}; S.sets = {}; S.lkey = S.ldrawn = null; // 배경·시상대 다시 그림
     paintStars();
     S.barBox = [...S.bar.querySelectorAll('.cer-btn')].map(b => b.getBoundingClientRect()).reduce((a, b) => ({ l: Math.min(a.l, b.left - rb.left), r: Math.max(a.r, b.right - rb.left) }), { l: W, r: 0 });
   }
@@ -650,14 +657,15 @@
   /* ── 효과 ── */
   function stars() { S.stars = Array.from({ length: 70 }, () => ({ x: rnd(), y: rnd() * 0.75, r: 0.6 + rnd() * 1.8, p: rnd() * 6, sp: 0.6 + rnd() * 2 })); }
   function confetti(x, y, n, spread, cols) {
-    const H = S.H;
+    const H = S.H; if (S.lite) n *= 0.4;
     for (let i = 0; i < n; i++) { const a = -Math.PI / 2 + (rnd() - 0.5) * spread; const v = H * (0.5 + rnd() * 0.9);
       S.parts.push({ x, y, vx: Math.cos(a) * v * 0.8, vy: Math.sin(a) * v, r: 5 + rnd() * 7, a: rnd() * 6, va: (rnd() - 0.5) * 14, c: (cols || CCOL)[i % (cols || CCOL).length], life: 0 }); }
   }
-  function rain(n) { const W = S.W, H = S.H; for (let i = 0; i < n; i++) S.parts.push({ x: rnd() * W, y: -rnd() * H * 0.5, vx: (rnd() - 0.5) * 60, vy: rnd() * 80, r: 5 + rnd() * 6, a: rnd() * 6, va: (rnd() - 0.5) * 10, c: CCOL[i % CCOL.length], life: 0 }); }
+  function rain(n) { const W = S.W, H = S.H; if (S.lite && n > 1) n *= 0.4; for (let i = 0; i < n; i++) S.parts.push({ x: rnd() * W, y: -rnd() * H * 0.5, vx: (rnd() - 0.5) * 60, vy: rnd() * 80, r: 5 + rnd() * 6, a: rnd() * 6, va: (rnd() - 0.5) * 10, c: CCOL[i % CCOL.length], life: 0 }); }
   // 불꽃놀이: 점으로 된 동심원 (시안) + 별·하트 모양. 하늘 층에 그려서 풍선 아치 뒤에서 터진다
   const FW = ['#ff9cc6', '#ffd45e', '#7fdcff', '#c9a6ff', '#8df0c0', '#ff9a7a'];
   function rocket(loud, x) {
+    if (S.lite && S.rockets.length + S.sparks.length > 1) return;
     const W = S.W, H = S.H, tx = S.fit && S.fin && S.tblCenter && T() > S.tl.trans ? S.tblRect.x : W; // 순위표가 옆에 있으면 주로 그 왼쪽 하늘에서
     if (x == null) x = rnd() < 0.72 ? tx * (0.06 + rnd() * 0.88) : W * (0.06 + rnd() * 0.88);
     const i = (rnd() * FW.length) | 0;
@@ -673,24 +681,24 @@
     S.flash = Math.max(S.flash || 0, 0.18);
     if (r.loud) SND.pop();
   }
-  function drawFireworks(ctx, dt) { // 하늘 층 (아치보다 먼저)
+  function drawFireworks(ctx, dt, dimK) { // 하늘 층 (아치보다 먼저)
     if (!S.rockets.length && !S.sparks.length) return;
     const W = S.W, H = S.H, hz = BK.ok ? S.bkL.r.y + S.bkL.r.h * 0.455 : bgP(W, H).hz, z = H / 720;
     ctx.save(); ctx.globalCompositeOperation = 'lighter';
     for (let i = S.rockets.length - 1; i >= 0; i--) { // 올라가는 불씨
       const r = S.rockets[i]; r.t += dt / r.d; const u = easeOut(Math.min(1, r.t)); r.y = lerp(r.y0, r.y1, u); const x = lerp(r.x, r.x1, u);
-      for (let j = 0; j < 6; j++) { ctx.globalAlpha = 0.8 - j * 0.13; ctx.fillStyle = r.c; ctx.beginPath(); ctx.arc(x + Math.sin(j * 2 + r.t * 30) * j * 0.4 * z, r.y + j * 7 * z * (1.1 - u), (2.6 - j * 0.3) * z, 0, 7); ctx.fill(); }
+      for (let j = 0; j < 6; j++) { ctx.globalAlpha = (0.8 - j * 0.13) * dimK; ctx.fillStyle = r.c; ctx.beginPath(); ctx.arc(x + Math.sin(j * 2 + r.t * 30) * j * 0.4 * z, r.y + j * 7 * z * (1.1 - u), (2.6 - j * 0.3) * z, 0, 7); ctx.fill(); }
       if (r.t >= 1) { S.rockets.splice(i, 1); explode(r); }
     }
     for (let i = S.sparks.length - 1; i >= 0; i--) {
       const p = S.sparks[i]; p.life += dt; if (p.life > p.max) { S.sparks.splice(i, 1); continue; }
       const v = p.life / p.max, e = easeOut(Math.min(1, p.life / 0.75)), R = p.R * e, a = v < 0.55 ? 1 : 1 - (v - 0.55) / 0.45, drop = p.life * p.life * H * 0.012, dot = (1.5 + 1.1 * (1 - v)) * z * (p.R / (H * 0.14));
       // 번쩍 + 하늘빛, 바다에 비친 빛
-      glow(ctx, p.x, p.y, p.R * (1.2 + v), p.c, 0.42 * a * a * (1 - v * 0.6));
-      glow(ctx, p.x, hz + H * 0.05, p.R * 1.1, p.c, 0.26 * a * (0.8 + 0.2 * Math.sin(p.life * 17)), H * 0.09);
+      glow(ctx, p.x, p.y, p.R * (1.2 + v), p.c, 0.42 * a * a * (1 - v * 0.6) * dimK);
+      glow(ctx, p.x, hz + H * 0.05, p.R * 1.1, p.c, 0.26 * a * (0.8 + 0.2 * Math.sin(p.life * 17)) * dimK, H * 0.09);
       ctx.globalCompositeOperation = 'source-over';
       const late = v > 0.5 ? (Math.sin(p.life * 40) > 0 ? 1 : 0.55) : 1; // 끝에는 깜빡깜빡
-      ctx.globalAlpha = a * late;
+      ctx.globalAlpha = a * late * dimK;
       const pts = [[], []];
       if (p.kind === 'ring') for (let s = 0; s < p.n; s++) {
         const an = p.rot + s / p.n * Math.PI * 2, k = s % 2 ? 1 : 0.7, ca = Math.cos(an), sa = Math.sin(an);
@@ -767,14 +775,28 @@
     vg2.addColorStop(0, 'rgba(0,0,0,0)'); vg2.addColorStop(1, 'rgba(0,0,0,.6)'); g.fillStyle = vg2; g.fillRect(0, 0, W, H);
     return c;
   }
+  /* 느린 PC: 그림 크기 70%, 불꽃 두 개까지, 꽃가루 40%. 주소에 ?bg=lite 를 붙이거나, 시작하고 잰 장면 간격의 가운데 값이 40ms(1초에 25장)보다 길면 스스로 켠다.
+     발표 도중에 잰 값은 다음 시상식부터 쓴다 (이 브라우저 창을 닫을 때까지 기억) */
+  const LITE = /[?&]bg=lite\b/.test(location.search), SLOW = 'sumus-cer-lite';
+  const slowPc = (v) => { try { if (v) sessionStorage.setItem(SLOW, '1'); return sessionStorage.getItem(SLOW) === '1'; } catch (e) { return false; } };
+  function pace(gap) {
+    if (S.lite || document.hidden || S.freezeT != null) return;
+    const t = T(), from = S.paced ? S.tl.win : 0.2; if (S.paced > 1 || from == null || t < from) return;
+    const a = S.gaps || (S.gaps = []); a.push(gap); if (a.length < 10 || (a.length < 40 && t < from + 1.6)) return;
+    const slow = a.sort((x, y) => x - y)[a.length >> 1] > 40; S.gaps = null; S.paced = (S.paced || 0) + 1;
+    if (slow) { slowPc(true); if (S.paced === 1) { S.lite = true; S.dirty = true; } else S.paced = 2; }
+  }
   function frame(pn) {
     if (!S) return;
-    S.raf = requestAnimationFrame(frame); step(pn);
+    S.raf = requestAnimationFrame(frame); if (S.pn) pace(pn - S.pn); S.pn = pn; step(pn);
   }
   function step(pn) {
     const dt = Math.min(0.05, Math.max(0, (pn - S.lastPn) / 1000)), gapBig = pn - S.lastPn > 450; S.lastPn = pn;
     if (S.dirty) layout();
     const t = T(), tl = S.tl;
+    if (S.hideT || S.hideS) { // 1등이 시상대에 선 다음 제목 공개
+      const wait = t < tl.win + 0.15; if (S.waiting !== wait) { const c = S.head.classList; c.toggle('wt', wait && S.hideT); c.toggle('ws', wait && S.hideS); c.toggle('tell', S.waiting === true && !wait); if (S.waiting === true) c.remove('anim'); S.waiting = wait; }
+    }
     // 사건
     tl.drums.forEach((d, i) => { if (t >= d[0]) fire('drum' + i, gapBig || t - d[0] > 0.4); });
     for (const r of [3, 2]) if (tl.reveal[r] != null && t >= tl.reveal[r]) fire('land' + r, gapBig || t - tl.reveal[r] > 0.5);
@@ -804,16 +826,34 @@
     ctx.setTransform(D, 0, 0, D, 0, 0);
     const L = cur(), tl = S.tl, won = tl.win != null && t >= tl.win, B = bk ? bkLayers() : null;
     if (won && S.nextRocket && t > S.nextRocket) { S.nextRocket = t + 1.1 + rnd() * 1.9; rocket(t - tl.win < 4.5 && !S.silentEnd); }
-    // 구운 무대: 배경+아치 → (불꽃 자리만 배경·불꽃·아치 다시) → 조명 → 별·등불. 조명이 멈춰 있으면 조명까지 합친 한 장(lit)만 얹는다
-    const floor = L ? L.floor : S.y1, box = B && b3 >= 1 ? fwBox() : null, still = L ? lightUp(L, t, won, floor) : null, lit = B && b3 >= 1 && still ? stageLayer('lit', B, L, still, S.dim, S.lon) : null;
+    // 구운 무대: 배경+아치 한 장. 불꽃이 떠 있는 자리만 하늘 → 불꽃 → 아치 순서로 그린다. 어둡기와 멈춘 조명은 미리 입혀 둔 한 벌(stageSet)을 쓰고, 움직이는 조명만 매번 얹는다
+    const floor = L ? L.floor : S.y1, still = L ? lightUp(L, t, won, floor) : null, box = B && b3 >= 1 ? fwBox() : null;
     if (B) {
-      const u = L && !lit && S.dimTo ? S.dim / S.dimTo : 0, dk = u > 0.02 ? stageLayer('dark', B, L, [S.dimTo, L.cx[1].toFixed(1), feetY(L, 1).toFixed(1), L.s.toFixed(1)].join(), S.dimTo) : null; // 원래 그림과 섞으면 어느 밝기든 됨
-      if (lit) put(ctx, lit); else { if (!dk || u < 0.97 || b3 < 1) { ctx.globalAlpha = b3; put(ctx, B.all); } if (dk) { ctx.globalAlpha = Math.min(1, u) * b3; put(ctx, dk); } ctx.globalAlpha = 1; }
+      let a = B, b = null, u = 0, live = S.lon, sh = false; // a 위에 b 를 u 만큼 섞는다. live 움직이는 조명, sh 어둡기를 화면에 바로 입힘
+      if (still && b3 >= 1) { // 1등에게 모인 조명이 멈춤: 조명까지 입힌 한 벌 → 4초쯤부터 차분한 한 벌로
+        const calm = S.lq > 0 || t - tl.win > 2.05 ? stageSet('calm', B, L, still, CALM[0], CALM[1]) : null;
+        if (S.lq >= 1) { if (ready(calm)) { a = calm; live = false; S.sets.lit = S.sets.dark = null; } }
+        else { const o = stageSet('lit', B, L, still, DIM, 1); if (ready(o)) { a = o; live = false; if (calm && ready(calm) && S.lq > 0) { b = calm; u = S.lq; } } }
+      }
+      if (L && a === B) { // 원래 그림과 어두운 한 벌을 섞으면 그 사이 어느 밝기든 됨. 시상대가 옮겨 가는 동안은 어두운 자리도 매번 달라져서 바로 입힌다
+        const k = [L.cx[1].toFixed(1), feetY(L, 1).toFixed(1), L.s.toFixed(1)].join(), o = S.sets.dark, d = S.lmv || (won && !(o && o.key === k)) ? null : stageSet('dark', B, L, k, DIM, 0), ok = d && b3 >= 1 && ready(d);
+        if (!ok) sh = true; else { u = S.dim / DIM; if (u >= 0.97) a = d; else if (u > 0.02) b = d; }
+      }
+      const lay = (k, r) => { ctx.globalAlpha = b3; part(ctx, a[k], r); if (b) { ctx.globalAlpha = Math.min(1, u) * b3; part(ctx, b[k], r); } ctx.globalAlpha = 1; };
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      if (!box) lay('all');
+      else {
+        const [x0, y0, x1, y1] = box, w = S.cv.width, h = S.cv.height;
+        for (const r of [[0, 0, w, y0], [0, y1, w, h - y1], [0, y0, x0, y1 - y0], [x1, y0, w - x1, y1 - y0]]) if (r[2] > 0 && r[3] > 0) lay('all', r);
+        const r = [x0, y0, x1 - x0, y1 - y0]; lay('bg', r);
+        ctx.save(); ctx.beginPath(); ctx.rect(...r); ctx.clip(); ctx.setTransform(D, 0, 0, D, 0, 0); drawFireworks(ctx, dt, sh ? 1 : 1 - 0.75 * (S.dim || 0)); ctx.restore();
+        lay('arch', r);
+      }
+      ctx.setTransform(D, 0, 0, D, 0, 0);
+      if (!box) drawFireworks(ctx, dt, 1);
+      if (sh) shade(ctx, L, S.dim);
+      if (L && live) addLight(ctx);
     }
-    if (box) { ctx.save(); ctx.beginPath(); ctx.rect(...box); ctx.clip(); put(ctx, B.bg); }
-    if (B) drawFireworks(ctx, dt);
-    if (box) { put(ctx, B.arch); if (L) shade(ctx, L, S.dim); if (lit && S.lon) addLight(ctx); ctx.restore(); }
-    if (B && L && !lit && S.lon) addLight(ctx);
     // 반짝이는 별 (배경 그림이면 하늘 위쪽만)
     const skyY = bk ? B.r.y + B.r.h * 0.4 : bgP(W, H).hz * 0.8;
     for (const q of B ? S.sky : S.stars) {
@@ -829,7 +869,7 @@
       ctx.fillStyle = 'rgba(255,220,140,.18)'; ctx.fillRect(0, floor - 1, W, 2);
       ctx.globalAlpha = 1;
     }
-    if (!B && L) { shade(ctx, L, S.dim); if (S.lon) addLight(ctx); }
+    if (!B && L) { shade(ctx, L, S.dim); if (S.lon) addLight(ctx, lerp(1, CALM[1], S.lq)); }
     if (L && won) rays(ctx, L, t);
     // 시상대
     if (L) for (const r of [3, 2, 1]) if (L.cols[r]) {
@@ -839,7 +879,7 @@
       footShadow(ctx, L, r, t);
     }
     if (L && won) { const a = Math.min(1, (t - tl.win) / 0.5); ctx.save(); ctx.globalCompositeOperation = 'lighter'; glow(ctx, L.cx[1], feetY(L, 1), L.bw * 0.5, '#ffe6a0', 0.75 * a, L.dpt * 0.9); ctx.restore(); }
-    if (B) fans(ctx, t, won, dt); else drawFireworks(ctx, dt);
+    if (B) fans(ctx, t, won, dt); else drawFireworks(ctx, dt, 1);
     // 여기부터는 캐릭터 위: 3D 가 켜져 있으면 3D 무대 위 캔버스(oc)에 그림 (왕관·글자·관중·폭죽·꽃가루)
     const c3 = L && !S.o.drawCharacter ? live3d() : null;
     const oc = c3 && c3.gl.parentNode === S.root ? c3.begin(W, H, D, bgP(W, H)) : null;
@@ -881,17 +921,17 @@
   }
   /* 무대 조명: 두구두구 = 어두워지고 조명이 이리저리 → 발표 = 그 자리로 → 1등 = 네 줄기가 한꺼번에 모이고 햇살 */
   /* 빛은 다 흐릿하니 작은 캔버스 S.lc(가로 400)에 모아 그린 뒤 한 번에 늘려 얹는다 (화면 크기 겹치기를 여러 번 하지 않게).
-     돌려주는 값: 빛이 멈춰 있으면 그 상태의 이름표(key), 움직이는 중이면 null. S.lon = 얹을 빛이 있는지 */
+     돌려주는 값: 1등 조명이 다 모여 멈췄으면 그 자리의 이름표(key), 아니면 null. S.lon = 얹을 빛이 있는지 */
   function lightUp(L, t, won, floor) {
     const W = S.W, H = S.H, tl = S.tl, cx = L.cx[1], cy = feetY(L, 1) - L.s * 1.0, w = won ? t - tl.win : 0;
     const drum = !won && tl.drums.find(d => t >= d[0] && t < d[0] + d[1] + 0.35), side = S.order.filter(r => r !== 1 && tl.reveal[r] != null && t >= tl.reveal[r] - 0.05);
+    S.lq = won ? ease((w - 2.4) / 1.6) : 0; // 0 → 1: 1등 조명이 차분해지는 정도
     // 어둡게 (1등 둘레만 밝음)
-    let dim = 0; if (drum) dim = Math.min(1, (t - drum[0]) / 0.4) * 0.5; else if (won) dim = lerp(DIM, 0.18, ease((w - 2.4) / 1.6)); else if (t < tl.trans) dim = 0.3;
+    let dim = 0; if (drum) dim = Math.min(1, (t - drum[0]) / 0.4) * DIM; else if (won) dim = lerp(DIM, CALM[0], S.lq); else if (t < tl.trans) dim = 0.3;
     S.dim = S.dim == null || S.freezeT != null || Math.abs(dim - S.dim) < 0.004 ? dim : S.dim + (dim - S.dim) * 0.12;
-    { const to = won ? DIM : drum ? 0.5 : 0.3; if (!S.dimTo || S.dim <= to + 0.01) S.dimTo = to; } // 밝아지는 중에는 앞의 어두운 그림과 섞는다
     S.lon = won || !!drum || side.length > 0; S.lfl = floor;
-    const key = [won, S.dim.toFixed(3), side, cx.toFixed(1), cy.toFixed(1), L.s.toFixed(1), floor | 0].join();
-    const still = !drum && !(won && w < 4.1) && !side.some(r => t < tl.reveal[r] + 0.25) && key === S.lkey ? key : null; S.lkey = key;
+    S.lmv = L !== S.big && L !== S.fin; // 시상대가 옮겨 가는 중
+    const key = [cx.toFixed(1), cy.toFixed(1), L.s.toFixed(1), floor | 0].join(), still = won && w >= 0.6 && !S.lmv && key === S.lkey ? key : null; S.lkey = key;
     if (!S.lon || (still && S.ldrawn === key)) return still; S.ldrawn = still;
     const lc = S.lc || (S.lc = document.createElement('canvas')), k = 400 / W, lw = 400, lh = Math.round(H * k); if (lc.width !== lw || lc.height !== lh) { lc.width = lw; lc.height = lh; }
     const ctx = S.lg || (S.lg = lc.getContext('2d')); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over'; ctx.clearRect(0, 0, lw, lh); ctx.setTransform(k, 0, 0, lh / H, 0, 0);
@@ -902,24 +942,33 @@
     for (const r of side) { // 2·3등 자리
       const a = Math.min(1, (t - tl.reveal[r] + 0.05) / 0.25) * (won ? 0.2 : 0.46); beam(ctx, L.cx[r] + (r === 2 ? -1 : 1) * W * 0.05, y0, L.cx[r], feetY(L, r) + L.dpt * 0.5, L.bw * 0.95, r === 2 ? '#cfe2ff' : '#ffd3e2', a);
     }
-    if (won) { // 네 줄기가 1등에게 모임 (4초쯤 뒤에는 멈춤)
-      const u = easeOut(w / 0.55), ty = feetY(L, 1) + L.dpt * 0.4, q = ease((w - 2.4) / 1.6), calm = lerp(1, 0.62, q);
-      src.forEach(([fx, c], i) => beam(ctx, W * fx, y0, lerp(W * (0.2 + i * 0.2), cx + Math.sin(t * 0.9 + i * 1.7) * L.bw * 0.05 * (1 - q), u), ty, L.bw * (0.95 - 0.1 * (i % 2)), c, (0.36 * calm) * Math.min(1, w / 0.2)));
+    if (won) { // 네 줄기가 1등에게 모임 (0.6초 뒤에는 멈춤)
+      const u = easeOut(w / 0.55), ty = feetY(L, 1) + L.dpt * 0.4;
+      src.forEach(([fx, c], i) => beam(ctx, W * fx, y0, lerp(W * (0.2 + i * 0.2), cx, u), ty, L.bw * (0.95 - 0.1 * (i % 2)), c, 0.36 * Math.min(1, w / 0.2)));
     }
     return still;
   }
-  // 배경+아치에 어둡기 dim(과 멈춘 조명)을 미리 입혀 둔 불투명한 한 장. 상태(key)가 바뀔 때만 다시 만든다
-  function stageLayer(name, B, L, key, dim, withLight) {
-    const o = S[name]; if (o && o.key === key && o.B === B) return o;
-    const c = (o && o.c) || document.createElement('canvas'); if (c.width !== B.all.c.width || c.height !== B.all.c.height) { c.width = B.all.c.width; c.height = B.all.c.height; }
-    const g = c.getContext('2d', { alpha: false }); g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(B.all.c, 0, 0); g.setTransform(S.DPR, 0, 0, S.DPR, 0, 0); shade(g, L, dim); if (withLight) addLight(g);
-    return (S[name] = { key, B, c, x: 0, y: 0, w: S.W, h: S.H });
+  // 무대 한 벌(all 배경+아치 · bg 하늘 · arch 아치)에 어둡기 dim 과 멈춘 조명을 입혀 둔 것. 자리(key)가 바뀔 때만 만든다
+  function stageSet(name, B, L, key, dim, li) {
+    const o = S.sets[name]; if (o && o.key === key && o.B === B) return o;
+    const cs = o ? o.cs : {}, n = { key, B, cs }; n.make = (k) => {
+      const src = B[k].c, c = cs[k] || (cs[k] = document.createElement('canvas')), g = c.getContext('2d', { alpha: k === 'arch' });
+      if (c.width !== src.width || c.height !== src.height) { c.width = src.width; c.height = src.height; }
+      g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = 'copy'; g.drawImage(src, 0, 0); g.setTransform(S.DPR, 0, 0, S.DPR, 0, 0);
+      g.globalCompositeOperation = k === 'arch' ? 'source-atop' : 'source-over'; shade(g, L, dim); if (li) addLight(g, li);
+      if (k === 'arch' && li) { g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = 'destination-in'; g.drawImage(src, 0, 0); } // 아치 밖으로 나간 빛은 지움
+      n[k] = { c }; light('nib', 1, 1, () => {}).getContext('2d').drawImage(c, 0, 0, 1, 1, 0, 0, 1, 1); // 한 점만 써 보면 이 자리에서 다 그려짐 (안 그러면 세 장이 처음 쓰일 때 한꺼번에 그려져 멈칫함)
+    };
+    return (S.sets[name] = n);
   }
+  function ready(o) { for (const k of ['all', 'bg', 'arch']) if (!o[k]) { o.make(k); return false; } return true; } // 한 장면에 한 장씩만 만들어 멈칫하지 않게. 다 되면 true
+  function part(g, o, r) { if (r) g.drawImage(o.c, r[0], r[1], r[2], r[3], r[0], r[1], r[2], r[3]); else g.drawImage(o.c, 0, 0); } // 점 단위로 1:1
+  const CALM = [0.18, 0.66]; // 발표 4초 뒤의 어둡기, 조명 세기
   const DIM = 0.58; // 가장 어두울 때
   function shade(g, L, a) { // 1등 둘레만 밝게 남기고 어둡게
     if (a < 0.01) return; const R = Math.max(S.W, S.H) * 1.3, x = L.cx[1], y = feetY(L, 1) - L.s; g.globalAlpha = a; g.drawImage(holeOf(), x - R, y - R, R * 2, R * 2); g.globalAlpha = 1;
   }
-  function addLight(g) { g.globalCompositeOperation = 'lighter'; const f = Math.min(1, (S.lfl + S.H * 0.03) / S.H); g.drawImage(S.lc, 0, 0, S.lc.width, S.lc.height * f, 0, 0, S.W, S.H * f); g.globalCompositeOperation = 'source-over'; }
+  function addLight(g, a) { g.globalCompositeOperation = 'lighter'; if (a) g.globalAlpha = a; const f = Math.min(1, (S.lfl + S.H * 0.03) / S.H); g.drawImage(S.lc, 0, 0, S.lc.width, S.lc.height * f, 0, 0, S.W, S.H * f); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; }
   function rays(ctx, L, t) { // 1등 뒤 햇살 (천천히 돎)
     const w = t - S.tl.win, a = Math.min(1, w / 0.6), R = L.s * (2.7 + 0.1 * Math.sin(t * 2)) * (0.6 + 0.4 * easeOut(w / 0.7));
     ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.translate(L.cx[1], feetY(L, 1) - L.s * 1.2); ctx.rotate(t * 0.16); ctx.globalAlpha = 0.4 * a; ctx.drawImage(raysOf(), -R, -R, R * 2, R * 2); ctx.restore();
