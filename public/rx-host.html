@@ -218,15 +218,15 @@ function frame(now) {
   sprites.sort((a, b) => a.base - b.base);
   for (const s of sprites) { SCENE.shadow(ctx, s.x, s.base, hgt * 0.3, 0.18); AV.draw(ctx, s.e.av, s.x, s.feet, hgt, { pose: s.pose, rot: s.rot, alpha: s.alpha }); }
   const fs = clamp(sp * 0.16, 11, 20);
-  for (const s of sprites) {
-    SCENE.tag(ctx, s.x, s.base + hgt * 0.03, s.e.p.name, s.out ? '#8a96a8' : s.e.p.color, fs);
-    const by = s.feet - hgt * 1.04, br = clamp(hgt * 0.15, 12, 24);
+  for (const s of sprites) { // 기록 말풍선 먼저 → 이름표는 맨 마지막 (아랫줄 말풍선이 윗줄 이름표를 덮지 않게)
+    const by = s.feet - hgt * 0.98, br = clamp(hgt * 0.15, 12, 24);
     if (ph === 'play' || ph === 'break') {
       if (s.tp && s.tp.early) bubble(s.x, by, s.tp.fake ? '🐟 속음!' : '부정!', 'bad', br);
       else if (s.tp) { const rk = ranks.get(s.e.id); bubble(s.x, by, (rk != null && rk < 3 ? ['🥇', '🥈', '🥉'][rk] + ' ' : '') + (s.tp.ms / 1000).toFixed(3), rk === 0 ? 'gold' : 'ok', br); }
       else if (ph === 'break' && s.out) bubble(s.x, by, '…', 'bad', br);
     }
   }
+  for (const s of sprites) SCENE.tag(ctx, s.x, s.base + hgt * 0.03, s.e.p.name, s.out ? '#8a96a8' : s.e.p.color, fs);
 }
 function drawFinal(t, P, cx, half) {
   const ids = P.duel.ids, wins = P.duel.wins || {};

@@ -12,7 +12,7 @@
 /* 위 가운데: 판 · 남은 시간 막대 */
 #top{position:fixed;left:50%;top:14px;transform:translateX(-50%);z-index:5;display:flex;align-items:center;gap:16px;background:rgba(6,22,46,.84);border:2px solid rgba(255,255,255,.25);border-radius:20px;padding:8px 20px;color:#fff}
 #top .rd{font-weight:900;font-size:clamp(14px,1.3vw,24px);color:var(--gold);letter-spacing:1px;white-space:nowrap}
-#top .bar{width:min(26vw,460px);height:clamp(14px,1.4vh,22px);border-radius:99px;background:rgba(255,255,255,.18);overflow:hidden}
+#top .bar{width:min(26vw,460px,calc(100vw - 1080px));height:clamp(14px,1.4vh,22px);border-radius:99px;background:rgba(255,255,255,.18);overflow:hidden}
 #top .bar i{display:block;height:100%;width:100%;background:linear-gradient(90deg,#ffe15a,#ff9f43);border-radius:99px;transform-origin:left}
 #top.warn .bar i{background:linear-gradient(90deg,#ff8a9a,#ff4d6d)}
 #top .tm{font-weight:900;font-size:clamp(20px,2vw,36px);font-variant-numeric:tabular-nums;min-width:2.2em;text-align:right}
@@ -33,7 +33,7 @@
 #num .who{margin-top:1.2vh;display:inline-block;font-weight:900;font-size:clamp(22px,2.4vw,44px);color:#fff;background:rgba(6,22,46,.84);border-radius:999px;padding:.25em 1em;white-space:nowrap;min-height:1.4em}
 #num .who.bad{background:#b8203d}
 /* 아래: 이번 판 기록 */
-#log{position:fixed;left:50%;bottom:2.4vh;transform:translateX(-50%);z-index:5;display:flex;gap:8px;flex-wrap:nowrap;justify-content:center;max-width:90vw;overflow:hidden;pointer-events:none;max-width:76vw}
+#log{position:fixed;left:50%;bottom:2.4vh;transform:translateX(-50%);z-index:5;display:flex;gap:8px;flex-wrap:nowrap;justify-content:flex-end;overflow:hidden;pointer-events:none;max-width:calc(100vw - 640px)} /* 왼쪽 아래 버튼과 안 겹치게 · 넘치면 오래된 것(왼쪽)부터 잘림 */
 #log span{display:flex;align-items:center;gap:6px;background:rgba(6,22,46,.84);color:#fff;border-radius:999px;padding:6px 12px 6px 6px;font-weight:800;font-size:clamp(13px,1.1vw,20px);white-space:nowrap}
 #log span b{display:grid;place-items:center;min-width:1.7em;height:1.7em;border-radius:50%;background:#ffe15a;color:#3a2600;font-weight:900}
 #log span.bad b{background:#ff4d6d;color:#fff}
@@ -205,7 +205,7 @@ function frame(now) {
     ctx.fillText('학생들이 들어오면 섬에 모여요', cx, H * 0.6 + 36);
   }
   const rows = n > 20 ? 3 : n > 9 ? 2 : 1, per = Math.ceil(n / rows) || 1;
-  const rowY = rows === 1 ? [H * 0.76] : rows === 2 ? [H * 0.64, H * 0.85] : [H * 0.6, H * 0.735, H * 0.87];
+  const rowY = rows === 1 ? [H * 0.76] : rows === 2 ? [H * 0.64, H * 0.83] : [H * 0.58, H * 0.705, H * 0.83];
   const width = half * 1.5;
   const sp = width / per;
   const hgt = clamp(sp * 1.05, H * 0.08, H * (rows === 1 ? 0.2 : rows === 2 ? 0.15 : 0.115));
@@ -237,12 +237,7 @@ function frame(now) {
     SCENE.shadow(ctx, s.x, s.base, hgt * 0.3, 0.18);
     AV.draw(ctx, s.e.av, s.x, s.feet, hgt, { pose: s.pose, rot: s.rot, alpha: s.alpha });
   }
-  for (const s of sprites) { // 이름표·말풍선은 캐릭터를 다 그린 뒤에 (가려지지 않게)
-    SCENE.tag(ctx, s.x, s.base + hgt * 0.03, s.e.p.name, s.out && ph !== 'lobby' ? '#8a96a8' : s.e.p.color, fs);
-    if (P.maxRounds && ph !== 'lobby') { // 하트
-      ctx.font = `${Math.round(fs * 0.75)}px sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'top';
-      ctx.fillText(s.e.p.hearts > 0 ? '❤️'.repeat(s.e.p.hearts) : '🖤', s.x, s.base + hgt * 0.03 + fs * 1.45);
-    }
+  for (const s of sprites) { // 말풍선 먼저, 이름표는 맨 마지막 (윗줄 이름표가 아랫줄 말풍선에 가려지지 않게)
     // 말풍선 (숫자 / 💥 / ?)
     let bub = null, bad = false;
     if (ph === 'play' || ph === 'break') {
@@ -251,16 +246,24 @@ function frame(now) {
       if (s.out && !s.e.bubble && !s.e.boom) bub = null;
     }
     if (bub) {
-      const r = clamp(hgt * 0.2, 14, 34), by = s.feet - hgt * 1.08 - r;
+      // 머리 오른쪽 위 (머리 바로 위는 윗줄 이름표 자리)
+      const r = clamp(hgt * 0.19, 13, 32), bx = s.x + hgt * 0.36, by = s.feet - hgt * 0.86;
       const age = (performance.now() - (s.e.bt || 0)) / 1000, sc = s.e.bubble ? Math.min(1, 0.4 + age * 5) : 1;
-      ctx.save(); ctx.translate(s.x, by); ctx.scale(sc, sc);
+      ctx.save(); ctx.translate(bx, by); ctx.scale(sc, sc);
       ctx.fillStyle = bad ? '#ff4d6d' : bub === '!' ? '#fff' : '#ffe15a';
       ctx.strokeStyle = bad ? '#8c1426' : bub === '!' ? '#3d7bff' : '#c58a00'; ctx.lineWidth = 3;
       ctx.beginPath(); ctx.arc(0, 0, r, 0, 6.29); ctx.fill(); ctx.stroke();
-      ctx.beginPath(); ctx.moveTo(-r * 0.3, r * 0.85); ctx.lineTo(0, r * 1.35); ctx.lineTo(r * 0.3, r * 0.85); ctx.fill();
+      ctx.beginPath(); ctx.moveTo(-r * 0.75, r * 0.45); ctx.lineTo(-r * 1.25, r * 1.05); ctx.lineTo(-r * 0.2, r * 0.85); ctx.fill();
       ctx.fillStyle = bad ? '#fff' : bub === '!' ? '#3d7bff' : '#3a2600'; ctx.font = `900 ${Math.round(r * (bub.length > 2 ? 0.8 : 1.1))}px Pretendard`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
       ctx.fillText(bub, 0, r * 0.06);
       ctx.restore();
+    }
+  }
+  for (const s of sprites) {
+    SCENE.tag(ctx, s.x, s.base + hgt * 0.03, s.e.p.name, s.out && ph !== 'lobby' ? '#8a96a8' : s.e.p.color, fs);
+    if (P.maxRounds && ph !== 'lobby') { // 하트
+      ctx.font = `${Math.round(fs * 0.75)}px sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+      ctx.fillText(s.e.p.hearts > 0 ? '❤️'.repeat(s.e.p.hearts) : '🖤', s.x, s.base + hgt * 0.03 + fs * 1.45);
     }
   }
   // 위 막대

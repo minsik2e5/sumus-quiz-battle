@@ -7,7 +7,7 @@ const fs = require('fs');
 const QRCode = require('qrcode');
 const { Server } = require('socket.io');
 const createJR = require('./jr');
-const { cleanAv, randomAv } = require('./avatar');
+const { cleanAv, randomAv, botName } = require('./avatar');
 const createBK = require('./bk');
 // PART 5~10 (공용 틀 minigame.js 위에 만든 게임들): [모듈, 학생 주소, 선생님 주소, 선생님 화면 파일, 학생 화면 파일]
 const MINI = [
@@ -470,10 +470,9 @@ function setup(socket, on) {
   });
   on('host:bots', (n) => {
     const r = hostRoom(); if (!r) return;
-    const names = ['민준', '서연', '도윤', '하은', '시우', '지유', '예준', '수아', '주원', '지호', '서윤', '하준', '지안', '은우', '채원'];
     for (let i = 0; i < Math.min(30, n | 0); i++) {
       const id = 'bot_' + uid();
-      r.players.set(id, { id, bot: true, seed: rand(0, 6.28), name: names[Math.floor(Math.random() * names.length)] + '(봇)', color: COLORS[r.players.size % COLORS.length], av: randomAv(), alive: r.phase === 'lobby' || r.mode === 'score', score: 0, ix: 0, iy: 0, face: 1, ...spawnPos(r) });
+      r.players.set(id, { id, bot: true, seed: rand(0, 6.28), name: botName(r.players), color: COLORS[r.players.size % COLORS.length], av: randomAv(), alive: r.phase === 'lobby' || r.mode === 'score', score: 0, ix: 0, iy: 0, face: 1, ...spawnPos(r) });
     }
     emitRoster(r);
   });
@@ -723,8 +722,7 @@ function setupMG(socket, on) {
   on('mg:reset', () => { const r = hostRoom(); if (r) mgReset(r); });
   on('mg:kick', (id) => { const r = hostRoom(); if (!r) return; const p = r.players.get(id); if (!p) return; removeFromPeers(r, id, 'mg'); });
   on('mg:bots', (n) => { const r = hostRoom(); if (!r) return;
-    const names = ['민준', '서연', '도윤', '하은', '시우', '지유', '예준', '수아', '주원', '지호', '서윤', '하준', '지안', '은우', '채원'];
-    for (let i = 0; i < Math.min(30, n | 0); i++) { const id = 'bot_' + uid(); r.players.set(id, { id, bot: true, name: names[Math.floor(Math.random() * names.length)] + '(봇)', color: COLORS[r.players.size % COLORS.length], av: randomAv(), x: mgLane(r), z: 0, state: r.phase === 'lobby' ? 'run' : 'out', run: false }); }
+    for (let i = 0; i < Math.min(30, n | 0); i++) { const id = 'bot_' + uid(); r.players.set(id, { id, bot: true, name: botName(r.players), color: COLORS[r.players.size % COLORS.length], av: randomAv(), x: mgLane(r), z: 0, state: r.phase === 'lobby' ? 'run' : 'out', run: false }); }
     mgEmitRoster(r); });
   on('mg:clearbots', () => { const r = hostRoom(); if (!r) return; for (const [id, p] of r.players) if (p.bot) r.players.delete(id); mgEmitRoster(r); });
   on('mg:join', (d, ack) => {

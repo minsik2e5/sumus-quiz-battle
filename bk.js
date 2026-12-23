@@ -3,7 +3,7 @@
 // 판정은 서버 시계 기준: 폰은 "버튼 상태가 바뀐 시각(ts)"만 보내고, 서버와 폰이 같은 계산(public/bk-common.js)으로 골키퍼 위치를 구한다.
 const BK = require('./public/bk-common.js');
 
-const { cleanAv, randomAv } = require('./avatar');
+const { cleanAv, randomAv, botName } = require('./avatar');
 
 module.exports = function createBK(ctx) {
   const { io, uid, rand, COLORS, linked, inactive, carryFrom, activeRedirect, removeFromPeers } = ctx;
@@ -212,9 +212,8 @@ module.exports = function createBK(ctx) {
     on('bk:kick', (id) => { const r = hostRoom(); if (!r || !r.players.has(id)) return; removeFromPeers(r, id, 'bk'); emitRoster(r); });
     on('bk:bots', (n) => {
       const r = hostRoom(); if (!r) return;
-      const names = ['민준', '서연', '도윤', '하은', '시우', '지유', '예준', '수아', '주원', '지호', '서윤', '하준', '지안', '은우', '채원'];
       for (let i = 0; i < Math.min(30, n | 0); i++) {
-        const id = 'bot_' + uid(), p = { id, bot: true, skill: rand(0.72, 0.99), name: names[Math.floor(Math.random() * names.length)] + '(봇)', color: COLORS[r.players.size % COLORS.length], av: randomAv(), slot: r.slotN++ };
+        const id = 'bot_' + uid(), p = { id, bot: true, skill: rand(0.72, 0.99), name: botName(r.players), color: COLORS[r.players.size % COLORS.length], av: randomAv(), slot: r.slotN++ };
         resetStats(r, p); if (r.phase === 'play' && r.mode === 'out') p.state = 'out';
         r.players.set(id, p);
       }

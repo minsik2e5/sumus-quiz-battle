@@ -20,4 +20,12 @@ function cleanAv(a) {
 }
 function randomAv() { return { animal: ANIMALS[Math.floor(Math.random() * ANIMALS.length)], color: Math.floor(Math.random() * 10) }; }
 
-module.exports = { cleanAv, randomAv, ANIMALS };
+// 봇 이름: 방 안에서 겹치지 않게 (다 쓰면 '민준2(봇)' 처럼 숫자)
+const BOT_NAMES = ['민준', '서연', '도윤', '하은', '시우', '지유', '예준', '수아', '주원', '지호', '서윤', '하준', '지안', '은우', '채원', '유준', '서아', '이준', '하윤', '도현', '지아', '건우', '윤서', '우진', '다은', '선우', '예린', '연우', '소율', '현우'];
+function botName(players) {
+  const used = new Set([...players.values()].map(p => p.name));
+  const free = BOT_NAMES.filter(n => !used.has(n + '(봇)'));
+  if (free.length) return free[Math.floor(Math.random() * free.length)] + '(봇)';
+  for (let k = 2; ; k++) { const n = BOT_NAMES.find(b => !used.has(b + k + '(봇)')); if (n) return n + k + '(봇)'; }
+}
+module.exports = { cleanAv, randomAv, botName, ANIMALS };

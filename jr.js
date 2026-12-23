@@ -1,7 +1,7 @@
 // PART 3 — 단체 줄넘기 (서버)
 // 줄이 땅을 스치는 순간(hit)마다 모든 학생이 동시에 뛰어넘어야 함. 단계가 오를수록 빠르고 박자가 어려워짐.
 // 판정은 전부 서버 시계 기준: 폰이 "눌렀을 때의 서버 시각 추정값(ts)"을 보내고, 서버가 hit 시각과 비교.
-const { cleanAv, randomAv } = require('./avatar');
+const { cleanAv, randomAv, botName } = require('./avatar');
 
 module.exports = function createJR(ctx) {
   const { io, uid, rand, COLORS, linked, inactive, carryFrom, activeRedirect, removeFromPeers } = ctx;
@@ -184,9 +184,8 @@ module.exports = function createJR(ctx) {
     });
     on('jr:bots', (n) => {
       const r = hostRoom(); if (!r) return;
-      const names = ['민준', '서연', '도윤', '하은', '시우', '지유', '예준', '수아', '주원', '지호', '서윤', '하준', '지안', '은우', '채원'];
       for (let i = 0; i < Math.min(30, n | 0); i++) {
-        const id = 'bot_' + uid(), p = { id, bot: true, skill: rand(0.82, 0.995), name: names[Math.floor(Math.random() * names.length)] + '(봇)', color: COLORS[r.players.size % COLORS.length], av: randomAv(), slot: r.slotN++ };
+        const id = 'bot_' + uid(), p = { id, bot: true, skill: rand(0.82, 0.995), name: botName(r.players), color: COLORS[r.players.size % COLORS.length], av: randomAv(), slot: r.slotN++ };
         resetStats(r, p); if (r.phase === 'play' || r.phase === 'end') p.state = 'out';
         r.players.set(id, p);
       }

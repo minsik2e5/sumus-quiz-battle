@@ -228,10 +228,13 @@ function frame(now) {
   // 캐릭터 자리
   const all = [...ents.values()];
   const maxN = Math.max(1, ...[0, 1].map(tm => all.filter(e => e.team === tm).length));
-  const rows = maxN > 6 ? 2 : 1, perRow = Math.ceil(maxN / rows);
+  // 한 팀 15명까지: 5명씩 최대 3줄 (뒷줄일수록 위로·반 칸 엇갈림) — 모두 보이게
+  const rows = maxN > 10 ? 3 : maxN > 5 ? 2 : 1, perRow = Math.ceil(maxN / rows);
   const start = L.D * 1.22, span = L.half * 0.95 - start;
   const sp = span / Math.max(perRow + (rows > 1 ? 0.5 : 0), 1);
-  const hgt = clamp(sp * (rows > 1 ? 1.35 : 1.15), H * 0.075, H * 0.17);
+  const hgt = clamp(Math.min(sp * 1.05, H * (rows === 1 ? 0.17 : rows === 2 ? 0.135 : 0.115)), H * 0.06, H * 0.17);
+  const rowDy = hgt * 0.5, margin = Math.max(hgt * 0.45, 46);
+  const far = start + sp * (perRow + (rows > 1 ? 0.5 : 0)); // 맨 끝 사람까지 거리
   // 영차 박자마다 팀 전체가 "끙!" 하고 몸을 젖힘
   const p0 = HK.phase, beatMode = (p0.cfg || {}).mode === 'beat';
   let heave = 0;
@@ -239,13 +242,16 @@ function frame(now) {
   const sprites = [];
   for (const e of all) {
     const k = e.team === 0 ? -1 : 1;
-    const row = rows > 1 ? e.idx % 2 : 0, col = rows > 1 ? Math.floor(e.idx / 2) : e.idx;
-    const baseX = L.cx + k * (start + sp * (col + 0.5 + row * 0.5)) + off;
-    const back = rows > 1 ? (row === 1 ? -1 : 1) : 1;
+    const row = e.idx % rows, col = Math.floor(e.idx / rows);
+    // 줄이 바깥으로 끌려가면 그쪽 팀 줄을 눌러 담아 화면 밖으로 안 나가게
+    const room = L.half - margin - (k * off > 0 ? Math.abs(off) : 0) - start, need = far - start;
+    const squeeze = need > room ? room / need : 1;
+    const baseX = L.cx + k * (start + sp * squeeze * (col + 0.5 + (row % 2) * 0.5)) + off;
+    const back = row === 0 ? 1 : -row;
     e.pulse = Math.max(0, e.pulse - 0.035); e.stumble = Math.max(0, e.stumble - 0.03);
     const lean = (ph === 'play' ? 0.26 + e.pulse * 0.2 + heave * 0.1 + Math.sin(t * 9 + e.ph) * 0.02 : ph === 'ready' ? 0.18 : 0.04) - e.stumble * 0.5;
     const step = (e.pulse * 0.1 + heave * 0.05) * hgt - e.stumble * hgt * 0.08;
-    let rot = k * lean, x = baseX + k * step, feet = L.ry + hgt * 0.4 + (rows > 1 ? back * hgt * 0.13 : 0);
+    let rot = k * lean, x = baseX + k * step, feet = L.ry + hgt * 0.4 - row * rowDy;
     let pose = e.mood || 'idle';
     if (e.stumble > 0.3) pose = 'sad';
     if (ph === 'break' || ph === 'end') {
@@ -261,12 +267,15 @@ function frame(now) {
     SCENE.shadow(ctx, s.x, s.feet, hgt * 0.32, 0.18);
     s.top = AV.draw(ctx, s.e.av, s.x, s.feet, hgt, { pose: s.pose, rot: s.rot, alpha: s.e.connected ? 1 : 0.5 });
   };
-  for (const s of sprites) if (s.back < 0) drawS(s);
-  drawRope(L, ropeL, ropeR, off, t);
-  for (const s of sprites) if (s.back > 0) drawS(s);
-  // 이름표: 앞줄은 발밑, 뒷줄은 머리 위
-  const fs = clamp(sp * 0.17, 11, 20);
-  for (const s of sprites) SCENE.tag(ctx, s.x, s.back > 0 ? s.feet + hgt * 0.03 : s.feet - hgt * 1.02 - fs * 1.5, s.e.name, TEAM[s.e.team].c, fs);
+  // 뒷줄부터 한 줄씩: 캐릭터 → 그 줄 이름표(발밑). 줄마다 반 칸 엇갈려서 뒷줄 이름표가 앞줄 머리 사이로 보임
+  const fs = clamp(Math.min(sp * 0.2, hgt * 0.17), 11, 20);
+  const rowOf = (s) => (s.back > 0 ? 0 : -s.back);
+  for (let r = rows - 1; r >= 0; r--) {
+    if (r === 0) drawRope(L, ropeL, ropeR, off, t);
+    for (const s of sprites) if (rowOf(s) === r) drawS(s);
+  }
+  // 이름표는 캐릭터를 다 그린 뒤 (뒷줄 이름도 보이게, 뒷줄은 조금 작게)
+  for (let r = rows - 1; r >= 0; r--) for (const s of sprites) if (rowOf(s) === r) SCENE.tag(ctx, s.x, s.feet + hgt * 0.02, s.e.name, TEAM[s.e.team].c, Math.round(fs * (1 - r * 0.08)));
   // 빈 팀 안내
   if (L.lobby && !all.length) {
     ctx.fillStyle = 'rgba(6,22,46,.78)'; SCENE.rr(ctx, L.cx - 260, H * 0.42, 520, 70, 35); ctx.fill();

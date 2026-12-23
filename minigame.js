@@ -19,8 +19,7 @@
 //     onJoin(r, p), onLeave(r, p), onReset(r)
 //     readyMs: 카운트다운 길이(ms)
 //   });
-const { cleanAv, randomAv } = require('./avatar');
-const BOT_NAMES = ['민준', '서연', '도윤', '하은', '시우', '지유', '예준', '수아', '주원', '지호', '서윤', '하준', '지안', '은우', '채원'];
+const { cleanAv, randomAv, botName } = require('./avatar');
 
 module.exports = function makeGame(ctx, spec) {
   const { io, uid, COLORS, linked, inactive, carryFrom, activeRedirect, removeFromPeers } = ctx;
@@ -112,7 +111,7 @@ module.exports = function makeGame(ctx, spec) {
       for (let i = 0; i < Math.min(30, n | 0); i++) {
         if (r.players.size >= 60) break;
         const id = 'bot_' + uid();
-        const p = { id, bot: true, skill: 0.55 + Math.random() * 0.4, seed: Math.random() * 6.28, name: BOT_NAMES[Math.floor(Math.random() * BOT_NAMES.length)] + '(봇)', color: COLORS[r.players.size % COLORS.length], av: randomAv() };
+        const p = { id, bot: true, skill: 0.55 + Math.random() * 0.4, seed: Math.random() * 6.28, name: botName(r.players), color: COLORS[r.players.size % COLORS.length], av: randomAv() };
         addPlayer(r, p, r.phase !== 'lobby');
       }
       emitRoster(r);
