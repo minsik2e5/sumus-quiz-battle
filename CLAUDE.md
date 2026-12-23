@@ -28,6 +28,7 @@
 - 캐릭터: 말랑 워드 레이스(`word-race` 브랜치)의 3D 클레이 동물을 `public/clay/` 에 복사해 씀. `public/clay/av.js`(AV.draw: three.js 로 자세별 그림을 한 번 만들어 2D 캔버스에 drawImage, 휴대폰 게임 중에는 lazy 로 새 그림 안 만듦), 꾸미기 화면 `/avatar`(public/avatar.html + clay/editor.js, 아이템 전부 열림), 학생 폰 localStorage `sumus-island-av` → 입장 때 `av` 로 보냄 → 서버 `avatar.js` cleanAv 로 정리해 roster·결과·리그에 실어 보냄(봇은 randomAv)
 - 이름표: `public/tags.js`(TAGS) — 모여 있어도 이름표끼리 비켜서고 머리까지 선으로 이어 줌(그리기만, 서버 위치 그대로). 퀴즈쇼·무궁화가 씀. 무궁화는 11명마다 한 줄씩 늘려 세움(mg-host.html `layoutRows`)
 - 퀴즈쇼 섬·바다 그림: `tools/blender/quiz_island.py` 로 구움(블렌더 없이 `pip install bpy` 로도 됨) → `png2webp.py` → `public/img/quiz/*.webp`. 물가 모양 식은 파이썬 `RW()` 와 `common.js` `QB.shore()` 가 같아야 함. `?bake=0` = 예전 2D
+- 무궁화 배경(산호 둑길 + 야자수 문어 섬): `tools/blender/stage/bake_mg.py` 로 구움(카메라 = 게임 원근 그대로, 끝나면 px 차이를 스스로 검사) → `public/img/baked/mg/bg.webp`. mg-host.html 이 `BAKED.get('mg/bg')` 로 화면에 꽉 늘려 그림(비율이 달라도 트랙 자리 그대로). 그림이 없거나 `?bake=0` 이면 예전 배경(bd-mg.js)
 - 홈(/) 게임 고르기: 그림 타일 10개 → 고른 게임 설정만 크게, 「수업 방 열기」는 아래 막대에 늘 보임. 타일 그림 `public/img/home/<id>.webp` 는 `node tools/shoot-home.js` 로 실제 게임 화면을 찍어 만듦(새 게임이면 다시 돌리기)
 - 학생 폰 모양: `public/clay/candy-phone.css` 한곳(흰 카드·번호 동그라미·큰 버튼, 폰 화면 10개에 맨 마지막으로 얹음, 새 게임은 phone-kit.js 가 자동으로 불러 줌). 글자 강조는 색 대신 `<b class="hy|hr|hg|hb">`(노랑 형광펜·빨강·초록·파랑)
 - 폰 배경 그림: `tools/blender/phone_bg.py`(블렌더 PNG) → `BG=<폴더> node tools/bake-phone-bg.js phone`(마스코트 얹기) → `public/img/phone/<id>.webp` 장당 약 50KB. 폰 퀴즈쇼 섬은 `node tools/bake-phone-bg.js island`(퀴즈쇼 섬을 다시 구우면 이것도 다시), 의자 뺏기 조개는 `phone_bg.py -- shell`. 폰에서 실시간 3D 는 안 돌림

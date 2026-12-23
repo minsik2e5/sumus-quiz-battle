@@ -119,6 +119,7 @@ select{font:inherit}
 <script src="/socket.io/socket.io.js"></script>
 <script src="/clay/av.js"></script>
 <script src="/clay/mascot.js"></script>
+<script src="/clay/baked.js"></script>
 <script src="/clay/backdrop.js"></script>
 <script src="/clay/live3d.js"></script>
 <script src="/common.js"></script>
@@ -333,12 +334,31 @@ function track(t) {
 }
 
 // 결승 깃발: pole = 깃대도 그림(2D 배경일 때). 3D 배경은 깃대가 그림에 있고 천만 펄럭인다
-const FLAG_PX = 120;
-function flags(t, pole) {
-  for (const side of [-1, 1]) { const [px, py, s] = P(1, side * 1.1), h = FLAG_PX * s;
+const FLAG_PX = 120, FLAG_H = 0.26;   // FLAG_H = 구운 배경(tools/blender/stage/bake_mg.py)의 깃대 높이 (화면 높이 비율)
+function flags(t, pole, k = 1) {
+  for (const side of [-1, 1]) { const [px, py, s0] = P(1, side * 1.1), s = s0 * k, h = FLAG_PX * s;
     if (pole) { ctx.fillStyle = '#5a4630'; ctx.fillRect(px - 3 * s, py - h, 6 * s, h); }
     ctx.fillStyle = side < 0 ? '#FF6286' : '#4FA3FF'; const wv = Math.sin(t * 4 + side) * 6 * s;
     ctx.beginPath(); ctx.moveTo(px, py - h); ctx.quadraticCurveTo(px + side * 30 * s, py - h + 8 * s + wv, px + side * 46 * s, py - h + 14 * s); ctx.lineTo(px, py - h + 30 * s); ctx.fill(); }
+}
+// 배경 고르기: 블렌더로 구운 그림(/img/baked/mg/bg.webp) → 없으면 실시간으로 굽는 3D(bd-mg.js) → 그것도 없으면 2D.
+//   구운 그림은 화면에 꽉 늘려 그린다 (원근 식이 가로는 W, 세로는 H 에만 비례 → 비율이 달라도 트랙 자리가 그대로 맞음). 대신 높이 치수는 HW 가 아니라 H 로 잰다: VU
+let bkImg = null, VU = 0;
+const GL = Array.from({ length: 34 }, (_, i) => [i % 2 ? 1 : -1, 0.04 + 0.9 * ((i * 0.618) % 1), Math.pow((i * 0.381 + 0.13) % 1, 1.6), i * 2.4]);   // 바다 반짝임 자리 [옆, 가로, 세로, 박자]
+const bkCv = document.createElement('canvas');   // 화면 크기로 한 번만 줄여 둔 배경 (프레임마다 줄이지 않게)
+function drawBaked(img, t) {
+  if (bkCv.width !== cv.width || bkCv.height !== cv.height || bkCv.src !== img) { bkCv.width = cv.width; bkCv.height = cv.height; bkCv.src = img; const g = bkCv.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(img, 0, 0, bkCv.width, bkCv.height); }
+  ctx.drawImage(bkCv, 0, 0, W, H);
+  ctx.save(); ctx.strokeStyle = '#fff'; ctx.lineCap = 'round';
+  for (const [sd, u, v, ph] of GL) {
+    const a = Math.sin(t * 0.9 + ph); if (a < 0.2) continue;
+    const y = HZ + H * (0.012 + 0.36 * v), s = (y - HZ) / (Y0 - HZ), x0 = y < H * 0.48 ? W * 0.29 : 2.3 * HW * s, x = W / 2 + sd * (x0 + (W / 2 - x0) * u), r = H * 0.022 * (0.25 + s);
+    if (x0 > W / 2 || y < HZ + H * 0.09 && Math.abs(x - W / 2) > W * 0.29) continue;   // 먼 섬·문어 섬·산호·바위 위는 빼고
+    ctx.globalAlpha = 0.75 * (a - 0.2); ctx.lineWidth = Math.max(1.5, r * 0.16);
+    ctx.beginPath(); ctx.moveTo(x - r * a, y); ctx.quadraticCurveTo(x, y - r * 0.18, x + r * a, y); ctx.stroke();
+  }
+  ctx.restore();
+  flags(t, false, FLAG_H * H / FLAG_PX);
 }
 // 3D 점토 배경(한 장, /clay/bd-mg.js) + 움직이는 것만 2D: 물가 반짝임, 깃발
 function drawBackdrop3(img, t) {
@@ -547,7 +567,7 @@ function chantSlot() {
     rects: [[p0[0], p0[1], p4[0] + box - p0[0], box], [p5[0], p5[1], p9[0] + box - p5[0], box], ...(C ? [[C.left, C.top, C.width, C.height]] : [])] });
 }
 /** 문어 발 자리(무대 윗면) [x, y, s] */
-function octoAt() { const S = STAGE || { z: 1.16, h: 0 }, [x, y, s] = P(S.z, 0); return [x, y - S.h * HW * s / 3, s]; }
+function octoAt() { const S = STAGE || { z: 1.16, h: 0 }, [x, y, s] = P(S.z, 0); return [x, y - S.h * VU * s / 3, s]; }
 function chantHUD(t) {
   const lob = phase.phase === 'lobby', n = lob ? 10 : W8.syl, look = !lob && (W8.main === 'look' || W8.main === 'turn');
   const { box, pos } = chantSlot(), r = box * 0.26, e = Math.max(2, box * 0.075);
@@ -592,7 +612,7 @@ function stageLamps(t) {
   for (let i = 0; i < L.length; i++) {
     const [x, y, dz] = L[L.length - 1 - i], [px, py, s] = P(STAGE.z - dz / Lz, x), u = HW * s / 3;
     const on = red ? (Math.sin(t * 14) > -0.4) : lob ? (Math.floor(t * 3) + i) % 3 === 0 : i <= W8.syl; if (!on) continue;
-    const r = u * (red ? 0.52 : 0.4); ctx.drawImage(glow(red ? '#ff2f4a' : lob ? '#ffc23c' : '#2fd06a'), px - r, py - y * u - r, r * 2, r * 2);
+    const r = u * (red ? 0.52 : 0.4); ctx.drawImage(glow(red ? '#ff2f4a' : lob ? '#ffc23c' : '#2fd06a'), px - r, py - y * VU * s / 3 - r, r * 2, r * 2);
   }
 }
 // 돌아봤을 때: 트랙이 붉게 물들고, 눈에서 나온 빛이 트랙을 훑음 (학생·이름표 아래에 깔림)
@@ -635,12 +655,15 @@ function frame(now) {
   const dt = Math.min(0.05, (now - lastT) / 1000); lastT = now; const t = now / 1000;
   HZ = H * 0.27; Y0 = H * 0.86; HW = W * 0.33;
   ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
-  // 3D 배경 (굽는 중·실패면 null → 예전 2D 배경)
-  const bg3 = window.BACKDROP && BACKDROP.get('mg', { HZ, Y0, HW, fp: FLAG_PX }, W, H, DPR);
-  if (bg3) drawBackdrop3(bg3, t);
+  bkImg = window.BAKED ? BAKED.get('mg/bg') : null; VU = bkImg ? H * 0.33 * 16 / 9 : HW;
+  const wait = !bkImg && window.BAKED && !BAKED.off && now < 4000;   // 그림을 받는 잠깐: 하늘·바다색만 (예전 배경을 괜히 굽지 않게)
+  const bg3 = bkImg || (wait ? null : window.BACKDROP && BACKDROP.get('mg', { HZ, Y0, HW, fp: FLAG_PX }, W, H, DPR));
+  if (bkImg) drawBaked(bkImg, t);
+  else if (bg3) drawBackdrop3(bg3, t);
+  else if (wait) { ctx.fillStyle = '#a6dcfa'; ctx.fillRect(0, 0, W, HZ); ctx.fillStyle = '#4fd0e2'; ctx.fillRect(0, HZ, W, H - HZ); }
   else { IQ.drawWater(ctx, W, H, t); sky(t); track(t); }
   // 술래들 (야자수는 3D 배경에 들어 있음)
-  if (!bg3) { const [px, py] = P(1.22, -0.55); palm(px, py, H * 0.2, t); }
+  if (!bg3 && !wait) { const [px, py] = P(1.22, -0.55); palm(px, py, H * 0.2, t); }
   const [ox, oy] = octoAt(), SL = chantSlot(); if (bg3) stageLamps(t); octo(ox, oy, SL.size, t); gaze(t, SL.size, ox, oy);
   const [kx, ky] = P(0.82, 1.55); crab(kx, ky, H * 0.085, t, bg3);
   // 여기부터는 캐릭터 위: 3D 가 켜져 있으면 위 캔버스에
