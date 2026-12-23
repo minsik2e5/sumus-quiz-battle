@@ -144,8 +144,10 @@ button{font:inherit;cursor:pointer;border:0}
 <script src="/clay/av.js"></script>
 <script src="/clay/mascot.js"></script>
 <script src="/clay/backdrop.js"></script>
+<script src="/clay/baked.js"></script>
 <script src="/clay/live3d.js"></script>
 <script src="/common.js"></script>
+<script src="/tags.js"></script>
 <script src="/bk-common.js"></script>
 <script src="/bk-host-art.js"></script>
 <script src="/ceremony.js"></script>
@@ -229,7 +231,8 @@ socket.on('bk:phase', (p) => {
   if (p.phase === 'play' || p.phase === 'end') level = Math.max(p.phase === prev ? level : 0, p.level || 0); else level = 0;
   applyPhase(prev);
 });
-socket.on('bk:roster', (l) => { roster = new Map(l.map(p => [p.id, p])); syncEnts(); renderRoster(); updateHud(); renderLb(); });
+let lastRoster = 0;   // 명단·단계가 바뀔 때만 순위판 자리를 다시 잼
+socket.on('bk:roster', (l) => { lastRoster++; roster = new Map(l.map(p => [p.id, p])); syncEnts(); renderRoster(); updateHud(); renderLb(); });
 socket.on('bk:shots', onShots);
 socket.on('bk:res', onRes);
 socket.on('bk:level', (l) => {
@@ -253,7 +256,7 @@ function applyPhase(prev) {
   if (p === 'ready' && prev !== 'ready') { clearPlay(); endWhistle = false; lastTick = -1; }
   if (p === 'end' && prev !== 'end') showEnd(prev !== 'none');
   if (p !== 'end') CEREMONY.hide();
-  paintSegs(); updateHud(); renderLb(); measureLobby(); placeTop();
+  paintSegs(); updateHud(); renderLb(); measureLobby(); placeTop(); lastRoster++;
 }
 function clearPlay() {
   shots.clear(); volleys = []; pops.length = 0; sparks.length = 0; ripples.length = 0; resBanner = null; level = 0;
@@ -343,20 +346,29 @@ let ctx = ctx0;   // 3D 캐릭터가 켜지면 골키퍼보다 앞에 그릴 것
 // 실시간 3D 골키퍼: 구운 배경(/clay/bd-bk.js)과 **같은 카메라** — bd-bk.js 의 카메라 계산과 꼭 똑같이 유지할 것!
 // (classic 페이지라 ES module 을 바로 못 불러서 복사해 둠) 수평 시선 원근, 중심점 = 골대 가운데·수평선, 1 = 골대 반쪽 너비.
 // 배경 그림은 가로 W+2M (그림 x = 화면 x + M) 이고, 화면에서는 pan·흔들림(ox, oy) 만큼 옮겨 그림 → 그만큼 시점 창을 옮김
+// 구운 축구장 (블렌더: tools/blender/stage/bake_bk.py → /img/baked/bk/*.webp). 아래 값은 bake_bk.py 와 똑같이 유지할 것!
+// 단위 1 = 골대 반쪽 너비(GWp). 수평 시선, 카메라 높이 cam, 골라인까지 거리 dg = S·Z, 공 차는 자리까지 S. 그림 범위 = 골대 가운데·수평선에서 l·r·t·b
+const BKD = { l: 3, r: 2.35, t: .45, b: 2.04, cam: 1, dg: 6.8, Z: 1.7, S: 4, gh: .66, uB: 1.2679, hb: .62, box: [-1.12, .27, 1.12, 1.06], post: .0318, cap: .047,
+  sky: '#4fabe7', show: 1.978, tiers: [[8.80, .150], [9.05, .315], [9.30, .480]], standX: 1.62 };
+const BAKE = !!window.BAKED && !BAKED.off, T_LOAD = performance.now();
+const baked = () => { if (!BAKE) return null; const o = {}; let ok = true; for (const k of ['stage', 'goal', 'post', 'fans']) if (!(o[k] = BAKED.get('bk/' + k))) ok = false; return ok ? o : null; };
 window.LIVE3D && LIVE3D.init({ kind: 'bk', under: cv,
   camera: (H3, w, h, P) => {
-    const T = H3.T, S = 2, Z = P.Z, GW = P.GWp, F = GW * Z * S, camH = (P.yB - P.yH) / (GW * Z);
+    const T = H3.T, S = P.S || 2, Z = P.Z, GW = P.GWp, F = GW * Z * S, camH = (P.yB - P.yH) / (GW * Z);
     const Wb = P.Wv + 2 * P.M, cx = P.cx, cy = P.yH, fw = 2 * Math.max(cx, Wb - cx), fh = 2 * Math.max(cy, h - cy);
     const cam = new T.PerspectiveCamera(2 * Math.atan(fh / 2 / F) * 180 / Math.PI, fw / fh, .5, 400);
     cam.setViewOffset(fw, fh, fw / 2 - cx + P.M - (P.ox || 0), fh / 2 - cy - (P.oy || 0), w, h);
     cam.position.set(0, camH, Z * S); cam.lookAt(0, camH, 0);
     return cam;
   },
-  // 빛도 bd-bk.js 와 같게 (맑은 낮, 앞 오른쪽 위에서 해)
-  light: (L) => { L.sun.color.set('#fff6ea'); L.sun.intensity = 3.6; L.sun.position.set(4, 10, 8); L.rim.color.set('#dff0ff'); L.rim.intensity = 1.4; L.hemi.color.set('#f4fbff'); L.hemi.groundColor.set('#cfe8c0'); } });
+  // 빛: 구운 축구장이면 블렌더의 해(왼쪽 앞 위)와 같은 방향, 아니면 bd-bk.js 와 같게 (앞 오른쪽 위)
+  shadow: BAKE ? { color: '#0b3a1c', opacity: .34 } : {},
+  light: (L) => { if (BAKE) { L.sun.color.set('#ffeecb'); L.sun.intensity = 2.5; L.sun.position.set(-5, 8, 5); L.rim.color.set('#e6f6ff'); L.rim.intensity = .8; L.hemi.color.set('#dcf0ff'); L.hemi.groundColor.set('#a9dc8e'); L.hemi.intensity *= .72; return; }
+    L.sun.color.set('#fff6ea'); L.sun.intensity = 3.6; L.sun.position.set(4, 10, 8); L.rim.color.set('#dff0ff'); L.rim.intensity = 1.4; L.hemi.color.set('#f4fbff'); L.hemi.groundColor.set('#cfe8c0'); } });
 let off3 = { ox: 0, oy: 0 };   // 이번 프레임 화면 이동(pan + 흔들림) — 3D 캐릭터 자리 = 2D 자리 + 이것
 const fxc = $('#fxc'), fctx = fxc.getContext('2d');
 let W = 0, H = 0, DPR = 1, Lg = null, layoutDirty = true;
+let art = null, mode = 0;   // mode 2 = 구운 축구장, 1 = 그 그림을 받는 중(잠깐), 0 = 예전 배경(three.js 점토 → 2D 밤 경기장)
 let bgC = null, netC = null, netDay = null, frameC = null, day3 = false, BALL = null, TXT = {}, fans = [];
 function resize() {
   W = innerWidth; H = innerHeight;
@@ -368,24 +380,33 @@ function resize() {
 addEventListener('resize', resize);
 function relayout() {
   layoutDirty = false;
+  if (mode) {   // 구운 축구장: 그림이 화면을 꽉 채우고, 바닥 선·골대가 공·골키퍼 계산과 똑같은 자리에 오게
+    const GWp = W < H * 1.2 ? W * 0.4 : Math.min(W * 0.25, H * 0.445), GHp = GWp * BKD.gh;
+    const yH = Math.max(H - BKD.show * GWp, topReserve + H * 0.035 - (BKD.cam - BKD.gh) * GWp), yG = yH + BKD.cam * GWp, yB = yH + BKD.Z * BKD.cam * GWp;
+    Lg = { W, H, GX: W / 2, GWp, GHp, yG, yB, yH, Z: BKD.Z, S: BKD.S, LAT: 0.5, uB: BKD.uB, hb: BKD.hb, M: W * 0.2, crossY: yG - GHp, rp: 0.85 };
+  } else {
   const GWp = Math.min(W * (W < H * 1.2 ? 0.4 : 0.31), H * 0.56), GHp = GWp * 0.66;
   const yG = Math.max(H * 0.47, topReserve + GHp + H * 0.035);
   const yB = H * 0.865, Z = 3, yH = (Z * yG - yB) / (Z - 1);
-  Lg = { W, H, GX: W / 2, GWp, GHp, yG, yB, yH, Z, LAT: 0.5, uB: 1.55, hb: 0.62, M: W * 0.2, crossY: yG - GHp };
-  A.setLayout(Lg);
+  Lg = { W, H, GX: W / 2, GWp, GHp, yG, yB, yH, Z, S: 2, LAT: 0.5, uB: 1.55, hb: 0.62, M: W * 0.2, crossY: yG - GHp, rp: 0.62 };
+  }
+  const { GWp, GHp, yG, yB, yH, Z } = Lg;
+  A.setLayout(Lg); A.setDay(!!mode);
   Lg.boardBot = A.gy(2.4); Lg.boardTop = Lg.boardBot - H * 0.032; Lg.standTop = Lg.crossY - H * 0.03;
   Lg.rb = BK.BR * GWp * 1.25; Lg.LOB = GHp * 0.85;
   Lg.sFull = BK.GW * GWp / 1.12; Lg.sBase = Lg.sFull; Lg.chest = Lg.sFull * 1.28;
   Lg.G = Math.min(H * 0.27, W * 0.17); Lg.yS = H * 0.968;
   $('#lvl').style.top = Math.round(yG + (yB - yG) * 0.22) + 'px'; // 레벨 배너는 골라인 아래 (골대 위의 선방 배너와 안 겹치게)
   if (!BALL) BALL = A.buildBall();
-  bgC = A.buildBg(DPR); netC = A.buildNet(DPR); netDay = null; frameC = A.buildFrame(DPR);
+  if (mode) { bgC = buildDay(); netC = frameC = null; netDay = A.buildNet(DPR, true); }
+  else { bgC = A.buildBg(DPR); netC = A.buildNet(DPR); netDay = null; frameC = A.buildFrame(DPR); }
   // 3D 점토 배경(/clay/bd-bk.js)에 넘길 배치 값 — 그림 x 는 화면 -M 부터 (가로 W+2M)
-  Lg.bk3 = { cx: Lg.GX + Lg.M, Wv: W, M: Lg.M, GWp, GHp, yG, yB, yH, Z, uB: Lg.uB, hb: Lg.hb, boardTop: Lg.boardTop, boardBot: Lg.boardBot, standTop: Lg.standTop, fsz: H * 0.05 };
+  Lg.bk3 = { cx: Lg.GX + Lg.M, Wv: W, M: Lg.M, GWp, GHp, yG, yB, yH, Z, S: Lg.S, uB: Lg.uB, hb: Lg.hb, boardTop: Lg.boardTop, boardBot: Lg.boardBot, standTop: Lg.standTop, fsz: H * 0.05 };
   const fs = Math.max(26, Math.min(64, GWp * 0.09));
   TXT = { ok: A.textSprite('OK!', '#7dffb0', 'rgba(5,30,20,.85)', fs, DPR), wow: A.textSprite('WOW!', '#ffe14d', 'rgba(60,30,0,.9)', fs * 1.25, DPR), goal: A.textSprite('GOAL', '#ff5d6e', 'rgba(50,5,15,.9)', fs * 0.9, DPR), out: A.textSprite('탈락', '#ffffff', 'rgba(120,10,30,.95)', fs * 0.8, DPR) };
   // 응원단 (관중석 앞쪽 양옆)
   fans = [];
+  if (mode) return layFans();
   const KINDS = [['fish', '#ff8a5c'], ['star', '#ffb020'], ['jelly', '#c79bff'], ['seal', '#9fb3c8'], ['fish', '#5fb3ff'], ['star', '#ff7ab6'], ['jelly', '#ff9ad5'], ['fish', '#ffd23f']];
   const FLAGS = [['선방!', '#ffe14d'], ['GO!', '#7dffb0'], ['막아라', '#4fe3ff'], ['★', '#ff9ad5']];
   const fsz = H * 0.05; let ki = 0, fi = 0;
@@ -403,8 +424,92 @@ function relayout() {
   }
 }
 
+/* ═════════ 구운 축구장 ═════════ */
+// 화면 크기에 맞춰 한 번만 늘려 둠 (매 프레임은 1:1 복사라 예전 배경과 비용이 같음). 그림 위쪽이 모자라면 하늘색으로 채움
+function buildDay() {
+  const c = document.createElement('canvas'), full = Lg.W + 2 * Lg.M; c.width = Math.round(full * DPR); c.height = Math.round(Lg.H * DPR);
+  const g = c.getContext('2d'); g.setTransform(DPR, 0, 0, DPR, Lg.M * DPR, 0); g.imageSmoothingQuality = 'high';
+  const k = Lg.GWp, y = Lg.yH - BKD.t * k;
+  g.fillStyle = BKD.sky; g.fillRect(-Lg.M, 0, full, Lg.yH);
+  if (art) g.drawImage(art.stage, Lg.GX - BKD.l * k, y, (BKD.l + BKD.r) * k, (BKD.t + BKD.b) * k);
+  else {   // 그림을 받는 잠깐 동안: 같은 색의 하늘·바다·잔디
+    g.fillStyle = '#5fc3e0'; g.fillRect(-Lg.M, Lg.yH, full, Lg.H); g.fillStyle = '#7ed35c'; g.beginPath();
+    for (const [X, d] of [[-1.74, 7.7], [1.74, 7.7], [1.74, 2.4], [-1.74, 2.4]]) g.lineTo(Lg.GX + X * k * BKD.dg / d, Lg.yH + k * BKD.dg / d); g.fill();
+  }
+  return c;
+}
+// 응원단: 구운 그림 한 장(4종 × 2색)을 나무 관중석 세 단에 앉히고 여기서 뛰게 함. 몇 명은 응원 팻말
+const SIGNS = [['선방!', '#ffd84d'], ['GO!', '#8ff0b4'], ['막아라', '#9fe0ff'], ['★', '#ffb1cf']];
+function layFans() {
+  const px = 0.42 / 2.45 * Lg.GWp * BKD.dg; let q = 7; const rnd01 = () => (q = (q * 16807) % 2147483647) / 2147483647;
+  fans.signs = SIGNS.map(([t, c]) => signSprite(t, c, Math.max(9, Lg.H * 0.019)));
+  for (let r = BKD.tiers.length - 1; r >= 0; r--) {
+    const [d, h] = BKD.tiers[r], n = 12;
+    for (let i = 0; i < n; i++) {
+      const X = ((i + (r % 2 ? 0.75 : 0.35)) / n - 0.5) * 2 * (BKD.standX - 0.06) + (rnd01() - 0.5) * 0.04, k4 = Math.floor(rnd01() * 8), sg = Math.abs(X) > 1.12 && rnd01() < 0.4 ? fans.n = (fans.n || 0) + 1 : 0;
+      if (rnd01() < 0.06) continue;
+      fans.push({ x: Lg.GX + X * Lg.GWp * BKD.dg / d, y: Lg.yH + (BKD.cam - h) * Lg.GWp * BKD.dg / d, s: px / d, k: k4, seed: rnd01() * 6.28, amp: 0.7 + rnd01() * 0.6, sign: sg ? (sg - 1) % SIGNS.length + 1 : 0 });
+    }
+  }
+}
+function signSprite(t, c, fs) {
+  const cv2 = document.createElement('canvas'), g = cv2.getContext('2d'), f = `900 ${fs}px Pretendard, 'Malgun Gothic', sans-serif`; g.font = f;
+  const w = Math.ceil(g.measureText(t).width + fs * 1.1), h = Math.ceil(fs * 1.7), st = Math.ceil(fs * 1.3); cv2.width = Math.ceil((w + 6) * DPR); cv2.height = Math.ceil((h + st + 6) * DPR);
+  g.scale(DPR, DPR); g.translate(3, 3); g.fillStyle = '#d9a066'; g.fillRect(w / 2 - fs * 0.12, h - 2, fs * 0.24, st);
+  g.fillStyle = 'rgba(30,40,60,.18)'; IQ.roundRect(g, 0, 2, w, h, fs * 0.45); g.fill(); g.fillStyle = c; IQ.roundRect(g, 0, 0, w, h, fs * 0.45); g.fill(); g.strokeStyle = '#fff'; g.lineWidth = Math.max(1.5, fs * 0.14); g.stroke();
+  g.font = f; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#3b2a4a'; g.fillText(t, w / 2, h / 2 + fs * 0.06);
+  return { c: cv2, w: w + 6, h: h + st + 6 };
+}
+function drawFansDay(t, st) {
+  const im = art.fans, cw = im.naturalWidth / 4, ch = im.naturalHeight / 2;
+  for (const f of fans) {
+    const s = f.s, w = s * 1.3, h = s * 1.2, up = st.cheer ? Math.abs(Math.sin(t * 9 * f.amp + f.seed)) * s * 0.55 * st.cheer * f.amp : Math.abs(Math.sin(t * 1.6 + f.seed)) * s * 0.04, sq = st.gasp ? 1 - 0.14 * st.gasp : 1;
+    ctx.globalAlpha = 0.5; ctx.drawImage(BALL.shadow, f.x - s * 0.5, f.y - s * 0.1, s * 1.05, s * 0.22); ctx.globalAlpha = 1;
+    if (f.sign) { const g = fans.signs[f.sign - 1], dx = Math.sin(t * (st.cheer ? 9 : 2) + f.seed) * s * 0.06; ctx.drawImage(g.c, f.x - g.w / 2 + dx, f.y - up - s * 0.72 - g.h, g.w, g.h); }
+    ctx.drawImage(im, (f.k % 4) * cw, (f.k >> 2) * ch, cw, ch, f.x - w / 2, f.y - up - h * 0.9333 * sq, w, h * sq);
+  }
+}
+const goalBox = (im) => { const k = Lg.GWp, b = BKD.box; ctx.drawImage(im, Lg.GX + b[0] * k, Lg.yH + b[1] * k, (b[2] - b[0]) * k, (b[3] - b[1]) * k); };
+
 /* ═════════ 골키퍼 ═════════ */
-const ROWK = [1, 0.88, 0.78];
+// 서버의 골키퍼는 모두 같은 골라인 위에 겹쳐 있을 수 있음(판정은 그대로). 화면에서만 몇 줄로 나눠 옆으로 벌려 세움:
+//   보이는 자리 = 진짜 자리 e.X + 대형에서 내 칸(e.off). 공이 올 때는 막은 사람은 공 쪽으로 달려들어 모이고, 못 막은 사람은 공 바깥으로 비켜 서서 결과가 그림과 맞음.
+//   줄(깊이 u): 1 = 골라인, 작을수록 앞. 공도 맨 앞줄(Lg.uF)에서 막힘
+const ROWS = [[], [0.97], [0.86, 1.03], [0.78, 0.94, 1.09], [0.70, 0.85, 1.0, 1.13]];
+const rowsFor = (n) => ROWS[n <= 6 ? 1 : n <= 10 ? 2 : n <= 24 ? 3 : 4];
+let gather = 0;        // 공을 막으러 모인 정도 0~1 (부드럽게)
+let nextShot = null;   // 지금 골키퍼들이 막으려는 공
+function formation(list, vt, dt, sBase) {
+  const live = list.filter(e => !e.outT).sort((a, b) => a.slot - b.slot), n = live.length, us = rowsFor(n), R = us.length;
+  Lg.uF = Lg.uF == null ? us[0] : Lg.uF + (us[0] - Lg.uF) * Math.min(1, dt * 3);
+  if (!n) return;
+  // 가장 먼저 도착할(방금 도착한) 공, 0~1 = 모이는 정도
+  nextShot = null; for (const s of shots.values()) if (vt < s.t1 + 420 && vt >= s.t0 && (!nextShot || s.t1 < nextShot.t1)) nextShot = s;
+  const w = nextShot ? sstep((vt - nextShot.t1 + 460) / 340) * (1 - sstep((vt - nextShot.t1 - 120) / 300)) : 0, bx = nextShot ? BK.ballAt(nextShot, nextShot.t1).x : 0;
+  gather += (w - gather) * Math.min(1, dt * 12);
+  const perRow = Math.ceil(n / R), gap0 = Math.min(1.45 * sBase / Lg.GWp, perRow > 1 ? 1.5 / (perRow - 1) : 1), gap = gap0 * (1 - 0.42 * w);
+  const rows = us.map(() => []);
+  live.forEach((e, i) => { const r = i % R; rows[r].push(e); e.uT = us[r]; });
+  let ph = 0;   // 앞줄과 반 칸씩 어긋나게 (줄마다 인원이 달라도 앞사람 바로 뒤에 안 가리게)
+  rows.forEach((L, r) => {
+    const m = L.length; if (!m) return;
+    const own = (m - 1) / 2 % 1, nx = rows[r + 1], stag = r ? ((ph + 0.5 - own + 2.5) % 1) - 0.5 : nx && nx.length && (nx.length - m) % 2 === 0 ? -0.25 : 0; ph = (own + stag + 1) % 1;
+    const inn = us[r] > 1 ? 0.9 : 1.08;
+    const sv = w > 0 ? L.filter(e => Math.abs(e.X - bx) <= BK.REACH).length : 0, zone = Math.max(BK.REACH, sv * gap * 0.5);
+    L.forEach((e, i) => {
+      const h = (i - (m - 1) / 2 + stag) * gap; let d = e.X + h;
+      if (w > 0) { const dx = e.X - bx, sg = dx < 0 ? -1 : 1, z = Math.abs(dx) <= BK.REACH ? bx + clamp(dx * 0.5 + h, -zone, zone) : sg > 0 ? Math.max(d, bx + zone + gap * 0.9) : Math.min(d, bx - zone - gap * 0.9); d = lerp(d, z, w); }
+      e.want = playMix < 0.999 ? lerp(e.X + (e.li || 0), d, playMix) : d;
+    });
+    // 같은 줄에서는 서로 겹치지 않게 (순서는 유지하면서 가장 조금만 밀기) + 골대 밖으로 안 나가게
+    L.sort((a, b) => a.want - b.want || a.slot - b.slot);
+    const g = Math.min(gap * 0.94, m > 1 ? 2 * inn / (m - 1) : 1), bl = [];
+    L.forEach((e, i) => { bl.push([e.want - i * g, 1]); while (bl.length > 1 && bl[bl.length - 2][0] > bl[bl.length - 1][0]) { const q = bl.pop(), p = bl[bl.length - 1]; p[0] = (p[0] * p[1] + q[0] * q[1]) / (p[1] + q[1]); p[1] += q[1]; } });
+    let i = 0; for (const [v, c] of bl) for (let j = 0; j < c; j++, i++) L[i].want = clamp(v, -inn, inn - (m - 1) * g) + i * g;
+  });
+  const k = 1 - Math.exp(-dt * (w > 0 ? 15 : 8));
+  for (const e of live) { const o = e.want - e.X; e.off = e.off == null ? o : e.off + (o - e.off) * k; e.u = e.u == null ? e.uT : e.u + (e.uT - e.u) * Math.min(1, dt * 5); }
+}
 let firstRoster = true; // 처음 받은 명단(새로 고침)은 위에서 떨어지는 등장 연출 없이
 function syncEnts() {
   const pn = performance.now();
@@ -414,7 +519,7 @@ function syncEnts() {
     if (!e) { e = { id: p.id, seed: IQ.hash(p.id), spawn: firstRoster ? pn - 2000 : pn, px: null, vx: 0, ph: rnd() * 6, react: -1, reactT: -1e9, outT: 0, sprs: {} }; ents.set(p.id, e); }
     if (e.color !== p.color) { e.color = p.color; e.sock = IQ.shade(p.color, -0.35); e.sprs = {}; }
     e.av = AV.of(p); AV.warm(e.av, ['idle', 'happy', 'sad']); if (window.LIVE3D) LIVE3D.warm(p.id, e.av, { seed: e.seed });
-    e.slot = p.slot; e.row = ((p.slot % 3) + 3) % 3; e.name = p.name;
+    e.slot = p.slot; e.name = p.name;
     if (e.outT) { e.outT = 0; e.spawn = pn; }
   }
   if (roster.size) firstRoster = false;
@@ -429,7 +534,7 @@ let playMix = 1; const mix = { from: 1, to: 1, t0: 0 };
 const tags = [];
 function drawGoalies(vt, t, pn, dt) {
   let nAlive = 0; for (const e of ents.values()) if (!e.outT) nAlive++;
-  const sBase = Lg.sFull * (nAlive <= 6 ? 1 : clamp(Math.sqrt(6 / nAlive), 0.55, 1));
+  const sBase = Lg.sFull * (nAlive <= 6 ? 1 : clamp(Math.sqrt(6 / nAlive) * 1.18, mode ? 0.62 : 0.55, 1));
   Lg.sBase = sBase; Lg.chest = sBase * 1.28;
   const mixT = phase.phase === 'lobby' ? 0 : 1;
   if (mixT !== mix.to) { mix.from = playMix; mix.to = mixT; mix.t0 = pn; }
@@ -446,22 +551,25 @@ function drawGoalies(vt, t, pn, dt) {
   for (const e of ents.values()) {
     let X = 0;
     if (e.outT) X = e.outX;
-    else { const sn = snap.get(e.id), bx = sn && sn.bx != null ? sn.bx : (e.X != null ? e.X : 0); X = playMix < 0.999 ? clamp(lerp(bx + (e.li || 0), bx, playMix), -0.96, 0.96) : bx; }
+    else { const sn = snap.get(e.id), bx = sn && sn.bx != null ? sn.bx : (e.X != null ? e.X : 0); X = bx; }
     if (e.px == null) e.px = X;
     const v = (X - e.px) / Math.max(dt, 1e-3); e.vx += (v - e.vx) * Math.min(1, dt * 14); e.px = X; e.X = X;
     list.push(e);
   }
-  list.sort((a, b) => b.row - a.row || a.slot - b.slot);
-  tags.length = 0;
+  formation(list, vt, dt, sBase);
+  list.sort((a, b) => (b.u || 1) - (a.u || 1) || a.slot - b.slot);
+  tags.length = 0; if (Lg.lbDirty !== lastRoster) { Lg.lbDirty = lastRoster; const el = $('#lb'); if (el.classList.contains('hidden')) lbBox = null; else { const r = el.getBoundingClientRect(); lbBox = [r.left - 4, r.top - 4, r.width + 8, r.height + 8]; } }
   const shad = BALL.shadow, H = Lg.H;
   for (const e of list) {
-    const row = e.row, s = sBase * ROWK[row];
-    let x = Lg.GX + e.X * Lg.GWp * (1 - row * 0.035), fy = Lg.yG + sBase * 0.12 - row * sBase * 0.38;
+    const u = e.u || 1, s = sBase * A.sc(u);
+    let x = A.bxs(e.X + (e.off || 0), u), fy = A.gy(u) + sBase * 0.12;
     let alpha = 1, pose = 'ready', hop = 0, sq = 0, lean = clamp(e.vx / BK.V, -1, 1) * 0.16, moving = Math.abs(e.vx) > 0.12, drop = 0;
     const fy0 = fy;
     const sa = (pn - e.spawn) / 520; if (sa < 1) { drop = (1 - sa) * (1 - sa) * H * 0.25; fy -= drop; alpha = Math.min(1, sa * 2); }
-    const ra = pn - e.reactT;
-    if (e.react > 0 && ra < 750) { pose = 'yay'; hop = Math.sin(Math.min(1, ra / 380) * Math.PI) * s * (e.react === 2 ? 0.5 : 0.28); }
+    const ra = pn - e.reactT, ba = pn - (e.blkT || -1e9);
+    let blk = 0;   // 막는 순간: 공 쪽으로 몸을 던지며 폴짝 (공에 가까울수록 크게, 멀수록 조금 늦게)
+    if (ba < 620 && !e.outT) { blk = Math.sin(clamp((ba - e.blkD) / 440, 0, 1) * Math.PI) * e.blkA; const bxp = A.bxs(e.blkX, u); x += clamp(bxp - x, -s * 1.6, s * 1.6) * 0.42 * blk; lean += clamp((bxp - x) / (s * 3), -1, 1) * 0.3 * blk; hop = blk * s * 0.5; if (blk > 0.05) pose = 'yay'; }
+    if (e.react > 0 && ra < 750) { pose = 'yay'; hop = Math.max(hop, Math.sin(Math.min(1, ra / 380) * Math.PI) * s * (e.react === 2 ? 0.5 : 0.28)); }
     else if (e.react === 0 && ra < 1150) { pose = 'sad'; sq = ra < 200 ? ra / 200 : 1 - (ra - 200) / 950; }
     if (e.outT) {
       const a = (pn - e.outT) / 1000; if (a * 1000 > EXIT_MS) continue;
@@ -476,10 +584,8 @@ function drawGoalies(vt, t, pn, dt) {
     // 실시간 3D (발 자리 = 골라인 앞 바닥, 등장 때 떨어지는 높이 + 기쁨 점프 = lift). 걷기·숨쉬기는 3D 가 알아서
     if (window.LIVE3D && LIVE3D.put(e.id, e.av, { x: x + off3.ox, y: fy0 + off3.oy, s, k: .95, lift: drop + hop, face: moving ? Math.sign(e.vx) : 0,
       mood: pose === 'yay' ? (e.react === 2 ? 'wow' : 'happy') : pose === 'sad' ? 'sad' : 'idle', rot: lean, hide: alpha < 0.5, still: !!e.outT && !moving, seed: e.seed })) {
-      ctx.save(); ctx.translate(x, fy); if (lean) ctx.rotate(lean); ctx.globalAlpha = alpha;
-      keeperGloves(s, pose, -hop);
-      ctx.restore();
-      e.hx = x; e.hy = fy - hop - s * 2.4; e.s = s; e.drawn = pn;
+      e.g3 = alpha >= 0.5;
+      e.hx = x; e.hy0 = fy - s * 2.15; e.hy = e.hy0 - hop; e.s = s; e.drawn = pn;
       if (!e.outT) tags.push(e);
       continue;
     }
@@ -491,12 +597,30 @@ function drawGoalies(vt, t, pn, dt) {
     AV.draw(ctx, e.av, 0, bob - hop, s * 2.1, { pose: pose === 'yay' ? 'happy' : pose === 'sad' ? 'sad' : 'idle', sy: moving ? 1 - Math.abs(Math.sin(e.ph)) * 0.05 : 1 });
     keeperGloves(s, pose, bob - hop);
     ctx.restore();
-    e.hx = x; e.hy = fy + bob - hop - s * 2.4 * (1 - sq * 0.12); e.s = s; e.drawn = pn;
+    e.hx = x; e.hy0 = fy - s * 2.3; e.hy = fy + bob - hop - s * 2.4 * (1 - sq * 0.12); e.s = s; e.drawn = pn;
     if (!e.outT) tags.push(e);
   }
   ctx.globalAlpha = 1;
+  gloves3();
 }
-// 장갑: ready 양옆, yay 만세, sad 아래로 축
+// 3D 골키퍼의 형광 장갑: 양손 끝에 붙는 공 두 개씩. 전원 것을 한 번에 그림 (InstancedMesh)
+let gl3 = null;
+function gloves3() {
+  const api = window.LIVE3D && LIVE3D.on && LIVE3D.api; if (!api) return;
+  const T = api.T;
+  if (!gl3) {
+    const g = new T.SphereGeometry(0.17, 18, 14); g.scale(1, 1.12, 0.92); g.translate(0, -0.36, 0.02);
+    gl3 = { m: new T.InstancedMesh(g, new T.MeshStandardMaterial({ color: '#bdf52e', roughness: .55 }), 130), v: new T.Matrix4() };
+    gl3.m.frustumCulled = false; gl3.m.receiveShadow = true; api.scene.add(gl3.m);
+  }
+  let n = 0;
+  for (const e of ents.values()) {
+    const a = e.g3 && e.drawn === lastPn && api.actors.get(e.id); if (!a || !a.api || !a.api.group.visible) continue;
+    for (const arm of a.api.arms) { if (n >= 130) break; arm.updateWorldMatrix(true, false); gl3.m.setMatrixAt(n++, arm.matrixWorld); }
+  }
+  gl3.m.count = n; gl3.m.visible = n > 0; gl3.m.instanceMatrix.needsUpdate = true;
+}
+// 장갑(2D 그림일 때): ready 양옆, yay 만세, sad 아래로 축
 const GLOVE_AT = { ready: [0.98, -1.0], yay: [0.7, -2.05], sad: [0.62, -0.42] };
 function keeperGloves(s, pose, dy) {
   const [gx, gy] = GLOVE_AT[pose] || GLOVE_AT.ready;
@@ -509,27 +633,20 @@ function keeperGloves(s, pose, dy) {
     for (const f of [-0.35, 0, 0.35]) { ctx.beginPath(); ctx.moveTo(x + f * r, y - r * 0.85); ctx.lineTo(x + f * r, y - r * 0.2); ctx.stroke(); }
   }
 }
+const NT = window.TAGS && TAGS.create({ solve: 140 });
+let lbBox = null;   // 순위판 자리 (이름표가 피함)
 function drawTags(pn) {
-  const n = tags.length, showAll = n <= 16;
-  let best = null, bestS = 0; const top3 = new Set();
-  const sorted = tags.map(e => [e, (roster.get(e.id) || {}).score || 0]).sort((a, b) => b[1] - a[1]);
-  if (sorted.length && sorted[0][1] > 0) { best = sorted[0][0]; bestS = sorted[0][1]; }
-  if (!showAll) for (const [e, sc] of sorted.slice(0, 3)) if (sc > 0) top3.add(e);
-  const fs = Math.round(Math.max(11, Math.min(22, Lg.sBase * 0.3))); let fontSet = false;
+  const n = tags.length; if (!n) return;
+  let best = null, bestS = 0; for (const e of tags) { const c = (roster.get(e.id) || {}).score || 0; if (c > bestS) { bestS = c; best = e; } }
+  const fs = TAGS.sizeFor(n, Lg.H), ox = off3.ox, dim = n > 24 ? 1 - 0.82 * gather : 1;   // 25명이 넘으면 공을 막는 순간엔 흐리게 (공·골키퍼가 먼저 보이게)
+  NT.begin({ bounds: [Math.max(6, lobbyR + 6) - ox, topReserve, Lg.W - 6 - ox, Lg.yB], avoid: (lbBox ? [[lbBox[0] - ox, lbBox[1], lbBox[2], lbBox[3]]] : []).concat(mode && resBanner ? [[Lg.GX - Lg.GWp * 0.36, Lg.crossY - Lg.GWp * 0.15, Lg.GWp * 0.72, Lg.GWp * 0.14]] : []) });
   for (const e of tags) {
     const info = roster.get(e.id); if (!info) continue;
-    let y = e.hy - e.s * 0.12;
-    if (showAll || top3.has(e)) {
-      if (!fontSet) { ctx.font = `800 ${fs}px Pretendard, 'Malgun Gothic', sans-serif`; fontSet = true; }
-      const combo = info.combo || 0, label = info.name + (combo >= 5 ? ` 🔥${combo}` : '');
-      const tw = ctx.measureText(label).width + fs * 0.9, th = fs * 1.38, ty = y - th;
-      ctx.fillStyle = 'rgba(255,255,255,.93)'; IQ.roundRect(ctx, e.hx - tw / 2, ty, tw, th, th / 2); ctx.fill();
-      ctx.strokeStyle = info.color; ctx.lineWidth = Math.max(1.5, fs * 0.13); ctx.stroke();
-      ctx.fillStyle = '#1b2433'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(label, e.hx, ty + th / 2 + fs * 0.05);
-      y = ty - 2;
-    }
-    if (e === best) A.crown(ctx, e.hx, y - Math.max(9, e.s * 0.2), Math.max(16, e.s * 0.42));
+    // 자리가 흔들리지 않게 머리 높이는 뛰는 높이를 뺀 값(e.hy0)으로
+    NT.add(e.id, { x: e.hx, top: e.hy0, name: (info.combo || 0) >= 5 ? '🔥' + info.name : info.name, color: info.color, fs, r: e.s * 0.85, alpha: dim });
   }
+  NT.draw(ctx);
+  if (best) A.crown(ctx, best.hx, best.hy + best.s * 0.1, Math.max(16, best.s * 0.55));
 }
 
 /* ═════════ 슛 ═════════ */
@@ -552,7 +669,9 @@ function onShots(m) {
 }
 // 진짜 원근이면 공이 처음 40% 시간에 화면 거리의 2/3 를 가 버려서 골대 앞에서 멈춘 듯 보임 → 화면에서 고르게 움직이도록 깊이를 살짝 당김
 const warpU = (u) => { if (u <= 0 || u >= 1) return u; const Z = Lg.Z, lin = (1 / (1 - u * (1 - 1 / Z)) - 1) / (Z - 1); return lerp(u, lin, 0.65); };
-const ballScr = (X, u0, h) => { const u = warpU(u0), k = A.sc(u), r = Lg.rb * Math.pow(k, 0.62); return { x: A.bxs(X, u), g: A.gy(u), y: A.gy(u) - r - h * Lg.LOB * k - (Lg.chest - Lg.rb) * sstep(u), r, k }; };
+// 공은 골키퍼 맨 앞줄(Lg.uF)에서 막힘
+const ballR = (k) => Lg.rb * Math.pow(k, Lg.rp), liftAt = (k) => (Lg.chest - Lg.rb) * (mode ? k : 1);
+const ballScr = (X, u0, h) => { const v = warpU(u0), u = v * (Lg.uF || 1), k = A.sc(u), r = ballR(k); return { x: A.bxs(X, u), g: A.gy(u), y: A.gy(u) - r - h * Lg.LOB * k - liftAt(k) * sstep(v), r, k }; };
 const ripples = [], pops = [], sparks = [];
 let frameFlash = -1e9, shakeT = -1e9, shakeA = 0, resBanner = null, boardFx = null, cheerT = -1e9, gaspT = -1e9, cheerK = 1;
 function updateShots(vt, pn) {
@@ -569,7 +688,7 @@ function arrive(s, vt, pn, fx) {
   const b = BK.ballAt(s, s.t1), b2 = BK.ballAt(s, s.t1 - 40);
   s.bx1 = b.x; s.vx1 = (b.x - b2.x) / 0.04; s.rdx = (rnd() < 0.5 ? -1 : 1) * (0.25 + rnd() * 0.35);
   let sv = 0, gl = 0;
-  for (const e of ents.values()) { if (e.outT || e.X == null) continue; if (BK.judge(e.X, b.x)) sv++; else gl++; }
+  for (const e of ents.values()) { if (e.outT || e.X == null) continue; if (BK.judge(e.X, b.x)) { sv++; const dd = Math.abs(e.X + (e.off || 0) - b.x) + Math.abs((e.u || 1) - (Lg.uF || 1)) * 0.5; e.blkT = pn; e.blkX = b.x; e.blkA = Math.max(0.35, 1 - dd * 1.6); e.blkD = Math.min(170, dd * 260); } else gl++; }
   s.outcome = gl > 0 || sv === 0 ? 'net' : 'save';
   if (!fx) return;
   frameFlash = pn;
@@ -597,7 +716,7 @@ function onRes(r) {
     if (code > 0) { sv++; if (code === 2) wow++; } else { gl++; if (out) outs++; }
     if (!e || !vis) continue;
     e.react = code; e.reactT = pn;
-    if (code === 0 && out) { e.outT = pn; e.outX = e.X || 0; e.exitDir = (e.X || 0) < 0 ? -1 : 1; pops.push({ type: 'out', id, t0: pn }); }
+    if (code === 0 && out) { e.outT = pn; e.outX = e.X || 0; e.blkT = 0; e.exitDir = (e.X || 0) < 0 ? -1 : 1; pops.push({ type: 'out', id, t0: pn }); }
     else if (!many || code === 2 || code === 0) pops.push({ type: code === 2 ? 'wow' : code === 1 ? 'ok' : 'goal', id, t0: pn });
     else pops.push({ type: 'okLite', id, t0: pn });
   }
@@ -666,17 +785,17 @@ function drawAfter(s, vt, layer) {
   if (s.outcome !== layer) return;
   const spin = (s.t1 - s.t0) / 1000 * spinOf(s);
   if (layer === 'net') {
-    const uIn = Lg.uB - 0.06, u = 1 + (uIn - 1) * sstep(a / 240), X = clamp(s.bx1 + s.vx1 * Math.min(a, 240) / 1000 * 0.4, -0.96, 0.96);
-    const k = A.sc(u), r = Lg.rb * Math.pow(k, 0.62), g = A.gy(u);
+    const uIn = Lg.uB - 0.06, uF = Lg.uF || 1, u = uF + (uIn - uF) * sstep(a / 240), X = clamp(s.bx1 + s.vx1 * Math.min(a, 240) / 1000 * 0.4, -0.96, 0.96);
+    const k = A.sc(u), r = ballR(k), g = A.gy(u);
     const drop = a < 200 ? 0 : sstep((a - 200) / 380), bounce = a > 580 ? Math.abs(Math.sin((a - 580) / 140)) * Math.exp(-(a - 580) / 200) * Lg.chest * 0.2 : 0;
-    const lift = (Lg.chest - Lg.rb) * (1 - drop) + bounce;
+    const lift = liftAt(k) * (1 - drop) + bounce;
     const alpha = 1 - sstep((a - 950) / 400); if (alpha <= 0) return;
     drawShadow(A.bxs(X, u), g, r, lift, alpha);
     drawBallSpr(A.bxs(X, u), g - r - lift, r, spin + a / 1000 * 4, alpha, s.kind === 'banana');
   } else {
-    const q = Math.min(1, a / 650), u = 1 - 0.38 * sstep(a / 700), X = s.bx1 + s.rdx * q;
-    const k = A.sc(u), r = Lg.rb * Math.pow(k, 0.62), g = A.gy(u);
-    const lift = (Lg.chest - Lg.rb) * (1 - q) + Math.sin(q * Math.PI) * Lg.GHp * 0.42 * k;
+    const q = Math.min(1, a / 650), u = (Lg.uF || 1) - 0.38 * sstep(a / 700), X = s.bx1 + s.rdx * q;
+    const k = A.sc(u), r = ballR(k), g = A.gy(u);
+    const lift = liftAt(k) * (1 - q) + Math.sin(q * Math.PI) * Lg.GHp * 0.42 * k;
     const alpha = 1 - sstep((a - 420) / 330); if (alpha <= 0) return;
     drawShadow(A.bxs(X, u), g, r, lift, alpha * 0.8);
     drawBallSpr(A.bxs(X, u), g - r - lift, r, spin - a / 1000 * 14, alpha, s.kind === 'banana');
@@ -774,13 +893,14 @@ function drawPops(pn) {
     if (f.type === 'okLite') { if (u < 0.6) { A.star(ctx, e.hx, e.hy - s * 0.3 - u * s * 0.6, s * 0.18 * (1 - u), `rgba(200,255,120,${1 - u / 0.6})`); } continue; }
     const sp = TXT[f.type === 'out' ? 'out' : f.type]; if (!sp) continue;
     const pop = a < 140 ? 0.5 + a / 140 * 0.7 : a < 240 ? 1.2 - (a - 140) / 100 * 0.2 : 1;
-    const k = Math.max(0.42, Math.min(1.1, s / 70)) * pop, w = sp.w * k, h = sp.h * k;
+    const k = Math.max(mode ? 0.72 : 0.42, Math.min(1.1, s / 70)) * pop, w = sp.w * k, h = sp.h * k;
     const y = e.hy - s * 0.35 - h / 2 - u * s * 0.5;
     // 붙어 선 골키퍼끼리 글자가 겹치면 하나만 (반짝이는 그대로)
     let clash = false; for (const b of popBoxes) if (Math.abs(b[0] - e.hx) < (b[2] + w) * 0.42 && Math.abs(b[1] - y) < (b[3] + h) * 0.42) { clash = true; break; }
+    if (!clash && mode && tags.length > 8 && f.type !== 'out' && (f.type !== 'wow' || popBoxes.length >= 3)) clash = true;   // 사람이 많으면 WOW 세 개까지만 (이름표를 안 가리게, 반짝이는 그대로)
     if (!clash) { popBoxes.push([e.hx, y, w, h]); ctx.globalAlpha = u > 0.75 ? (1 - u) / 0.25 : 1; ctx.drawImage(sp.c, e.hx - w / 2, y - h / 2, w, h); ctx.globalAlpha = 1; }
     if (f.type === 'ok' || f.type === 'wow') {
-      const nn = f.type === 'wow' ? 8 : 4, R = s * (f.type === 'wow' ? 0.6 + u * 1.5 : 0.45 + u * 0.8), cy = e.hy + s * 1.0;
+      const nn = (f.type === 'wow' ? 8 : 4) / (mode && tags.length > 8 ? 2 : 1), R = s * (f.type === 'wow' ? 0.6 + u * 1.5 : 0.45 + u * 0.8), cy = e.hy + s * 1.0;
       for (let j = 0; j < nn; j++) { const ang = j * 6.283 / nn + f.t0 * 0.001; A.star(ctx, e.hx + Math.cos(ang) * R, cy + Math.sin(ang) * R * 0.75, s * (f.type === 'wow' ? 0.17 : 0.11) * (1 - u), f.type === 'wow' ? `rgba(255,230,90,${1 - u})` : `rgba(180,255,140,${1 - u})`); }
     }
   }
@@ -799,7 +919,7 @@ function drawResBanner(pn) {
   const fs = Math.round(Math.max(20, Lg.GWp * 0.06));
   ctx.save(); ctx.globalAlpha = a > 1150 ? 1 - (a - 1150) / 350 : 1;
   ctx.font = `900 ${fs}px Pretendard, sans-serif`; if (b.tw == null) b.tw = ctx.measureText(b.text).width;
-  const tw = b.tw + fs * 1.2, th = fs * 1.55, cy = Lg.crossY + Lg.GHp * 0.17;
+  const tw = b.tw + fs * 1.2, th = fs * 1.55, cy = mode ? Math.max(topReserve + th * 0.6, Lg.crossY - th * 0.85) : Lg.crossY + Lg.GHp * 0.17;
   ctx.translate(Lg.GX, cy); ctx.scale(sc, sc);
   ctx.fillStyle = 'rgba(4,14,32,.86)'; IQ.roundRect(ctx, -tw / 2, -th / 2, tw, th, th / 2); ctx.fill();
   ctx.strokeStyle = b.color; ctx.lineWidth = 3; ctx.stroke();
@@ -807,7 +927,7 @@ function drawResBanner(pn) {
   ctx.restore();
 }
 function drawBoardFx(pn) {
-  const b = boardFx; if (!b) return; const a = pn - b.t0; if (a > 1800) { boardFx = null; return; }
+  const b = boardFx; if (!b || mode) return; const a = pn - b.t0; if (a > 1800) { boardFx = null; return; }
   const top = Lg.boardTop, h = Lg.boardBot - Lg.boardTop, x0 = -Lg.M, w = Lg.W + 2 * Lg.M;
   ctx.save(); ctx.globalAlpha = a > 1400 ? 1 - (a - 1400) / 400 : 1;
   ctx.fillStyle = day3 ? '#2b1d4a' : '#040b17'; ctx.fillRect(x0, top + 1.5, w, h - 1.5);
@@ -819,7 +939,7 @@ function drawBoardFx(pn) {
 }
 // 3D 배경일 때 앞 골대(기둥·크로스바)를 배경 그림에서 잘라 골키퍼 위에 다시 그림 (bd-bk.js 의 기둥 굵기 .017·꼭지 2배와 맞춤)
 function postsPath(pad) {
-  const r = Lg.GWp * 0.017 + pad, cr = r * 2 + pad, l = Lg.GX - Lg.GWp, rt = Lg.GX + Lg.GWp, top = Lg.crossY, bot = Lg.yG + r * 0.6;
+  const r = Lg.GWp * (mode ? BKD.post : 0.017) + pad, cr = mode ? Lg.GWp * BKD.cap + pad : r * 2 + pad, l = Lg.GX - Lg.GWp, rt = Lg.GX + Lg.GWp, top = Lg.crossY, bot = Lg.yG + r * 0.6;
   ctx.beginPath();
   ctx.rect(l - r, top, r * 2, bot - top); ctx.rect(rt - r, top, r * 2, bot - top); ctx.rect(l, top - r, rt - l, r * 2);
   ctx.moveTo(l + cr, top); ctx.arc(l, top, cr, 0, 6.2832); ctx.moveTo(rt + cr, top); ctx.arc(rt, top, cr, 0, 6.2832);
@@ -827,17 +947,21 @@ function postsPath(pad) {
 function drawPosts3(img, pn) {
   const r = Lg.GWp * 0.017, pad = r * 3, x = Lg.GX - Lg.GWp - pad, y = Lg.crossY - pad, w = Lg.GWp * 2 + pad * 2, h = Lg.yG - Lg.crossY + pad * 1.4;
   const k = img.width / (Lg.W + 2 * Lg.M);
-  ctx.save(); postsPath(1); ctx.clip();
-  ctx.drawImage(img, (x + Lg.M) * k, y * k, w * k, h * k, x, y, w, h);
-  ctx.restore();
+  if (mode) { if (art) goalBox(art.post); }
+  else {
+    ctx.save(); postsPath(1); ctx.clip();
+    ctx.drawImage(img, (x + Lg.M) * k, y * k, w * k, h * k, x, y, w, h);
+    ctx.restore();
+  }
   // 골대 맞음 반짝
   const ff = pn - frameFlash;
-  if (ff < 400) { ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.85 * (1 - ff / 400); ctx.shadowColor = '#ffd1e3'; ctx.shadowBlur = r * 4; ctx.fillStyle = 'rgba(255,220,235,.9)'; postsPath(0); ctx.fill(); ctx.restore(); }
+  if (ff < 400) { ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = (mode ? 0.45 : 0.85) * (1 - ff / 400); if (!mode) { ctx.shadowColor = '#ffd1e3'; ctx.shadowBlur = r * 4; } ctx.fillStyle = 'rgba(255,220,235,.9)'; postsPath(0); ctx.fill(); ctx.restore(); }
 }
 function drawFans(t, pn) {
   const cheer = clamp(1 - (pn - cheerT) / 1600, 0, 1) * (cheerK > 0.4 ? 1 : 0.6), gasp = clamp(1 - (pn - gaspT) / 1300, 0, 1);
   const st = { cheer: cheer > 0 ? Math.max(0.35, cheer) : 0, gasp: cheer > 0 ? 0 : gasp };
   if (phase.phase === 'lobby') st.cheer = 0.25 + 0.25 * Math.max(0, Math.sin(t * 0.7));
+  if (mode) { if (art) { drawFansDay(t, st); goalBox(art.goal); } return; }
   for (const f of fans) A.drawFan(ctx, f, t, st);
 }
 
@@ -848,6 +972,8 @@ window.__bkPerf = perf;
 function frame() { requestAnimationFrame(frame); const a = performance.now(); render(); const d = performance.now() - a; perf.avg += (d - perf.avg) * 0.05; perf.max = Math.max(perf.max * 0.995, d); perf.n++; }
 function render() {
   const pn = performance.now(); frameDt = Math.min(0.05, (pn - lastPn) / 1000); lastPn = pn;
+  // 구운 그림이 준비되면 갈아탐. 5초가 지나도 안 오면(파일 없음) 예전 배경으로
+  if (!art) { art = baked(); const m = art ? 2 : BAKE && pn - T_LOAD < 5000 ? 1 : 0; if (m !== mode || art) { mode = m; layoutDirty = true; } }
   if (layoutDirty || !Lg) relayout();
   const now = clock.now(), vt = vnow(), t = (pn % 1e7) / 1000;
   const panT = panTarget = lobbyR ? Math.min(lobbyR / 2, Math.max(0, W - 10 - Lg.GX - Lg.GWp)) : 0;
@@ -858,7 +984,7 @@ function render() {
   let sx = 0, sy = 0; const sa = pn - shakeT; if (sa < 380) { const k = shakeA * (1 - sa / 380); sx = Math.sin(sa * 0.09) * k; sy = Math.sin(sa * 0.13 + 1) * k * 0.7; }
   ctx.translate(pan + sx, sy);
   // 3D 점토 배경(한 장)이 구워졌으면 그걸, 아니면(굽는 중·실패·?bg=2d) 예전 2D 밤 경기장
-  const bg3 = window.BACKDROP && BACKDROP.get('bk', Lg.bk3, Lg.W + 2 * Lg.M, Lg.H, DPR);
+  const bg3 = mode ? bgC : window.BACKDROP && BACKDROP.get('bk', Lg.bk3, Lg.W + 2 * Lg.M, Lg.H, DPR);
   day3 = !!bg3;
   ctx.drawImage(bg3 || bgC, -Lg.M, 0, Lg.W + 2 * Lg.M, Lg.H);
   drawBoardFx(pn); drawFans(t, pn);
@@ -878,7 +1004,8 @@ function render() {
     ctx.drawImage(frameC.c, frameC.x, frameC.y, frameC.w, frameC.h);
     const ff = pn - frameFlash; if (ff < 400) { ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 1 - ff / 400; ctx.drawImage(frameC.c, frameC.x, frameC.y, frameC.w, frameC.h); ctx.restore(); }
   }
-  drawResBanner(pn); drawTags(pn); drawPops(pn);
+  if (!mode) drawResBanner(pn);
+  drawTags(pn); if (mode) drawResBanner(pn); drawPops(pn);
   // 날아가는 공 (먼 것부터)
   const fly = [];
   for (const s of shots.values()) { drawPreview(s, vt); if (vt >= s.t0 && vt <= s.t1) fly.push(s); else if (s.arrived) drawAfter(s, vt, 'save'); }

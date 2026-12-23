@@ -18,3 +18,4 @@
 
 ## 게임별 굽기
 - 땅따먹기: `python ld_bake.py bg 2592 36` · `python ld_bake.py atlas 100 28` → `python ld_pack.py 2592 96 86` (조각 표가 바뀌면 출력된 값을 ld-host.html `BK.A` 에 붙임). 미리보기는 `bg 960 8`
+- 바나나킥: `python bake_bk.py stage 2400 40` · `goal 2400 40` · `post 2400 40` · `fans 230 40` → `python bake_bk.py pack`. 미리보기는 `stage 640 8`

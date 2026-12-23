@@ -397,17 +397,19 @@
     g.strokeStyle = col; g.lineWidth = lw; g.beginPath(); g.moveTo(hx, hy); g.lineTo(kx, ky); g.lineTo(fx, fy); g.stroke();
     return [kx, ky];
   }
-  function shadowE(g, G, k) { g.fillStyle = 'rgba(0,12,22,.4)'; g.beginPath(); g.ellipse(0, 0, G * 0.5 * (k || 1), G * 0.085 * (k || 1), 0, 0, TAU); g.fill(); }
+  // 구운 축구장(낮): 마스코트를 배경과 같은 빛·바닥 그림자로 구운 그림(set:'mg')으로, 테두리는 진한 몸색으로
+  let DAY = false, noShadow = false; const setDay = (d) => { DAY = !!d; }, ink = (c) => (DAY ? c : '#2b2129');
+  function shadowE(g, G, k) { if (noShadow) return; g.fillStyle = 'rgba(0,12,22,.4)'; g.beginPath(); g.ellipse(0, 0, G * 0.5 * (k || 1), G * 0.085 * (k || 1), 0, 0, TAU); g.fill(); }
 
   // ── 3D 점토 마스코트 그림 (/clay/mascot.js). 그림이 준비됐으면 몸을 그림으로 그리고 차는 다리만 여기서 (뒤 모습: 다리 먼저, 앞: 다리 나중)
   const MBASE = { octo: { hat: 'band', restBoot: true, frames: 6 }, crab: { restBoot: true, y: 0.42 }, turtle: {}, puffer: {} };
   const warmed = {};
+  const poseOf = (kind, mood, back) => { const base = Object.assign({}, MBASE[kind], DAY ? { set: 'mg' } : null); return back ? Object.assign(base, { back: true }) : Object.assign(base, { mood }, kind === 'crab' && mood === 'happy' ? { claws: { L: 'up', R: 'up' } } : null); };
   function bodySprite(g, kind, G, t, o, kick) {
     if (!window.MASCOT) return false;
-    const base = MBASE[kind], poseOf = (mood, back) => back ? Object.assign({}, base, { back: true }) : Object.assign({}, base, { mood }, kind === 'crab' && mood === 'happy' ? { claws: { L: 'up', R: 'up' } } : null);
-    const wk = kind + Math.round(G / 8);
-    if (!warmed[wk]) { warmed[wk] = 1; MASCOT.warm(kind, [poseOf('idle', true), poseOf('idle'), poseOf('focus'), poseOf('happy'), poseOf('sad')], G); }
-    const pose = poseOf(o.mood || 'idle', !!o.back);
+    const wk = kind + Math.round(G / 8) + DAY;
+    if (!warmed[wk]) { warmed[wk] = 1; MASCOT.warm(kind, [poseOf(kind, 'idle', true), poseOf(kind, 'idle'), poseOf(kind, 'focus'), poseOf(kind, 'happy'), poseOf(kind, 'sad')], G); }
+    const pose = poseOf(kind, o.mood || 'idle', !!o.back);
     if (!MASCOT.ready(kind, pose)) return false;
     if (o.back) kick();
     const p = kind === 'puffer' ? 1 + 0.22 * (o.puff || 0) : 1, cy = -G * 0.62;
@@ -422,7 +424,7 @@
     const kick = () => {
       const x0 = R * 0.42, y0 = hy + R * 0.72;
       const pts = bez(x0, y0, x0 + G * 0.12, y0 + G * 0.16, kx - G * 0.14, ky + G * 0.02, kx, ky, 14);
-      taper(g, pts, G * 0.12, G * 0.06, '#ff8d80', '#2b2129', G * 0.018);
+      taper(g, pts, G * 0.12, G * 0.06, '#ff8d80', ink('#d9685c'), G * 0.018);
       if (!back) { g.fillStyle = '#ffc2b8'; for (let i = 3; i < 13; i += 2) { g.beginPath(); g.arc(pts[i * 2], pts[i * 2 + 1], G * 0.011, 0, TAU); g.fill(); } }
       boot(g, kx, ky, G * 0.19, angTo(pts[20], pts[21], kx, ky) * 0.35, '#1d2a4a', '#ff5a4e');
     };
@@ -462,7 +464,7 @@
   function crab(g, G, t, o, kx, ky) {
     const back = o.back, m = o.mood, bY = -G * 0.42;
     shadowE(g, G, 1.1);
-    const kick = () => { limb2(g, G * 0.26, bY + G * 0.12, kx, ky, -0.35, G * 0.05, '#ff9066', '#2b2129'); boot(g, kx, ky, G * 0.17, 0, '#202a3c', '#ffd23f'); };
+    const kick = () => { limb2(g, G * 0.26, bY + G * 0.12, kx, ky, -0.35, G * 0.05, '#ff9066', ink('#c9502c')); boot(g, kx, ky, G * 0.17, 0, '#202a3c', '#ffd23f'); };
     if (bodySprite(g, 'crab', G, t, o, kick)) return;
     g.lineCap = 'round'; g.lineJoin = 'round';
     for (const k of [-1, 1]) for (let i = 0; i < 3; i++) {
@@ -500,7 +502,7 @@
     const back = o.back, m = o.mood, sy = -G * 0.56, sr = G * 0.33, hy = sy - sr * 1.12 - G * 0.1, hr = G * 0.2;
     shadowE(g, G, 0.9);
     const SK = '#6dbb58', SK2 = '#4f9a42';
-    const kick = () => { limb2(g, G * 0.15, -G * 0.3, kx, ky, -0.12, G * 0.11, '#86d473', '#2b2129'); boot(g, kx, ky, G * 0.19, 0, '#1b2236', '#4fe3ff'); };
+    const kick = () => { limb2(g, G * 0.15, -G * 0.3, kx, ky, -0.12, G * 0.11, '#86d473', ink('#5aa84a')); boot(g, kx, ky, G * 0.19, 0, '#1b2236', '#4fe3ff'); };
     if (bodySprite(g, 'turtle', G, t, o, kick)) return;
     // 쉬는 다리
     limb2(g, -G * 0.15, -G * 0.3, -G * 0.2, -G * 0.06, 0.1, G * 0.13, SK, 'rgba(20,50,20,.5)');
@@ -544,7 +546,7 @@
     const back = o.back, m = o.mood, p = o.puff || 0, R = G * 0.33 * (1 + 0.22 * p), cy = -G * 0.62 + Math.sin(t * 3) * G * 0.025;
     shadowE(g, G, 0.75);
     // 지느러미 다리 (축구화)
-    const finLeg = (x0, y0, x1, y1) => { const pts = bez(x0, y0, x0, y0 + G * 0.1, x1, y1 - G * 0.12, x1, y1, 10); taper(g, pts, G * 0.09, G * 0.05, '#ffae4a', '#2b2129', G * 0.016); return pts; };
+    const finLeg = (x0, y0, x1, y1) => { const pts = bez(x0, y0, x0, y0 + G * 0.1, x1, y1 - G * 0.12, x1, y1, 10); taper(g, pts, G * 0.09, G * 0.05, '#ffae4a', ink('#d98524'), G * 0.016); return pts; };
     const kick = () => { finLeg(R * 0.42, cy + R * 0.8, kx, ky); boot(g, kx, ky, G * 0.17, 0, '#2a1f48', '#ff8ad8'); };
     if (bodySprite(g, 'puffer', G, t, o, kick)) return;
     finLeg(-R * 0.42, cy + R * 0.8, -G * 0.2, -G * 0.06); boot(g, -G * 0.2, -G * 0.04, G * 0.16, 0, '#2a1f48', '#ff8ad8');
@@ -581,6 +583,7 @@
     let kx, ky;
     if (o.boot) { const dx = o.boot[0] - x, dy = o.boot[1] - yy, c = Math.cos(-lean), s = Math.sin(-lean); kx = (dx * c - dy * s) / (sx * mir); ky = dx * s + dy * c; }
     else { kx = G * 0.3; ky = -G * 0.03; }
+    noShadow = DAY && !!window.MASCOT && MASCOT.ready(kind, poseOf(kind, o.mood || 'idle', !!o.back));   // 구운 마스코트 그림에는 바닥 그림자가 들어 있음
     g.save(); g.translate(x, yy); if (lean) g.rotate(lean); g.scale(sx * mir, 1);
     if (o.alpha != null) g.globalAlpha = o.alpha;
     fn(g, G, t, o, kx, ky);
@@ -643,5 +646,5 @@
     g.restore();
   }
 
-  window.BKART = { setLayout, zOf, gy, sc, latK, px, bxs, gp, sstep, buildBg, buildNet, buildFrame, drawNet, buildBall, goalieSprite, drawStriker, drawFan, star, crown, textSprite, boot };
+  window.BKART = { setDay, setLayout, zOf, gy, sc, latK, px, bxs, gp, sstep, buildBg, buildNet, buildFrame, drawNet, buildBall, goalieSprite, drawStriker, drawFan, star, crown, textSprite, boot };
 })();
