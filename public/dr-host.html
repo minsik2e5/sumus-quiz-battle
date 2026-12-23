@@ -101,6 +101,11 @@ HK.init({
 });
 const clock = HK.clock;
 
+/* 건너뛰기 버튼 (공용 #ctrl 막대에 이 화면에서만 덧붙임) */
+$('#ctrl').insertAdjacentHTML('afterbegin', '<button class="th-btn btn ghost" id="skipBtn">⏭ 이 차례 넘기기</button>');
+$('#skipBtn').onmousedown = (e) => e.preventDefault();
+$('#skipBtn').onclick = () => HK.hostAct('skip');
+
 /* 선생님 단어 */
 const wKey = 'sumus-dr:words';
 $('#wTxt').value = HK.lsGet(wKey) || '';
@@ -145,7 +150,7 @@ function paintOver() {
   if (p.sub === 'pick') el.innerHTML = `<canvas id="ovAv" width="360" height="360" style="width:min(18vw,260px);height:min(18vw,260px)"></canvas><div class="big">${esc(d ? d.name : '')} 차례!</div><div class="sm">폰에서 그릴 단어를 고르는 중… 🤫</div>`;
   else if (p.sub === 'reveal') {
     const n = p.hits.length, of = Math.max(1, roster.filter(x => x.id !== p.drawer && x.connected).length);
-    el.innerHTML = `<div class="sm" style="color:var(--navy)">정답은</div><div class="big"><span class="word">${esc(p.word || '')}</span></div><div class="sm" style="margin-top:14px">${p.why === 'left' ? '그리는 친구가 나갔어요' : n ? `${n}명 / ${of}명 맞힘${n === of ? ' · 모두 정답! 🎉' : ''}` : '아무도 못 맞혔어요 😢'}</div>`;
+    el.innerHTML = `<div class="sm" style="color:var(--navy)">정답은</div><div class="big"><span class="word">${esc(p.word || '')}</span></div><div class="sm" style="margin-top:14px">${p.why === 'left' ? '그리는 친구가 나갔어요' : p.why === 'skip' && !n ? '선생님이 이 차례를 넘겼어요' : n ? `${n}명 / ${of}명 맞힘${n === of ? ' · 모두 정답! 🎉' : ''}` : '아무도 못 맞혔어요 😢'}</div>`;
     el.style.background = 'rgba(255,253,246,.82)'; el.style.borderRadius = '26px';
   } else { el.innerHTML = ''; el.style.background = ''; }
   if (p.sub !== 'reveal') el.style.background = '';
