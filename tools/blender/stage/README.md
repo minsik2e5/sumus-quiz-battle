@@ -24,3 +24,4 @@
 - 의자 뺏기·눈치게임·반응속도: `python bake_ch_nc_rx.py <조각> <배율> <샘플>`(미리보기 `ch.stage .4 6`, 확정 `ch.stage 1 36`) → `python bake_ch_nc_rx.py webp <조각> 80 64`(뒤 숫자 = 투명도 품질. 무대처럼 물가가 서서히 사라지는 조각은 64 여야 300KB 안쪽). 카메라 값은 `public/clay/bakecam.js` 를 쓰는 화면의 `CAM` 과 같아야 함
 - 줄넘기: `python bake_jr.py sky 2400 32` · `deck 2400 36` · `lamps 200 48` → `python bake_jr.py pack`. 미리보기는 `deck 640 8`
 - 두 게임 폰 장면: `python bake_jr.py phone 1320 36` · `mates 340 36`, `python bake_bk.py pground 1400 24` · `pback 1600 32` → 각각 `pack`
+- 그림 맞히기: `dr_bake.py bg 2048 40` · `easel 1600 32` · `bits 1.5 24` → `dr_pack.py <PNG 폴더>` → `public/img/baked/dr/{bg,easel,bits}.webp`. easel 이 출력하는 PAPER·LEG 와 pack 의 RECT 는 dr-host.html `EASEL`·`BITS` 와 같아야 함. 그림 칸 크기는 화면이 정하고 이젤이 거기에 맞춰짐
