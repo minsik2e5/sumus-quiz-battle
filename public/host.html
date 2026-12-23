@@ -161,6 +161,7 @@ code{background:#eef2f7;border-radius:6px;padding:1px 6px;font-size:13px}
 #live .x{background:none;font-size:20px;color:var(--muted);padding:2px 6px}
 
 </style>
+<link rel="stylesheet" href="/clay/candy.css">
 </head>
 <body>
 
@@ -281,6 +282,7 @@ code{background:#eef2f7;border-radius:6px;padding:1px 6px;font-size:13px}
 
 <script src="/socket.io/socket.io.js"></script>
 <script src="/clay/av.js"></script>
+<script src="/clay/mascot.js"></script>
 <script src="/common.js"></script>
 <script src="/ceremony.js"></script>
 <script>
@@ -554,7 +556,7 @@ function onPhase(prev) {
     $('#qt').textContent = q.text || '문제를 잘 들어 보세요!';
     $('#qi').classList.toggle('hidden', !q.image); if (q.image) $('#qi').src = q.image;
     $('#ops').innerHTML = q.options.map((o, i) => `
-      <div class="op" data-i="${i}" style="color:${ZC[i].fill}">
+      <div class="op" data-i="${i}" style="color:${ZC[i].ink || ZC[i].fill}">
         <span class="n" style="background:${ZC[i].fill}">${i + 1}</span>
         ${o.image ? `<img src="${o.image}" alt="">` : ''}
         ${o.text ? `<span class="t">${esc(o.text)}</span>` : ''}

@@ -5,7 +5,7 @@
 //   pose.frames = 다리 흔들기 그림 수 (t 로 돌려 가며 그림: 점토 인형극처럼 초당 fps 장)
 // 휴대폰 게임 중에는 lazy:true (새 그림을 만들지 않음) — 대기실에서 MASCOT.warm 으로 미리.
 window.MASCOT = (() => {
-  const TIERS = [90, 160, 260, 380];   // 세계 1 당 그림 px (화면 배율 곱하기 전)
+  const TIERS = [90, 160, 260, 380, 560, 760];   // 세계 1 당 그림 px (화면 배율 곱하기 전)
   const tierFor = (px) => TIERS.find((t) => t >= px) || TIERS[TIERS.length - 1];
   const CACHE = new Map();   // key → { best, req, fail }
   const queue = []; let busy = false, modP = null;

@@ -63,6 +63,7 @@ select{font:inherit}
 
 /* 결과: /ceremony.js (시상식) */
 </style>
+<link rel="stylesheet" href="/clay/candy.css">
 </head>
 <body>
 <canvas id="cv"></canvas>
@@ -433,6 +434,7 @@ function crab(cx, by, size, t) {
   ctx.restore();
 }
 function palm(x, y, h, t) {
+  if (window.MASCOT && MASCOT.draw(ctx, 'palm', { lean: 1 }, x, y, h, { rot: Math.sin(t * 0.8) * 0.012 })) return;   // 3D 점토 야자수
   ctx.save(); const tx = x + h * 0.18 + Math.sin(t * 0.8) * h * 0.01, ty = y - h;
   ctx.strokeStyle = '#8a6236'; ctx.lineWidth = h * 0.06; ctx.lineCap = 'round';
   ctx.beginPath(); ctx.moveTo(x, y); ctx.quadraticCurveTo(x, y - h * 0.6, tx, ty); ctx.stroke();

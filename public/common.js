@@ -1,10 +1,11 @@
 // 공용 렌더링 도구 v2 — 실제 바다 + 모래섬 + 캐릭터 업그레이드
 window.IQ = (() => {
+  // 보기 4색 (캔디 ● ▲ ■ ★). ink = 흰 바탕 위 글자색 (노랑은 진하게)
   const ZONE = [
-    { fill: '#ef4565', dark: '#b8213f', light: '#ff9aae', label: '1' },
-    { fill: '#3b6cf6', dark: '#1f45c0', light: '#9bb6ff', label: '2' },
-    { fill: '#1fb36b', dark: '#0f8049', light: '#7fe3b0', label: '3' },
-    { fill: '#f5a524', dark: '#c27806', light: '#ffd98a', label: '4' },
+    { fill: '#FF6286', dark: '#E0416A', light: '#ffb1c2', ink: '#E0416A', label: '1' },
+    { fill: '#4FA3FF', dark: '#2F7FDB', light: '#a9d1ff', ink: '#2F7FDB', label: '2' },
+    { fill: '#FFC23C', dark: '#E5A00F', light: '#ffe39c', ink: '#B57A00', label: '3' },
+    { fill: '#22C39C', dark: '#12A07E', light: '#8fe6cf', ink: '#12A07E', label: '4' },
   ];
   const ISLAND_RATIO = 0.52;
   let NOW = 0; // 마지막 그리기 시각(초)
@@ -162,6 +163,12 @@ window.IQ = (() => {
         }
         ctx.restore();
       }
+    }
+    // 3D 점토 섬 (선생님 화면만, /clay/mascot.js): 윗면·옆면·야자수·바위를 한 장으로 구워 둔 그림
+    if (!simple && window.MASCOT) {
+      const pose = { ratio: ISLAND_RATIO, th: 0.0975, palms: [{ x: -0.8, z: -0.45, h: 0.3, lean: 1 }, { x: 0.82, z: -0.38, h: 0.24, lean: -1 }],
+        rocks: [{ x: -0.9, z: 0.25, s: 0.35 }, { x: 0.93, z: 0.12, s: 0.28 }, { x: 0.62, z: -0.72, s: 0.21 }] };
+      if (MASCOT.draw(ctx, 'island', pose, cx, cy, rx)) return;
     }
     // 옆면 (젖은 모래 절벽)
     const sg = ctx.createLinearGradient(cx - rx, 0, cx + rx, 0);

@@ -282,13 +282,58 @@ function buildFan(T, k, o) {
   return g;
 }
 
-export const BUILDERS = { octo: buildOcto, crab: buildCrab, turtle: buildTurtle, puffer: buildPuffer, fan: buildFan };
+
+// ═════════ 배경 소품: 야자수 · 바위 · 섬 ═════════
+// 야자수: 바닥에서 키 1, o = { lean(±1) }
+function palmTree(k, lean = 1) {
+  const T = k.T, g = new T.Group(), bark = k.clay('#b07a45'), barkD = k.clay('#8f5f33');
+  const top = [lean * .22, 1, 0];
+  const { g: geo, curve } = taperTube(T, [[0, 0, 0], [lean * .02, .35, 0], [lean * .1, .7, 0], top], .055, .035, 24, 12);
+  g.add(new T.Mesh(geo, bark));
+  for (let i = 1; i < 9; i++) { const p = curve.getPointAt(i / 9.5), r = .058 - i * .0025; g.add(mk(k, k.torus(1, .18), barkD, [p.x, p.y, p.z], [r, r, r * 1.4], [PI / 2, 0, 0])); }
+  const leafA = k.clay('#5cc06a'), leafB = k.clay('#46a858');
+  for (let i = 0; i < 8; i++) {
+    const a = i / 8 * PI * 2 + .2, len = .34 + (i % 2) * .06, L = new T.Group(); L.position.set(...top); L.rotation.y = a; g.add(L);
+    const M = i % 2 ? leafA : leafB;
+    const s1 = mk(k, k.sph(16), M, [len * .45, .02, 0], [len * .5, .028, .085], [0, 0, .25]); L.add(s1);
+    const s2 = mk(k, k.sph(16), M, [len * .95, -.1, 0], [len * .38, .024, .07], [0, 0, -.55]); L.add(s2);
+  }
+  for (let i = 0; i < 3; i++) { const a = i * 2.1; g.add(mk(k, k.sph(14), k.clay('#7a5530'), [top[0] + Math.cos(a) * .05, top[1] - .05, Math.sin(a) * .05], .045)); }
+  return g;
+}
+function rock(k, s = 1) {
+  const T = k.T, g = new T.Group(), M = k.clay('#a9adb6'), Ml = k.clay('#c9ccd3');
+  g.add(mk(k, k.sph(20), M, [0, .02 * s, 0], [.14 * s, .09 * s, .11 * s]));
+  g.add(mk(k, k.sph(16), Ml, [-.05 * s, .06 * s, .03 * s], [.08 * s, .05 * s, .07 * s]));
+  return g;
+}
+function buildPalm(T, k, o) { const g = palmTree(k, o.lean ?? 1); return g; }
+// 퀴즈 섬: 윗면 = 반지름 1 원판(y=0), 옆면 두께 th. 화면 타원 비율 ratio 가 되도록 renderScene tilt = asin(ratio)
+function buildIsland(T, k, o) {
+  const g = new T.Group(), th = o.th || .1;
+  const sand = k.clay('#f7e4b4'), cliff = k.clay('#d8b06f'), wet = k.clay('#bf9256');
+  g.add(mk(k, k.cyl(1, .99, th * .55, 160), cliff, [0, -th * .275, 0]));
+  g.add(mk(k, k.cyl(.99, .97, th * .45, 160), wet, [0, -th * .55 - th * .225, 0]));
+  g.add(mk(k, k.sph(72), sand, [0, -.004, 0], [1, .028, 1]));
+  // 가장자리 모래 둔덕
+  g.add(mk(k, k.G('islandRim', () => new T.TorusGeometry(1, .025, 10, 160)), k.clay('#efd59b'), [0, 0, 0], [.985, .985, .6], [PI / 2, 0, 0]));
+  const P = (x, z, obj) => { obj.position.x += x; obj.position.z += z; g.add(obj); return obj; };
+  for (const pl of o.palms || []) { const p = palmTree(k, pl.lean); p.scale.setScalar(pl.h); P(pl.x, pl.z, p); }
+  for (const r of o.rocks || []) { const q = rock(k, r.s); P(r.x, r.z, q); }
+  return g;
+}
+
+export const BUILDERS = { octo: buildOcto, crab: buildCrab, turtle: buildTurtle, puffer: buildPuffer, fan: buildFan, palm: buildPalm, island: buildIsland };
 // 그림 범위 (세계 단위): 모든 자세가 같은 범위·같은 발 기준점이라 자세를 바꿔도 크기·자리가 그대로
-export const RECTS = { octo: [-.86, -.1, .86, 1.42], crab: [-.92, -.1, .92, 1.3], turtle: [-.64, -.1, .64, 1.38], puffer: [-.62, -.1, .62, 1.12], fan: [-.72, -.12, .72, 1.08] };
+export const RECTS = { octo: [-.86, -.1, .86, 1.42], crab: [-.92, -.1, .92, 1.3], turtle: [-.64, -.1, .64, 1.38], puffer: [-.62, -.1, .62, 1.12], fan: [-.72, -.12, .72, 1.08], palm: [-.62, -.08, .82, 1.32] };
 /** 한 장 그리기 (캐시는 clay.js 줄). key 는 부르는 쪽이 opts 로 만든 문자열 */
 export function mascotImage(kind, opts = {}, ppu = 200) {
   const b = BUILDERS[kind]; if (!b) return Promise.resolve(null);
   const key = [kind, JSON.stringify(opts), ppu].join('|');
+  if (kind === 'island') { // 섬: 윗면 타원 비율에 맞춰 기울이고, 테두리 없이 (가장자리는 2D 파도가 감쌈)
+    const e = Math.asin(opts.ratio || .52), th = opts.th || .1;
+    return queueScene(key, (T, k) => b(T, k, opts), { rect: [-1.12, -(Math.sin(e) + th * Math.cos(e) + .06), 1.12, Math.sin(e) * .8 + .45], ppu, rotY: 0, tilt: e, sticker: false });
+  }
   return queueScene(key, (T, k) => b(T, k, opts), { rect: RECTS[kind], ppu, rotY: opts.back ? PI : (opts.rotY ?? (kind === 'fan' ? 0 : -.18)), tilt: opts.tilt ?? .14, band: opts.band ?? .03 });
 }
 export { renderScene };

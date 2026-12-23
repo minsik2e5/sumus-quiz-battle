@@ -71,6 +71,7 @@ button{font:inherit;border:0;cursor:pointer}
 #endv .sub{font-size:18px;font-weight:800;margin-top:8px}
 #endv .sc{color:#c9d7ea;margin-top:6px}
 </style>
+<link rel="stylesheet" href="/clay/candy.css">
 </head>
 <body>
 
@@ -213,7 +214,7 @@ function onPhase(prev) {
     $('#qtext').textContent = q.text || '문제를 잘 들어 보세요!';
     $('#qimg').classList.toggle('hidden', !q.image); if (q.image) $('#qimg').src = q.image;
     $('#olist').className = 'olist n' + q.options.length;
-    $('#olist').innerHTML = q.options.map((o, i) => `<div class="o" style="color:${ZC[i].fill}"><span class="n" style="background:${ZC[i].fill}">${i + 1}</span>${o.image ? `<img src="${o.image}" alt="">` : ''}<span class="t">${esc(o.text)}</span></div>`).join('');
+    $('#olist').innerHTML = q.options.map((o, i) => `<div class="o" style="color:${ZC[i].ink || ZC[i].fill}"><span class="n" style="background:${ZC[i].fill}">${i + 1}</span>${o.image ? `<img src="${o.image}" alt="">` : ''}<span class="t">${esc(o.text)}</span></div>`).join('');
     if (p === 'question') { phase.endsAtLocal = performance.now() + phase.remain; if (prev.phase !== 'question') buzz(40); }
   }
   if (p === 'reveal' && me) {
