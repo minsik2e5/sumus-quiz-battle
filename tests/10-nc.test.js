@@ -19,13 +19,13 @@ module.exports = [
     // 2: b·c 가 0.3초 차이로 (판정 시간 0.45초 안) → 둘 다 💥
     await sleep(100);
     const t = Date.now();
-    const c2 = waitFor(h, 'nc:claim', (x) => x.n === 2, 3000), mb = waitFor(b, 'nc:me', () => true, 3000);
+    const c2 = waitFor(h, 'nc:claim', (x) => x.n === 2, 3000), mb = waitFor(b, 'nc:me', () => true, 3000), rdP = waitFor(h, 'nc:round', () => true, 5000);
     press(b, t); await sleep(300); press(c, t + 300);
     const cr = await c2;
     assert.equal(cr.crash, true); assert.deepEqual([...cr.ids].sort(), [b.pid, c.pid].sort());
     const me = await mb; assert.equal(me.crash, true); assert.equal(me.out, true); assert.deepEqual(me.with, ['셋']);
     // 판 끝 → 1명 남음 → 결과
-    const rd = await waitFor(h, 'nc:round', () => true, 3000);
+    const rd = await rdP;
     assert.equal(rd.round, 1); assert.equal(rd.outs.length, 2);
     const end = await phaseOf(a, 'nc', (p) => p.phase === 'end', 9000);
     const res = end.result;

@@ -56,7 +56,7 @@ const KIND = {
   bk: { join: 'bk:join', resume: 'bk:resume', phase: 'bk:phase', roster: 'bk:roster', path: '/b' },
 };
 // PART 5~10 (minigame.js 공용 틀): 이벤트 이름이 모두 'xx:join' 꼴
-for (const [k, path] of [['tw', '/tp'], ['nc', '/np'], ['ch', '/cp']]) KIND[k] = { join: k + ':join', resume: k + ':resume', phase: k + ':phase', roster: k + ':roster', path };
+for (const [k, path] of [['tw', '/tp'], ['nc', '/np'], ['ch', '/cp'], ['rx', '/rp']]) KIND[k] = { join: k + ':join', resume: k + ':resume', phase: k + ':phase', roster: k + ':roster', path };
 
 // 수업 방 만들기 (홈 화면 역할)
 async function createSession(cfg) {

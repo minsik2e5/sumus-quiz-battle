@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#0b2a4a">
+<title>반응속도 결투 — SUMUS ISLAND</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
+<link rel="stylesheet" href="/g/theme.css">
+<link rel="stylesheet" href="/clay/candy.css">
+<style>
+#rx{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;padding:10px 12px calc(12px + env(safe-area-inset-bottom));gap:10px}
+#stat{width:100%;max-width:480px;display:flex;align-items:center;justify-content:space-between;font-weight:900;color:#fff;font-size:15px}
+#stat span{background:rgba(6,22,46,.7);border-radius:999px;padding:6px 12px}
+#stat b{color:#ffe15a}
+#stat span:empty{display:none}
+/* 큰 신호판 = 누르는 곳 */
+#pad{flex:1 1 0;min-height:0;width:100%;max-width:480px;border-radius:30px;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;color:#fff;font-weight:900;touch-action:none;-webkit-user-select:none;user-select:none;border:6px solid rgba(255,255,255,.85);box-shadow:0 10px 0 rgba(0,0,0,.3);background:#3a4256}
+#pad .e{font-size:min(30vw,130px);line-height:1}
+#pad .t{font-size:min(10vw,44px);margin-top:10px}
+#pad .s{font-size:min(4.6vw,18px);margin-top:10px;opacity:.92;font-weight:800;line-height:1.4;padding:0 12px}
+#pad.wait{background:radial-gradient(circle at 50% 35%,#ff6b81,#c81e3c 70%)}
+#pad.fake{background:radial-gradient(circle at 50% 35%,#6c9dff,#1f4fd1 70%)}
+#pad.go{background:radial-gradient(circle at 50% 35%,#7dffb0,#16a34a 70%)}
+#pad.done{background:radial-gradient(circle at 50% 35%,#ffe9a0,#d9a21b 75%);color:#3a2600}
+#pad.bad{background:radial-gradient(circle at 50% 35%,#5a2030,#2a0c14 75%)}
+#pad.idle{background:rgba(6,30,52,.88);border-color:var(--gold)}
+#pad.watch{background:rgba(6,30,52,.88);border-color:rgba(255,255,255,.3)}
+#pad.watch.go{background:radial-gradient(circle at 50% 35%,#4a9a6a,#1e5e3a 70%)}
+#pad.watch.wait{background:radial-gradient(circle at 50% 35%,#8a4050,#4a1824 70%)}
+#pad.watch.fake{background:radial-gradient(circle at 50% 35%,#40609a,#1a2c58 70%)}
+#pad ol{margin:6px 0 0;padding-left:22px;text-align:left;font-weight:800;font-size:min(3.9vw,15.5px);line-height:1.6}
+#duel{width:100%;max-width:480px;display:flex;justify-content:space-between;gap:8px;color:#fff;font-weight:900}
+#duel div{flex:1;background:rgba(6,22,46,.75);border-radius:16px;padding:8px 10px;text-align:center;font-size:15px}
+#duel div.me{outline:3px solid #ffe15a}
+#duel i{display:inline-block;width:14px;height:14px;border-radius:50%;border:2px solid #fff;margin:4px 2px 0}
+#duel i.on{background:#ffe15a}
+</style>
+</head>
+<body>
+<script src="/socket.io/socket.io.js"></script>
+<script src="/clay/av.js"></script>
+<script src="/common.js"></script>
+<script src="/g/phone-kit.js"></script>
+<script>
+'use strict';
+const $ = (s) => document.querySelector(s), esc = (s) => PK.esc(s);
+let sigN = 0, sigS = '', goT = 0, tapped = null, mine = null, round = 0;
+const secs = (ms) => (ms / 1000).toFixed(3) + '초';
+
+PK.init({
+  kind: 'rx', no: 8, title: '반응속도 결투', emoji: '⚡', warm: ['idle', 'happy', 'sad'], goText: '집중!',
+  onJoined: () => render(),
+  onPhase: (p, prev) => {
+    if (p.phase === 'play' && (prev !== 'play' || p.round !== round)) { round = p.round; tapped = null; mine = null; }
+    if (p.phase === 'lobby' || p.phase === 'ready') { tapped = null; mine = null; sigS = ''; }
+    if (p.phase === 'play' && p.sigN >= sigN) { if (p.sigN > sigN && p.sub === 'go') goT = performance.now(); sigN = p.sigN; sigS = p.sub; }
+    render();
+  },
+  onRoster: () => render(),
+  on: {
+    sig: (d) => {
+      if (d.n <= sigN && sigS === d.s) return;
+      if (d.round !== round) { round = d.round; tapped = null; mine = null; }
+      sigN = d.n; sigS = d.s;
+      if (d.s === 'go') { goT = performance.now(); paintPad(); PK.buzz(30); }
+      else render();
+    },
+    me: (d) => {
+      mine = d;
+      if (d.ms != null) { PK.sfx('great'); }
+      else if (d.early) { PK.fx(d.fake ? '🐟 속았다!' : '부정 출발!', 'red', d.final ? '이번 판은 상대 승' : '신호 전에 눌렀어요'); PK.sfx('out'); PK.buzz([80, 40, 160]); PK.flash(); }
+      else if (d.out) { PK.fx('탈락!', 'red', d.why === 'slow' ? '조금 늦었어요' : d.why === 'miss' ? '안 눌렀어요' : ''); PK.sfx('out'); PK.buzz(200); }
+      render();
+    },
+    round: () => render(),
+    final: () => { const m = me(); if (PK.phase.duel || true) PK.fx(m.state === 'in' ? '⚔ 결승 진출!' : '⚔ 결승!', 'gold'); PK.sfx('win'); },
+  },
+  endHead: (res, e, i) => { if (!e) return null; return { big: i === 0 ? '우승!' : e.finalist ? '준우승!' : e.late ? '다음엔 처음부터!' : `${i + 1}등`, sub: e.best != null ? `최고 ${secs(e.best)}` : '' }; },
+  endLine: (e) => `최고 ${e.best != null ? secs(e.best) : '-'} · 평균 ${e.avg != null ? secs(e.avg) : '-'} · 부정 출발 ${e.falses}`,
+  endStat: (x) => x.best != null ? secs(x.best) : '-',
+});
+$('#stage').insertAdjacentHTML('afterbegin', `<div id="rx"><div id="stat"><span id="stA"></span><span id="stB"></span></div><div id="duel" class="hidden"></div><div id="pad" class="idle"></div></div>`);
+const pad = $('#pad');
+pad.addEventListener('pointerdown', (e) => { e.preventDefault(); press(); });
+
+const me = () => PK.myInfo() || PK.me || {};
+const inField = () => { const p = PK.phase, m = me(); if (m.state !== 'in') return false; return !p.final || !p.duel || p.duel.ids.includes(PK.me.id); };
+function press() {
+  const p = PK.phase;
+  if (p.phase !== 'play' || tapped || !inField()) return;
+  if (sigS === 'go') { const ms = Math.round(performance.now() - goT); tapped = { ms }; PK.act('tap', { n: sigN, ms }); PK.buzz(20); }
+  else { tapped = { early: true }; PK.act('tap', { early: true, n: sigN }); }
+  paintPad();
+}
+function render() {
+  if (!PK.me) return;
+  const p = PK.phase, ph = p.phase, m = me();
+  $('#stA').innerHTML = ph === 'lobby' || ph === 'none' ? '⚡ 반응속도 결투' : p.final ? '⚔ 결승' : `남은 사람 <b>${p.aliveN}</b>명`;
+  $('#stB').innerHTML = m.best != null ? `내 최고 <b>${secs(m.best)}</b>` : '';
+  PK.chip(ph === 'play' || ph === 'break' ? (p.final ? `결승 ${p.duel ? p.duel.n : 1}판` : `ROUND ${p.round}`) : ph === 'ready' ? '준비!' : '반응속도');
+  const d = $('#duel');
+  if (p.final && p.duel && (ph === 'play' || ph === 'break')) {
+    d.classList.remove('hidden');
+    d.innerHTML = p.duel.ids.map(id => { const x = PK.roster.get(id) || {}, w = (p.duel.wins || {})[id] || 0; return `<div class="${id === PK.me.id ? 'me' : ''}">${esc(x.name || '?')}<br><i class="${w > 0 ? 'on' : ''}"></i><i class="${w > 1 ? 'on' : ''}"></i></div>`; }).join('<b style="align-self:center;color:#ffe15a">VS</b>');
+  } else d.classList.add('hidden');
+  paintPad();
+}
+function paintPad() {
+  const p = PK.phase, ph = p.phase, m = me();
+  const set = (cls, e, t, s) => { pad.className = cls; pad.innerHTML = `<div class="e">${e}</div><div class="t">${t}</div>${s ? `<div class="s">${s}</div>` : ''}`; };
+  if (ph === 'play') {
+    const watch = !inField();
+    if (watch) {
+      const fin = p.final && p.duel ? p.duel.ids.map(id => (PK.roster.get(id) || {}).name || '?').join(' vs ') : '';
+      return set('watch ' + sigS, sigS === 'go' ? '⚡' : sigS === 'fake' ? '🐟' : '✋', m.state !== 'in' ? (m.late ? '구경 중' : '탈락 — 구경 중') : '구경 중', fin ? `결승 ${esc(fin)}` : '친구들의 반응을 지켜봐요');
+    }
+    if (tapped && tapped.early) return set('bad', '❌', '부정 출발!', p.final ? '이번 판은 상대가 이겨요' : '신호 전에 눌렀어요');
+    if (tapped) return set('done', '⏱', secs(tapped.ms), '잘했어요! 다른 친구를 기다려요');
+    if (sigS === 'go') return set('go', '⚡', '탭!', '');
+    if (sigS === 'fake') return set('fake', '🐟', '…?', '');
+    return set('wait', '✋', '기다려…', '초록 ⚡ 이 뜨면 탭!');
+  }
+  if (ph === 'break') {
+    const res = (p.results || []).find(e => e.id === PK.me.id);
+    if (m.state !== 'in' && m.outRound === p.round) return set('bad', '😢', '탈락', m.why === 'slow' ? '조금 늦었어요 — 다음 게임에서!' : m.why === 'miss' ? '신호에 안 눌렀어요' : '부정 출발');
+    if (p.final && res) return set(p.winner === PK.me.id ? 'done' : 'idle', p.winner === PK.me.id ? '🏆' : p.winner ? '😤' : '🤝', p.winner === PK.me.id ? '이번 판 승!' : p.winner ? '이번 판 패' : '무효', res.early ? '부정 출발' : res.ms != null ? secs(res.ms) : '안 누름');
+    if (res && m.state === 'in') { const rk = (p.results || []).filter(e => e.ms != null && !e.early).findIndex(e => e.id === PK.me.id); return set('done', rk === 0 ? '🥇' : '😎', '통과!', `${res.ms != null ? secs(res.ms) : ''}${rk >= 0 ? ` · ${rk + 1}등` : ''}`); }
+    return set('watch', '⏸', '쉬는 시간', '잠시 뒤 다음 판');
+  }
+  if (ph === 'ready') return set('idle', '⚡', '곧 시작!', '빨강일 땐 기다리고, 초록 ⚡ 에 탭!');
+  if (ph === 'lobby' || ph === 'none') {
+    pad.className = 'idle';
+    pad.innerHTML = `<div class="t" style="color:#ffe15a">⚡ 반응속도 결투</div><ol>
+      <li><b style="color:#ff8a9a">빨강 ✋</b> 일 때는 기다려요</li>
+      <li><b style="color:#7dffb0">초록 ⚡</b> 이 뜨면 이 판을 가장 빨리 탭!</li>
+      <li>미리 누르면 <b style="color:#ff8a9a">부정 출발 → 탈락</b></li>
+      <li>${(p.cfg || {}).fake === false ? '판마다 느린 30%가 빠져요' : '<b style="color:#9cc0ff">파랑 🐟</b> 은 가짜! 누르면 탈락'}</li>
+      <li>2명이 남으면 큰 화면에서 1:1 결승</li></ol>`;
+    return;
+  }
+  set('idle', '⚡', '', '');
+}
+</script>
+</body>
+</html>

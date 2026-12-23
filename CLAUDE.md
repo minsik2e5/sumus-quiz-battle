@@ -20,6 +20,7 @@
   - PART 5 줄다리기 `/tw` · `/tp` — `tw.js`, `docs/tw-protocol.md`
   - PART 6 눈치게임 `/nc` · `/np` — `nc.js`, `docs/nc-protocol.md`
   - PART 7 의자 뺏기 `/ch` · `/cp` — `ch.js`, `docs/ch-protocol.md` (음악은 선생님 PC 에서 합성)
+  - PART 8 반응속도 결투 `/rx` · `/rp` — `rx.js`, `docs/rx-protocol.md` (반응 시간은 폰이 직접 잼)
 - 캐릭터: 말랑 워드 레이스(`word-race` 브랜치)의 3D 클레이 동물을 `public/clay/` 에 복사해 씀. `public/clay/av.js`(AV.draw: three.js 로 자세별 그림을 한 번 만들어 2D 캔버스에 drawImage, 휴대폰 게임 중에는 lazy 로 새 그림 안 만듦), 꾸미기 화면 `/avatar`(public/avatar.html + clay/editor.js, 아이템 전부 열림), 학생 폰 localStorage `sumus-island-av` → 입장 때 `av` 로 보냄 → 서버 `avatar.js` cleanAv 로 정리해 roster·결과·리그에 실어 보냄(봇은 randomAv)
 - 공용: `public/common.js`(IQ.makeClock 서버 시계, 스냅샷 보간, drawChar), `public/session-bar.js`(게임 전환 막대), `public/ceremony.js`(공용 시상식 CEREMONY.show)
 - 오늘의 리그: server.js `setupLeague` + `public/league.js`(선생님) + `public/league-phone.js`(학생). 순위 점수 10/8/6/상위30% 4/참가 2, 중간에 멈춘 판은 기본 미반영

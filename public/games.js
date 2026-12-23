@@ -18,6 +18,10 @@ window.SUMUS_GAMES = (() => {
       cfg: 'sumus-ch:cfg', title: '의자 뺏기', defaults: { cut: 'auto', early: 'slow', fake: 'on' },
       set: [{ k: 'cut', label: '못 앉는 사람', opts: [['auto', '여럿 (25%)'], ['one', '한 명씩']] }, { k: 'early', label: '먼저 누르면', opts: [['slow', '1초 늦게'], ['out', '바로 탈락']] }, { k: 'fake', label: '가짜 멈춤', opts: [['on', '있음'], ['off', '없음']] }],
       hint: (c) => `음악이 멈추면 폰의 조개 의자를 탭! 의자는 사람보다 ${c.cut === 'one' ? '하나' : '25%'} 적어요. 음악 중에 누르면 ${c.early === 'out' ? '탈락' : '1초 늦게 앉아요'}.` },
+    { id: 'rx', no: 8, label: '반응속도', emoji: '⚡', host: '/rx', phone: '/rp', key: 'sumus-rx:host', ev: 'rx:phase', busy: ['ready', 'play', 'break'],
+      cfg: 'sumus-rx:cfg', title: '반응속도 결투', defaults: { fake: 'on' },
+      set: [{ k: 'fake', label: '가짜 신호', opts: [['on', '있음 (2판부터)'], ['off', '없음']] }],
+      hint: (c) => `⚡ 신호가 뜨면 가장 빨리 탭! 신호 전에 누르면 탈락${c.fake === 'off' ? '' : ', 🐟 가짜 신호도 조심'}. 판마다 느린 30%가 빠지고 2명이 남으면 1:1 결승.` },
   ];
   L.byId = (id) => L.find(g => g.id === id);
   L.cur = () => { const p = location.pathname.replace(/\/+$/, '') || '/'; return L.find(g => g.host === p) || L[0]; };

@@ -14,6 +14,7 @@ const MINI = [
   ['tw', require('./tw'), '/tp', '/tw'],
   ['nc', require('./nc'), '/np', '/nc'],
   ['ch', require('./ch'), '/cp', '/ch'],
+  ['rx', require('./rx'), '/rp', '/rx'],
 ];
 
 const PORT = process.env.PORT || 3000;
@@ -85,7 +86,7 @@ const rooms = new Map();
 const rand = (a, b) => a + Math.random() * (b - a);
 const uid = () => Math.random().toString(36).slice(2, 10);
 
-const MAX_ROOMS = 300; // 장난으로 방을 끝없이 만들어 서버가 멈추지 않게
+const MAX_ROOMS = 150; // 방 번호 수 상한 — 장난으로 방을 끝없이 만들어 서버가 멈추지 않게
 const FULL = { ok: false, error: '지금은 방을 더 열 수 없습니다. 잠시 후 다시 시도해 주세요.' };
 
 // ───────── 수업 방(세션): 한 방 번호에 PART 1·2·3 방이 함께 묶여 있음 ─────────
@@ -94,7 +95,8 @@ const sessions = new Map(); // pin → { key, active: 'quiz'|'mg'|'jr', cfgs: { 
 const KINDS = {};           // 게임 종류별 정보 (아래에서 채움)
 const kindList = () => Object.keys(KINDS);
 function newPin() {
-  if (kindList().reduce((n, k) => n + KINDS[k].rooms.size, 0) >= MAX_ROOMS) return null;
+  const pins = new Set(sessions.keys()); for (const k of kindList()) for (const p of KINDS[k].rooms.keys()) pins.add(p);
+  if (pins.size >= MAX_ROOMS) return null; // 방 번호(수업 방) 수로 셈 — 게임이 늘어도 열 수 있는 수업 방 수는 그대로
   for (let k = 0; k < 500; k++) {
     const p = String(Math.floor(1000 + Math.random() * 9000));
     if (!sessions.has(p) && !kindList().some(kk => KINDS[kk].rooms.has(p))) return p;
