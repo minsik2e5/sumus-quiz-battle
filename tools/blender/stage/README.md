@@ -1,0 +1,17 @@
+# 고화질 무대 굽기 (블렌더 Cycles)
+
+사용자가 고른 새 무대 시안 = `tools/blender/ref/stage/*.jpg`. 그 그림을 만든 코드가 여기 있다.
+
+- `kit.py` — 재질(clay·wood·sand_mat), 도형(ball·cyl·box·torus·tube·poly), 자연물(palm·bush·flower·rock·cloud·shell·starfish·far_isle), 바다 `sea(shores=...)`, 섬 `island`, 장식(flag·bunting·bulbs·balloon), 캐릭터 `animal(이름, x, y, 크기, 회전, z, 표정)`, 카메라 `look`, 하늘·해 `sky`·`sun`, `render`
+- `scenes.py` — 게임별 장면 함수. 시안이라 캐릭터·공·줄까지 들어 있고, 카메라가 실제 게임 화면과 다르다
+- `models.tar.xz` — 게임 캐릭터·마스코트 GLB (처음 실행할 때 `.work/` 에 풀림, git 에 안 올림)
+
+준비: `python3.11 -m venv` 또는 uv 로 만든 환경에 `pip install bpy==4.2.0 fonttools brotli` (시스템 블렌더 4.0 은 노이즈 제거가 없음)
+미리보기: `TH=2 python scenes.py bk 640 8` (1분 안쪽) · 확정: 1920×1080, 샘플 32 이상, 백그라운드로
+
+## 게임에 넣을 때
+1. 구운 그림에는 **움직이지 않는 것만** 넣는다. 캐릭터·공·줄·점수판·신호등 불빛처럼 바뀌는 것은 지금처럼 실시간으로 그린다
+2. 카메라는 시안이 아니라 **게임의 좌표 계산(투영)에 맞춘다**. 바닥 선·골대·트랙·칸이 게임 판정 위치와 1~2px 안에서 맞아야 한다
+3. 화면 비율이 달라도 잘리지 않게: 게임에 필요한 부분은 가운데 두고 바깥은 넉넉히 굽는다. 바다·하늘과 섬·무대를 나눠 구워도 된다
+4. 저장은 `public/img/baked/<게임>/<조각>.webp` (한 장 300KB 안쪽), 화면에서는 `public/clay/baked.js` 의 `BAKED.get()`·`BAKED.cover()`. 그림이 없거나 `?bake=0` 이면 지금 배경이 그대로 나와야 한다
+5. 빛 방향·바다색은 시안과 같게: 해 `sun((-5,-5,8))` 왼쪽 앞 위, 바다 `#8ff0e0 → #3cc9d6 → #2aa3d8`. 실시간 캐릭터의 그림자 방향도 여기에 맞춘다
