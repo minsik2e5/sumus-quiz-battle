@@ -405,16 +405,25 @@
   const MBASE = { octo: { hat: 'band', restBoot: true, frames: 6 }, crab: { restBoot: true, y: 0.42 }, turtle: {}, puffer: {} };
   const warmed = {};
   const poseOf = (kind, mood, back) => { const base = Object.assign({}, MBASE[kind], DAY ? { set: 'mg' } : null); return back ? Object.assign(base, { back: true }) : Object.assign(base, { mood }, kind === 'crab' && mood === 'happy' ? { claws: { L: 'up', R: 'up' } } : null); };
+  // 미리 뽑아 둔 선수 그림 한 장 (tools/bake-bk-strikers.js): 실시간 그림이 아직일 때도 첫 슛부터 점토 선수가 나오게. top = 머리 꼭대기 높이(G 배)
+  const SHEET = { w: 530, h: 385, ax: 230, ay: 360, ppu: 300, row: { octo: 0, crab: 1, turtle: 2, puffer: 3 } }, TOP = { octo: 1.04, crab: 1.12, turtle: 1.19, puffer: 1.02 };
+  const sheet = () => (DAY && window.BAKED ? BAKED.get('bk/strikers') : null);
+  function warmStriker(kind, G) {
+    const wk = kind + Math.round(G / 8) + DAY; if (!window.MASCOT || warmed[wk] || (sheet() && window.AV && AV.pending())) return; warmed[wk] = 1;   // 구운 그림이 있으면 급하지 않으니 골키퍼 그림부터
+    MASCOT.warm(kind, [poseOf(kind, 'idle', true), poseOf(kind, 'focus'), poseOf(kind, 'happy'), poseOf(kind, 'sad'), poseOf(kind, 'idle')], G);
+  }
+  const warmStrikers = (G) => { for (const k of Object.keys(MBASE)) warmStriker(k, G); };   // 대기실에서 네 선수 모두 미리
   function bodySprite(g, kind, G, t, o, kick) {
-    if (!window.MASCOT) return false;
-    const wk = kind + Math.round(G / 8) + DAY;
-    if (!warmed[wk]) { warmed[wk] = 1; MASCOT.warm(kind, [poseOf(kind, 'idle', true), poseOf(kind, 'idle'), poseOf(kind, 'focus'), poseOf(kind, 'happy'), poseOf(kind, 'sad')], G); }
-    const pose = poseOf(kind, o.mood || 'idle', !!o.back);
-    if (!MASCOT.ready(kind, pose)) return false;
+    if (!window.MASCOT && !sheet()) return false;
+    warmStriker(kind, G);
+    const pose = poseOf(kind, o.mood || 'idle', !!o.back), live = !!window.MASCOT && MASCOT.ready(kind, pose), im = live ? null : sheet();
+    if (!live && !im) return false;
     if (o.back) kick();
     const p = kind === 'puffer' ? 1 + 0.22 * (o.puff || 0) : 1, cy = -G * 0.62;
     g.save(); if (p !== 1) { g.translate(0, cy); g.scale(p, p); g.translate(0, -cy); }
-    MASCOT.draw(g, kind, pose, 0, 0, G, { t }); g.restore();
+    if (live) MASCOT.draw(g, kind, pose, 0, 0, G, { t });
+    else { const S = SHEET, k = G / S.ppu; g.drawImage(im, (o.back ? 0 : o.mood === 'happy' ? 2 : 1) * S.w, S.row[kind] * S.h, S.w, S.h, -S.ax * k, -S.ay * k, S.w * k, S.h * k); }
+    g.restore();
     if (!o.back) kick();
     return true;
   }
@@ -578,13 +587,13 @@
   }
   const SPECIES = { octo, crab, turtle, puffer };
   function drawStriker(g, kind, x, y, G, t, o) {
-    const fn = SPECIES[kind] || octo, mir = o.mir || 1, sx = Math.max(0.06, o.sx == null ? 1 : o.sx), lean = o.lean || 0, hop = o.hop || 0;
+    const fn = SPECIES[kind] || octo, mir = o.mir || 1, sc = o.s || 1, sx = Math.max(0.06, o.sx == null ? 1 : o.sx) * sc, lean = o.lean || 0, hop = o.hop || 0;
     const yy = y - hop;
     let kx, ky;
-    if (o.boot) { const dx = o.boot[0] - x, dy = o.boot[1] - yy, c = Math.cos(-lean), s = Math.sin(-lean); kx = (dx * c - dy * s) / (sx * mir); ky = dx * s + dy * c; }
+    if (o.boot) { const dx = o.boot[0] - x, dy = o.boot[1] - yy, c = Math.cos(-lean), s = Math.sin(-lean); kx = (dx * c - dy * s) / (sx * mir); ky = (dx * s + dy * c) / sc; }
     else { kx = G * 0.3; ky = -G * 0.03; }
-    noShadow = DAY && !!window.MASCOT && MASCOT.ready(kind, poseOf(kind, o.mood || 'idle', !!o.back));   // 구운 마스코트 그림에는 바닥 그림자가 들어 있음
-    g.save(); g.translate(x, yy); if (lean) g.rotate(lean); g.scale(sx * mir, 1);
+    noShadow = DAY && (!!sheet() || !!window.MASCOT && MASCOT.ready(kind, poseOf(kind, o.mood || 'idle', !!o.back)));   // 구운 마스코트 그림에는 바닥 그림자가 들어 있음
+    g.save(); g.translate(x, yy); if (lean) g.rotate(lean); g.scale(sx * mir, sc);
     if (o.alpha != null) g.globalAlpha = o.alpha;
     fn(g, G, t, o, kx, ky);
     g.restore();
@@ -646,5 +655,5 @@
     g.restore();
   }
 
-  window.BKART = { setDay, setLayout, zOf, gy, sc, latK, px, bxs, gp, sstep, buildBg, buildNet, buildFrame, drawNet, buildBall, goalieSprite, drawStriker, drawFan, star, crown, textSprite, boot };
+  window.BKART = { setDay, setLayout, zOf, gy, sc, latK, px, bxs, gp, sstep, buildBg, buildNet, buildFrame, drawNet, buildBall, goalieSprite, drawStriker, warmStrikers, STRIKER_TOP: TOP, drawFan, star, crown, textSprite, boot };
 })();
