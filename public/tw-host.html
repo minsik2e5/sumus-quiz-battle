@@ -401,7 +401,7 @@ const BK = (() => {
 /* BK_END */
 // 구운 무대를 쓰면 카메라·빛도 구운 그림과 같게 (원근, 왼쪽 앞 위의 해)
 if (BKOK && window.LIVE3D) LIVE3D.init({ kind: 'tw', under: cv, camera: BK.camera, shadow: { opacity: 0.3, color: '#3a2a3a', maxR: 11 },
-  light: (L) => { L.sun.position.set(-5, 8, 5); L.sun.intensity = 3.1; L.sun.color.set('#fff0d2'); L.hemi.intensity = 0.75; L.fill.position.set(5, 3, 5); L.rim.intensity = 1.4; } });
+  light: 'day' });
 else HK.live3d(cv, { elev: 24 });
 
 function layout() {

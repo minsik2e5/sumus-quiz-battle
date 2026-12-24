@@ -1,6 +1,6 @@
 // live3d.js — 실시간 3D 캐릭터 무대 불러오기 (classic 스크립트). 실제 일은 /clay/live3d-core.js
 // 게임에서 쓰는 법 (선생님 화면):
-//   LIVE3D.init({ kind, under: 게임캔버스, camera(H3, W, H, P) → THREE 카메라, light(L, T) })
+//   LIVE3D.init({ kind, under: 게임캔버스, camera(H3, W, H, P) → THREE 카메라, light: 'day'|'sunset'|'night' (시안과 같은 빛, looks.js) })
 //   매 프레임: const oc = LIVE3D.begin(W, H, DPR, 카메라값);   // 3D 켜져 있으면 위 2D 캔버스(이름표·효과용), 아니면 null
 //              if (!LIVE3D.put(id, av, { x, y, s, lift, face, mood, rot })) 예전처럼 2D 로 그림
 //              LIVE3D.end();
@@ -17,6 +17,7 @@
     get on() { return !!core && core.on; },
     get api() { return core; },
     init(opts) {
+      if (window.AV) AV.look = opts.light && (opts.light.look || typeof opts.light === 'string') ? opts.light.look || opts.light : 'day';   // 2D 그림 캐릭터도 같은 빛깔로 (3D 를 안 쓰는 PC 에서도)
       if (!want || pending || failed) return;
       pending = import('/clay/live3d-core.js').then((m) => {
         try { core = m.create(q === 'force' ? { ...opts, auto: false, fallback: false } : opts); } catch (e) { failed = true; console.warn('[LIVE3D] 시작 실패', e); }

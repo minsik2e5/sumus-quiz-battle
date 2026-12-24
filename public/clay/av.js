@@ -108,7 +108,7 @@ window.AV = (() => {
   }
 
   // ── 만든 그림 남겨 두기 (IndexedDB) ── 게임을 바꿀 때마다(화면이 새로 열림) 처음부터 다시 만들지 않게
-  // 캐릭터 그림 코드(clay.js·items.js·av.js)가 바뀌면(서버가 주는 ETag 로 앎) 싹 비우고 새로 만든다. 저장을 못 하는 브라우저면 그냥 예전처럼.
+  // 캐릭터 그림 코드(clay.js·items.js·looks.js·av.js)가 바뀌면(서버가 주는 ETag 로 앎) 싹 비우고 새로 만든다. 저장을 못 하는 브라우저면 그냥 예전처럼.
   const DISK = (() => {
     const MAX = coarse ? 300 : 3000; let db = null, state = 'wait', wait = [];   // wait → (slow) → on | off
     const free = (l) => { l.forEach((j) => { j.ready = true; }); pump(); };
@@ -117,7 +117,7 @@ window.AV = (() => {
       if (!window.indexedDB || /[?&]avcache=0/.test(location.search)) return finish('off');
       setTimeout(() => finish('slow'), 1500);   // 늦으면 기다리지 않고 만들기 시작 (열리면 그때부터 씀)
       try {
-        const ver = Promise.all(['clay.js', 'items.js', 'av.js'].map((f) => fetch('/clay/' + f, { method: 'HEAD', cache: 'no-cache' }).then((r) => (r.ok && r.headers.get('etag')) || Promise.reject(new Error('no etag')))));
+        const ver = Promise.all(['clay.js', 'items.js', 'looks.js', 'av.js'].map((f) => fetch('/clay/' + f, { method: 'HEAD', cache: 'no-cache' }).then((r) => (r.ok && r.headers.get('etag')) || Promise.reject(new Error('no etag')))));
         const d = await new Promise((ok, no) => { const r = indexedDB.open('sumus-av', 1); r.onupgradeneeded = () => { r.result.createObjectStore('img', { keyPath: 'k' }).createIndex('t', 't'); r.result.createObjectStore('meta'); }; r.onsuccess = () => ok(r.result); r.onerror = r.onblocked = () => no(r.error); });
         const v = (await ver).join('|'), tx = d.transaction(['img', 'meta'], 'readwrite'), im = tx.objectStore('img'), me = tx.objectStore('meta');
         await new Promise((ok, no) => {
@@ -160,8 +160,8 @@ window.AV = (() => {
 
   // ── 임시 그림 ── 미리 구운 '동물 12 × 색 10' 한 장 (tools/bake-av.js). 꾸미기는 없지만 동물·색은 맞다. 진짜 그림이 되면 바뀐다
   const STAND = {
-    idle: { cw: 125, ch: 153, wh: [[117, 119], [117, 151], [119, 124], [112, 115], [112, 131], [117, 117], [117, 115], [117, 118], [121, 135], [117, 117], [123, 115], [117, 116]] },
-    back: { cw: 125, ch: 141, wh: [[115, 108], [115, 139], [114, 110], [111, 104], [111, 119], [115, 107], [115, 102], [115, 107], [121, 123], [115, 106], [123, 104], [115, 105]] },
+    idle: { cw: 125, ch: 153, wh: [[117, 119], [117, 151], [119, 124], [112, 115], [112, 131], [117, 117], [117, 115], [117, 118], [121, 135], [117, 117], [123, 113], [117, 116]] },
+    back: { cw: 125, ch: 141, wh: [[115, 108], [115, 139], [114, 109], [111, 104], [111, 120], [115, 107], [115, 104], [115, 107], [121, 123], [115, 106], [123, 104], [115, 105]] },
   };
   const SHEET = {};
   /** 임시 그림 (없으면 null). 선생님 화면만 (테두리 없는 그림이라 휴대폰 화면의 스티커 그림과 다르고, 휴대폰은 받을 양도 아낌) */
@@ -200,6 +200,25 @@ window.AV = (() => {
     g.drawImage(src, x, y, bw, bh, m, m, bw, bh);
     return { img, bx: 0, by: 0, bw, bh, m };
   }
+  // ── 빛깔 ── 그림은 낮 빛으로 한 벌만 만들고, 노을(줄넘기)·밤(시상식)은 그 그림에 색을 한 겹 입힌다 (장마다 처음 한 번, 1ms 안쪽)
+  //   LIVE3D.init({ light: 'sunset' }) 이 화면 전체 빛깔을 정하고(AV.look), 시상식처럼 잠깐 다른 빛은 AV.withLook('night', () => 그리기)
+  // mul = [밝은 쪽(왼쪽 위), 그늘 쪽(오른쪽 아래)] 곱하는 색, add = 그늘에 더하는 색
+  const TONE = { sunset: { mul: ['#ffeedd', '#ffdacb'], add: '#0a0203' }, night: { mul: ['#fff3e6', '#e0c0c8'], add: '#04020a' } };
+  let look = 'day', over = null;
+  function paint(im, name) {
+    const N = TONE[name], w = im.width, h = im.height, c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d');
+    g.drawImage(im, 0, 0); const q = g.createLinearGradient(w * .25, h * .1, w * .8, h * .95); q.addColorStop(0, N.mul[0]); q.addColorStop(1, N.mul[1]);
+    g.globalCompositeOperation = 'multiply'; g.fillStyle = q; g.fillRect(0, 0, w, h);
+    g.globalCompositeOperation = 'lighter'; g.fillStyle = N.add; g.fillRect(0, 0, w, h);
+    g.globalCompositeOperation = 'destination-in'; g.drawImage(im, 0, 0); return c;
+  }
+  function toned(sp) {
+    const want = over || look, was = sp.tone || 'day';
+    if (want === was || !SOFT || !TONE[want]) return sp.img;
+    if (over) return (sp.ov ||= {})[want] || (sp.ov[want] = paint(sp.img, want));
+    sp.img = paint(sp.img, want); sp.tone = want; return sp.img;   // 화면 전체 빛깔이면 바꿔 끼움 (두 벌을 들고 있지 않게)
+  }
+  function withLook(name, fn) { const o = over; over = name; try { return fn(); } finally { over = o; } }
   /** 준비된 그림 (모자라면 더 큰 그림을 만들기 시작). px = 화면에 그려질 키(실제 픽셀) */
   // 'happy#1' = happy 자세의 손동작 둘째 장
   function poseOpts(pose) {
@@ -277,12 +296,12 @@ window.AV = (() => {
       const [rx, ry, rw, rh] = sp.f, z = fr.zoom || 1.3, S = h * FIT / rh;
       const fx = (fr.f[0] - .5) * z + .5, fy = (fr.f[1] - .5) * z + .5, fw = fr.f[2] * z, fh = fr.f[3] * z, m = fr.m * fw * S / fr.bw;
       ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';
-      ctx.drawImage(fr.img, (fx - rx - rw / 2) * S - m, (fy - ry - rh) * S - m, fw * S + m * 2, fh * S + m * 2);
+      ctx.drawImage(toned(fr), (fx - rx - rw / 2) * S - m, (fy - ry - rh) * S - m, fw * S + m * 2, fh * S + m * 2);
     } else if (sp) {
       const H = h * FIT, k = H / sp.bh, w = sp.bw * k;
       ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';
       const m = sp.m, q = m * k;
-      ctx.drawImage(sp.img, sp.bx, sp.by, sp.bw + m * 2, sp.bh + m * 2, -w / 2 - q, -H - q, w + q * 2, H + q * 2);
+      ctx.drawImage(toned(sp), sp.bx, sp.by, sp.bw + m * 2, sp.bh + m * 2, -w / 2 - q, -H - q, w + q * 2, H + q * 2);
     } else blob(ctx, s, 0, 0, h * FIT);
     ctx.restore();
     return y - h * sy;
@@ -334,5 +353,5 @@ window.AV = (() => {
     };
   }
 
-  return { soft: SOFT, get anim() { return anim; }, set anim(v) { anim = !!v; }, get hideBlob() { return hideBlob; }, set hideBlob(v) { hideBlob = !!v; }, get hold() { return hold; }, set hold(v) { if (hold === !!v) return; hold = !!v; if (!hold) pump(); }, stand, trim, ANIM, KEY, ANIMALS, NAMES, PALETTE, POSES, isSpec, load, save, mine, random, of, colorOf, hexOf, sprite, warm, pending, draw, aspect, fill, mount, hash };
+  return { soft: SOFT, get look() { return look; }, set look(v) { look = v === 'day' || TONE[v] ? v : 'day'; }, withLook, get anim() { return anim; }, set anim(v) { anim = !!v; }, get hideBlob() { return hideBlob; }, set hideBlob(v) { hideBlob = !!v; }, get hold() { return hold; }, set hold(v) { if (hold === !!v) return; hold = !!v; if (!hold) pump(); }, stand, trim, ANIM, KEY, ANIMALS, NAMES, PALETTE, POSES, isSpec, load, save, mine, random, of, colorOf, hexOf, sprite, warm, pending, draw, aspect, fill, mount, hash };
 })();

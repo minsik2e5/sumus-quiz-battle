@@ -4,10 +4,11 @@
 // 화면 좌표 → 세계: 게임이 준 카메라에서 바닥(y=0)으로 광선을 쏴 맞춘다. 그래서 정사영·원근 카메라 모두 같은 방식.
 import * as T from './three.module.min.js';
 import { RoomEnvironment } from './RoomEnvironment.js';
-import { clayLook, buildAvatar, randomAvatar } from './clay.js';
+import { clayLook, clayKit, buildAvatar, randomAvatar } from './clay.js';
 import { H3 } from './backdrop3d.js';
 import { makeMotion } from './motion.js';
 import { optimizeAvatar } from './live.js';
+import { lookOn, soften } from './looks.js';
 
 // 화질 단계: 그림 배율, 그림자
 const LEVELS = [
@@ -21,7 +22,8 @@ export function create(opts) {
   const { under, camera, light, shadow = {}, debug = false } = opts;
   const gl = document.createElement('canvas'), ov = document.createElement('canvas');
   const css = 'position:fixed;inset:0;width:100%;height:100%;pointer-events:none;display:block';
-  gl.style.cssText = css + ';filter:saturate(1.06) contrast(1.03)'; ov.style.cssText = css;
+  const look = typeof light === 'string' || (light && light.look) ? light : null;   // 시안과 같은 빛 묶음(looks.js). 함수면 예전 방식(구운 배경이 없을 때)
+  gl.style.cssText = css + (look ? '' : ';filter:saturate(1.06) contrast(1.03)'); ov.style.cssText = css;
   if (opts.z != null) { gl.style.zIndex = opts.z; ov.style.zIndex = opts.z; }
   under.insertAdjacentElement('afterend', gl); gl.insertAdjacentElement('afterend', ov);
   const octx = ov.getContext('2d');
@@ -32,14 +34,17 @@ export function create(opts) {
   const scene = new T.Scene();
   const L = clayLook(T, renderer, scene, RoomEnvironment, { shadow: true, shadowSize: 2048 });
   scene.add(L.sun.target);
-  if (light) light(L, T);
+  if (look) lookOn(T, renderer, L, look); else if (light) light(L, T);
   const sunDir = L.sun.position.clone().normalize();
   // 그림자 받는 투명 바닥 (구운 배경 위에 그림자만 얹힘)
   const ground = new T.Mesh(new T.PlaneGeometry(400, 400), new T.ShadowMaterial({ opacity: shadow.opacity ?? .26, color: new T.Color(shadow.color || '#3a1a10') }));
   ground.rotation.x = -Math.PI / 2; ground.position.y = shadow.y ?? 0; ground.receiveShadow = true; ground.renderOrder = -1; scene.add(ground);
+  const noSun = !!look && shadow.opacity === 0;   // 바닥 그림자를 게임이 직접 그리는 곳(시상식)
+
 
   let W = 0, H = 0, DPR = 1, camKey = '', cam = null, lvl = 0;
   const actors = new Map(), queue = [], failedBuild = new WeakSet();
+  const contact = look && !noSun ? contactShadow(shadow) : null;
   const ray = new T.Raycaster(), plane = new T.Plane(new T.Vector3(0, 1, 0), 0), v2 = new T.Vector2(), hit = new T.Vector3(), tmp = new T.Vector3();
   const stats = { fps: 60, frames: 0, t0: performance.now(), slow: 0, bad: 0, last: performance.now(), drawn: 0 };
   const api = { on: true, level: 0, octx, gl, ov, stats, actors, scene, T };
@@ -49,16 +54,18 @@ export function create(opts) {
     renderer.setPixelRatio(DPR * Lv.scale);
     renderer.setSize(W, H, false);
     const shOn = Lv.shadow > 0;
-    if (renderer.shadowMap.enabled !== shOn || (shOn && (renderer.shadowMap.type === T.PCFSoftShadowMap) !== !!Lv.soft)) {
-      renderer.shadowMap.enabled = shOn; renderer.shadowMap.type = Lv.soft ? T.PCFSoftShadowMap : T.PCFShadowMap;
+    const type = Lv.soft || look ? T.PCFSoftShadowMap : T.PCFShadowMap, size = look ? L.sun.shadow.mapSize.x : Lv.shadow;   // 새 빛의 그림자 크기는 hug 가 정함
+    if (renderer.shadowMap.enabled !== shOn || (shOn && renderer.shadowMap.type !== type)) {
+      renderer.shadowMap.enabled = shOn; renderer.shadowMap.type = type;
       scene.traverse((m) => { if (m.material) m.material.needsUpdate = true; });
     }
-    if (shOn && L.sun.shadow.mapSize.x !== Lv.shadow) { L.sun.shadow.mapSize.set(Lv.shadow, Lv.shadow); if (L.sun.shadow.map) { L.sun.shadow.map.dispose(); L.sun.shadow.map = null; } }
-    ground.visible = shOn;
+    if (shOn && L.sun.shadow.mapSize.x !== size) { L.sun.shadow.mapSize.set(size, size); if (L.sun.shadow.map) { L.sun.shadow.map.dispose(); L.sun.shadow.map = null; } }
+    ground.visible = shOn && !noSun;
     api.level = lvl;
   }
   // 해 그림자 상자를 지금 화면에 보이는 바닥에 맞춤
   function fitShadow() {
+    if (look) { box.r = 0; return; }   // 새 빛: 매 장면 캐릭터가 선 자리에 맞춤 (hug)
     const pts = [[-1, -1], [1, -1], [-1, 1], [1, 1], [0, 0]].map(([x, y]) => { v2.set(x, y); ray.setFromCamera(v2, cam); return ray.ray.intersectPlane(plane, new T.Vector3()) || new T.Vector3(); });
     const c = new T.Vector3(); let r = 4;
     // 화면 가운데 아래쪽 바닥을 중심으로, 너무 먼 곳(수평선 근처)은 잘라냄
@@ -68,6 +75,44 @@ export function create(opts) {
     L.sun.target.position.copy(c); L.sun.position.copy(c).addScaledVector(sunDir, far);
     sc.left = sc.bottom = -r; sc.right = sc.top = r; sc.near = .5; sc.far = far * 2.2; sc.updateProjectionMatrix();
     const sh = L.sun.shadow; sh.radius = 4; sh.bias = -.0005; sh.normalBias = .03;
+  }
+
+  // 그림자 상자·그림자 받는 바닥을 캐릭터가 모인 곳에만 맞춤 (화면 전체를 계산하지 않아 가볍고, 그림자는 더 곱다)
+  // 상자는 모자라거나 너무 클 때만 다시 잡는다: 매번 바꾸면 그림자 가장자리가 자글거림
+  const box = { x: 0, z: 0, r: 0 };
+  function hug() {
+    let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9, h = 0, top = 0;
+    for (const a of actors.values()) { if (!a.seen || !a.api || !a.api.group.visible) continue; const p = a.api.group.position, t = a.api.group.scale.x * a.h0; x0 = Math.min(x0, p.x); x1 = Math.max(x1, p.x); z0 = Math.min(z0, p.z); z1 = Math.max(z1, p.z); h = Math.max(h, t); top = Math.max(top, p.y + t); }
+    if (!h) { if (contact) contact.count = 0; return; }
+    const len = top * Math.hypot(sunDir.x, sunDir.z) / sunDir.y, sx = -sunDir.x / Math.hypot(sunDir.x, sunDir.z), sz = -sunDir.z / Math.hypot(sunDir.x, sunDir.z);   // 그림자가 뻗는 길이·쪽
+    if (contact) contact.fit();
+    if (!ground.visible && !noSun) return;
+    const gx0 = x0 + Math.min(0, sx * len) - h, gx1 = x1 + Math.max(0, sx * len) + h, gz0 = z0 + Math.min(0, sz * len) - h, gz1 = z1 + Math.max(0, sz * len) + h;
+    ground.scale.set((gx1 - gx0) / 400, (gz1 - gz0) / 400, 1); ground.position.set((gx0 + gx1) / 2, ground.position.y, (gz0 + gz1) / 2);
+    const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, need = Math.min(shadow.maxR ?? 30, Math.hypot(x1 - x0, z1 - z0) / 2 + top * 1.05), off = Math.hypot(cx - box.x, cz - box.z);
+    if (box.r && need + off <= box.r && box.r < need * 1.7 + .01) return;
+    box.x = cx; box.z = cz; box.r = need * 1.15;
+    const sc = L.sun.shadow.camera, far = box.r * 2 + top * 2, sh = L.sun.shadow;
+    L.sun.target.position.set(cx, top * .4, cz); L.sun.position.copy(L.sun.target.position).addScaledVector(sunDir, far);
+    sc.left = sc.bottom = -box.r; sc.right = sc.top = box.r; sc.near = .1; sc.far = far * 2.2; sc.updateProjectionMatrix();
+    // 그림자 그림 한 점 = 캐릭터 키의 2% 안팎: 너무 촘촘하면 가장자리가 칼같고(시안은 부드러운 해), 성기면 뭉개짐
+    const want = box.r * 2 / (h * .02), size = want > 1400 ? 2048 : want > 700 ? 1024 : 512, texel = box.r * 2 / size;
+    if (sh.mapSize.x !== size) { sh.mapSize.set(size, size); if (sh.map) { sh.map.dispose(); sh.map = null; } }
+    sh.bias = -.0004; sh.normalBias = texel * 2;
+  }
+  // 발밑 접촉 그늘: 모든 캐릭터를 한 번에 그린다(그리기 1번). 뜨면 작고 옅어짐
+  function contactShadow(o) {
+    const MAX = 128, mat = new T.ShaderMaterial({ transparent: true, depthWrite: false, toneMapped: false, uniforms: { c: { value: new T.Color(o.color || '#3a1a10').convertLinearToSRGB() }, k: { value: o.contact ?? .5 } },
+      vertexShader: 'varying vec2 p; varying float a; void main(){ p = position.xy; a = instanceMatrix[1][1]; vec4 t = instanceMatrix[3]; gl_Position = projectionMatrix * viewMatrix * vec4(t.x + p.x * instanceMatrix[0][0], t.y, t.z + p.y * instanceMatrix[2][2], 1.); }',
+      fragmentShader: 'uniform vec3 c; uniform float k; varying vec2 p; varying float a; void main(){ float d = 1. - min(1., length(p)); gl_FragColor = vec4(c, k * a * d * d * (3. - 2. * d)); }', side: T.DoubleSide });
+    const im = new T.InstancedMesh(new T.PlaneGeometry(2, 2), mat, MAX), m4 = new T.Matrix4(); im.frustumCulled = false; im.renderOrder = -1; im.count = 0; scene.add(im);
+    const y = (o.y ?? 0) + .003, l = Math.hypot(sunDir.x, sunDir.z), dx = -sunDir.x / l * .06, dz = -sunDir.z / l * .06;
+    im.fit = () => { let n = 0;
+      for (const a of actors.values()) { if (!a.seen || !a.api || !a.api.group.visible || !a.px || n >= MAX) continue;
+        const h = a.api.group.scale.x * a.h0, up = Math.max(0, a.lu || 0) / a.h0, q = 1 / (1 + up * 1.6);
+        m4.makeScale(h * .56 * q, (a.ghost || 1) * q * q, h * .46 * q).setPosition(a.px.x + dx * h, y, a.px.z + dz * h); im.setMatrixAt(n++, m4); }
+      im.count = n; im.instanceMatrix.needsUpdate = true; };
+    return im;
   }
 
   /** 화면 (x, y px) 의 바닥 점 + 그 자리의 '세로 1칸 = 몇 px' */
@@ -84,7 +129,12 @@ export function create(opts) {
     const av = buildAvatar(T, spec, { teamColor: a.team });
     av.group.traverse((m) => { if (m.isMesh && !m.material?.transparent) { m.castShadow = true; m.receiveShadow = true; } });
     av.setMood(a.mood || 'idle');
+    if (look) { soften(T, av.group); av.group.updateMatrixWorld(true); const k = clayKit(T), S = k.sph(20); av.group.traverse((m) => { if (!m.isMesh || m.geometry !== S) return; const w = m.getWorldScale(tmp), r = Math.max(w.x, w.y, w.z); if (r < .2) m.geometry = k.sph(r < .13 ? 11 : 14); }); }   // 눈·볼·발 같은 작은 공은 덜 촘촘하게 (화면에서는 같아 보임)
     try { optimizeAvatar(T, av, { mood: a.mood || 'idle' }); } catch (e) { console.warn('[LIVE3D] optimize', e); }
+    if (look) { // 몸통·팔·큰 소품만 그림자를 만든다. 눈·볼·입·반짝이 별·발은 몸 그림자(발은 발밑 그늘)에 묻히는데 그리기만 늘어남
+      av.group.traverse((m) => { if (!m.isMesh || !m.castShadow) return; if (!m.geometry.boundingSphere) m.geometry.computeBoundingSphere(); if (m.material.isMeshBasicMaterial || m.userData.ph != null || m.geometry.boundingSphere.radius * m.getWorldScale(tmp).x < .12) m.castShadow = false; });
+      av.feet.forEach((f) => f.traverse((m) => { m.castShadow = false; }));
+    }
     av.group.rotation.order = 'ZXY';   // 방향(yaw) → 카메라 쪽 젖힘 → 화면 기울기(rot) 순: 뒤돌아 있어도 rot 이 화면에서 같은 쪽으로 기움
     a.api = av; a.m = makeMotion(av, (a.seed || 0) % 97); a.h0 = av.height || 1.3;
     av.group.visible = false; scene.add(av.group);
@@ -163,8 +213,8 @@ export function create(opts) {
         if (!m.userData.mat0) m.userData.mat0 = m.material;
         let c = a.gm.get(m.userData.mat0);
         if (!c) { c = m.userData.mat0.clone(); c.transparent = true; c.depthWrite = false; a.gm.set(m.userData.mat0, c); }
-        c.opacity = (m.userData.mat0.opacity ?? 1) * op; m.material = c; m.castShadow = false;
-      } else if (m.userData.mat0) { m.material = m.userData.mat0; m.castShadow = !m.material.transparent; }
+        c.opacity = (m.userData.mat0.opacity ?? 1) * op; m.userData.cast ??= m.castShadow; m.material = c; m.castShadow = false;
+      } else if (m.userData.mat0) { m.material = m.userData.mat0; m.castShadow = m.userData.cast ?? !m.material.transparent; }
     });
   }
   api.drop = (id) => { const a = actors.get(id); if (!a) return; if (a.api) a.api.dispose(); actors.delete(id); const i = queue.indexOf(a); if (i >= 0) queue.splice(i, 1); };
@@ -181,6 +231,7 @@ export function create(opts) {
     const t0 = performance.now();
     do { const i = Math.max(0, queue.findIndex((q) => q.seen)), a = queue.splice(i, 1)[0]; if (!a) break;   // 지금 화면에 나온 사람부터
       try { build(a); } catch (e) { failedBuild.add(a); console.warn('[LIVE3D] 캐릭터 만들기 실패', e); } } while (queue.length && performance.now() - t0 < 12);
+    if (look) hug();
     if (api.on) renderer.render(scene, cam);
     // 빠르기 재기 → 화질 자동
     const dt = now - stats.last; stats.last = now; stats.frames++;

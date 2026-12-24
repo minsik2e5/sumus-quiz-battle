@@ -215,7 +215,7 @@ const STAGE = [-330, 90, 2580, 1240], PA = 6.3, PB = 4.0;                       
 const STEP = [0, 1, 2].map(k => [PA + 0.62 + 0.66 * k, PB + 0.62 + 0.66 * k, 0.4 + 0.4 * k]);   // 응원석 계단 (가로·세로 반지름, 높이)
 if (window.LIVE3D) import('/clay/bd-nc.js').then((m) => LIVE3D.init(Object.assign({ kind: 'nc', under: cv,
   camera: (H3, w, h, P) => (P.F ? CAM.camera(H3, w, h, P) : m.ncCam(H3, w, h, P)) }, BAKED.off ? { light: (L) => m.ncLight(L), shadow: { opacity: .22, color: '#0a2a40' } }
-  : { light: (L) => { L.sun.position.set(-5, 8, 5); L.sun.intensity = 3.3; L.hemi.intensity = 0.72; L.fill.position.set(5, 3, 5); L.fill.intensity = 0.45; }, shadow: { opacity: 0.28, color: '#5a2a4a' } })))
+  : { light: 'day', shadow: { opacity: 0.3, color: '#5a2a4a' } })))
   .catch((e) => console.warn('[nc] 3D 캐릭터 준비 실패', e));
 let W = 0, H = 0, DPR = 1;
 function resize() { DPR = Math.min(2, devicePixelRatio || 1); W = innerWidth; H = innerHeight; cv.width = W * DPR; cv.height = H * DPR; ctx0.setTransform(DPR, 0, 0, DPR, 0, 0); }

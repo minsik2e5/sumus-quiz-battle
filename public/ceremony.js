@@ -338,12 +338,7 @@
           L3.core = m.create({
             kind: 'cer', under: document.createElement('canvas'),   // 아직 어디에도 안 붙임 (show 때 옮겨 끼움)
             camera: cerCam,
-            light: (L) => { // bd-cer.js 의 빛과 같게 (달빛 + 분홍 무대 빛)
-              L.hemi.color.set('#d8d2ff'); L.hemi.groundColor.set('#f4c6d8'); L.hemi.intensity = 1.05;
-              L.sun.color.set('#fff1e0'); L.sun.intensity = 3.2; L.sun.position.set(-4, 8, 9);
-              L.fill.color.set('#c8c0ff'); L.fill.intensity = 0.7;
-              L.rim.color.set('#ff8fc7'); L.rim.intensity = 2.6;
-            },
+            light: 'night',   // 구운 밤바다 무대(tools/blender/stage/cer_bake.py)와 같은 빛 — looks.js
             shadow: { opacity: 0, color: '#4a1e48' },   // 바닥 그림자는 시상대 윗면에 직접 그림 (footShadow) — 무대 밖 하늘에 그림자가 떨어지지 않게
             ...(L3.force ? { auto: false, fallback: false } : {}),
           });
@@ -1150,7 +1145,7 @@
     const opts = Object.assign({ seed: e.id, av: e.av }, S.o.charOpts || {}, arms ? { arms } : {}); // av: 말랑 캐릭터, arms 가 있으면 기쁜 표정
     try {
       if (S.o.drawCharacter) S.o.drawCharacter(ctx, x, y, s, e, ph, pose, face, opts);
-      else if (window.IQ && IQ.drawChar) IQ.drawChar(ctx, x, y, s, e.color, ph, false, face, '', opts);
+      else if (window.IQ && IQ.drawChar) { const go = () => IQ.drawChar(ctx, x, y, s, e.color, ph, false, face, '', opts); if (window.AV && AV.withLook) AV.withLook('night', go); else go(); }   // 2D 그림도 밤 무대 빛깔로
       else fallbackChar(ctx, x, y, s, e.color);
     } catch (err) { fallbackChar(ctx, x, y, s, e.color); }
     ctx.restore();

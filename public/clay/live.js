@@ -15,7 +15,7 @@ function snap(o) {
 const differs = (a, b) => a.some((v, i) => Math.abs(v - b[i]) > 1e-5);
 
 // 색을 뺀 재질 성질 → 같은 열쇠면 꼭짓점 색으로 합칠 수 있음
-const PROPS = ['type', 'roughness', 'metalness', 'clearcoat', 'clearcoatRoughness', 'sheen', 'sheenRoughness', 'transparent', 'opacity', 'side', 'depthWrite', 'depthTest', 'envMapIntensity', 'alphaTest', 'flatShading', 'toneMapped', 'fog', 'blending', 'transmission', 'iridescence'];
+const PROPS = ['type', 'roughness', 'metalness', 'clearcoat', 'clearcoatRoughness', 'sheen', 'sheenRoughness', 'transparent', 'opacity', 'side', 'depthWrite', 'depthTest', 'envMapIntensity', 'alphaTest', 'flatShading', 'toneMapped', 'fog', 'blending', 'transmission', 'iridescence', 'shininess'];
 function sigOf(m) {
   if (m.map || m.alphaMap || m.emissiveMap || m.vertexColors || m.userData?.noMerge) return null;
   return PROPS.map((p) => String(m[p])).join('|') + '|' + (m.normalMap ? m.normalMap.uuid + m.normalScale.x : '-');
@@ -26,7 +26,7 @@ function vcMaterial(sig, src) {
   if (!m) {
     m = src.clone(); m.vertexColors = true; m.color.set(0xffffff);
     if (m.emissive) m.emissive.set(0x000000);
-    if (m.sheenColor) m.sheenColor.set(0xffffff).multiplyScalar(.75);
+    if (m.sheenColor && m.isMeshPhysicalMaterial) m.sheenColor.set(0xffffff).multiplyScalar(.75);
     shared.set(sig, m);
   }
   return m;

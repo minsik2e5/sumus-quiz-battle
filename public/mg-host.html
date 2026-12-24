@@ -269,7 +269,7 @@ let STAGE = null;   // 문어 무대 치수 (bd-mg.js 와 같은 값)
 const bdMg = import('/clay/bd-mg.js').then((m) => { STAGE = m.MG_STAGE; return m; });
 if (window.LIVE3D) bdMg.then((m) => LIVE3D.init({ kind: 'mg', under: cv,
   camera: (H3, w, h, P) => m.mgCam(H3.T, w, h, P).cam,
-  light: (L) => m.mgLight(L),
+  light: window.BAKED && !BAKED.off ? { look: 'day', dir: [-5, 10, 6] } : (L) => m.mgLight(L),
   shadow: { opacity: .24 } })).catch((e) => console.warn('[mg] 3D 캐릭터 준비 실패', e));
 let W = 0, H = 0, DPR = 1;
 function resize() { DPR = Math.min(2, devicePixelRatio || 1); W = innerWidth; H = innerHeight; cv.width = W * DPR; cv.height = H * DPR; }

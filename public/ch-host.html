@@ -216,7 +216,7 @@ addEventListener('resize', resize); resize();
 // 실시간 3D 캐릭터 (켜져 있으면). 꺼짐·준비 전에는 예전 2D 그림
 // 구운 무대(clay/baked.js)를 쓰면 원근 카메라 + 왼쪽 앞 위 해, 끄면(?bake=0) 예전 정사영 그대로
 if (BAKED.off) HK.live3d(cv, { elev: 24 });
-else CAM.init(cv, { kind: 'ch', light: (L) => { L.sun.position.set(-5, 8, 5); L.sun.intensity = 3.3; L.hemi.intensity = 0.72; L.fill.position.set(5, 3, 5); L.fill.intensity = 0.45; }, shadow: { opacity: 0.3, color: '#2b1f5c' } });
+else CAM.init(cv, { kind: 'ch', light: 'day', shadow: { opacity: 0.3, color: '#2b1f5c' } });
 const angLerp = (a, b, u) => { let d = ((b - a + Math.PI) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2) - Math.PI; return a + d * u; };
 
 function shell(x, y, s, open, tint) { // 조개 의자

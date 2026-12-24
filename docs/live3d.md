@@ -19,8 +19,9 @@ LIVE3D.init({
   kind: 'jr', under: cv,
   // 구운 배경(bd-*.js / backdrop3d.js)과 **같은 카메라**. H3 = backdrop3d.js 의 도구(orthoCam, zAt, T ...), P = begin 에 준 값
   camera: (H3, w, h, P) => H3.orthoCam(w, h, P.s0, P.gy, 30 * Math.PI / 180),
-  light: (L) => { /* 배경 장면과 같은 빛: L.sun / L.rim / L.hemi */ },
-  shadow: { opacity: .26, y: 0 },   // 선택: 그림자 진하기, 바닥 높이
+  light: 'day',   // 시안과 같은 빛 묶음(clay/looks.js): 'day' | 'sunset' | 'night', 해 방향만 다르면 { look: 'day', dir: [x, y, z] }. 그림 캐릭터 색도 같이 바뀜
+                  // (예전 방식: 함수 (L) => { L.sun / L.rim / L.hemi } — 구운 배경이 없을 때만)
+  shadow: { opacity: .26, y: 0, color: '#3a1a10', contact: .5 },   // 선택: 그림자 진하기, 바닥 높이, 색, 발밑 그늘 진하기. opacity 0 = 바닥 그림자를 게임이 직접 그림(시상식)
 });
 
 function render() {

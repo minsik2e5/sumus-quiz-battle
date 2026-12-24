@@ -619,7 +619,7 @@ let ctx = ctx0;   // 3D 캐릭터가 켜지면 캐릭터 위에 그릴 것(물�
 //   P = { u: 섬 rx(px), gy: 섬 가운데 화면 y }. 세계 원점은 화면 (W/2, gy) — 섬이 옆으로 비켜 있어도 화면 x 는 그대로 맞음
 window.LIVE3D && LIVE3D.init({ kind: 'quiz', k: .95, under: cv,
   camera: (H3, w, h, P) => H3.orthoCam(w, h, P.u, P.gy, Math.asin(0.52)),
-  light: (L) => { L.sun.color.set('#fff2dc'); L.sun.position.set(-3, 12, 5); L.hemi.color.set('#f2fbff'); L.hemi.groundColor.set('#ffe6b0'); },
+  light: { look: 'day', dir: [-4, 11, 5] },
   shadow: { opacity: .24, color: '#5a3a10' } });
 const tagger = TAGS.create();   // 이름표: 캐릭터가 모여도 서로 비켜서게 (/tags.js)
 let W = 0, H = 0, DPR = 1, layoutX = 0.5;

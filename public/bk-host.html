@@ -363,8 +363,7 @@ window.LIVE3D && LIVE3D.init({ kind: 'bk', under: cv,
   },
   // 빛: 구운 축구장이면 블렌더의 해(왼쪽 앞 위)와 같은 방향, 아니면 bd-bk.js 와 같게 (앞 오른쪽 위)
   shadow: BAKE ? { color: '#0b3a1c', opacity: .34 } : {},
-  light: (L) => { if (BAKE) { L.sun.color.set('#ffeecb'); L.sun.intensity = 2.5; L.sun.position.set(-5, 8, 5); L.rim.color.set('#e6f6ff'); L.rim.intensity = .8; L.hemi.color.set('#dcf0ff'); L.hemi.groundColor.set('#a9dc8e'); L.hemi.intensity *= .72; return; }
-    L.sun.color.set('#fff6ea'); L.sun.intensity = 3.6; L.sun.position.set(4, 10, 8); L.rim.color.set('#dff0ff'); L.rim.intensity = 1.4; L.hemi.color.set('#f4fbff'); L.hemi.groundColor.set('#cfe8c0'); } });
+  light: BAKE ? 'day' : (L) => { L.sun.color.set('#fff6ea'); L.sun.intensity = 3.6; L.sun.position.set(4, 10, 8); L.rim.color.set('#dff0ff'); L.rim.intensity = 1.4; L.hemi.color.set('#f4fbff'); L.hemi.groundColor.set('#cfe8c0'); } });
 let off3 = { ox: 0, oy: 0 };   // 이번 프레임 화면 이동(pan + 흔들림) — 3D 캐릭터 자리 = 2D 자리 + 이것
 const fxc = $('#fxc'), fctx = fxc.getContext('2d');
 let W = 0, H = 0, DPR = 1, Lg = null, layoutDirty = true;

@@ -190,7 +190,7 @@ let ctx = ctx0;   // 3D 캐릭터가 켜지면 캐릭터 위에 그릴 것(말�
 const CAM = BAKECAM({ e: 22, D: 60, ppu: 120, x: 960, y: 810 }), T0 = performance.now(), STAGE = [-330, 40, 2580, 1290];   // STAGE = 무대 조각 자리 (기준 그림 1920×1080 의 px)
 if (window.LIVE3D) import('/clay/bd-rx.js').then((m) => LIVE3D.init(Object.assign({ kind: 'rx', under: cv,
   camera: (H3, w, h, P) => (P.F ? CAM.camera(H3, w, h, P) : m.rxCam(H3, w, h, P)) }, BAKED.off ? { light: (L) => m.rxLight(L), shadow: { opacity: .22, color: '#0a2a40' } }
-  : { light: (L) => { L.sun.position.set(-5, 8, 5); L.sun.intensity = 3.3; L.hemi.intensity = 0.72; L.fill.position.set(5, 3, 5); L.fill.intensity = 0.45; }, shadow: { opacity: 0.3, color: '#4a2410' } })))
+  : { light: 'day', shadow: { opacity: 0.3, color: '#4a2410' } })))
   .catch((e) => console.warn('[rx] 3D 캐릭터 준비 실패', e));
 /* ── 구운 무대: 신호등 불 자리(#lamp) · 장식 전구 ── */
 function rig() {   // 신호등 몸통(6.85×2.36칸, 가운데 높이 3.21, 깊이 -5)과 불(간격 2.15, 반지름 .915)의 화면 자리를 CSS 로

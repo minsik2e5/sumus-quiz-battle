@@ -2,6 +2,7 @@
 // 캐릭터 스펙 v2: { animal, color: 0..9 | '#hex', hat, face, outfit, hand, fx, vestColor, vestNum } (REDESIGN.md §2)
 // 아이템 3D 는 items.js (clay.js → items.js 한 방향 import, 순환 없음). 목록·정리는 catalog.js.
 import { normAvatar, FREE_ITEMS, SLOTS, SLOTS_3D, ITEM_SLOTS, SLOT_NAMES, VEST_COLORS } from './catalog.js';
+import { LOOKS, lookOn, soften } from './looks.js';
 import { addItems, teamScarf, customEye, customMouth, patternMaterial } from './items.js';
 
 export { ITEM_SLOTS, SLOT_NAMES, VEST_COLORS, normAvatar };
@@ -693,8 +694,9 @@ export function queueScene(key, build, o) { return queue('sc|' + key, () => rend
 // ghost:'soft' 거나 아이템이 없으면(none) 옅은 실루엣으로 그린다.
 export const ARM_ZOOM = 1.3;   // 손동작 그림은 팔이 잘리지 않게 이만큼 넓게 찍는다 (av.js 가 크기를 되돌린다)
 async function renderImg(s, size, o = {}) {
-  const { T, renderer, scene, cam, canvas, sun } = await ensureR();
+  const { T, renderer, scene, cam, canvas, sun, L } = await ensureR();
   const av = buildAvatar(T, s, { teamColor: o.teamColor || null }); av.setMood(o.mood || 'idle'); av.tick(0, 0);
+  if (o.soft) soften(T, av.group);   // 선생님 화면: 시안과 같은 낮 빛 (looks.js, 실시간 3D 와 같은 재질·조명)
   if (o.emote) { // 세리머니 한 장면 (dance 썸네일)
     const { playEmote } = await import('./emotes.js');
     const em = playEmote(T, av, o.emote, { loop: false, seed: 1 });
@@ -719,7 +721,7 @@ async function renderImg(s, size, o = {}) {
   cam.position.set(c.x, c.y + dist * (o.elev ?? .18), c.z + dist); cam.lookAt(c);
   // 그림자 상자를 캐릭터에 맞춘다 (주광 방향 그대로, 캐릭터 중심 기준)
   const rad = Math.max(sz.x, sz.y, sz.z) * .75 + .1, sc = sun.shadow.camera;
-  sun.target.position.copy(c); sun.position.copy(c).add(new T.Vector3(-4.5, 7, 6).normalize().multiplyScalar(8));
+  sun.target.position.copy(c); sun.position.copy(c).add(new T.Vector3(...(o.soft ? LOOKS.day.sun[2] : [-4.5, 7, 6])).normalize().multiplyScalar(8));
   sc.left = sc.bottom = -rad; sc.right = sc.top = rad; sc.updateProjectionMatrix(); sun.target.updateMatrixWorld(); sun.shadow.needsUpdate = true;
   if (o.arms) { // 손동작 한 장면 (카메라는 팔을 내린 몸 기준으로 이미 맞춰 둠 → 기본 자세 그림과 크기·위치가 같다): 팔 들기(z)·앞뒤(x) 를 바로 놓는다. arms = [왼z, 왼x, 오른z, 오른x], lz = 몸 기울기
     const A = o.arms; av.arms.forEach((a, i) => { const sg = i ? 1 : -1; a.rotation.z = sg * A[i * 2]; a.rotation.x = A[i * 2 + 1]; });
@@ -729,7 +731,9 @@ async function renderImg(s, size, o = {}) {
   const px = Math.round(size * Math.min(2, Math.max(1, (typeof devicePixelRatio === 'number' ? devicePixelRatio : 1))));
   // 2배로 그려 줄이기: 테두리·눈이 매끈하게 (큰 그림은 화면 버퍼 한도 안에서)
   const ss = px <= 768 ? 2 : 1.5, big = Math.round(px * ss);
-  renderer.setSize(big, big, false); renderer.render(scene, cam);
+  const back = o.soft ? lookOn(T, renderer, L, 'day') : null, at = sun.position.clone();
+  if (back) sun.position.copy(at);
+  renderer.setSize(big, big, false); renderer.render(scene, cam); if (back) back();
   const src = big === px ? canvas : downsample(canvas, px, px);
   const url = o.ghost || o.frame || o.soft ? src.toDataURL('image/png') : stickerize(src, px);
   av.dispose();
