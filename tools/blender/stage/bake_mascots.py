@@ -71,7 +71,7 @@ def pack(q):
                 hh, ww = s.shape[:2]; s = s*np.clip((ww-np.arange(ww))/(.34*j['ppu']), 0, 1)[None, :, None]*np.clip((hh-np.arange(hh))/(.07*j['ppu']), 0, 1)[:, None, None]; s[s < .016] = 0; cc = np.array([int(col[i:i+2], 16)/255 for i in (1, 3, 5)])
                 oa = al+s*(1-al); rgb = np.where(oa > 0, (rgb*al+cc*s*(1-al))/np.maximum(oa, 1e-6), 0); al = oa
             im = Image.fromarray((np.concatenate([rgb, al], 2)*255+.5).clip(0, 255).astype('uint8'), 'RGBA'); ys, xs = np.where(al[..., 0] > .012); x0, x1, y0, y1 = xs.min(), xs.max()+1, ys.min(), ys.max()+1
-            ox, oy = json.load(open(f[:-4]+'.at.json')); im = im.crop((x0, y0, x1, y1)); z = zoom; w, h = max(1, round(im.width*z)), max(1, round(im.height*z)); im = im.resize((w, h), Image.LANCZOS, reducing_gap=3) if z != 1 else im; cells.append((j, im, round((ox-x0)*w/(x1-x0), 1), round((oy-y0)*h/(y1-y0), 1)))
+            ox, oy = json.load(open(f[:-4]+'.at.json')); im = im.crop((x0, y0, x1, y1)); z = zoom*j.get('z', 1); w, h = max(1, round(im.width*z)), max(1, round(im.height*z)); im = im.resize((w, h), Image.LANCZOS, reducing_gap=3) if z != 1 else im; cells.append((j, im, round((ox-x0)*w/(x1-x0), 1), round((oy-y0)*h/(y1-y0), 1)))
         if not cells: continue
         W = 2048; order = sorted(range(len(cells)), key=lambda i: -cells[i][1].height); pos = {}; x = y = h = 0      # 키 큰 것부터 한 줄씩
         for i in order:
@@ -79,7 +79,7 @@ def pack(q):
             if x+w+2 > W: x = 0; y += h+2; h = 0
             pos[i] = (x, y); x += w+2; h = max(h, hh)
         at = Image.new('RGBA', (W, y+h)); tab = {}
-        for i, (j, im, ax, ay) in enumerate(cells): at.paste(im, pos[i]); [tab.setdefault(k, [round(j['ppu']*zoom, 1)]).append([*pos[i], *im.size, ax, ay]) for k in (j['key'], j.get('also')) if k]
+        for i, (j, im, ax, ay) in enumerate(cells): at.paste(im, pos[i]); [tab.setdefault(k, [round(j['ppu']*zoom*j.get('z', 1), 1)]).append([*pos[i], *im.size, ax, ay]) for k in (j['key'], j.get('also')) if k]
         out = os.path.normpath('%s/public/img/baked/%s.webp' % (ROOT, name)); at.save(out, 'WEBP', quality=q, alpha_quality=80, method=6); print(out, at.size, os.path.getsize(out)//1024, 'KB', len(cells)); T[name] = tab
     p = os.path.normpath(ROOT+'/public/clay/mascot.js'); s = open(p, encoding='utf8').read(); num = lambda v: json.dumps(v, ensure_ascii=False, separators=(',', ':')).replace('.0,', ',').replace('.0]', ']')
     body = '\n'.join("    '%s': {\n%s\n    }," % (sh, '\n'.join("      '%s': %s," % (k, num(v)) for k, v in t.items())) for sh, t in T.items())

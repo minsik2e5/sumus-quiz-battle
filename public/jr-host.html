@@ -1004,7 +1004,7 @@ function drawCrowd(now, t, air, rest, tags) {
       tags.push({ e, info, x: e.x, up: Math.min(lift, s * 1.6) });
       continue;
     }
-    ctx.fillStyle = `rgba(40,15,10,${0.3 * shk})`; ctx.beginPath(); ctx.ellipse(e.x, fy, s * 0.5 * shk, s * 0.16 * shk, 0, 0, 7); ctx.fill();
+    if (!AV.shade(ctx, e.x, fy, s * 0.62 * shk, alpha == null ? 1 : alpha)) { ctx.fillStyle = `rgba(40,15,10,${0.3 * shk})`; ctx.beginPath(); ctx.ellipse(e.x, fy, s * 0.5 * shk, s * 0.16 * shk, 0, 0, 7); ctx.fill(); }   // 3D 와 같은 해 방향의 그림자
     kid(e.x, fy - lift, s, info.color, e.seed, { av: info.av, face, arms, tuck, sq, st, mouth, rot, flail, alpha, blink: ((t + (e.seed % 50) / 10) % 4.2) < 0.12 });
     if (ta2 >= 0 && ta2 < 900) stars(e.x, fy - lift - s * 2.1, s * 0.6, t);
     tags.push({ e, info, x: e.x, up: Math.min(lift, s * 1.6) });

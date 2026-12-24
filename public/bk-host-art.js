@@ -409,6 +409,8 @@
   const MBASE = { octo: { hat: 'captain', restBoot: true, frames: 6 }, crab: { restBoot: true, y: 0.42 }, turtle: {}, puffer: {} };
   const warmed = {};
   const poseOf = (kind, mood, back) => { const base = Object.assign({}, MBASE[kind], DAY ? { set: 'mg' } : null); return back ? Object.assign(base, { back: true }) : Object.assign(base, { mood }, kind === 'crab' && mood === 'happy' ? { claws: { L: 'up', R: 'up' } } : null); };
+  // 돌아서는 중간 각도 1~3 (앞 → 뒤): 실제로 돌려 구운 그림. 그림이 있을 때만 씀
+  const turnPose = (kind, i) => Object.assign({}, MBASE[kind], { set: 'mg', rotY: [.75, 1.6, 2.4][i - 1] }, i < 3 ? { mood: 'focus' } : { back: true });
   // 낮 축구장 자세는 미리 구운 그림(tools/bake-mascots.js 'bk')이라 첫 슛부터 바로 나옴. TOP = 머리 꼭대기 높이(G 배)
   const TOP = { octo: 1.17, crab: 1.12, turtle: 1.19, puffer: 1.02 };
   function warmStriker(kind, G) {
@@ -419,7 +421,7 @@
   function bodySprite(g, kind, G, t, o, kick) {
     if (!window.MASCOT) return false;
     warmStriker(kind, G);
-    const pose = poseOf(kind, o.mood || 'idle', !!o.back);
+    const pose = o.turn ? turnPose(kind, o.turn) : poseOf(kind, o.mood || 'idle', !!o.back);
     if (!MASCOT.ready(kind, pose)) return MASCOT.wait(kind, pose);   // 받는 잠깐은 비워 둠
     if (o.back) kick();
     const p = kind === 'puffer' ? 1 + 0.22 * (o.puff || 0) : 1, cy = -G * 0.62;
@@ -589,12 +591,13 @@
   }
   const SPECIES = { octo, crab, turtle, puffer };
   function drawStriker(g, kind, x, y, G, t, o) {
+    if (o.turn) o = Object.assign({}, o, DAY && window.MASCOT && MASCOT.ready(kind, turnPose(kind, o.turn)) ? { sx: 1 } : { turn: 0 });   // 중간 각도 그림이 있으면 그걸로, 없으면(예전 그림) 가로로 눌러 돌림
     const fn = SPECIES[kind] || octo, mir = o.mir || 1, sc = o.s || 1, sx = Math.max(0.06, o.sx == null ? 1 : o.sx) * sc, lean = o.lean || 0, hop = o.hop || 0;
     const yy = y - hop;
     let kx, ky;
     if (o.boot) { const dx = o.boot[0] - x, dy = o.boot[1] - yy, c = Math.cos(-lean), s = Math.sin(-lean); kx = (dx * c - dy * s) / (sx * mir); ky = (dx * s + dy * c) / sc; }
     else { kx = G * 0.3; ky = -G * 0.03; }
-    noShadow = DAY && (!!window.MASCOT && MASCOT.ready(kind, poseOf(kind, o.mood || 'idle', !!o.back)));   // 구운 마스코트 그림에는 바닥 그림자가 들어 있음
+    noShadow = DAY && (!!window.MASCOT && (o.turn || MASCOT.ready(kind, poseOf(kind, o.mood || 'idle', !!o.back))));   // 구운 마스코트 그림에는 바닥 그림자가 들어 있음
     g.save(); g.translate(x, yy); if (lean) g.rotate(lean); g.scale(sx * mir, sc);
     if (o.alpha != null) g.globalAlpha = o.alpha;
     fn(g, G, t, o, kx, ky);

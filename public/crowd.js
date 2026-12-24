@@ -7,18 +7,23 @@
 //     people = [{ id, w: 이름표 폭(px), low: 얼굴이 낮은 동물(토끼) }]
 //     o = { pj(x, y, z) → {x, y, s} 화면 자리(px), U: 바라는 키, min: 가장 작은 키, rows: 줄 수, z: [뒤, 앞], half(z) → 그 깊이에서 서도 되는 반너비,
 //           label: [윗변 = 발에서 키의 몇 배 위, 높이 px], split: 가운데 비워 둘 반너비(두 무리), gap: 사람 사이 가장 넓은 간격(키의 배수),
+//           spots: [[x, z]…] 무리마다 맨 앞줄 가운데 (반응속도의 매트. 주면 rows·z 대신 매트마다 7명까지 모여 섬, pitch = 줄 사이),
 //           block: [[x0, y0, x1, y1]] 가리면 안 되는 화면 자리, from(id) → [x, z] 지난 자리 (가까운 자리로 옮기게) }
 window.CROWD = (() => {
   const hash = (s) => { let h = 2166136261; for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619); return h >>> 0; };
   const rng = (a) => () => { a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+  const SPOT = [[], [1], [2], [1, 2], [2, 2], [2, 3], [3, 3], [2, 3, 2]];
   function solve(people, o, U, seed, pad, jit, warm) {   // pad = 얼굴 둘레에 더 두는 여유 (키의 배수). 자리가 넉넉하면 귀·모자까지 안 가리게
-    const n = people.length, R = rng(seed), rows = Math.min(n, o.rows), [zb, zf] = o.z, sp = o.split || 0, lab = o.label;
+    const n = people.length, R = rng(seed), spots = o.spots, rows = spots ? 1 : Math.min(n, o.rows), [zb, zf] = o.z, sp = o.split || 0, lab = o.label;
     // 1) 바탕 자리: 벽돌처럼 엇갈린 줄 + 흔들림. 가운데 줄이 넓은 타원 무리
-    const zs = Array.from({ length: rows }, (_, r) => (rows === 1 ? (zb + zf) / 2 : zb + (zf - zb) * r / (rows - 1))), pitch = rows > 1 ? (zf - zb) / (rows - 1) : (zf - zb);
+    const zs = Array.from({ length: rows }, (_, r) => (rows === 1 ? (zb + zf) / 2 : zb + (zf - zb) * r / (rows - 1))), pitch = spots ? o.pitch : rows > 1 ? (zf - zb) / (rows - 1) : (zf - zb);
     const wd = zs.map((z) => Math.max(0.1, o.half(z) - sp)), tot = wd.reduce((a, b) => a + b, 0), cnt = wd.map((w) => Math.floor(n * w / tot));
     for (let i = 0, d = n - cnt.reduce((a, b) => a + b, 0); i < d; i++) cnt[(rows - 1 - i % rows + rows) % rows]++;
     const seats = [];
-    cnt.forEach((c, r) => {
+    if (spots) spots.forEach(([cx, cz], q) => {   // 매트마다 한 무리 (뒤 → 앞 줄 인원)
+      const m = Math.floor(n / spots.length) + (q < n % spots.length ? 1 : 0), L = SPOT[m] || SPOT[7], g = U * (o.gap || 1.5);
+      L.forEach((c, r) => { const eq = r ? L[r - 1] === c : L[1] === c; for (let j = 0; j < c; j++) seats.push({ x: cx + ((j - (c - 1) / 2) + (eq ? (r % 2 ? 0.2 : -0.2) : 0) + (R() - 0.5) * 0.4 * jit) * g, z: cz - (L.length - 1 - r + (R() - 0.5) * 0.5 * jit + (c === 3 && j === 1 ? -0.12 : 0)) * pitch }); });
+    }); else cnt.forEach((c, r) => {
       const g = Math.min(2 * wd[r] / Math.max(1, c), U * (o.gap || 1.5)), sh = rows > 1 && c > 1 ? (r % 2 ? 0.22 : -0.22) * g : 0;
       for (let j = 0; j < c; j++) {
         let x = (j - (c - 1) / 2) * g + sh; if (sp) x += (x < 0 || (x === 0 && r % 2) ? -1 : 1) * sp;
@@ -50,7 +55,7 @@ window.CROWD = (() => {
     }
     const soft = (x, z, s) => {   // 바탕 자리에서 멀어질수록, 서도 되는 곳을 벗어날수록 나쁨
       const out = Math.max(0, Math.abs(x) - o.half(z)) + Math.max(0, zb - 0.35 * pitch - z) + Math.max(0, z - zf - 0.12 * pitch) + (sp ? Math.max(0, sp * 0.75 - Math.abs(x)) : 0);
-      return 0.012 * ((x - s.bx) ** 2 + (z - s.bz) ** 2) / (U * U) + out * 8;
+      return (spots ? 0.05 : 0.012) * ((x - s.bx) ** 2 + (z - s.bz) ** 2) / (U * U) + out * 8;
     };
     A.forEach((s, i) => box(D, i * K, s.x, s.z, i));
     const RUN = n > 24 ? 110 : 160;

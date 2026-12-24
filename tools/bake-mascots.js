@@ -9,7 +9,7 @@ const ROOT = path.join(__dirname, '..'), OUT = path.join(process.env.STAGE_WORK 
 const E = 0.236, JR = { set: 'jr' }, MG = { set: 'mg' };   // E = 줄넘기 카메라가 내려다보는 각 (높이 4 - .5, 거리 14.5)
 const JOBS = [];
 // [시트, 종류, 자세, { 장수, ppu(세계 1 = 그림 px), rot(도는 각), tilt(내려다보는 각), at(기준점: 없으면 발밑), shadow, also(같은 그림을 쓰는 다른 자세 이름) } ]
-const add = (sheet, kind, pose, o) => { const n = o.frames || 1; for (let i = 0; i < n; i++) JOBS.push({ sheet, kind, pose, f: i, build: Object.assign({}, pose, n > 1 ? { ph: i / n } : null, o.each ? o.each(i) : null), ppu: o.ppu, rot: o.rot || 0, tilt: o.tilt, at: o.at ? o.at(i) : [0, 0, 0], shadow: o.shadow !== false, also: o.also ? Object.assign({}, pose, o.also) : null }); };
+const add = (sheet, kind, pose, o) => { const n = o.frames || 1; for (let i = 0; i < n; i++) JOBS.push({ sheet, kind, pose, f: i, build: Object.assign({}, pose, n > 1 ? { ph: i / n } : null, o.each ? o.each(i) : null), ppu: o.ppu, z: o.z, rot: o.rot || 0, tilt: o.tilt, at: o.at ? o.at(i) : [0, 0, 0], shadow: o.shadow !== false, also: o.also ? Object.assign({}, pose, o.also) : null }); };
 // 줄넘기: 몸 + 줄 잡은 팔(손 높이 9단계, 기준점 = 줄 끝). 손 자리 [x, y] 는 jr-host.html JRM 과 같게
 const HAND = { octo: { x: .46, y: 1.04, r: .134 }, crab: { x: -.47, y: .974, r: .126 } }, NH = 9, hy = (h, i) => h.y + h.r * (i / (NH - 1) * 2 - 1);
 for (const [m, n] of [['idle', 4], ['squint', 1], ['focus', 4], ['dizzy', 2]]) add('jr', 'octo', { ...JR, hat: 'captain', hold: 1, mood: m }, { frames: n, ppu: 250, rot: .26, tilt: E });
@@ -32,6 +32,8 @@ for (const k of Object.keys(BK)) {
   add('bk-back', k, { ...BK[k], ...MG, back: true }, { frames: k === 'octo' ? 4 : 1, ppu: 270, rot: Math.PI, tilt: TM, also: k === 'octo' ? { hat: 'band' } : null });
   for (const m of ['focus', 'happy', 'sad', 'idle']) add('bk', k, { ...BK[k], ...MG, mood: m, ...(k === 'crab' && m === 'happy' ? { claws: { L: 'up', R: 'up' } } : null) }, { frames: k === 'octo' && m === 'happy' ? 4 : 1, ppu: 270, rot: -.12, tilt: TM });
 }
+// 돌아서는 중간 각도 (앞 → 45° → 90° → 135° → 뒤): 그림을 가로로 눌러 돌리면 종잇장처럼 얇아 보여서 실제로 돌려 구움. 자세 값은 bk-host-art.js turnPose 와 같게
+for (const k of Object.keys(BK)) for (const [i, r] of [.75, 1.6, 2.4].entries()) add('bk', k, { ...BK[k], ...MG, ...(i < 2 ? { mood: 'focus' } : { back: true }), rotY: r }, { ppu: 270, rot: r, tilt: TM, z: .7 });   // z = 묶을 때 더 줄이기 (0.05초씩만 보임)
 (async () => {
   fs.mkdirSync(OUT, { recursive: true });
   const port = await new Promise((r) => { const s = net.createServer().listen(0, () => { const p = s.address().port; s.close(() => r(p)); }); });
@@ -56,7 +58,7 @@ for (const k of Object.keys(BK)) {
     }, { url, jobs: JOBS });
     R.forEach((parts, i) => fs.writeFileSync(path.join(OUT, i + '.json'), JSON.stringify(parts)));
     // 자세 이름표: mascot.js 의 canon() 과 같은 규칙 (장수·ph 빼고 이름순)
-    fs.writeFileSync(path.join(OUT, 'jobs.json'), JSON.stringify(JOBS.map((j, i) => ({ id: i, sheet: j.sheet, key: canon(j.kind, j.pose), also: j.also ? canon(j.kind, j.also) : undefined, f: j.f, ppu: j.ppu, rot: j.rot, tilt: j.tilt, at: j.at, shadow: j.shadow })), null, 0));
+    fs.writeFileSync(path.join(OUT, 'jobs.json'), JSON.stringify(JOBS.map((j, i) => ({ id: i, sheet: j.sheet, key: canon(j.kind, j.pose), also: j.also ? canon(j.kind, j.also) : undefined, f: j.f, ppu: j.ppu, z: j.z, rot: j.rot, tilt: j.tilt, at: j.at, shadow: j.shadow })), null, 0));
     console.log(OUT, JOBS.length + '장', [...new Set(JOBS.map((j) => j.sheet))].map((s) => s + ' ' + JOBS.filter((j) => j.sheet === s).length).join(' · ')); await b.close();
   } finally { srv.kill(); }
 })().catch((e) => { console.error(e); process.exit(1); });
