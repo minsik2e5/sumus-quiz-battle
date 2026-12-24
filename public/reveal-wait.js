@@ -6,16 +6,17 @@
 // - 다음 판·대기실·다른 게임으로 바뀌면 기다리던 것을 모두 버림 (예전 카드가 나중에 떠서 게임을 가리지 않게)
 window.REVEAL = (() => {
   const WIN = [0, 2.1, 3.85, 4.95]; // 시상대 0~3명일 때 1등이 나오는 시각(초) = ceremony.js timeline() 의 reveal[1]
+  const ms = (podium, delay) => { const w = WIN[Math.max(0, Math.min(3, podium | 0))]; return w ? Math.min(6000, (delay || 0) + w * 1000 + 250) : 0; };
   let timer = 0, el = null, lost = false, todo = [], later = [];
   function hide() { clearTimeout(timer); timer = 0; if (el) { el.remove(); el = null; } }
   function cancel() { hide(); todo = []; later.forEach(clearTimeout); later = []; }
   function start(podium, delay, again, deep) { // deep: 뒤에 앞 게임의 결과 카드가 있으니 배경을 진하게
-    const w = WIN[Math.max(0, Math.min(3, podium | 0))]; if (!w) return again();
+    const wait = ms(podium, delay); if (!wait) return again();
     hide(); todo.push(again);
     el = document.createElement('div'); el.id = 'rvWait'; if (deep) el.className = 'deep'; el.setAttribute('role', 'status');
     el.innerHTML = '<div><b>결과 발표 중!</b><p>선생님 화면을 봐 주세요</p><i></i><i></i><i></i></div>';
     document.body.appendChild(el);
-    timer = setTimeout(() => { const l = todo; todo = []; hide(); l.forEach(f => f()); }, Math.min(6000, (delay || 0) + w * 1000 + 250));
+    timer = setTimeout(() => { const l = todo; todo = []; hide(); l.forEach(f => f()); }, wait);
   }
   function phase(ph, prev, podium, delay, again) {
     const back = lost; lost = false;
@@ -29,5 +30,5 @@ window.REVEAL = (() => {
     s.on('disconnect', () => { lost = true; }); s.onAny((ev, p) => { if (/(^|:)phase$/.test(ev) && p && p.phase && p.phase !== 'end' && p.phase !== seen) cancel(); if (/(^|:)phase$/.test(ev) && p) seen = p.phase; }); };
   let seen = '';
   if (document.readyState === 'complete') hook(); else addEventListener('load', hook);
-  return { phase, start, after, cancel, get on() { return !!timer; } };
+  return { phase, start, after, cancel, ms, get on() { return !!timer; } };
 })();

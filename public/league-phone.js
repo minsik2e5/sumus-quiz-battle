@@ -40,6 +40,9 @@
   function showToast(html, ms) { toast.innerHTML = html; toast.classList.add('on'); clearTimeout(tt); tt = setTimeout(() => toast.classList.remove('on'), ms || 4200); }
   function showCard(html, rec) { ov.classList.toggle('rec', !!rec); ov.querySelector('.card').innerHTML = html + '<button class="close">확인</button>'; ov.classList.add('on'); ov.querySelector('.close').onclick = () => ov.classList.remove('on'); confetti(ov.querySelector('canvas'), rec ? 5000 : 3000); }
 
+  // 무궁화 폰은 기다리는 카드가 없으니(도착 순서를 이미 앎) 알림만 선생님 화면 시상대(통과한 사람 수)에 맞춰 늦춘다
+  const mgFin = (r) => { try { return r.kind === 'mg' ? phase.result.ranking.filter(x => x.fin).length : 0; } catch (e) { return 0; } };
+
   // 한 판이 끝날 때: 처음 받은 목록은 기준으로만 쓰고, 그 뒤 새로 생긴 판만 알림
   let knownMax = null;
   socket.on('league:update', (m) => {
@@ -54,7 +57,7 @@
         const i = (m.standings || []).findIndex(s => s.id === id), s = m.standings[i];
         const say = () => showToast(`🏆 리그 <b>+${e.pts}점</b>${r.counted ? '' : ' (반영 안 됨)'}<br><span style="font-weight:700;font-size:13px">누적 ${s ? s.total : 0}점 · 지금 ${i + 1}위 / ${m.standings.length}명</span>`, 5000);
         // 끝났다는 신호(phase)와 거의 같이 오므로 잠깐 뒤에 본다: 발표를 기다리는 중이면 발표 1초 뒤, 아니면 예전처럼 2.5초 뒤
-        const R = window.REVEAL; if (!R) setTimeout(say, 2500); else if (R.on) R.after(1000, say); else R.after(300, () => R.after(R.on ? 1000 : 2200, say));
+        const R = window.REVEAL; if (!R) setTimeout(say, 2500); else if (R.on) R.after(1000, say); else R.after(300, () => R.after(R.on ? 1000 : Math.max(2200, R.ms(mgFin(r)) + 700), say));
       }
     } catch (e) {}
   });
