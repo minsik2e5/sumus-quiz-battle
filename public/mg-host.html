@@ -377,10 +377,10 @@ function drawBackdrop3(img, t) {
 }
 
 // ── 술래: 커다란 문어 선장 '무니' (오리지널 캐릭터) ──
-// 배경과 같은 점토 그림(테두리 없음, 같은 빛·바닥 그림자: mascots3d.js 의 set:'mg'). 세 모습이 한눈에 다르게:
-//   세는 중 = 뒷모습 + 두 팔로 눈 가림(연분홍, 작게) · 돌아봄 = 새빨개진 앞모습 + 큰 눈 + 두 팔 번쩍(크게) · 대기실 = 웃으며 인사
+// 시안과 같은 무광 점토 그림을 미리 구워 씀 (tools/bake-mascots.js 'mg' — 자세 값을 바꾸면 거기도 같이). 세 모습이 한눈에 다르게:
+//   세는 중 = 뒷모습 + 두 팔로 눈 가림(산호색, 작게) · 돌아봄 = 빨개진 앞모습 + 치켜뜬 눈 + 두 팔 번쩍(크게) · 대기실 = 웃으며 인사
 const OCTO = (() => {
-  const B = { hat: 'captain', set: 'mg' }, HOT = { ...B, mood: 'look', arms: 'up', eye: 1.45, col: '#ff5d58' };
+  const B = { hat: 'captain', set: 'mg' }, HOT = { ...B, mood: 'look', arms: 'up', eye: 1.2, col: '#ff6e62' };
   return { back: { ...B, mood: 'idle', arms: 'eyes', back: true, frames: 4 }, look: { ...HOT, frames: 4 }, hi: { ...B, mood: 'happy', arms: 'up', frames: 4 },
     t1: { ...B, mood: 'idle', arms: 'eyes', rotY: 2.2 }, t2: { ...HOT, rotY: 1.1 } };
 })();
@@ -402,6 +402,7 @@ function octo(cx, by, size, t) {
   const face = pose !== OCTO.back && pose !== OCTO.t1, bob = Math.sin(t * 1.6) * 0.008;
   ctx.save(); ctx.translate(cx, by); ctx.scale(k, k);
   if (window.MASCOT && MASCOT.draw(ctx, 'octo', pose, 0, 0, size, { t, fps: st === 'look' && !hello ? 7 : 5, sx: 1 - sq * 0.6, sy: 1 + sq + bob })) { ctx.restore(); return; }
+  if (window.MASCOT && MASCOT.wait('octo', pose)) { ctx.restore(); return; }   // 그림을 받는 잠깐은 비워 둠
   // 그림이 아직 없을 때: 예전 2D 문어
   const R = size * 0.36, hy = -size * 0.62;
   ctx.fillStyle = 'rgba(80,50,10,.25)'; ctx.beginPath(); ctx.ellipse(0, 0, size * 0.42, size * 0.07, 0, 0, 7); ctx.fill();
@@ -552,7 +553,7 @@ function chantSlot() {
   const r = (id) => { const el = document.getElementById(id), b = el && !el.classList.contains('hidden') ? el.getBoundingClientRect() : null; return b && b.width ? b : null; };
   const L = r('hudL'), R = r('hudR'), LB = r('lobby'), C = r('ctrl');
   const hud = Math.max(L ? L.bottom : 0, R ? R.bottom : 0) || H * 0.03, y0 = hud + H * 0.02, m = Math.max(12, W * 0.012);
-  const oy = octoAt()[1], size = Math.min(H * 0.3, (oy - hud - H * 0.006) / 1.22), half = size * 0.8;   // 문어 크기(모자 끝이 막대 아래), 팔 벌린 반너비
+  const oy = octoAt()[1], size = Math.min(H * 0.245, (oy - hud - H * 0.006) / 1.22), half = size * 0.8;   // 문어 크기(모자 끝이 막대 아래), 팔 벌린 반너비
   const G = 0.16, WG = 0.3, K5 = 5 + G * 4 + WG, pos = [];
   let box;
   if (lob) {

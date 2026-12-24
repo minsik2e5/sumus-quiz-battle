@@ -19,9 +19,10 @@
 ## 게임별 굽기
 - 땅따먹기: `python ld_bake.py bg 2592 36` · `python ld_bake.py atlas 100 28` → `python ld_pack.py 2592 96 86` (조각 표가 바뀌면 출력된 값을 ld-host.html `BK.A` 에 붙임). 미리보기는 `bg 960 8`
 - 줄다리기: `python tw_bake.py bg 2592 36` · `python tw_bake.py atlas 120 48` → `python tw_pack.py 2592 80`. 원근 카메라 값(F·DC·HC·PITCH)은 tw-host.html `BK` 와 같아야 함(3D 캐릭터 카메라도 이 값). 미리보기는 `bg 960 8`
-- 바나나킥: `python bake_bk.py stage 2400 40` · `goal 2400 40` · `post 2400 40` · `fans 230 40` → `python bake_bk.py pack`. 미리보기는 `stage 640 8`. 차는 선수 네 명은 `node tools/bake-bk-strikers.js`(블렌더 없이, 마스코트 모양을 고치면 다시)
+- 바나나킥: `python bake_bk.py stage 2400 40` · `goal 2400 40` · `post 2400 40` · `fans 230 40` → `python bake_bk.py pack`. 미리보기는 `stage 640 8`. 차는 선수 네 명은 아래 「마스코트」
 - 시상식: `cer_bake.py bg|arch 2048 48` · `cer_bake.py bits 2.2 40` → `cer_pack.py <PNG 폴더>` → `public/img/baked/cer/{bg,arch,bits}.webp`. 불꽃은 bg 와 arch 사이에 실시간으로 그림. 조각 자리(BITS)·등불 자리(LAMPS)는 `public/ceremony.js` 와 같아야 함
 - 의자 뺏기·눈치게임·반응속도: `python bake_ch_nc_rx.py <조각> <배율> <샘플>`(미리보기 `ch.stage .4 6`, 확정 `ch.stage 1 36`) → `python bake_ch_nc_rx.py webp <조각> 80 64`(뒤 숫자 = 투명도 품질. 무대처럼 물가가 서서히 사라지는 조각은 64 여야 300KB 안쪽). 카메라 값은 `public/clay/bakecam.js` 를 쓰는 화면의 `CAM` 과 같아야 함
 - 줄넘기: `python bake_jr.py sky 2400 32` · `deck 2400 36` · `lamps 200 48` → `python bake_jr.py pack`. 미리보기는 `deck 640 8`
+- 마스코트(문어·꽃게·거북·복어): 모양은 `public/clay/mascots3d.js` 한곳. `STAGE_WORK=<작업 폴더> node tools/bake-mascots.js`(자세별 모양 꺼내기) → 같은 폴더로 `python bake_mascots.py jr|mg|bk|bk-back 28 [몇번째::몇]`(몸과 그림자를 따로, 네 개로 나눠 동시에) → `python bake_mascots.py pack 76` → `public/img/baked/<게임>/mascots[-back].webp` + `public/clay/mascot.js` 의 `SHEETS` 표. 게임이 부르는 자세(jr-host.html `JRP` · mg-host.html `OCTO`·`CRAB` · `bk-host-art.js poseOf`)를 바꾸거나 더하면 bake-mascots.js `JOBS` 도 같이(표에 없는 자세는 예전 실시간 그림으로 나옴). 줄넘기 줄 돌리는 팔은 손 높이 9장이고 기준점이 줄 끝이라 어긋나지 않음. 예전 `bake-bk-strikers.js`·`bk/strikers.webp` 는 이제 안 씀
 - 두 게임 폰 장면: `python bake_jr.py phone 1320 36` · `mates 340 36`, `python bake_bk.py pground 1400 24` · `pback 1600 32` → 각각 `pack`
 - 그림 맞히기: `dr_bake.py bg 2048 40` · `easel 1600 32` · `bits 1.5 24` → `dr_pack.py <PNG 폴더>` → `public/img/baked/dr/{bg,easel,bits}.webp`. easel 이 출력하는 PAPER·LEG 와 pack 의 RECT 는 dr-host.html `EASEL`·`BITS` 와 같아야 함. 그림 칸 크기는 화면이 정하고 이젤이 거기에 맞춰짐

@@ -377,7 +377,7 @@ function layout(dt) {
     const U = Lg.U = Math.max(s0 / JRD.s, (W / 2 + SHAKE) / JRD.x), at = (h, y) => Lg.HZ + (JRD.cam - h) * JRD.dg / (JRD.dg + y) * U;
     Lg.groundY = H * 0.765; Lg.HZ = Lg.groundY - JRD.cam * U; Lg.axisY = Lg.groundY - Lg.R; Lg.at = at;
     Lg.deckBack = at(0, JRD.y1); Lg.deckFront = at(0, JRD.y0); Lg.face = at(-JRD.face, JRD.y0) - Lg.deckFront; Lg.waterY = Math.min(H - s0 * 0.35, Lg.deckFront + Lg.face + s0 * 0.75);
-    Lg.G = Math.min(H * 0.305, W * 0.16);   // 술래가 화면 밖으로 안 잘리고 통·튜브도 보이게
+    Lg.G = Lg.R * 0.92;   // 술래 키 ≈ 학생의 두 배 (시안). 손 높이(줄 도는 축)가 구운 팔 그림과 맞으려면 R 의 0.92 배 그대로
   } else Lg.U = 0;
   let x0 = Lg.hLx + s0 * 1.2, x1 = Lg.hRx - s0 * 1.2;
   if (lobbyR) x0 = Math.max(x0, lobbyR + s0 * 0.9);
@@ -709,14 +709,10 @@ function drawRope(sw, now) {
   const pts = ropeGeom(sw, now);
   ctx.lineCap = 'round'; ctx.lineJoin = 'round';
   strokePts(pts);
-  if (mode) {   // 노을 부두: 구명 튜브와 같은 산호색·흰색 점토 줄
-    ctx.strokeStyle = '#a5304c'; ctx.lineWidth = lw + Math.max(2, s0 * 0.055); ctx.stroke();
-    ctx.strokeStyle = '#ff5f78'; ctx.lineWidth = lw; ctx.stroke();
-    // 꼬인 무늬: 줄을 따라가며 비스듬한 짧은 줄 (한 번에 그림)
-    ctx.beginPath(); { let d = 0, nxt = lw; const gap = lw * 1.55, q = lw * 0.36;
-      for (let i = 3; i < pts.length; i += 3) { const ax = pts[i - 3], ay = pts[i - 2], ex = pts[i] - ax, ey = pts[i + 1] - ay, L = Math.hypot(ex, ey) || 1, ux = ex / L, uy = ey / L; while (nxt <= d + L) { const k = (nxt - d) / L, x = ax + ex * k, y = ay + ey * k; ctx.moveTo(x - uy * q - ux * q * 0.9, y + ux * q - uy * q * 0.9); ctx.lineTo(x + uy * q + ux * q * 0.9, y - ux * q + uy * q * 0.9); nxt += gap; } d += L; } }
-    ctx.strokeStyle = '#ffe9e2'; ctx.lineWidth = lw * 0.36; ctx.stroke();
-    ctx.save(); ctx.translate(0, lw * 0.26); strokePts(pts); ctx.strokeStyle = 'rgba(150,30,70,.28)'; ctx.lineWidth = lw * 0.42; ctx.stroke(); ctx.translate(0, -lw * 0.52); strokePts(pts); ctx.strokeStyle = 'rgba(255,255,255,.55)'; ctx.lineWidth = lw * 0.18; ctx.stroke(); ctx.restore();
+  if (mode) {
+    // 시안처럼 무광 산호색 점토 줄: 아래 그늘 → 몸색 → 위쪽 밝은 결 (먹색 테두리 없음)
+    const lay = (dy, c, w) => { ctx.save(); ctx.translate(0, dy); strokePts(pts); ctx.strokeStyle = c; ctx.lineWidth = w; ctx.stroke(); ctx.restore(); };
+    lay(lw * 0.1, '#c2405a', lw * 1.08); lay(-lw * 0.03, '#f4657a', lw * 0.96); lay(-lw * 0.13, '#ff8792', lw * 0.6); lay(-lw * 0.22, '#ffa7aa', lw * 0.24);
     return pts;
   }
   ctx.strokeStyle = 'rgba(60,25,15,.85)'; ctx.lineWidth = lw + Math.max(2, s0 * 0.06); ctx.stroke();
@@ -774,7 +770,27 @@ function eye(ex, ey, r, look, m, t, blink, k) {
 function stars(x, y, r, t) { for (let i = 0; i < 3; i++) { const a = t * 4 + i * 2.1; star(x + Math.cos(a) * r, y + Math.sin(a) * r * 0.35, r * 0.18, '#ffe15a'); } }
 function star(x, y, r, c) { ctx.fillStyle = c; ctx.beginPath(); for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, rr = i % 2 ? r * 0.45 : r; ctx.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr); } ctx.closePath(); ctx.fill(); }
 
+// ── 구운 점토 술래 (tools/bake-mascots.js 'jr'): 몸 그림 + 줄 잡은 팔 그림. 팔은 손 높이마다 9장, 기준점 = 줄 끝이라 손과 줄이 늘 붙어 있음
+//   x = 발 가운데에서 손까지, y·r = 손 높이 가운데·폭 (bake-mascots.js HAND 와 같게), z = 손이 앞으로 나온 만큼, e = 내려다보는 각
+const JRM = { e: 0.236, octo: { x: 0.46, y: 1.04, r: 0.134, z: 0.18, g: 1, arm: 'arm', top: 1.17 }, crab: { x: -0.47, y: 0.974, r: 0.126, z: 0.14, g: 1.06, arm: 'claw', top: 0.86 } };
+const JRP = {}; for (const md of ['idle', 'squint', 'focus', 'dizzy', 'happy']) JRP[md] = { octo: Object.assign({ set: 'jr', hat: 'captain', hold: 1, mood: md, frames: 4 }, md === 'happy' ? { wave: 1 } : null), crab: { set: 'jr', y: 0.36, mood: md, claws: { L: 'none', R: md === 'happy' ? 'up' : 'down' }, frames: 2 } };
+const JRARM = { octo: { set: 'jr', only: 'arm' }, crab: { set: 'jr', only: 'claw' } };
+function mate(kind, hand, now, t, sw) {
+  const M = JRM[kind], m = mood(now), tempo = sw.swingMs ? 1000 / sw.swingMs : 0, pose = JRP[jrPoseMood(m, tempo)][kind], L = kind === 'octo';
+  if (!mode || !window.MASCOT) return false;
+  if (!MASCOT.ready(kind, pose)) return MASCOT.wait(kind, pose);   // 그림을 받는 잠깐은 비워 둠 (예전 그림이 번쩍이지 않게)
+  const G = Lg.G * M.g, cx = (L ? Lg.hLx : Lg.hRx) - M.x * G, by = Lg.groundY - Lg.rowGap * 0.6;
+  const hop = m.cheer ? Math.abs(Math.sin((now - giant.cheerT) / 1000 * 9 + (L ? 0 : 1))) * G * 0.05 : 0, br = Math.sin(t * (L ? 1.6 : 1.9)) * 0.008;
+  const x = cx + (sw.idle ? 0 : (L ? 1 : -1) * Math.sin(sw.theta) * G * 0.012 * (0.6 + tempo * 0.6)), y = by - hop, top = y - G * M.top;
+  MASCOT.draw(ctx, kind, pose, x, y, G, { t, sx: 1 - br, sy: 1 + br });
+  const hv = ((y - hand[1]) / G + M.z * Math.sin(JRM.e)) / Math.cos(JRM.e), f = Math.round(((hv - M.y) / M.r + 1) * 4);
+  MASCOT.draw(ctx, kind, JRARM[kind], hand[0], hand[1], G, { frame: f });
+  if (m.dizzy) stars(x, top - G * 0.02, G * 0.26, t);
+  if (L && tempo > 1.15 && !m.cheer) { const R = G * 0.36, sy = y - G * 0.86 + ((t * 0.8) % 1) * R * 0.5, sx2 = x - R * 1.02; ctx.fillStyle = 'rgba(190,232,255,.95)'; ctx.beginPath(); ctx.moveTo(sx2, sy - R * 0.14); ctx.quadraticCurveTo(sx2 + R * 0.12, sy + R * 0.05, sx2, sy + R * 0.09); ctx.quadraticCurveTo(sx2 - R * 0.12, sy + R * 0.05, sx2, sy - R * 0.14); ctx.fill(); }
+  return true;
+}
 function octo(hand, look, now, t, sw) {
+  if (mate('octo', hand, now, t, sw)) return;
   const G = Lg.G, m = mood(now), tempo = sw.swingMs ? 1000 / sw.swingMs : 0;
   const cx = Lg.hLx - G * 0.5, by = Lg.groundY - Lg.rowGap * 0.6;
   const hop = m.cheer ? -Math.abs(Math.sin((now - giant.cheerT) / 1000 * 9)) * G * 0.05 : 0;
@@ -853,6 +869,7 @@ function octo(hand, look, now, t, sw) {
 
 /* ═════════ 술래: 꽃게(오른쪽) ═════════ */
 function crabG(hand, look, now, t, sw) {
+  if (mate('crab', hand, now, t, sw)) return;
   const G = Lg.G * 0.95, m = mood(now), tempo = sw.swingMs ? 1000 / sw.swingMs : 0;
   const cx = Lg.hRx + G * (mode ? 0.46 : 0.5), by = Lg.groundY - Lg.rowGap * 0.6;
   const hop = m.cheer ? -Math.abs(Math.sin((now - giant.cheerT) / 1000 * 9 + 1)) * G * 0.06 : 0;

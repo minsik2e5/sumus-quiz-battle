@@ -102,13 +102,24 @@ function headband(k, head, A, B, C, y, col, stripe, back = true) {
   head.add(mk(k, k.sph(12), k.clay(col), [0, y, -C * r - .01], [.04, .035, .03]));
 }
 
+// 줄 잡은 문어 팔: 어깨(sh) → 손(to). 손끝이 줄 끝을 한 바퀴 감싼다 (줄 끝 = to 자리)
+function ropeArm(T, k, M, sk, sh, to, sd) {
+  const g = new T.Group(), [hx, hy] = to, z = sh[2] + .06, dx = hx - sh[0], dy = hy - sh[1];
+  const pts = [sh, [sh[0] + sd * (.1 + Math.abs(dx) * .4), sh[1] + dy * .04, z + .02], [hx + sd * .03, sh[1] + dy * .42, z + .05], [hx + sd * .035, hy - .1, z + .02], [hx - sd * .035, hy - .035, z + .075], [hx - sd * .05, hy + .035, z + .03], [hx + sd * .01, hy + .06, z - .02]];
+  const { g: geo, curve } = taperTube(T, pts, .085, .036, 48); g.add(new T.Mesh(geo, M)); g.add(mk(k, k.sph(14), M, pts[6], .036)); g.add(mk(k, k.sph(16), M, sh, .085));
+  for (let j = 0; j < 5; j++) { const p = curve.getPointAt(.2 + j * .1); g.add(mk(k, k.sph(10), sk, [p.x - sd * (.03 + j * .006), p.y + .02, p.z + .066 - j * .006], [.026 - j * .002, .026 - j * .002, .012])); }
+  return g;
+}
+
 // ═════════ 문어 ═════════
 // o = { mood, hat: 'captain'|'band', legs(개수 기본 8), ph(다리 흔들기 0..1), cheer(손 흔드는 팔), restBoot,
-//       col(몸 색), eye(눈·입 크기 배율), arms: 'eyes'(두 다리로 눈을 가림: 술래가 셀 때) | 'up'(두 다리를 번쩍: 돌아봤을 때) }
+//       col(몸 색), eye(눈·입 크기 배율), arms: 'eyes'(두 다리로 눈을 가림: 술래가 셀 때) | 'up'(두 다리를 번쩍: 돌아봤을 때),
+//       hold(오른쪽 앞다리 하나를 비움: 줄 잡는 팔은 따로 그림), wave(왼쪽 앞다리를 들어 흔듦), only:'arm' + to:[x,y](줄 잡은 팔만, 손 자리) }
 const OCTO = '#ff8d80';
 function buildOcto(T, k, o) {
   const g = new T.Group(), col = o.col || OCTO, M = k.clay(col), Ml = k.clay(lighter(col, .55)), sk = k.clay('#ffd3cb');
   const hy = .66, A = .36, B = .38, C = .34;
+  if (o.only === 'arm') return ropeArm(T, k, M, sk, [.25, .33, .1], o.to || [.45, .9], 1);
   const head = new T.Group(); head.position.set(0, hy, 0); g.add(head);
   head.add(mk(k, k.sph(30), M, [0, 0, 0], [A, B, C]));
   // 머리 점 무늬
@@ -139,6 +150,7 @@ function buildOcto(T, k, o) {
   const n = o.legs || 8, ph = (o.ph || 0) * PI * 2;
   for (let i = 0; i < n; i++) {
     if (o.arms && (i === 1 || i === 2)) continue;   // 앞쪽 두 다리는 팔로 씀
+    if (o.hold && i === 0 || o.wave && i === 3) continue;
     const a = (i + .5) / n * PI * 2 + PI / n * .2, sw = Math.sin(ph + i * 1.7) * .14, cs = Math.cos(a + sw * .35), sn = Math.sin(a + sw * .35);
     const R0 = .1, R1 = .38 + .03 * Math.sin(i * 2.3), R2 = .52 + sw * .1;
     const pts = [[cs * R0, hy - .2, sn * R0], [cs * (R0 + .12), hy - .38, sn * (R0 + .12)], [cs * R1, .1 + Math.max(0, sw) * .05, sn * R1], [cs * R2, .05, sn * R2], [cs * (R2 + .05), .13 + sw * .06, sn * (R2 + .05)], [cs * (R2 - .01), .18 + sw * .08, sn * (R2 - .01)]];
@@ -149,18 +161,23 @@ function buildOcto(T, k, o) {
   if (o.arms) for (const sd of [-1, 1]) {
     const w = Math.sin(ph + (sd > 0 ? 0 : 1.2)) * .03;
     const pts = o.arms === 'up'
-      ? [[sd * .2, hy - .26, .16], [sd * .46, hy - .22, .26], [sd * .66, hy + .06, .24], [sd * .64 + w, hy + .34, .2], [sd * .5 + w, hy + .44, .2], [sd * .43 + w, hy + .34, .22]]
-      : [[sd * .16, hy - .28, .16], [sd * .42, hy - .24 + w, .3], [sd * .47, hy - .02 + w, .32], [sd * .3, hy + .08, .4], [sd * .12, hy + .04, .42], [sd * .06, hy - .02, .42]];
-    const { g: geo, curve } = taperTube(T, pts, .1, .05);
-    g.add(new T.Mesh(geo, M)); g.add(mk(k, k.sph(14), M, pts[5], .05));
+      ? [[sd * .12, hy - .2, .06], [sd * .44, hy - .22, .2], [sd * .65, hy + .06, .22], [sd * .64 + w, hy + .34, .2], [sd * .5 + w, hy + .44, .2], [sd * .43 + w, hy + .34, .22]]
+      : [[sd * .1, hy - .22, .06], [sd * .42, hy - .24 + w, .26], [sd * .47, hy - .02 + w, .32], [sd * .3, hy + .08, .4], [sd * .12, hy + .04, .42], [sd * .06, hy - .02, .42]];
+    const { g: geo, curve } = taperTube(T, pts, .09, .046);
+    g.add(new T.Mesh(geo, M)); g.add(mk(k, k.sph(14), M, pts[5], .046));
     if (o.arms === 'up') for (let j = 0; j < 4; j++) { const p = curve.getPointAt(.42 + j * .13); g.add(mk(k, k.sph(10), sk, [p.x - sd * .012, p.y, p.z + .07 - j * .008], [.032 - j * .003, .032 - j * .003, .014])); }
+  }
+  if (o.wave) {   // 왼팔을 들어 흔듦 (신날 때)
+    const w = Math.sin(ph) * .09, pts = [[-.12, hy - .2, .05], [-.42, hy - .18, .17], [-.6 - w * .4, hy + .08, .2], [-.6 - w, hy + .32, .18], [-.5 - w * 1.4, hy + .44, .18], [-.43 - w * 1.4, hy + .38, .2]];
+    const { g: geo, curve } = taperTube(T, pts, .095, .035); g.add(new T.Mesh(geo, M)); g.add(mk(k, k.sph(14), M, pts[5], .035));
+    for (let j = 0; j < 4; j++) { const p = curve.getPointAt(.42 + j * .13); g.add(mk(k, k.sph(10), sk, [p.x + .012, p.y, p.z + .06 - j * .008], [.028 - j * .003, .028 - j * .003, .013])); }
   }
   if (o.restBoot) { const b = boot(k, '#2a3a64', '#ff6a5e', .9); b.position.set(-.38 * (o.back ? -1 : 1), 0, .16); b.rotation.y = .4; g.add(b); }
   return g;
 }
 
 // ═════════ 꽃게 ═════════
-// o = { mood, claws: {L, R} 각 'down'|'up'|'none', y(몸 높이), band, restBoot }
+// o = { mood, claws: {L, R} 각 'down'|'up'|'none', y(몸 높이), band, restBoot, only:'claw' + to:[x,y](줄 잡은 왼쪽 집게만, 줄 끝 자리), step(다리 번갈아 들기 0|1) }
 const CRAB = '#ff9066';
 function crabClaw(k, M, Ml, sd, up, y) {
   const T = k.T, g = new T.Group(), sx = sd * .3, sy = y - .02;
@@ -178,6 +195,12 @@ function crabClaw(k, M, Ml, sd, up, y) {
 function buildCrab(T, k, o) {
   const g = new T.Group(), col = CRAB, M = k.clay(col), Ml = k.clay(lighter(col, .45)), y = o.y ?? .4;
   const A = .38, B = .22, C = .28;
+  if (o.only === 'claw') {   // 어깨 → 팔꿈치 → 손목 → 줄을 문 집게 (집게 사이 = to)
+    const [hx, hy] = o.to || [-.5, .9], el = [-.6, y + (hy - y) * .22, .14], wr = [hx - .035, hy - .17, .14];
+    g.add(limb(k, [-.37, y - .07, .06], el, .045, M)); g.add(limb(k, el, wr, .042, M)); g.add(mk(k, k.sph(20), M, [wr[0], wr[1] + .05, .14], [.1, .085, .075], [0, 0, -.2]));
+    for (const q of [-1, 1]) { const f = mk(k, k.sph(18), q > 0 ? Ml : M, [q * .048, .062, 0], [.036, .092, .042], [0, 0, q * .22]), piv = new T.Group(); piv.position.set(hx, hy - .07, .14); piv.rotation.z = -.12; piv.add(f); g.add(piv); }
+    return g;
+  }
   const body = new T.Group(); body.position.set(0, y, 0); g.add(body);
   body.add(mk(k, k.sph(32), M, [0, 0, 0], [A, B, C]));
   for (const [x, z] of [[-.16, -.1], [.14, -.14], [0, -.2], [-.24, .02], [.24, .04]]) body.add(mk(k, k.sph(12), Ml, [x, B * .9 * Math.sqrt(Math.max(0, 1 - x * x / (A * A) - z * z / (C * C))), z], [.04, .016, .04]));
@@ -195,7 +218,7 @@ function buildCrab(T, k, o) {
   for (const sd of [-1, 1]) for (let i = 0; i < 3; i++) {
     if (o.restBoot && sd === (o.back ? 1 : -1) && i === 2) continue;
     const a = (i - 1) * .6 - .25, dx = sd * Math.cos(a), dz = Math.sin(a), bx = sd * .3, bz = dz * .14;
-    const knee = [bx + dx * .2, y + .1 - i * .025, bz + dz * .22], foot = [bx + dx * .32, .03, bz + dz * .36];
+    const lift = o.step != null && (i + (sd > 0 ? 1 : 0)) % 2 === o.step ? .05 : 0, knee = [bx + dx * .2, y + .1 - i * .025 + lift * .5, bz + dz * .22], foot = [bx + dx * .32, .03 + lift, bz + dz * .36];
     g.add(limb(k, [bx, y - .03, bz], knee, .034, M)); g.add(mk(k, k.sph(12), Mk, knee, .036)); g.add(limb(k, knee, foot, .028, M));
     g.add(mk(k, k.sph(10), Mk, foot, .03));
   }
@@ -347,6 +370,7 @@ export const BUILDERS = { octo: buildOcto, crab: buildCrab, turtle: buildTurtle,
 export const RECTS = { octo: [-.86, -.1, .86, 1.42], crab: [-.92, -.1, .92, 1.3], turtle: [-.64, -.1, .64, 1.38], puffer: [-.62, -.1, .62, 1.12], fan: [-.72, -.12, .72, 1.08], palm: [-.62, -.08, .82, 1.32] };
 // 배경 장면별 빛 (구운 배경 bd-*.js 의 light 와 같은 값) + 배경 마감(대비·채도, backdrop3d.js GRADE)과 같은 색 보정
 const SETS = {
+  jr: { filter: 'saturate(1.08)', light(L) { L.sun.color.set('#ffd9b0'); L.sun.intensity = 2.9; L.hemi.color.set('#ffe6e0'); L.hemi.groundColor.set('#e8a878'); L.hemi.intensity = .85; L.rim.color.set('#ff9fbf'); L.rim.intensity = 1.1; return [-6, 5.6, 4.4]; } },
   mg: { filter: 'contrast(1.06) saturate(1.1)', light(L) { L.sun.color.set('#fff4e4'); L.sun.intensity = 3.6; L.hemi.color.set('#eaf6ff'); L.hemi.groundColor.set('#f0d8b8'); L.hemi.intensity = .95; L.rim.color.set('#ffe0ee'); L.rim.intensity = 1.6; return [-5, 10, 6]; } },
 };
 /** 한 장 그리기 (캐시는 clay.js 줄). key 는 부르는 쪽이 opts 로 만든 문자열 */

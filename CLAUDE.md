@@ -45,6 +45,7 @@
 - 학생 폰 모양: `public/clay/candy-phone.css` 한곳(흰 카드·번호 동그라미·큰 버튼, 폰 화면 10개에 맨 마지막으로 얹음, 새 게임은 phone-kit.js 가 자동으로 불러 줌). 글자 강조는 색 대신 `<b class="hy|hr|hg|hb">`(노랑 형광펜·빨강·초록·파랑)
 - 폰 배경 그림: `tools/blender/phone_bg.py`(블렌더 PNG) → `BG=<폴더> node tools/bake-phone-bg.js phone`(마스코트 얹기) → `public/img/phone/<id>.webp` 장당 약 50KB. 폰 퀴즈쇼 섬은 `node tools/bake-phone-bg.js island`(퀴즈쇼 섬을 다시 구우면 이것도 다시), 의자 뺏기 조개는 `phone_bg.py -- shell`. 폰에서 실시간 3D 는 안 돌림
 - 반응속도 선생님 화면: 이름+기록을 발밑 이름판 한 장(`plate()`)에, 판 결과는 신호등 자리 카드(`#rres`)에 → 40명까지 안 겹침
+- 줄넘기·무궁화·바나나킥 마스코트는 배경과 같은 빛으로 구운 점토 그림(`img/baked/<게임>/mascots.webp`, 표는 `mascot.js` SHEETS). 자세를 바꾸면 다시 굽기: `tools/bake-mascots.js` → `stage/bake_mascots.py` (`tools/blender/stage/README.md`)
 - 배경 속 마스코트: `MASCOT` 자세에 `set:'mg'` 를 넣으면 스티커 테두리 없이 그 배경과 같은 빛·바닥 그림자로 구움(mascots3d.js `SETS`)
 - 공용: `public/common.js`(IQ.makeClock 서버 시계, 스냅샷 보간, drawChar), `public/session-bar.js`(게임 전환 막대), `public/ceremony.js`(공용 시상식 CEREMONY.show — 구운 밤바다 무대 `img/baked/cer`, 층 순서 하늘→불꽃→풍선 아치→조명→시상대→캐릭터, 멈춘 층은 한 장으로 합쳐 둠)
   - 발표 전에 1등이 새지 않게: 시상식 제목·설명에 시상대에 설 사람 이름이 있으면 1등이 나올 때까지 가림. 폰 결과 카드·리그 알림은 `public/reveal-wait.js`(REVEAL)가 최대 6초 기다림(시각은 ceremony.js `timeline()` 과 같아야 함). 느린 PC 는 시상식이 스스로 가벼워짐(강제: `?bg=lite`)
