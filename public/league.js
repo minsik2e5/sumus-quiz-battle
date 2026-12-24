@@ -172,9 +172,10 @@
     if (kind === 'bk') { const b = rk.reduce((a, e) => ((e.score || 0) > (a.score || 0) ? e : a)); const k = res.mode === 'score' ? String(res.time) : 'out'; return b.score > 0 && { key: 'bk:' + k, label: `PART 4 바나나킥 · 최고 점수 (${res.mode === 'score' ? '점수전 ' + Math.round(res.time / 60) + '분' : '탈락'})`, v: b.score, text: b.score.toLocaleString() + '점', low: false, e: b }; }
     return null;
   }
-  let lastPhase = {}, seen = new Set();
+  let lastPhase = {}, seen = new Set(), recT = 0;
   function onPhase(p) {
     if (!p) return; lastPhase = p; pill();
+    if (p.phase !== 'end' && p.phase !== 'lobby') { clearTimeout(recT); rOv.classList.remove('on'); }   // 다음 판을 바로 시작하면 신기록 축하가 게임을 가리지 않게 (기록은 이미 저장됨)
     if (p.phase !== 'end' || !p.result) return;
     const sig = cur + ':' + (p.result.at || '') + JSON.stringify((p.result.ranking || []).slice(0, 5).map(e => [e.id, e.score, e.t]));
     if (seen.has(sig) || sessionStorage.getItem('sumus-recsig') === sig) return;
@@ -186,7 +187,7 @@
     recs[c.key] = { label: c.label, v: c.v, text: c.text, name: c.e.name, color: c.e.color, at: Date.now() };
     store(RKEY, recs);
     const prev = old ? `이전 기록 ${old.name} · ${old.text}` : '첫 기록!';
-    setTimeout(() => { celebrate(c, prev); socket.emit('rec:new', { kind: cur, label: c.label, value: c.text, prev, name: c.e.name, id: c.e.id }); }, 7600); // 시상식이 끝난 뒤
+    recT = setTimeout(() => { celebrate(c, prev); socket.emit('rec:new', { kind: cur, label: c.label, value: c.text, prev, name: c.e.name, id: c.e.id }); }, 7600); // 시상식이 끝난 뒤
   }
   for (const ev of window.SUMUS_GAMES ? [...new Set(SUMUS_GAMES.map(g => g.ev))] : ['phase', 'mg:phase', 'jr:phase', 'bk:phase']) socket.on(ev, onPhase);
 
