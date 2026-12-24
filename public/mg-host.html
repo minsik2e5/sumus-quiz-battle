@@ -526,7 +526,7 @@ function runner(x, y, s, color, t, moving, name, opts = {}) {
   ctx.save(); if (opts.alpha != null) ctx.globalAlpha = opts.alpha;
   ctx.translate(x, y); if (opts.rot) ctx.rotate(opts.rot); ctx.translate(-x, -y);
   const k = 1 - Math.min(0.5, lift / (s * 3));
-  ctx.fillStyle = 'rgba(70,45,10,.25)'; ctx.beginPath(); ctx.ellipse(x, y, s * 0.6 * k, s * 0.19 * k, 0, 0, 7); ctx.fill();
+  if (!AV.shade(ctx, x, y, s * 0.54 * k)) { ctx.fillStyle = 'rgba(70,45,10,.25)'; ctx.beginPath(); ctx.ellipse(x, y, s * 0.6 * k, s * 0.19 * k, 0, 0, 7); ctx.fill(); }
   const top = AV.draw(ctx, opts.av || AV.random(name || color), x, y - lift, s * 1.8, { pose: opts.pose || 'back', sx: 2 - sy, sy, rot: moving ? Math.sin(run) * 0.06 : 0, still: !moving && !opts.pose, t: run / 13 });
   if (name) tags.push([opts.id, x, top, s, name, color, opts.alpha]);
   if (opts.badge) badge(x, top, s, opts);

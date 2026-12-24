@@ -93,6 +93,7 @@ window.SCENE = (() => {
     ctx.fillStyle = '#0b2a4a'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(name, x, y + h / 2 + fs * 0.04);
   }
   // 그림자
-  function shadow(ctx, x, y, w, a) { ctx.fillStyle = `rgba(0,30,60,${a == null ? 0.22 : a})`; ctx.beginPath(); ctx.ellipse(x, y, w, w * 0.28, 0, 0, TAU); ctx.fill(); }
+  // 선생님 화면은 3D 와 같은 해 방향의 부드러운 그림자(AV.shade), 휴대폰은 예전 타원
+  function shadow(ctx, x, y, w, a) { if (window.AV && AV.shade && AV.shade(ctx, x, y, w, a == null ? 1 : a / 0.18)) return; ctx.fillStyle = `rgba(0,30,60,${a == null ? 0.22 : a})`; ctx.beginPath(); ctx.ellipse(x, y, w, w * 0.28, 0, 0, TAU); ctx.fill(); }
   return { sky, sea, island, palm, cloud, rr, tag, shadow };
 })();

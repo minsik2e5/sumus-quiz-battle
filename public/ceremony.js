@@ -1142,7 +1142,7 @@
       : pose === 'clap' ? (() => { const th = 1.05 + 0.32 * (0.5 + 0.5 * Math.sin(t * 15 + r)); return [-th, th]; })()
       : pose === 'wave' ? (face > 0 ? [0.15 * -1, -(2.4 + 0.35 * Math.sin(t * 7))] : [2.4 + 0.35 * Math.sin(t * 7), 0.15]) : null;
     ctx.save(); ctx.translate(x, y); ctx.scale(sx, sy); ctx.translate(-x, -y);
-    const opts = Object.assign({ seed: e.id, av: e.av }, S.o.charOpts || {}, arms ? { arms } : {}); // av: 말랑 캐릭터, arms 가 있으면 기쁜 표정
+    const opts = Object.assign({ seed: e.id, av: e.av, noShadow: true }, S.o.charOpts || {}, arms ? { arms } : {}); // av: 말랑 캐릭터, arms 가 있으면 기쁜 표정, 그림자는 footShadow 가 시상대 윗면에 그림
     try {
       if (S.o.drawCharacter) S.o.drawCharacter(ctx, x, y, s, e, ph, pose, face, opts);
       else if (window.IQ && IQ.drawChar) { const go = () => IQ.drawChar(ctx, x, y, s, e.color, ph, false, face, '', opts); if (window.AV && AV.withLook) AV.withLook('night', go); else go(); }   // 2D 그림도 밤 무대 빛깔로

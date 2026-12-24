@@ -240,6 +240,27 @@ window.AV = (() => {
     sp.img = paint(sp.img, want); sp.tone = want; return sp.img;   // 화면 전체 빛깔이면 바꿔 끼움 (두 벌을 들고 있지 않게)
   }
   function withLook(name, fn) { const o = over; over = name; try { return fn(); } finally { over = o; } }
+  // ── 바닥 그림자 ── 3D(looks.js 해 + live3d-core 발밑 그늘)와 같은 쪽으로 눕는 부드러운 그림자. 한 번 그려 두고 drawImage 만 함
+  //   LIVE3D.init 의 light·shadow 로 정해짐(AV.sun). 휴대폰이나 예전 배경(light 가 함수)이면 false → 부르는 쪽이 예전 타원을 그림
+  let sun = null, casts = new Map();
+  // W = 화면에서 '키 1' 의 px. 그림자가 있는 칸만 그려 둔다 (빈 자리를 칠하지 않게)
+  function castImage({ dir, color = '#3a1a10', opacity = .26, flat = .4 }, W) {
+    const n = parseInt(color.slice(1), 16), rgb = (n >> 16) + ',' + (n >> 8 & 255) + ',' + (n & 255);
+    const dx = -dir[0] / dir[1], dz = -dir[2] / dir[1], l = Math.hypot(dx, dz) || 1e-3, r = .5, R = r * Math.hypot(1, l), c0 = dx / l, s0 = dz / l;   // 바닥(위에서 본) 좌표, 가운데 = 발, 키 = 1
+    const cx = dx * .46, cz = dz * .46, ex = Math.hypot(R * c0, r * s0), ez = Math.hypot(R * s0, r * c0), kx = c0 * .06, kz = s0 * .06;   // 해가 눕힌 몸 그림자의 가운데·반폭, 발밑 그늘의 가운데
+    const x0 = Math.min(cx - ex, kx - .54), x1 = Math.max(cx + ex, kx + .54), z0 = Math.min(cz - ez, kz - .44), z1 = Math.max(cz + ez, kz + .44);
+    const c = document.createElement('canvas'); c.width = Math.max(1, Math.ceil((x1 - x0) * W)); c.height = Math.max(1, Math.ceil((z1 - z0) * W * flat)); const g = c.getContext('2d');
+    const spot = (x, z, rx, rz, turn, stops) => { g.save(); g.scale(W, W * flat); g.translate(x - x0, z - z0); g.rotate(turn); g.scale(rx, rz); const q = g.createRadialGradient(0, 0, 0, 0, 0, 1); stops.forEach(([t, a]) => q.addColorStop(t, `rgba(${rgb},${a})`)); g.fillStyle = q; g.beginPath(); g.arc(0, 0, 1, 0, 7); g.fill(); g.restore(); };
+    spot(cx, cz, R, r, Math.atan2(dz, dx), [[0, opacity], [.6, opacity], [.8, opacity * .55], [1, 0]]);
+    spot(kx, kz, .54, .44, 0, [[0, .42], [.35, .32], [.7, .1], [1, 0]]);
+    return { c, x: x0 * W, y: z0 * flat * W };
+  }
+  /** (x, y) = 발 자리, w = 그림자 반폭(px, 예전 타원과 같은 값 ≈ 키의 .3), k = 진하기 배율. 그렸으면 true */
+  function shade(ctx, x, y, w, k = 1) {
+    if (!SOFT || !sun) return false;
+    const H = w / .3, t = Math.round(Math.log(Math.max(8, H)) * 16); let I = casts.get(t); if (!I) casts.set(t, (I = castImage(sun, Math.exp(t / 16))));   // 크기 단계(6%)마다 한 장 → 늘이지 않고 그대로 찍음 (느린 PC 에서 빠름)
+    const a = ctx.globalAlpha; ctx.globalAlpha = a * Math.min(1, k); ctx.drawImage(I.c, Math.round(x + I.x), Math.round(y + I.y)); ctx.globalAlpha = a; return true;
+  }
   /** 준비된 그림 (모자라면 더 큰 그림을 만들기 시작). px = 화면에 그려질 키(실제 픽셀) */
   // 'happy#1' = happy 자세의 손동작 둘째 장
   function poseOpts(pose) {
@@ -377,5 +398,5 @@ window.AV = (() => {
     };
   }
 
-  return { soft: SOFT, turn, get look() { return look; }, set look(v) { look = v === 'day' || TONE[v] ? v : 'day'; }, withLook, get anim() { return anim; }, set anim(v) { anim = !!v; }, get hideBlob() { return hideBlob; }, set hideBlob(v) { hideBlob = !!v; }, get hold() { return hold; }, set hold(v) { if (hold === !!v) return; hold = !!v; if (!hold) pump(); }, stand, trim, ANIM, KEY, ANIMALS, NAMES, PALETTE, POSES, isSpec, load, save, mine, random, of, colorOf, hexOf, sprite, warm, pending, draw, aspect, fill, mount, hash };
+  return { soft: SOFT, turn, shade, get sun() { return sun; }, set sun(v) { sun = v && v.dir ? v : null; casts.clear(); }, get look() { return look; }, set look(v) { look = v === 'day' || TONE[v] ? v : 'day'; }, withLook, get anim() { return anim; }, set anim(v) { anim = !!v; }, get hideBlob() { return hideBlob; }, set hideBlob(v) { hideBlob = !!v; }, get hold() { return hold; }, set hold(v) { if (hold === !!v) return; hold = !!v; if (!hold) pump(); }, stand, trim, ANIM, KEY, ANIMALS, NAMES, PALETTE, POSES, isSpec, load, save, mine, random, of, colorOf, hexOf, sprite, warm, pending, draw, aspect, fill, mount, hash };
 })();

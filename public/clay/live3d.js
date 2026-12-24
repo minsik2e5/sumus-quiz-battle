@@ -12,12 +12,15 @@
   const want = q === '1' || q === 'force' || (q !== '0' && !coarse && !/[?&]bg=2d/.test(location.search));
   let core = null, pending = null, failed = false, paused = false;
   const warmed = new Set();
+  const SUN = { day: [-5, 8, 5], sunset: [-6, 5, 3.5], night: [-2.5, 8, 7] };   // looks.js 의 해 방향과 같은 값
+  const FLAT = { ld: .74, mg: .49, quiz: .52, jr: .5 };   // 2D 바닥 그림자의 세로 비율 = 그 게임 카메라가 내려다보는 정도 (없으면 .4)
   const L = {
     get ready() { return !!core; },
     get on() { return !!core && core.on; },
     get api() { return core; },
     init(opts) {
       if (window.AV) AV.look = opts.light && (opts.light.look || typeof opts.light === 'string') ? opts.light.look || opts.light : 'day';   // 2D 그림 캐릭터도 같은 빛깔로 (3D 를 안 쓰는 PC 에서도)
+      if (window.AV) { const l = opts.light, k = l && (l.look || l); AV.sun = SUN[k] ? { dir: l.dir || SUN[k], flat: FLAT[opts.kind], ...opts.shadow } : null; }   // 2D 바닥 그림자(AV.shade)도 같은 쪽으로
       if (!want || pending || failed) return;
       pending = import('/clay/live3d-core.js').then((m) => {
         try { core = m.create(q === 'force' ? { ...opts, auto: false, fallback: false } : opts); } catch (e) { failed = true; console.warn('[LIVE3D] 시작 실패', e); }

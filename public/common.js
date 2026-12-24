@@ -325,8 +325,10 @@ window.IQ = (() => {
     if (opts.alpha != null) ctx.globalAlpha = opts.alpha;
     if (!opts.noShadow) {
       const k = 1 - Math.min(0.5, lift / (s * 3));
-      ctx.fillStyle = 'rgba(70,45,10,.26)';
-      ctx.beginPath(); ctx.ellipse(x, y, s * 0.62 * k, s * 0.2 * k, 0, 0, 7); ctx.fill();
+      if (!(AV.shade && AV.shade(ctx, x, y, s * 0.62 * k))) {   // 선생님 화면은 3D 와 같은 해 방향의 그림자, 휴대폰은 예전 타원
+        ctx.fillStyle = 'rgba(70,45,10,.26)';
+        ctx.beginPath(); ctx.ellipse(x, y, s * 0.62 * k, s * 0.2 * k, 0, 0, 7); ctx.fill();
+      }
     }
     if (opts.ring) { ctx.strokeStyle = opts.ring; ctx.lineWidth = s * 0.13; ctx.beginPath(); ctx.ellipse(x, y, s * 0.9, s * 0.34, 0, 0, 7); ctx.stroke(); }
     if (moving) for (let k = 0; k < 2; k++) {
