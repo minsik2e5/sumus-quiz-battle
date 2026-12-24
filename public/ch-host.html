@@ -167,7 +167,7 @@ function syncEnts(list) {
   list.forEach((p, i) => {
     seen.add(p.id);
     let e = ents.get(p.id);
-    if (!e) { e = { id: p.id, seat: -1, oops: 0, ph: Math.random() * 6.28, x: null, y: null }; ents.set(p.id, e); AV.warm(AV.of(p), ['idle', 'happy', 'sad', 'wow']); }
+    if (!e) { e = { id: p.id, seat: -1, oops: 0, ph: Math.random() * 6.28, x: null, y: null }; ents.set(p.id, e); AV.warm(AV.of(p), ['idle', 'happy', 'sad', 'wow', 'happy@-60', 'happy@60', 'happy@20', 'happy@-20']); }
     Object.assign(e, { idx: i, p, av: AV.of(p) });
     if (p.seat >= 0) e.seat = p.seat; else if (HK.phase.sub !== 'seat' && HK.phase.phase !== 'break') e.seat = -1;
   });
@@ -321,7 +321,7 @@ function frame(now) {
     //     멀어지는 쪽(화면 위)으로 갈 때도 뒷모습 대신 옆모습까지만 (얼굴이 보이게)
     const vx = e.x - px, vy = (e.y - py) / 0.42, moving = Math.hypot(vx, vy) > hgt * 0.004;
     if (B) { es = CAM.sy(e.y); if (e.seat >= 0) sit = 0.24 * chairU * sp0(sp[e.seat]); }   // 앞은 크게 뒤는 작게 (원근), 앉으면 방석 높이만큼 위로
-    e.yaw = angLerp(e.yaw || 0, moving ? clamp(Math.atan2(vx, vy), -1.4, 1.4) : 0, Math.min(1, dt * 8));
+    e.yaw = angLerp(e.yaw || 0, moving ? clamp(Math.atan2(vx, vy), -1.1, 1.1) : 0, Math.min(1, dt * 8));
     e.oops = Math.max(0, e.oops - dt * 0.8);
     let pose = 'idle', rot = 0, hop = 0; const h0 = hgt * es; let h = h0;
     if (sub === 'music') { pose = 'happy'; if (!live) { hop = Math.abs(Math.sin(t * 7 + e.ph)) * hgt * 0.08; rot = Math.sin(t * 7 + e.ph) * 0.08; } }   // 3D 는 걷기 동작이 저절로
@@ -332,7 +332,9 @@ function frame(now) {
     if (ph === 'end') { pose = 'happy'; hop = Math.abs(Math.sin(t * 6 + e.ph)) * hgt * 0.12; }
     const seated = e.seat >= 0 && Math.hypot(e.x - tx, e.y - ty) < hgt * 0.15; if (seated) hop += sit;
     draws.push({ y: e.y + (e.seat >= 0 ? 1 : 0), f: () => {
-      HK.drawAv(ctx, e.id, e.av, e.x, e.y, h, { pose, rot, lift: hop, alpha: e.p.connected ? 1 : 0.5, mood: e.p.connected ? null : 'sleep',
+      const mood = e.p.connected ? pose : 'sleep';
+      if (pose === 'happy' && !seated) pose = e.tv = AV.turn(pose, e.yaw, e.tv);   // 그림 캐릭터도 걷는 쪽을 본다 (네 방향 그림)
+      HK.drawAv(ctx, e.id, e.av, e.x, e.y, h, { pose, rot, lift: hop, alpha: e.p.connected ? 1 : 0.5, mood,
         yaw: e.yaw, still: seated || ph === 'end', seed: e.idx, k: 0.78, shadow2d: [h * 0.28, 0.16] });
     }, tag: () => {
       const fs = clamp(hgt * 0.15, 11, 19);

@@ -5,7 +5,8 @@
 //   만드는 순서: 지금 화면에 나온 사람 → 모두의 첫 자세 → 나머지 자세 → 손동작 장 (RANK)
 //   그림이 아직 없으면: 있는 다른 자세 → 미리 구운 '동물×색' 그림(STAND, 선생님 화면만) → 동그란 얼굴
 //   한 번 만든 그림은 이 브라우저(IndexedDB 'sumus-av')에 남겨 두고 다음 화면·다음 수업에서 바로 쓴다. 끄기 ?avcache=0
-// 사용: AV.draw(ctx, spec, x, y, h, { pose, flip, alpha, sx, sy, rot })  — (x, y) = 발 위치, h = 캐릭터 키(px)
+// 사용: AV.draw(ctx, spec, x, y, h, { pose, yaw, flip, alpha, sx, sy, rot })  — (x, y) = 발 위치, h = 캐릭터 키(px)
+//   걷는 쪽 보기: yaw(라디안, + = 화면 오른쪽, 3D 의 yaw 와 같음)를 주면 네 방향 그림 중 맞는 것. HK.drawAv 로 그릴 때는 pose: AV.turn('happy', yaw) (아래 VIEW)
 window.AV = (() => {
   const KEY = 'sumus-island-av';
   const ANIMALS = ['bear', 'bunny', 'cat', 'penguin', 'chick', 'frog', 'pig', 'panda', 'fox', 'hamster', 'koala', 'tiger'];
@@ -31,6 +32,22 @@ window.AV = (() => {
     sad: { fps: 2, seq: [0, 1], f: [{ arms: [.05, -.35, .15, -.25], lz: -.02 }, { arms: [.15, -.25, .05, -.35], lz: .02 }] },
     back: { fps: 8, seq: [0, 1, 2, 1], f: [{ arms: [.75, 1.1, .75, -1.1], lz: -.05 }, { arms: [.6, 0, .6, 0] }, { arms: [.75, -1.1, .75, 1.1], lz: .05 }] },
   };
+
+  // 몸 방향: 기본 그림은 살짝 왼쪽(-20°). 옆·빗각은 자세 이름 뒤에 @각도 를 붙인 그림 (예: 'happy@60' = 오른쪽 옆모습). 쓰는 게임에서만 만들어진다
+  const VIEW = { '-60': -1.05, '-20': -.35, 20: .35, 60: 1.05 }, VIEWS = ['@-60', '@-20', '@20', '@60'], EDGE = [-40, 0, 40];   // '@-20' 은 기본 그림을 그대로 쓰고 걷는 팔만 따로
+  // 옆모습의 손동작 = 걷는 팔 (앞뒤로 흔들기 두 장)
+  const WALK = { fps: 6, seq: [0, 1], f: [{ arms: [.45, .95, .45, -.95], lz: -.04 }, { arms: [.45, -.95, .45, .95], lz: .04 }] };
+  const split = (pose) => { const [b, i] = pose.split('#'), [p, v] = b.split('@'); return { p, v, i }; };
+  const plain = (pose) => (pose.endsWith('@-20') ? pose.slice(0, -4) : pose);
+  const animOf = (pose) => { const { p, v } = split(pose); return v ? WALK : ANIM[p]; };
+  /** 몸 방향에 맞는 자세 이름. was = 지난번에 돌려준 이름(주면 경계에서 두 그림이 번갈아 깜빡이지 않음) */
+  function turn(pose, yaw, was) {
+    if (pose === 'back') return pose;
+    const d = (yaw || 0) * 57.3, at = (x) => EDGE.filter((e) => x > e).length; let i = at(d);
+    const j = was == null ? i : Math.max(0, VIEWS.indexOf('@' + was.split('@')[1]));
+    if (j !== i && at(d + (j > i ? 6 : -6)) === j) i = j;
+    return pose + VIEWS[i];
+  }
 
   const coarse = !!(window.matchMedia && matchMedia('(pointer: coarse)').matches);
   let anim = !coarse;
@@ -69,7 +86,7 @@ window.AV = (() => {
   const TIERS = [128, 256, 384], FILL = 0.72;   // FILL = 그림 칸에서 캐릭터가 차지하는 키 비율(대략)
   const tierFor = (px) => TIERS.find((t) => t >= px) || TIERS[TIERS.length - 1];
   const sigOf = (s) => (SOFT ? 'soft|' : '') + JSON.stringify(s);   // 저장해 둔 스티커 그림과 섞이지 않게
-  const RANK = { now: 0, first: 1, pose: 2, hand: 3, later: 4 };   // 지금 화면에 필요 · 모두의 첫 자세 · 나머지 자세 · 화면에 나온 자세의 손동작 · 미리 만드는 손동작
+  const RANK = { now: 0, first: 1, pose: 2, side: 3, hand: 4, later: 5 };   // 지금 화면에 필요 · 모두의 첫 자세 · 나머지 자세 · 옆모습 · 화면에 나온 자세의 손동작 · 미리 만드는 손동작
   const CACHE = new Map();          // key → { best: { img, bx, by, bw, bh, size } | null, req: 요청한 가장 큰 단계, job: 줄 서 있는 일, fail }
   const queue = []; let busy = false, clayP = null, hideBlob = false, hold = false, seq = 0, timer = 0;
   const loadClay = () => (clayP ||= import('/clay/clay.js').catch((e) => { console.warn('[AV] clay.js', e); return null; }));
@@ -85,8 +102,8 @@ window.AV = (() => {
     queue.push((e.job = { k, s, pose, size, rank, n: seq++, ready: false }));
     DISK.look(e.job);
   }
-  // 실시간 3D 가 켜져 있는 동안(hold)은 2D 손동작 장을 만들지 않는다 (3D 가 꺼지면 그때 이어서)
-  const can = (j) => !(hold && j.rank >= RANK.hand);
+  // 실시간 3D 가 켜져 있는 동안(hold)은 2D 옆모습·손동작 장을 만들지 않는다 (3D 가 꺼지면 그때 이어서)
+  const can = (j) => !(hold && j.rank >= RANK.side);
   function unqueue(job) { const i = queue.indexOf(job), e = CACHE.get(job.k); if (i >= 0) queue.splice(i, 1); if (e && e.job === job) e.job = null; }
   function pump() {
     if (busy || timer) return;
@@ -96,9 +113,13 @@ window.AV = (() => {
     busy = true; unqueue(job);
     loadClay().then(async (clay) => {
       if (!clay) throw new Error('no clay');
-      const url = await clay.avatarImage(job.s, Math.round(job.size / clayDpr()), poseOpts(job.pose));   // clay.js 가 화면 배율(최대 2)을 다시 곱하므로 나눠서 보냄
-      const img = new Image(); img.decoding = 'async';
-      await new Promise((ok, no) => { img.onload = ok; img.onerror = no; img.src = url; });
+      const sz = Math.round(job.size / clayDpr());   // clay.js 가 화면 배율(최대 2)을 다시 곱하므로 나눠서 보냄
+      let img;
+      if (SOFT) { img = await clay.avatarCanvas(job.s, sz, poseOpts(job.pose)); if (!img) throw new Error('no image'); }
+      else {
+        const url = await clay.avatarImage(job.s, sz, poseOpts(job.pose)); img = new Image(); img.decoding = 'async';
+        await new Promise((ok, no) => { img.onload = ok; img.onerror = no; img.src = url; });
+      }
       const e = CACHE.get(job.k), t = trim(img); t.size = job.size; if (job.pose.includes('#')) t.zoom = clay.ARM_ZOOM || 1.3;
       if (e && (!e.best || e.best.size < job.size)) { e.best = t; DISK.save(job.k, t); }
     }).catch((err) => { const e = CACHE.get(job.k); if (e && !e.best) e.fail = true; }).finally(() => {
@@ -222,14 +243,15 @@ window.AV = (() => {
   /** 준비된 그림 (모자라면 더 큰 그림을 만들기 시작). px = 화면에 그려질 키(실제 픽셀) */
   // 'happy#1' = happy 자세의 손동작 둘째 장
   function poseOpts(pose) {
-    const [b, i] = pose.split('#'), base = Object.assign({ soft: SOFT }, POSES[b]);
+    const { p, v, i } = split(pose), base = Object.assign({ soft: SOFT }, POSES[p], v ? { rotY: VIEW[v] } : null);
     if (i == null) return base;
-    const fr = ANIM[b] && ANIM[b].f[+i]; return fr ? Object.assign({}, base, fr) : base;
+    const A = animOf(pose), fr = A && A.f[+i]; return fr ? Object.assign({}, base, fr) : base;
   }
-  const validPose = (p) => { const [b, i] = p.split('#'); return !!POSES[b] && (i == null || !!(ANIM[b] && ANIM[b].f[+i])); };
+  const validPose = (s) => { const { p, v, i } = split(s), A = animOf(s); return !!POSES[p] && (v == null || (v in VIEW && p !== 'back')) && (i == null || !!(A && A.f[+i])); };
   function sprite(s, pose = 'idle', front = false, lazy = false, px = 128, rank = null, sig = null) {
     if (!isSpec(s)) return null;
     if (!validPose(pose)) pose = 'idle';
+    pose = plain(pose);
     const k = (sig || sigOf(s)) + '|' + pose, e = CACHE.get(k), size = tierFor(px / FILL);
     if (!lazy && (!e || e.req < size || e.job)) request(k, s, pose, size, front ? RANK.now : rank != null ? rank : pose.includes('#') ? RANK.later : RANK.pose);
     return e && e.best;
@@ -239,8 +261,8 @@ window.AV = (() => {
   /** 미리 만들어 두기 (대기실 등). px = 화면에 그려질 키(CSS px) */
   function warm(s, poses = ['idle'], front = false, px = 110) {
     if (!isSpec(s)) return;
-    poses.forEach((p, i) => sprite(s, p, front, false, px * dpr(), i ? RANK.pose : RANK.first));
-    if (anim) poses.forEach((p) => { const A = ANIM[p]; if (A) A.f.forEach((_, i) => sprite(s, p + '#' + i, false, false, px * dpr(), RANK.later)); });
+    poses.forEach((p, i) => sprite(s, p, front, false, px * dpr(), p.includes('@') ? RANK.side : i ? RANK.pose : RANK.first));   // 옆모습은 앞모습 자세들이 다 된 뒤에 (3D 가 켜져 있으면 미뤄 둠)
+    if (anim) poses.forEach((p) => { const A = animOf(p); if (A) A.f.forEach((_, i) => sprite(s, p + '#' + i, false, false, px * dpr(), RANK.later)); });
   }
   /** 아직 만들 그림이 남았는지 (3D 가 켜져 있어 미뤄 둔 것은 빼고) */
   const pending = () => queue.filter(can).length + (busy ? 1 : 0);
@@ -256,17 +278,19 @@ window.AV = (() => {
 
   /**
    * 캐릭터 그리기. (x, y) = 발 위치, h = 키(px).
-   * o: { pose, flip(좌우 뒤집기), alpha, sx/sy(늘이기·찌그러뜨리기, 발 기준), rot(기울기, 발 기준), front(먼저 그리기),
+   * o: { pose, yaw(몸 방향 라디안 — 네 방향 그림 중 맞는 것. 아직이면 기본 그림을 그쪽으로 뒤집어 씀), flip(좌우 뒤집기), alpha, sx/sy(늘이기·찌그러뜨리기, 발 기준), rot(기울기, 발 기준), front(먼저 그리기),
    *      lazy(그림이 없어도 새로 만들지 않음 — 휴대폰 게임 중 박자가 밀리지 않게) }
    * 돌려주는 값: 그린 그림의 위쪽 y (이름표 자리)
    */
   function draw(ctx, s, x, y, h, o = {}) {
     s = isSpec(s) ? s : random(s);
-    const pose = o.pose || 'idle';
+    const pose = o.yaw != null ? turn(o.pose || 'idle', o.yaw) : o.pose || 'idle', { p: p0, v: view } = split(pose);
+    let flip = o.flip;
     const t = ctx.getTransform ? ctx.getTransform() : null, scale = t ? Math.hypot(t.a, t.b) : dpr();
     const px = h * scale * Math.max(Math.abs(o.sx || 1), Math.abs(o.sy || 1));   // 실제로 그려질 픽셀 키
-    const sig = sigOf(s), k0 = CACHE.get(sig + '|' + pose);
-    let sp = sprite(s, pose, o.front, o.lazy, px, k0 && k0.best ? RANK.pose : RANK.now, sig);
+    const sig = sigOf(s), k0 = CACHE.get(sig + '|' + plain(pose));
+    let sp = sprite(s, pose, o.front, o.lazy, px, k0 && k0.best ? RANK.pose : view && hold ? RANK.side : RANK.now, sig);
+    if (!sp && view) { sp = sprite(s, p0, false, true, px, null, sig); if (+view > 0) flip = !flip; }   // 옆모습이 아직이면 기본 그림을 그쪽으로 뒤집어서
     if (!sp) {   // 그 자세가 아직이면: 뒷모습은 임시 뒷모습, 나머지는 이미 있는 내 기본 자세 → 임시 그림
       if (pose === 'back') sp = stand(s, pose);
       if (!sp && pose !== 'idle') sp = sprite(s, 'idle', false, true, px, null, sig);
@@ -279,10 +303,10 @@ window.AV = (() => {
     if (o.alpha != null) ctx.globalAlpha *= o.alpha;
     ctx.translate(x, y);
     if (o.rot) ctx.rotate(o.rot);
-    ctx.scale(sx * (o.flip ? -1 : 1), sy);
+    ctx.scale(sx * (flip ? -1 : 1), sy);
     // 손동작 장 (기본 자세 그림이 있을 때만: 그 그림의 크기·발 위치에 맞춰 겹친다)
     let fr = null;
-    const A = anim && !o.still && sp && sp.f && ANIM[pose];
+    const A = anim && !o.still && sp && sp.f && (!view || k0 && sp === k0.best) && animOf(pose);
     if (A) {
       const tt = (o.t != null ? o.t : performance.now() / 1000) + (hash(sig) % 997) / 997 * 4;   // 사람마다 박자를 살짝 다르게
       const n = A.seq.length, j = A.seq[Math.floor(tt * A.fps) % n];
@@ -353,5 +377,5 @@ window.AV = (() => {
     };
   }
 
-  return { soft: SOFT, get look() { return look; }, set look(v) { look = v === 'day' || TONE[v] ? v : 'day'; }, withLook, get anim() { return anim; }, set anim(v) { anim = !!v; }, get hideBlob() { return hideBlob; }, set hideBlob(v) { hideBlob = !!v; }, get hold() { return hold; }, set hold(v) { if (hold === !!v) return; hold = !!v; if (!hold) pump(); }, stand, trim, ANIM, KEY, ANIMALS, NAMES, PALETTE, POSES, isSpec, load, save, mine, random, of, colorOf, hexOf, sprite, warm, pending, draw, aspect, fill, mount, hash };
+  return { soft: SOFT, turn, get look() { return look; }, set look(v) { look = v === 'day' || TONE[v] ? v : 'day'; }, withLook, get anim() { return anim; }, set anim(v) { anim = !!v; }, get hideBlob() { return hideBlob; }, set hideBlob(v) { hideBlob = !!v; }, get hold() { return hold; }, set hold(v) { if (hold === !!v) return; hold = !!v; if (!hold) pump(); }, stand, trim, ANIM, KEY, ANIMALS, NAMES, PALETTE, POSES, isSpec, load, save, mine, random, of, colorOf, hexOf, sprite, warm, pending, draw, aspect, fill, mount, hash };
 })();

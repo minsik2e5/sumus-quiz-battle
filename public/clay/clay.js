@@ -693,10 +693,22 @@ export function queueScene(key, build, o) { return queue('sc|' + key, () => rend
 // ghost 면 아이템만 화면에 꽉 차게 잡는다 (꾸미기 탭 썸네일). 몸은 ghost:'hide' 면 안 보이게(깊이만 써서 몸 뒤 부분은 가림),
 // ghost:'soft' 거나 아이템이 없으면(none) 옅은 실루엣으로 그린다.
 export const ARM_ZOOM = 1.3;   // 손동작 그림은 팔이 잘리지 않게 이만큼 넓게 찍는다 (av.js 가 크기를 되돌린다)
+// 선생님 화면은 같은 캐릭터를 여러 자세·방향으로 이어서 찍으므로 마지막 한 명을 들고 있는다 (매번 다시 만들지 않게)
+let LAST = null;
+function softActor(T, s, team) {
+  const key = JSON.stringify(s) + (team || '');
+  if (!LAST || LAST.key !== key || LAST.T !== T) {
+    if (LAST) LAST.av.dispose();
+    const av = buildAvatar(T, s, { teamColor: team || null }); soften(T, av.group);   // 시안과 같은 낮 빛용 재질 (looks.js, 실시간 3D 와 같음)
+    LAST = { T, key, av, rest: [] };
+    av.group.traverse((m) => { if (m.userData.ph != null) m.castShadow = false; LAST.rest.push([m, m.position.clone(), m.quaternion.clone(), m.scale.clone()]); });   // 반짝이 별 그림자가 몸에 얼룩처럼 지지 않게
+  }
+  for (const [m, p, q, z] of LAST.rest) { m.position.copy(p); m.quaternion.copy(q); m.scale.copy(z); }   // 지난 자세의 흔적(팔·기울기·숨은 별 크기) 없이
+  return LAST.av;
+}
 async function renderImg(s, size, o = {}) {
   const { T, renderer, scene, cam, canvas, sun, L } = await ensureR();
-  const av = buildAvatar(T, s, { teamColor: o.teamColor || null }); av.setMood(o.mood || 'idle'); av.tick(0, 0);
-  if (o.soft) soften(T, av.group);   // 선생님 화면: 시안과 같은 낮 빛 (looks.js, 실시간 3D 와 같은 재질·조명)
+  const av = o.soft ? softActor(T, s, o.teamColor) : buildAvatar(T, s, { teamColor: o.teamColor || null }); av.setMood(o.mood || 'idle'); av.tick(0, 0);
   if (o.emote) { // 세리머니 한 장면 (dance 썸네일)
     const { playEmote } = await import('./emotes.js');
     const em = playEmote(T, av, o.emote, { loop: false, seed: 1 });
@@ -735,8 +747,8 @@ async function renderImg(s, size, o = {}) {
   if (back) sun.position.copy(at);
   renderer.setSize(big, big, false); renderer.render(scene, cam); if (back) back();
   const src = big === px ? canvas : downsample(canvas, px, px);
-  const url = o.ghost || o.frame || o.soft ? src.toDataURL('image/png') : stickerize(src, px);
-  av.dispose();
+  const url = o.canvas ? src : o.ghost || o.frame || o.soft ? src.toDataURL('image/png') : stickerize(src, px);   // canvas: PNG 로 바꿨다 푸는 일 없이 바로
+  if (o.soft) av.group.removeFromParent(); else av.dispose();
   // 그림 도구(WebGL)는 90초 동안 살려 둔다: 친구가 들어올 때마다 새로 만들면 셰이더를 다시 만드느라 화면이 멈칫한다
   rTimer = setTimeout(() => { try { R.renderer.dispose(); R.renderer.forceContextLoss(); } catch (e) { } R = null; }, 90000);
   return url;
@@ -752,6 +764,11 @@ export function avatarImage(spec, size = 256, opts = {}) {
   const arms = Array.isArray(opts.arms) && opts.arms.length === 4 && opts.arms.every(Number.isFinite) ? opts.arms : null, lz = +opts.lz || 0;
   const key = ['av', s.animal, s.color, ...SLOTS_3D.map(k => s[k]), s.vestColor, s.vestNum, size, mood, team, rotY, arms ? arms.join(',') + ',' + lz : '', opts.soft ? 'soft' : ''].join('|');
   return queue(key, () => renderImg(s, size, { mood, teamColor: team, rotY, arms, lz, soft: !!opts.soft }), () => fallbackImg(s, size));
+}
+/** 선생님 화면용(av.js): 테두리 없는 그림을 캔버스로 바로 돌려줌. 못 그리면 null. 보관은 av.js 가 한다 */
+export function avatarCanvas(spec, size = 256, { mood, teamColor, rotY, arms, lz } = {}) {
+  const s = normSpec(spec), p = chain = chain.then(() => renderImg(s, size, { mood: MOODS.has(mood) ? mood : 'idle', teamColor, rotY: rotY ?? -.35, arms, lz: +lz || 0, soft: true, canvas: true })).catch((e) => { console.warn('avatarCanvas', e); return null; });
+  return p;
 }
 /** 아이템 하나만 보이는 썸네일 dataURL (Promise, 캐시). id 'none' 이면 빈 실루엣(눈·입·무늬는 기본 얼굴/몸). 꾸미기 화면 슬롯 탭용.
  *  plate/title 은 3D 가 없어서 '' (화면 쪽 plate.js 가 그린다). dance 는 기본 곰이 그 세리머니를 하는 한 장면 */
