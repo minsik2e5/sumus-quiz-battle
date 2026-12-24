@@ -76,6 +76,7 @@ body.brk #num{visibility:hidden}
 <script src="/common.js"></script>
 <script src="/ceremony.js"></script>
 <script src="/g/scene.js"></script>
+<script src="/crowd.js"></script>
 <script src="/g/host-kit.js"></script>
 <script>
 'use strict';
@@ -225,44 +226,58 @@ const PER = 13, benched = (e, P) => e.p.state === 'out' && (P.phase === 'play' |
 let lastP = 0, sitN = 0; const ballEl = $('#ball');
 const stepZ = (k, x) => { const [a, b] = STEP[k]; return -(b * Math.sqrt(Math.max(0, 1 - (x / a) ** 2)) + 0.1); };   // k 단 위 가로 x 의 깊이
 function slotOf(i, n) {   // 응원석 i 번째 자리: 아랫단부터, 가운데부터 좌우로. 윗단은 반 칸 어긋나게 (이름표가 아랫단 얼굴 사이로 오게)
-  const k = Math.min(2, Math.floor(i / PER)), j = i - k * PER, m = Math.min(PER, n - k * PER), x = ((j % 2 ? 1 : -1) * Math.ceil(j / 2) + (n > PER ? (k % 2 ? -0.5 : 0) : m % 2 ? 0 : -0.5)) * 0.98;
-  return [x, STEP[k][2], stepZ(k, x)];
+  const k = Math.min(2, Math.floor(i / PER)), j = i - k * PER, m = Math.min(PER, n - k * PER), x = k === 2 ? (j % 2 ? 1 : -1) * (3.12 + (j >> 1) * 1.04) : ((j % 2 ? 1 : -1) * Math.ceil(j / 2) + (n > PER ? (k % 2 ? -0.5 : 0) : m % 2 ? 0 : -0.5)) * 1.04;   // 맨 윗단은 가운데 글자판 뒤를 비우고 양옆으로
+  return [x, STEP[k][2], stepZ(k, x) + (n > PER && k < 2 ? 0.16 : 0)];
 }
+// 광장에 선 사람들: 반듯한 줄이 아니라 앞뒤로 어긋난 무리 (crowd.js — 이름표가 남의 얼굴을 안 가리게, 한 판 동안 자리 고정)
+const crowd = CROWD.create(); let LAB = 0.17, tidy = false;   // LAB = 이름표 윗변이 발에서 키의 몇 배 위인지 (발등을 덮음) · tidy = 하트를 이름 왼쪽 칸 숫자로 (사람이 많을 때)
+let FS = 20;   // 광장 이름표 글자 크기 (인원에 따라, 줄이 달라도 모두 같게)
 function place(all, sprites, now, ph, P, hgt) {
   const dt = Math.min(0.1, (now - lastP) / 1000 || 0), k = 1 - Math.exp(-dt * 5); lastP = now;
   const sit = all.filter(e => benched(e, P)).sort((a, b) => (a.p.outRound || 99) - (b.p.outRound || 99) || a.idx - b.idx), on = all.filter(e => !benched(e, P)); sitN = sit.length;
-  const n = on.length, z0 = n > 22 ? [-2.3, 0.2, 2.7] : n > 9 ? [-1.3, 1.95] : [0.8], rows = z0.length;
-  const wid = z0.map(z => 2 * PA * Math.sqrt(1 - (z / PB) ** 2) * 0.93), tot = wid.reduce((a, b) => a + b, 0), cnt = wid.map(w => Math.floor(n * w / tot));
-  for (let i = 0, d = n - cnt.reduce((a, b) => a + b, 0); i < d; i++) cnt[rows - 1 - i % rows]++;
-  const U = clamp(Math.min(...wid.map((w, i) => w / Math.max(1, cnt[i]))) * 1.32, 0.92, rows === 1 ? 1.95 : 1.4);   // 캐릭터 키 (바닥 칸)
+  const n = on.length, life = !!P.maxRounds, lobby = ph === 'lobby', K = CAM.k * 1080, rows = n > 17 ? 4 : n > 9 ? 3 : n > 3 ? 2 : 1;
+  FS = Math.round(K * (n > 30 ? 0.0185 : n > 20 ? 0.02 : 0.0225)); LAB = n > 26 ? 0.23 : 0.17; tidy = n > 20;
+  const S = n ? crowd.seats([lobby ? 'L' : ph === 'ready' ? 1 : P.round, Math.round(K), sitN > 0, life, PLATEV].join(), on.map(e => ({ id: e.id, w: plateSize(e.p.name, FS, life && tidy), low: e.av.animal === 'bunny' })), {
+    pj: CAM.pj, rows, U: rows === 1 ? 1.75 : n <= 9 ? 1.5 : n <= 17 ? 1.32 : n <= 24 ? 1.18 : 1.08, min: 0.7, gap: n <= 9 ? 1.5 : 1.42,
+    z: rows === 1 ? [0.6, 0.9] : rows === 2 ? [-0.9, 1.5] : rows === 3 ? [-2.1, 2.3] : [-2.8, 3.2], half: (z) => PA * 0.94 * Math.max(z > 0 ? 0.74 : 0.2, Math.sqrt(Math.max(0.05, 1 - (z / (PB + 0.15)) ** 2))),
+    label: [LAB, FS * (life && !tidy ? 2.5 : 1.55)], block: lobby ? [[0, 0, W * 0.02 + Math.min(W * 0.29, 480) + 6, H]] : sit.map((e, j) => { const [x, y, z] = slotOf(j, sit.length), q = CAM.pj(x, y, z), h = 0.9 * q.s; return [q.x - h * 0.4, q.y - h * 0.8, q.x + h * 0.4, q.y + h * 0.02]; }),
+    from: (id) => { const w = (ents.get(id) || {}).w; return w && [w[0], w[2]]; } }) : null;
   const by = new Map(sprites.map(s => [s.e.id, s]));
-  const go = (e, to, bench, room, up2) => {
+  const go = (e, to, bench, yaw, room) => {
     if (!e.w) e.w = to.slice(); else to.forEach((v, i) => { e.w[i] += (v - e.w[i]) * k; });
-    const s = by.get(e.id), p = CAM.pj(e.w[0], e.w[1], e.w[2]), up = (s.base - s.feet) / hgt; s.h = e.w[3] * p.s; s.x = p.x; s.base = p.y; s.feet = p.y - up * s.h; s.bench = bench; s.over = up2; s.room = room * p.s;
+    const s = by.get(e.id), p = CAM.pj(e.w[0], e.w[1], e.w[2]), up = (s.base - s.feet) / hgt; s.h = e.w[3] * p.s; s.x = p.x; s.base = p.y; s.feet = p.y - up * s.h; s.bench = bench; s.yaw = yaw; s.room = room * (bench ? p.s : 1);
     if (bench) { s.alpha = 1; s.rot = 0; }   // 응원석에서는 또렷하게 (흐리면 돌계단에 묻힘)
   };
-  let i = 0;
-  cnt.forEach((c, r) => { const g = Math.min(wid[r] / Math.max(1, c), U * 1.2), sh = rows > 1 && c > 1 ? (r % 2 ? 0.2 : -0.2) * g : 0; for (let j = 0; j < c; j++) go(on[i++], [(j - (c - 1) / 2) * g + sh, 0, z0[r], U], false, g * 0.98, r === rows - 1 ? 0 : r ? 2 : 1); });   // 이름표 자리: 맨 앞줄 = 발밑, 맨 뒷줄(1) = 머리 위, 가운데 줄(2) = 제 배 → 앞뒤 친구 얼굴을 안 가림
-  sit.forEach((e, j) => go(e, [...slotOf(j, sit.length), 1.05], true, 0.96));
+  for (const e of on) { const q = S.get(e.id); go(e, [q.x, 0, q.z, S.U], false, q.yaw, 1e3); }
+  sit.forEach((e, j) => { const [x, y, z] = slotOf(j, sit.length); go(e, [x, y, z, 0.9], true, -x * 0.06 + Math.sin(e.seed) * 0.22, 0.96); });
   const tight = sit.length > PER; if (tight !== place.tight) { place.tight = tight; $('#num').classList.toggle('tight', tight); }
 }
-// 발밑 이름표: 누른 번호·💥 를 이름 왼쪽 칸에 넣어 한 장으로 (따로 떠다니며 옆 사람 얼굴을 가리지 않게). 같은 것은 그려 둔 그림을 다시 씀
-const PLATES = new Map(); if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => PLATES.clear());
-function plate(x, y, name, color, fs, room, mark, bad) {
-  fs = Math.round(fs); room = Math.round(room); const key = [name, color, fs, room, DPR, mark || '', bad ? 1 : 0].join('|'); let q = PLATES.get(key);
+// 발등 이름표: 누른 번호·💥 를 이름 왼쪽 칸에, 하트는 이름 아래 줄에 넣어 한 장으로 (따로 떠다니며 옆 사람 얼굴을 가리지 않게). 같은 것은 그려 둔 그림을 다시 씀
+const PLATES = new Map(), PW = new Map(), PF = (px, w = 800) => `${w} ${px}px Pretendard, 'Malgun Gothic', sans-serif`; let PLATEV = 0; if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { PLATES.clear(); PW.clear(); PLATEV++; });
+const splitBot = (name) => (/\(봇\)$/.test(name) ? [name.slice(0, -3), true] : [name, false]), markW = (fs, m) => fs * (m === '♥' ? 1.95 : 1.65);
+/** 번호 칸까지 들어간 가장 넓은 이름표 폭 (자리 잡을 때 씀). 아주 긴 이름은 글자를 줄여 7.6글자 폭까지 */
+function plateSize(name, fs, wide) {
+  const key = name + '|' + fs + (wide ? 'w' : ''); let w = PW.get(key); if (w) return w; const [main, bot] = splitBot(name);
+  ctx0.save(); ctx0.font = PF(fs); w = ctx0.measureText(main).width; ctx0.font = PF(Math.round(fs * 0.62)); if (bot) w += ctx0.measureText('봇').width + fs * 0.16; ctx0.restore();
+  w = Math.ceil(Math.min(w + fs * (wide ? 2.7 : 2.4), fs * 7.6)); PW.set(key, w); return w;
+}
+function plate(x, y, name, color, fs, room, mark, bad, hearts) {   // hearts: 남은 하트 수 (하트 방식이 아니면 null)
+  fs = Math.round(fs); room = Math.round(room); const key = [name, color, fs, room, DPR, mark || '', bad ? 1 : 0, hearts].join('|'); let q = PLATES.get(key);
   if (!q) {
     if (PLATES.size > 500) PLATES.clear();
-    const c0 = document.createElement('canvas'), c = c0.getContext('2d'), F = (px, w = 800) => `${w} ${px}px Pretendard, 'Malgun Gothic', sans-serif`;
-    const bot = /\(봇\)$/.test(name), main = bot ? name.slice(0, -3) : name, m = 4; let f = fs, w1 = 0, wb = 0, ws = 0;
-    const size = () => { c.font = F(f); w1 = c.measureText(main).width; c.font = F(Math.round(f * 0.62)); wb = bot ? c.measureText('봇').width + f * 0.16 : 0; c.font = F(Math.round(fs * 1.12), 900); ws = mark ? Math.max(fs * 1.5, c.measureText(mark).width + fs * 0.7) : 0; return w1 + wb + ws + f * (mark ? 0.75 : 0.95); };
+    const c0 = document.createElement('canvas'), c = c0.getContext('2d'), F = PF, [main, bot] = splitBot(name), m = 4, life = hearts != null; let f = fs, w1 = 0, wb = 0, heart = mark && mark[0] === '♥', ws = mark ? markW(fs, mark[0]) : 0;
+    const size = () => { c.font = F(f); w1 = c.measureText(main).width; c.font = F(Math.round(f * 0.62)); wb = bot ? c.measureText('봇').width + f * 0.16 : 0; return Math.max(life ? fs * 3.5 : 0, w1 + wb + ws + f * (mark ? 0.75 : 0.95)); };
     let w = size(); while (w > room && f > 8) { f--; w = size(); }
-    w = Math.ceil(w); const h = Math.round(fs * 1.55), r = h / 2, col = !mark ? color : bad ? '#FF4B70' : mark === '!' ? '#3D7BFF' : '#F0A800';
+    w = Math.ceil(w); const h1 = Math.round(fs * 1.55), h = life ? h1 + Math.round(fs * 0.95) : h1, r = life ? fs * 0.7 : h / 2, col = !mark || (heart && !bad) ? color : bad ? '#FF4B70' : mark === '!' ? '#3D7BFF' : '#F0A800';
     c0.width = (w + m * 2) * DPR; c0.height = (h + m * 2 + 2) * DPR; c.scale(DPR, DPR); c.translate(m, m);
-    c.fillStyle = 'rgba(40,20,50,.22)'; SCENE.rr(c, 0, 2, w, h, r); c.fill(); c.fillStyle = bad ? '#FFE6EC' : mark && mark !== '!' ? '#FFF6D6' : '#fff'; SCENE.rr(c, 0, 0, w, h, r); c.fill();
+    c.fillStyle = 'rgba(40,20,50,.22)'; SCENE.rr(c, 0, 2, w, h, r); c.fill(); c.fillStyle = bad ? '#FFE6EC' : mark && mark !== '!' && !heart ? '#FFF6D6' : '#fff'; SCENE.rr(c, 0, 0, w, h, r); c.fill();
     c.textBaseline = 'middle';
-    if (mark) { c.save(); SCENE.rr(c, 0, 0, w, h, r); c.clip(); c.fillStyle = bad ? '#FF4B70' : mark === '!' ? '#3D7BFF' : '#FFC93C'; c.fillRect(0, 0, ws, h); c.restore(); c.font = F(Math.round(fs * 1.12), 900); c.fillStyle = bad || mark === '!' ? '#fff' : '#4A2E00'; c.textAlign = 'center'; c.fillText(mark, ws / 2 + fs * 0.06, h / 2 + fs * 0.07); }
+    if (mark) { c.save(); SCENE.rr(c, 0, 0, w, h, r); c.clip(); c.fillStyle = heart ? (bad ? '#FFC2CF' : '#FFE6EC') : bad ? '#FF4B70' : mark === '!' ? '#3D7BFF' : '#FFC93C'; c.fillRect(0, 0, ws, h1); c.restore(); c.textAlign = 'center';
+      if (heart) { c.font = `${Math.round(fs * 1.25)}px sans-serif`; c.fillStyle = '#000'; c.fillText(mark[1] === '0' ? '🖤' : '❤️', ws / 2 + fs * 0.06, h1 / 2 + fs * 0.1); c.font = F(Math.round(fs * 0.86), 900); c.fillStyle = '#fff'; c.fillText(mark[1], ws / 2 + fs * 0.06, h1 / 2 + fs * 0.04); }
+      else { c.font = F(Math.round(fs * 1.12), 900); c.fillStyle = bad || mark === '!' ? '#fff' : '#4A2E00'; c.fillText(mark, ws / 2 + fs * 0.06, h1 / 2 + fs * 0.07); } }
+    if (life) { c.textAlign = 'center'; c.fillStyle = '#e0245e'; c.font = `${Math.round(fs * 0.78)}px sans-serif`; c.fillText(hearts > 0 ? '❤️'.repeat(hearts) : '🖤', w / 2, h1 + (h - h1) * 0.38); }
     c.strokeStyle = col; c.lineWidth = Math.max(2, fs * 0.14); SCENE.rr(c, 0, 0, w, h, r); c.stroke();
-    const tx = ws + (w - ws - w1 - wb) / 2 - (mark ? f * 0.06 : 0); c.textAlign = 'left'; c.font = F(f); c.fillStyle = bad ? '#A81B42' : '#1b2433'; c.fillText(main, tx, h / 2 + f * 0.06); if (bot) { c.font = F(Math.round(f * 0.62)); c.fillStyle = '#9a90a6'; c.fillText('봇', tx + w1 + f * 0.16, h / 2 + f * 0.12); }
+    const tx = ws + (w - ws - w1 - wb) / 2 - (mark ? f * 0.06 : 0); c.textAlign = 'left'; c.font = F(f); c.fillStyle = bad ? '#A81B42' : '#1b2433'; c.fillText(main, tx, h1 / 2 + f * 0.06); if (bot) { c.font = F(Math.round(f * 0.62)); c.fillStyle = '#9a90a6'; c.fillText('봇', tx + w1 + f * 0.16, h1 / 2 + f * 0.12); }
     q = { c0, w, h, m }; PLATES.set(key, q);
   }
   ctx.drawImage(q.c0, x - q.w / 2 - q.m, y - q.m, q.w + q.m * 2, q.h + q.m * 2 + 2);
@@ -339,10 +354,10 @@ function frame(now) {
   });
   if (B) { place(all, sprites, now, ph, P, hgt); fans(iFan, t, ph); if (!ball3) { ball3 = true; ballEl.classList.add('b3'); } }   // 구운 광장: 자리·크기를 무대 좌표로 다시 잡음
   sprites.sort((a, b) => a.base - b.base);
-  const fsOf = (s) => (B ? clamp(s.h * (s.bench ? 0.15 : 0.145), H * 0.0142, H * 0.0195) : clamp(sp * 0.16, 11, 20));
+  const fsOf = (s) => (B ? (s.bench ? clamp(s.h * 0.15, H * 0.0142, H * 0.0195) : FS) : clamp(sp * 0.16, 11, 20));
   for (const s of sprites) { const hgt = s.h;
     // 3D: 숫자 외칠 때 폴짝(lift), 💥 동시 = 놀람→시무룩 흔들림. 두리번은 face 로 살짝 고개 돌리기
-    const look = (ph === 'play' && !s.out && !s.e.p.claimed && !s.e.p.pending) ? Math.sin(t * 1.1 + s.e.ph) * 0.5 : 0;
+    const look = (s.yaw || 0) + ((ph === 'play' && !s.out && !s.e.p.claimed && !s.e.p.pending) ? Math.sin(t * 1.1 + s.e.ph) * (B ? 0.24 : 0.5) : 0);
     const mood = s.e.boom > 0.75 ? 'wow' : s.mood;
     if (LIVE3D.put(s.e.id, s.e.av, { x: s.x, y: s.base, s: hgt / 2.1, lift: s.base - s.feet, yaw: look, mood, rot: s.rot, ghost: s.alpha < 0.9 ? Math.max(.3, s.alpha) : 0, seed: s.e.seed })) continue;
     SCENE.shadow(ctx, s.x, s.base, hgt * 0.3, 0.18);
@@ -360,7 +375,7 @@ function frame(now) {
     const age0 = (performance.now() - (s.e.bt || 0)) / 1000; if (bub && B && !(s.e.bubble && age0 < 1)) bub = null;   // 구운 광장: 막 눌렀을 때 1초만 머리 위로 크게, 그다음은 이름표 안에
     if (bub) {
       // 머리 오른쪽 위 (머리 바로 위는 윗줄 이름표 자리)
-      const r = clamp(hgt * 0.19, 13, 32), bx = s.x + (B ? 0 : hgt * 0.36), by = s.feet - hgt * (B ? (s.over === 1 ? 1.32 : 1.02) : 0.86);
+      const r = clamp(hgt * 0.19, 13, 32), bx = s.x + (B ? 0 : hgt * 0.36), by = s.feet - hgt * (B ? 1.02 : 0.86);
       const age = (performance.now() - (s.e.bt || 0)) / 1000, sc = s.e.bubble ? Math.min(1, 0.4 + age * 5) : 1;
       ctx.save(); ctx.translate(bx, by); ctx.scale(sc, sc);
       ctx.fillStyle = bad ? '#ff4d6d' : bub === '!' ? '#fff' : '#ffe15a';
@@ -373,12 +388,14 @@ function frame(now) {
     }
   }
   for (const s of sprites) { const hgt = s.h, fs = fsOf(s);
-    const ty = s.over === 1 ? s.base - hgt * 1.0 - fs * 1.7 : s.over ? s.base - hgt * 0.32 : s.base + hgt * (s.bench ? -0.17 : 0.03);   // 이름표 윗변
-    if (B) plate(s.x, ty, s.e.p.name, s.out && ph !== 'lobby' ? '#8a96a8' : s.e.p.color, fs, s.room, s.bench ? null : s.bub, s.bad);
+    const ty = s.base + hgt * (B ? (s.bench ? -0.27 : -LAB) : 0.03);   // 이름표 윗변: 발등을 덮게 (제 얼굴도 남의 얼굴도 안 가림)
+    const hp = B && P.maxRounds && ph !== 'lobby' && !s.bench ? s.e.p.hearts : null; let mk = s.bench ? null : s.bub;
+    if (hp != null && tidy && (!mk || ph === 'break')) mk = '♥' + hp;   // 사람이 많으면 하트는 왼쪽 칸에 숫자로 (누른 번호·💥 가 있으면 그 판 동안은 그것을, 판이 끝나면 다시 하트)
+    if (B) plate(s.x, ty, s.e.p.name, s.out && ph !== 'lobby' ? '#8a96a8' : s.e.p.color, fs, s.room, mk, s.bad, tidy ? null : hp);
     else SCENE.tag(ctx, s.x, s.base + hgt * 0.03, s.e.p.name, s.out && ph !== 'lobby' ? '#8a96a8' : s.e.p.color, fs);
-    if (P.maxRounds && ph !== 'lobby') { // 하트
-      ctx.fillStyle = '#e0245e'; ctx.font = `${Math.round(fs * 0.85)}px sans-serif`;   // 앞서 쓴 반투명 색이 남으면 하트가 흐려짐 ctx.textAlign = 'center'; ctx.textBaseline = 'top';
-      ctx.fillText(s.e.p.hearts > 0 ? '❤️'.repeat(s.e.p.hearts) : '🖤', s.x, s.over === 1 ? ty - fs * 0.95 : B ? ty + fs * 2.4 : s.base + hgt * 0.03 + fs * 1.45);
+    if (!B && P.maxRounds && ph !== 'lobby') { // 하트 (구운 광장에서는 이름표 안에)
+      ctx.fillStyle = '#e0245e'; ctx.font = `${Math.round(fs * 0.85)}px sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+      ctx.fillText(s.e.p.hearts > 0 ? '❤️'.repeat(s.e.p.hearts) : '🖤', s.x, s.base + hgt * 0.03 + fs * 1.45);
     }
   }
   // 위 막대
