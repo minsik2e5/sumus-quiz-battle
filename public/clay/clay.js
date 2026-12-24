@@ -637,7 +637,9 @@ function stickerBand(g, w, h, wB, wW) {
   }
   g.putImageData(id, 0, 0);
 }
-// 손그림 스티커 테두리 (아바타): 그림은 테두리 자리만큼 살짝 줄여 가운데
+// 선생님 화면(av.js 가 정함)은 캐릭터·마스코트 모두 테두리 없이
+const hostSoft = () => !!globalThis.AV?.soft;
+// 손그림 스티커 테두리 (아바타, 휴대폰·꾸미기 화면): 그림은 테두리 자리만큼 살짝 줄여 가운데
 function stickerize(src, px) {
   const out = document.createElement('canvas'); out.width = out.height = px; const g = out.getContext('2d', { willReadFrequently: true });
   const pad = Math.round(px * .06), inner = px - pad * 2;
@@ -648,7 +650,7 @@ function stickerize(src, px) {
 /**
  * 아무 3D 무리(마스코트·배경 소품)를 캐릭터와 같은 조명·그림자·스티커 테두리로 한 장 그린다.
  * build(T, k) → Object3D (바닥 y=0, 앞 = +z). o: { rect:[x0,y0,x1,y1] 보일 범위(세계 단위), ppu: 세계 1 = 몇 px(화면 배율 곱하기 전),
- *   rotY, tilt(앞으로 기울여 위에서 본 듯, 라디안), sticker(기본 true), band(테두리 굵기, 세계 단위), shadow(기본 true),
+ *   rotY, tilt(앞으로 기울여 위에서 본 듯, 라디안), sticker(기본: 휴대폰·꾸미기 true, 선생님 화면 false), band(테두리 굵기, 세계 단위), shadow(기본 true),
  *   light(L): 이 그림만 다른 빛으로 (돌려준 값 = 해 방향), ground: 바닥 그림자 진하기(0~1, 없으면 안 그림), filter: 다 그린 뒤 캔버스 색 보정 }
  * 돌려줌: { url, w, h, ax, ay(세계 원점 = 발 기준점의 그림 px), ppu(그림 px / 세계 1) }
  */
@@ -675,7 +677,7 @@ export async function renderScene(build, o = {}) {
   const src = downsample(canvas, w, h);
   let out = src;
   if (o.filter) { out = document.createElement('canvas'); out.width = w; out.height = h; const g = out.getContext('2d'); if ('filter' in g) g.filter = o.filter; g.drawImage(src, 0, 0); }
-  if (o.sticker !== false) {
+  if (o.sticker ?? !hostSoft()) {
     out = document.createElement('canvas'); out.width = w; out.height = h; const g = out.getContext('2d', { willReadFrequently: true }); g.drawImage(src, 0, 0);
     const band = (o.band || .035) * ppu; stickerBand(g, w, h, Math.max(2, band), Math.max(1.5, band * .68));
   }
@@ -729,7 +731,7 @@ async function renderImg(s, size, o = {}) {
   const ss = px <= 768 ? 2 : 1.5, big = Math.round(px * ss);
   renderer.setSize(big, big, false); renderer.render(scene, cam);
   const src = big === px ? canvas : downsample(canvas, px, px);
-  const url = o.ghost || o.frame || o.noSticker ? src.toDataURL('image/png') : stickerize(src, px);
+  const url = o.ghost || o.frame || o.soft ? src.toDataURL('image/png') : stickerize(src, px);
   av.dispose();
   // 그림 도구(WebGL)는 90초 동안 살려 둔다: 친구가 들어올 때마다 새로 만들면 셰이더를 다시 만드느라 화면이 멈칫한다
   rTimer = setTimeout(() => { try { R.renderer.dispose(); R.renderer.forceContextLoss(); } catch (e) { } R = null; }, 90000);
@@ -740,12 +742,12 @@ const queue = (key, job, fb) => {
   const p = chain = chain.then(job).catch(e => { console.warn('avatarImage fallback', e); return fb(); });
   IMG.set(key, p); return p;
 };
-/** 캐릭터 PNG dataURL (Promise). 캐시 키 = 동물·색·3D 아이템 전부 + 크기 + 표정(+팀색, 방향). opts: {mood, teamColor, rotY(기본 -0.35, 뒤 보기 ≈ 2.8)} */
+/** 캐릭터 PNG dataURL (Promise). 캐시 키 = 동물·색·3D 아이템 전부 + 크기 + 표정(+팀색, 방향). opts: {mood, teamColor, rotY(기본 -0.35, 뒤 보기 ≈ 2.8), soft(테두리 없이 — 선생님 화면)} */
 export function avatarImage(spec, size = 256, opts = {}) {
   const s = normSpec(spec), mood = MOODS.has(opts.mood) ? opts.mood : 'idle', team = opts.teamColor || '', rotY = Number.isFinite(opts.rotY) ? opts.rotY : -.35;
   const arms = Array.isArray(opts.arms) && opts.arms.length === 4 && opts.arms.every(Number.isFinite) ? opts.arms : null, lz = +opts.lz || 0;
-  const key = ['av', s.animal, s.color, ...SLOTS_3D.map(k => s[k]), s.vestColor, s.vestNum, size, mood, team, rotY, arms ? arms.join(',') + ',' + lz : ''].join('|');
-  return queue(key, () => renderImg(s, size, { mood, teamColor: team, rotY, arms, lz }), () => fallbackImg(s, size));
+  const key = ['av', s.animal, s.color, ...SLOTS_3D.map(k => s[k]), s.vestColor, s.vestNum, size, mood, team, rotY, arms ? arms.join(',') + ',' + lz : '', opts.soft ? 'soft' : ''].join('|');
+  return queue(key, () => renderImg(s, size, { mood, teamColor: team, rotY, arms, lz, soft: !!opts.soft }), () => fallbackImg(s, size));
 }
 /** 아이템 하나만 보이는 썸네일 dataURL (Promise, 캐시). id 'none' 이면 빈 실루엣(눈·입·무늬는 기본 얼굴/몸). 꾸미기 화면 슬롯 탭용.
  *  plate/title 은 3D 가 없어서 '' (화면 쪽 plate.js 가 그린다). dance 는 기본 곰이 그 세리머니를 하는 한 장면 */

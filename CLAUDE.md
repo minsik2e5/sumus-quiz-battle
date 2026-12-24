@@ -31,7 +31,8 @@
     - 선생님 화면은 구운 바닷가 화실(`dr_bake.py` → `img/baked/dr/`, 이젤이 종이 자리에 맞춰짐). 그리는 폰은 화면 전체를 90도 눕혀 씀(`rot`, 좌표 변환은 dr-play.html `toPt` 한곳, 「세로로 보기」는 폰에 기억)
 - 꾸미기 바탕: 세로 화면 `img/deco/avbg.webp`, 가로로 넓은 화면(PC) `img/deco/avbgw.webp` (avatar.html media query)
 - 캐릭터: 말랑 워드 레이스(`word-race` 브랜치)의 3D 클레이 동물을 `public/clay/` 에 복사해 씀. `public/clay/av.js`(AV.draw: three.js 로 자세별 그림을 한 번 만들어 2D 캔버스에 drawImage, 휴대폰 게임 중에는 lazy 로 새 그림 안 만듦), 꾸미기 화면 `/avatar`(public/avatar.html + clay/editor.js, 아이템 전부 열림), 학생 폰 localStorage `sumus-island-av` → 입장 때 `av` 로 보냄 → 서버 `avatar.js` cleanAv 로 정리해 roster·결과·리그에 실어 보냄(봇은 randomAv)
-  - 그림이 뜨는 순서·보관: `av.js` RANK(지금 화면 → 모두의 첫 자세 → 나머지 → 손동작). 아직 없으면 미리 구운 임시 그림 `img/baked/av/`(동물×색, clay.js 의 모양·색을 바꾸면 서버를 켜고 `node tools/bake-av.js` 후 출력된 표를 `STAND` 에). 만든 그림은 PC 브라우저 IndexedDB `sumus-av` 에 남아 다음 게임에서 바로 씀(clay.js·items.js 가 바뀌면 스스로 비움, 끄기 `?avcache=0`)
+  - 그림 두 가지: **선생님 화면은 테두리 없는 부드러운 그림**(`AV.soft`, candy.css 만 있는 화면. 연한 캐릭터가 안 묻히게 둘레에 번지는 그늘 `SHADE`), 휴대폰·꾸미기 화면은 흰+먹색 스티커 테두리(clay.js `stickerize`). 마스코트도 선생님 화면에서는 테두리 없음(clay.js `hostSoft`)
+  - 그림이 뜨는 순서·보관: `av.js` RANK(지금 화면 → 모두의 첫 자세 → 나머지 → 손동작). 아직 없으면 미리 구운 임시 그림 `img/baked/av/`(동물×색, clay.js 의 모양·색을 바꾸면 서버를 켜고 `node tools/bake-av.js` 후 출력된 표를 `STAND` 에). 만든 그림은 PC 브라우저 IndexedDB `sumus-av` 에 남아 다음 게임에서 바로 씀(clay.js·items.js·av.js 가 바뀌면 스스로 비움, 끄기 `?avcache=0`)
 - 이름표: `public/tags.js`(TAGS) — 모여 있어도 이름표끼리 비켜서고 머리까지 선으로 이어 줌(그리기만, 서버 위치 그대로). 퀴즈쇼·무궁화가 씀. 무궁화는 11명마다 한 줄씩 늘려 세움(mg-host.html `layoutRows`)
 - 퀴즈쇼 섬·바다 그림: `tools/blender/quiz_island.py` 로 구움(블렌더 없이 `pip install bpy` 로도 됨) → `png2webp.py` → `public/img/quiz/*.webp`. 물가 모양 식은 파이썬 `RW()` 와 `common.js` `QB.shore()` 가 같아야 함. `?bake=0` = 예전 2D
 - 무궁화 배경(산호 둑길 + 야자수 문어 섬): `tools/blender/stage/bake_mg.py` 로 구움(카메라 = 게임 원근 그대로, 끝나면 px 차이를 스스로 검사) → `public/img/baked/mg/bg.webp`. mg-host.html 이 `BAKED.get('mg/bg')` 로 화면에 꽉 늘려 그림(비율이 달라도 트랙 자리 그대로). 그림이 없거나 `?bake=0` 이면 예전 배경(bd-mg.js)
