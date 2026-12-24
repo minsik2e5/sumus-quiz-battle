@@ -177,7 +177,7 @@ export async function runTitles4Checks(assert) {
     assert(ctx.titleStat(state.profiles[1], 'timing_week_king') === 1 && ctx.titleStat(state.profiles[0], 'timing_week_king') === 0 && ctx.titleStat(state.profiles[6], 'timing_week_king') === 0 && ctx.lastWeek.start === last,
       'V13.191 주간 초시계왕 판정은 지난주(competition lastWeek)의 같은 학년 묶음(sameGradeBand) 순위');
     const svc = source('./service.mjs'), tm = source('./timing.mjs');
-    assert(svc.indexOf('keepTimingLastWeek(p, rankingWeek(now).start);') > 0 && svc.indexOf('keepTimingLastWeek(p, rankingWeek(now).start);') < svc.indexOf('const res = timingFinish(p, {') && !tm.includes('pw') && !tm.includes('titles-4'),
+    assert(svc.indexOf('keepTimingLastWeek(p, rankingWeek(Number(p.timing?.live?.at) || now).start);') > 0 && svc.indexOf('keepTimingLastWeek(p, rankingWeek(Number(p.timing?.live?.at) || now).start);') < svc.indexOf('const res = timingFinish(p, {') && !tm.includes('pw') && !tm.includes('titles-4'),
       'V13.191 지난주 기록 옮기기는 service.mjs의 10초 맞추기 끝에서 timingFinish 전에(timing.mjs는 그대로라 10초 맞추기 PR과 겹치지 않는다)');
   }
 

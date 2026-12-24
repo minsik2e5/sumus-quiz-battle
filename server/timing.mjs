@@ -118,8 +118,10 @@ function settle(p, t, live, { result, ms, pet, now }) {
   if (now - live.at > liveMs(live.t)) { t.st = 0; return { ...base, valid: false, reason: 'expired' }; }
   if (result === 'void') { t.st = 0; return { ...base, valid: false, reason: 'void' }; }
   // 고스트(기록을 바꾸기 전): 보통 판은 어제 가장 좋은 오차(없으면 가장 최근 판) · 내 최고, 챌린지는 지난 챌린지 · 오늘 앞 판.
-  const yd = dayKey(now - DAY_MS), c = isDaily ? dcOf(t, now) : null;
-  const yb = t.db?.d === yd ? t.db : t.yb?.d === yd ? t.yb : null, pdy = isDaily ? prevDaily(t, now) : null;
+  // V13.265 자정을 넘겨 끝난 판: 순위 · 기록 · 하루 셈은 모두 시작한 날(live.at)로 한다.
+  const from = Number(live.at), startDay = dayKey(from);
+  const yd = dayKey(from - DAY_MS), c = isDaily ? dcOf(t, from) : null;
+  const yb = t.db?.d === yd ? t.db : t.yb?.d === yd ? t.yb : null, pdy = isDaily ? prevDaily(t, from) : null;
   const ghost = isDaily
     ? { prev: pdy ? { k: pdy.k, e: pdy.e } : null, best: c.e ?? null }
     : { prev: yb ? { k: 'yesterday', e: yb.e } : t.le != null ? { k: 'last', e: t.le } : null, best: t.bse ?? null };
@@ -136,7 +138,8 @@ function settle(p, t, live, { result, ms, pet, now }) {
   const used = Number.isFinite(claimed) ? claimed : measured;
   const timeout = result === 'timeout' || used >= live.t * TIMING.MAX_FACTOR;
   const shown = timeout ? Math.max(used, live.t * TIMING.MAX_FACTOR) : used;
-  const day = today(t, now);
+  // 판 도중에 새 날 칸이 이미 열렸으면(자정 뒤 공부로 추가 판을 받음) 되돌리지 않고 그 칸을 쓴다.
+  const day = t.d > startDay ? t : today(t, from);
   t.all = Number(t.all || 0) + 1;
   if (shown < minMs(live.t)) {
     if (!isDaily) t.st = 0;
@@ -171,11 +174,11 @@ function settle(p, t, live, { result, ms, pet, now }) {
   if (clean && !timeout) {
     // 고스트 재료: 가장 최근 판 · 오늘 가장 좋은 오차(날이 바뀌면 그 전 날로).
     t.le = err;
-    const d = dayKey(now);
+    const d = startDay;
     if (t.db?.d !== d) { if (t.db) t.yb = t.db; t.db = { d, e: err }; } else if (abs < Math.abs(t.db.e)) t.db.e = err;
     record = t.best == null || abs < t.best;
     if (record) { t.best = abs; t.bse = err; }
-    const k = weekStart(now);
+    const k = weekStart(from);
     if (t.wk?.k !== k) t.wk = { k, b: abs, n: 0, s: 0 };
     weekRecord = !t.wk.n || abs < t.wk.b;
     t.wk.b = Math.min(t.wk.b, abs); t.wk.n += 1; t.wk.s += abs;

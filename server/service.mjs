@@ -889,7 +889,7 @@ function findJoinableDungeon(state, p, code, now) {
 }
 function dungeonRoomView(state, d, p) {
   const host = state.profiles.find(x => x.id === d.host_id);
-  return { id: d.id, code: d.code, cut: d.cut, cut_name: CUTS[d.cut]?.name || '', grade: d.grade, host: host?.display_name || '', host_school: schoolForProfile(state, host)?.name || '', is_host: d.host_id === p.id,
+  return { id: d.id, code: d.code, cut: d.cut, cut_name: CUTS[d.cut]?.name || '', grade: d.grade, host: host?.display_name || '', host_school: (host && schoolForProfile(state, host)?.name) || '', is_host: d.host_id === p.id,
     members: dungeonMembers(d).length + Number(d.bots || 0), max: DUNGEON.MAX_PLAYERS, ticket: d.tickets?.[p.id] || null, expires_at: d.created_at + DUNGEON_LOBBY_MS };
 }
 // 같은 학년 친구 목록(내 반 → 우리 학교 → 다른 학교). 펫이 있는 학생만.
@@ -1450,7 +1450,8 @@ async function serviceRoutes(state, method, path, body, token, options = {}) {
   const auth = state.tokens.find(t => t.hash === hashToken(token || '') && t.expires_at > Date.now());
   const p = state.profiles.find(p => p.id === auth?.user_id && p.active);
   if (!p) fail('다시 로그인해주세요.', 401);
-  if (path === '/logout') { state.tokens = state.tokens.filter(t => t !== auth); return { ok: true, _clearCookie: true }; }
+  // V13.265 로그아웃한 폰의 알림 주소도 지운다(같은 폰에 다음에 로그인한 학생에게 앞 학생 알림이 가지 않게).
+  if (path === '/logout') { if (body?.push_endpoint && state.push?.subs?.[p.id]) removeSubscription(state, p, str(body.push_endpoint, 1000)); state.tokens = state.tokens.filter(t => t !== auth); return { ok: true, _clearCookie: true }; }
   const teacher = p.role === 'teacher';
   if (path === '/bootstrap') {
     const studentSchool = schoolForProfile(state, p);
@@ -2167,8 +2168,8 @@ async function serviceRoutes(state, method, path, body, token, options = {}) {
   if (path === '/yabawi/pick' && method === 'POST') {
     requireRole(p, 'student');
     const stop = body.stop == null ? null : Number(body.stop);
-    const result = yabawiPick(p, { slot: body.slot == null ? null : Number(body.slot), stop: Number.isInteger(stop) ? stop : null });
-    if (result.done) logActivity(p, 'yabawi', yabawiLine(result));
+    const result = yabawiPick(p, { slot: body.slot == null ? null : Number(body.slot), stop: Number.isInteger(stop) ? stop : null, rid: str(body.rid, 40) || null });
+    if (result.done && !result.again) logActivity(p, 'yabawi', yabawiLine(result));
     return { ...result, points_balance: coinBalance(state, p) };
   }
   if (path === '/yabawi/cash' && method === 'POST') {
@@ -2527,7 +2528,7 @@ async function serviceRoutes(state, method, path, body, token, options = {}) {
   if (path === '/timing/finish' && method === 'POST') {
     requireRole(p, 'student');
     const now = Date.now();
-    keepTimingLastWeek(p, rankingWeek(now).start); // V13.191 주간 초시계왕: 지난주 기록(wk)을 새 주 판 전에 pw로 옮긴다
+    keepTimingLastWeek(p, rankingWeek(Number(p.timing?.live?.at) || now).start); // V13.265 시작한 날의 주로. V13.191 주간 초시계왕: 지난주 기록(wk)을 새 주 판 전에 pw로 옮긴다
     const res = timingFinish(p, { id: str(body.id, 40), result: str(body.result, 10) || 'press', ms: body.ms, pet: activePetKey(state, p.id), now });
     if (!res.again) logActivity(p, 'timing', timingLine(res), now);
     return { ...res, timing: timingView(p, now, dailyConfig(state, now)), ...(res.coins || res.xp ? { points_balance: coinBalance(state, p), stats: stats(state, p) } : {}) };

@@ -277,6 +277,7 @@ function bindRoot() {
     if (act === 'cancel') return cancelRoom(b);
     if (act === 'answer') return pickChoice(Number(b.dataset.choice), b);
     if (act === 'leave') return confirmLeave();
+    if (act === 'reconnect') return reconnect();
     if (act === 'again') { B.A.tab = 'yacha'; return leaveScreen(); }
   };
 }
@@ -969,14 +970,27 @@ function openSocket() {
     // Opened on another tab or phone: that one keeps the match; this one stops fighting it.
     if (event.code === 4000) { setNote(''); main('<section class="yb-card yb-waiting"><h2>다른 화면에서 대결을 열었어요</h2><p>이 대결은 방금 연 화면에서 이어서 할 수 있어요.</p><button type="button" class="btn full" data-yb="exit">나가기</button></section>'); B.closing = true; return; }
     B.retries = (B.retries || 0) + 1;
-    if (B.retries > 8) { toast('대결 방에 다시 연결하지 못했어요.'); return; }
+    if (B.retries > 8) return lostCard();
     setNote('연결이 끊겨 다시 연결하는 중…');
     setTimeout(() => { if (B?.ws === ws) openSocket(); }, Math.min(4000, 600 * B.retries));
   };
-  ws.onopen = () => { B.retries = 0; setNote(''); };
+  ws.onopen = () => { B.retries = 0; B.lost = false; setNote(''); };
   clearInterval(B.pinger);
   B.pinger = setInterval(() => { if (ws.readyState === 1) ws.send('{"type":"ping"}'); }, 20000);
 }
+// V13.265 여덟 번 다 실패하면: 멈춘 화면 대신 '다시 연결'과 '나가기'. 인터넷이 돌아오면 저절로 한 번 더 이어 본다.
+function lostCard() {
+  B.lost = true; setNote('');
+  clearInterval(B.waitTimer);
+  main('<section class="yb-card yb-waiting"><h2>대결 방과 연결이 끊겼어요</h2><p>인터넷을 확인하고 다시 연결해 주세요.<br>연결되면 지금 대결 상태를 바로 보여 줘요.</p><button type="button" class="btn primary full" data-yb="reconnect">다시 연결</button><button type="button" class="btn full" data-yb="exit">나가기</button></section>');
+}
+function reconnect() {
+  if (!B?.room || B.closing || B.local || B.view?.phase === 'finished') return;
+  if (B.lost) main('<div class="yb-loading">대결 방에 다시 연결하고 있어요…</div>');
+  B.retries = 0;
+  openSocket();
+}
+window.addEventListener('online', () => { if (B?.room && B.ws?.readyState !== 1) reconnect(); });
 function closeSocket(final = true) {
   if (!B) return;
   if (final) { const ask = B.leaveAsk; B.leaveAsk = null; ask?.(); }
@@ -1994,6 +2008,7 @@ function confirmLeave() {
   cur.leaveAsk = confirmBox(`<h2>대결을 포기할까요?</h2><p>지금 나가면 <b>패배</b>로 처리돼요. ${lossText}</p>`, '계속할게요', '포기하기', yes => { if (yes && B === cur) send({ type: 'leave' }); }, true, '대결 포기 확인');
 }
 function tryExit() {
+  if (B?.lost) return leaveScreen(); // 연결이 끊긴 카드에서는 방에 물어볼 수 없으니 바로 나간다
   if (B?.view && B.view.phase !== 'finished' && !B.closing) return confirmLeave();
   leaveScreen();
 }

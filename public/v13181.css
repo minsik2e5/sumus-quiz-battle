@@ -206,3 +206,6 @@
 .cw-guide .yl-cta{width:100%;margin-top:14px}
 @media(prefers-reduced-motion:reduce){.cw-app *,.ag-claw *{animation-duration:.01ms!important;animation-iteration-count:1!important}}
 @media(min-width:900px){.cw-ctrl{max-width:640px;margin:0 auto;width:100%}}
+/* V13.265 좁은 폰(360px 등): 가운데 버튼까지 세 칸이 화면 안에 들어오게(DROP이 오른쪽으로 잘리던 것) */
+@media(max-width:430px){.cw-ctrl{grid-template-columns:auto minmax(0,1fr) auto;gap:6px;padding-left:10px;padding-right:10px}.cw-stick{width:min(118px,28vw);height:min(118px,28vw)}.cw-drop{width:min(112px,28vw);height:min(112px,28vw)}.cw-start{min-width:0;max-width:100%;padding-left:10px;padding-right:10px}}
+@media(max-width:350px){.cw-start small{white-space:normal}}
