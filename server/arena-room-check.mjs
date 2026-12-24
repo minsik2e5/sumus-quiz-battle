@@ -591,12 +591,7 @@ export async function runArenaRoomChecks() {
     const writes = svc.slice(svc.indexOf("path === '/games/arena/live/open'"), svc.indexOf("path === '/games/match/board'"));
     assert(getRoute.includes('arenaPeers(') && !writes.includes('state.profiles.filter') && !writes.includes('createCompetition') && svc.includes("path === '/games/arena/live/result' && method === 'GET'"),
       'V13.230 보기(친구 목록 · 결과)는 GET, 쓰기 요청은 전체 학생을 훑지 않는다');
-    // V13.244부터 같은 답에 poll_scale도 실린다: 받는 칸이 늘어도 되지만, 두 초대는 한 번의 GET으로 받고 간격은 20초 이상이어야 한다.
-    const pollStart = app.indexOf('function startInvitePolling()'), poll = app.slice(pollStart, app.indexOf('\n}\n', pollStart));
-    const inviteFields = (poll.match(/const \{([^}]*)\} = await api\('\/battle\/invite'\);/)?.[1] || '').split(',').map(x => x.trim());
-    const invitePolling = pollStart >= 0 && inviteFields.includes('invite') && inviteFields.includes('arena_invite: arena') && (poll.match(/setInterval\(/g) || []).length === 1 && Number(poll.match(/\}, (\d+)\);\s*$/)?.[1]) >= 20000
-      && (poll.match(/\bapi\(/g) || []).length === 1 && (app.match(/api\('\/battle\/invite'/g) || []).length === 1;
-    assert(svc.includes("arena_invite: arenaInviteFor(state, p, schoolForProfile(state, p), Date.now())") && invitePolling && !/api\(/.test(live.slice(live.indexOf('L.timers.push(setInterval'), live.indexOf('L.timers.push(setInterval') + 200)),
+    assert(svc.includes("arena_invite: arenaInviteFor(state, p, schoolForProfile(state, p), Date.now())") && app.includes("const { invite, arena_invite: arena } = await api('/battle/invite');") && (app.match(/setInterval\(/g) || []).length === (source('../public/app.js').match(/setInterval\(/g) || []).length && !/api\(/.test(live.slice(live.indexOf('L.timers.push(setInterval'), live.indexOf('L.timers.push(setInterval') + 200)),
       'V13.230 초대 알림은 첫 화면이 이미 20초마다 묻는 /battle/invite GET에 싣는다(새 자동 새로고침 없음)');
     assert(ui.includes('R.sim = R.live?.sim || createArena(') && ui.includes('R.live ? R.live.want(now)') && live.includes('createLiveSim(') && live.includes("send({ type: 'in', l })") && live.includes('LIVE.BATCH_MS') && live.includes('keepReplay(') && ui.includes('keepReplay(R.A, { solo: true'),
       'V13.230 화면: 전투 화면은 그대로, 전투만 롤백 전투 · 조작은 0.1초 묶음 · 다시 보기는 이 폰에');

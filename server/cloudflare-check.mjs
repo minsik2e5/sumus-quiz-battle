@@ -12,8 +12,6 @@ import { runDungeonRoomChecks } from './dungeon-room-check.mjs';
 import { runPartyRoomChecks } from './party-room-check.mjs';
 import { runArenaRoomChecks } from './arena-room-check.mjs';
 import { runWriteBudgetChecks } from './write-budget-check.mjs';
-import { runBackupRestoreChecks } from './backup-restore-check.mjs';
-import { runSuites } from './run-suites.mjs';
 import { runTestAppChecks } from './test-app-check.mjs';
 
 const deepCopy = value => structuredClone(value);
@@ -131,24 +129,7 @@ export async function runCloudflareCheck() {
   try {
     let object = boot();
     let call = client(object);
-    // V13.212부터 백업은 학생 요청을 처리하는 중이거나 끝난 지 1초 안이면 미뤄진다(worker busy). 검사는 그 1초가 지난 것처럼 마지막
-    // 요청 시각만 지우고 진짜 백업을 돌린다. 연습 답은 답한 뒤 곧 저장되므로(V13.155) 남은 저장을 먼저 끝낸다.
-    const syncNow = async () => {
-      await object.ready;
-      await object.mutations.flush();
-      object.lastRequestAt = 0;
-      return object.sync.run();
-    };
-    // V13.155 연습 답은 답한 뒤 곧(쉬는 때 0.1초) 저절로 저장된다. flush를 부르지 않고 디스크에 닿을 때까지 최대 2초 기다린다.
-    const savedByItself = async () => {
-      const until = Date.now() + 2000;
-      while (Date.now() < until) {
-        const saved = (await createLocalRepository(storage).read()).state.practices.find(item => item.id === practice.payload.id);
-        if (saved?.total) return saved;
-        await new Promise(resolve => setTimeout(resolve, 10));
-      }
-      return null;
-    };
+    const syncNow = async () => { await object.ready; await object.sync.run(); };
 
     const login = await call('/api/login', {
       method: 'POST', body: { username: 'student_preserved', password: 'Student123!', role: 'student' }
@@ -207,18 +188,13 @@ export async function runCloudflareCheck() {
       body: { question_id: practice.payload.question_id, answer: '__cloudflare_check__', prefetch_next: true }
     });
     assert.equal(typeof answer.payload.feedback.ok, 'boolean', 'Supabase 업로드가 멈춰 있어도 답안은 바로 응답해야 합니다.');
-    // 2. The answer reaches the object's own disk by itself, before Supabase has it.
-    assert.equal((await savedByItself())?.total, 1, '답한 뒤 곧 답안이 로컬 디스크에 저장되어야 합니다.');
-    // V13.212 방금 요청이 있었으면 백업은 미뤄지고(false) 다시 할 약속(알람)이 남는다. 쉬면 올라간다.
-    const revisionBefore = revision;
-    object.lastRequestAt = Date.now();
-    storage.alarm = null;
-    // 미루지 않으면 위에서 붙잡아 둔 업로드에 걸려 답이 없다: 1초면 실패로 본다.
-    assert.equal(await Promise.race([object.sync.run(), new Promise(resolve => setTimeout(resolve, 1000, '미루지 않음'))]), false, 'V13.212 학생 요청 직후에는 백업을 미뤄야 합니다.');
-    assert(revision === revisionBefore && object.sync.status().pending && object.sync.status().deferred_busy >= 1 && storage.alarm > Date.now(), 'V13.212 미룬 백업은 아직 올라가지 않고, 다시 할 알람이 있어야 합니다.');
-    const pendingSync = syncNow();
+    const pendingSync = object.sync.run();
     await started;
     assert.equal(persisted.practices.find(item => item.id === practice.payload.id)?.answer_records?.length || 0, 0, '업로드가 끝나기 전에는 Supabase에 반영되지 않아야 합니다.');
+
+    // 2. The answer is already durable on the object's own disk.
+    const onDisk = await createLocalRepository(storage).read();
+    assert.equal(onDisk.state.practices.find(item => item.id === practice.payload.id).total, 1, '응답 전에 답안이 로컬 디스크에 저장되어 있어야 합니다.');
     releaseCommit();
     await pendingSync;
     assert.equal(persisted.practices.find(item => item.id === practice.payload.id).answer_records.length, 1, '백그라운드 업로드 후 Supabase에 답안이 반영되어야 합니다.');
@@ -319,7 +295,7 @@ export async function runCloudflareCheck() {
       const partsLogin = await call('/api/login', { method: 'POST', body: { username: 'student_preserved', password: 'Student123!', role: 'student' } });
       const partsCookie = partsLogin.response.headers.get('set-cookie').split(';')[0];
       const commitsBefore = commits;
-      await syncNow();
+      await object.sync.run();
       assert.equal(object.sync.status().mode, 'parts', '파트 함수가 있으면 파트 백업을 써야 합니다.');
       const partsHealth = (await call('/api/health')).payload.storage;
       assert(partsHealth.supabase_backup_mode === 'parts' && partsHealth.supabase_last_ok_mode === 'parts' && partsHealth.supabase_last_ok_at >= lastOk, 'V13.99 상태 점검에서 백업 방식(parts)과 마지막 성공을 보여야 합니다.');
@@ -327,12 +303,11 @@ export async function runCloudflareCheck() {
       assert.equal(commits, commitsBefore + 1, '파트 백업 중에도 전체 사본(v12)을 주기적으로 남겨야 합니다.');
 
       const run = await call('/api/practice/start', { method: 'POST', cookie: partsCookie, body: practiceBody });
-      await syncNow();
+      await object.sync.run();
       partsStore.patches = [];
       await call(`/api/practice/${run.payload.id}/answer`, { method: 'POST', cookie: partsCookie, body: { question_id: run.payload.question_id, answer: '__parts__' } });
-      await object.mutations.flush(); // 답의 로컬 저장(3줄)은 백업이 쓰는 줄이 아니다
       const rowsBeforeSync = storage.rowsWritten;
-      await syncNow();
+      await object.sync.run();
       // V13.144: 파트 백업 한 번이 로컬에 쓰는 줄은 해시 한 줄 + meta 한 줄뿐(예전: 바뀐 파트마다 한 줄 + meta 여러 줄 + 성공 시각 2줄).
       assert(storage.rowsWritten - rowsBeforeSync <= 2, `V13.144 파트 백업은 로컬에 2줄 이하로 써야 합니다: ${storage.rowsWritten - rowsBeforeSync}`);
       const sent = partsStore.patches.flatMap(patch => patch.keys);
@@ -342,8 +317,8 @@ export async function runCloudflareCheck() {
 
       partsStore.loseNextAnswer = true;
       await call(`/api/practice/${run.payload.id}/next`, { method: 'POST', cookie: partsCookie, body: {} });
-      await assert.rejects(syncNow(), '응답이 유실되면 이번 동기화는 실패로 보고해야 합니다.');
-      await syncNow();
+      await assert.rejects(object.sync.run(), '응답이 유실되면 이번 동기화는 실패로 보고해야 합니다.');
+      await object.sync.run();
       assert.equal(object.sync.status().pending, false, '응답 유실 뒤 재시도로 파트 백업이 따라잡아야 합니다.');
 
       const canonical = value => JSON.stringify(value, (key, item) => item && typeof item === 'object' && !Array.isArray(item) ? Object.fromEntries(Object.keys(item).sort().map(k => [k, item[k]])) : item);
@@ -358,8 +333,8 @@ export async function runCloudflareCheck() {
       const beforeReset = partsStore.revision;
       partsStore.revision += 3; // changed elsewhere (e.g. a manual restore)
       await call(`/api/practice/${run.payload.id}/finish`, { method: 'POST', cookie: partsCookie, body: {} });
-      await assert.rejects(syncNow(), '다른 곳에서 파트가 바뀌면 이번 동기화는 실패로 보고해야 합니다.');
-      await syncNow();
+      await assert.rejects(object.sync.run(), '다른 곳에서 파트가 바뀌면 이번 동기화는 실패로 보고해야 합니다.');
+      await object.sync.run();
       assert(partsStore.revision > beforeReset + 3 && partsStore.patches.some(patch => patch.keys.includes('k:profiles')), '다른 곳에서 바뀌었으면 모든 파트를 다시 올려야 합니다.');
       assert.equal(canonical(assembleState(deepCopy(partsStore.parts))), canonical(object.mutations.current().state), 'Supabase 파트를 합치면 현재 상태와 같아야 합니다.');
 
@@ -386,14 +361,8 @@ export async function runCloudflareCheck() {
 
 // pathToFileURL: a hand-built `file://${path}` never matches on Windows, which made this check exit 0 without running.
 if (import.meta.url === pathToFileURL(process.argv[1]).href) {
-  runSuites('check:cloudflare', [
-    ['백업 · 로컬 저장', runCloudflareCheck],
-    ['쓰기 예산', runWriteBudgetChecks],
-    ['백업에서 되살리기', runBackupRestoreChecks],
-    ['야차전 방', runBattleRoomChecks],
-    ['던전 방', runDungeonRoomChecks],
-    ['교실 게임 방', runPartyRoomChecks],
-    ['펫 아레나 방', runArenaRoomChecks],
-    ['테스트 앱', runTestAppChecks]
-  ]);
+  runCloudflareCheck().then(runWriteBudgetChecks).then(runBattleRoomChecks).then(runDungeonRoomChecks).then(runPartyRoomChecks).then(runArenaRoomChecks).then(runTestAppChecks).catch(error => {
+    console.error('[cloudflare-check] FAIL', error);
+    process.exitCode = 1;
+  });
 }

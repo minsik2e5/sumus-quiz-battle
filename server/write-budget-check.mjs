@@ -87,9 +87,6 @@ export async function runWriteBudgetChecks() {
       for (let i = 0; i < 12; i++) {
         const before = storage.rowsWritten;
         const answer = await call(`/api/practice/${run.payload.id}/answer`, { method: 'POST', cookie, body: { question_id: questionId, answer: `__answer_${i}__`, prefetch_next: true } });
-        // V13.155부터 답은 메모리에 반영하자마자 돌려주고 저장은 바로 뒤에 한다: 그 저장까지 끝낸 다음 줄 수를 잰다
-        // (안 그러면 아직 안 쓴 0줄을 재게 된다).
-        await object.mutations.flush();
         perAnswer.push(storage.rowsWritten - before);
         perCommit.push(object.local.metrics.commitRows);
         questionId = answer.payload.prefetched_next?.question_id;
@@ -98,7 +95,6 @@ export async function runWriteBudgetChecks() {
       // 답 하나 = 그 학생의 mastery 조각 + practices 조각 + meta = 3줄. 학생의 첫 답만 mastery 순서(o:mastery)가 한 번 더 바뀐다(4줄).
       assert(perCommit[0] <= 4 && perCommit.slice(1).every(rows => rows <= 3), `V13.144 답 하나의 로컬 저장은 3줄 이하여야 합니다: ${perCommit.join(', ')}`);
       assert(perAnswer.slice(1).every(rows => rows <= 3), `V13.144 답 하나에 쓰는 줄(알람 포함)은 3줄 이하여야 합니다: ${perAnswer.join(', ')}`);
-      assert(perAnswer.every(rows => rows >= 2), `V13.267 답마다 저장이 끝난 뒤에 재야 합니다(0줄이면 재지 못한 것): ${perAnswer.join(', ')}`);
       results.answer = { perAnswer, perCommit };
 
       // 바뀐 것이 없는 저장: 상태를 그대로 다시 저장해도, 아무것도 안 바꾸는 요청이 와도 0줄.

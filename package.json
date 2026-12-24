@@ -11,7 +11,7 @@
     "setup": "node server/setup.mjs",
     "build:assets": "node server/build-assets.mjs",
     "check": "node -e \"import('./server/release-check.mjs').then(m => m.runReleaseCheck())\"",
-    "check:cloudflare": "node server/cloudflare-check.mjs",
+    "check:cloudflare": "node server/cloudflare-check.mjs && node server/backup-restore-check.mjs",
     "cf:dev": "wrangler dev",
     "cf:deploy": "npm run build:assets && npm run check && wrangler deploy",
     "cf:types": "wrangler types",
