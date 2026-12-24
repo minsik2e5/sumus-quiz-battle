@@ -19,6 +19,8 @@ export const publicProfile = p => {
   // V13.173: activity · usage는 선생님 전용 기록이라 학생 화면 · 목록에는 싣지 않는다(server/activity.mjs).
   // V13.180: claw(인형뽑기 기록 · 영수증)는 화면이 rewards.claw(clawView)로만 받는다.
   const { password_hash, password, chance_live, bonus, blank, activity, usage, claw, ...safe } = p;
+  // V13.266 스도쿠: 하고 있는 판(은행 번호 · 힌트 단어 답)은 화면에 보내지 않는다. 화면은 rewards.sudoku(sudokuView)로만 받는다.
+  if (safe.games?.sudoku) { const { sudoku, ...games } = safe.games; safe.games = games; }
   return safe;
 };
 // Optional existing Supabase Auth integration. A local password is never substituted

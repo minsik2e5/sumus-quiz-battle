@@ -53,6 +53,7 @@ export const PRUNE_RULES = {
   tokens: { kind: 'fixed', label: '로그인 세션', note: '만료된 것은 sweep이 지운다. 살아 있는 것은 지우면 로그아웃된다.' },
   rewardEvents: { kind: 'fixed', label: '코인 이벤트', note: '끝나고 60일 뒤 지운다(reward-events.mjs).' },
   timingDaily: { kind: 'fixed', label: '10초 맞추기 오늘의 챌린지', note: '지난 14일만.' },
+  sudokuDaily: { kind: 'fixed', label: '오늘의 스도쿠 순위', note: '학년마다 빠른 순 30명 · 3일치만(sudoku.mjs putBoard가 넣을 때마다 자름).' },
   arenaInvites: { kind: 'fixed', label: '아레나 친구 대전 방', note: '대기 5분 · 찬 방 30분 · 최대 120개.' },
   storageTrims: { kind: 'fixed', label: '수동 정리 내역', note: '최근 20줄.' },
   storageAutoTrim: { kind: 'fixed', label: '옛 자동 정리 표시', note: '한 줄.' },
