@@ -8,6 +8,7 @@ import { runDungeonLoadCheck } from './dungeon-load.mjs';
 import { runPracticeLoad } from './practice-load.mjs';
 import { runSaveLoad } from './save-load.mjs';
 import { runTournamentLoad } from './tournament-load.mjs';
+import { runSuites } from './run-suites.mjs';
 
 const STUDENTS = 20;
 const QUESTIONS = 30;
@@ -174,8 +175,13 @@ if (import.meta.url === pathToFileURL(process.argv[1]).href) {
       `대회 + 놀이터 부하: ${line} (오류 ${r.errors})`);
     console.log(`[tournament-load] PASS · ${archived ? '보관으로 옮긴 뒤 · ' : ''}${r.kb}KB · ${line} · 저장 ${r.commits}번`);
   });
-  runStressCheck().then(practiceLoad).then(() => tournamentLoad(false)).then(() => tournamentLoad(true)).then(saveLoad).then(() => runDungeonLoadCheck({ parties: 10 })).then(() => runDungeonLoadCheck({ parties: 40 })).catch(error => {
-    console.error(error);
-    process.exitCode = 1;
-  });
+  runSuites('check:load', [
+    ['연습 20명', runStressCheck],
+    ['반 전체 연습', practiceLoad],
+    ['대회 + 놀이터', () => tournamentLoad(false)],
+    ['대회 + 놀이터(보관 뒤)', () => tournamentLoad(true)],
+    ['저장 부하', saveLoad],
+    ['던전 10파티', () => runDungeonLoadCheck({ parties: 10 })],
+    ['던전 40파티', () => runDungeonLoadCheck({ parties: 40 })]
+  ]);
 }
