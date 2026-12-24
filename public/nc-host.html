@@ -18,11 +18,11 @@
 #top.warn .bar i{background:linear-gradient(90deg,#ff8a9a,#ff4d6d)}
 #top .tm{font-weight:900;font-size:clamp(20px,2vw,36px);font-variant-numeric:tabular-nums;min-width:2.2em;text-align:right}
 /* 오른쪽: 남은 사람 */
-#alive{position:fixed;right:20px;top:92px;z-index:5;padding:10px 20px 12px;text-align:right}
+#alive{position:fixed;right:20px;top:84px;z-index:5;padding:7px 18px 9px;text-align:right}
 #alive .n{font-family:var(--f-disp);font-size:clamp(26px,2.6vw,50px);line-height:1.1}
 #alive .n b{color:var(--c-pink);font-weight:400}
-#alive .s{font-weight:800;font-size:clamp(13px,1.05vw,20px);color:var(--c-sub);margin-top:2px}
-#alive .w{margin-top:4px;font-weight:900;font-size:clamp(14px,1.3vw,24px);color:#D42C57}
+#alive .s{font-family:Pretendard,sans-serif;font-weight:800;font-size:.55em;color:var(--c-sub)}
+#alive .w{margin-top:1px;font-weight:900;font-size:clamp(14px,1.3vw,24px);color:#D42C57}
 /* 가운데 큰 숫자 */
 #num{position:fixed;left:50%;top:10.5vh;transform:translateX(-50%);z-index:4;text-align:center;pointer-events:none}
 #num .q{display:table;margin:0 auto;font-weight:900;font-size:clamp(14px,1.25vw,24px);border-radius:999px;padding:.14em .95em}
@@ -62,7 +62,7 @@ body.brk #num{visibility:hidden}
 <body>
 <canvas id="cv"></canvas>
 <div id="top" class="hidden"><span class="rd" id="rdT">ROUND 1</span><span class="bar"><i id="barI"></i></span><span class="tm" id="tmV">15</span></div>
-<div id="alive" class="hidden"><div class="n"><b id="alN">0</b>명 남음</div><div class="s" id="alS"></div><div class="w" id="alW"></div></div>
+<div id="alive" class="hidden"><div class="n"><b id="alN">0</b>명 남음 <span class="s" id="alS"></span></div><div class="w" id="alW"></div></div>
 <div id="num" class="hidden"><div class="q" id="numQ">다음 숫자는?</div><div class="ball" id="ball">1</div><div class="who" id="who"></div></div>
 <div id="log"></div>
 <div id="rres" class="hidden"><div class="a" id="rrA"></div><div class="b" id="rrB"></div></div>
@@ -113,7 +113,7 @@ function onPhase(p, prev) {
   paintTop();
   if (ph === 'play' && prev !== 'play') {
     $('#log').innerHTML = ''; $('#rres').className = 'hidden';
-    setBall(1, ''); $('#who').textContent = '누가 먼저 외칠까?'; $('#who').className = 'who';
+    setBall(1, ''); $('#who').textContent = '누가 먼저 외칠까?'; $('#who').className = (p.round || 1) > 1 ? 'who invis' : 'who';   // 같은 안내는 첫 판에만
     for (const e of ents.values()) { e.bubble = null; e.boom = 0; }
     if (p.round > 1) { HK.banner(`ROUND ${p.round}`, { cls: 'mid', ms: 1200 }); HK.sfx('whistle'); }
     else HK.sfx('whistle');
@@ -200,8 +200,8 @@ function paintAlive() {
   const p = HK.phase, ins = roster.filter(x => x.state === 'in');
   const wait = ins.filter(x => !x.claimed && !x.pending).length;
   $('#alN').textContent = ins.length;
-  $('#alS').textContent = `전체 ${roster.length}명` + (p.maxRounds ? ' · 하트 3개' : '');
-  $('#alW').textContent = p.phase === 'play' ? (wait ? `아직 안 누른 사람 ${wait}명` : '') : '';
+  $('#alS').textContent = `/ ${roster.length}`;
+  $('#alW').textContent = p.phase === 'play' ? (wait ? `안 누른 사람 ${wait}명` : '') : '';
 }
 
 /* ── 그리기 ── */
@@ -361,7 +361,7 @@ function frame(now) {
     const mood = s.e.boom > 0.75 ? 'wow' : s.mood;
     if (LIVE3D.put(s.e.id, s.e.av, { x: s.x, y: s.base, s: hgt / 2.1, lift: s.base - s.feet, yaw: look, mood, rot: s.rot, ghost: s.alpha < 0.9 ? Math.max(.3, s.alpha) : 0, seed: s.e.seed })) continue;
     SCENE.shadow(ctx, s.x, s.base, hgt * 0.3, 0.18);
-    AV.draw(ctx, s.e.av, s.x, s.feet, hgt, { pose: s.pose, rot: s.rot, alpha: s.alpha });
+    AV.draw(ctx, s.e.av, s.x, s.feet, hgt, { pose: s.pose, rot: s.rot, alpha: s.alpha, flip: s.yaw > 0.05 });   // 기본 그림은 왼쪽을 살짝 봄 → 오른쪽을 볼 사람은 뒤집어 서로 마주 보게
   }
   for (const s of sprites) { const hgt = s.h; // 말풍선 먼저, 이름표는 맨 마지막 (윗줄 이름표가 아랫줄 말풍선에 가려지지 않게)
     // 말풍선 (숫자 / 💥 / ?)

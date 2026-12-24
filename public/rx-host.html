@@ -27,10 +27,10 @@
 #tops ol{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:5px}
 #tops li{display:flex;justify-content:space-between;gap:10px;font-weight:800;font-size:clamp(15px,1.3vw,25px)}
 #tops li b{font-variant-numeric:tabular-nums;color:#0B8560}
-#alive{position:fixed;left:20px;top:92px;z-index:5;padding:10px 20px 12px}
+#alive{position:fixed;left:20px;top:84px;z-index:5;padding:7px 18px 9px}
 #alive .n{font-family:var(--f-disp);font-size:clamp(26px,2.6vw,50px);line-height:1.1}
 #alive .n b{color:var(--c-pink);font-weight:400}
-#alive .s{font-weight:800;font-size:clamp(13px,1.05vw,20px);color:var(--c-sub);margin-top:2px}
+#alive .s{font-family:Pretendard,sans-serif;font-weight:800;font-size:.55em;color:var(--c-sub)}
 /* 판 결과: 신호등 자리(하늘)에 카드 한 장. 캐릭터 줄은 그 아래(화면 높이 48%부터)라 서로 안 가림 */
 #rres{position:fixed;left:50%;top:clamp(80px,9vh,100px);transform:translateX(-50%);z-index:20;text-align:center;pointer-events:none;box-sizing:border-box;width:max-content;max-width:57vw;max-height:38vh;overflow:hidden;padding:1.5vh 1.8vw 1.9vh;border-radius:32px}
 #rres .a{font-family:var(--f-disp);font-size:clamp(32px,3.5vw,68px);line-height:1.18;white-space:nowrap}
@@ -57,7 +57,7 @@ body.res #lamp{opacity:0}
 body.b3 #top,body.b3 #tops,body.b3 #alive{z-index:6} #lamp.b3{will-change:transform}   /* 신호등 빛 번짐이 글자판을 덮지 않게 */
 body.b3 #rres{top:calc(var(--ly) - 8px);max-width:min(57vw,calc(100vw - 2*clamp(210px,16.5vw,320px) - 104px));min-width:calc(var(--lw) + 20px);min-height:calc(var(--lh) + 20px)}   /* 결과 카드가 신호등 몸통을 딱 덮게 (자리는 그대로) */
 body.b3 #rres.show{display:flex;flex-direction:column;justify-content:center}
-body.final #tops{display:none}
+body.final #tops,#tops.none{display:none}
 @media (max-width:1180px){#top{left:316px;transform:none;gap:8px;padding:9px 12px} #top .rd{font-size:12px} #top .rd~*{font-size:13px}}   /* 좁은 창: 왼쪽 방 번호와 오른쪽 전환 막대 사이 */
 </style>
 </head>
@@ -65,7 +65,7 @@ body.final #tops{display:none}
 <canvas id="cv"></canvas>
 <div id="top" class="hidden"><span class="rd" id="rdT">ROUND 1</span><span class="ch" id="topT"></span></div>
 <div id="lamp" class="hidden"><div><div class="e" id="lampE">⏳</div><div class="t" id="lampT">기다려…</div></div></div>
-<div id="alive" class="hidden"><div class="n"><b id="alN">0</b>명 남음</div><div class="s" id="alS"></div></div>
+<div id="alive" class="hidden"><div class="n"><b id="alN">0</b>명 남음 <span class="s" id="alS"></span></div></div>
 <div id="tops" class="hidden"><h4>⚡ 이번 판 빠른 순</h4><ol id="topL"></ol></div>
 <div id="rres" class="hidden"><div class="a" id="rrA"></div><div class="b" id="rrB"></div></div>
 
@@ -132,7 +132,8 @@ function onPhase(p, prev) {
 const nameOf = (id) => { const p = HK.roster.get(id); return p ? p.name : '?'; };
 function paintTops() {
   const fine = [...taps.values()].filter(t => !t.early && t.ms != null).sort((a, b) => a.ms - b.ms).slice(0, 5);
-  $('#topL').innerHTML = fine.map((t, i) => `<li><span>${['🥇', '🥈', '🥉', '4', '5'][i]} ${esc(nameOf(t.id))}</span><b>${secs(t.ms)}</b></li>`).join('') || '<li style="opacity:.7">—</li>';
+  $('#topL').innerHTML = fine.map((t, i) => `<li><span>${['🥇', '🥈', '🥉', '4', '5'][i]} ${esc(nameOf(t.id))}</span><b>${secs(t.ms)}</b></li>`).join('') || '';
+  $('#tops').classList.toggle('none', !fine.length);   // 아직 아무도 안 눌렀으면 빈 칸을 띄우지 않음
 }
 function showRound(r) {
   lastRound = r;
@@ -178,7 +179,7 @@ function syncEnts(list) {
 }
 function paintAlive() {
   const ins = roster.filter(x => x.state === 'in');
-  $('#alN').textContent = ins.length; $('#alS').textContent = `전체 ${roster.length}명` + (HK.phase.final ? ' · 결승 중' : '');
+  $('#alN').textContent = ins.length; $('#alS').textContent = `/ ${roster.length}` + (HK.phase.final ? ' · 결승' : '');
 }
 
 /* ── 그리기 ── */
@@ -343,7 +344,7 @@ function drawCrowd(t, P, ph, lobby, cx, { hh, half, yy }, B) {
     // 3D: 반투명이 없으니 탈락 = 시무룩하게 기울기, 연결 끊김 = 졸기
     const off = !s.e.p.connected && !s.e.p.bot, hgt = s.h;
     if (LIVE3D.put(s.e.id, s.e.av, { x: s.x, y: s.base, s: hgt / 2.1, lift: s.base - s.feet, yaw: C ? s.e.yaw : 0, mood: off ? 'sleep' : s.pose, rot: s.rot + (s.out ? 0.16 : 0), ghost: s.alpha < 0.9 ? Math.max(.3, s.alpha) : 0, seed: s.e.seed })) continue;
-    SCENE.shadow(ctx, s.x, s.base, hgt * 0.3, 0.18); AV.draw(ctx, s.e.av, s.x, s.feet, hgt, { pose: s.pose, rot: s.rot, alpha: s.alpha });
+    SCENE.shadow(ctx, s.x, s.base, hgt * 0.3, 0.18); AV.draw(ctx, s.e.av, s.x, s.feet, hgt, { pose: s.pose, rot: s.rot, alpha: s.alpha, flip: !!C && s.e.yaw > 0.05 });   // 기본 그림은 왼쪽을 살짝 봄 → 오른쪽을 볼 사람은 뒤집어 서로 마주 보게
   }
   const fs = C ? C.fs : Math.min(sp * 0.19, hh * (rows === 3 ? 0.0205 : 0.0255)), live = ph === 'play' || ph === 'break';
   for (const s of sprites) {

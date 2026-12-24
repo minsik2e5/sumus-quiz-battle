@@ -298,7 +298,7 @@ let phase0 = { sub: null };
 function paintHint() {
   const p = HK.phase, el = $('#hint');
   const show = p.phase === 'play' && p.sub === 'draw' && p.hint;
-  el.classList.toggle('hidden', !show); $('#chatT').classList.toggle('hidden', !(p.phase === 'play'));
+  el.classList.toggle('hidden', !show); paintChatT();
   if (!show) return;
   el.innerHTML = p.hint.map(c => c === ' ' ? '<i class="sp"></i>' : `<i${c === '_' ? ' class="no">&nbsp;' : '>' + esc(c)}</i>`).join('') + `<small>${p.wordLen}${/^[_a-zA-Z ]+$/.test(p.hint.join('')) && p.cfg.lang === 'en' ? ' letters' : '글자'}</small>`;
 }
@@ -324,7 +324,8 @@ function paintBoard() {
   el.querySelectorAll('canvas[data-av]').forEach(c => { const x = HK.roster.get(c.dataset.av); if (x) AV.draw(c.getContext('2d'), AV.of(x), 30, 58, 56, { pose: x.got ? 'happy' : 'idle' }); });
 }
 function addChat(p, text, ok) { chat.push({ name: p ? p.name : '?', color: p ? p.color : '#888', text, ok }); if (chat.length > 9) chat.shift(); paintChat(); }
-function paintChat() { $('#chat').innerHTML = chat.map(c => `<div class="c ${c.ok ? 'ok' : ''}"><span style="color:${c.ok ? '#fff' : esc(c.color)}">${esc(c.name)}</span>${esc(c.text)}</div>`).join(''); }
+function paintChatT() { $('#chatT').classList.toggle('hidden', !(HK.phase.phase === 'play' && chat.some(c => !c.ok))); const c = $('#chat').getBoundingClientRect(); if (c.height) { $('#chatT').style.top = 'auto'; $('#chatT').style.bottom = innerHeight - c.top + 8 + 'px'; } }   // 틀린 답이 있을 때만 제목을 띄움
+function paintChat() { $('#chat').innerHTML = chat.map(c => `<div class="c ${c.ok ? 'ok' : ''}"><span style="color:${c.ok ? '#fff' : esc(c.color)}">${esc(c.name)}</span>${esc(c.text)}</div>`).join(''); paintChatT(); }
 
 /* 종이(그림판) */
 const paper = $('#paper'), pctx = paper.getContext('2d');

@@ -84,7 +84,7 @@ code{background:#eef2f7;border-radius:6px;padding:1px 6px;font-size:13px}
 #qcard{position:absolute;left:50%;top:2.2vh;transform:translateX(-50%);width:min(62vw,1150px);z-index:4;
   background:#fff;border:6px solid var(--gold);border-radius:26px;box-shadow:0 10px 0 var(--gold2),0 18px 40px rgba(0,50,90,.25);padding:1.6vh 2vw 1.8vh;text-align:center}
 #qcard .qn{position:absolute;left:18px;top:-18px;background:var(--navy);color:var(--gold);font-weight:900;border-radius:999px;padding:6px 16px;font-size:clamp(13px,1.1vw,20px)}
-#qcard .qt{font-weight:900;font-size:clamp(22px,2.6vw,52px);line-height:1.2;letter-spacing:-.5px;color:#2a1a00;word-break:keep-all;overflow-wrap:anywhere;white-space:pre-line}
+#qcard .qt{font-weight:900;font-size:clamp(22px,2.6vw,52px);line-height:1.2;letter-spacing:-.5px;color:#2a1a00;word-break:keep-all;overflow-wrap:anywhere;white-space:pre-line;text-wrap:pretty}
 #qcard.long{width:min(80vw,1500px)}
 #qcard .qt.long{text-align:left;letter-spacing:-.2px;line-height:1.28;padding:0 .6vw}
 #qcard .qi{max-height:11vh;max-width:40%;margin:.8vh auto 0;display:block;border-radius:10px}
@@ -747,9 +747,10 @@ let AC = null, muted = false;
 function fitQ() {
   const el = $('#qt'); if (!el || $('#qcard').classList.contains('hidden')) return;
   const n = el.textContent.length, base = Math.max(22, Math.min(52, innerWidth * 0.026));
-  el.classList.toggle('long', n > 70); $('#qcard').classList.toggle('long', n > 140);
+  el.classList.toggle('long', n > 70); $('#qcard').classList.remove('long');
   const maxH = innerHeight * ($('#qi').classList.contains('hidden') ? 0.27 : 0.2);
   let fs = base; el.style.fontSize = fs + 'px';
+  if (el.scrollHeight > fs * 1.28 * 1.6) $('#qcard').classList.add('long');   // 한 줄을 넘으면 글씨는 그대로 두고 카드를 넓혀 줄 수를 줄임 → 섬이 더 크게 보임
   while (el.scrollHeight > maxH && fs > 15) { fs *= 0.93; el.style.fontSize = fs + 'px'; }
 }
 addEventListener('resize', fitQ);

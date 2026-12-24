@@ -23,6 +23,9 @@ html .chip.warn{background:var(--a1);color:#fff;box-shadow:0 4px 0 var(--a1-d),0
 html .chip.warn b{color:#fff}
 html .ibtn{background:#fff;color:var(--c-ink);box-shadow:0 4px 0 var(--c-lip),0 10px 24px -10px rgba(40,20,60,.45);border-radius:14px}
 
+/* 한 판이 진행되는 동안: 게임 이름은 분홍 막대에 이미 있으므로 왼쪽 위 「PART N · …」 칩은 접음 */
+html body:has(#ctrl:not(.hidden)) #hTitle{display:none}
+
 /* 버튼 */
 html .btn{background:#fff;color:var(--c-ink);border:0;border-radius:14px;box-shadow:0 4px 0 var(--c-lip),0 8px 18px -10px rgba(40,20,60,.4);font-family:var(--f-disp);font-weight:400}
 html .btn:hover{border-color:transparent;filter:brightness(1.03)}

@@ -14,12 +14,12 @@
 #top .tm{font-weight:900;font-size:clamp(28px,3vw,54px);line-height:1;font-variant-numeric:tabular-nums;min-width:2.4em;text-align:center}
 #top.warn .tm{color:#D42C57;animation:tw .5s ease-in-out infinite alternate}
 @keyframes tw{to{transform:scale(1.08)}}
-.tp{position:fixed;z-index:5;width:clamp(220px,19vw,360px);border-radius:22px;padding:12px 18px;color:#fff;box-shadow:0 6px 0 rgba(0,0,0,.25);transition:transform .3s}
+.tp{position:fixed;z-index:5;width:clamp(200px,16.5vw,320px);border-radius:20px;padding:7px 16px 10px;color:#fff;box-shadow:0 6px 0 rgba(0,0,0,.25);transition:transform .3s}
 .tp .nm{font-weight:900;font-size:clamp(20px,2vw,38px);display:flex;align-items:center;justify-content:space-between;gap:10px}
 .tp .nm b{font-size:1.25em;font-variant-numeric:tabular-nums}
-.tp .bar{height:clamp(10px,1vh,16px);border-radius:99px;background:rgba(255,255,255,.3);margin-top:8px;overflow:hidden}
+.tp .bar{height:clamp(10px,1vh,16px);border-radius:99px;background:rgba(255,255,255,.3);margin-top:4px;overflow:hidden}
 .tp .bar i{display:block;height:100%;background:#fff;border-radius:99px;transition:width .3s}
-.tp .sub{font-weight:800;font-size:clamp(12px,1vw,18px);opacity:.92;margin-top:6px}
+.tp .sub{font-weight:800;font-size:.62em;opacity:.92;margin-left:.2em}
 .tp.lead{transform:scale(1.05)}
 .tp.lead .nm::after{content:'👑';position:absolute;top:-22px;left:-8px;font-size:34px;transform:rotate(-20deg)}
 .tp.t0{background:linear-gradient(135deg,#ff4d6d,#b8203d)}.tp.t1{background:linear-gradient(135deg,#3d7bff,#1c48b8)}
@@ -95,13 +95,14 @@ $('#plist').addEventListener('click', (e) => {
   if (b.dataset.act === 'shuffle') HK.hostAct('shuffle');
 }, true);
 
+let tipT = 0;
 function onPhase(p, prev) {
   const ph = p.phase, game = ph === 'ready' || ph === 'play';
   map = { w: p.w, h: p.h, land: p.land, bases: p.bases };
   if (p.own) { own = p.own.slice(); hp = p.hp.slice(); } else { own = p.land.map(l => l ? -1 : -2); hp = own.map(() => 0); (p.bases || []).forEach((b, t) => { own[b] = t; }); }
   counts = p.counts || [];
   if (BKOK && (ph !== prev || !p.own)) BK.reset();
-  $('#top').classList.toggle('hidden', !game); $('#tip').classList.toggle('hidden', !game);
+  $('#top').classList.toggle('hidden', !game); if (ph !== prev) { clearTimeout(tipT); $('#tip').classList.toggle('hidden', !game); if (ph === 'play') tipT = setTimeout(() => $('#tip').classList.add('hidden'), 15000); }   // 조작 안내는 처음 15초만
   if (ph === 'ready' && prev !== 'ready') { pos.clear(); HK.banner(`<small style="font-size:.4em">${p.cfg.teams}팀 대결</small>본진에서 출발!`, { cls: 'mid', ms: 1500 }); HK.sfx('drum'); }
   if (ph === 'lobby') pos.clear();
   if (ph === 'end' && prev !== 'end') showEnd(prev !== 'none');
@@ -116,12 +117,12 @@ function paintPanels() {
   const tn = p.teamN || [];
   const best = Math.max(...(counts.length ? counts : [0]));
   const pos4 = n === 3 ? [['left', 90], ['left', 300], ['right', 90]] : [['left', 90], ['right', 90], ['left', 300], ['right', 300]];   // 본부가 있는 쪽 (3팀: 파랑 왼쪽 아래, 노랑 오른쪽 아래)
-  if (el.children.length !== n) el.innerHTML = Array.from({ length: n }, (_, t) => `<div class="tp t${t}" id="tp${t}"><div class="nm"><span>${TEAM[t].e} ${TEAM[t].name}</span><b id="tc${t}">0</b></div><div class="bar"><i id="tb${t}"></i></div><div class="sub" id="ts${t}"></div></div>`).join('');
+  if (el.children.length !== n) el.innerHTML = Array.from({ length: n }, (_, t) => `<div class="tp t${t}" id="tp${t}"><div class="nm"><span>${TEAM[t].e} ${TEAM[t].name}<span class="sub" id="ts${t}"></span></span><b id="tc${t}">0</b></div><div class="bar"><i id="tb${t}"></i></div></div>`).join('');
   for (let t = 0; t < n; t++) {
     const c = counts[t] || 0, d = $('#tp' + t);
     d.style.left = d.style.right = ''; d.style[pos4[t][0]] = '20px'; d.style.top = pos4[t][1] + 'px';
     $('#tc' + t).textContent = c; $('#tb' + t).style.width = (c / total * 100).toFixed(1) + '%';
-    $('#ts' + t).textContent = `${tn[t] || 0}명 · ${Math.round(c / total * 100)}%`;
+    $('#ts' + t).textContent = `${tn[t] || 0}명`;
     d.classList.toggle('lead', p.phase === 'play' && c === best && counts.filter(x => x === best).length === 1);
   }
 }

@@ -16,15 +16,14 @@
 #top.warn .tm{color:#D42C57;animation:tw .5s ease-in-out infinite alternate}
 @keyframes tw{to{transform:scale(1.08)}}
 /* 양 팀 판 */
-.tp{position:fixed;top:92px;z-index:5;min-width:clamp(160px,15vw,290px);border-radius:20px;padding:10px 16px;color:#fff;box-shadow:0 6px 0 rgba(0,0,0,.25)}
+.tp{position:fixed;top:84px;z-index:5;display:flex;align-items:center;gap:clamp(8px,.8vw,16px);border-radius:999px;padding:.4em 1.1em;font-size:clamp(14px,1.2vw,22px);color:#fff;box-shadow:0 6px 0 rgba(0,0,0,.25)}
 .tp .nm{font-weight:900;font-size:clamp(20px,2vw,38px);display:flex;align-items:center;gap:10px}
-.tp .st{display:flex;gap:6px;margin-top:4px}
+.tp .st{display:flex;gap:6px}
 .tp .st i{width:clamp(18px,1.6vw,30px);height:clamp(18px,1.6vw,30px);border-radius:50%;border:3px solid rgba(255,255,255,.75);display:block}
 .tp .st i.on{background:#ffe15a;border-color:#fff;box-shadow:0 0 14px #ffe15a}
-.tp .sub{font-weight:800;font-size:clamp(12px,1vw,18px);opacity:.92;margin-top:4px}
+.tp .sub{font-weight:800;font-size:clamp(13px,1.1vw,20px);opacity:.95}
 #tp0{left:20px;background:linear-gradient(135deg,var(--team0),var(--team0d))}
-#tp1{right:20px;background:linear-gradient(135deg,var(--team1),var(--team1d));text-align:right}
-#tp1 .nm,#tp1 .st{justify-content:flex-end}
+#tp1{right:20px;background:linear-gradient(135deg,var(--team1),var(--team1d));flex-direction:row-reverse}
 /* 힘 막대 */
 #meter{position:fixed;left:50%;top:clamp(84px,9vh,110px);transform:translateX(-50%);z-index:5;width:min(44vw,820px);height:clamp(26px,2.6vh,40px);border-radius:999px;background:linear-gradient(90deg,var(--team0) 0 50%,var(--team1) 50% 100%);border:4px solid #fff;box-shadow:0 4px 0 rgba(0,0,0,.25);overflow:visible}
 #meter .c{position:absolute;left:50%;top:-8px;bottom:-8px;width:4px;margin-left:-2px;background:#fff;border-radius:2px}
@@ -125,6 +124,7 @@ $('#plist').addEventListener('click', (e) => {
 }, true);
 
 /* ── 단계 ── */
+let tipT = 0;
 function onPhase(p, prev) {
   const ph = p.phase, game = ph === 'ready' || ph === 'play' || ph === 'break';
   for (const id of ['#top', '#tp0', '#tp1', '#meter']) $(id).classList.toggle('hidden', !game);
@@ -133,6 +133,7 @@ function onPhase(p, prev) {
   const quiz = (p.cfg || {}).mode === 'quiz';
   $('#ring').classList.toggle('hidden', quiz);
   $('#tip').innerHTML = quiz ? '📱 폰의 <b>영어 문제</b>를 맞히면 우리 팀이 당겨요!' : '📱 <b>영차!</b> 소리에 맞춰 폰을 탭! 박자가 맞으면 세게 당겨요';
+  if (ph !== prev) { clearTimeout(tipT); $('#tip').classList.toggle('hidden', (p.round || 1) > 1); tipT = setTimeout(() => $('#tip').classList.add('hidden'), 14000); }   // 조작 안내는 첫 판 처음에만 (그다음은 무대가 보이게)
   if (ph === 'ready' && prev !== 'ready') { rope = { x: 0, vel: 0, t: 0 }; dispX = 0; for (const e of ents.values()) { e.mood = 'idle'; e.fall = 0; } HK.banner('<small style="font-size:.4em">빨강 vs 파랑</small>팀 발표!', { cls: 'mid', ms: 1400 }); HK.sfx('drum'); }
   if (ph === 'play' && prev !== 'play') { rope = { x: 0, vel: 0, t: 0 }; dispX = 0; lastBeatK = -1; for (const e of ents.values()) { e.mood = 'idle'; e.fall = 0; } if (prev === 'break') { HK.banner(`ROUND ${p.round}`, { cls: 'mid', ms: 1300 }); HK.sfx('whistle'); } else HK.sfx('whistle'); }
   if (ph === 'lobby') { rope = { x: 0, vel: 0, t: 0 }; dispX = 0; $('#rres').className = 'hidden'; for (const e of ents.values()) { e.mood = 'idle'; e.fall = 0; } }
@@ -143,7 +144,7 @@ function paintTeams() {
   const p = HK.phase, w = p.wins || [0, 0], n = p.teamN || [0, 0];
   for (const t of [0, 1]) {
     $('#st' + t).innerHTML = [0, 1].map(i => `<i class="${i < w[t] ? 'on' : ''}"></i>`).join('');
-    $('#sub' + t).textContent = `${n[t]}명 · ${w[t]}승`;
+    $('#sub' + t).textContent = `${n[t]}명`;
   }
   $('#rdT').textContent = p.phase === 'ready' ? '준비' : `ROUND ${p.round || 1}`;
 }

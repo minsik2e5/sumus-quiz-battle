@@ -108,6 +108,8 @@
 .cer-mn{flex:none;font-weight:900;color:#ffd75e;font-variant-numeric:tabular-nums;white-space:nowrap}
 .cer-ch{flex:0 1 auto;margin-left:auto;display:flex;flex-wrap:wrap;justify-content:flex-end;gap:.25em;font-size:.74em}
 .cer-ch span{background:rgba(255,255,255,.1);border-radius:999px;padding:.12em .55em;font-weight:700;color:#d2dcef;white-space:nowrap}
+.cer-tbl.slim .cer-ch,.cer-meas.slim .cer-ch{display:none}
+.cer-tbl.slim .cer-row,.cer-meas.slim .cer-row{flex-wrap:nowrap;padding:.17em .6em .17em .3em}
 .cer-row.in{animation:cerRow .45s cubic-bezier(.2,1.3,.4,1) both}
 @keyframes cerRow{from{opacity:0;transform:translateY(12px) scale(.96)}}
 .cer-meas{position:absolute;left:-9999px;top:0;visibility:hidden;pointer-events:none}
@@ -252,6 +254,7 @@
   };
   const bit = (g, n, x, y, w, h) => { const r = BITS[n]; g.drawImage(BK.bits, r[0], r[1], r[2], r[3], x, y, w, h); };
   const bitC = (g, n, cx, by, h) => { const r = BITS[n], w = h * r[2] / r[3]; bit(g, n, cx - w / 2, by - h, w, h); }; // 가운데 x, 아래 y, 높이
+  const ARC = 0.355; // 풍선 아치의 둥근 윗부분은 이 높이 위 (옆 순위표는 이 아래에서 시작)
   const SAND = 0.735; // 이 높이(화면 비율) 아래면 시상대가 모래 위
   // 등불 자리 (그림 비율, cer_bake.py 의 LAMPS)
   const LAMPS = [[-0.0054, 0.3515, '#7fcaff'], [0.0352, 0.3669, '#ffc94f'], [0.0748, 0.3672, '#ff86ab'], [0.1136, 0.3528, '#7fcaff'], [0.1517, 0.3263, '#ffc94f'],
@@ -525,8 +528,8 @@
     S.groupW = S.order.length * S.cw + (S.order.length - 1) * S.gap;
     S.baseFs = clamp(Math.min(H * 0.043, S.cw * 0.115), 15, 52);
     const tblW = Math.min(W - 2 * pad, 1700), tblX = (W - tblW) / 2;
-    const R = S.rest.length, F1 = Math.max(15, H * 0.025), F2 = Math.max(13, H * 0.02), FP = R > 24 ? F2 : F1;
-    S.fit = null; S.tblRect = { x: tblX, y: y0, w: tblW, h: y1 - y0 }; S.tblCenter = !P;
+    const R = S.rest.length, F1 = Math.max(15, H * 0.025), F2 = Math.max(13, H * 0.02), FP = R > 24 ? F2 : F1, FS = Math.max(14, H * 0.0225);
+    let slim = 0; S.fit = null; S.tblRect = { x: tblX, y: y0, w: tblW, h: y1 - y0 }; S.tblCenter = !P;
     if (P) {
       S.big = podLayout(1, y0, y1, W / 2, 1);
       S.fin = S.big;
@@ -541,20 +544,21 @@
         if (!v) { v = tryV(0.62, 99); v.fit = fitPaged(v.rect.w, v.rect.h, FP); }
         if (!wide || (v.fit.pages.length === 1 && y0 + v.L.used >= H * SAND)) cands.push(v);
         if (!wide && v.fit.pages.length > 1) { const c = tryV(0.5, 99); c.fit = fitTable(c.rect.w, c.rect.h, F2) || fitPaged(c.rect.w, c.rect.h, FP); cands.push(c); }
-        if (wide) for (const tf of [0.36, 0.42, 0.48]) {
-          const tw = clamp(W * tf, 300, 1000), regW = W - 2 * pad - tw - W * 0.025, kw = Math.min(1, regW / S.groupW);
-          const L = podLayout(1, y0, y1, pad + regW / 2, kw), rect = { x: W - pad - tw, y: y0 + H * 0.01, w: tw, h: y1 - y0 - H * 0.01 };
-          cands.push({ mode: 's', L, rect, fit: fitTable(rect.w, rect.h, F1) || fitPaged(rect.w, rect.h, FP) });
+        // 옆 순위표는 순위·이름·점수만 (작은 기록 칩은 뺌: 뒤에서 안 읽히고 폭만 넓힘) → 풍선 아치의 둥근 윗부분이 다 보이게 그 아래에, 오른쪽 끝에 좁게
+        if (wide) for (const cols of [1, 2]) {
+          const tw = clamp(W * (cols === 1 ? 0.215 : 0.36), 240 * cols, 860), regW = W - 2 * pad - tw - W * 0.012, kw = Math.min(1, regW / S.groupW), ty = Math.max(y0 + H * 0.01, H * ARC);
+          const L = podLayout(1, y0, y1, pad + regW / 2, kw), rect = { x: W - pad - tw, y: ty, w: tw, h: y1 - ty };
+          cands.push({ mode: 's', slim: 1, L, rect, fit: fitTable(rect.w, rect.h, FS * 0.94, cols) || fitPaged(rect.w, rect.h, FS, cols) });
         }
-        const score = (c) => (c.fit.pages.length === 1 ? 1000 : 0) - c.fit.pages.length * 25 + c.L.s / H * 100 + c.fit.fs / H * 60;
+        const score = (c) => (c.fit.pages.length === 1 ? 1000 : 0) - c.fit.pages.length * 25 - (c.slim && c.fit.cols > 1 ? 8 : 0) + c.L.s / H * 100 + c.fit.fs / H * 60;
         cands.sort((a, b) => score(b) - score(a));
         const c = cands[0];
         S.fin = c.mode === 'v' ? podLayout(c.L.k, y0, y0 + c.L.used, W / 2, 1) : c.L;
-        S.fit = c.fit; S.tblRect = c.rect; S.tblCenter = c.mode === 's';
+        S.fit = c.fit; S.tblRect = c.rect; S.tblCenter = c.mode === 's'; slim = c.slim;
       }
     } else { S.big = S.fin = null; if (R) S.fit = fitTable(tblW, y1 - y0, F2) || fitPaged(tblW, y1 - y0, FP); }
     for (const k in S.plates) S.plates[k]._k = null;
-    buildTable();
+    S.tbl.classList.toggle('slim', !!slim); buildTable();
     S.bg = null; S.bkL = null; S.blk = {}; S.sets = {}; S.lkey = S.ldrawn = null; // 배경·시상대 다시 그림
     paintStars();
     S.barBox = [...S.bar.querySelectorAll('.cer-btn')].map(b => b.getBoundingClientRect()).reduce((a, b) => ({ l: Math.min(a.l, b.left - rb.left), r: Math.max(a.r, b.right - rb.left) }), { l: W, r: 0 });
@@ -579,25 +583,26 @@
     }
     return { k, fs, pw, cw, bw, cx, s, h1, dpt: bw * 0.1, cols, floor: bottom, used: Math.min(used, avail) };
   }
-  function tableCfg(Wt, Ht, fs, cols) {
-    const gapC = Math.max(10, Wt * 0.012), gapR = fs * 0.3, colH = Ht - fs * 0.82 * 1.7 - 4;
+  function tableCfg(Wt, Ht, fs, cols, slim) {
+    const gapC = Math.max(10, Wt * 0.012), gapR = fs * (slim ? 0.22 : 0.3), colH = Ht - fs * 0.82 * 1.7 - 4;
     const colW = Math.min((Wt - (cols - 1) * gapC) / cols, fs * 32);
-    S.meas.style.fontSize = fs + 'px'; S.meas.style.width = colW + 'px';
+    S.meas.classList.toggle('slim', !!slim); S.meas.style.fontSize = fs + 'px'; S.meas.style.width = colW + 'px';
     const hs = S.rowEls.map(r => r.offsetHeight);
-    return { fs, cols, colW, gapC, gapR, colH, pages: pack(hs, colH, gapR, cols) };
+    return { fs, cols, colW, gapC, gapR, colH, max: Math.max(...hs), pages: pack(hs, colH, gapR, cols) };
   }
   const maxColsAt = (Wt, fs) => clamp(Math.floor((Wt + 12) / (fs * 17 + 12)), 1, 3);
   // 한 쪽에 다 들어가는 가장 큰 글씨 (floor 보다 작으면 null)
-  function fitTable(Wt, Ht, floor) {
+  function fitTable(Wt, Ht, floor, slim) {   // slim: 칩 없는 좁은 표의 칸 수 (0 = 보통 표)
     const fsMax = clamp(S.H * 0.034, 15, 38);
     if (Ht < floor * 3) return null;
     for (let fs = fsMax; fs >= floor - 0.01; fs *= 0.92) {
+      if (slim) { if (Wt / slim < fs * 11.5) continue; const c = tableCfg(Wt, Ht, fs, slim, 1); if (c.pages.length === 1 && (c.max < fs * 2.2 || fs * 0.92 < floor)) return c; continue; }   // 이름이 두 줄로 꺾이면 글씨를 조금 줄여 봄
       for (let cols = 1; cols <= maxColsAt(Wt, fs); cols++) { const c = tableCfg(Wt, Ht, fs, cols); if (c.pages.length === 1) return c; }
     }
     return null;
   }
   // 넘치면: 읽을 수 있는 글씨로 여러 쪽 (자동 넘김)
-  function fitPaged(Wt, Ht, fs) { let best = null; for (let c = 1; c <= maxColsAt(Wt, fs); c++) { const t = tableCfg(Wt, Math.max(Ht, fs * 4), fs, c); if (!best || t.pages.length < best.pages.length) best = t; } return best; }
+  function fitPaged(Wt, Ht, fs, slim) { let best = null; if (slim) return tableCfg(Wt, Math.max(Ht, fs * 4), Math.min(fs, Wt / slim / 11.5), slim, 1); for (let c = 1; c <= maxColsAt(Wt, fs); c++) { const t = tableCfg(Wt, Math.max(Ht, fs * 4), fs, c); if (!best || t.pages.length < best.pages.length) best = t; } return best; }
   function pack(hs, colH, gapR, cols) {
     const columns = []; let cur = [], h = 0;
     hs.forEach((hh, i) => { if (cur.length && h + hh > colH) { columns.push(cur); cur = []; h = 0; } cur.push(i); h += hh + gapR; });
@@ -608,6 +613,7 @@
       const okBal = bal.every(c => c.reduce((a, i) => a + hs[i] + gapR, -gapR) <= colH);
       return [okBal ? bal : columns];
     }
+    if (cols > 1) { const k = Math.ceil(columns.length / cols) * cols, per = Math.ceil(hs.length / k); if (hs.every(h => h === hs[0]) && per <= columns[0].length) { columns.length = 0; for (let i = 0; i < hs.length; i += per) columns.push(hs.slice(i, i + per).map((_, j) => i + j)); } } // 마지막 쪽에 두세 명만 남지 않게 고르게
     const pages = []; for (let i = 0; i < columns.length; i += cols) pages.push(columns.slice(i, i + cols));
     return pages;
   }

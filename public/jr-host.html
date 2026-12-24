@@ -133,7 +133,7 @@ button{font:inherit;cursor:pointer;border:0}
 <script src="/clay/backdrop.js"></script>
 <script src="/clay/baked.js"></script>
 <script src="/clay/live3d.js"></script>
-<script src="/tags.js"></script>
+<script src="/rowtags.js"></script>
 <script src="/common.js"></script>
 <script src="/jr-common.js"></script>
 <script src="/ceremony.js"></script>
@@ -960,7 +960,6 @@ function kid(x, y, s, color, seed, o) {
   AV.draw(ctx, o.av || AV.random(seed), x, y, s * 2.1, { pose, flip: face < 0, sx, sy, rot });
   ctx.restore();
 }
-function heart(x, y, r, c) { ctx.fillStyle = c; ctx.beginPath(); ctx.moveTo(x, y + r * 0.9); ctx.bezierCurveTo(x - r * 1.4, y - r * 0.1, x - r * 0.6, y - r * 1.1, x, y - r * 0.35); ctx.bezierCurveTo(x + r * 0.6, y - r * 1.1, x + r * 1.4, y - r * 0.1, x, y + r * 0.9); ctx.fill(); }
 
 function drawCrowd(now, t, air, rest, tags) {
   const list = [];
@@ -977,7 +976,7 @@ function drawCrowd(now, t, air, rest, tags) {
     list.push(e);
   }
   list.sort((a, b) => a.y - b.y);
-  const tagFs = many ? TAGS.sizeFor(list.length, H) : 0;   // 이름표는 늘 모두 보임, 많으면 작게
+  Lg.rows = many ? 4 : 3; Lg.sB = sBase; Lg.busy = list.length;
   const airMs = air * 1000, restMs = rest * 1000, pn = performance.now();
   for (const e of list) {
     const info = roster.get(e.id); if (!info) continue;
@@ -1001,30 +1000,28 @@ function drawCrowd(now, t, air, rest, tags) {
     // 그림자 (높이 뜰수록 작아짐)
     const shk = 1 - clamp(lift / (s * 2.2), 0, 0.6);
     if (LIVE3D.put(e.id, info.av, { x: e.x, y: fy, s, lift, face, mood: moodOf(mouth), rot: rot + (flail ? Math.sin(flail * 30) * 0.12 : 0), hide: alpha != null && alpha < 0.5, seed: e.seed })) {
-      if (ta2 >= 0 && ta2 < 900) stars(e.x, fy - lift - s * 2.5, s * 0.6, t);
-      tags.push({ e, info, x: e.x, y: fy - lift - s * (2.3 - 0.26 * sq) * (1 + 0.12 * st), s, fs: tagFs });
+      if (ta2 >= 0 && ta2 < 900) stars(e.x, fy - lift - s * 2.1, s * 0.6, t);
+      tags.push({ e, info, x: e.x, up: Math.min(lift, s * 1.6) });
       continue;
     }
     ctx.fillStyle = `rgba(40,15,10,${0.3 * shk})`; ctx.beginPath(); ctx.ellipse(e.x, fy, s * 0.5 * shk, s * 0.16 * shk, 0, 0, 7); ctx.fill();
     kid(e.x, fy - lift, s, info.color, e.seed, { av: info.av, face, arms, tuck, sq, st, mouth, rot, flail, alpha, blink: ((t + (e.seed % 50) / 10) % 4.2) < 0.12 });
-    if (ta2 >= 0 && ta2 < 900) stars(e.x, fy - lift - s * 2.5, s * 0.6, t);
-    tags.push({ e, info, x: e.x, y: fy - lift - s * (2.3 - 0.26 * sq) * (1 + 0.12 * st), s, fs: tagFs });
+    if (ta2 >= 0 && ta2 < 900) stars(e.x, fy - lift - s * 2.1, s * 0.6, t);
+    tags.push({ e, info, x: e.x, up: Math.min(lift, s * 1.6) });
   }
 }
-const nameTags = TAGS.create();   // 이름표끼리 겹치지 않게 비켜 세움 (공용 /tags.js)
+const nameTags = ROWTAGS.create();   // 앞줄은 발밑, 뒷줄들은 머리 위로 한 줄씩 (공용 /rowtags.js)
 function drawTags(tags) {
-  nameTags.begin({ bounds: [Math.max(6, lobbyR + 6), topSafe, W - 6, H] });
-  const life = phase.mode === 'life' && phase.phase !== 'lobby';
+  if (!tags.length) return;
+  const life = phase.mode === 'life' && phase.phase !== 'lobby', many = Lg.many, R = Lg.rows, s0 = Lg.sB, list = [], used = new Set(tags.map(g => g.e.row));
+  // 비어 있는 줄은 건너뜀. order[0] = 맨 앞줄
+  const order = []; for (let r = R - 1; r >= 0; r--) if (used.has(r)) order.push(r);
+  const footY = (r) => Lg.groundY + (many ? (r - 1.55) * Lg.s0 * 0.7 : (r - 1) * Lg.rowGap), sR = (r) => s0 * (many ? 0.88 + 0.04 * r : [0.88, 0.94, 1][r]);
   for (const g of tags) {
-    let y = g.y;
-    if (life && !g.fs) {   // 25명부터는 하트 그림 대신, 하트를 잃은 사람만 이름표 안에 ❤️2 처럼
-      const r = Math.max(4, g.s * 0.17), n = g.info.hearts || 0;
-      for (let i = 0; i < 3; i++) heart(g.x + (i - 1) * r * 2.3, y - r, r, i < n ? '#ff4d6d' : 'rgba(255,255,255,.35)');
-      y -= r * 2.6;
-    }
-    { const combo = g.info.combo || 0; nameTags.add(g.e.id, { x: g.x, top: y + (g.fs ? g.fs * 0.9 : 0) /* 많으면 제 이마에 걸쳐 뒷줄 얼굴을 비워 둠 */, name: (life && g.fs && g.info.hearts < 3 ? `❤️${g.info.hearts || 0} ` : '') + (combo >= 5 ? `🔥${combo} ` : '') + g.info.name, color: g.info.color, fs: g.fs || Math.max(10, g.s * 0.31), r: g.s * 0.8 }); }
+    const n = g.info.hearts || 0, combo = g.info.combo || 0;
+    list.push({ id: g.e.id, x: g.x, row: order.indexOf(g.e.row), up: g.up, color: g.info.color, name: (life && (!many || n < 3) ? `❤️${n} ` : '') + (combo >= 5 ? `🔥${combo} ` : '') + g.info.name });   // 25명부터는 하트를 잃은 사람만
   }
-  nameTags.draw(ctx);
+  nameTags.draw(ctx, list, { fs: ROWTAGS.sizeFor(tags.length, H), dt: frameDt, x0: Math.max(6, lobbyR + 6), x1: W - 6, front: footY(order[0]) + s0 * (many ? 0.12 : 0.16), tops: order.map(r => footY(r) - sR(r) * 2.1) });
 }
 function drawFallers(now, t) {
   for (const e of [...ents.values()]) {
@@ -1051,7 +1048,7 @@ function drawFallers(now, t) {
       const u = a < 0.25 ? 0 : Math.min(1, (a - 0.25) / 0.75), gy = a < 0.25 ? f.y0 : lerp(f.y0, Lg.waterY, u * u);
       const lift = a < 0.25 ? Math.sin(a / 0.25 * Math.PI) * s * 0.3 : Math.sin(u * Math.PI) * s * 2.2;
       if (LIVE3D.put(e.id, info.av, { x, y: gy, s, lift, face: f.dir, mood: 'sad', rot, hide: a > 1.0, still: true, seed: e.seed })) {
-        if (a < 1.0) { const fs = Math.max(13, s * 0.45); ctx.font = `900 ${fs}px Pretendard,sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineWidth = fs * 0.2; ctx.strokeStyle = 'rgba(40,10,20,.7)'; ctx.strokeText('으앗!', x, y - s * 2.9); ctx.fillStyle = '#fff'; ctx.fillText('으앗!', x, y - s * 2.9); }
+        if (a < 1.0 && Lg.busy <= 12) { const fs = Math.max(13, s * 0.45); ctx.font = `900 ${fs}px Pretendard,sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineWidth = fs * 0.2; ctx.strokeStyle = 'rgba(40,10,20,.7)'; ctx.strokeText('으앗!', x, y - s * 2.9); ctx.fillStyle = '#fff'; ctx.fillText('으앗!', x, y - s * 2.9); }
         continue;
       }
     }
@@ -1059,7 +1056,7 @@ function drawFallers(now, t) {
     if (a > 1.0) { ctx.beginPath(); ctx.rect(0, 0, W, Lg.waterY + s * 0.2); ctx.clip(); }
     kid(x, y, s, info.color, e.seed, { av: info.av, rot, flail, arms: 1, mouth: 'x', alpha, face: f.dir });
     ctx.restore();
-    if (a < 1.0) { const fs = Math.max(13, s * 0.45); ctx.font = `900 ${fs}px Pretendard,sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineWidth = fs * 0.2; ctx.strokeStyle = 'rgba(40,10,20,.7)'; ctx.strokeText('으앗!', x, y - s * 2.9); ctx.fillStyle = '#fff'; ctx.fillText('으앗!', x, y - s * 2.9); }
+    if (a < 1.0 && Lg.busy <= 12) { const fs = Math.max(13, s * 0.45); ctx.font = `900 ${fs}px Pretendard,sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineWidth = fs * 0.2; ctx.strokeStyle = 'rgba(40,10,20,.7)'; ctx.strokeText('으앗!', x, y - s * 2.9); ctx.fillStyle = '#fff'; ctx.fillText('으앗!', x, y - s * 2.9); }
   }
 }
 
@@ -1076,8 +1073,7 @@ function drawFx(now, t) {
       ctx.strokeStyle = `rgba(255,240,210,${0.7 * (1 - u)})`; ctx.lineWidth = Lg.s0 * 0.12 * (1 - u) + 1; ctx.beginPath(); ctx.ellipse((Lg.hLx + Lg.hRx) / 2, Lg.groundY, rx, Lg.rowGap * (1 + u * 1.4), 0, 0, 7); ctx.stroke();
     } else if (f.type === 'spark') {
       if (a > 800) { fx.splice(i, 1); continue; } const e = entPos(f.id); if (!e) continue; const u = a / 800, s = e.s, cy = e.y - s * 1.6;
-      for (let k = 0; k < 8; k++) { const ang = f.a + k * Math.PI / 4, r = s * (0.5 + u * (Lg.many ? 0.7 : 1.6)); star(e.x + Math.cos(ang) * r, cy + Math.sin(ang) * r * 0.8, s * 0.16 * (1 - u), `rgba(255,236,120,${1 - u})`); }
-      if (!Lg.many) star(e.x, e.y - s * 2.9 - u * s * 1.2, s * 0.32 * (1 - u * 0.3), `rgba(255,225,90,${1 - u * u})`);
+      const nk = Lg.busy > 12 ? 4 : 6; for (let k = 0; k < nk; k++) { const ang = f.a + k * 2 * Math.PI / nk, r = s * (0.6 + u * 0.6);   /* 몸 둘레에서만 반짝 (이름표 줄까지 안 올라감) */ star(e.x + Math.cos(ang) * r, cy + Math.sin(ang) * r * 0.8, s * 0.16 * (1 - u), `rgba(255,236,120,${1 - u})`); }
     } else if (f.type === 'puff') {
       if (a > 420) { fx.splice(i, 1); continue; } const e = entPos(f.id); if (!e) continue; const u = a / 420, s = e.s;
       ctx.fillStyle = `rgba(255,232,200,${0.5 * (1 - u)})`; for (const k of [-1, 1]) { ctx.beginPath(); ctx.arc(e.x + k * s * (0.4 + u * 0.5), e.y - s * 0.08, s * (0.12 + u * 0.12), 0, 7); ctx.fill(); }
