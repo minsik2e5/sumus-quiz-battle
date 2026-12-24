@@ -106,6 +106,7 @@ button{font:inherit;border:0;cursor:pointer}
 #netBanner{top:50%;transform:translateY(-50%)}
 #netBanner span{display:inline-block;background:rgba(196,42,67,.92);border-radius:14px;padding:10px 16px;font-weight:900;font-size:16px}
 #outOv{position:absolute;inset:0;display:grid;place-items:center;text-align:center;pointer-events:none;opacity:0;background:radial-gradient(ellipse at center,rgba(120,10,30,.35),rgba(30,5,15,.72))}
+#outOv{align-items:end;padding-bottom:58px} /* 골 먹은 내 캐릭터는 보이게 아래쪽에 */
 #outOv.show{animation:outA 2.6s ease-out forwards}
 #outOv b{display:block;font-size:min(18vw,84px);font-weight:900;color:#fff;text-shadow:0 6px 0 rgba(0,0,0,.3)}
 #outOv span{font-weight:800;font-size:17px}
@@ -451,7 +452,7 @@ function renderUI() {
   if (key !== uiKey) {
     uiKey = key;
     $('#pad').classList.toggle('spec', out);
-    $('#padMsg').textContent = spec ? '관전 중 👀' : '';
+    $('#padMsg').textContent = out ? '관전 중 👀' : '';
     if (out) releaseAll();
   }
   if (ph === 'end' && phase.result && !REVEAL.on) showEnd(phase.result); else $('#endv').classList.add('hidden');

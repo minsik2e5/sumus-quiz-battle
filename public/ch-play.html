@@ -28,6 +28,7 @@
 #shells button.closed span{transform:scale(.8);opacity:.75}
 #shells button.taken{filter:none;opacity:.55}
 #shells button.mine{outline:5px solid #ffe15a;opacity:1}
+#shells.n5{gap:7px}
 #shells.n5 button{font-size:min(9vw,40px);border-radius:18px}
 #res{width:100%;max-width:420px;flex:1 1 0;display:flex;align-items:center}
 #res .card{width:100%;background:rgba(6,30,52,.88);border:3px solid var(--gold);border-radius:22px;padding:16px;text-align:center;color:#fff;box-shadow:0 6px 0 rgba(0,0,0,.25)}
@@ -84,6 +85,14 @@ $('#stage').insertAdjacentHTML('afterbegin', `<div id="chw"><div id="stat"><span
 
 const me = () => PK.myInfo() || PK.me || {};
 const ins = () => [...PK.roster.values()].filter(p => p.state === 'in');
+// 조개 칸 수: 남은 높이에 다 들어가게 (작은 폰 + 많은 인원에서도 화면 밖·바닥 그림과 안 겹치게)
+function shellCols(n, box) {
+  const w = Math.min(480, box.clientWidth || 340), h = box.clientHeight || 400, tall = (c) => Math.ceil(n / c) * ((w - 7 * (c - 1)) / c + 13);
+  let c = n <= 2 ? n : n <= 4 ? 2 : n <= 9 ? 3 : n <= 16 ? 4 : 5;
+  while (n > 9 && c < 6 && tall(c) > h - 100) c++;
+  while (n > 9 && c < 8 && tall(c) > h) c++;
+  return c;
+}
 function render() {
   if (!PK.me) return;
   const p = PK.phase, ph = p.phase, m = me(), sub = ph === 'play' ? p.sub : '', out = m.state === 'out';
@@ -98,7 +107,7 @@ function render() {
     if (sub === 'music') { say.className = 'music'; say.innerHTML = `<span class="n">🎵</span> 음악이 흘러요…<small>${warned ? '반칙! 이번 판은 1초 늦게 앉아요' : '멈추면 조개를 탭! (미리 누르면 반칙)'}</small>`; }
     else if (sub === 'fake') { say.className = 'music'; say.innerHTML = '🎵 …<small>멈춘 걸까?</small>'; }
     else if (sub === 'seat') { say.className = 'seat'; say.innerHTML = mine ? `✅ 앉았어요! ${(mine.ms / 1000).toFixed(2)}초` : '🐚 빈 조개를 탭!'; }
-    const n = p.chairs || 1, cols = n <= 2 ? n : n <= 4 ? 2 : n <= 9 ? 3 : n <= 16 ? 4 : 5;
+    const n = p.chairs || 1, cols = shellCols(n, main);
     if (!$('#shells') || $('#shells').dataset.n !== String(n)) {
       main.innerHTML = `<div id="shells" class="${cols >= 5 ? 'n5' : ''}" data-n="${n}" style="grid-template-columns:repeat(${cols},1fr)">${Array.from({ length: n }, (_, i) => `<button class="th-big gold" data-i="${i}"><span></span><small></small></button>`).join('')}</div>`;
       $('#shells').addEventListener('pointerdown', (e) => { const b = e.target.closest('button'); if (!b) return; e.preventDefault(); sit(+b.dataset.i); });

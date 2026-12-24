@@ -13,7 +13,7 @@
 #top,#alive,#rres,#num .who,#num .q,#log span{background:#fff;color:var(--c-ink);box-shadow:0 6px 0 var(--c-lip),0 18px 34px -18px rgba(40,20,60,.55);border-radius:24px}
 #top{position:fixed;left:50%;top:14px;transform:translateX(-50%);z-index:5;display:flex;align-items:center;gap:16px;padding:8px 20px}
 #top .rd{font-family:var(--f-disp);font-size:clamp(15px,1.35vw,26px);color:#fff;background:var(--c-pink);border-radius:999px;padding:.12em .8em;white-space:nowrap}
-#top .bar{width:min(26vw,460px,calc(100vw - 1080px));height:clamp(14px,1.4vh,22px);border-radius:99px;background:#F1E6DA;overflow:hidden}
+#top .bar{width:min(26vw,460px,calc(100vw - 1150px));height:clamp(14px,1.4vh,22px);border-radius:99px;background:#F1E6DA;overflow:hidden}
 #top .bar i{display:block;height:100%;width:100%;background:linear-gradient(90deg,#ffe15a,#ff9f43);border-radius:99px;transform-origin:left}
 #top.warn .bar i{background:linear-gradient(90deg,#ff8a9a,#ff4d6d)}
 #top .tm{font-weight:900;font-size:clamp(20px,2vw,36px);font-variant-numeric:tabular-nums;min-width:2.2em;text-align:right}
@@ -139,6 +139,7 @@ function showClaim(c, live) {
   const bad = !c.ok;
   const lg = $('#log'); while (lg.children.length >= 7) lg.firstElementChild.remove();
   lg.insertAdjacentHTML('beforeend', `<span class="${bad ? 'bad' : ''}"><b>${c.time ? '⏰' : c.n}</b>${c.crash ? '💥 ' : c.last ? '🐢 ' : c.time ? '⏰ ' : ''}${esc(names)}</span>`);
+  while (lg.children.length > 1 && lg.firstElementChild.getBoundingClientRect().left < lg.getBoundingClientRect().left - 1) lg.firstElementChild.remove();   // 넘치면 오래된 것부터 통째로 (글자가 잘려 보이지 않게)
   for (const id of c.ids) { const e = ents.get(id); if (!e) continue; e.bubble = c.ok ? String(c.n) : c.crash ? '💥' : c.last ? '🐢' : '⏰'; e.boom = bad ? 1 : 0; e.jump = c.ok ? 1 : 0; e.bt = performance.now(); }
   if (!live) return;
   if (c.ok) {
@@ -235,13 +236,13 @@ function place(all, sprites, now, ph, P, hgt) {
   for (let i = 0, d = n - cnt.reduce((a, b) => a + b, 0); i < d; i++) cnt[rows - 1 - i % rows]++;
   const U = clamp(Math.min(...wid.map((w, i) => w / Math.max(1, cnt[i]))) * 1.32, 0.92, rows === 1 ? 1.95 : 1.4);   // 캐릭터 키 (바닥 칸)
   const by = new Map(sprites.map(s => [s.e.id, s]));
-  const go = (e, to, bench, room) => {
+  const go = (e, to, bench, room, up2) => {
     if (!e.w) e.w = to.slice(); else to.forEach((v, i) => { e.w[i] += (v - e.w[i]) * k; });
-    const s = by.get(e.id), p = CAM.pj(e.w[0], e.w[1], e.w[2]), up = (s.base - s.feet) / hgt; s.h = e.w[3] * p.s; s.x = p.x; s.base = p.y; s.feet = p.y - up * s.h; s.bench = bench; s.room = room * p.s;
+    const s = by.get(e.id), p = CAM.pj(e.w[0], e.w[1], e.w[2]), up = (s.base - s.feet) / hgt; s.h = e.w[3] * p.s; s.x = p.x; s.base = p.y; s.feet = p.y - up * s.h; s.bench = bench; s.over = up2; s.room = room * p.s;
     if (bench) { s.alpha = 1; s.rot = 0; }   // 응원석에서는 또렷하게 (흐리면 돌계단에 묻힘)
   };
   let i = 0;
-  cnt.forEach((c, r) => { const g = Math.min(wid[r] / Math.max(1, c), U * 1.2), sh = rows > 1 && c > 1 ? (r % 2 ? 0.2 : -0.2) * g : 0; for (let j = 0; j < c; j++) go(on[i++], [(j - (c - 1) / 2) * g + sh, 0, z0[r], U], false, g * 0.98); });
+  cnt.forEach((c, r) => { const g = Math.min(wid[r] / Math.max(1, c), U * 1.2), sh = rows > 1 && c > 1 ? (r % 2 ? 0.2 : -0.2) * g : 0; for (let j = 0; j < c; j++) go(on[i++], [(j - (c - 1) / 2) * g + sh, 0, z0[r], U], false, g * 0.98, r === rows - 1 ? 0 : r ? 2 : 1); });   // 이름표 자리: 맨 앞줄 = 발밑, 맨 뒷줄(1) = 머리 위, 가운데 줄(2) = 제 배 → 앞뒤 친구 얼굴을 안 가림
   sit.forEach((e, j) => go(e, [...slotOf(j, sit.length), 1.05], true, 0.96));
   const tight = sit.length > PER; if (tight !== place.tight) { place.tight = tight; $('#num').classList.toggle('tight', tight); }
 }
@@ -359,7 +360,7 @@ function frame(now) {
     const age0 = (performance.now() - (s.e.bt || 0)) / 1000; if (bub && B && !(s.e.bubble && age0 < 1)) bub = null;   // 구운 광장: 막 눌렀을 때 1초만 머리 위로 크게, 그다음은 이름표 안에
     if (bub) {
       // 머리 오른쪽 위 (머리 바로 위는 윗줄 이름표 자리)
-      const r = clamp(hgt * 0.19, 13, 32), bx = s.x + (B ? 0 : hgt * 0.36), by = s.feet - hgt * (B ? 1.02 : 0.86);
+      const r = clamp(hgt * 0.19, 13, 32), bx = s.x + (B ? 0 : hgt * 0.36), by = s.feet - hgt * (B ? (s.over === 1 ? 1.32 : 1.02) : 0.86);
       const age = (performance.now() - (s.e.bt || 0)) / 1000, sc = s.e.bubble ? Math.min(1, 0.4 + age * 5) : 1;
       ctx.save(); ctx.translate(bx, by); ctx.scale(sc, sc);
       ctx.fillStyle = bad ? '#ff4d6d' : bub === '!' ? '#fff' : '#ffe15a';
@@ -372,11 +373,12 @@ function frame(now) {
     }
   }
   for (const s of sprites) { const hgt = s.h, fs = fsOf(s);
-    if (B) plate(s.x, s.base + hgt * (s.bench ? -0.17 : 0.03), s.e.p.name, s.out && ph !== 'lobby' ? '#8a96a8' : s.e.p.color, fs, s.room, s.bench ? null : s.bub, s.bad);
+    const ty = s.over === 1 ? s.base - hgt * 1.0 - fs * 1.7 : s.over ? s.base - hgt * 0.32 : s.base + hgt * (s.bench ? -0.17 : 0.03);   // 이름표 윗변
+    if (B) plate(s.x, ty, s.e.p.name, s.out && ph !== 'lobby' ? '#8a96a8' : s.e.p.color, fs, s.room, s.bench ? null : s.bub, s.bad);
     else SCENE.tag(ctx, s.x, s.base + hgt * 0.03, s.e.p.name, s.out && ph !== 'lobby' ? '#8a96a8' : s.e.p.color, fs);
     if (P.maxRounds && ph !== 'lobby') { // 하트
-      ctx.font = `${Math.round(fs * 0.75)}px sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'top';
-      ctx.fillText(s.e.p.hearts > 0 ? '❤️'.repeat(s.e.p.hearts) : '🖤', s.x, s.base + hgt * 0.03 + fs * 1.45);
+      ctx.fillStyle = '#e0245e'; ctx.font = `${Math.round(fs * 0.85)}px sans-serif`;   // 앞서 쓴 반투명 색이 남으면 하트가 흐려짐 ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+      ctx.fillText(s.e.p.hearts > 0 ? '❤️'.repeat(s.e.p.hearts) : '🖤', s.x, s.over === 1 ? ty - fs * 0.95 : B ? ty + fs * 2.4 : s.base + hgt * 0.03 + fs * 1.45);
     }
   }
   // 위 막대

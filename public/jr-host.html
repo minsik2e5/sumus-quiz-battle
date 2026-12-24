@@ -1137,8 +1137,8 @@ function render() {
   octo([ropePts[0], ropePts[1]], mid, now, t, sw);
   crabG([ropePts[NSEG * 3], ropePts[NSEG * 3 + 1]], mid, now, t, sw);
   drawFallers(now, t);
-  drawTags(tags);
   drawFx(now, t);
+  drawTags(tags);   // 이름표가 맨 위: PERFECT 별이 이름을 가리지 않게
   ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
   drawLane(now);
   if (oc) { LIVE3D.end(); ctx = ctx0; }

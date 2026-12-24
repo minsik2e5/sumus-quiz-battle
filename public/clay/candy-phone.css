@@ -177,3 +177,6 @@ html #endv .sub, html #over .s{font-size:18px;font-weight:800;color:#5E5270;opac
 html #over .b{font-family:var(--f-disp);font-weight:400;text-shadow:none} html #over.out{background:rgba(214,48,84,.72)} html #over.fin{background:rgba(16,160,100,.72)} html #over.out .b{color:var(--p-red)} html #over.fin .b{color:var(--p-green)}
 /* 게임 장면 위에 뜨는 점수·콤보 글씨: 밝은 하늘에서도 읽히게 진한 테두리 */
 html #fxSub, html #comboFx{font-family:var(--f-disp);font-weight:400;text-shadow:var(--p-out)!important}
+/* 가림 정리: 탈락 글자는 흰 카드로(이름표와 안 섞이게), 바나나킥 관전 중에는 두 버튼을 한 칸으로 */
+html #outOv>div{background:#fff;border-radius:26px;box-shadow:0 7px 0 var(--c-lip),0 22px 40px -18px rgba(40,20,60,.6);padding:12px 26px 16px;max-width:86%} html #outOv b{color:#E0345E;text-shadow:none;font-family:var(--f-disp);font-weight:400;font-size:min(15vw,66px);line-height:1.15} html #outOv span{color:var(--p-ink)}
+html #pad.spec #btnR{display:none} html #pad.spec::before{display:none} html #pad.spec #btnL>*{visibility:hidden} html #pad.spec #padMsg{font-size:min(8vw,34px);text-shadow:none}

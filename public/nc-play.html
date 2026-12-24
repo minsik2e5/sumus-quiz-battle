@@ -23,7 +23,8 @@
 #wait:empty{visibility:hidden}
 #wait b{color:#ffe15a}
 #wait.hot b{color:#ff8a9a}
-#pressWrap{position:relative;width:min(78vw,48vh,360px);aspect-ratio:1}
+#main.p{container-type:size}
+#pressWrap{position:relative;width:min(78vw,40vh,360px);width:min(78vw,calc(100cqh - 78px),360px);aspect-ratio:1} /* 남은 자리에 맞춤: 작은 폰에서 위 글자·아래 기록과 안 겹치게 */
 #pressBtn{position:absolute;inset:0;border-radius:50%;font-size:min(30vw,150px);line-height:1}
 #pressBtn small{font-size:.15em;opacity:.9;font-weight:900}
 #pressBtn.done{pointer-events:none}
@@ -38,7 +39,7 @@
 #res p{margin:6px 0 0;font-weight:800;font-size:15px;opacity:.92;line-height:1.45}
 #res ol{margin:6px 0 0;padding-left:20px;text-align:left;font-weight:800;font-size:min(3.9vw,15.5px);line-height:1.6}
 #res .now{display:inline-grid;place-items:center;min-width:2em;height:2em;border-radius:50%;background:#ffe15a;color:#3a2600;font-weight:900;font-size:24px;margin-top:6px;padding:0 .3em}
-#mini{width:100%;max-width:480px;display:flex;flex-wrap:wrap;gap:6px;justify-content:center;min-height:30px}
+#mini{width:100%;max-width:480px;display:flex;flex-wrap:wrap;gap:6px;justify-content:center;align-content:flex-start;height:74px;overflow:hidden;flex:0 0 auto} /* 늘 두 줄 높이: 기록이 쌓여도 버튼이 움직이지 않음 */
 #mini span{display:flex;align-items:center;gap:4px;background:rgba(6,22,46,.75);color:#fff;border-radius:999px;padding:3px 9px 3px 3px;font-weight:800;font-size:13px}
 #mini span b{display:grid;place-items:center;min-width:22px;height:22px;border-radius:50%;background:#ffe15a;color:#3a2600;font-size:12px}
 #mini span.bad{background:rgba(140,20,38,.9)}
@@ -108,6 +109,8 @@ function render() {
   const main = $('#main');
   // 아래: 이번 판 숫자 기록
   $('#mini').innerHTML = (ph === 'play' || ph === 'break') ? claims.map(c => `<span class="${c.ok ? '' : 'bad'} ${c.ids.includes(PK.me.id) ? 'me' : ''}"><b>${c.time ? '⏰' : c.n}</b>${c.crash ? '💥' : c.last ? '🐢' : ''}${esc(c.ids.map(id => (PK.roster.get(id) || {}).name || '?').join('·'))}</span>`).join('') : '';
+  while ($('#mini').children.length > 1 && $('#mini').scrollHeight > $('#mini').clientHeight + 2) $('#mini').firstElementChild.remove();   // 두 줄이 넘으면 오래된 것부터 뺌
+  main.classList.toggle('p', ph === 'play' && !out && !mine);
 
   if (ph === 'play') {
     const canPress = !out && !m.claimed && !m.pending && !pressedAt;

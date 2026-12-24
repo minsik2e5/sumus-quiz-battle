@@ -97,6 +97,8 @@ button{font:inherit;border:0;cursor:pointer}
 #lobbyCard h3{margin:0 0 6px;font-size:min(6.4vw,26px);font-weight:900;text-align:center;color:#ffe15a}
 #lobbyCard ol{margin:0;padding-left:20px;font-weight:800;font-size:min(3.9vw,15.5px);line-height:1.5}
 #lobbyCard p{margin:6px 0 0;text-align:center;font-weight:800;font-size:13px;opacity:.85}
+#lobbyCard.mini ol,#lobbyCard.mini p{display:none}
+@media (max-height:700px){#lobbyCard{top:50px}#lobbyCard p{display:none}} /* 작은 폰: 내 캐릭터 얼굴을 안 가리게 (방식은 위 칸에 나옴) */
 #netBanner{top:50%;transform:translateY(-50%)}
 #netBanner span{display:inline-block;background:rgba(196,42,67,.92);border-radius:14px;padding:10px 16px;font-weight:900;font-size:16px}
 #outOv{position:absolute;inset:0;display:grid;place-items:center;text-align:center;pointer-events:none;opacity:0;background:radial-gradient(ellipse at center,rgba(20,60,120,.35),rgba(10,20,50,.7))}
@@ -400,7 +402,7 @@ function renderUI() {
   $('#combo').textContent = myCombo >= 2 ? `🔥 콤보 ${myCombo}` : (info.perfect ? `PERFECT ${info.perfect}` : '');
   $('#lobbyCard').classList.toggle('hidden', ph !== 'lobby');
   $('#modeLine').textContent = (life ? '하트 3개 모드 · 3번 걸리면 탈락' : '한 번 걸리면 탈락 모드') + ' · 버튼으로 연습해 보세요';
-  if (ph === 'lobby' || ph === 'none') $('#stageChip').innerHTML = '대기실 <em>· 곧 시작해요</em>';
+  if (ph === 'lobby' || ph === 'none') $('#stageChip').innerHTML = `대기실 <em>· ${life ? '하트 3개' : '한 번 걸리면 탈락'}</em>`;
   if (ph === 'ready') $('#stageChip').innerHTML = `STAGE ${phase.stage || 1} <em>· 준비</em>`;
   const spec = out && (ph === 'play' || ph === 'ready') && !(fallAt && performance.now() - fallAt < 2400);
   $('#specTag').classList.toggle('hidden', !spec);
@@ -527,6 +529,7 @@ function firePending() {
   if (phase.phase === 'play' && !clock.ready) return;
   doJump(Math.max(at, lastTs + (AIR + REST) * 1000 - 25));
 }
+let practiced = false;
 function doJump(ts) {
   lastTs = ts;
   if (canSend()) {
@@ -535,6 +538,7 @@ function doJump(ts) {
   }
   btn.classList.add('down'); setTimeout(() => btn.classList.remove('down'), 110);
   sfx('jump'); buzz(8);
+  if (phase.phase === 'lobby' && !practiced) { practiced = true; $('#lobbyCard').classList.add('mini'); $('#lobbyCard h3').textContent = '연습 중 · 곧 시작해요!'; }   // 한 번 뛰면 설명을 작게 → 줄과 내가 다 보임
 }
 function cheer() {
   const c = $('#cheer'); if (c.childElementCount > 12) return;
