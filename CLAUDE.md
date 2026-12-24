@@ -36,10 +36,12 @@
   - 그림 캐릭터의 바닥 그림자는 `AV.shade`(av.js) 한곳: `LIVE3D.init` 의 light·shadow 와 같은 해 방향·색으로 눕고, `SCENE.shadow`·`IQ.drawChar`·무궁화가 부름. 휴대폰·예전 배경은 `false` 를 돌려줘 예전 타원 그대로. 내려다보는 정도는 live3d.js `FLAT`(카메라를 바꾸면 같이)
   - 그림 캐릭터가 걷는 쪽 보기: `AV.draw(..., { pose: 'happy', yaw })`(라디안, + = 화면 오른쪽, 3D 의 yaw 와 같음) 또는 `HK.drawAv(..., { pose: e.tv = AV.turn('happy', yaw, e.tv), mood: 'happy' })`. 네 방향(±20·±60°) + 걷는 팔 두 장, 대기실에서 `AV.warm(av, ['happy@-60', 'happy@60', 'happy@20', 'happy@-20'])` 로 미리 만들기. 쓰는 게임에서만 만들어짐(지금은 의자 뺏기)
   - 그림이 뜨는 순서·보관: `av.js` RANK(지금 화면 → 모두의 첫 자세 → 나머지 → 손동작). 아직 없으면 미리 구운 임시 그림 `img/baked/av/`(동물×색, clay.js 의 모양·색을 바꾸면 서버를 켜고 `node tools/bake-av.js` 후 출력된 표를 `STAND` 에). 만든 그림은 PC 브라우저 IndexedDB `sumus-av` 에 남아 다음 게임에서 바로 씀(clay.js·items.js·looks.js·av.js 가 바뀌면 스스로 비움, 끄기 `?avcache=0`)
-- 이름표: `public/tags.js`(TAGS) — 모여 있어도 이름표끼리 비켜서고 머리까지 선으로 이어 줌(그리기만, 서버 위치 그대로). 퀴즈쇼·무궁화가 씀. 무궁화는 11명마다 한 줄씩 늘려 세움(mg-host.html `layoutRows`)
+- 이름표: `public/tags.js`(TAGS) — 모여 있어도 이름표끼리 비켜서고 머리까지 선으로 이어 줌(그리기만, 서버 위치 그대로). 퀴즈쇼·무궁화가 씀. 무궁화는 뒷모습이라 이름표를 등에 붙임(통과는 머리 위, 잡혀서 빠질 때는 발밑)
   - 줄지어 서는 게임(바나나킥·줄넘기)은 `public/rowtags.js`(ROWTAGS): 앞줄 이름은 발밑 한 줄, 뒷줄 이름은 머리 위로 줄마다 한 줄씩. 게임 중 칸은 작게: 조작 안내는 첫 판 처음 15초만, 게임 이름 칩은 숨김(candy.css). 시상식 옆 순위표(`.slim`)는 풍선 아치 아래에서 시작하고 이름·점수만
 - 퀴즈쇼 섬·바다 그림: `tools/blender/quiz_island.py` 로 구움(블렌더 없이 `pip install bpy` 로도 됨) → `png2webp.py` → `public/img/quiz/*.webp`. 물가 모양 식은 파이썬 `RW()` 와 `common.js` `QB.shore()` 가 같아야 함. `?bake=0` = 예전 2D
 - 무궁화 배경(산호 둑길 + 야자수 문어 섬): `tools/blender/stage/bake_mg.py` 로 구움(카메라 = 게임 원근 그대로, 끝나면 px 차이를 스스로 검사) → `public/img/baked/mg/bg.webp`. mg-host.html 이 `BAKED.get('mg/bg')` 로 화면에 꽉 늘려 그림(비율이 달라도 트랙 자리 그대로). 그림이 없거나 `?bake=0` 이면 예전 배경(bd-mg.js)
+  - 카메라 값은 세 곳이 같아야 함: mg-host.html `VIEW`·`K`, bd-mg.js `MG_K`, bake_mg.py `KZ·HZ·Y0·HWh`. 당겨 보기(`follow`, 최대 1.6배): 맨 뒤 사람이 화면에 남는 만큼 천천히 따라 들어가고, 술래가 보는 동안은 멈춤. 누가 출발선으로 돌아가면 다시 넓게
+  - 서는 자리(`layoutRows`, 그리기만): 다섯 명쯤씩 출발선 뒤로 줄 서고, 벌어지거나 결승선에 가까울수록 진짜 거리로. 통과한 사람은 결승선 옆 모래밭 양쪽(`finSpot`)
 - 의자 뺏기 무대(회전목마)는 구운 조각 + 실시간: `tools/blender/stage/bake_ch_nc_rx.py <조각> <배율> <샘플>` → `… webp <조각>` → `public/img/baked/ch/`(bg·stage·chair·note). 카메라 값은 파이썬 `CH` 와 ch-host.html `CAM`(`public/clay/bakecam.js`)이 같아야 함. 전구 불빛·의자·걷는 자리는 게임이 그리고, 지붕·기둥은 위 캔버스에 한 번 더 그려 학생 앞에 옴. `?bake=0` = 예전 배경. 이름표는 `tags.js`
 - 눈치게임 광장(조개 모자이크 + 돌계단 응원석)도 같은 스크립트(`nc.bg·stage·fan·ball`, 파이썬 `NC`·`NT` = nc-host.html `CAM`·`STEP`). 살아 있는 사람은 광장에 어긋난 무리로(`public/crowd.js`), 지난 판까지 탈락한 사람은 돌계단에 앉음(`place()`), 판 결과는 까닭별 한 줄씩. 누른 번호·💥·하트는 이름표 안(`plate()`), 이름표는 모두 발등 자리, 막 눌렀을 때 1초만 머리 위
 - 서는 자리 `public/crowd.js`(CROWD, 눈치게임·반응속도): 이름표가 남의 얼굴을 안 가리고 이름표끼리 안 겹치게 판마다 한 번 계산해 고정(그리기만). 반응속도 14명까지는 `spots`(매트 두 개 자리)에 한 무리씩. 이름표 크기·캐릭터 키를 바꾸면 `label`·`U` 값도 같이

@@ -11,7 +11,7 @@ const freePort = () => new Promise((res) => { const s = net.createServer(); s.li
 // 게임별: n = 봇 수, wait = 시작 뒤 몇 ms, clip = 찍을 곳 [x, y, 너비] (1600×900 화면, 높이는 너비 × 9/16), freeze = 이 순간에 멈추는 코드
 const SHOT = {
   quiz: { n: 24, wait: 11000, clip: [250, 250, 1100] },
-  mg: { n: 14, wait: 1500, clip: [440, 75, 720], freeze: "(() => { chantHUD = () => {}; const o = onWatch; onWatch = (a) => { o(a); if (W8.main === 'look') { socket.off('mg:w'); socket.off('mg:s'); window.__ok = 1; } }; })()" },
+  mg: { n: 14, wait: 1500, clip: [230, 70, 1140], freeze: "(() => { chantHUD = () => {}; const o = onWatch; onWatch = (a) => { o(a); if (W8.main === 'look') { socket.off('mg:w'); socket.off('mg:s'); window.__ok = 1; } }; })()" },
   jr: { n: 12, wait: 7000, clip: [60, 60, 1480] }, bk: { n: 10, wait: 8000, clip: [380, 195, 1190] }, tw: { n: 14, wait: 4200, clip: [100, 110, 1400] },
   nc: { n: 10, wait: 4500, clip: [280, 300, 1040] }, ch: { n: 10, wait: 7000, clip: [170, 110, 1260] }, rx: { n: 16, wait: 1500, clip: [130, 60, 1400], keep: '#lamp', freeze: "(() => { const t = setInterval(() => { if (document.querySelector('#lamp').classList.contains('go')) { clearInterval(t); socket.off(); window.__ok = 1; } }, 30); })()" }, ld: { n: 14, wait: 14000, clip: [330, 150, 1000] },
   dr: { n: 6, wait: 6000, clip: [200, 10, 1240], draw: true },

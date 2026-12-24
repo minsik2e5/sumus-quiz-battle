@@ -2,7 +2,7 @@
 // 바다 위 모래 둑길(캔디색 4줄 트랙) → 결승선 → 문어 술래가 서는 작은 섬. 하늘·구름·먼 섬.
 //
 // P = { HZ, Y0, HW, fp }  (그림 px)
-//   mg-host.html 의 2D 원근과 똑같이 맞춘다: 화면 = [W/2 + x·HW·s, HZ + (Y0-HZ)·s],  s = 1/(1+K·z), K = 2.2
+//   mg-host.html 의 2D 원근과 똑같이 맞춘다: 화면 = [W/2 + x·HW·s, HZ + (Y0-HZ)·s],  s = 1/(1+K·z), K = 1.2
 //   이건 "수평으로 바라보는 카메라가 바닥을 본 것"과 같은 식이라 원근 카메라로 정확히 겹친다.
 //     카메라 높이 h, 초점거리 f(px), z=0 까지 거리 d0, 세계 가로 X = A·x 이면
 //     바닥 점(깊이 d = d0(1+K z)) → 화면 y = HZ + f·h/d,  x = W/2 + f·A·x/d
@@ -10,19 +10,20 @@
 //   fp = 결승 깃대 높이(2D 에서 120·s px) — 깃발 천은 2D 로 펄럭인다.
 import { H3 } from './backdrop3d.js';
 
-export const MG_K = 2.2;
+export const MG_K = 1.2;
 /** 문어 무대 (배경 굽기 + 선생님 화면이 전구를 켤 때 같이 씀). z = 트랙 자리, rx = 트랙 x, rz·h = 세계 단위 */
 export const MG_STAGE = { z: 1.2, rx: 1.02, rz: 1.45, h: .5,
   lamps: (S) => Array.from({ length: 11 }, (_, i) => { const a = Math.PI * (.06 + .88 * i / 10); return [Math.cos(a) * S.rx * 1.03, S.h * .55, Math.sin(a) * S.rz * 1.03]; }) };
 /**
  * 무궁화 카메라 (배경 굽기 + 선생님 화면 실시간 3D 캐릭터 LIVE3D 가 같이 씀 → 캐릭터가 구운 둑길 위에 정확히 선다)
+ * P.m = 화면 당겨 보기 배율(없으면 1). 배율만 바뀌면 카메라 자리·세계 치수는 그대로이고 렌즈만 길어진다
  * W, H, P 는 같은 배율이면 css px · 그림 px 어느 쪽이든 결과 카메라가 같다.
  * 돌려줌: { cam, A, f, d0, h, Lz, zc, camZ }
  */
 export function mgCam(T, W, H, P) {
   const HZ = P.HZ, Y0 = P.Y0, HW = P.HW, K = MG_K;
   const A = 3;                              // 트랙 x 1 = 세계 3
-  const f = H * 1.25;                       // 초점거리(px)
+  const f = H * 1.25 * (P.m || 1);          // 초점거리(px)
   const d0 = f * A / HW, h = A * (Y0 - HZ) / HW, Lz = d0 * K;   // Lz = 트랙 z 1 의 세계 길이
   const zc = .55;                           // 세계 원점 = 트랙 z 0.55 (그림자 상자 가운데)
   // 카메라: 수평으로 바라봄. 수평선이 화면 HZ 에 오도록 큰 틀의 가운데를 수평선에 두고 잘라 쓴다
