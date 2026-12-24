@@ -1,8 +1,9 @@
-import { $, $$, api, esc, icon, toast, modal, buttonBusy, date, num, rangeLabel } from './modules/ui.js';
+import { $, $$, api, esc, icon, toast, modal, buttonBusy, date, num, rangeLabel, recordRangeLabel } from './modules/ui.js';
 import { CHARACTERS, EXAM_TYPES, PRACTICE_TYPES, CLASS_OPTIONS, petForm, GIFT_PET_KEYS, GIFT_PET_GROUPS, giftPetGroup, giftPetTier } from './modules/core.js';
-import { schoolClasses, gradeTargets, middleTextbookSchool, gradeBooks, divisionLabel, gradeOfClass as gradeOfClassRule, nextClassOf } from './modules/school-classes.js';
+import { schoolClasses, gradeTargets, middleTextbookSchool, gradeBooks, divisionLabel, divisionShort, gradeOfClass as gradeOfClassRule, nextClassOf } from './modules/school-classes.js';
 import { avatar, showPose } from './modules/character.js';
 import { studentPage, getRanges, periodFolders, periodGroups, activePeriod, inPeriod, updateRangeSummary, starredWords, pushSupport, memorizeDeck, highExamSelection, HIGH_PICK_STORES, HIGH_EXAM_MAX, toggleHighChunk } from './modules/student.js';
+import { openAssignment } from './modules/assigned.js'; // V13.264 선생님이 낸 시험 · 과제
 import { openFlashcards } from './modules/flashcards.js';
 import { setKind, isSharedCode, sharedWords, loadedSharedWords, withKind } from './modules/common-book.js';
 import { teacherPage, vocabTable, moreVocab, onTeacherGrammarLoaded, tournamentPanel, careIds, isAdminTeacher, searchMatches, teacherAllView, scopeClass } from './modules/teacher.js';
@@ -268,7 +269,7 @@ function setHighPick(scope, code, ids, chunk = null) {
 // Teacher grammar summaries fill in once the school's dataset arrives.
 // V13.214 결과 분석 기록(GET /teacher/records)이 오면 다시 그린다. 검색 칸에 쓰는 중이면 커서 자리를 지킨다.
 onTeacherRecordsLoaded(() => {
-  if (A.data?.profile?.role !== 'teacher' || A.tab !== 'results' || A.screen || document.querySelector('#modal-root .modal')) return;
+  if (A.data?.profile?.role !== 'teacher' || !['results', 'results-flow', 'grammar'].includes(A.tab) || A.screen || document.querySelector('#modal-root .modal')) return;
   const box = $('#results-search'), typing = box && document.activeElement === box, at = box?.selectionStart ?? 0;
   if (!typing && ['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName)) return;
   renderKeepScroll();
@@ -296,6 +297,11 @@ onResultsLoaded(() => {
   if (['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName)) return;
   renderKeepScroll();
 });
+// V13.264 시험 운영 창(exam-ops.js)에서 연장 · 재응시 · 재채점하면 시험 정보(A.data)를 새로 받는다(예전에는 옛 마감일로 수정됐다).
+// 창이 떠 있는 동안은 뒤 화면을 두고, 창을 닫으면 다시 그린다.
+const redrawAfterExam = () => { if (A.data?.profile?.role === 'teacher' && !A.screen && !document.querySelector('#modal-root .modal')) renderKeepScroll(); };
+window.addEventListener('sumus:exam-changed', () => { if (A.data?.profile?.role === 'teacher') refresh().then(redrawAfterExam).catch(() => {}); });
+window.addEventListener('sumus:exam-closed', redrawAfterExam);
 // 다시 그려도 쓰던 칸(이름 검색 · 이유 · 공지)의 글자와 커서를 지킨다.
 function rerenderKeepFocus() {
   const el = document.activeElement, id = el?.id, at = el && 'selectionStart' in el ? el.selectionStart : null;
@@ -827,7 +833,7 @@ function startPolling() {
     if (!A.data || A.screen || document.visibilityState !== 'visible' || $('#modal-root').children.length) return;
     if (document.activeElement && ['INPUT','TEXTAREA','SELECT'].includes(document.activeElement.tagName)) return;
     const liveTabs = A.data.profile.role === 'teacher'
-      ? ['dashboard', 'exams', 'results', 'tournaments']
+      ? ['dashboard', 'results', 'results-flow', 'grammar', 'tournaments']
       : ['home', 'ranking'];
     if (!liveTabs.includes(A.tab) || pollSlow('refresh')) return;
     try { await refresh(); renderKeepScroll(); }
@@ -1048,7 +1054,7 @@ $('#app').addEventListener('click', async event => {
     if (d.recordTab) { A.recordTab = d.recordTab; render(); return; }
     if (d.studioTab) { A.studioTab = d.studioTab; render(); return; }
     if (d.style) { A.style[d.style] = d.value; render(); return; }
-    if (d.exam) return await openExam(d.exam);
+    if (d.exam) { A.examKind = null; return await openExam(d.exam); }
     if (d.result) return await openResult(d.result);
     if (d.practiceRecord) return openPracticeRecord(d.practiceRecord);
     if (d.resultsMore !== undefined) { A.resultsLimit = (Number(A.resultsLimit) || 30) + 30; renderKeepScroll(); return; }
@@ -1138,7 +1144,8 @@ $('#app').addEventListener('click', async event => {
       A.studyView = 'vocab'; A.tab = 'practice'; savePreferences(); render(); window.scrollTo(0,0); return;
     }
     if (d.student) return stOpen(d.student); // V13.261 옛 학생 기록 창 대신 ③의 상세 창
-    if (d.assignment) { const task = A.data.assignments.find(a => a.id === d.assignment); A.school = task.school; /* V13.253 공용 단원 'DAY 06@d'는 범위 'DAY 06' + 파생어만으로 */ const kinds = (task.range_codes || []).map(code => /@([hd])$/.exec(String(code))?.[1]).filter(Boolean); if (kinds.length) A.wordKind = kinds[0]; A.ranges[task.school] = [...new Set((task.range_codes || []).map(code => String(code).replace(/@[hd]$/, '')))]; A.memorizeRange = String(A.ranges[task.school][0] || A.memorizeRange || ''); A.assignmentId = task.id; A.studyView = 'vocab'; A.tab = 'practice'; render(); window.scrollTo(0, 0); return; }
+    if (d.assignedPast) { A.assignedPast = A.assignedPast && A.assignedPast !== d.assignedPast ? 'all' : d.assignedPast; renderKeepScroll(); return; }
+    if (d.assignment) return openAssignment(A, d.assignment, { start: startAssignment, memorize: memorizeAssignment });
     if (d.release) { const e = A.data.exams.find(e => e.id === d.release); await api('/exams/' + e.id, { release_result: !e.release_result }, 'PATCH'); await refresh(); render(); toast(e.release_result ? '결과를 비공개로 바꿨어요.' : '학생에게 결과가 공개됐어요.'); return; }
     if (d.examActive) { const e = A.data.exams.find(e => e.id === d.examActive); await api('/exams/' + e.id, { active: !e.active }, 'PATCH'); await refresh(); render(); return; }
     if (d.examEdit) { examEditModal(d.examEdit); return; }
@@ -1433,6 +1440,7 @@ async function classResultsAction(b, d) {
     return;
   }
   if (d.rsSel) { A.rsSel = d.rsSel; A.rsCheer = ''; renderKeepScroll(); if (matchMedia('(max-width:860px)').matches) $('.rs-main')?.scrollIntoView({ block: 'start' }); return; }
+  if (d.rsOlder !== undefined) { A.rsOlder = (Number(A.rsOlder) || 0) + 1; renderKeepScroll(); return; }
   if (d.rsGo) { A.rsSel = d.rsGo; A.rsCheer = ''; A.tab = 'results'; render(); window.scrollTo(0, 0); return; }
   if (d.rsCheer !== undefined) { A.rsCheer = d.rsCheer && A.rsCheer !== d.rsCheer ? d.rsCheer : ''; renderKeepScroll(); return; }
   if (d.rsAmt) { A.rsCheerAmt = Number(d.rsAmt); renderKeepScroll(); return; }
@@ -1477,7 +1485,7 @@ function pickSchoolModal(action) {
   const [label, run] = SCHOOL_ACTIONS[action] || [];
   if (!run) return;
   const schools = A.data.all_schools?.length ? A.data.all_schools : A.data.schools;
-  const close = modal(`<h2>어느 학교에서 할까요?</h2><p>${esc(label)}: 학교마다 따로 해요. 학교를 고르면 그 학교 화면으로 가서 바로 열려요.</p><div class="tt-pick-list">${schools.map(s => `<button type="button" data-pick-go="${esc(s.id)}"><b>${esc(s.name)}</b><small>${s.division === 'middle' ? '중등' : '고등'}</small>${icon('chevron')}</button>`).join('')}</div>`, label);
+  const close = modal(`<h2>어느 학교에서 할까요?</h2><p>${esc(label)}: 학교마다 따로 해요. 학교를 고르면 그 학교 화면으로 가서 바로 열려요.</p><div class="tt-pick-list">${schools.map(s => `<button type="button" data-pick-go="${esc(s.id)}"><b>${esc(s.name)}</b><small>${divisionShort(s.division)}</small>${icon('chevron')}</button>`).join('')}</div>`, label);
   $$('[data-pick-go]').forEach(btn => btn.onclick = () => { close(); chooseTeacherScope(btn.dataset.pickGo, run); });
 }
 function requestTeacherContextSwitch(kind, value, input) {
@@ -1650,6 +1658,18 @@ function localDateTime(value) {
   const d = new Date(value);
   return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
 }
+// V13.264 선생님 과제: 예전 [과제] 버튼이 하던 일(그 범위의 단어 학습 화면 열기)은 "먼저 단어 외우기"로 남겼다.
+function memorizeAssignment(task) { A.school = task.school; /* V13.253 공용 단원 'DAY 06@d'는 범위 'DAY 06' + 파생어만으로 */ const kinds = (task.range_codes || []).map(code => /@([hd])$/.exec(String(code))?.[1]).filter(Boolean); if (kinds.length) A.wordKind = kinds[0]; A.ranges[task.school] = [...new Set((task.range_codes || []).map(code => String(code).replace(/@[hd]$/, '')))]; A.memorizeRange = String(A.ranges[task.school][0] || A.memorizeRange || ''); if (gradeBooks(A.data.profile.division)) A.middleRange = A.memorizeRange; A.assignmentId = task.id; A.studyView = 'vocab'; A.tab = 'practice'; render(); window.scrollTo(0, 0); }
+// 과제 연습은 과제 범위 그대로 시작해야 서버가 과제로 센다(assignment_id). 하던 연습이 있으면 서버가 그 연습을 돌려준다.
+async function startAssignment(task, mode, target, button, close) {
+  buttonBusy(button);
+  try {
+    const run = await api('/practice/start', { range_codes: task.range_codes, mode, run_mode: 'practice', exam_style: true, target, assignment_id: task.id });
+    close(); A.data.active_practice = run.id;
+    if (run.resumed_existing) toast('하던 연습이 있어서 그 연습을 먼저 이어서 해요.');
+    await resumeActivePractice();
+  } catch (err) { toast(err.message); buttonBusy(button, false); }
+}
 function examMenuModal(id) {
   const exam = A.data.exams.find(item => item.id === id);
   if (!exam) return toast('시험을 찾을 수 없어요.');
@@ -1716,7 +1736,7 @@ function examEditModal(id) {
     const values = Object.fromEntries(new FormData(form));
     const payload = {
       title: values.title,
-      due_at: new Date(values.due).getTime(),
+      ...(values.due === localDateTime(exam.due_at) ? {} : { due_at: new Date(values.due).getTime() }), // V13.264 안 바꾼 마감은 보내지 않는다(끝난 시험도 이름 · 결과 공개를 고칠 수 있게)
       release_result: values.release_result === 'on',
       active: values.active === 'on'
     };
@@ -2091,7 +2111,7 @@ const gradeOfClass = gradeOfClassRule; // V13.262 학년 규칙 한 곳(school-c
 function tournamentCreateModal() {
   const middle = A.data.profile.active_division !== 'high'; // V13.262 초등도 학년마다
   const targets = tournamentTargets(activeSchoolRef());
-  const students = target => A.data.profiles.filter(p => p.active && !p.preview_owner_id && (target === gradeOfClass(target) && target.length === 2 ? gradeOfClass(p.class_name) === target : p.class_name === target)).sort((a, b) => a.display_name.localeCompare(b.display_name, 'ko'));
+  const students = target => A.data.profiles.filter(p => p.active && !p.preview_owner_id && (target === gradeOfClass(target) ? gradeOfClass(p.class_name) === target : p.class_name === target)).sort((a, b) => a.display_name.localeCompare(b.display_name, 'ko'));
   const roundName = n => { let size = 2; while (size < n) size *= 2; return size === 2 ? '결승' : `${size}강`; };
   const MAX_PLAYERS = 32;
   // Students already in a running tournament cannot join a second one.
@@ -2122,9 +2142,9 @@ function tournamentCreateModal() {
   const otherSchools = list => list.filter(x => x.name !== A.school);
   const otherItem = (x, p) => { const ok = p.pet && !p.busy; return `<label class="tn-pick-item ${ok ? '' : 'off'}"><input type="checkbox" name="student" value="${esc(p.id)}" ${ok ? 'checked' : 'disabled'}><span><b>${esc(p.name)}</b><small>${esc(x.name)} ${esc(p.class_name)} · ${p.busy ? '다른 대회 참가 중' : !p.pet ? '아직 펫을 고르지 않았어요' : '다른 학교'}</small></span></label>`; };
   const otherRanges = x => { const finals = x.ranges.filter(r => r.period === 'final'), pick = new Set((finals.length ? finals : x.ranges).slice(0, 2).map(r => r.code));
-    return `<div class="tn-other-range"><div class="step-label">${esc(x.name)} 단어 범위</div><div class="teacher-range">${[...x.ranges].sort((a, b) => (b.period === 'final') - (a.period === 'final')).map(r => `<label class="range-option"><input type="checkbox" name="range-${esc(x.id)}" value="${esc(r.code)}" ${pick.has(r.code) ? 'checked' : ''}><span>${esc(/^중/.test(x.grade || '') ? `${r.code}과` : rangeLabel(x.name, r.code))}<small>${r.period === 'final' ? '기말 · ' : ''}${num(r.count)}개 단어</small></span></label>`).join('')}</div></div>`; };
+    return `<div class="tn-other-range"><div class="step-label">${esc(x.name)} 단어 범위</div><div class="teacher-range">${[...x.ranges].sort((a, b) => (b.period === 'final') - (a.period === 'final')).map(r => `<label class="range-option"><input type="checkbox" name="range-${esc(x.id)}" value="${esc(r.code)}" ${pick.has(r.code) ? 'checked' : ''}><span>${esc(recordRangeLabel({ division: A.data.profile.active_division, school: x.name }, r.code))}<small>${r.period === 'final' ? '기말 · ' : ''}${num(r.count)}개 단어</small></span></label>`).join('')}</div></div>`; };
   const fillOthers = async target => {
-    const grade = gradeOfClass(target), whole = target === grade && target.length === 2;
+    const grade = gradeOfClass(target), whole = target === grade;
     if (!whole) others.clear();
     const list = whole ? otherSchools(await poolOf(grade)).map(x => ({ ...x, grade })) : [];
     if ($('#tn-target').value !== target) return;
@@ -2149,7 +2169,7 @@ function tournamentCreateModal() {
     const tick = list.filter(open).length <= MAX_PLAYERS;
     $('#tn-players').innerHTML = list.length ? list.map(p => { const ok = open(p); const why = busy.has(p.id) ? '다른 대회 참가 중' : !ok ? '아직 펫을 고르지 않았어요' : `Lv.${p.stats?.level || 1}`; return `<label class="tn-pick-item ${ok ? '' : 'off'}"><input type="checkbox" name="student" value="${esc(p.id)}" ${ok ? (tick ? 'checked' : '') : 'disabled'}><span><b>${esc(p.display_name)}</b><small>${esc(p.class_name)} · ${why}</small></span></label>`; }).join('') : '<p class="tiny muted">이 대상의 활성 학생이 없어요.</p>';
     const info = getRanges(A, A.school, middle ? target : null, { shared: false }); // V13.253 대회는 학교 책 범위만
-    $('#tn-ranges').innerHTML = periodFolders(A, info.codes, { wrap: 'teacher-range', bare: true, selected: info.codes.slice(0, 2), count: code => info.words.filter(word => word.range_code === code).length, option: code => `<label class="range-option"><input type="checkbox" name="range" value="${esc(code)}" ${info.codes.indexOf(code) < 2 ? 'checked' : ''}><span>${esc(middle ? `${code}과` : rangeLabel(A.school, code))}<small>${info.words.filter(word => word.range_code === code).length}개 단어</small></span></label>` }) || '<p class="tiny muted">단어 범위가 없어요.</p>';
+    $('#tn-ranges').innerHTML = periodFolders(A, info.codes, { wrap: 'teacher-range', bare: true, selected: info.codes.slice(0, 2), count: code => info.words.filter(word => word.range_code === code).length, option: code => `<label class="range-option"><input type="checkbox" name="range" value="${esc(code)}" ${info.codes.indexOf(code) < 2 ? 'checked' : ''}><span>${esc(recordRangeLabel({ division: A.data.profile.active_division, school: A.school }, code))}<small>${info.words.filter(word => word.range_code === code).length}개 단어</small></span></label>` }) || '<p class="tiny muted">단어 범위가 없어요.</p>';
     count();
   };
   $('#tn-target').onchange = () => { fill(); fillOthers($('#tn-target').value); };
