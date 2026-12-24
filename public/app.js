@@ -1,4 +1,4 @@
-import { $, $$, api, esc, icon, toast, modal, buttonBusy, date, num, rangeLabel } from './modules/ui.js';
+import { $, $$, api, apiOnce, esc, icon, toast, modal, buttonBusy, date, num, rangeLabel } from './modules/ui.js';
 import { CHARACTERS, EXAM_TYPES, PRACTICE_TYPES, CLASS_OPTIONS, petForm, GIFT_PET_KEYS, GIFT_PET_GROUPS, giftPetGroup, giftPetTier } from './modules/core.js';
 import { schoolClasses, gradeTargets, middleTextbookSchool, gradeBooks, divisionLabel, gradeOfClass as gradeOfClassRule, nextClassOf } from './modules/school-classes.js';
 import { avatar, showPose } from './modules/character.js';
@@ -1356,7 +1356,7 @@ async function studentsAction(b, d) {
     if (action === 'move' && !confirm(`${ids.length}명을 ${body.class_name}(으)로 옮길까요?`)) return;
     buttonBusy(b);
     try {
-      const res = await api('/teacher/students/bulk', body);
+      const res = await apiOnce('/teacher/students/bulk', body);
       if (d.stGive) { A.stCoinNote = ''; toast(`${res.display_name}에게 ${res.amount}코인을 보냈어요. 학생 홈 화면 선물 상자에 들어가요.`); }
       else {
         stSel().clear(); A.stPop = ''; A.stBulkNote = ''; A.stBulkText = '';
@@ -1442,7 +1442,7 @@ async function classResultsAction(b, d) {
     const amount = CHEER_COINS.includes(A.rsCheerAmt) ? A.rsCheerAmt : 30;
     buttonBusy(b);
     try {
-      const res = await api('/teacher/students/bulk', { action: 'coin', student_ids: ids, amount, note: CHEER_NOTE });
+      const res = await apiOnce('/teacher/students/bulk', { action: 'coin', student_ids: ids, amount, note: CHEER_NOTE });
       A.rsCheer = '';
       toast(`${res.display_name}에게 응원 코인 ${res.amount}개를 보냈어요. 학생 홈 화면 선물 상자에 들어가요.`);
       for (const id of res.ids || ids) forgetStudentCard(id);
@@ -1595,7 +1595,7 @@ function cheerModal(ids, fromCard = false) {
     const btn = $('#cheer-send');
     buttonBusy(btn);
     try {
-      const r = await api('/teacher/todo/cheer', { student_ids: ids, amount, note: $('#cheer-note').value });
+      const r = await apiOnce('/teacher/todo/cheer', { student_ids: ids, amount, note: $('#cheer-note').value });
       close();
       if (fromCard) { patchTodo(x => { x.idle = x.idle.filter(row => !r.school_ids.includes(row.school_id)); }); markTodoDone(A, 'idle'); }
       staleTodo();
@@ -2057,7 +2057,7 @@ function giftModal(preset = []) {
     else if (st.target === 'class') body.class_name = st.cls;
     else body.student_ids = [...st.picked];
     try {
-      const res = await api('/teacher/gifts', body);
+      const res = await apiOnce('/teacher/gifts', body);
       A.data.gifts_sent = res.gifts_sent;
       close();
       toast(res.kind === 'pet' ? `${num(res.sent)}명에게 ${res.pet_name || ''} 펫을 선물했어요! 학생이 앱을 열면 선물 상자가 나타나요.` : res.kind === 'egg' ? `${num(res.sent)}명에게 선생님 알을 선물했어요! 학생이 앱을 열면 선물 상자가 나타나요.` : `${num(res.sent)}명에게 ${num(res.amount)}코인을 선물했어요! 학생이 앱을 열면 선물 상자가 나타나요.`);

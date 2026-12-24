@@ -11,6 +11,7 @@ import { fileURLToPath } from 'node:url';
 import { emptyState, migrateState, DEFAULT_SCHOOLS } from './state.mjs';
 import { passwordHash } from './auth.mjs';
 import { service } from './service.mjs';
+import { clearOverviewCache } from './teacher-overview.mjs';
 import { signupCodeRows, checkSignupCode } from './signup.mjs';
 import { rankGrade, gradeOf, sameGradeBand } from './competition.mjs';
 import { rankBand } from './arena-rank.mjs';
@@ -146,7 +147,27 @@ export async function runElementaryChecks(assert, expectStatus) {
   const pa0 = state.profiles.find(p => p.id === 'qa-el-pa');
   pa0.pets = [{ key: 'dog', first: true, acquired_at: 1 }];
   state.mastery['qa-el-pa'] = { [prehigh1Book.words[0].id]: { correct: 2, wrong: 0, streak: 2 } };
+  // V13.263 옮기기 전후로 코인 · 레벨 · 연속 학습 · 펫 · 최근 공부가 같게 보인다(기록의 division은 그대로 elementary).
+  const DAY = 86400000;
+  state.practices = state.practices.filter(x => x.student_id !== 'qa-el-pa'); // 풀던 연습이 옮길 때 끝나며 기록이 하나 늘지 않게
+  for (let i = 0; i < 6; i++) state.sessions.push({ id: `qa-el-h${i}`, student_id: 'qa-el-pa', division: 'elementary', school_id: ES, school: 'SUMUS 초등', grade: '예비중1', mode: 'write_meaning', run_mode: 'practice', range_codes: ['1일'],
+    total: 40, correct: 38, score: 95, score_total: 40, score_correct: 38, answered_count: 40, xp: 900, points: 30, reward_points: 30, best_combo: 9, created_at: Date.now() - (5 - i) * DAY, ended_at: Date.now() - (5 - i) * DAY });
+  const seen = async () => {
+    clearOverviewCache();
+    const b = await boot('qa-el-pa'), row = (await service(state, 'GET', '/teacher/overview', {}, tt)).students.find(r => r.id === 'qa-el-pa'), card = await service(state, 'GET', '/teacher/student-card/qa-el-pa', {}, tt);
+    return { b, row, card };
+  };
+  // 학교 · 반 이름처럼 옮기면 바뀌는 칸은 빼고 모두 비교한다.
+  const pick = ({ b, row, card }) => {
+    const { school_id: _a, class_name: _b, ...cells } = row, { student: _c, practices: _d, at: _e, server_time: _s, word_mastery: _f, ...sheet } = card;
+    return { stats: b.stats, cells, sheet };
+  };
+  const beforeMove = pick(await seen());
   await service(state, 'PATCH', '/students/qa-el-pa', { school_id: 'wonil-middle', class_name: '중1' }, tt);
+  t['qa-el-pa'] = (await service(state, 'POST', '/login', { username: 'qa-el-pa', password: 'QaElPass1!', division: 'middle' }, null))._cookie;
+  const afterMove = pick(await seen());
+  assert(beforeMove.stats.points_balance > 0 && beforeMove.stats.level > 1 && beforeMove.stats.streak >= 5 && beforeMove.stats.pets.length === 1 && beforeMove.cells.last > 0 && beforeMove.sheet.practice_count === 6, `V13.263 (준비) 옮기기 전 예비중1 학생에게 코인 · 레벨 · 연속 학습이 있다`);
+  assert(JSON.stringify(afterMove) === JSON.stringify(beforeMove), `V13.263 예비중1 → 중1로 옮겨도 코인 · 경험치 · 레벨 · 연속 학습 · 펫 · 최근 공부가 그대로 보인다(학생 · 선생님 표 · 상세 창)`);
   const moved = state.profiles.find(p => p.id === 'qa-el-pa');
   assert(moved.school_id === 'wonil-middle' && moved.school === '원일중' && moved.division === 'middle' && moved.class_name === '중1' && moved.pets.length === 1 && state.mastery['qa-el-pa'][prehigh1Book.words[0].id].correct === 2 && state.sessions.every(s => s.student_id !== 'qa-el-pa' || s.division === 'elementary'),
     'V13.262 학생 상세 창: 관리자가 예비중1 → 원일중 중1로 옮긴다(펫 · 단어 기록 그대로, 지난 기록은 바꾸지 않음)');

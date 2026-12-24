@@ -1,4 +1,4 @@
-import { shuffle, displayEnglish } from './core.js';
+import { shuffle, displayEnglish, sameChoice } from './core.js';
 import { cardMeaning } from './match-rules.js';
 
 // V13.222 벽 통과(놀이터 미니게임): 무대 위 내 펫 앞으로 구멍 4개(구멍마다 단어 판)가 뚫린 벽이 다가온다.
@@ -46,7 +46,7 @@ export function passPoints(ms, limit, combo) {
 export function wallFace(w) {
   const en = displayEnglish(w?.word || '').trim(), ko = cardMeaning(w?.meaning).replace(/\s*\[[^\]]*\]/g, '').trim(); // '~을 높이다[향상시키다]' → '~을 높이다'
   if (!w?.id || !en || !ko || en.length > WALL.EN_MAX) return null;
-  return { id: String(w.id), en, ko, koFits: ko.length <= WALL.KO_MAX };
+  return { id: String(w.id), en, ko, koFits: ko.length <= WALL.KO_MAX, w };
 }
 // 헷갈리는 정도: 첫 글자 · 끝 두 글자가 같고 길이가 비슷한 영어일수록 높다(affect / effect).
 export function lookAlike(a, b) {
@@ -67,7 +67,7 @@ function dealWall(face, faces, kind, random) {
     .sort((a, b) => b.score - a.score);
   const decoys = [];
   for (const { f } of cands) {
-    if (used.has(f.en.toLowerCase()) || usedKo.has(f.ko)) continue;
+    if (used.has(f.en.toLowerCase()) || usedKo.has(f.ko) || sameChoice(face.w, f.w)) continue; // V13.263 뜻이 겹치는 단어는 오답으로 쓰지 않는다
     used.add(f.en.toLowerCase()); usedKo.add(f.ko); decoys.push(f);
     if (decoys.length === 3) break;
   }

@@ -1,4 +1,4 @@
-import { api, esc, num, icon, toast, buttonBusy } from './ui.js';
+import { api, sendFinish, resendHtml, bindResend, esc, num, icon, toast, buttonBusy } from './ui.js';
 import { avatar } from './character.js';
 import { coin } from './emblems.js';
 import { playSound, unlockSound, soundOn, preloadSound } from './sound.js';
@@ -437,10 +437,11 @@ async function save(ms) {
   // 틀린 단어는 다음 판에 먼저(이번 판에 나왔는데 안 틀린 단어는 목록에서 뺀다).
   const shown = new Set(M.pairs.map(p => String(p.id)));
   saveMissed([...M.missed, ...loadMissed().filter(id => !shown.has(id))]);
+  return sendResult(ms);
+}
+async function sendResult(ms) {
   if (!M.id) return null;
-  let res;
-  try { res = await api('/games/match/finish', { id: M.id, ms, misses: M.misses, splits: M.splits }); }
-  catch (err) { res = { paid: false, reason: 'error', error: err.message }; }
+  const res = await sendFinish('/games/match/finish', { id: M.id, ms, misses: M.misses, splits: M.splits });
   if (!M) return res;
   if (res?.stats) Object.assign(M.A.data.stats, res.stats);
   if (typeof res?.points_balance === 'number') M.A.data.stats.points_balance = res.points_balance;
@@ -474,8 +475,9 @@ function result(ms, stars, res) {
     ${missed.length ? `<div class="mt-review"><h3>헷갈린 단어 <small>다음 판에 먼저 나와요</small></h3><div>${missed.map((p, i) => `<span class="mt-rcard" style="--i:${i}"><b>${esc(p.en)}</b><em>${esc(p.ko)}</em></span>`).join('')}</div></div>` : ''}
     <div class="mt-words">${M.pairs.map(p => `<span class="${M.missed.has(String(p.id)) ? 'x' : ''}"><b>${esc(p.en)}</b>${esc(p.ko)}</span>`).join('')}</div>
     <div class="mt-res-pet">${petArt(stars === 3 ? 'happy' : stars === 2 ? 'cheer' : 'sad')}<span class="mt-bubble show">${petLine}</span></div>
-    <div class="mt-result-actions"><button type="button" class="yl-cta" data-mt="again">한 판 더!</button><button type="button" class="btn full" data-mt="board">🏆 순위</button><button type="button" class="btn full" data-mt="exit">나가기</button></div>
+    <div class="mt-result-actions">${resendHtml(res)}<button type="button" class="yl-cta" data-mt="again">한 판 더!</button><button type="button" class="btn full" data-mt="board">🏆 순위</button><button type="button" class="btn full" data-mt="exit">나가기</button></div>
   </section>`);
+  bindResend(document.querySelector('.mt-result'), () => sendResult(ms), res2 => { if (M) result(ms, stars, res2); });
   const box = document.querySelector('.mt-result'), final = $('mt-final'), R = reduced();
   if (R) { final.textContent = (ms / 1000).toFixed(2); box.classList.add('calm'); }
   else {
