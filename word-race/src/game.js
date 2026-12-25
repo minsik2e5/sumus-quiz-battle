@@ -11,7 +11,7 @@ import { gradeKo, gradeEn, norm, meaningsOverlap, firstMask } from './grade.js';
 import { normAvatar, FREE_ITEMS } from '../public/shared/catalog.js';
 import { TILE, FRESH, STEPPED, planStack, makeRng, roundRng, placeStart, moveTimes, moveOptions, checkMove, resolveRound, reviveCell, isOver, freshTl, countState } from './tile.js';
 import { stackBoard } from '../public/shared/hex.js';
-import { HEX, LEVEL_IDS, PRACTICE_MS, teamAlive, addPlayer, planHex, createWorld, stepWorld, setInput, stopInput, packPlayers, tlString, aliveCount as hexAlive, elapsedMs as hexMs } from './hexrun.js';
+import { HEX, LEVEL_IDS, MAP_IDS, fxState, PRACTICE_MS, teamAlive, addPlayer, planHex, createWorld, stepWorld, setInput, stopInput, packPlayers, tlString, aliveCount as hexAlive, elapsedMs as hexMs } from './hexrun.js';
 
 export const MAX_PLAYERS = 60;
 export const LOBBY_LEAVE_MS = 45000;   // 로비에서 끊긴 뒤 이 시간 지나면 명단에서 뺌
@@ -29,7 +29,7 @@ const DEFAULT_CONFIG = {
   mode: 'solo', teamCount: 2, teamPick: 'auto', kinds: ['mc_en_ko'], order: 'random', count: 20,
   time: { ...DEFAULT_TIME, grammar: 20 }, words: [], pool: [], trivia: [], triviaEvery: 5, boardEvery: 5, auto: false, autoSec: AUTO_SEC.def, finalBoost: true, typo: false,
   grammar: [], grammarMode: 'off', grammarEvery: 3, grammarCount: 10, passageCount: 0, mixOrder: 'mix', style: 'classic', lives: 2, revive: true,
-  hexSec: HEX.SEC_DEF, level: 'normal', hexPractice: true, hexRounds: 1,
+  hexSec: HEX.SEC_DEF, level: 'normal', hexPractice: true, hexRounds: 1, hexMap: 'full', hexFx: false,
   season: 'auto', examDate: '',
 };
 
@@ -133,6 +133,8 @@ export function sanitizeConfig(raw) {
     revive: c.revive !== false,   // 사라지는 땅: 탈락 뒤 부활 (기본 켬)
     hexSec: int(c.hexSec, 30, 300, HEX.SEC_DEF),   // 땅 없애기: 한 판 길이(초)
     level: LEVEL_IDS.includes(c.level) ? c.level : 'normal',   // 땅 없애기: 난이도 easy|normal|hard
+    hexMap: c.hexMap === 'mix' || MAP_IDS.includes(c.hexMap) ? c.hexMap : 'full',   // 땅 없애기: 맵 full|donut|isle|mix(판마다 바뀜)
+    hexFx: c.hexFx === true,   // 땅 없애기: 아이템·별똥별
     hexPractice: c.hexPractice !== false,   // 땅 없애기: 시작 전 연습 10초
     hexRounds: [1, 3, 5].includes(Math.round(Number(c.hexRounds))) ? Math.round(Number(c.hexRounds)) : 1,   // 땅 없애기: 몇 판 합산
     mode: c.mode === 'team' && (!solo1 || style === 'hexrun') ? 'team' : 'solo',   // 땅 없애기는 팀전 가능
@@ -1841,8 +1843,10 @@ export class Game {
     const radii = planHex(pids.length);
     const seed = Math.floor(this.random() * 2147483647) + 1;
     const practice = !next && this.config.hexPractice !== false;
+    const ids = MAP_IDS.filter((m) => m !== this.hex?.w.map || !next);   // 섞기: 같은 맵이 두 판 이어지지 않게
+    const map = this.config.hexMap === 'mix' ? ids[Math.floor(this.random() * ids.length)] : this.config.hexMap;
     const teamOf = this.isTeam ? Object.fromEntries([...this.players.values()].map((p) => [p.pid, p.team])) : null;
-    const w = createWorld({ radii, pids, seed, durMs: this.config.hexSec * 1000, level: this.config.level, practice, teamOf });
+    const w = createWorld({ radii, pids, seed, durMs: this.config.hexSec * 1000, level: this.config.level, practice, teamOf, map, fx: !!this.config.hexFx });
     const session = prevSession || { round: 1, rounds: this.config.hexRounds || 1, totals: {}, between: false, byTotal: false };
     this.hex = { w, practiceUntil: practice ? this.now() + PRACTICE_MS : 0, startAt: 0, pausedAt: 0, idx: new Map(w.players.map((hp) => [hp.pid, hp.i])), pAcc: null, session };
     for (const p of this.players.values()) Object.assign(p, { out: false, outAt: null, outLayer: null, answered: 1 }, next ? {} : { score: 0 });
@@ -1856,6 +1860,7 @@ export class Game {
       startAt: h.startAt, durMs: w.durMs, ms: hexMs(w), tick: w.tick, tickMs: HEX.TICK_MS, stepMs: w.stepMs, fallMs: HEX.FALL_MS,
       crew: w.players.map((hp) => { const q = this.players.get(hp.pid); return q ? { name: q.name, avatar: q.avatar } : { name: '', avatar: null }; }),   // 번호(i)별 이름·캐릭터 (폰도 친구를 같은 모습·이름표로 그리게)
       team: this.isTeam ? { of: w.players.map((hp) => hp.team), alive: teamAlive(w), count: this.config.teamCount } : null,
+      map: w.map || 'full', fx: fxState(w),
       level: w.level, mv: w.mv, round: h.session?.round || 1, rounds: h.session?.rounds || 1, practiceUntil: w.practice ? h.practiceUntil : 0, goAt: this.countdownEndsAt || 0,
       alive: hexAlive(w), start: w.start, over: w.over || null, running: this.phase === 'hex', paused: this.paused,
     };
@@ -1923,6 +1928,7 @@ export class Game {
       for (const i of e.jump) acc.ev.push([0, i]);
       for (const f of e.fall) acc.ev.push([1, f.i, f.layer]);
       for (const l of e.land) acc.ev.push([2, l.i, l.layer, Math.round(l.x * 100), Math.round(l.y * 100)]);
+      if (e.fx.length) acc.ev.push(...e.fx);
       for (const o of e.out) {
         acc.ev.push([3, o.i, o.layer]);
         const pid = w.players[o.i].pid, p = this.players.get(pid);

@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // 땅 없애기 불변식 점검: 빔(호스트) 연결로 틱을 받아 칸 상태를 따라가며 '바닥을 뚫는' 일이 없는지 검사한다.
-//   node scripts/hexrun-audit.mjs --base http://localhost:8800 --n 16 --sec 40 [--level normal]
+//   node scripts/hexrun-audit.mjs --base http://localhost:8800 --n 16 --sec 40 [--level normal] [--map isle] [--fx]
 //  검사: (1) 땅 위를 달리는 몸(상태 0)이 사라진 칸 위에 2틱 넘게 서 있으면 위반 'standing-on-gone'
 //        (2) 추락 시작 이벤트가 오는데 그 자리 칸이 멀쩡(FRESH)하거나 아직 밟힘(STEPPED)이면 위반 'unjustified-fall'(경계 0.06 안은 'boundary' 로 따로 셈)
 //        (3) 공중(상태 1) 아닌데 한 틱에 1.2단위 넘게 이동하면 위반 'teleport'(착지 스냅 제외)
@@ -11,7 +11,7 @@ import { cellAt, cellCenters } from '../src/hexrun.js';
 const args = process.argv.slice(2);
 const opt = (n, d) => { const i = args.indexOf(`--${n}`); if (i < 0) return d; const v = args[i + 1]; return v === undefined || v.startsWith('--') ? true : v; };
 const BASE = String(opt('base', 'http://localhost:8800')).replace(/\/$/, '');
-const N = Number(opt('n', 16)), SEC = Number(opt('sec', 40)), LEVEL = String(opt('level', 'normal'));
+const N = Number(opt('n', 16)), SEC = Number(opt('sec', 40)), LEVEL = String(opt('level', 'normal')), MAP = String(opt('map', 'full')), FXON = !!opt('fx', false);
 const WS = BASE.replace(/^http/, 'ws');
 const r = await (await fetch(`${BASE}/api/room`, { method: 'POST' })).json();
 const code = r.code;
@@ -26,7 +26,7 @@ ws.onmessage = (ev) => {
   const m = JSON.parse(ev.data);
   if (m.t === 'hello' && m.phase === 'lobby' && !started) {
     started = true;
-    send({ t: 'setup', config: { style: 'hexrun', hexSec: SEC, mode: 'solo', level: LEVEL, hexPractice: false } });
+    send({ t: 'setup', config: { style: 'hexrun', hexSec: SEC, mode: 'solo', level: LEVEL, hexMap: MAP, hexFx: FXON, hexPractice: false } });
     setTimeout(() => send({ t: 'start' }), 4000 + N * 70);
   } else if (m.t === 'countdown' && m.hex) { sb = stackBoard(m.hex.radii); st = m.hex.tl.split('').map(Number); }
   else if (m.t === 'hexTick' && sb) {

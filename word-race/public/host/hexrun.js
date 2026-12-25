@@ -16,6 +16,7 @@ export async function createHexrun(container, opts = {}) {
 
   // 서버가 알려 준 판 정보 중 HUD 가 쓰는 것 (장면에 필요한 것은 장면이 따로 받는다)
   const H = { startAt: 0, durMs: 90000, start: 0, alive: 0, over: null, running: false, paused: false, pausedAt: 0, practiceUntil: 0, level: 'normal', round: 1, rounds: 1, team: null };
+  const MAP_NAME = { full: '기본', donut: '도넛', isle: '징검다리' };
   const LEVEL_NAME = { easy: '쉬움', normal: '보통', hard: '어려움' };
   let practiceLeft = -1;
   let hudKey = '', sideKey = '', hudT = 0, tmText = '';
@@ -25,6 +26,7 @@ export async function createHexrun(container, opts = {}) {
       if (type === 'out') { sideKey = hudKey = ''; bgmCheck(); }
       else if (type === 'layerSunk' && !d.instant) banner(`${icon('stack-2')}${d.layer === 0 && sc.info().L > 1 ? '맨 위' : (d.layer + 1) + '층'}이 모두 사라졌어요!`);
       else if (type === 'season') hudKey = '';
+      else if (type === 'star' && H.running) banner(`${icon('alert-triangle')}별똥별이 떨어져요! 빨간 원을 피해요`, 2600);
     },
     onFrame() { hud(); },
   });
@@ -83,7 +85,7 @@ export async function createHexrun(container, opts = {}) {
     const tm = H.team && H.team.count > 1 ? H.team : null, tkey = tm ? Array.from({ length: tm.count }, (_, t) => tm.alive?.[t] ?? 0).join(',') : '';
     const key = [tkey, H.round, H.rounds, I.alive, H.start, I.perLayer.map(p => p.left + ':' + p.ppl).join('|'), I.winter, I.top, I.outs.join(',')].join('/');
     if (key === hudKey) return; hudKey = key;
-    elLv.innerHTML = `<small>${H.rounds > 1 ? `${H.round}/${H.rounds}판 · ` : ''}${LEVEL_NAME[H.level] || '보통'} · ${Math.round(H.durMs / 1000)}초</small>`;
+    elLv.innerHTML = `<small>${H.rounds > 1 ? `${H.round}/${H.rounds}판 · ` : ''}${LEVEL_NAME[H.level] || '보통'}${H.map && H.map !== 'full' ? ` · ${MAP_NAME[H.map] || ''}` : ''} · ${Math.round(H.durMs / 1000)}초</small>`;
     elTeams.innerHTML = tm ? Array.from({ length: tm.count }, (_, t) => { const n = tm.alive?.[t] ?? 0; return `<span class="hx-tm ${n ? '' : 'dead'}" style="--tc:${TEAM_COLORS[t]}"><i></i>${(TEAM_NAMES[t] || '').replace('팀', '')}<b>${n}</b></span>`; }).join('') : '';
     elAl.textContent = I.alive; elSt.textContent = '/ ' + (H.start || I.alive) + '명';
     layersEl.innerHTML = `<div class="hx-lh">${icon('stack-2')}가장 높은 층 <b>${I.top < 0 ? '-' : layerName(I.top, I.L)}</b></div>` +
@@ -109,7 +111,7 @@ export async function createHexrun(container, opts = {}) {
   // 서버 hexState(countdown · hello) 를 받아 판·친구 자리를 맞춘다
   function applyHex(hx) {
     if (!hx) return;
-    for (const kk of ['startAt', 'durMs', 'start', 'alive', 'over', 'level', 'round', 'rounds']) if (hx[kk] !== undefined) H[kk] = hx[kk];
+    for (const kk of ['startAt', 'durMs', 'start', 'alive', 'over', 'level', 'round', 'rounds', 'map']) if (hx[kk] !== undefined) H[kk] = hx[kk];
     if (hx.team) H.team = { ...hx.team }; else if (hx.team === undefined && hx.radii) H.team = null;
     H.practiceUntil = hx.practiceUntil > 0 ? hx.practiceUntil : 0; practiceLeft = -2;
     sc.setTiming(hx); sc.setPhysics(hx.mv);
@@ -117,6 +119,7 @@ export async function createHexrun(container, opts = {}) {
     if (!H.start && hx.roster) H.start = hx.roster.length;
     if (hx.radii) sc.setBoard(hx.radii, hx.tl);
     sc.placeRows(hx.pl, hx.tick || 0);
+    if (hx.radii) sc.setFx(hx.fx, hx.tick || 0);
   }
   function countdown(hx) {
     applyHex(hx); H.running = false; H.paused = false; pauseEl.hidden = true;
@@ -125,6 +128,7 @@ export async function createHexrun(container, opts = {}) {
   function go(m) {
     if (m) { for (const kk of ['startAt', 'durMs']) if (m[kk] !== undefined) H[kk] = m[kk]; sc.setTiming(m); }
     H.running = true; H.paused = false; H.practiceUntil = 0; pauseEl.hidden = true; sc.rebase(); sc.setRunning(true); hud(true);
+    if (H.map && H.map !== 'full') banner(`${icon('stack-2')}${MAP_NAME[H.map]} 맵`, 1800);
   }
   // 새로고침 복원: 서버 hexState 로 칸·친구 자리를 다시 맞춘다
   function restore(hx, { paused = false } = {}) {

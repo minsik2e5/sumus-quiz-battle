@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Game } from '../src/game.js';
-import { HEX, LEVELS, PRACTICE_MS, FRESH, STEPPED, GONE, planHex, createWorld, stepWorld, setInput, cellAt, cellCenters, worldSb, landing, aliveCount, packPlayers } from '../src/hexrun.js';
+import { HEX, LEVELS, PRACTICE_MS, FRESH, STEPPED, GONE, planHex, createWorld, stepWorld, setInput, cellAt, cellCenters, worldSb, landing, aliveCount, packPlayers, MAP_IDS, FX, mapHoles, fxState } from '../src/hexrun.js';
 import { MV, newBody, stepBody, xyToHex, separate } from '../public/shared/hexmove.js';
 import { hexXY } from '../public/shared/hex.js';
 
@@ -543,4 +543,68 @@ test('늦은 입장: 연습 중·출발 후 10초 안에 들어오면 바로 선
   C.advance(3000); keepAlive(C, 25000);
   const c = C.g.join({ name: '이두리2' }).pid;
   assert.equal(C.g.players.get(c).out, true);
+});
+
+// ── 맵 · 아이템 · 별똥별 ──
+test('맵: 맨 아래층은 가득, 시작 자리는 늘 땅 위(한 칸에 한 명)', () => {
+  for (const n of [1, 2, 6, 7, 16, 30]) for (const map of MAP_IDS) {
+    const w = createWorld({ radii: planHex(n), pids: Array.from({ length: n }, (_, i) => 'p' + i), seed: n * 7 + 1, map });
+    const sb = worldSb(w), holes = mapHoles(map, sb);
+    assert.equal(holes.length > 0, map !== 'full');
+    assert.ok(holes.every((id) => sb.cells[id].layer < sb.L - 1 && w.st[id] === GONE));
+    const at = w.players.map((p) => cellAt(sb, 0, p.b.x, p.b.y));
+    assert.ok(at.every((id) => w.st[id] === FRESH), `${map} ${n}`);
+    assert.equal(new Set(at).size, n);
+  }
+});
+test('징검다리: 틈은 점프로 건널 수 있다 (섬마다 두 칸 안에 다른 섬)', () => {
+  const w = createWorld({ radii: [8, 7, 6, 5], pids: ['a'], map: 'isle' }), sb = worldSb(w), top = sb.layers[0];
+  const seen = new Set(), q = [cellAt(sb, 0, w.players[0].b.x, w.players[0].b.y)]; seen.add(q[0]);
+  while (q.length) { const a = sb.cells[q.pop()]; for (let id = 0; id < top.n; id++) if (!seen.has(id) && w.st[id] === FRESH) { const b = sb.cells[id], p = hexXY(a.q - b.q, a.r - b.r, 1); if (Math.hypot(p.x, p.y) <= 3.6) { seen.add(id); q.push(id); } } }
+  assert.equal(seen.size, w.st.slice(0, top.n).filter((v) => v === FRESH).length);
+});
+test('연습 중 빈 칸으로 가면 가까운 땅으로 돌아온다', () => {
+  const w = createWorld({ radii: [6, 5, 4], pids: ['a'], map: 'donut', practice: true });
+  Object.assign(w.players[0].b, { x: 0, y: 0 });
+  const e = stepWorld(w), sb = worldSb(w), p = w.players[0];
+  assert.equal(e.fall.length, 0);
+  assert.equal(w.st[cellAt(sb, 0, p.b.x, p.b.y)], FRESH);
+});
+test('아이템: 깃털 발은 땅을 안 깨고, 번개 신발은 빨라지고, 4초 뒤 끝난다', () => {
+  const mk = (k) => { const w = createWorld({ radii: [8, 7, 6], pids: ['a'], graceMs: 0, fx: true }); w.itemAt = w.starAt = 1e9; w.items = [{ id: 1, c: cellAt(worldSb(w), 0, w.players[0].b.x, w.players[0].b.y), k, till: 1e9 }]; return w; };
+  let w = mk(0);
+  w.players[0].safeT = 0.06;
+  let e = stepWorld(w);
+  assert.deepEqual(e.fx, [[5, 1, 0]]);
+  assert.equal(packPlayers(w)[0][8], 1);
+  let n = 0; for (let k = 0; k < ticksOf(FX.BUFF_MS) - 2; k++) n += stepWorld(w).stepped.length;
+  assert.equal(n, 0, '깃털 발 동안엔 안 깨짐');
+  for (let k = 0; k < 4; k++) n += stepWorld(w).stepped.length;
+  assert.equal(n, 1); assert.equal(packPlayers(w)[0].length, 8);
+  w = mk(1); stepWorld(w); setInput(w, 0, { x: 1, y: 0 });
+  for (let k = 0; k < 12; k++) stepWorld(w);
+  assert.ok(Math.abs(w.players[0].b.vx - w.mv.VMAX * 1.3) < 1e-6);
+});
+test('별똥별: 표시한 뒤 떨어져 7칸이 바로 사라지고, 밟힘 대기와 겹쳐도 두 번 사라지지 않는다', () => {
+  const w = createWorld({ radii: [6, 5, 4], pids: ['a', 'b'], graceMs: 0, fx: true, seed: 5 }), sb = worldSb(w);
+  w.itemAt = 1e9; w.starAt = 0;
+  let e = stepWorld(w); w.starAt = 1e9;
+  const warn = e.fx.find((x) => x[0] === 6);
+  assert.ok(warn && fxState(w).stars.length === 1);
+  const gone = []; let hit = 0;
+  for (let k = 0; k < warn[2] + 60; k++) { e = stepWorld(w); gone.push(...e.gone); if (e.fx.some((x) => x[0] === 7)) { hit = k + 1; assert.ok([warn[1], ...sb.nbr[warn[1]]].every((id) => w.st[id] === GONE)); } }
+  assert.equal(hit, warn[2]);
+  assert.equal(new Set(gone).size, gone.length);
+});
+test('방 설정: 맵·아이템 정리 · 섞기는 판마다 다른 맵 · 상태에 담겨 복원된다', () => {
+  const S = startGame({ n: 3, extra: { hexMap: 'isle', hexFx: true } });
+  assert.equal(S.g.config.hexMap, 'isle'); assert.equal(S.g.hex.w.map, 'isle');
+  const cd = last(S.sent, 'countdown', 'players') || last(S.sent, 'countdown');
+  assert.equal(cd.hex.map, 'isle'); assert.ok(cd.hex.fx && Array.isArray(cd.hex.fx.items)); assert.ok(cd.hex.tl.includes('2'));
+  const D = startGame({ n: 2, extra: { hexMap: '이상한값' } });
+  assert.equal(D.g.config.hexMap, 'full'); assert.equal(D.g.hexState().fx, null);
+  const M = startGame({ n: 3, sec: 30, extra: { hexMap: 'mix', hexRounds: 3 } });
+  let prev = M.g.hex.w.map; assert.ok(MAP_IDS.includes(prev));
+  for (let k = 0; k < 2; k++) { M.g._hexInit(true); assert.notEqual(M.g.hex.w.map, prev); prev = M.g.hex.w.map; }
+  JSON.parse(JSON.stringify(S.g.hex.w));
 });

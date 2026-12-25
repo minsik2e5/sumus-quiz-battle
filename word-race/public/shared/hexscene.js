@@ -106,6 +106,8 @@ const CSS = `
 .hx-stk{position:absolute;left:0;bottom:50px;transform:translateX(-50%) rotate(-5deg);font:400 34px/1 Ssurround,Pretendard,system-ui,sans-serif;color:#fff;padding:9px 18px 5px;border-radius:18px;white-space:nowrap;box-shadow:0 5px 0 rgba(0,0,0,.14),0 14px 24px -8px rgba(80,40,60,.35);animation:hxStk var(--ms,1400ms) cubic-bezier(.2,1.4,.4,1) forwards;z-index:3}
 .hx-ov.px .hx-stk{font-size:16px;padding:4px 9px 2px;border-radius:10px;bottom:26px}
 .hx-stk.aah{background:#FF9F5A;box-shadow:0 5px 0 #E0502A,0 14px 24px -8px rgba(224,80,42,.45)}
+.hx-stk.g0{background:#25B892;box-shadow:0 5px 0 #14866A,0 14px 24px -8px rgba(20,134,106,.45)}
+.hx-stk.g1{background:#F5A800;box-shadow:0 5px 0 #C27C00,0 14px 24px -8px rgba(194,124,0,.45)}
 .hx-stk.bye{background:#A98BFF;box-shadow:0 5px 0 #8667E6,0 14px 24px -8px rgba(134,103,230,.45)}
 @keyframes hxStk{0%{opacity:0;scale:.2;translate:0 20px}14%{opacity:1;scale:1.2;translate:0 0}26%{scale:1}80%{opacity:1;translate:0 -10px}100%{opacity:0;translate:0 -34px}}
 @media (max-aspect-ratio:16/10){.hx-ov:not(.px) .hx-tag{font-size:38px;padding:6px 22px 4px}.hx-ov.dense:not(.px) .hx-tag{font-size:32px}.hx-ov.many:not(.px) .hx-tag{font-size:27px}.hx-ov:not(.px) .hx-tag.mini{width:26px;height:26px;padding:0}.hx-ov:not(.px) .hx-stk{font-size:40px}}
@@ -207,6 +209,7 @@ export function createHexScene(container, opts = {}) {
   let shadowDirty = true;
   const sunk = [];
   function disposeBoard() {
+    if (sb) clearFx();
     lg.forEach(g => g.removeFromParent()); blocks.forEach(bl => bl.forEach(b => b.im.dispose())); lg = []; blocks = []; cm = []; ci = [];
   }
   function buildBoard(radii) {
@@ -483,6 +486,7 @@ export function createHexScene(container, opts = {}) {
         if (p.g.length > 6) camShake = Math.max(camShake, .12);
       }
       for (const e of p.ev) {
+        if (e[0] >= 4) { fxEvent(e, p.k); continue; }
         const c = byIdx(e[1]);
         if (e[0] === 1 && c) { if (aliveN() <= 14) sticker(c, 'aah', '으아~!', 1100); sf('wrong', 500, { vol: .5 }); }
         else if (e[0] === 2) sf('land', 120);
@@ -518,7 +522,7 @@ export function createHexScene(container, opts = {}) {
   // 한 친구의 지금 행: 기록에서 rt 앞뒤 두 틱을 섞는다 (내 캐릭터는 setSelf 값)
   function rowFor(c) {
     if (self && self.i === c.i && self.s) {
-      const s = self.s; return { x: s.x, z: s.y, mode: s.mode | 0, layer: s.layer | 0, prog: clamp(s.prog || 0, 0, 1), vx: s.vx || 0, vz: s.vy || 0 };
+      const s = self.s; return { x: s.x, z: s.y, mode: s.mode | 0, layer: s.layer | 0, prog: clamp(s.prog || 0, 0, 1), vx: s.vx || 0, vz: s.vy || 0, fl: s.fl | 0 };
     }
     if (c.i < 0 || !hist.length) return null;
     let b = hist.length - 1;
@@ -534,10 +538,10 @@ export function createHexScene(container, opts = {}) {
     let prog = 0;
     if (mode === 2) prog = lerp(ra[5], rb[4] === 2 ? rb[5] : 100, f) / 100;
     else if (mode === 1) prog = lerp(ra[5], rb[4] === 1 ? rb[5] : 100, f) / 100;
-    return { x: lerp(ra[1], rb[1], fx) / 100, z: lerp(ra[2], rb[2], fx) / 100, mode, layer: f < .999 ? ra[3] : rb[3], prog, vx: lerp(ra[6], rb[6], f) / 100, vz: lerp(ra[7], rb[7], f) / 100 };
+    return { x: lerp(ra[1], rb[1], fx) / 100, z: lerp(ra[2], rb[2], fx) / 100, mode, layer: f < .999 ? ra[3] : rb[3], prog, vx: lerp(ra[6], rb[6], f) / 100, vz: lerp(ra[7], rb[7], f) / 100, fl: rb[8] | 0 };
   }
   function applyRow(c, r, dt) {
-    c.x = r.x; c.z = r.z; c.layer = r.layer;
+    c.x = r.x; c.z = r.z; c.layer = r.layer; c.fl = r.fl;
     if (r.mode !== c.rmode) onModeChange(c, c.rmode, r.mode);
     c.rmode = r.mode;
     let h = Y(r.layer), hop = 0;
@@ -625,6 +629,90 @@ export function createHexScene(container, opts = {}) {
       sp.scale.set(s, s, 1);
       sp.position.set(c.x + u.ox, c.y + c.hop + c.topY * c.gscale + .6 + p * 2.4, c.z + u.oz);
     }
+  }
+
+  /* ================= 아이템 · 별똥별 (서버 사건 ev 4~7) ================= */
+  // 모양은 우리가 그린 것: 깃털(민트) · 번개(노랑) 이 방울 안에서 돈다. 별똥별은 빨간 원(찰수록 곧 떨어짐) + 하늘에서 내려오는 별
+  const FXC = ['#3FD6AE', '#FFC629'], fxCol = FXC.map(c => new T.Color(c)), STAR_C = new T.Color('#FFD84A'), HOT = new T.Color('#FF7A4D');
+  const fxItems = new Map(), fxStars = new Map(), itemPool = [[], []], starPool = [];
+  let FXG = null, starSeen = false;
+  function fxGeo() {
+    if (FXG) return FXG;
+    const poly = pts => { const sh = new T.Shape(); pts.forEach((q, i) => i ? sh.lineTo(q[0], q[1]) : sh.moveTo(q[0], q[1])); sh.closePath(); return sh; };
+    const up = g => { g.rotateX(Math.PI / 2); return O(g); };
+    const f = new T.Shape(); f.moveTo(-.06, -.5); f.quadraticCurveTo(.5, -.3, .42, .3); f.quadraticCurveTo(.34, .66, .06, .8); f.quadraticCurveTo(-.4, .5, -.4, .02); f.lineTo(-.2, .02); f.lineTo(-.4, -.2); f.quadraticCurveTo(-.3, -.42, -.06, -.5); f.closePath();
+    const st = []; for (let i = 0; i < 10; i++) { const a = i / 10 * 6.2832 + 1.5708, r = i % 2 ? .52 : 1.1; st.push([Math.cos(a) * r, Math.sin(a) * r]); }
+    const toon = c => O(new T.MeshToonMaterial({ color: c, gradientMap: k.grad }));
+    const flat = (c, o) => O(new T.MeshBasicMaterial({ color: c, transparent: true, opacity: o, depthWrite: false }));
+    return FXG = {
+      icon: [up(extrude(f, .26, .06, 1, 4)), up(extrude(poly([[.14, .8], [-.46, -.1], [-.06, -.1], [-.16, -.8], [.46, .14], [.06, .14]]), .3, .05, 1, 1))],
+      quill: up(extrude(poly([[-.1, -.86], [0, -.86], [.1, .5], [.02, .5]]), .34, .02, 1, 1)), star: up(extrude(poly(st), .5, .12, 1, 1)),
+      bub: O(k.sph(12)), disc: O(new T.CircleGeometry(1, 36).rotateX(-Math.PI / 2)), ring: O(new T.RingGeometry(.88, 1, 40).rotateX(-Math.PI / 2)),
+      toon: [toon(FXC[0]), toon(FXC[1])], white: toon('#FFFFFF'), starM: toon('#FFD84A'),
+      glow: [flat(FXC[0], .5), flat(FXC[1], .5)], bubM: [flat('#D6FFF2', .34), flat('#FFF3C4', .34)], red: flat('#FF3D63', .26), red2: flat('#FF3D63', .95), hot: flat('#FF3D63', .5),
+    };
+  }
+  const mesh = (g, m, order2) => { const o = new T.Mesh(g, m); if (order2) o.renderOrder = order2; return o; };
+  function addItem(id, c, kind, instant) {
+    if (!sb || c < 0 || c >= sb.n || fxItems.has(id)) return;
+    const G = fxGeo(); let o = itemPool[kind].pop();
+    if (!o) {
+      o = new T.Group(); const spin = new T.Group(); o.userData.spin = spin; o.add(spin); spin.add(mesh(G.icon[kind], G.toon[kind]));
+      if (!kind) { spin.add(mesh(G.quill, G.white)); spin.rotation.z = -.4; }
+      const bub = mesh(G.bub, G.bubM[kind], 4); bub.scale.setScalar(1.08); bub.position.y = 0; o.userData.bub = bub; spin.parent.add(bub);
+      const gl = mesh(G.disc, G.glow[kind], 2); gl.scale.setScalar(.95); o.userData.gl = gl; scene.add(gl);
+      scene.add(o);
+    }
+    o.position.set(cellX[c], Y(sb.cells[c].layer) + 1.35, cellZ[c]); o.userData.gl.position.set(cellX[c], Y(sb.cells[c].layer) + .1, cellZ[c]);
+    fxItems.set(id, { o, c, kind, t: instant ? 1 : 0, ph: Math.random() * 6 });
+  }
+  function dropItem(id, pop) {
+    const it = fxItems.get(id); if (!it) return; fxItems.delete(id);
+    it.o.visible = it.o.userData.gl.visible = false; itemPool[it.kind].push(it.o);
+    if (pop && inFx(cellX[it.c], cellZ[it.c])) for (let j = 0; j < 9; j++) { const a = j / 9 * 6.28; puff(cellX[it.c], Y(sb.cells[it.c].layer) + 1.2, cellZ[it.c], rnd(.12, .22), Math.cos(a) * 3, rnd(.5, 3), Math.sin(a) * 3, rnd(.4, .7), j % 2 ? fxCol[it.kind] : WHITE, 4, .6); }
+  }
+  function addStar(c, k0, k1) {
+    if (!sb || c < 0 || c >= sb.n || fxStars.has(c)) return;
+    const G = fxGeo(); let o = starPool.pop();
+    if (!o) { o = { a: mesh(G.disc, G.red, 2), b: mesh(G.disc, G.hot, 3), r: mesh(G.ring, G.red2, 3), s: mesh(G.star, G.starM) }; for (const kk of ['a', 'b', 'r', 's']) scene.add(o[kk]); o.s.scale.setScalar(1.25); }
+    const y = Y(sb.cells[c].layer); let h = .09; for (const kk of ['a', 'b', 'r']) { o[kk].position.set(cellX[c], y + h, cellZ[c]); o[kk].visible = true; h += .015; }
+    o.a.scale.setScalar(2.7); o.s.visible = false; fxStars.set(c, { o, c, k0, k1, y });
+    if (!starSeen) { starSeen = true; emit('star', {}); }
+  }
+  function dropStar(c, hit) {
+    const s = fxStars.get(c); if (!s) return; fxStars.delete(c); for (const kk of ['a', 'b', 'r', 's']) s.o[kk].visible = false; starPool.push(s.o);
+    const x = cellX[c], z = cellZ[c];
+    if (!hit || !inFx(x, z)) return;
+    dustRing(x, s.y, z, 14, 1.7);
+    for (let j = 0; j < 12; j++) { const a = j / 12 * 6.28; puff(x, s.y + .6, z, rnd(.16, .3), Math.cos(a) * rnd(3, 6), rnd(2, 5), Math.sin(a) * rnd(3, 6), rnd(.5, .9), j % 3 ? STAR_C : HOT, 8, .5); }
+    camShake = Math.max(camShake, camTarget ? .28 * clamp(1 - Math.hypot(x - camTarget.x, z - camTarget.z) / 14, 0, 1) : .16);
+    sf('bossHit', 160, { vol: .7 });
+  }
+  function clearFx() { [...fxItems.keys()].forEach(id => dropItem(id)); [...fxStars.keys()].forEach(c => dropStar(c)); }
+  function fxEvent(e, k0) {
+    if (e[0] === 4) addItem(e[1], e[2], e[3] ? 1 : 0);
+    else if (e[0] === 5) { const it = fxItems.get(e[1]), c = e[2] >= 0 ? byIdx(e[2]) : null; dropItem(e[1], !!c); if (c && it) { sticker(c, 'g' + it.kind, it.kind ? '번개 신발!' : '깃털 발!', 1300); c.av.bounce?.(.4); sf('item', 160, { vol: .7 }); } }
+    else if (e[0] === 6) { addStar(e[1], k0, k0 + e[2]); sf('whoosh', 400, { vol: .5 }); }
+    else if (e[0] === 7) dropStar(e[1], true);
+  }
+  function tickFx(dt) {
+    fxItems.forEach(it => {
+      const u = it.o.userData, l = sb.cells[it.c].layer, on = !sunk[l] && V.tl[it.c] !== 2 && inFx(cellX[it.c], cellZ[it.c]);
+      it.o.visible = u.gl.visible = on; if (!on) return;
+      it.t = Math.min(1, it.t + dt * 2.6); const s = easeOut(it.t) * (mode0 === 'host' ? 1.3 : 1);
+      it.o.scale.setScalar(s); it.o.position.y = Y(l) + 1.35 * s + Math.sin(clock * 2.6 + it.ph) * .12; u.spin.rotation.y = Math.atan2(cam.position.x - it.o.position.x, cam.position.z - it.o.position.z) + Math.sin(clock * 2.2 + it.ph) * .6;   // 늘 카메라 쪽을 보며 살랑
+      u.gl.scale.setScalar(s * (.9 + .08 * Math.sin(clock * 5 + it.ph)));
+    });
+    fxStars.forEach(s => {
+      const o = s.o, p = (rt - s.k0) / Math.max(1, s.k1 - s.k0), on = p >= -.1 && !sunk[sb.cells[s.c].layer] && inFx(cellX[s.c], cellZ[s.c]);
+      if (p > 1.6) { dropStar(s.c); return; }
+      o.a.visible = o.b.visible = o.r.visible = on; if (!on) { o.s.visible = false; return; }
+      const q = clamp(p, 0, 1); o.b.scale.setScalar(Math.max(.01, 2.7 * q)); o.r.scale.setScalar(2.78 * (1 + .05 * Math.sin(clock * (10 + q * 16))));
+      const f = (p - .55) / .45; o.s.visible = f > 0; if (f <= 0) return;
+      const up2 = Math.max(0, 1 - f), x = cellX[s.c] + up2 * 6, y = s.y + .8 + up2 * 17, z = cellZ[s.c] - up2 * 4;
+      o.s.position.set(x, y, z); o.s.rotation.set(clock * 7, 0, clock * 9);
+      if ((s.tr = (s.tr || 0) + dt) > (QC.low ? .05 : .025)) { s.tr = 0; puff(x + rnd(-.3, .3), y + .4, z + rnd(-.3, .3), rnd(.18, .36), rnd(.4, 1.4), rnd(1, 3), rnd(-1, 0), rnd(.3, .55), Math.random() < .5 ? STAR_C : HOT, 0, -.4); }
+    });
   }
 
   /* ================= 화면 틀 · 카메라 ================= */
@@ -774,6 +862,7 @@ export function createHexScene(container, opts = {}) {
       rt = Math.min(rt, latestK);
     }
     playPending();
+    if (sb) tickFx(dt);
     tickCells(tnow); tickParts(sdt); tickEmotes(dt);
     if (tnow - sinkT > 300) { sinkT = tnow; checkSink(false); }
     stepSink(tnow);
@@ -815,6 +904,10 @@ export function createHexScene(container, opts = {}) {
       c.av.walk = c.rmode === 0 ? run : 0; c.av.air = c.rmode === 1 ? 1 : 0;
       c.root.position.set(c.x, c.y + c.hop, c.z);
       if (!lod) c.av.tick(sdt, clock);
+      if (c.fl && c.rmode < 2 && tnow > (c.fxAt || 0)) {   // 아이템 효과: 발밑에 색 반짝이
+        c.fxAt = tnow + (QC.low ? 130 : 70); const fk = c.fl === 3 ? (Math.random() < .5 ? 0 : 1) : c.fl - 1, a = Math.random() * 6.28;
+        puff(c.x + Math.cos(a) * .55, c.y + c.hop + .15, c.z + Math.sin(a) * .55, rnd(.12, .22), -c.dx * c.speed * .15, rnd(.6, 1.6), -c.dz * c.speed * .15, rnd(.4, .7), fxCol[fk], 0, .2);
+      }
       // 바닥 그림자 · (아래층이면) 위치 고리
       const gy = c.rmode === 2 ? c.ground : Y(c.layer), hh = clamp(c.y + c.hop - gy, 0, 8), sc = gs * Math.max(.3, 1 - hh * .1);
       if (gs > .05 && !c.outAnim && bi < blobIM.userData.cap) { _bq.identity(); _bp.set(c.x, gy + .035, c.z); _bs.set(sc, 1, sc); _bm.compose(_bp, _bq, _bs); blobIM.setMatrixAt(bi++, _bm); }
@@ -951,6 +1044,13 @@ export function createHexScene(container, opts = {}) {
     },
     setBoard(radii, tl) { if (!radii) return; H.radii = radii; winter = wantWinter(); setSkyBg(); buildBoard(radii); if (tl) setAllCells(tl); },
     setTiles(tl) { setAllCells(tl); },
+    // hexState.fx {items:[[번호,칸,종류]], stars:[[칸,남은 틱]]} | null — 새 판·새로고침 때 통째로 맞춘다 (placeRows 뒤에)
+    setFx(fx, tick = 0) {
+      clearFx(); starSeen = false; if (!fx || !sb) return;
+      fxGeo();
+      for (const it of fx.items || []) addItem(it[0], it[1], it[2] ? 1 : 0, true);
+      for (const s of fx.stars || []) addStar(s[0], tick - 20, tick + s[1]);
+    },
     // hexState.pl 로 친구 자리를 놓고 보간 기록을 이 한 장으로 다시 시작한다 (카운트다운 · 새로고침 복원)
     placeRows(pl, tick = 0) {
       const rows = rowsOf(pl); hist = [{ k: tick, rows }]; pending = []; latestK = tick; rt = tick; haveTick = false;

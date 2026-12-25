@@ -1643,3 +1643,4 @@ body.r43 .shb-b { gap: 10px; } body.r43 .shb-b .btn { height: 64px; font-size: 2
   html.sheet-print #sheetPrint { position: static; visibility: visible; }
   html.sheet-print .sh-page { break-after: page; } html.sheet-print .sh-page:last-child { break-after: auto; }
 }
+.sx-lbk { align-items: center; } .sx-lbk > span { font: 800 22px var(--f-body); color: var(--sub); margin-right: 4px; } body.r43 .sx-lbk > span { font-size: 19px; }

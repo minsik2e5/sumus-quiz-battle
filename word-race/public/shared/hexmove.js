@@ -24,6 +24,10 @@ export const LEVEL_MV = {
 };
 export const levelMV = (level) => ({ ...MV, ...(LEVEL_MV[level] || {}) });
 
+/** 번개 신발: 달리기만 1.3배 (점프는 그대로). 서버와 폰 예측이 같은 값을 쓴다 */
+const fastC = new WeakMap();
+export function fastMV(P) { let f = fastC.get(P); if (!f) { f = { ...P, VMAX: P.VMAX * 1.3, ACC: P.ACC * 1.3 }; fastC.set(P, f); } return f; }
+
 /** 몸 상태 하나 만들기 */
 export const newBody = (x = 0, y = 0) => ({ x, y, vx: 0, vy: 0, jt: 0, jcd: 0, jbuf: 0, fx: 0, fy: 1 });
 

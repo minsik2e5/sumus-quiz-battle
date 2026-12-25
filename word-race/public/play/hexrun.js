@@ -3,7 +3,7 @@
 // 이동 물리는 서버와 같은 /shared/hexmove.js — 폰이 매 프레임 같은 계산으로 내 캐릭터를 먼저 움직이고, 서버 위치(100ms마다)가 오면 부드럽게 맞춘다.
 // 그림은 캔버스 한 장(타일 수십 개 + 점 몇 개)이라 오래된 폰에서도 가볍다.
 import { stackBoard, hexXY } from '/shared/hex.js';
-import { MV, newBody, stepBody, xyToHex, clampInput } from '/shared/hexmove.js';
+import { MV, newBody, fastMV, stepBody, xyToHex, clampInput } from '/shared/hexmove.js';
 import { cachedAvatar, colorHex } from './avatar.js';
 import { TEAM_COLORS, TEAM_NAMES } from '/shared/protocol.js';
 import { logError } from '/shared/errlog.js';
@@ -46,7 +46,7 @@ export function createHexrun(ctx) {
     alive: 0, start: 0, durMs: 90000, tickMs: 50, stepMs: 800, fallMs: 520, startAt: 0, running: false, over: null,
     ms: 0, msAt: 0,
     layer: 0, b: newBody(), fall: null, hist: [], age: 0.04, L: 0.14,
-    stat: { n: 0, sum: 0, max: 0, snaps: 0 }, others: new Map(), squash: 0, air: false, cam: { x: 0, y: 0 }, camSnap: true, ringP: 0,
+    stat: { n: 0, sum: 0, max: 0, snaps: 0 }, others: new Map(), items: new Map(), stars: new Map(), fl: 0, buffT: [0, 0], buffMs: 4000, hasFx: false, map: 'full', squash: 0, air: false, cam: { x: 0, y: 0 }, camSnap: true, ringP: 0,
   };
   S.hex = H;
   try { if (/[?&]dbg\b/.test(location.search)) window.__hexDbg = H; } catch { /* 점검용 */ }
@@ -63,6 +63,7 @@ export function createHexrun(ctx) {
   H.diag = DG; H.in = null;
   H.r3 = R3; H.team = null; H.emotes = []; H.crew = []; H.watch = -1;
 
+  const FX_NAME = ['깃털 발', '번개 신발'], FX_SAY = ['깃털 발! 땅이 안 깨져요', '번개 신발! 빨라져요'];
   const PV = () => H.mv || MV;                       // 서버가 난이도별로 준 이동 물리 (없으면 기본값)
   const live = () => H.running || H.pre;            // 입력·예측을 하는 때 (진행 중 + 연습/카운트다운)
   const myId = () => (H.sb ? cellOf(H.layer, H.b.x, H.b.y) : -1);
@@ -121,6 +122,10 @@ export function createHexrun(ctx) {
     if (H.me < 0) H.out = true;
     if (typeof b.tl === 'string') applyTl(b.tl);
     H.ready = true;
+    H.map = b.map || 'full'; H.hasFx = !!b.fx; H.buffMs = (b.fx && b.fx.buffMs) || 4000; H.fl = 0; H.buffT = [0, 0];
+    H.items.clear(); H.stars.clear();
+    for (const it of (b.fx && b.fx.items) || []) H.items.set(it[0], { c: it[1], k: it[2] });
+    for (const s of (b.fx && b.fx.stars) || []) H.stars.set(s[0], { t0: clk - 500, t1: clk + s[1] * H.tickMs });
     if (Array.isArray(b.pl)) takePlayers(b.pl, true);
     if (H.out && H.me >= 0 && !H.lastedMs) H.lastedMs = H.ms;
     cache.spec = '';
@@ -145,13 +150,30 @@ export function createHexrun(ctx) {
     for (const q of pl) {
       const i = q[0];
       seen.add(i);
-      if (i === H.me) { serverMe(q, hard); continue; }
+      if (i === H.me) { myFx(q[4] === 3 ? 0 : q[8] | 0); serverMe(q, hard); continue; }
       if (q[4] === 3) { H.others.delete(i); continue; }
       const o = H.others.get(i);
       const v = { x: q[1] / 100, y: q[2] / 100, layer: q[3], mode: q[4], prog: q[5] / 100, vx: q[6] / 100, vy: q[7] / 100, at: clk };
       if (o) { Object.assign(o, v); if (o.layer !== o.dl) { o.dx = v.x; o.dy = v.y; o.dl = v.layer; } }
       else H.others.set(i, { ...v, dx: v.x, dy: v.y, dl: v.layer });
     }
+  }
+
+  /** 내 아이템 효과 (1 깃털 발 · 2 번개 신발): 서버가 위치 줄에 실어 보낸 값 그대로 */
+  function myFx(fl) {
+    for (const k of [0, 1]) if ((fl & (1 << k)) && !(H.fl & (1 << k))) H.buffT[k] = clk;
+    H.fl = fl;
+  }
+  const near2 = (c, d) => H.sb && H.sb.cells[c] && H.sb.cells[c].layer === H.layer && Math.hypot(H.cx[c] - H.b.x, H.cy[c] - H.b.y) < d;
+  function fxEvent(e) {
+    if (e[0] === 4) H.items.set(e[1], { c: e[2], k: e[3] });
+    else if (e[0] === 5) {
+      const it = H.items.get(e[1]); H.items.delete(e[1]);
+      if (it && e[2] === H.me && !spectator()) { H.buffT[it.k] = clk; say(FX_SAY[it.k], 1500, 'fx' + it.k); snd('item', { vol: 0.8 }); hap('item'); }
+    } else if (e[0] === 6) {
+      H.stars.set(e[1], { t0: clk, t1: clk + e[2] * H.tickMs });
+      if (!spectator() && near2(e[1], 5.5)) { say(near2(e[1], 3.4) ? '별똥별! 피해요!' : '근처에 별똥별!', 1100, 'warn'); snd('whoosh', { vol: 0.5 }); hap('tick'); }
+    } else if (e[0] === 7) { H.stars.delete(e[1]); if (near2(e[1], 7)) { snd('bossHit', { vol: 0.6 }); if (!spectator()) hap('tap'); } }
   }
 
   function histAt(t) {
@@ -261,6 +283,7 @@ export function createHexrun(ctx) {
     const ageMs = H.age * 1000 + 30;
     const st = H.st;
     for (const id of m.s || []) { if (st[id] === 0) { st[id] = 1; H.stepAt[id] = clk - ageMs; } H.mine[id] = 0; unconf.delete(id); }
+    for (const e of m.ev || []) if (e[0] >= 4) fxEvent(e);
     let near = false;
     for (const id of m.g || []) {
       if (st[id] === 2) continue;
@@ -333,6 +356,7 @@ export function createHexrun(ctx) {
 </header>
 <div class="hx-mapwrap" id="hxMapWrap">
   <div class="hx-note" id="hxNote" hidden></div>
+  <div class="hx-buffs" id="hxBuffs"></div>
   <div class="hx-rule card" id="hxRule" hidden></div>
   <div class="hx-count display" id="hxCount" hidden></div>
   <div class="hx-card" id="hxCard"><canvas id="hxMap" aria-label="내 주변 지도"></canvas><div class="hx-msg" id="hxMsg"></div></div>
@@ -355,7 +379,7 @@ export function createHexrun(ctx) {
   <div class="hx-stick" id="hxStick"><div class="hx-base" id="hxBase"><i class="hx-knob" id="hxKnob"></i></div><span class="hx-hint">여기를 눌러 움직여요</span></div>
   <div class="hx-jumpz" id="hxJumpZ"><button class="hx-jump" id="hxJump" type="button" aria-label="점프"><span class="hx-cd"></span><span class="hx-jl">${icon('arrow-big-up', '', 2.6)}<b class="display">점프</b></span></button></div>
 </div>`;
-    for (const id of ['hxMe', 'hxLog', 'hxLogClose', 'hxLogPre', 'hxLogSend', 'hxFloor', 'hxTeam', 'hxRound', 'hxNote', 'hxRule', 'hxCount', 'hxEmo', 'hxCorner', 'hxWatch', 'hxPrev', 'hxNext', 'hxWName', 'hxCheers', 'hxAlive', 'hxTime', 'hxMapWrap', 'hxCard', 'hxMap', 'hxMsg', 'hxSpec', 'hxPad', 'hxStick', 'hxBase', 'hxKnob', 'hxJumpZ', 'hxJump']) E[id] = $(id);
+    for (const id of ['hxMe', 'hxLog', 'hxLogClose', 'hxLogPre', 'hxLogSend', 'hxFloor', 'hxTeam', 'hxRound', 'hxNote', 'hxBuffs', 'hxRule', 'hxCount', 'hxEmo', 'hxCorner', 'hxWatch', 'hxPrev', 'hxNext', 'hxWName', 'hxCheers', 'hxAlive', 'hxTime', 'hxMapWrap', 'hxCard', 'hxMap', 'hxMsg', 'hxSpec', 'hxPad', 'hxStick', 'hxBase', 'hxKnob', 'hxJumpZ', 'hxJump']) E[id] = $(id);
     E.stickZone = E.hxStick; E.jumpZone = E.hxJumpZ; E.jumpBtn = E.hxJump; E.g = E.hxMap.getContext('2d'); E.U = 18; E.w = 300; E.h = 300; E.dpr = 1;
     bindControls();
     H.in = IN;
@@ -583,7 +607,7 @@ export function createHexrun(ctx) {
     while (rem > 1e-6 && !H.fall) {
       const d = Math.min(0.05, rem); rem -= d;
       const wasAir = b.jt > 0;
-      if (stepBody(b, inp, d, PV())) { snd('jump', { vol: 0.6 }); hap('select'); H.air = true; }
+      if (stepBody(b, inp, d, H.fl & 2 ? fastMV(PV()) : PV())) { snd('jump', { vol: 0.6 }); hap('select'); H.air = true; }
       if (wasAir && b.jt <= 0) { H.air = false; H.squash = 1; snd('land', { vol: 0.5 }); hap('tap'); }
       stepOn();
     }
@@ -597,10 +621,18 @@ export function createHexrun(ctx) {
   /** 발 아래: 멀쩡하면 밟힘으로 먼저 표시, 사라졌거나 판 밖이면 먼저 떨어지기 시작 (서버가 곧 확정) */
   function stepOn() {
     const b = H.b;
-    if (H.pre || b.jt > 0 || H.fall) return;   // 연습 중엔 땅이 안 깨진다
+    if (b.jt > 0 || H.fall) return;
     const id = myId();
+    if (H.pre) {   // 연습 중엔 땅이 안 깨진다. 빈 곳·판 밖이면 서버와 똑같이 제일 가까운 땅으로 돌아온다
+      if (id < 0 || H.st[id] === 2) {
+        let best = -1, bd = 1e9; const lo = H.sb.off[H.layer], hi = lo + H.sb.layers[H.layer].n;
+        for (let c = lo; c < hi; c++) { if (H.st[c] === 2) continue; const d = (H.cx[c] - b.x) ** 2 + (H.cy[c] - b.y) ** 2; if (d < bd) { bd = d; best = c; } }
+        if (best >= 0) { b.x = H.cx[best]; b.y = H.cy[best]; b.vx = b.vy = 0; }
+      }
+      return;
+    }
     if (id < 0 || H.st[id] === 2) { startFall(H.layer, b.x, b.y, 0, true); return; }
-    if (H.st[id] === 0) {
+    if (H.st[id] === 0 && !(H.fl & 1)) {
       H.st[id] = 1; H.stepAt[id] = clk; H.mine[id] = 1; unconf.add(id);
       snd('step', { vol: 0.5 });   // 발소리(작게)
     }
@@ -644,6 +676,10 @@ export function createHexrun(ctx) {
     if (cdv !== cache.cd) { cache.cd = cdv; E.jumpBtn.style.setProperty('--cd', String(cdv)); }
     const rd = H.b.jcd <= 0 && H.b.jt <= 0;
     if (rd !== cache.ready) { cache.ready = rd; E.jumpBtn.classList.toggle('ready', rd); }
+    // 아이템 효과: 남은 시간 막대
+    const bf = out ? 0 : H.fl;
+    if (bf !== cache.bf) { cache.bf = bf; E.hxBuffs.innerHTML = [0, 1].filter((k) => bf & (1 << k)).map((k) => `<span class="b${k}">${FX_NAME[k]}<i data-k="${k}"></i></span>`).join(''); }
+    if (bf) for (const el of E.hxBuffs.querySelectorAll('i')) el.style.transform = `scaleX(${clamp(1 - (clk - H.buffT[+el.dataset.k]) / H.buffMs, 0, 1).toFixed(3)})`;
     if (out) paintSpec(true);
     // 관전 바: 친구 이름 · 번호, 응원 쿨타임
     const wv = out && R3.on;
@@ -674,7 +710,7 @@ export function createHexrun(ctx) {
     let rule = '', cnt = '';
     if (pre) {
       const t = now();
-      if (t < H.practiceUntil) rule = `<b>연습 ${Math.ceil((H.practiceUntil - t) / 1000)}초</b><span>밟으면 사라져요 · 서 있지 마요 · 점프로 건너요</span>`;
+      if (t < H.practiceUntil) rule = `<b>연습 ${Math.ceil((H.practiceUntil - t) / 1000)}초</b><span>밟으면 사라져요 · 서 있지 마요 · 점프로 건너요${H.hasFx ? '<br>방울은 먹고, 빨간 원은 피해요' : ''}</span>`;
       else { const left = H.goAt - t; cnt = left > 0 ? String(Math.min(3, Math.ceil(left / 1000))) : '시작!'; }
     }
     if (rule !== cache.rule) { cache.rule = rule; E.hxRule.hidden = !rule; E.hxRule.innerHTML = rule; }
@@ -788,6 +824,9 @@ export function createHexrun(ctx) {
         if (p > 0.55) { hexPath(g, px + jx, py + jy, R * sc); g.strokeStyle = '#FF6B8E'; g.lineWidth = Math.max(2, U * 0.12); g.stroke(); }
       }
     }
+    // 3-2) 아이템 · 별똥별
+    for (const it of H.items.values()) if (sb.cells[it.c].layer === lay && H.st[it.c] !== 2) { const x = ox + H.cx[it.c] * U, y = oy + H.cy[it.c] * U; g.beginPath(); g.arc(x, y, R * 0.55, 0, 6.3); g.fillStyle = it.k ? '#FFC629' : '#3FD6AE'; g.fill(); g.lineWidth = Math.max(2, U * 0.12); g.strokeStyle = '#fff'; g.stroke(); }
+    for (const [c, s] of H.stars) if (sb.cells[c].layer === lay) { const x = ox + H.cx[c] * U, y = oy + H.cy[c] * U, p = clamp((clk - s.t0) / Math.max(1, s.t1 - s.t0), 0, 1); g.beginPath(); g.arc(x, y, 2.7 * U, 0, 6.3); g.strokeStyle = '#FF3D63'; g.lineWidth = Math.max(3, U * 0.2); g.stroke(); g.beginPath(); g.arc(x, y, 2.7 * U * p, 0, 6.3); g.fillStyle = 'rgba(255,61,99,.35)'; g.fill(); }
     // 4) 캐릭터 (아래에 있는 것이 위에 겹치게)
     const ents = [];
     for (const [i, o] of H.others) if (o.layer === lay && o.mode !== 3) ents.push({ y: o.dy, o, i });
@@ -923,6 +962,7 @@ export function createHexrun(ctx) {
       if (force || R3.boardKey !== H.key) { sc.setBoard(b.radii, typeof b.tl === 'string' ? b.tl : undefined); R3.boardKey = H.key; }
       else if (typeof b.tl === 'string') sc.setTiles(b.tl);
       if (Array.isArray(b.pl)) sc.placeRows(b.pl, b.tick || 0);
+      sc.setFx(b.fx, b.tick || 0);
       if (H.running || H.pre) sc.setRunning(true);
       sc.setPaused(!!S.paused);
       setQuality(R3.q);
@@ -976,7 +1016,7 @@ export function createHexrun(ctx) {
     }
     const mode = fall ? 2 : b.jt > 0 ? 1 : 0;
     const prog = fall ? (fall.prog || 0) : b.jt > 0 ? clamp(1 - b.jt / PV().JUMP_T, 0, 1) : 0;
-    sc.setSelf(H.me, { x: b.x, y: b.y, layer: H.layer, mode, prog, vx: b.vx, vy: b.vy });
+    sc.setSelf(H.me, { x: b.x, y: b.y, layer: H.layer, mode, prog, vx: b.vx, vy: b.vy, fl: H.fl });
     const spf = clamp(sp / PV().VMAX, 0, 1.2);
     // 카메라는 내 뒤: 카메라가 있는 방위 = 보는 방향의 반대
     sc.setCamera({ mode: 'chase', follow: H.me, yaw: Math.atan2(-Math.cos(R3.camA), -Math.sin(R3.camA)), fov: reduced ? 48 : 48 + spf * 6 + (b.jt > 0 ? 3 : 0), shake: reduced ? 0 : 0.5 + spf * 0.5 });

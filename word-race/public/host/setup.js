@@ -28,7 +28,7 @@ const DEFAULTS = {
   //          | boss(협동 보스전: 반 전체가 까먹구름 공격, 개인전으로 진행, 중간 순위·마지막 2배 없음)
   style: 'classic', lives: 2, revive: true,   // tile(사라지는 땅): 탈락 뒤 부활 가능 여부
   hexSec: 90,   // hexrun(땅 없애기): 한 판 길이(초) 60 | 90 | 120
-  level: 'normal', hexPractice: true, hexRounds: 1,   // hexrun: 난이도 easy|normal|hard · 시작 전 연습 10초 · 몇 판 합산(1|3|5)
+  level: 'normal', hexPractice: true, hexRounds: 1, hexMap: 'mix', hexFx: true,   // hexrun: 난이도 easy|normal|hard · 시작 전 연습 10초 · 몇 판 합산(1|3|5)
   // 시즌 스킨 (모든 수업 공통): season = auto | off | winter, examDate = 시험 날짜 'YYYY-MM-DD' 또는 ''
   season: 'auto', examDate: '',
 };
@@ -44,6 +44,7 @@ const AREA_IC = { word: 'abc', gram: 'text-grammar', pass: 'file-text', quiz: 'b
 const STYLES = ['classic', 'bell', 'race', 'boss', 'tile', 'hexrun'];
 const HEX_SECS = [60, 90, 120];
 const HEX_ROUNDS = [1, 3, 5];
+const HEX_MAPS = [['mix', '섞기'], ['full', '기본'], ['donut', '도넛'], ['isle', '징검다리']];   // 땅 없애기 맵 (섞기 = 판마다 바뀜)
 const HEX_LEVELS = [['easy', '쉬움'], ['normal', '보통'], ['hard', '어려움']];
 const styleOf = v => (STYLES.includes(v) ? v : 'classic');
 // 게임 방식 4개 (아이콘 · 색 · 한 줄 설명)
@@ -519,6 +520,7 @@ export function createSetup(root, { books, trivia, triviaCats, defaultTime, onCh
     return { ...c, t, total, mins, mix: S.mixOrder, mode: bell || race || boss || tile ? 'solo' : S.mode, teamCount: S.teamCount, className: className(), style: styleOf(S.style), lives: S.lives, revive: S.revive !== false };
   }
   const hexLevelOf = () => (HEX_LEVELS.some(l => l[0] === S.level) ? S.level : 'normal');
+  const hexMapOf = () => (HEX_MAPS.some(l => l[0] === S.hexMap) ? S.hexMap : 'mix');
   const hexLevelName = () => HEX_LEVELS.find(l => l[0] === hexLevelOf())[1];
   const hexRoundsOf = () => (HEX_ROUNDS.includes(+S.hexRounds) ? +S.hexRounds : 1);
   const hexSecOf = () => (HEX_SECS.includes(+S.hexSec) ? +S.hexSec : 90);
@@ -575,6 +577,7 @@ export function createSetup(root, { books, trivia, triviaCats, defaultTime, onCh
         <div class="sx-t">${hexLevelName()}${S.mode === 'team' ? ` · 팀전 ${S.teamCount}팀` : ''} · ${hexSecOf()}초${hexRoundsOf() > 1 ? ` × ${hexRoundsOf()}판` : ''} · 약 ${c.mins}분${cn ? ' · ' + esc(cn) : ''}</div>
         <div class="sx-kinds">${HEX_SECS.map(v => `<button class="kc ${hexSecOf() === v ? 'on' : ''}" data-set="hexSec" data-v="${v}">${v}초</button>`).join('')}</div>
         <div class="sx-kinds">${HEX_LEVELS.map(([id, nm]) => `<button class="kc ${hexLevelOf() === id ? 'on' : ''}" data-set="level" data-v='"${id}"'>${nm}</button>`).join('')}</div>
+        <div class="sx-kinds sx-lbk"><span>맵</span>${HEX_MAPS.map(([id, nm]) => `<button class="kc ${hexMapOf() === id ? 'on' : ''}" data-set="hexMap" data-v='"${id}"'>${nm}</button>`).join('')}</div>
         </div>
         <div class="sx-bot">
         <button class="btn pink go-btn" data-act="lobby">대기실 열기${icon('play')}</button>
@@ -667,6 +670,8 @@ export function createSetup(root, { books, trivia, triviaCats, defaultTime, onCh
       ${hexrun ? row('난이도', seg('level', HEX_LEVELS)) : ''}
       ${hexrun ? row('참가', seg('mode', [['solo', '개인전', 'user'], ['team', '팀전', 'users']])) : ''}
       ${hexrun && S.mode === 'team' ? row('팀 수', seg('teamCount', [[2, '2팀'], [3, '3팀'], [4, '4팀']])) + row('배정', seg('teamPick', [['auto', '자동'], ['choose', '학생이 고르기']])) : ''}
+      ${hexrun ? row('맵', seg('hexMap', HEX_MAPS)) : ''}
+      ${hexrun ? row('아이템 · 별똥별', tog('hexFx')) : ''}
       ${hexrun ? row('몇 판 합산', seg('hexRounds', HEX_ROUNDS.map(v => [v, v === 1 ? '한 판' : v + '판']))) : ''}
       ${hexrun ? row('시작 전 연습 10초', tog('hexPractice')) : ''}
       ${hexrun ? '' : row('문제 순서', seg('order', [['random', '섞기', 'arrows-shuffle'], ['sequential', '번호순', 'list-numbers']]))}
@@ -1215,7 +1220,7 @@ export function createSetup(root, { books, trivia, triviaCats, defaultTime, onCh
   function buildConfig() {
     if (S.style === 'hexrun') {   // 땅 없애기: 영어 문제 없음 (단어·문법·상식 모두 비움)
       return {
-        style: 'hexrun', hexSec: hexSecOf(), level: hexLevelOf(), hexPractice: S.hexPractice !== false, hexRounds: hexRoundsOf(), mode: S.mode === 'team' ? 'team' : 'solo', teamCount: S.teamCount, teamPick: S.teamPick, lives: 2, revive: false, kinds: ['mc_en_ko'], order: 'sequential', count: 0,
+        style: 'hexrun', hexSec: hexSecOf(), level: hexLevelOf(), hexPractice: S.hexPractice !== false, hexMap: hexMapOf(), hexFx: S.hexFx !== false, hexRounds: hexRoundsOf(), mode: S.mode === 'team' ? 'team' : 'solo', teamCount: S.teamCount, teamPick: S.teamPick, lives: 2, revive: false, kinds: ['mc_en_ko'], order: 'sequential', count: 0,
         words: [], pool: [], trivia: [], triviaEvery: 0, boardEvery: 0, auto: false, grammar: [], grammarMode: 'off', grammarCount: 0, passageCount: 0,
         season: ['off', 'winter'].includes(S.season) ? S.season : 'auto', examDate: /^\d{4}-\d{2}-\d{2}$/.test(S.examDate || '') ? S.examDate : '',
         academy: tToken && S.classId
