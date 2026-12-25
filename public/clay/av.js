@@ -22,6 +22,7 @@ window.AV = (() => {
     happy: { mood: 'happy' },
     wow: { mood: 'wow' },
     sad: { mood: 'sad' },
+    clap: { mood: 'happy' },   // 손뼉 (시상식 맨 앞줄). 바탕 그림은 happy 를 그대로 쓰고 팔 두 장만 따로 → plain()
   };
   // 손동작: 자세마다 팔 그림 몇 장을 더 구워 두고 차례로 넘겨 보여 준다 (점토 인형극처럼). arms = [왼팔 들기, 왼팔 앞뒤, 오른팔 들기, 오른팔 앞뒤]
   //   선생님 화면(마우스 있는 PC)만 기본으로 켠다. 휴대폰은 그림 수·메모리를 아끼려고 예전처럼 한 장 (AV.anim = true 로 켤 수 있음).
@@ -30,6 +31,7 @@ window.AV = (() => {
     happy: { fps: 7, seq: [0, 1, 2, 1], f: [{ arms: [1.7, .15, 3.0, -.15], lz: -.12 }, { arms: [2.4, 0, 2.4, 0] }, { arms: [3.0, -.15, 1.7, .15], lz: .12 }] },
     wow: { fps: 7, seq: [0, 1], f: [{ arms: [1.0, -.35, 1.5, -.35] }, { arms: [1.5, -.35, 1.0, -.35] }] },
     sad: { fps: 2, seq: [0, 1], f: [{ arms: [.05, -.35, .15, -.25], lz: -.02 }, { arms: [.15, -.25, .05, -.35], lz: .02 }] },
+    clap: { fps: 9, seq: [0, 1], f: [{ arms: [1.35, -.95, 1.35, -.95] }, { arms: [1.0, -.45, 1.0, -.45] }] },
     back: { fps: 8, seq: [0, 1, 2, 1], f: [{ arms: [.75, 1.1, .75, -1.1], lz: -.05 }, { arms: [.6, 0, .6, 0] }, { arms: [.75, -1.1, .75, 1.1], lz: .05 }] },
   };
 
@@ -38,7 +40,7 @@ window.AV = (() => {
   // 옆모습의 손동작 = 걷는 팔 (앞뒤로 흔들기 두 장)
   const WALK = { fps: 6, seq: [0, 1], f: [{ arms: [.45, .95, .45, -.95], lz: -.04 }, { arms: [.45, -.95, .45, .95], lz: .04 }] };
   const split = (pose) => { const [b, i] = pose.split('#'), [p, v] = b.split('@'); return { p, v, i }; };
-  const plain = (pose) => (pose.endsWith('@-20') ? pose.slice(0, -4) : pose);
+  const plain = (pose) => (pose === 'clap' ? 'happy' : pose.endsWith('@-20') ? pose.slice(0, -4) : pose);
   const animOf = (pose) => { const { p, v } = split(pose); return v ? WALK : ANIM[p]; };
   /** 몸 방향에 맞는 자세 이름. was = 지난번에 돌려준 이름(주면 경계에서 두 그림이 번갈아 깜빡이지 않음) */
   function turn(pose, yaw, was) {

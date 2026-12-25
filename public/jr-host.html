@@ -1176,7 +1176,7 @@ function showEnd(fresh) {
   const stageLbl = (x) => x.alive ? (r.why === 'clear' ? '완주' : '생존') : `${x.outStage}단계 탈락`;
   const num = (n) => (+n || 0).toLocaleString('ko-KR');
   CEREMONY.show({
-    badge: `PART 3 · 단체 줄넘기 · ${(r.mode || phase.mode) === 'life' ? '하트 3개' : '걸리면 탈락'}`, title, subtitle: sub,
+    badge: `PART 3 · 단체 줄넘기 · ${(r.mode || phase.mode) === 'life' ? '하트 3개' : '걸리면 탈락'}`, title, subtitle: sub, ask: r.why === 'last' ? '최후의 1인은' : '줄넘기 왕은', awards: r.awards,
     ranking: rk.map(x => ({ id: x.id, name: x.name, color: x.color, av: x.av, main: stageLbl(x),
       stats: [`${num(x.score)}점`, `PERFECT ${x.perfect}`, `최고 콤보 ${x.best}`, `점프 ${x.jumps}`] })),
     buttons: [{ label: '한 판 더', primary: true, onClick: playAgain }, { label: '설정 바꾸기', onClick: changeSettings }],

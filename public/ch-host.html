@@ -152,14 +152,13 @@ function showEnd(fresh) {
   const win = rk.filter(x => x.alive);
   HK.ceremony({
     badge: 'PART 7 · 의자 뺏기',
-    title: win.length === 1 ? `🐚 ${win[0].name} 우승!` : win.length ? `🐚 ${win.length}명 생존!` : '🐚 의자 뺏기 끝!',
-    subtitle: `${r.rounds}판 · 오래 앉아 남은 순서 (같으면 빨리 앉은 사람)`,
+    title: win.length === 1 ? `🐚 ${win[0].name} 우승!` : win.length ? `🐚 ${win.length}명 생존!` : '🐚 의자 뺏기 끝!', ask: '🐚 끝까지 앉은 친구는',
+    subtitle: `${win.length > 1 ? `${win.length}명 생존 · ` : ''}${r.rounds}판 · 오래 앉아 남은 순서 (같으면 빨리 앉은 사람)`,
     ranking: rk.map(x => ({ id: x.id, name: x.name, color: x.color, av: x.av,
       main: x.alive ? '끝까지 앉음' : x.late ? '중간 입장' : `${x.outRound}판 ${x.why === 'early' ? '반칙 탈락' : '탈락'}`,
       tag: x.alive ? '우승' : null, tagColor: '#f2a91b',
       stats: [`가장 빨리 ${x.best != null ? (x.best / 1000).toFixed(2) + '초' : '-'}`, `평균 ${x.avg ? (x.avg / 1000).toFixed(2) + '초' : '-'}`, `먼저 누름 ${x.earlies}`] })),
   }, fresh);
-  if (fresh) { HK.sfx('whistleEnd'); setTimeout(() => HK.sfx('win'), 500); }
 }
 function syncEnts(list) {
   roster = list;

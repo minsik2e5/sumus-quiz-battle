@@ -600,7 +600,7 @@ function showEnd(fresh) { // 시상식: /ceremony.js
   CEREMONY.show({
     parent: '#game',
     badge: `PART 1 · 퀴즈쇼 · ${survival ? '서바이벌' : '점수전'}`, title, subtitle,
-    podium: survival ? Math.min(3, surv.length) : 3,
+    podium: survival ? Math.min(3, surv.length) : 3, ask: survival && surv.length === 1 ? '최후의 생존자는' : '오늘의 퀴즈왕은', awards: r.awards,
     ranking: rk.map(x => ({ id: x.id, name: x.name, color: x.color, av: x.av, main: `${(+x.score || 0).toLocaleString('ko-KR')}점`,
       tag: survival ? (sv.has(x.id) ? '생존' : '탈락') : '',
       stats: [x.correct != null ? `정답 ${x.correct}개` : ''] })),

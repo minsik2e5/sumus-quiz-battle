@@ -57,7 +57,7 @@
         const i = (m.standings || []).findIndex(s => s.id === id), s = m.standings[i];
         const say = () => showToast(`🏆 리그 <b>+${e.pts}점</b>${r.counted ? '' : ' (반영 안 됨)'}<br><span style="font-weight:700;font-size:13px">누적 ${s ? s.total : 0}점 · 지금 ${i + 1}위 / ${m.standings.length}명</span>`, 5000);
         // 끝났다는 신호(phase)와 거의 같이 오므로 잠깐 뒤에 본다: 발표를 기다리는 중이면 발표 1초 뒤, 아니면 예전처럼 2.5초 뒤
-        const R = window.REVEAL; if (!R) setTimeout(say, 2500); else if (R.on) R.after(1000, say); else R.after(300, () => R.after(R.on ? 1000 : Math.max(2200, R.ms(mgFin(r)) + 700), say));
+        const R = window.REVEAL; if (!R) setTimeout(say, 2500); else if (R.on) R.after(1000, say); else R.after(300, () => R.after(R.on ? 1000 : Math.max(2200, R.ms(mgFin(r), 1000) + 700), say));
       }
     } catch (e) {}
   });

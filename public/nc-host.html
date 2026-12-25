@@ -172,14 +172,13 @@ function showEnd(fresh) {
   const alive = rk.filter(x => x.alive);
   HK.ceremony({
     badge: `PART 6 · 눈치게임 · ${life ? '하트 3개' : '탈락전'}`,
-    title: alive.length === 1 ? `👀 ${alive[0].name} 우승!` : alive.length ? `👀 ${alive.length}명 생존!` : '👀 눈치 대결 끝!',
-    subtitle: `${r.rounds}판 · 오래 살아남은 순서 (같으면 점수)`,
+    title: alive.length === 1 ? `👀 ${alive[0].name} 우승!` : alive.length ? `👀 ${alive.length}명 생존!` : '👀 눈치 대결 끝!', ask: '👀 눈치왕은',
+    subtitle: `${alive.length > 1 ? `${alive.length}명 생존 · ` : ''}${r.rounds}판 · 오래 살아남은 순서 (같으면 점수)`,
     ranking: rk.map(x => ({ id: x.id, name: x.name, color: x.color, av: x.av,
       main: x.alive ? (life ? `생존 ${'❤️'.repeat(Math.max(0, x.hearts))}` : '끝까지 생존') : x.late ? '중간 입장' : `${x.outRound}판에서 탈락`,
       tag: x.alive ? '생존' : null, tagColor: '#1fb36b',
       stats: [`${x.score}점`, `성공 ${x.survived}판`, `💥 ${x.crashes}`, `최고 숫자 ${x.best || '-'}`] })),
   }, fresh);
-  if (fresh) { HK.sfx('whistleEnd'); setTimeout(() => HK.sfx('win'), 500); }
 }
 
 /* ── 캐릭터 ── */

@@ -155,14 +155,13 @@ function showEnd(fresh) {
   const r = HK.phase.result || { ranking: [] }, rk = r.ranking || [];
   HK.ceremony({
     badge: 'PART 8 · 반응속도 결투',
-    title: rk[0] ? `⚡ ${rk[0].name} 우승!` : '⚡ 결투 끝!',
+    title: rk[0] ? `⚡ ${rk[0].name} 우승!` : '⚡ 결투 끝!', ask: '⚡ 가장 빠른 손은',
     subtitle: r.final ? `결승 ${r.finalNames.join(' vs ')} · 그다음은 오래 남은 순서` : `${r.rounds}판 · 오래 남은 순서`,
     ranking: rk.map((x, i) => ({ id: x.id, name: x.name, color: x.color, av: x.av,
       main: x.best != null ? `최고 ${secs(x.best)}` : '기록 없음',
       tag: x.finalist ? (i === 0 ? '결승 승' : '결승') : null, tagColor: '#f2a91b',
       stats: [x.finalist ? `결승 ${x.duelWins}승` : x.late ? '중간 입장' : x.outRound ? `${x.outRound}판 탈락` : '생존', `평균 ${x.avg != null ? secs(x.avg) : '-'}`, `부정 출발 ${x.falses}`] })),
   }, fresh);
-  if (fresh) { HK.sfx('whistleEnd'); setTimeout(() => HK.sfx('win'), 500); }
 }
 function syncEnts(list) {
   roster = list;

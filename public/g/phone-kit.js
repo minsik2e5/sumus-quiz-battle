@@ -213,7 +213,7 @@ window.PK = (() => {
       if (p.phase !== 'ready') { clearInterval(cdT); $('#pkCount').textContent = ''; }
       if (p.phase === 'end' && p.result) { if (prev !== 'end' && prev !== 'none') { sfx('win'); buzz([60, 40, 120]); } }
       const end = () => { const r = PK.phase.phase === 'end' && PK.phase.result; if (r && !(window.REVEAL && REVEAL.on)) endCard(r); else $('#pkEnd').classList.add('hidden'); };
-      if (window.REVEAL) REVEAL.phase(p.phase, prev, ((p.result || {}).ranking || []).length, 900, end); // 900 = host-kit.js 가 시상식 전에 쉬는 시간
+      if (window.REVEAL) REVEAL.phase(p.phase, prev, ((p.result || {}).ranking || []).length, 1000, end); // 1000 = 「그만!」
       end();
       try { o.onPhase && o.onPhase(p, prev); } catch (e) { report('onPhase ' + (e && e.stack || e)); }
     });

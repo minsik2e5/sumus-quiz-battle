@@ -5,7 +5,7 @@
 // - 새로고침·재입장으로 끝 화면에 들어왔거나 시상대가 없으면(0명) 기다리지 않음
 // - 다음 판·대기실·다른 게임으로 바뀌면 기다리던 것을 모두 버림 (예전 카드가 나중에 떠서 게임을 가리지 않게)
 window.REVEAL = (() => {
-  const WIN = [0, 2.1, 3.85, 4.95]; // 시상대 0~3명일 때 1등이 나오는 시각(초) = ceremony.js timeline() 의 reveal[1]
+  const WIN = [0, 2.1, 3.2, 3.95]; // 시상대 0~3명일 때 1등이 나오는 시각(초) = ceremony.js timeline() 의 win (한 판이 끝난 뒤에는 「그만!」 1초가 더 있음 = delay 1000)
   const ms = (podium, delay) => { const w = WIN[Math.max(0, Math.min(3, podium | 0))]; return w ? Math.min(6000, (delay || 0) + w * 1000 + 250) : 0; };
   let timer = 0, el = null, lost = false, todo = [], later = [];
   function hide() { clearTimeout(timer); timer = 0; if (el) { el.remove(); el = null; } }

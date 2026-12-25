@@ -358,12 +358,11 @@ function showEnd(fresh) {
   const r = HK.phase.result || { ranking: [] }, rk = r.ranking || [];
   HK.ceremony({
     badge: `PART 10 · 그림 맞히기 · ${LANG[r.cfg.lang]}`,
-    title: rk[0] ? `${rk[0].name} 1등!` : '끝!',
+    title: rk[0] ? `${rk[0].name} 1등!` : '끝!', ask: '그림 박사는',
     subtitle: '그린 단어: ' + (r.log || []).map(l => l.word).join(' · '),
     ranking: rk.map(x => ({ id: x.id, name: x.name, color: x.color, av: x.av, main: `${x.score}점`,
       stats: [`맞힘 ${x.hits}`, x.fastest != null ? `최고 ${(x.fastest / 1000).toFixed(1)}초` : '', x.drew ? `그림 +${x.drawPts}` : ''].filter(Boolean) })),
   }, fresh);
-  if (fresh) HK.sfx('win');
 }
 
 /* 배경 + 타이머 */

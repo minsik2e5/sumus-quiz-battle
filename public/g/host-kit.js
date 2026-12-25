@@ -260,7 +260,7 @@ window.HK = (() => {
     if (!window.CEREMONY) return;
     CEREMONY.show(Object.assign({
       buttons: [{ label: '한 판 더', primary: true, onClick: () => { HK.socket.emit(HK.opts.kind + ':reset'); setTimeout(start, 400); } }, { label: '설정 바꾸기', onClick: () => HK.socket.emit(HK.opts.kind + ':reset') }],
-      sound: true, muted: () => HK.muted, instant: !fresh, delay: fresh ? 900 : 0,
+      sound: true, muted: () => HK.muted, instant: !fresh, awards: ((HK.phase || {}).result || {}).awards,
     }, o));
   }
   const hostAct = (k, data, ack) => HK.socket.emit(HK.opts.kind + ':h', Object.assign({ k }, data || {}), ack || (() => {}));

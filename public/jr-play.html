@@ -315,7 +315,7 @@ on('jr:phase', (p) => {
   }
   if (ph !== 'play' && ph !== 'ready') cancelPending();
   if (ph === 'end' && prev !== 'end') { if (!document.hidden) sfx('end'); }
-  REVEAL.phase(ph, prev, ((phase.result || {}).ranking || []).length, 0, renderUI); // 결과는 선생님 화면에서 1등이 나온 뒤에
+  REVEAL.phase(ph, prev, ((phase.result || {}).ranking || []).length, 1000, renderUI); // 결과는 선생님 화면에서 1등이 나온 뒤에
   renderUI();
 });
 on('jr:roster', (l) => {

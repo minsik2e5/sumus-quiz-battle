@@ -165,12 +165,11 @@ function showEnd(fresh) {
   const w = r.winner, t = w != null ? TEAM[w] : null;
   HK.ceremony({
     badge: `PART 5 · 줄다리기 · ${quiz ? '영어 모드' : '영차 모드'}`,
-    title: t ? `${t.e} ${t.name} 팀 승리!` : '무승부!',
+    title: t ? `${t.e} ${t.name} 팀 승리!` : '무승부!', ask: t ? `${t.e} ${t.name} 팀 승리! MVP는` : '무승부! MVP는',
     subtitle: `${(r.wins || [0, 0])[0]} : ${(r.wins || [0, 0])[1]} · 팀 안에서 많이 당긴 순서`,
     ranking: rk.map(x => ({ id: x.id, name: x.name, color: x.color, av: x.av, main: `힘 ${x.power}`, tag: `${TEAM[x.team].name} 팀`, tagColor: TEAM[x.team].d,
       stats: quiz ? [`정답 ${x.correct}`, `오답 ${x.wrong}`, `최고 연속 ${x.best}`] : [`PERFECT ${x.perfect}`, `GOOD ${x.good}`, `MISS ${x.miss}`, `최고 콤보 ${x.best}`] })),
   }, fresh);
-  if (fresh) HK.sfx('whistleEnd');
 }
 
 /* ── 캐릭터 ── */

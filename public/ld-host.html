@@ -130,12 +130,11 @@ function showEnd(fresh) {
   const r = HK.phase.result || { ranking: [] }, rk = r.ranking || [], w = r.winner, t = w != null ? TEAM[w] : null;
   HK.ceremony({
     badge: `PART 9 · 섬 땅따먹기 · ${r.cfg.teams}팀`,
-    title: t ? `${t.e} ${t.name} 팀 승리!` : '무승부!',
+    title: t ? `${t.e} ${t.name} 팀 승리!` : '무승부!', ask: t ? `${t.e} ${t.name} 팀 승리! 땅 부자는` : '무승부! 땅 부자는',
     subtitle: (r.counts || []).map((c, i) => `${TEAM[i].name} ${c}칸`).join(' · ') + ' · 팀 안에서 많이 칠한 순서',
     ranking: rk.map(x => ({ id: x.id, name: x.name, color: x.color, av: x.av, main: `${x.caps}칸 차지`, tag: `${TEAM[x.team].name} 팀`, tagColor: TEAM[x.team].d,
       stats: [`뺏기 ${x.steals}`, `튼튼하게 ${x.ups}`, `탭 ${x.taps}`] })),
   }, fresh);
-  if (fresh) { HK.sfx('whistleEnd'); setTimeout(() => HK.sfx('win'), 500); }
 }
 
 /* ── 그리기 ── */

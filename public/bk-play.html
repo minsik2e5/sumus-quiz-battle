@@ -334,7 +334,7 @@ on('bk:phase', (p) => {
   }
   if (ph === 'play' && prev !== 'play') levelN = p.level || 0;
   if (ph === 'end' && prev !== 'end' && prev !== 'none' && !document.hidden) sfx('whistle');
-  REVEAL.phase(ph, prev, ((phase.result || {}).ranking || []).length, (phase.result || {}).why === 'time' ? 0 : 1000, renderUI); // 결과는 선생님 화면에서 1등이 나온 뒤에 (시간이 다 된 판 말고는 휘슬 1초가 먼저)
+  REVEAL.phase(ph, prev, ((phase.result || {}).ranking || []).length, 1000, renderUI); // 결과는 선생님 화면에서 1등이 나온 뒤에 (1000 = 「그만!」)
   renderUI();
 });
 on('bk:roster', (l) => {

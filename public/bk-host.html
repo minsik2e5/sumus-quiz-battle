@@ -195,7 +195,7 @@ const snap = new Map();      // bk:s 스냅샷 (IQ.applyState)
 const ents = new Map();      // 화면의 골키퍼
 const shots = new Map();     // 슛 id → shot
 let volleys = [];            // 슛 묶음(슈터 한 명)
-let level = 0, readyAt = 0, cdShown = null, goShown = false, endWhistle = false, lastTick = -1;
+let level = 0, readyAt = 0, cdShown = null, goShown = false, lastTick = -1;
 let vOff = null;             // 서버시각 − performance.now (bk:s 기준, IQ 보간과 같은 방식)
 
 function joined(r) { room = r; setupJoin(r.pin); applyPhase(phase.phase); }
@@ -254,7 +254,7 @@ function applyPhase(prev) {
   $('#timer').classList.toggle('invis', !inGame);
   $('#lb').classList.toggle('hidden', !(inGame || p === 'end'));
   if (p === 'lobby' && prev !== 'lobby') clearPlay();
-  if (p === 'ready' && prev !== 'ready') { clearPlay(); endWhistle = false; lastTick = -1; }
+  if (p === 'ready' && prev !== 'ready') { clearPlay(); lastTick = -1; }
   if (p === 'end' && prev !== 'end') showEnd(prev !== 'none');
   if (p !== 'end') CEREMONY.hide();
   paintSegs(); updateHud(); renderLb(); measureLobby(); placeTop(); lastRoster++;
@@ -1041,7 +1041,6 @@ function hudTick(now) {
       const sec = Math.ceil(rem / 1000); txt = `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`;
       $('#timer').classList.toggle('warn', p === 'play' && sec <= 10);
       if (p === 'play' && sec <= 5 && sec > 0 && sec !== lastTick) { lastTick = sec; if (!document.hidden) sfx('tick'); }
-      if (p === 'play' && rem <= 0 && !endWhistle) { endWhistle = true; if (!document.hidden && now - end < 1500) { sfx('whistleEnd'); showBig('종료!', 1300, '#ffe14d', 'mid'); } }
     } else {
       const el = p === 'play' && phase.playAt ? Math.max(0, now - phase.playAt) : 0, sec = Math.floor(el / 1000);
       txt = `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`;
@@ -1065,15 +1064,13 @@ function showEnd(fresh) {
   else if (r.why === 'time') { title = '철벽 수비! 시간 종료'; sub = `${alive.length}명이 끝까지 살아남았어요`; }
   else if (r.why === 'out') { title = '모두 뚫렸어요 ㅠㅠ'; sub = rk[0] ? `가장 오래 버틴 골키퍼: ${rk[0].name} · ${mmss(rk[0].survived)}` : ''; }
   else { title = '여기까지! 결과 발표'; sub = out ? `생존 ${alive.length}명` : (rk[0] ? `1등 ${rk[0].name} · ${num(rk[0].score)}점` : ''); }
-  const whistle = fresh && (!endWhistle || r.why === 'out'); endWhistle = true;
-  if (whistle) sfx('whistleEnd');
   CEREMONY.show({
     badge: `PART 4 · 바나나킥 · ${out ? '탈락전' : `점수전 ${(r.time || phase.time || 120) / 60}분`}`, title, subtitle: sub,
     ranking: rk.map(x => ({ id: x.id, name: x.name, color: x.color, av: x.av, main: `${num(x.score)}점`,
       tag: out ? (x.alive ? (r.why === 'stop' ? '생존' : '끝까지 생존') : `${mmss(x.survived)} 버팀`) : '', tagColor: x.alive ? '#1fa866' : '#c9405a',
       stats: [`선방 ${x.saves}`, `WOW ${x.perfect}`, `최고 콤보 ${x.best}`, `실점 ${x.goals}`] })),
     buttons: [{ label: '한 판 더', primary: true, onClick: playAgain }, { label: '설정 바꾸기', onClick: changeSettings }],
-    sound: true, muted: () => muted, instant: !fresh, delay: whistle ? 1000 : 0,
+    sound: true, muted: () => muted, instant: !fresh, ask: '최고의 골키퍼는', awards: r.awards,
     charOpts: { glove: '#c8ff3c' },
   });
 }

@@ -215,7 +215,7 @@ function updateStatus() {
 function esc(s) { return String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])); }
 function onPhase(prev) {
   const p = phase.phase;
-  { const r = phase.result || {}; REVEAL.phase(p, prev.phase, r.mode === 'survival' ? (r.survivors || []).length : (r.ranking || []).length, 0, () => onPhase(phase)); } // 선생님 화면에서 1등이 나온 뒤에
+  { const r = phase.result || {}; REVEAL.phase(p, prev.phase, r.mode === 'survival' ? (r.survivors || []).length : (r.ranking || []).length, 1000, () => onPhase(phase)); } // 선생님 화면에서 1등이 나온 뒤에
   $('#endv').classList.toggle('hidden', p !== 'end' || REVEAL.on);
   $('#wait').classList.toggle('hidden', p !== 'lobby');
   $('#qbox').classList.toggle('hidden', !(p === 'question' || p === 'reveal'));
