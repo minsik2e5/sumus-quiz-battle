@@ -333,10 +333,10 @@ html.cer-hold :not(.cer,.cer *){animation-play-state:paused!important}
     for (let y = 0; y < h; y++) { const v = y / h, hw = 0.1 + 0.4 * v, fa = Math.min(1, v * 5) * (1 - 0.62 * v) * (1 - Math.pow(v, 10));
       for (let x = 0; x < w; x++) { const u = Math.abs(x / w - 0.5) / hw, a = u >= 1 ? 0 : Math.pow(Math.cos(u * Math.PI / 2), 1.4) * fa, i = (y * w + x) * 4; id.data[i] = n >> 16; id.data[i + 1] = (n >> 8) & 255; id.data[i + 2] = n & 255; id.data[i + 3] = a * 255; } }
     g.putImageData(id, 0, 0); });
-  const raysOf = () => light('rays', 512, 512, (g) => { // 1등 뒤 햇살 (반지름 안에서 사라짐)
-    g.translate(256, 256);
-    for (let i = 0; i < 16; i++) { g.rotate(Math.PI / 8); const w = i % 2 ? 0.075 : 0.13; g.beginPath(); g.moveTo(0, 0); g.arc(0, 0, 256, -w, w); g.closePath(); g.fillStyle = `rgba(255,226,150,${i % 2 ? 0.55 : 0.9})`; g.fill(); }
-    g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = 'destination-in'; const r = g.createRadialGradient(256, 256, 0, 256, 256, 256); r.addColorStop(0, 'rgba(0,0,0,.95)'); r.addColorStop(0.35, 'rgba(0,0,0,.5)'); r.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = r; g.fillRect(0, 0, 512, 512); });
+  const raysOf = () => light('rays', 1024, 1024, (g) => { // 1등 뒤 햇살: 18줄기, 화면 위 끝까지 (반지름 안에서 사라짐)
+    g.translate(512, 512); g.fillStyle = 'rgb(255,226,158)';
+    for (let i = 0; i < 18; i++) { g.rotate(Math.PI / 9); g.beginPath(); g.moveTo(0, 0); g.arc(0, 0, 512, -0.085, 0.085); g.closePath(); g.fill(); }
+    g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = 'destination-in'; const r = g.createRadialGradient(512, 512, 0, 512, 512, 512); r.addColorStop(0, 'rgba(0,0,0,.95)'); r.addColorStop(0.3, 'rgba(0,0,0,.66)'); r.addColorStop(0.65, 'rgba(0,0,0,.34)'); r.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = r; g.fillRect(0, 0, 1024, 1024); });
   const holeOf = () => light('hole', 256, 256, (g) => { const r = g.createRadialGradient(128, 128, 0, 128, 128, 128); r.addColorStop(0, 'rgba(16,8,58,0)'); r.addColorStop(0.1, 'rgba(16,8,58,.06)'); r.addColorStop(0.3, 'rgba(16,8,58,.72)'); r.addColorStop(0.55, 'rgba(16,8,58,1)'); r.addColorStop(1, 'rgba(16,8,58,1)'); g.fillStyle = r; g.fillRect(0, 0, 256, 256); });
   // (x0, y0) 에서 (x1, y1) 로 비추는 조명. wid = 닿는 곳의 폭
   function beam(g, x0, y0, x1, y1, wid, c, a) {
@@ -597,7 +597,7 @@ html.cer-hold :not(.cer,.cer *){animation-play-state:paused!important}
       for (const r of [2, 3]) if (L.cols[r]) keep('wow' + r, clayPic(S.podium[r - 1], hOf(r), { mood: 'wow', rotY: r === 2 ? .55 : -.55 }, 'dark', DARK_RIM));
     }
     const n = S.awards.length; S.awards.forEach((a, i) => { AV.warm(AV.of(a), ['idle'], false, 200); keep('aw' + i, clayPic(a, S.H * .242, { mood: 'happy', rotY: n < 2 ? 0 : (1 - i * 2 / (n - 1)) * .25, lz: n < 2 ? 0 : (i * 2 / (n - 1) - 1) * .06, arms: n === 3 && i === 1 || n === 1 ? [2.5, 0, 2.5, 0] : i ? [2.9, 0, .8, 0] : [.8, 0, 2.9, 0] }, null)); });
-    for (const e of S.rest) { const av = AV.of(e); AV.sprite(av, 'back', false, false, S.H * .15 * S.DPR, 1); AV.sprite(av, 'happy', false, false, S.H * .12 * S.DPR, 2); if (!S.lite) for (const i of [0, 1]) AV.sprite(av, 'clap#' + i, false, false, S.H * .15 * S.DPR, 3); }
+    for (const e of S.rest) { const av = AV.of(e); AV.sprite(av, 'back', false, false, S.H * .15 * S.DPR, 1); AV.sprite(av, 'happy', false, false, S.H * .12 * S.DPR, 2); if (clapping()) for (const i of [0, 1]) AV.sprite(av, 'clap#' + i, false, false, S.H * .15 * S.DPR, 3); }
     if (window.LIVE3D && L3.want) import('/clay/emotes.js').then((m) => { me.play = m.playEmote; }).catch(() => { });
   }
   function tagHtml(e) {
@@ -690,12 +690,12 @@ html.cer-hold :not(.cer,.cer *){animation-play-state:paused!important}
      사람이 적으면 빈자리는 바다 친구들이 채움 */
   const FANS = ['f_star', 'f_seal', 'f_fish', 'f_crab'];
   function crowdPlan() {
-    const W = S.W, H = S.H, n = S.rest.length, pad = W * 0.02, room = W - pad * 2, names = S.rest.map(e => String(e.name || '')), max = n > 40 ? 0.36 : 0.29;
+    const W = S.W, H = S.H, n = S.rest.length, pad = W * 0.02, room = W - pad * 2, names = S.rest.map(e => String(e.name || '')), tall = W < H, Q = Math.min(H, W * 0.75), max = n > 40 || tall ? 0.36 : 0.29;
     let best = null;
-    if (n) for (let rows = 1; rows <= 4; rows++) {
+    if (n) for (let rows = 1; rows <= (tall ? 7 : 4); rows++) {
       const per = Math.ceil(n / rows); if (rows > 1 && per < 5) break;
-      for (let h = H * 0.116; h > H * 0.035; h *= 0.96) {
-        const fs = clamp(h * 0.185, H * 0.0165, H * 0.021), ww = names.map(x => Math.max(h * 1.04, textW(x, `800 ${fs}px ${BODY}`) + fs * 1.5)), rowH = h * 1.17 + fs * 1.95, band = rows * rowH + H * 0.008;
+      for (let h = H * 0.14; h > Q * 0.035; h *= 0.96) {
+        const fs = clamp(h * 0.185, Q * 0.0165, Q * 0.021), ww = names.map(x => Math.max(h * (rows > 1 ? 1.04 : 1.1), textW(x, `800 ${fs}px ${BODY}`) + fs * 1.5)), rowH = h * 1.17 + fs * 1.95, band = rows * rowH + H * 0.008;
         if (rows > 1 && band > H * max) continue;
         const rr = Array.from({ length: rows }, (_, r) => ww.slice(r * per, (r + 1) * per)); if (rr.some(l => l.reduce((a, b) => a + b, 0) > room)) continue;
         if (!best || h > best.h * 1.06) best = { rows, per, h, fs, ww, rowH, band, rr }; break;
@@ -713,9 +713,30 @@ html.cer-hold :not(.cer,.cer *){animation-play-state:paused!important}
     // 뒷모습: 머리가 겹쳐도 되니 크게, 아래는 화면 밖으로
     const br = n <= 13 ? 1 : n <= 42 ? 2 : 3, order = list.slice().sort((a, b) => a.x - b.x), bn = Math.ceil(n / br), lone = n < 9, bh = Math.min(H * 0.149, W / bn * 1.22);
     order.forEach((p, k) => { const r = k % br, c = Math.floor(k / br); p.bx = lone ? p.x : W * ((c + 0.5 + (br > 1 ? r / br - 0.25 : 0)) / bn); p.bh = bh; p.by = H + bh * 0.2 - (br - 1 - r) * bh * 0.44; p.br = r; p.dl = Math.abs(p.x - W / 2) / W * 0.4; });
-    return { list, back: order.slice().sort((a, b) => a.br - b.br), fans, band, fs: best ? best.fs : 14, fh: H * 0.1 };
+    return { list, back: order.slice().sort((a, b) => a.br - b.br), fans, band, over: best && best.rows === 1 ? best.h * 0.2 : 0, fs: best ? best.fs : 14, fh: H * 0.1 };   // over: 한 줄이면 머리끝이 시상대 아랫단에 조금 겹쳐도 됨 (이름판은 그보다 위)
   }
   const people = () => S.crowd || (S.crowd = crowdPlan());
+  /* 마지막 화면: 버튼 양옆에 반 친구들이 이름표까지 다 들어가면 그 자리. 순위표·이름판·버튼을 가리거나 너무 작아지면 null → 바다 친구들 */
+  function endPlan() {
+    const W = S.W, H = S.H, n = S.rest.length, F = S.fin, B = S.barBox; if (!n || !F || !B || !window.AV) return null;
+    const fs = clamp(H * 0.0165, 12, 20), y = H - fs * 2.05, pad = W * 0.012, names = S.rest.map(e => textW(String(e.name || ''), `800 ${fs}px ${BODY}`) + fs * 1.5);
+    let top = S.tbl.offsetTop + S.tbl.offsetHeight; for (const r of S.order) { const c = F.cols[r]; top = Math.max(top, (F.floor - c.hb + F.bw * 0.085 + F.floor) / 2 + c.ph / 2 + c.pfs * 0.08); }   // 순위표·이름판의 맨 아래
+    const sides = [[pad, B.l - H * 0.012], [B.r + H * 0.012, W - pad]];
+    for (let h = Math.min(H * 0.1, (y - top - H * 0.002) / 0.975); h >= Math.max(40, H * 0.064); h *= 0.95) {
+      const ww = names.map(w => Math.max(w, h * 1.08)), sum = (a, b) => ww.slice(a, b).reduce((p, q) => p + q, 0), R = sides.map(([a, b]) => b - a); let k = -1;
+      for (let i = 0; i <= n; i++) if (sum(0, i) <= R[0] && sum(i, n) <= R[1] && (k < 0 || Math.abs(i - n / 2) < Math.abs(k - n / 2))) k = i;
+      if (k < 0) continue;
+      const list = [], fans = [], fh = Math.min(H * 0.098, h * 1.15), st = fh * 1.12;
+      sides.forEach(([a, b], q) => { // 친구들은 버튼 쪽부터, 남는 바깥 자리는 바다 친구들
+        const i0 = q ? k : 0, i1 = q ? n : k, used = sum(i0, i1), room = Math.floor((b - a - used - (i1 - i0) * h * 0.5) / st), more = room > 1 ? room : 0, gap = Math.min((b - a - used - more * st) / (i1 - i0 + more || 1), h * 0.8), all = used + more * st + gap * (i1 - i0 + more); let x = (a + b) / 2 - all / 2;
+        const sea = () => { for (let j = 0; j < more; j++) { fans.push([x + (st + gap) / 2, fans.length]); x += st + gap; } };
+        if (!q) sea(); for (let i = i0; i < i1; i++) { list.push({ i, x: x + (ww[i] + gap) / 2, w: ww[i] }); x += ww[i] + gap; } if (q) sea();
+      });
+      return { list, fans, h, fh, fs, y, top };
+    }
+    return null;
+  }
+  const endFriends = () => (S.endP === undefined ? (S.endP = endPlan()) : S.endP);
 
   /* ── 배치 ── */
   function obstruction() {
@@ -727,7 +748,7 @@ html.cer-hold :not(.cer,.cer *){animation-play-state:paused!important}
     S.dirty = false;
     const rb = S.root.getBoundingClientRect(), W = Math.max(320, rb.width), H = Math.max(240, rb.height);
     S.W = W; S.H = H; S.DPR = Math.min(2, window.devicePixelRatio || 1) * (S.lite ? 0.7 : 1);
-    S.cv.width = Math.round(W * S.DPR); S.cv.height = Math.round(H * S.DPR); S.words = {}; S.crowd = null; S.lgv = null;
+    S.cv.width = Math.round(W * S.DPR); S.cv.height = Math.round(H * S.DPR); S.words = {}; S.crowd = null; S.endP = undefined; S.lgv = null;
     const nowHead = S.headK; paintHead(headAt(0)); S.headK = nowHead == null ? null : '';   // 자리는 마지막 제목으로 재고, 지금 보일 제목은 다음 장면에서 다시
     const pad = Math.max(14, W * 0.015);
     // 제목: 오른쪽 위 막대와 겹치지 않게
@@ -757,7 +778,7 @@ html.cer-hold :not(.cer,.cer *){animation-play-state:paused!important}
     let slim = 0; S.fit = null; S.tblRect = { x: tblX, y: y0, w: tblW, h: y1 - y0 }; S.tblCenter = !P;
     if (P) {
       const free = hd.textAlign === 'left' && S.headR - H * 0.05 < W / 2 - H * 0.145;   // 제목이 왼쪽 위에 짧게 있으면 가운데 시상대는 더 위까지 씀
-      S.big = S.o.instant ? podLayout(1, y0, y1, W / 2, 1) : podLayout(1, free ? H * 0.07 : y0, Math.min(y1, H * 0.826, H - people().band - H * 0.018), W / 2, 1);
+      S.big = S.o.instant ? podLayout(1, y0, y1, W / 2, 1) : podLayout(1, free ? H * 0.07 : y0, Math.min(y1, H * 0.826, H - people().band - H * 0.018 + people().over), W / 2, 1);
       S.fin = R ? S.big : podLayout(1, y0, y1, W / 2, 1);
       if (R) {
         // ① 위: 시상대(작게) / 아래: 순위표   ② 옆: 왼쪽 시상대 / 오른쪽 순위표 — 더 크게 보이는 쪽
@@ -909,6 +930,9 @@ html.cer-hold :not(.cer,.cer *){animation-play-state:paused!important}
     star: Array.from({ length: 40 }, (_, i) => { const k = i / 40 * 10, j = Math.floor(k), f = k - j, q = (n) => { const a = -Math.PI / 2 + n * Math.PI / 5, r = n % 2 ? 0.46 : 1; return [Math.cos(a) * r, Math.sin(a) * r]; }, A = q(j), B = q(j + 1); return [lerp(A[0], B[0], f), lerp(A[1], B[1], f)]; }),
     heart: Array.from({ length: 40 }, (_, i) => { const a = i / 40 * Math.PI * 2; return [Math.pow(Math.sin(a), 3), -(13 * Math.cos(a) - 5 * Math.cos(2 * a) - 2 * Math.cos(3 * a) - Math.cos(4 * a)) / 16]; }),
   };
+  function bigBang(fx, fy, R, c, loud) { // 1등이 나온 순간의 큰 폭죽: 올라가는 것 없이 바로 터짐 (바깥은 하얀 점)
+    S.sparks.push({ x: S.W * fx, y: S.H * fy, kind: 'ring', big: 1, R: S.H * R, n: 22, rot: rnd() * 6, c, c2: c, life: 0, max: 2.3 }); S.flash = Math.max(S.flash || 0, 0.3); if (loud) SND.pop();
+  }
   function explode(r) {
     const q = rnd(), kind = q < 0.16 ? 'star' : q < 0.3 ? 'heart' : 'ring';
     S.sparks.push({ x: r.x1, y: r.y1, kind, R: S.H * (kind === 'ring' ? 0.105 + rnd() * 0.075 : 0.1 + rnd() * 0.03), n: 20 + ((rnd() * 4) | 0) * 2, rot: rnd() * 6, c: r.c, c2: r.c2, life: 0, max: 1.9 + rnd() * 0.5 });
@@ -926,7 +950,7 @@ html.cer-hold :not(.cer,.cer *){animation-play-state:paused!important}
     }
     for (let i = S.sparks.length - 1; i >= 0; i--) {
       const p = S.sparks[i]; p.life += dt; if (p.life > p.max) { S.sparks.splice(i, 1); continue; }
-      const v = p.life / p.max, e = easeOut(Math.min(1, p.life / 0.75)), R = p.R * e, a = v < 0.55 ? 1 : 1 - (v - 0.55) / 0.45, drop = p.life * p.life * H * 0.012, dot = (1.5 + 1.1 * (1 - v)) * z * (p.R / (H * 0.14));
+      const v = p.life / p.max, e = easeOut(Math.min(1, p.life / (p.big ? 0.5 : 0.75))), R = p.R * e, a = v < 0.55 ? 1 : 1 - (v - 0.55) / 0.45, drop = p.life * p.life * H * 0.012, dot = (p.big ? 3.1 + 0.8 * (1 - v) : (2 + 1.3 * (1 - v)) * (p.R / (H * 0.14))) * z;
       // 번쩍 + 하늘빛, 바다에 비친 빛
       glow(ctx, p.x, p.y, p.R * (1.2 + v), p.c, 0.42 * a * a * (1 - v * 0.6) * dimK);
       glow(ctx, p.x, hz + H * 0.05, p.R * 1.1, p.c, 0.26 * a * (0.8 + 0.2 * Math.sin(p.life * 17)) * dimK, H * 0.09);
@@ -934,11 +958,12 @@ html.cer-hold :not(.cer,.cer *){animation-play-state:paused!important}
       const late = v > 0.5 ? (Math.sin(p.life * 40) > 0 ? 1 : 0.55) : 1; // 끝에는 깜빡깜빡
       ctx.globalAlpha = a * late * dimK;
       const pts = [[], []];
-      if (p.kind === 'ring') for (let s = 0; s < p.n; s++) {
+      if (p.big) for (let s = 0; s < p.n; s++) for (let j = 1; j < 5; j++) { const an = p.rot + s / p.n * Math.PI * 2 + j * 0.14, u = Math.pow(j / 4, 0.8); pts[j === 4 ? 1 : 0].push(p.x + Math.cos(an) * R * u, p.y + Math.sin(an) * R * u + drop * u, dot * (0.52 + 0.12 * j)); }
+      else if (p.kind === 'ring') for (let s = 0; s < p.n; s++) {
         const an = p.rot + s / p.n * Math.PI * 2, k = s % 2 ? 1 : 0.7, ca = Math.cos(an), sa = Math.sin(an);
         for (let j = 0; j < 5; j++) { const u = (j + 2) / 6 * k; pts[s % 2].push(p.x + ca * R * u, p.y + sa * R * u + drop * u, dot * (0.55 + 0.17 * j)); }
       } else { const o = outline[p.kind]; for (const k of [1, 0.62]) o.forEach((q, j) => { if (k < 1 && j % 2) return; pts[k < 1 ? 1 : 0].push(p.x + q[0] * R * k * 0.85, p.y + q[1] * R * k * 0.85 + drop * k, dot * (k < 1 ? 0.85 : 1.15)); }); }
-      pts.forEach((q, j) => { ctx.fillStyle = j ? p.c2 : p.c; ctx.beginPath(); for (let n = 0; n < q.length; n += 3) { ctx.moveTo(q[n] + q[n + 2], q[n + 1]); ctx.arc(q[n], q[n + 1], q[n + 2], 0, 6.29); } ctx.fill(); });
+      pts.forEach((q, j) => { ctx.fillStyle = p.big && j ? '#fff' : j ? p.c2 : p.c; ctx.beginPath(); for (let n = 0; n < q.length; n += 3) { ctx.moveTo(q[n] + q[n + 2], q[n + 1]); ctx.arc(q[n], q[n + 1], q[n + 2], 0, 6.29); } ctx.fill(); });
       ctx.globalCompositeOperation = 'lighter';
     }
     ctx.restore();
@@ -947,7 +972,8 @@ html.cer-hold :not(.cer,.cer *){animation-play-state:paused!important}
     const L = cur(), cx = L ? L.cx[1] : S.W / 2, fy = L ? feetY(L, 1) : S.H * 0.5;
     confetti(cx, fy - (L ? L.s * 1.2 : 0), 200, 2.2); rain(140);
     S.trickleUntil = T() + 6; const me = S;
-    [0.16, 0.84, 0.32, 0.68, 0.5, 0.1, 0.9].forEach((f, i) => setTimeout(() => { if (S === me && !(S.tl.cut != null && T() > S.tl.cut && T() < S.tl.trans)) rocket(loud && i < 5, S.W * (f + (rnd() - 0.5) * 0.06)); }, i * 240));
+    [[0.158, 0.3, 0.135, '#ff86c8', 0], [0.856, 0.3, 0.12, '#7fd0ff', 130], [0.69, 0.18, 0.1, '#ffd35c', 290]].slice(0, S.lite ? 2 : 3).forEach(([x, y, R, c, ms], i) => { const go = () => S === me && bigBang(x, y, R, c, loud && i < 2); ms ? setTimeout(go, ms) : go(); });
+    [0.32, 0.9, 0.1, 0.72, 0.24, 0.84].forEach((f, i) => setTimeout(() => { if (S === me && !(S.tl.cut != null && T() > S.tl.cut && T() < S.tl.trans)) rocket(loud && i < 5, S.W * (f + (rnd() - 0.5) * 0.06)); }, 500 + i * 280));
     S.nextRocket = T() + 2.2;
     S.flash = 0.6;
   }
@@ -1097,7 +1123,7 @@ html.cer-hold :not(.cer,.cer *){animation-play-state:paused!important}
         const [x0, y0, x1, y1] = box, w = S.cv.width, h = S.cv.height;
         for (const r of [[0, 0, w, y0], [0, y1, w, h - y1], [0, y0, x0, y1 - y0], [x1, y0, w - x1, y1 - y0]]) if (r[2] > 0 && r[3] > 0) lay('all', r);
         const r = [x0, y0, x1 - x0, y1 - y0]; lay('bg', r);
-        ctx.save(); ctx.beginPath(); ctx.rect(...r); ctx.clip(); ctx.setTransform(D, 0, 0, D, 0, 0); drawFireworks(ctx, dt, sh ? 1 : 1 - 0.75 * (S.dim || 0)); ctx.restore();
+        ctx.save(); ctx.beginPath(); ctx.rect(...r); ctx.clip(); ctx.setTransform(D, 0, 0, D, 0, 0); drawFireworks(ctx, dt, sh || won ? 1 : 1 - 0.75 * (S.dim || 0)); ctx.restore();
         lay('arch', r);
       }
       ctx.setTransform(D, 0, 0, D, 0, 0);
@@ -1250,8 +1276,8 @@ html.cer-hold :not(.cer,.cer *){animation-play-state:paused!important}
   }
   function addLight(g, a) { g.globalCompositeOperation = 'lighter'; if (a) g.globalAlpha = a; const f = Math.min(1, (S.lfl + S.H * 0.03) / S.H); g.drawImage(S.lc, 0, 0, S.lc.width, S.lc.height * f, 0, 0, S.W, S.H * f); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; }
   function rays(ctx, L, t) { // 1등 뒤 햇살 (천천히 돎)
-    const w = t - S.tl.win, a = Math.min(1, w / 0.6), R = L.s * (2.7 + 0.1 * Math.sin(t * 2)) * (0.6 + 0.4 * easeOut(w / 0.7));
-    ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.translate(L.cx[1], feetY(L, 1) - L.s * 1.2); ctx.rotate(t * 0.16); ctx.globalAlpha = 0.4 * a; ctx.drawImage(raysOf(), -R, -R, R * 2, R * 2); ctx.restore();
+    const w = t - S.tl.win, a = Math.min(1, w / 0.2) * (1 + 0.45 * Math.exp(-w * 2.6)) * lerp(1, 0.62, S.lq || 0), R = S.H * (0.86 + 0.02 * Math.sin(t * 2)) * (0.45 + 0.55 * easeOut(w / 0.5)); // 확 켜졌다가, 발표가 끝나면 은은하게
+    ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.translate(L.cx[1], feetY(L, 1) - L.s * 1.2); ctx.rotate(t * 0.1); ctx.globalAlpha = Math.min(1, 0.46 * a); ctx.drawImage(raysOf(), -R, -R, R * 2, R * 2); ctx.restore();
   }
   function lamps(ctx, R, t, al) { // 등불이 차례로 은은하게
     ctx.save(); ctx.globalCompositeOperation = 'lighter';
@@ -1316,8 +1342,18 @@ html.cer-hold :not(.cer,.cer *){animation-play-state:paused!important}
     const W = S.W, H = S.H, h = H * 0.098, rise = S.done ? 0 : (1 - easeOut((t - S.tl.trans) / 0.5)) * h * 1.6, gap = h * 1.12, l = S.barBox ? S.barBox.l - h * 0.7 : W * 0.3, r = S.barBox ? S.barBox.r + h * 0.7 : W * 0.7, ks = ['f_star', 'f_seal', 'f_fish', 'f_crab'];
     const one = (x, i) => { const sp = won ? 5.2 : 2.6, ph = Math.abs(Math.sin(t * sp + i * 1.3)), up = ph * h * (won ? 0.26 : 0.07), sq = 1 + (1 - ph) * (won ? 0.07 : 0.03), y = H * 0.985 + (i % 2) * h * 0.06 + rise, n = ks[(i * 3 + 1) % 4], hh = h * (n === 'f_crab' ? 0.8 : n === 'f_fish' ? 0.82 : 1);
       glowShadow(ctx, x, y, h * 0.5 * (1 - ph * 0.25), h * 0.1); ctx.save(); ctx.translate(x, y - up); ctx.rotate(Math.sin(t * sp + i * 1.3) * (won ? 0.12 : 0.04)); ctx.scale(sq, 2 - sq); bitC(ctx, n, 0, 0, hh); ctx.restore(); };
+    const E = endFriends(); if (E) return friends(ctx, t, E, rise);
     for (let x = h * 0.75, i = 0; x < l && i < 7; x += gap, i++) one(x, i);
     for (let x = W - h * 0.75, i = 3; x > r && i < 10; x -= gap, i++) one(x, i);
+  }
+  function friends(ctx, t, E, rise) { // 마지막 화면의 반 친구들. 특별상·리그 장면이 없었으면 서 있던 자리에서 그대로 버튼 옆으로
+    const w = t - S.tl.trans, stay = S.tl.cut == null && !S.done && w < 0.5 ? ease(clamp(w / 0.5, 0, 1)) : null, from = stay != null ? new Map(people().list.map(p => [p.i, p])) : null; if (stay != null) rise = 0;
+    for (const [x, k] of E.fans) { const n = ['f_star', 'f_seal', 'f_fish', 'f_crab'][(k * 3 + 1) % 4], ph = Math.abs(Math.sin(t * 5.2 + k * 1.3)), y = S.H * 0.985 + rise, a = stay == null ? 1 : stay; ctx.globalAlpha = a; glowShadow(ctx, x, y, E.fh * 0.5, E.fh * 0.1); ctx.save(); ctx.translate(x, y - ph * E.fh * 0.12); ctx.rotate(Math.sin(t * 5.2 + k) * 0.1); bitC(ctx, n, 0, 0, E.fh * (n === 'f_crab' ? 0.8 : n === 'f_fish' ? 0.82 : 1)); ctx.restore(); ctx.globalAlpha = 1; }
+    for (const p of E.list) {
+      const e = S.rest[p.i], f = from && from.get(p.i), x = f ? lerp(f.x, p.x, stay) : p.x, y = (f ? lerp(f.y, E.y, stay) : E.y) + rise, h = f ? lerp(f.h, E.h, stay) : E.h;
+      const clap = w < 5 || (Math.floor(t / 1.4) + p.i) % 3 === 0; cheer(ctx, e, p.i, x, y, h, t, { hop: 0.05, clap, still: false });
+      const g = pill(String(e.name || ''), E.fs, e.color); ctx.drawImage(g.c, x - g.w / 2, y + E.fs * 0.15, g.w, g.h);
+    }
   }
   function drawBlock(ctx, L, r, t) {
     const m = MET[r], cx = L.cx[r], bw = L.bw, top = blockTop(L, r), bot = L.floor, d = L.dpt;
@@ -1478,8 +1514,14 @@ html.cer-hold :not(.cer,.cer *){animation-play-state:paused!important}
     g.font = font; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#33234f'; g.fillText(tx, m + w / 2, m + h / 2 + fs * 0.05); return (S.words[k] = { c, w: c.width / D, h: c.height / D, tw: w });
   }
   const fanDark = (n) => { const k = 'fan' + n; if (S.words[k]) return S.words[k]; const q = BITS[n], H = S.H * 0.11 * S.DPR, W = H * q[2] / q[3], c = cvs(W, H), g = c.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(BK.bits, ...q, 0, 0, W, H); g.globalCompositeOperation = 'source-atop'; g.fillStyle = 'rgba(52,34,120,.82)'; g.fillRect(0, 0, W, H); const r = rimmed(c, DARK_RIM.c, [5 * S.DPR], 0.7); return (S.words[k] = { c: r.c, m: r.m, w: W, h: H }); };
+  function cheer(ctx, e, id, x, y, h, t, { sx = 1, hop: hk = 0.17, clap = true, still }) { // 앞을 보고 손뼉 치는 친구 한 명 (홀수는 콩콩 뛰면서)
+    const odd = id % 2, q = t * (odd ? 6.4 : 8.6) + id * 1.9, hop = Math.abs(Math.sin(q)), lift = hop * h * (odd ? hk : Math.min(hk, 0.035)), sq = odd ? 1 + (1 - hop) * 0.05 : 1;
+    ctx.globalAlpha = 0.32 * (1 - hop * 0.3); ctx.drawImage(footOf(), x - h * 0.42, y - h * 0.07, h * 0.84, h * 0.15); ctx.globalAlpha = 1;
+    AV.withLook('night', () => AV.draw(ctx, AV.of(e), x, y - lift, h, { pose: clap ? 'clap' : 'happy', sx: sx * sq, sy: 2 - sq, rot: odd ? Math.sin(q * 0.5) * 0.05 : 0, t: t + id * 0.13, still: still || !clap }));
+  }
+  const clapping = () => !S.lite || S.rest.length <= 16; // 느린 PC 에서 사람이 많으면 손뼉 그림은 안 만듦
   function classmates(ctx, t, plain) {
-    const tl = S.tl, out = tl.cut ?? tl.trans, off = clamp((t - out) / 0.32, 0, 1); if (off >= 1) return;
+    const tl = S.tl, out = tl.cut ?? tl.trans, stay = tl.cut == null && !plain && endFriends(), off = stay ? +(t >= out) : clamp((t - out) / 0.32, 0, 1); if (off >= 1) return;
     const C = people(), H = S.H, dy = off * off * H * 0.4, w = t - tl.win, tiles = S.tiles; let made = 0;
     if (!plain) for (const [x, k] of C.fans) { // 바다 친구들
       const n = FANS[k % 4], hh = C.fh * (n === 'f_crab' ? 0.8 : n === 'f_fish' ? 0.82 : 1), go = w > 0, ph = Math.abs(Math.sin(t * (go ? 5.2 : 2.6) + k * 1.3)), y = H * 0.982 + dy;
@@ -1498,9 +1540,7 @@ html.cer-hold :not(.cer,.cer *){animation-play-state:paused!important}
         if (a > 0) stand(ctx, d, x, y, h * 0.92, { a, sx: sx * (2 - bob), sy: bob });
         continue;
       }
-      const odd = id % 2, q = t * (odd ? 6.4 : 8.6) + id * 1.9, hop = Math.abs(Math.sin(q)), lift = hop * h * (odd ? 0.17 : 0.035), sx = u < 1 ? Math.max(0.08, -Math.cos(u * Math.PI)) : 1, sq = odd ? 1 + (1 - hop) * 0.05 : 1;
-      ctx.globalAlpha = 0.32 * (1 - hop * 0.3); ctx.drawImage(footOf(), x - h * 0.42, y - h * 0.07, h * 0.84, h * 0.15); ctx.globalAlpha = 1;
-      AV.withLook('night', () => AV.draw(ctx, av, x, y - lift, h, { pose: odd ? 'happy' : 'clap', sx: sx * sq, sy: 2 - sq, rot: odd ? Math.sin(q * 0.5) * 0.07 : 0, t: t + id * 0.13, still: S.lite }));
+      cheer(ctx, e, id, x, y, h, t, { sx: u < 1 ? Math.max(0.08, -Math.cos(u * Math.PI)) : 1, still: !clapping() });
       if (u >= 1) { const g = pill(String(e.name || ''), C.fs, e.color), a = clamp((w - p.dl - 0.34) / 0.18, 0, 1); ctx.globalAlpha = a; ctx.drawImage(g.c, x - g.w / 2, y + C.fs * 0.2 + (1 - a) * C.fs * 0.5, g.w, g.h); ctx.globalAlpha = 1; }
     }
     S.tick = (S.tick || 0) + 1;
