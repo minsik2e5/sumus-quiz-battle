@@ -764,11 +764,12 @@ html.cer-hold :not(.cer,.cer *){animation-play-state:paused!important}
         const cands = [];
         const wide = W / H >= 1.25; // 넓은 화면은 옆으로 나란히 (시상대가 늘 모래 위)
         const tryV = (k, floor) => { const L = podLayout(k, y0, y1, W / 2, 1), top = y0 + L.used + H * 0.02, rect = { x: tblX, y: top, w: tblW, h: y1 - top }; return { mode: 'v', L, rect, fit: fitTable(rect.w, rect.h, floor) }; };
-        let v = null;
-        for (const k of [1, 0.9, 0.82, 0.75, 0.68]) { const c = tryV(k, F1); if (c.fit) { v = c; break; } }
-        if (!v) for (const k of [0.62, 0.56]) { const c = tryV(k, F2); if (c.fit) { v = c; break; } }
-        if (!v) { v = tryV(0.62, 99); v.fit = fitPaged(v.rect.w, v.rect.h, FP); }
-        if (!wide || (v.fit.pages.length === 1 && y0 + v.L.used >= H * SAND)) cands.push(v);
+        const sand = (k) => !wide || y0 + podLayout(k, y0, y1, W / 2, 1).used >= H * SAND;   // 넓은 화면: 시상대가 모래 위로 뜨면 볼 것도 없음 (글씨 재기가 비싸서 먼저 거름)
+        let v = null, ok = true;
+        for (const k of [1, 0.9, 0.82, 0.75, 0.68]) { if (!(ok = sand(k))) break; const c = tryV(k, F1); if (c.fit) { v = c; break; } }
+        if (!v && ok) for (const k of [0.62, 0.56]) { if (!sand(k)) break; const c = tryV(k, F2); if (c.fit) { v = c; break; } }
+        if (!v && !wide) { v = tryV(0.62, 99); v.fit = fitPaged(v.rect.w, v.rect.h, FP); }
+        if (v) cands.push(v);
         if (!wide && v.fit.pages.length > 1) { const c = tryV(0.5, 99); c.fit = fitTable(c.rect.w, c.rect.h, F2) || fitPaged(c.rect.w, c.rect.h, FP); cands.push(c); }
         // 옆 순위표는 순위·이름·점수만 (작은 기록 칩은 뺌: 뒤에서 안 읽히고 폭만 넓힘) → 풍선 아치의 둥근 윗부분이 다 보이게 그 아래에, 오른쪽 끝에 좁게
         if (wide) for (const cols of [1, 2]) {
@@ -951,7 +952,7 @@ html.cer-hold :not(.cer,.cer *){animation-play-state:paused!important}
     S.flash = 0.6;
   }
   function fire(key, late) {
-    if (S.fired.has(key)) return; S.fired.add(key); if (key === 'win' || key === 'award' || key === 'league') cue(key);
+    if (S.fired.has(key)) return; S.fired.add(key); if (key === 'win' || key === 'award' || key === 'league') { const me = S; setTimeout(() => { if (S === me && !S.done) cue(key); }, 90); }   // 화면에 그려진 뒤에 (폰이 조금이라도 먼저 안 바뀌게)
     const quiet = late || S.seekSilent;
     if (key === 'stop') { if (!quiet) SND.stop(); return; }
     if (key === 'dark') { if (!quiet) SND.dark(); return; }
