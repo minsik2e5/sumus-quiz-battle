@@ -1,4 +1,4 @@
-import { api, esc, num, icon, toast, buttonBusy } from './ui.js';
+import { api, sendFinish, resendHtml, bindResend, esc, num, icon, toast, buttonBusy } from './ui.js';
 import { avatar } from './character.js';
 import { coin } from './emblems.js';
 import { playSound, unlockSound, soundOn, preloadSound } from './sound.js';
@@ -522,17 +522,20 @@ async function finish() {
   const passedIds = new Set(W.walls.slice(0, W.picks.length).filter((x, n) => local.marks[n]).map(x => x.id));
   saveMissed([...missedIds, ...loadMissed().filter(id => !passedIds.has(String(id)))]);
   main('<div class="wl-saving">기록하는 중…</div>');
+  const res = await sendResult();
+  if (W) result(local, res, missedIds);
+}
+async function sendResult() {
   let res = null;
   if (W.id) {
-    try { res = await api('/games/wall/finish', { id: W.id, picks: W.picks }); }
-    catch (err) { res = { paid: false, reason: 'error', error: err.message }; }
-    if (!W) return;
+    res = await sendFinish('/games/wall/finish', { id: W.id, picks: W.picks });
+    if (!W) return res;
     if (res?.stats) Object.assign(W.A.data.stats, res.stats);
     if (typeof res?.points_balance === 'number') W.A.data.stats.points_balance = res.points_balance;
     W.view = { ...W.view, best: res?.best ?? W.view?.best, left: res?.left ?? W.view?.left };
     W.A.data.rewards ||= {}; W.A.data.rewards.wall = W.view;
   }
-  result(local, res, missedIds);
+  return res;
 }
 function result(local, res, missedIds) {
   const stars = res?.stars ?? local.stars, passes = res?.passes ?? local.passes, score = res?.score ?? local.score;
@@ -555,9 +558,10 @@ function result(local, res, missedIds) {
       ${coins || xp ? `<div class="wl-res-gain">${coins ? `<span class="r coin">${coin()}<b>+${num(coins)}</b>${res?.record_coins ? `<small>신기록 +${res.record_coins} 포함</small>` : ''}</span>` : ''}${xp ? `<span class="r xp"><b>+${xp}</b><small>경험치</small></span>` : ''}</div>` : ''}
       ${why ? `<p class="wl-why">${why}</p>` : ''}
       ${missed.length ? `<div class="wl-review"><h3>헷갈린 단어 <small>다음 판에 먼저 나와요</small></h3><div>${missed.map((x, n) => { const [en, ko] = face(x); return `<span style="--i:${n}"><b>${esc(en)}</b><em>${esc(ko)}</em></span>`; }).join('')}</div></div>` : ''}
-      <div class="wl-res-btns"><button type="button" class="yl-cta" data-wl="again">한 판 더</button><button type="button" class="btn full" data-wl="exit">놀이터로</button></div>
+      <div class="wl-res-btns">${resendHtml(res)}<button type="button" class="yl-cta" data-wl="again">한 판 더</button><button type="button" class="btn full" data-wl="exit">놀이터로</button></div>
     </div>
   </section>`);
+  bindResend(document.querySelector('.wl-result'), sendResult, res2 => { if (W) result(local, res2, missedIds); });
   const sc = $('wl-res-score');
   countUp(sc, score, 1100);
   [0, 1, 2].slice(0, stars).forEach(n => later(() => { sfx('stamp', { rate: 1 + n * .08 }); buzz(25); }, n * 180 + 300));

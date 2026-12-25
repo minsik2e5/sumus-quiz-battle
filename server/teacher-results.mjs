@@ -1,6 +1,7 @@
 // V13.261 선생님 화면 2.0 ④ 결과: 시험 · 과제별 목록과 고른 시험 한 개의 내용(보기 전용 GET).
 //
 //   GET /api/teacher/results?school=<학교 id | all>      왼쪽 목록(이번 주 · 지난주)
+//   GET /api/teacher/results?school=…&older=1&page=0     이전 시험 · 과제(지난주보다 먼저 끝난 것, RESULTS_OLDER_PAGE개씩, V13.264)
 //   GET /api/teacher/results/<id>                          오른쪽 내용(응시 · 평균 · 반 평균 흐름 최근 6번 · 많이 틀린 단어 · 결과표)
 //
 // 목록에 오는 것 세 가지(모두 맡은 학교 것만):
@@ -15,9 +16,13 @@
 //   - 많이 틀린 단어는 메인 상태에 남아 있는 답 상세(wrong_details, 일주일 안 기록)만 센다. 보관으로 옮긴 기록(server/session-archive.mjs)은
 //     읽지 않는다(그 기록 수를 details_missing으로 알려 준다).
 //   - 목록 상한 RESULTS_LIST_MAX, 결과표 상한 RESULTS_ROWS_MAX(server/perf-budget.mjs RESPONSE_BUDGET_KB.teacher_results · teacher_result_item).
+import { attemptTotal } from './storage-trim.mjs';
+import { meaningReviewCandidate } from './meaning-review.mjs';
+
 const DAY = 86400000;
 export const RESULTS_CACHE_MS = 60000, RESULTS_CACHE_MAX = 50;
 export const RESULTS_LIST_MAX = 60;      // 목록 줄 상한(이번 주 + 지난주)
+export const RESULTS_OLDER_PAGE = 30;    // 이전 시험 · 과제 한 쪽
 export const RESULTS_ROWS_MAX = 120;     // 결과표 줄 상한(응시 + 미응시)
 export const RESULTS_TREND = 6;          // 반 평균 흐름: 최근 6번
 export const RESULTS_WRONG_TOP = 8;      // 많이 틀린 단어: 위에서 8개
@@ -38,6 +43,11 @@ const endedAt = s => Number(s.ended_at || s.created_at || 0);
 const scoreOf = s => Number.isFinite(Number(s.score)) ? Number(s.score) : (Number(s.total) ? Math.round(Number(s.correct || 0) / Number(s.total) * 100) : 0);
 const avgOf = list => list.length ? Math.round(list.reduce((n, x) => n + x, 0) / list.length) : null;
 const codesKey = codes => [...new Set((codes || []).map(String))].sort((a, b) => a.localeCompare(b, 'en', { numeric: true })).join(',');
+// V13.264 아직 시작 시간이 안 된 시험(예정). 예전에는 "오늘 끝남"으로 보였다.
+const isUpcoming = (e, now) => Number(e.available_at || 0) > now;
+// V13.264 선생님이 볼 뜻쓰기 유사 답안 수: exam-admin.mjs pendingReviewCount와 같은 규칙(그 파일이 이 파일을 불러 쓰므로 여기서 센다).
+const reviewCount = (a, exam) => exam.exam_type === 'write_meaning' && Array.isArray(a.details)
+  ? a.details.filter(d => !d.correct && !d.reviewed_at && meaningReviewCandidate(d.answer, d.meaning)).length : 0;
 const isSelfTest = s => s.run_mode === 'test' && !s.assignment_id;
 // 기록의 반: 기록에 적힌 반(grade), 없으면(옛 기록) 학생의 지금 반.
 const classOfRecord = state => { let map = null; return s => s.grade || (map ??= new Map((state.profiles || []).map(p => [p.id, p.class_name || '']))).get(s.student_id) || ''; };
@@ -61,26 +71,54 @@ export function resultsList(state, teacher, deps, query = {}, now = Date.now()) 
   const scope = String(query.school || '').slice(0, 80);
   const schools = scope === 'all' || !scope ? deps.schools : deps.schools.filter(s => s.id === scope);
   const key = `list|${teacher.id}|${schools.map(s => s.id).join(',')}|${deps.weekStart(now).start}`;
+  if (query.older) {
+    const page = Math.max(0, Math.min(1000, Math.floor(Number(query.page) || 0)));
+    return cached(`${key}|older|${page}`, now, () => computeOlder(state, schools, deps, page, now));
+  }
   return cached(key, now, () => computeList(state, schools, deps, now));
+}
+
+// 목록 한 줄: 선생님 시험 · 과제(이번 주 · 지난주 목록과 이전 목록이 같이 쓴다).
+function examRow(e, school, attempts, now, week) {
+  const latest = latestBy(attempts, a => a.student_id, a => Number(a.submitted_at || 0));
+  const at = Math.min(Number(e.due_at || now), now), upcoming = isUpcoming(e, now);
+  return { id: `exam~${e.id}`, kind: 'exam', title: e.title, school_id: school.id, class_name: e.class_name, range_codes: e.range_codes || [],
+    at, week, live: e.active !== false && !upcoming && Number(e.due_at || 0) > now, ...(upcoming ? { upcoming: true, start_at: Number(e.available_at) } : {}), taken: latest.size, avg: avgOf([...latest.values()].map(a => Number(a.score || 0))) };
+}
+function asgRow(a, school, sessions, now, week) {
+  const by = new Map(); for (const s of sessions) if (Number(s.total)) by.set(s.student_id, (by.get(s.student_id) || 0) + Number(s.total || 0));
+  return { id: `asg~${a.id}`, kind: 'asg', title: a.title, school_id: school.id, class_name: a.class_name, range_codes: a.range_codes || [], at: Math.min(Number(a.due_at || now), now), week,
+    live: a.active !== false && Number(a.due_at || 0) > now, taken: by.size, avg: null, target: Number(a.target_questions || 0), done: [...by.values()].filter(n => n >= Number(a.target_questions || 0)).length };
+}
+// V13.264 이전 시험 · 과제: 지난주보다 먼저 끝난 것. 그 쪽에 나오는 것만 응시 기록을 센다.
+const isOlder = (x, last) => Number(x.due_at || 0) < last;
+function computeOlder(state, schools, { weekStart, sameSchool }, page, now) {
+  const last = weekStart(now).start - 7 * DAY;
+  const pick = (list, kind) => (list || []).filter(x => isOlder(x, last)).map(x => ({ kind, x, school: schoolOfRecord(schools, x, sameSchool) })).filter(r => r.school);
+  const all = [...pick(state.exams, 'exam'), ...pick(state.assignments, 'asg')].sort((a, b) => Number(b.x.due_at || 0) - Number(a.x.due_at || 0));
+  const shown = all.slice(page * RESULTS_OLDER_PAGE, (page + 1) * RESULTS_OLDER_PAGE);
+  const byOwner = new Map(shown.map(r => [r.x.id, []]));
+  for (const a of state.examAttempts || []) if (a.status === 'submitted') byOwner.get(a.exam_id)?.push(a);
+  if (shown.some(r => r.kind === 'asg')) for (const s of state.sessions || []) if (s.assignment_id) byOwner.get(s.assignment_id)?.push(s);
+  return { page, page_size: RESULTS_OLDER_PAGE, total: all.length, items: shown.map(r => (r.kind === 'exam' ? examRow : asgRow)(r.x, r.school, byOwner.get(r.x.id), now, 0)) };
 }
 
 function computeList(state, schools, { weekStart, sameSchool }, now) {
   const week = weekStart(now).start, last = week - 7 * DAY;
   const weekOf = at => at >= week ? week : last;
   const items = [];
+  let older = 0;
   const mine = record => schoolOfRecord(schools, record, sameSchool);
   // 선생님 시험: 마감이 지난주 이후이거나 아직 진행 중.
   for (const e of state.exams || []) {
     const school = mine(e);
-    if (!school || Number(e.due_at || 0) < last) continue;
+    if (!school) continue;
+    if (isOlder(e, last)) { older++; continue; }
     const attempts = (state.examAttempts || []).filter(a => a.exam_id === e.id && a.status === 'submitted');
-    const latest = latestBy(attempts, a => a.student_id, a => Number(a.submitted_at || 0));
-    const at = Math.min(Number(e.due_at || now), now);
-    items.push({ id: `exam~${e.id}`, kind: 'exam', title: e.title, school_id: school.id, class_name: e.class_name, range_codes: e.range_codes || [],
-      at, week: weekOf(at), live: e.active !== false && Number(e.available_at || 0) <= now && Number(e.due_at || 0) > now, taken: latest.size, avg: avgOf([...latest.values()].map(a => Number(a.score || 0))) });
+    items.push(examRow(e, school, attempts, now, weekOf(Math.min(Number(e.due_at || now), now))));
   }
   // 연습 과제: 마감이 지난주 이후.
-  const asgs = (state.assignments || []).filter(a => mine(a) && Number(a.due_at || 0) >= last);
+  const asgs = (state.assignments || []).filter(a => mine(a) && (!isOlder(a, last) || (older++, false)));
   const asgIds = new Set(asgs.map(a => a.id));
   const asgSessions = new Map();
   // 학생 실전시험: 지난주 월요일부터 끝난 것만 한 번 훑는다.
@@ -95,11 +133,7 @@ function computeList(state, schools, { weekStart, sameSchool }, now) {
     g.at = Math.max(g.at, endedAt(s)); g.rows.push(s); groups.set(id, g);
   }
   for (const a of asgs) {
-    const list = (asgSessions.get(a.id) || []).filter(s => Number(s.total));
-    const by = new Map(); for (const s of list) by.set(s.student_id, (by.get(s.student_id) || 0) + Number(s.total || 0));
-    const at = Math.min(Number(a.due_at || now), now);
-    items.push({ id: `asg~${a.id}`, kind: 'asg', title: a.title, school_id: mine(a).id, class_name: a.class_name, range_codes: a.range_codes || [], at, week: weekOf(at),
-      live: a.active !== false && Number(a.due_at || 0) > now, taken: by.size, avg: null, target: Number(a.target_questions || 0), done: [...by.values()].filter(n => n >= Number(a.target_questions || 0)).length });
+    items.push(asgRow(a, mine(a), asgSessions.get(a.id) || [], now, weekOf(Math.min(Number(a.due_at || now), now))));
   }
   for (const g of groups.values()) {
     const latest = latestBy(g.rows, s => s.student_id, endedAt);
@@ -107,7 +141,7 @@ function computeList(state, schools, { weekStart, sameSchool }, now) {
     items.push({ ...rest, taken: latest.size, avg: avgOf([...latest.values()].map(scoreOf)) });
   }
   items.sort((a, b) => b.at - a.at);
-  return { week_start: week, last_week_start: last, total: items.length, items: items.slice(0, RESULTS_LIST_MAX) };
+  return { week_start: week, last_week_start: last, total: items.length, older_total: older, items: items.slice(0, RESULTS_LIST_MAX) };
 }
 
 function latestBy(list, keyOf, timeOf) {
@@ -133,15 +167,15 @@ function computeItem(state, deps, ref, rawId, now) {
     const e = (state.exams || []).find(x => x.id === ref.id);
     school = e && mine(e);
     if (!school) return null;
-    const live = e.active !== false && Number(e.available_at || 0) <= now && Number(e.due_at || 0) > now;
-    head = { kind: 'exam', title: e.title, class_name: e.class_name, range_codes: e.range_codes || [], at: Math.min(Number(e.due_at || now), now), due_at: e.due_at, live, exam_id: e.id,
+    const upcoming = isUpcoming(e, now), live = e.active !== false && !upcoming && Number(e.due_at || 0) > now;
+    head = { kind: 'exam', title: e.title, class_name: e.class_name, range_codes: e.range_codes || [], at: Math.min(Number(e.due_at || now), now), due_at: e.due_at, live, ...(upcoming ? { upcoming: true, start_at: Number(e.available_at) } : {}), exam_id: e.id,
       exam_type: e.exam_type, question_count: e.question_count, release_result: !!e.release_result };
     const attempts = (state.examAttempts || []).filter(a => a.exam_id === e.id && a.status === 'submitted');
     const latest = latestBy(attempts, a => a.student_id, a => Number(a.submitted_at || 0));
     const tries = countBy(attempts, a => a.student_id);
-    takers = [...latest.values()].map(a => ({ student_id: a.student_id, score: Number(a.score || 0), correct: Number(a.correct || 0), total: Number(a.total || 0),
+    takers = [...latest.values()].map(a => ({ student_id: a.student_id, score: Number(a.score || 0), correct: Number(a.correct || 0), total: attemptTotal(a),
       duration_sec: a.started_at && a.submitted_at ? Math.max(0, Math.round((a.submitted_at - a.started_at) / 1000)) : null, at: Number(a.submitted_at || 0),
-      wrong: (a.details || []).filter(d => !d.correct).length, tries: tries.get(a.student_id) || 1, attempt_id: a.id, review: Number(a.review_pending || 0), auto: !!a.auto_submitted }));
+      wrong: (a.details || []).filter(d => !d.correct).length, tries: tries.get(a.student_id) || 1, attempt_id: a.id, review: reviewCount(a, e), auto: !!a.auto_submitted }));
     wrongFrom = [...latest.values()].map(a => (a.details || []).filter(d => !d.correct).map(d => ({ word: d.word, meaning: d.meaning })));
     targetsOf = p => e.class_name === ALL_CLASSES || p.class_name === e.class_name;
     // 반 평균 흐름: 같은 학교 · 같은 대상의 선생님 시험(마감 순) 최근 6번.

@@ -1,4 +1,5 @@
 import { CHARACTERS, lookTier, seriesEggNew, ACTIVE_PET_KEYS, STANDARD_PET_KEYS, LEGENDARY_PET_KEYS, ACCESSORIES, FRAMES, PRACTICE_TYPES, EXAM_TYPES, PRACTICE_SECONDS_PER_QUESTION, PET_FORMS, PET_FORM_LEVELS, EGG_PRICE, petForm, unlocked, levelInfo, dayKey, cardTier, testDurationSec, TEST_LEAVE_LIMIT } from './core.js';
+import { assignedHome, assignedList } from './assigned.js'; // V13.264 선생님이 낸 시험 · 과제
 import { icon, esc, num, date, rangeLabel, recordRangeLabel, scope, empty, $, $$, isBookRange } from './ui.js';
 import { SHARED_PERIOD, sharedUnitCodes, isSharedCode, sharedCount, sharedWords, isUnitLoaded, ensureUnit, hasSharedUnits, sharedPeriodLabel, sharedUnitDesc, kindChips, effectiveKind, withKind, kindTotal, splitCode, headLine, loadingCard } from './common-book.js';
 import { avatar, petKey, RUN_SHEETS } from './character.js';
@@ -276,7 +277,7 @@ function achievementBadges(A) {
     { key: 'english100', label: '영어쓰기 100점', detail: '영어 직접 쓰기 만점', earned: english100, icon: 'records', art: 'badge-english100' }
   ];
   const mastered = Object.values(A.data.word_mastery?.ranges || {}).filter(state => ['master','perfect'].includes(state.status)).sort((a,b) => String(a.range_code).localeCompare(String(b.range_code), 'ko', { numeric: true }));
-  for (const state of mastered) badges.push({ key: 'master-' + state.range_code, label: `${gradeBooks(A.data.profile.division) ? state.range_code + '과' : rangeLabel(A.school, state.range_code)} MASTER`, detail: state.status === 'perfect' ? '정답률 100% 완전 정복' : '최근 성취 95% 이상', earned: true, icon: 'check', art: 'badge-master' });
+  for (const state of mastered) badges.push({ key: 'master-' + state.range_code, label: `${lessonLabel(A, state.range_code)} MASTER`, detail: state.status === 'perfect' ? '정답률 100% 완전 정복' : '최근 성취 95% 이상', earned: true, icon: 'check', art: 'badge-master' });
   return badges;
 }
 function achievementSection(A, full = false) {
@@ -521,7 +522,7 @@ function homeRecommendations(A) {
 function home(A) {
   const p = A.data.profile;
   return `<div class="home-context home-context-v1327"><div><b>${esc(p.school || A.school || '학교 미설정')} · ${esc(p.class_name || '')}</b></div></div>
-    ${rewardEventBanner(A)}${noticeBanner(A)}${legendBanner(A)}${pushPrompt(A)}
+    ${rewardEventBanner(A)}${noticeBanner(A)}${assignedHome(A)}${legendBanner(A)}${pushPrompt(A)}
     ${noWordsYet(A) ? wordsComingCard(A) : ''}${compactGrowth(A)}${schoolLeagueCard(A)}`;
 }
 // V13.202 학교 대항전: 중2 · 중3 · 단원고 · 선부고 · 강서고가 이번 주 1인 평균 점수로 겨룬다(계산은 server/school-league.mjs).
@@ -1155,7 +1156,7 @@ function exam(A) {
       <div class="exam-kind-grid">
         <button class="exam-kind-card practice" data-exam-kind="practice"><span class="square-icon">${artOr('exam-practice', icon('practice'), 'hub-art')}</span><div><h2>연습시험</h2><p>문제마다 바로 채점</p></div>${icon('arrow')}</button>
         <button class="exam-kind-card test" data-exam-kind="test"><span class="square-icon">${artOr('exam-test', icon('exam'), 'hub-art')}</span><div><h2>실전시험</h2><p>마지막에 한꺼번에 채점</p></div>${icon('arrow')}</button>
-      </div>`;
+      </div>${assignedList(A)}`;
   }
   if (!['write_meaning','spell','eng2mean','mean2eng'].includes(A.mode)) A.mode = 'write_meaning';
   const testMode = A.examKind === 'test';

@@ -1,4 +1,4 @@
-import { api, esc, num, icon, toast, buttonBusy } from './ui.js';
+import { api, apiOnce, esc, num, icon, toast, buttonBusy } from './ui.js';
 import { avatar } from './character.js';
 import { coin } from './emblems.js';
 import { playSound, unlockSound, soundOn, preloadSound, loopSound } from './sound.js';
@@ -1374,7 +1374,7 @@ async function rodUp(b) {
 async function exchangeCoins(n, b) {
   buttonBusy(b);
   try {
-    const res = await api('/reel/exchange', { item: 'coins', amount: n });
+    const res = await apiOnce('/reel/exchange', { item: 'coins', amount: n });
     setView(res.reel);
     if (typeof res.points_balance === 'number') R.A.data.stats.points_balance = res.points_balance;
     sfx('coins'); coinShower(document.querySelector('.rl-sheet'), 14);

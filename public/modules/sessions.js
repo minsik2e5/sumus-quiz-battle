@@ -159,9 +159,10 @@ async function submitExam(auto = false) {
       x.autoRetryAt = Date.now() + Math.min(30000, 2000 * 2 ** (x.autoFailures - 1));
     }
     const offline = navigator.onLine === false;
-    const node = $('#submit-error'); if (node) node.innerHTML = `<div class="error-box">${auto ? (offline ? '시간이 종료됐어요. 인터넷이 연결되면 자동으로 제출 결과를 확인해요.' : '시간이 종료됐어요. 서버 제출 결과를 확인 중이에요.') : esc(err.message)}<button id="retry-submit">다시 확인</button></div>`;
+    // V13.264 안내보다 먼저 다시 그린다(버튼을 다시 누를 수 있게). 예전에는 안내 뒤에 그려서 안내가 바로 지워졌다. 안내 칸은 최종 확인 화면에만 있다.
+    if (!auto || !$('#submit-error')) { x.review = true; renderExam(); }
+    const node = $('#submit-error'); if (node) node.innerHTML = `<div class="error-box">${auto ? (offline ? '시간이 종료됐어요. 인터넷이 연결되면 자동으로 제출 결과를 확인해요.' : '시간이 종료됐어요. 서버 제출 결과를 확인 중이에요.') : `제출하지 못했어요. ${esc(err.message)}`}<button id="retry-submit">${auto ? '다시 확인' : '다시 제출'}</button></div>`;
     $('#retry-submit')?.addEventListener('click', () => submitExam(auto));
-    if (!auto) renderExam();
   }
 }
 export async function openResult(id) { const data = await api(`/attempts/${id}`); if (A.data.profile.role === 'teacher') {

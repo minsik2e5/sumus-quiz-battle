@@ -34,6 +34,8 @@ function fetchInto(map, key, url) {
   return { data: e.data, loading: !!e.promise, error: e.error };
 }
 export const resultsList = scope => fetchInto(lists, scope || 'all', '/teacher/results?school=' + encodeURIComponent(scope || 'all'));
+// V13.264 이전 시험 · 과제(지난주보다 먼저 끝난 것): 누를 때만 30개씩 받는다.
+export const olderList = (scope, page) => fetchInto(lists, `${scope || 'all'}|older|${page}`, `/teacher/results?school=${encodeURIComponent(scope || 'all')}&older=1&page=${page}`);
 export const resultItem = id => id ? fetchInto(items, id, '/teacher/results/' + encodeURIComponent(id)) : { data: null };
 
 /* ---------- 글자 ---------- */
@@ -50,7 +52,7 @@ export function itemTitle(item, school) {
   return `${head || '선택 범위'} 실전시험`;
 }
 function itemSub(item, school, all) {
-  const when = item.live ? '진행 중' : `${md(item.at)} 끝남`;
+  const when = item.upcoming ? `${md(item.start_at)} 시작 예정` : item.live ? '진행 중' : `${md(item.at)} 끝남`;
   return [all ? school?.name : '', classLabel(item.class_name), when].filter(Boolean).join(' · ');
 }
 
@@ -61,18 +63,25 @@ export function resultsItemsPage(A, deps) {
   const data = list.data;
   const schoolOf = id => deps.schools.find(s => s.id === id) || null;
   if (!data) return `<p class="tt-empty" ${list.error ? 'role="alert"' : 'role="status"'}>${list.error ? esc(list.error) : '시험 목록을 불러오는 중…'}</p>`;
-  const rows = data.items;
+  const pages = Array.from({ length: Number(A.rsOlder) || 0 }, (_, page) => olderList(deps.scope, page));
+  const older = pages.flatMap(p => p.data?.items || []), olderTotal = pages[0]?.data?.total ?? data.older_total ?? 0;
+  const rows = [...data.items, ...older];
+  const last = pages[pages.length - 1];
+  const more = olderTotal > older.length ? last && !last.data ? `<p class="rs-note" ${last.error ? 'role="alert"' : 'role="status"'}>${last.error ? esc(last.error) : '이전 시험을 불러오는 중…'}</p>` : `<button type="button" class="rs-older" data-rs-older>${pages.length ? `이전 시험 ${num(olderTotal - older.length)}개 더 보기` : `이전 시험 · 과제 ${num(olderTotal)}개 보기`}</button>` : '';
+  if (!rows.length && more) return `<div class="rs-grid"><aside class="rs-list" aria-label="시험 목록"><p class="tt-empty">이번 주 · 지난주에 끝난 시험 · 과제가 없어요.</p>${more}</aside></div>`;
   if (!rows.length) return `<div class="rs-grid"><aside class="rs-list"><p class="tt-empty">이번 주 · 지난주에 끝난 시험 · 과제가 없어요. <small>학생이 실전시험을 보거나 수업에서 시험 · 과제를 내면 여기에 모여요.</small></p></aside></div>`;
-  const sel = rows.some(r => r.id === A.rsSel) ? A.rsSel : rows[0].id;
+  // 이전 시험을 고친 뒤 목록을 다시 받는 동안에도 고른 시험을 지킨다(첫 시험으로 바뀌면 엉뚱한 시험의 버튼을 누르게 된다).
+  const waiting = A.rsSel && pages.some(p => !p.data && !p.error);
+  const sel = waiting || rows.some(r => r.id === A.rsSel) ? A.rsSel : rows[0].id;
   A.rsSel = sel;
   const group = (label, week) => {
-    const part = rows.filter(r => r.week === week);
+    const part = week === null ? older : data.items.filter(r => r.week === week);
     return part.length ? `<div class="rs-group"><h3>${label}</h3>${part.map(r => {
       const school = schoolOf(r.school_id);
       return `<button type="button" class="rs-item ${r.id === sel ? 'on' : ''}" data-rs-sel="${esc(r.id)}" aria-pressed="${r.id === sel}"><b>${esc(itemTitle(r, school))}</b><small>${esc(itemSub(r, school, deps.all))}</small><span class="rs-meta"><em class="rs-kind ${r.kind}">${KIND[r.kind]}</em>${r.kind === 'asg' ? `${num(r.taken)}명 참여 · 목표 달성 ${num(r.done || 0)}명` : r.avg === null ? `${num(r.taken)}명` : `${num(r.taken)}명 · ${num(r.avg)}점`}</span></button>`;
     }).join('')}</div>` : '';
   };
-  const aside = `<aside class="rs-list" aria-label="시험 목록">${group('이번 주', data.week_start)}${group('지난주', data.last_week_start)}${data.total > rows.length ? `<p class="rs-note">최근 ${num(rows.length)}개만 보여요.</p>` : ''}</aside>`;
+  const aside = `<aside class="rs-list" aria-label="시험 목록">${group('이번 주', data.week_start)}${group('지난주', data.last_week_start)}${data.total > data.items.length ? `<p class="rs-note">최근 ${num(data.items.length)}개만 보여요.</p>` : ''}${group('이전 시험 · 과제', null)}${more}</aside>`;
   return `<div class="rs-grid">${aside}<div class="rs-main">${itemHtml(A, sel, schoolOf, deps)}</div></div>`;
 }
 
@@ -90,7 +99,7 @@ function itemHtml(A, id, schoolOf, deps) {
   const trend = `<div class="rs-kpi rs-trend"><small>${esc(classLabel(it.class_name))} 반 평균 흐름 (최근 ${num(it.trend.length)}번)</small>${sparkline(it.trend, id)}<span>${esc(trendCaption(it, school))}</span></div>`;
   const wrong = `<div class="rs-wrong"><b>많이 틀린 단어</b>${it.wrong.length ? it.wrong.map(w => `<span class="rs-chip" title="${esc(w.meaning)}">${esc(w.word)}<em>${num(w.n)}명</em></span>`).join('') : '<span class="rs-none">아직 틀린 단어 기록이 없어요.</span>'}${it.details_missing ? `<small class="rs-note">일주일 지난 기록 ${num(it.details_missing)}개는 보관함에 있어 틀린 단어를 세지 않았어요.</small>` : ''}</div>`;
   const exam = it.kind === 'exam' ? examTools(it, deps) : '';
-  const head = `<div class="rs-head"><div><h3>${esc(title)}</h3><small>${esc([school.name, classLabel(it.class_name), KIND[it.kind], it.live ? `${md(it.due_at)} 마감 · 진행 중` : `${md(it.at)} 끝남`, it.kind === 'exam' && it.exam_type ? EXAM_TYPES[it.exam_type]?.label : ''].filter(Boolean).join(' · '))}</small></div>${exam}</div>`;
+  const head = `<div class="rs-head"><div><h3>${esc(title)}</h3><small>${esc([school.name, classLabel(it.class_name), KIND[it.kind], it.upcoming ? `${md(it.start_at)} 시작 예정 · ${md(it.due_at)} 마감` : it.live ? `${md(it.due_at)} 마감 · 진행 중` : `${md(it.at)} 끝남`, it.kind === 'exam' && it.exam_type ? EXAM_TYPES[it.exam_type]?.label : ''].filter(Boolean).join(' · '))}</small></div>${exam}</div>`;
   return `${head}<div class="rs-kpis">${kpis}${trend}</div>${wrong}${tableHtml(A, it)}`;
 }
 

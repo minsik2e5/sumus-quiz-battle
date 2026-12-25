@@ -38,6 +38,13 @@ function injectStyles() {
   document.head.appendChild(style);
 }
 
+// V13.264 연장 · 재응시 · 재채점 뒤에는 화면이 가진 시험 정보를 새로 받게 알린다(app.js). 창을 닫으면 뒤 화면도 다시 그린다.
+function examChanged(examId) {
+  cache.delete(examId);
+  window.dispatchEvent(new Event('sumus:exam-changed')); // V13.261 결과 화면 1분 캐시도 비운다
+}
+const onClose = () => setTimeout(() => { if (!document.querySelector('#modal-root .modal')) window.dispatchEvent(new Event('sumus:exam-closed')); });
+
 async function roster(examId, force = false) {
   const hit = cache.get(examId);
   if (!force && hit && Date.now() - hit.at < 10000) return hit.data;
@@ -102,7 +109,7 @@ async function openExamOps(examId) {
     <div class="exam-ops-hero"><h2>${esc(data.exam.title)}</h2><p>${esc(targetLabel(data.exam.class_name))} · ${esc(data.exam.school)} · ${data.exam.question_count}문제 · ${Math.round(data.exam.duration_sec / 60)}분<br>마감 ${date(data.exam.due_at)} · <span class="${expired ? 'exam-ops-expired' : 'exam-ops-opened'}">${expired ? '마감됨' : '응시 가능'}</span></p></div>
     <div class="exam-ops-metrics"><div><span>대상 학생</span><b>${data.counts.total}</b></div><div><span>미응시</span><b>${data.counts.not_started}</b></div><div><span>응시 중</span><b>${data.counts.active}</b></div><div><span>제출 완료</span><b>${data.counts.submitted}</b></div><div><span>교사 검토</span><b>${data.counts.review_pending || 0}</b></div></div>
     <div class="exam-ops-tools"><button class="btn small" data-exam-extend="30" data-exam-id="${examId}">마감 +30분</button><button class="btn small" data-exam-extend="1440" data-exam-id="${examId}">마감 +1일</button><select id="exam-ops-filter"><option value="">전체 학생</option><option value="not_started">미응시</option><option value="active">응시 중</option><option value="submitted">제출 완료</option></select></div>
-    <div class="exam-ops-list" id="exam-ops-list">${studentRows(data)}</div>`, '실전시험 운영');
+    <div class="exam-ops-list" id="exam-ops-list">${studentRows(data)}</div>`, '실전시험 운영', { onClose });
 
   const filter = document.querySelector('#exam-ops-filter');
   filter.onchange = () => { document.querySelector('#exam-ops-list').innerHTML = studentRows(data, filter.value); bindRosterActions(examId, close); };
@@ -113,7 +120,7 @@ async function openExamOps(examId) {
       try {
         const minutes = Number(button.dataset.examExtend);
         await api(`/admin/exams/${examId}/extend`, { minutes });
-        cache.delete(examId);
+        examChanged(examId);
         toast(minutes === 1440 ? '마감 시간을 1일 연장했어요.' : '마감 시간을 30분 연장했어요.');
         close();
         await openExamOps(examId);
@@ -133,7 +140,7 @@ function bindRosterActions(examId, close) {
       buttonBusy(button);
       try {
         await api(`/admin/exams/${examId}/retry`, { student_id: studentId });
-        cache.delete(examId);
+        examChanged(examId);
         toast('재응시가 허용됐어요.');
         close();
         await openExamOps(examId);
@@ -162,15 +169,14 @@ async function openAnswer(examId, attemptId) {
     <h2 style="margin:10px 0 4px">${esc(result.exam?.title || '실전시험')} 답안</h2>
     <p class="tiny muted">현재 ${a.score}점 · ${a.correct}/${a.total} · ${date(a.submitted_at)}${a.auto_submitted ? ' · 자동 제출' : ''}${a.review_pending ? ` · 유사 답안 ${a.review_pending}개 검토 필요` : ''}</p>
     ${a.review_pending ? '<div class="exam-info" style="margin:12px 0"><p>뜻쓰기에서 정답과 표현이 비슷한 답안만 표시했어요. 선생님이 정답 인정 또는 오답 유지를 선택하면 점수가 즉시 다시 계산됩니다.</p></div>' : ''}
-    <div class="exam-answer-list">${details.map(d => answerItem(result.exam, d, a.id)).join('')}</div>`, '학생 답안');
+    <div class="exam-answer-list">${details.map(d => answerItem(result.exam, d, a.id)).join('')}</div>`, '학생 답안', { onClose });
   document.querySelector('#answer-back').onclick = () => { close(); openExamOps(examId).catch(err => toast(err.message)); };
   document.querySelectorAll('[data-regrade]').forEach(button => {
     button.onclick = async () => {
       buttonBusy(button);
       try {
         await api(`/admin/exams/${examId}/regrade`, { attempt_id: attemptId, number: Number(button.dataset.regrade), correct: button.dataset.correct === 'true' });
-        cache.delete(examId);
-        window.dispatchEvent(new Event('sumus:exam-changed')); // V13.261 결과 화면 1분 캐시를 비운다
+        examChanged(examId);
         toast(button.dataset.correct === 'true' ? '정답으로 인정했어요. 점수를 다시 계산했습니다.' : '오답으로 유지했어요.');
         close();
         await openAnswer(examId, attemptId);

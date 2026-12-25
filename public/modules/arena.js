@@ -1,4 +1,4 @@
-import { api, esc, num, icon, toast, buttonBusy } from './ui.js';
+import { api, sendFinish, resendHtml, bindResend, esc, num, icon, toast, buttonBusy } from './ui.js';
 import { CHARACTERS } from './core.js';
 import { petKey, expressionSrc } from './character.js';
 import { coin } from './emblems.js';
@@ -1096,16 +1096,19 @@ async function end() {
   if (!R) return;
   main('<div class="ar-saving">기록하는 중…</div>');
   let res = null;
-  try { res = R.live ? await R.live.finish() : await api('/games/arena/finish', { id: R.r.id, inputs: R.inputs }); }
+  try { res = R.live ? await R.live.finish() : await sendFinish('/games/arena/finish', { id: R.r.id, inputs: R.inputs }); }
   catch (err) { res = { paid: false, reason: 'error', error: err.message }; }
   if (!R) return;
   // V13.230 다시 보기(이 폰에 최근 5판): 혼자 판은 씨앗 + 내 조작 + 상대 솜씨로 다시 돌린다.
   if (!R.live) keepReplay(R.A, { solo: true, side: 'me', seed: R.r.seed, foeLevel: R.r.foe_level, teams: { me: R.r.me.map(f => ({ key: f.key, form: f.form, level: f.level, s2: f.s2 ? 1 : 0 })), foe: R.r.foe.team.map(f => ({ key: f.key, form: f.form, level: f.level, s2: f.s2 ? 1 : 0 })) }, names: { me: '나', foe: R.r.foe.name }, inputs: { me: R.inputs, foe: [] }, result: local === 'me' ? 'win' : local === 'draw' ? 'draw' : 'lose' });
+  applyResult(res);
+  result(local, res);
+}
+function applyResult(res) {
   if (res?.stats) Object.assign(R.A.data.stats, res.stats);
   if (typeof res?.points_balance === 'number') R.A.data.stats.points_balance = res.points_balance;
   R.view = { ...R.view, left: res?.left ?? R.view?.left, tickets: res?.tickets ?? R.view?.tickets, wins: res?.wins ?? R.view?.wins, streak: res?.streak ?? R.view?.streak, best_streak: res?.best_streak ?? R.view?.best_streak, rank: res?.rank ?? R.view?.rank, deco: res?.deco ?? R.view?.deco };
   R.A.data.rewards ||= {}; R.A.data.rewards.arena = R.view;
-  result(local, res);
 }
 function result(local, res) {
   const winner = res?.winner || local, win = winner === 'me', coins = Number(res?.coins || 0), xp = Number(res?.xp || 0);
@@ -1126,9 +1129,11 @@ function result(local, res) {
       ${coins || xp ? `<div class="ar-res-gain">${coins ? `<span class="r coin">${coin()}<b>+${num(coins)}</b>${res?.streak_coins ? `<small>3연승 +${res.streak_coins} 포함</small>` : ''}</span>` : ''}${xp ? `<span class="r xp"><b>+${xp}</b><small>경험치</small></span>` : ''}</div>` : ''}
       ${why ? `<p class="ar-why">${why}</p>` : ''}
       ${win ? '' : '<p class="ar-tip">빨간 표시가 뜨면 회피! 상성이 좋은 펫으로 교체해 보세요.</p>'}
-      <div class="ar-res-btns">${R.live ? R.live.buttons() : '<button type="button" class="yl-cta" data-ar="again">한 판 더</button><button type="button" class="btn full" data-ar="exit">놀이터로</button>'}</div>
+      <div class="ar-res-btns">${resendHtml(res)}${R.live ? R.live.buttons() : '<button type="button" class="yl-cta" data-ar="again">한 판 더</button><button type="button" class="btn full" data-ar="exit">놀이터로</button>'}</div>
     </div>
   </section>`);
+  const sent = R.r;
+  bindResend(document.querySelector('.ar-result'), () => sendFinish('/games/arena/finish', { id: sent.id, inputs: R.inputs }), res2 => { if (R?.r === sent) { applyResult(res2); result(local, res2); } });
   artGuard();
   if (res?.rp) playRankGain(res.rp, { later, sfx, reduced: reduced() });
   if (coins) { later(() => { sfx('coins'); coinShower(app(), 22); const b = $('ar-coins'); if (b) countUp(b, Number(R.A.data.stats?.points_balance || 0), 900); }, 500); }
