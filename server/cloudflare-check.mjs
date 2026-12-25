@@ -114,9 +114,18 @@ export async function runCloudflareCheck() {
     made.ready.then(() => { const run = made.sync.run; made.sync.run = async () => { await made.mutations.flush(); return run(); }; }, () => {});
     return made;
   };
+  // 저절로 도는 백업 타이머(1초)가 '응답이 유실된' 한 번을 먼저 써 버리면 아래 sync.run()은 성공해, 느린 기계에서 가끔 실패했다.
+  // 바꾸는 동안 백업을 미뤄 두고(busy), 바뀐 것을 저장한 다음 유실을 켜서 바로 올린다.
+  const loseReply = async (made, act, lose, message) => {
+    made.busy = () => true;
+    try { await made.sync.run(); await act(); await made.mutations.flush(); lose(); } finally { made.busy = () => false; }
+    await assert.rejects(made.sync.run(), message);
+  };
   const boot = () => quiet(new VocaStateObject({ storage, blockConcurrencyWhile: callback => callback(), waitUntil: () => {} }, env));
   // 한 저장소에는 상태 객체가 하나만 산다(Cloudflare가 보장). 곁가지 검사용 객체는 자기 저장소를 쓴다.
-  const bootSide = () => quiet(new VocaStateObject({ storage: createStorageMock(), blockConcurrencyWhile: callback => callback(), waitUntil: () => {} }, env));
+  // 다 쓴 곁가지 객체는 백업 타이머를 끈다. 켜 두면 1초 뒤 같은 흉내 Supabase에 올려, 본 객체의 백업 번호 · 유실 검사를 어긋나게 했다.
+  const sides = [];
+  const bootSide = () => { const made = quiet(new VocaStateObject({ storage: createStorageMock(), blockConcurrencyWhile: callback => callback(), waitUntil: () => {} }, env)); sides.push(made); return made; };
   const client = object => async (path, options = {}) => {
     const response = await object.fetch(new Request(`https://sumus-voca.example${path}`, {
       method: options.method || 'GET',
@@ -176,6 +185,7 @@ export async function runCloudflareCheck() {
       assert.equal(joined.payload.class_name, '고1A', '맞는 가입 코드로 운영 서버에서 가입되어야 합니다.');
       assert.ok(!JSON.stringify(joined.payload).includes(entry.code), '가입 응답에 코드가 없어야 합니다.');
     }
+    for (const side of sides) { await side.ready; side.sync.close(); }
 
     const bootstrap = await call('/api/bootstrap', { cookie });
     assert.equal(bootstrap.payload.stats.points, 900, '기존 XP가 그대로 노출되어야 합니다.');
@@ -209,11 +219,9 @@ export async function runCloudflareCheck() {
     // 3. Supabase stored the upload but the response was lost -> no duplicate, retry succeeds.
     const nextQuestion = answer.payload.prefetched_next;
     assert(nextQuestion?.question_id, '다음 문제를 미리 받아야 합니다.');
-    await call(`/api/practice/${practice.payload.id}/answer`, {
+    await loseReply(object, () => call(`/api/practice/${practice.payload.id}/answer`, {
       method: 'POST', cookie, body: { question_id: nextQuestion.question_id, answer: '__cloudflare_retry__', prefetch_next: true }
-    });
-    failAfterCommit = true;
-    await assert.rejects(syncNow(), '응답 유실은 동기화 실패로 보고되어야 합니다.');
+    }), () => { failAfterCommit = true; }, '응답 유실은 동기화 실패로 보고되어야 합니다.');
     await syncNow();
     assert.equal(persisted.practices.find(item => item.id === practice.payload.id).answer_records.length, 2, '업로드 응답이 유실돼도 답안이 중복되지 않아야 합니다.');
     assert.equal(object.sync.status().pending, false, '재시도 후 동기화 대기가 없어야 합니다.');
@@ -323,9 +331,8 @@ export async function runCloudflareCheck() {
       assert(!sent.includes('k:profiles') && !sent.some(key => key.startsWith('a:sessions:')), '바뀌지 않은 파트는 다시 올리지 않아야 합니다.');
       assert.equal(commits, commitsBefore + 1, '전체 사본은 주기(6시간)마다만 올려야 합니다.');
 
-      partsStore.loseNextAnswer = true;
-      await call(`/api/practice/${run.payload.id}/next`, { method: 'POST', cookie: partsCookie, body: {} });
-      await assert.rejects(object.sync.run(), '응답이 유실되면 이번 동기화는 실패로 보고해야 합니다.');
+      await loseReply(object, () => call(`/api/practice/${run.payload.id}/next`, { method: 'POST', cookie: partsCookie, body: {} }),
+        () => { partsStore.loseNextAnswer = true; }, '응답이 유실되면 이번 동기화는 실패로 보고해야 합니다.');
       await object.sync.run();
       assert.equal(object.sync.status().pending, false, '응답 유실 뒤 재시도로 파트 백업이 따라잡아야 합니다.');
 
