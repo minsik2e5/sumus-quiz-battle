@@ -304,7 +304,7 @@ function auditInPage() {
 }
 
 /* ---------- 서버 ---------- */
-async function startServer() {
+export async function startServer() {
   const dir = resolve(tmpdir(), `sumus-audit-${process.pid}`), db = resolve(dir, 'audit.sqlite');
   await mkdir(dir, { recursive: true });
   for (const k of ['SUPABASE_URL', 'SUPABASE_SERVICE_ROLE_KEY', 'SUPABASE_ANON_KEY', 'STATE_BRIDGE_URL', 'STATE_BRIDGE_SECRET']) delete process.env[k];
@@ -338,7 +338,7 @@ async function login(browser, user) {
   return ctx;
 }
 // 처음 뜨는 창(알 · 칭호 · 앱 설치 안내 등)을 닫는다.
-async function closePopups(page, rounds = 8) {
+export async function closePopups(page, rounds = 8) {
   for (let i = 0; i < rounds; i++) {
     const did = await page.evaluate(() => {
       const shown = e => e && e.getBoundingClientRect().height > 0;
@@ -353,7 +353,7 @@ async function closePopups(page, rounds = 8) {
     if (!did && i > 1) break;
   }
 }
-async function step(page, s) {
+export async function step(page, s) {
   const [kind, ...rest] = s.split(':'), value = rest.join(':');
   if (kind === 'go') { const el = page.locator(`[data-go="${value}"]:visible`).first(); if (await el.count()) await el.click({ timeout: 2500 }).catch(() => el.evaluate(e => e.click())); else await page.locator(`[data-go="${value}"]`).first().evaluate(e => e.click()); }
   else if (kind === 'act') await page.locator(`[data-action="${value}"]:visible`).first().click();
