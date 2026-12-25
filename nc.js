@@ -64,6 +64,7 @@ module.exports = function createNC(ctx) {
     const g = r.g, n = ++g.count;
     g.lastT = grp.t0 + r.cfg.win;
     const ps = grp.ids.map(id => r.players.get(id)).filter(Boolean);
+    for (const p of ps) p.wait = Math.max(p.wait || 0, n);   // 누른 가장 큰 숫자 (부딪쳤어도. 특별상 기록)
     let c;
     if (ps.length === 1) {
       const p = ps[0]; p.claimed = n; p.pending = false; p.score += 100 + n * 10; p.best = Math.max(p.best, n);
@@ -83,7 +84,7 @@ module.exports = function createNC(ctx) {
     cfg(c) { return { mode: c.mode === 'life' ? 'life' : 'out', win: [300, 450, 600].includes(+c.win) ? +c.win : 450, time: [10, 15, 20].includes(+c.time) ? +c.time : 15 }; },
     label: (res) => (res.cfg.mode === 'life' ? '하트 3개' : '탈락전') + ' · ' + res.rounds + '판',
     initPlayer(r, p, late) {
-      Object.assign(p, { state: late && r.phase !== 'lobby' ? 'out' : 'in', hearts: r.cfg.mode === 'life' ? 3 : 1, claimed: 0, pending: false, score: 0, survived: 0, outRound: 0, crashes: 0, best: 0 });
+      Object.assign(p, { state: late && r.phase !== 'lobby' ? 'out' : 'in', hearts: r.cfg.mode === 'life' ? 3 : 1, claimed: 0, pending: false, score: 0, survived: 0, outRound: 0, crashes: 0, best: 0, wait: 0 });
       if (p.state === 'out') { p.hearts = 0; p.late = true; } else p.late = false;
     },
     pub: (p) => ({ state: p.state, hearts: p.hearts, claimed: p.claimed, pending: !!p.pending, score: p.score, survived: p.survived, outRound: p.outRound, late: !!p.late }),
@@ -120,7 +121,7 @@ module.exports = function createNC(ctx) {
     rank(r, why) {
       const g = r.g, life = r.cfg.mode === 'life';
       const ranking = [...r.players.values()].sort((a, b) => ((b.state === 'in') - (a.state === 'in')) || (life ? b.hearts - a.hearts : 0) || (b.outRound - a.outRound) || b.score - a.score)
-        .map(p => ({ id: p.id, name: p.name, color: p.color, av: p.av, bot: !!p.bot, alive: p.state === 'in', hearts: p.hearts, score: p.score, survived: p.survived, outRound: p.outRound, crashes: p.crashes, best: p.best, late: !!p.late }));
+        .map(p => ({ id: p.id, name: p.name, color: p.color, av: p.av, bot: !!p.bot, alive: p.state === 'in', hearts: p.hearts, score: p.score, survived: p.survived, outRound: p.outRound, crashes: p.crashes, best: p.best, wait: p.wait || 0, late: !!p.late }));
       return { rounds: g.round || 0, ranking };
     },
     rec(res) {

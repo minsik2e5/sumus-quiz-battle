@@ -34,7 +34,7 @@
 ## 점수·결과
 - 숫자 차지 +100 + n×10, 판 통과 +50
 - 순위: 생존 → (하트 모드) 남은 하트 → 늦게 탈락한 판 → 점수
-- `result`: `{rounds, ranking:[{id,name,color,av,bot,alive,hearts,score,survived,outRound,crashes,best,late}]}`
+- `result`: `{rounds, ranking:[{id,name,color,av,bot,alive,hearts,score,survived,outRound,crashes,best,wait,late}]}` (best = 혼자 누른 가장 큰 숫자, wait = 부딪친 것까지 넣은 가장 큰 숫자)
 - 리그 라벨 "탈락전 · 3판" / "하트 3개 · 8판". SUMUS RECORD `nc:out` / `nc:life` = 최고 점수(봇 제외)
 
 ## 봇

@@ -144,7 +144,7 @@ window.REVEAL = (() => {
   function card(res, id, o) {
     const R = (res && res.ranking) || [], i = R.findIndex(e => e.id === id), e = R[i], k = JSON.stringify([i, R.length, o.big, o.line, o.podium]); if (timer || (el && k === key)) return;
     const j = ((res && res.awards) || []).findIndex(a => a.id === id);
-    view = { me: Object.assign({}, o.me, e ? { name: e.name, av: e.av || (o.me || {}).av } : null), rank: e && !o.late ? i + 1 : 0, late: !!o.late || !e, titled: !!e && !o.late && (o.podium > 0 || i > 2), big: e && !o.late && !/^0(점|판|칸|번|%)/.test(o.big || '') ? o.big || '' : '', line: e && !o.late ? [].concat(o.line || '').filter(Boolean).join(' · ') : '이번 판은 구경했어요', first: o.first, podium: pod(o.podium), award: j >= 0 ? res.awards[j] : null, awards: ((res && res.awards) || []).length, cheer: o.cheer };
+    view = { me: Object.assign({}, o.me, e ? { name: e.name, av: e.av || (o.me || {}).av } : null), rank: e && !o.late ? i + 1 : 0, late: !!o.late || !e, titled: !!e && !o.late && (o.podium > 0 || i > 2), big: e && !o.late && !/^(0(점|판|칸|번|%)|힘 0$)/.test(o.big || '') ? o.big || '' : '', line: e && !o.late ? [].concat(o.line || '').filter(Boolean).join(' · ') : '이번 판은 구경했어요', first: o.first, podium: pod(o.podium), award: j >= 0 ? res.awards[j] : null, awards: ((res && res.awards) || []).length, cheer: o.cheer };
     if (!view.me.name) view.me.name = '';
     if (view.award && (!fresh || cued.end)) awardCard(); else { rankCard(); if (view.award) at('award', 410 + j * 200, awardMs(view.podium, dl, j), awardCard); }
     key = k; if (lg) plan();

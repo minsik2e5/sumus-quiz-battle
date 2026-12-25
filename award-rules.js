@@ -14,7 +14,7 @@ const RULES = {
     { key: 'streak', icon: 'bolt', award: '연속 정답상', v: (e) => min(e.best, 2), why: (e) => `${e.best}문제를 연속으로 맞혔어요`, top: (e) => `가장 길게! ${e.best}문제 연속 정답` },
     { key: 'rare', icon: 'star', award: '반짝 정답상', v: (e) => min(e.rare, 1), why: (e) => (e.rare > 1 ? `어려운 문제를 ${e.rare}번이나 맞혔어요` : '친구들이 헷갈린 문제를 맞혔어요') },
     { key: 'again', icon: 'heart', award: '오뚝이상', v: (e) => min(e.again, 1), why: () => '틀린 다음 문제를 바로 맞혔어요' },
-    { key: 'correct', icon: 'shield', award: '집중상', v: (e) => min(e.correct, 1), why: (e) => `${e.correct}문제를 맞혔어요` },
+    { key: 'correct', icon: 'shield', award: '집중상', v: (e) => min(e.correct, 1), why: (e) => `${e.correct > 1 ? e.correct : '한 '}문제를 맞혔어요` },
   ],
   mg: [
     { key: 'ice', icon: 'ice', award: '얼음상', v: (e) => (e.backs === 0 && (e.fin || (e.timeout && e.z >= 25)) ? e.z : null), why: () => '한 번도 안 걸렸어요' },
@@ -44,7 +44,7 @@ const RULES = {
     { key: 'nowrong', icon: 'ice', award: '침착상', on: (r) => r.cfg.mode === 'quiz', v: (e) => (e.wrong === 0 ? min(e.correct, 2) : null), why: () => '한 문제도 안 틀렸어요' },
   ],
   nc: [
-    { key: 'brave', icon: 'bolt', award: '배짱상', v: (e) => min(e.best, 3), why: (e) => `숫자 ${e.best}까지 기다렸다 눌렀어요`, top: (e) => `가장 큰 숫자! ${e.best}까지 기다렸어요` },
+    { key: 'brave', icon: 'bolt', award: '배짱상', v: (e) => min(e.wait, 3), why: (e) => `숫자 ${e.wait}까지 기다렸다 눌렀어요`, top: (e) => `가장 큰 숫자! ${e.wait}까지 기다렸어요` },
     { key: 'calm', icon: 'ice', award: '얼음상', v: (e) => (e.crashes === 0 ? min(e.survived, 1) : null), why: () => '아무와도 안 부딪쳤어요' },
     { key: 'safe', icon: 'shield', award: '눈치상', v: (e) => min(e.survived, 1), why: (e) => `${e.survived}판을 무사히 넘겼어요` },
     { key: 'score', icon: 'star', award: '반짝상', v: (e) => min(e.score, 100), why: (e) => `눈치 점수 ${num(e.score)}점을 모았어요`, top: (e) => `눈치 점수 ${num(e.score)}점, 가장 높아요!` },
