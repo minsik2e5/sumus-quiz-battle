@@ -14,17 +14,17 @@ export function petInfo(pet, form, { auto, kinds = {}, rigs = {} }) {
 }
 
 export class PetPlayer { // 그림 묶음 + 움직임. 캔버스는 밖에서 받는다(한 마리용 · 모음용 공용)
-  constructor(stage, info, { src, seed = 7 } = {}) {
+  constructor(stage, info, { src, seed = 7, acts = null, auto = true } = {}) { // acts: 동작 감독(pet-acts.js의 ActMotion)
     this.stage = stage; this.info = info; this.src = src; this.cards = new Map(); this.now = null; this.old = null; this.k = 1;
     const b = info.auto('').b, wide = (b[2] - b[0]) / (b[3] - b[1]);
-    this.motion = new Motion({ mood: info.mood, kind: info.kind.k, calm: Math.min(1, 1.15 / wide) * info.calm, parts: info.first?.parts || [], size: b[3] - b[1], seed });
+    this.acts = !!acts; this.motion = new (acts || Motion)({ auto, mood: info.mood, kind: info.kind.k, calm: Math.min(1, 1.15 / wide) * info.calm, parts: info.first?.parts || [], size: b[3] - b[1], seed });
   }
   async card(pose) {
     let c = this.cards.get(pose); if (c) return c;
     const auto = this.info.auto(pose), rig = this.info.rig(pose), blink = rig?.eyes && rig.shut && this.info.has('happy');
     const [img, happy] = await Promise.all([picture(this.src(pose)), blink ? picture(this.src('happy')) : null]);
     c = this.cards.get(pose); if (c) return c; if (this.ended) return null;
-    const mesh = buildMesh(auto, this.info.kind.y && pose ? { ...this.info.kind, y: baseOf(this.info, pose) } : this.info.kind, rig);
+    const mesh = buildMesh(auto, this.info.kind.y && pose ? { ...this.info.kind, y: baseOf(this.info, pose) } : this.info.kind, rig, this.acts);
     c = { pose, mesh, gl: this.stage.add(atlasOf(img, mesh, rig, happy), mesh) }; this.cards.set(pose, c); return c;
   }
   async start() { this.now = await this.card(''); }
@@ -37,7 +37,8 @@ export class PetPlayer { // 그림 묶음 + 움직임. 캔버스는 밖에서 �
   }
   update(dt) {
     const s = this.motion.advance(dt);
-    if (this.next) { this.wait -= dt; if (this.wait <= 0) { this.old = this.now; this.now = this.next; this.next = null; this.k = 0; this.motion.spring(1.7); } }
+    if (this.next) { this.wait -= dt; if (this.wait <= 0) { this.old = this.now; this.now = this.next; this.next = null; this.k = this.acts ? 1 : 0; this.settle = this.acts ? 1 : 0; this.motion.spring(1.7); if (this.acts) this.tidy(); } }
+    if (this.settle > 0) this.settle = Math.max(0, this.settle - dt / .18);
     if (this.k < 1) { this.k = Math.min(1, this.k + dt / .1); if (this.k === 1) { this.old = null; this.tidy(); } }
     return s;
   }
@@ -45,6 +46,10 @@ export class PetPlayer { // 그림 묶음 + 움직임. 캔버스는 밖에서 �
   tidy() { for (const [pose, c] of this.cards) if (this.cards.size > 3 && pose && c !== this.now && c !== this.next) { this.stage.drop(c.gl); this.cards.delete(pose); } }
   draw(box) {
     if (!this.now) return; const s = this.motion.s, k = this.k, e = k * k * (3 - 2 * k);
+    if (this.settle > 0 && this.old) { // 겹치지 않고 바로 바꾸되, 새 그림을 앞 그림의 키 · 머리 자리에서 출발시켜 제자리로 데려온다
+      const a = this.old.mesh, b = this.now.mesh, g = this.settle ** 2 * (3 - 2 * this.settle), ky = 1 + ((a.base - a.top) / (b.base - b.top) - 1) * g, x = (a.cx - b.cx) * g, h = a.head && b.head;
+      return this.paint(this.now, 1, { ky, x, shade: 1, hx: h ? (a.head[0] - b.head[0]) * g - x : 0, hy: h ? b.head[1] + (a.head[1] - b.head[1]) * g - (b.base - (b.base - b.head[1]) * ky) : 0 }, box);
+    }
     if (this.old && k < 1) { // 두 그림의 키 · 가운데를 서로 맞춰 가며 겹친다. 뒤 그림은 불투명하게 두어 몸이 비치지 않는다
       const a = this.old.mesh, b = this.now.mesh, ha = a.base - a.top, hb = b.base - b.top, high = ha + (hb - ha) * e, mid = a.cx + (b.cx - a.cx) * e;
       const back = k < .5 ? 1 : 2 - 2 * k, front = Math.min(1, k * 2);

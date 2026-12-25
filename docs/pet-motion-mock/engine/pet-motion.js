@@ -62,7 +62,7 @@ export class Motion {
     if (eat) { const c = on * 2.3 % 1, dip = on % 2.6 < 1.9; hy += dip ? 3 + 4.2 * Math.sin(c * PI2) : -5; ha += dip ? .018 * Math.sin(c * PI2 + .6) : -.03; this.stretch.to = this.state ? this.stretch.to : 1 - (dip ? .008 * (1 + Math.sin(c * PI2)) : 0); }
     if (petting && this.pointer) { // 손가락 쪽으로 기울고, 닿으면 머리를 부빈다
       const px = clamp(this.pointer[0], -1, 1), py = clamp(this.pointer[1], 0, 1);
-      lean += px * .042 * k; ha += px * .08; hx += px * 9; hy += 5 * py;
+      lean += px * .042 * k; ha += px * .08; hx += px * (px < 0 ? 4 : 9); hy += 5 * py;
     }
     if (cheer) ha -= .03;
     // 뒤뚱뒤뚱: 디딘 발을 축으로 몸통째 기운다(다른 발이 살짝 들린다)

@@ -54,5 +54,6 @@ export function atlasOf(img, mesh, rig, happy) {
     g.globalCompositeOperation = 'destination-in'; g.fillStyle = f; g.fillRect(-1, -1, 2, 2); g.restore();
   });
   g.save(); g.translate(480, ATLAS_H - 16); g.scale(30, 14); const f = g.createRadialGradient(0, 0, 0, 0, 0, 1); f.addColorStop(0, '#1b3c3255'); f.addColorStop(.55, '#1b3c3230'); f.addColorStop(1, '#1b3c3200'); g.fillStyle = f; g.fillRect(-1, -1, 2, 2); g.restore();
+  if (mesh.glowAt) { g.save(); g.translate(384, ATLAS_H - 48); g.scale(62, 46); const f = g.createRadialGradient(0, 0, 0, 0, 0, 1); f.addColorStop(0, '#fff3c0b0'); f.addColorStop(.45, '#ffefb458'); f.addColorStop(1, '#ffedb000'); g.fillStyle = f; g.fillRect(-1, -1, 2, 2); g.restore(); }
   return c;
 }

@@ -5,7 +5,7 @@ export const SIZE = 512, STRIP = 128, EYE_STRIP = 112, ATLAS_H = SIZE + STRIP + 
 const clamp = (v, a = 0, b = 1) => v < a ? a : v > b ? b : v;
 export const smooth = (a, b, v) => { v = clamp((v - a) / (b - a)); return v * v * (3 - 2 * v); };
 // 몸 높이 h(0 발 · 1 정수리)마다의 값. 얼굴이 있는 위쪽 절반은 값이 일정해서 '통째로' 돌고 거의 찌그러지지 않는다.
-const FACE = .35;
+const FACE = .35; export const TURN = 9;
 const T = 128, table = f => { const a = new Float32Array(T + 1); for (let i = 0; i <= T; i++) a[i] = f(i / T); return a; };
 const integral = f => { const a = new Float32Array(T + 1); let s = 0; for (let i = 1; i <= T; i++) { s += f((i - .5) / T) / T; a[i] = s; } return a; };
 const at = (a, h) => a[Math.round(clamp(h) * T)];
@@ -43,11 +43,11 @@ function chainOf(part) {
 }
 
 // auto: { b:[왼,위,오른,아래], f:발 가운데, i:조각 } · kind: { k, y, calm } · rig: { head, parts, eyes, shut }(없어도 된다)
-export function buildMesh(auto, kind = { k: 'stand' }, rig = null) {
+export function buildMesh(auto, kind = { k: 'stand' }, rig = null, glow = false) {
   const [L, top, R, bottom] = auto.b, egg = kind.k === 'egg', hang = kind.k === 'hang', free = kind.k === 'fly' || kind.k === 'swim';
   const base = kind.y ?? bottom, H = Math.max(40, base - top), W = R - L, cx = free ? (L + R) / 2 : kind.x ?? auto.f, cy = (top + bottom) / 2;
   const side = CELLS + 1, chains = (rig?.parts || []).map(chainOf), islands = packIslands(auto.i || [], auto.c), eyes = rig?.eyes && rig.shut ? rig.eyes : [];
-  const EG = 4, count = 4 + side * side + eyes.length * EG * EG + islands.length * 4;
+  const EG = 4, count = 4 + side * side + eyes.length * EG * EG + islands.length * 4 + (glow ? 4 : 0);
   const x = new Float32Array(count), y = new Float32Array(count), u = new Float32Array(count), v = new Float32Array(count), index = [];
   let n = 0; const put = (px, py, pu, pv) => { x[n] = px; y[n] = py; u[n] = pu / SIZE; v[n] = pv / ATLAS_H; return n++; };
   const quad = (a, b, c, d) => index.push(a, b, c, b, d, c);
@@ -66,6 +66,7 @@ export function buildMesh(auto, kind = { k: 'stand' }, rig = null) {
   });
   const i0 = n;
   for (const s of islands) { const a = put(s.x, s.y, s.u, s.v); put(s.x + s.w, s.y, s.u + s.w, s.v); put(s.x, s.y + s.h, s.u, s.v + s.h); put(s.x + s.w, s.y + s.h, s.u + s.w, s.v + s.h); quad(a, a + 1, a + 2, a + 3); }
+  const glowAt = glow ? n : 0; if (glow) { const a = put(cx - 235, top - 10, 320, ATLAS_H - 96); put(cx + 215, top - 10, 448, ATLAS_H - 96); put(cx - 235, base - 30, 320, ATLAS_H); put(cx + 215, base - 30, 448, ATLAS_H); index.unshift(a, a + 1, a + 2, a + 1, a + 3, a + 2); } // 몸 뒤의 은은한 빛
   // 미리 계산해 두는 무게(그물 + 눈 조각)
   const m = i0, W1 = () => new Float32Array(m), hs = W1(), st = W1(), sf = W1(), ch = W1(), ba = W1(), bi = W1(), la = W1(), li = W1(), hw = W1(), tail = W1();
   const P = egg ? EGG : BODY, head = rig?.head;
@@ -95,10 +96,11 @@ export function buildMesh(auto, kind = { k: 'stand' }, rig = null) {
   // 실제로 움직이는 점만 모아 둔다
   chains.forEach(c => { const a = []; for (let k = g0; k < m; k++) if (c.w[k] > .004) a.push(k); c.list = Uint16Array.from(a); });
   let heads = null; if (head) { const a = []; for (let k = g0; k < m; k++) if (hw[k] > .004) a.push(k); heads = Uint16Array.from(a); }
-  return { count, x, y, u, v, index: Uint16Array.from(index), g0, e0, i0, m, side, islands, eyes: eyeAt, chains, head, heads, hw, hs, st, sf, ch, ba, bi, la, li, tail, top, base, H, W, cx, cy, L, R, bottom, kind: kind.k, free, hang, egg, dx: new Float32Array(m), dy: new Float32Array(m), out: new Float32Array(count * 3) };
+  return { glowAt, count, x, y, u, v, index: Uint16Array.from(index), g0, e0, i0, m, side, islands, eyes: eyeAt, chains, head, heads, hw, hs, st, sf, ch, ba, bi, la, li, tail, top, base, H, W, cx, cy, L, R, bottom, kind: kind.k, free, hang, egg, dx: new Float32Array(m), dy: new Float32Array(m), out: new Float32Array(count * 3) };
 }
 
 // s: pet-motion.js가 만드는 이번 프레임의 자세. fit: 표정이 바뀔 때 두 그림의 키 · 가운데 · 머리 자리를 맞추는 값.
+export const dome = (x, y, f) => { const a = (x - f[0]) / f[2], b = (y - f[1]) / f[3], r = 1 - a * a - b * b; return r > 0 ? Math.sqrt(r) * (1.5 - .5 * r) : 0; };
 export function deform(mesh, s, fade = 1, fit = null) {
   const { x, y, g0, e0, i0, m, dx, dy, out, H, base, cx, cy } = mesh;
   dx.fill(0); dy.fill(0);
@@ -117,7 +119,8 @@ export function deform(mesh, s, fade = 1, fit = null) {
     }
   });
   if (mesh.heads) {
-    const { heads, hw, head } = mesh, nx = head[4], ny = head[5], co = Math.cos(s.headA) - 1, si = Math.sin(s.headA);
+    const { heads, hw, head } = mesh, turn = s.turn || 0; if (turn) for (let q = 0; q < heads.length; q++) { const k = heads[q]; dx[k] += turn * TURN * dome(x[k], y[k], head); }
+    const nx = head[4], ny = head[5], co = Math.cos(s.headA) - 1, si = Math.sin(s.headA);
     for (let q = 0; q < heads.length; q++) { const k = heads[q], w = hw[k], rx = x[k] + dx[k] - nx, ry = y[k] + dy[k] - ny; dx[k] += w * (rx * co - ry * si + s.headX); dy[k] += w * (rx * si + ry * co + s.headY); }
   }
   const lag = mesh.heads ? s.lag * .35 : s.lag + s.headA * .55, headDrop = mesh.heads ? 0 : s.headY * .6, headShift = mesh.heads ? 0 : s.headX * .5;
@@ -141,14 +144,21 @@ export function deform(mesh, s, fade = 1, fit = null) {
   mesh.islands.forEach((q, i) => {
     const a = i0 + i * 4, mx = q.x + q.w / 2, my = q.y + q.h / 2, big = clamp(Math.hypot(q.w, q.h) / 90), p = s.time * (1.1 + (i % 5) * .17) + i * 2.4;
     const z = (1 + Math.sin(p * 1.7) * .1 * (1 - big)) * (s.pop ?? 1), r = Math.sin(p * .7) * .1 * (1 - big * .7), c = Math.cos(r) * z, d = Math.sin(r) * z;
-    const ox = Math.sin(p * .63) * 2.4 + s.x * .5 + fx, oy = Math.sin(p) * (3.4 - big) + s.y * .5 - s.jump * .22, al = fade * (.86 + .14 * Math.sin(p * 1.7));
+    const ox = Math.sin(p * .63) * 2.4 + s.x * .5 + fx - (s.lean * 60 + (s.turn || 0) * 5) * (.4 + (i % 3) * .3), oy = Math.sin(p) * (3.4 - big) + s.y * .5 - s.jump * .22, al = fade * (.86 + .14 * Math.sin(p * 1.7));
     for (let k = 0; k < 4; k++) { const rx = x[a + k] - mx, ry = y[a + k] - my; out[(a + k) * 3] = mx + rx * c - ry * d + ox; out[(a + k) * 3 + 1] = my + rx * d + ry * c + oy; out[(a + k) * 3 + 2] = al; }
   });
+  if (mesh.glowAt) for (let i = 0; i < 4; i++) { const k = mesh.glowAt + i, my = (mesh.top + base) / 2, z = 1 + .035 * br; out[k * 3] = cx - 10 + (x[k] - cx + 10) * z - s.lean * 110 - (s.turn || 0) * 3 + fx; out[k * 3 + 1] = my + (y[k] - my) * z - s.jump * .35; out[k * 3 + 2] = .62 + .08 * br; }
   return out;
 }
 // 숨: 가슴까지 부풀고 그 위(얼굴)는 모양 그대로 들려 올라간다
 const LIFT = table(h => smooth(.04, .6, h));
 const smoothTop = (k, mesh) => at(LIFT, mesh.hs[k]);
+
+// 부분 그림(pet-puppet.js)이 몸통을 따라가게 하는 값: 그림의 한 점이 숨 · 기울기 · 움츠림으로 어디로 가나. o = [x, y, 도는 각도]
+export function bodyAt(x, y, s, g, o) {
+  const h = clamp((g.base - y) / g.H, 0, 1.15), over = Math.max(0, h - 1), th = s.lean * at(BODY.v, h) + s.lag * at(LAG.v, h), d = (x - g.cx) * (1 + (1 / Math.sqrt(Math.max(.3, s.stretch)) - 1) * softness(h) + s.breath * .013 * at(CHEST, h));
+  o[0] = g.cx + d * (1 - th * th / 2) + g.H * (s.lean * (at(BODY.i, h) + over) + s.lag * (at(LAG.i, h) + over)); o[1] = y + d * th - g.H * ((s.stretch - 1) * (at(STRETCH, h) + over * FACE) + s.breath * .011 * at(LIFT, h)); o[2] = th; return o;
+}
 
 // 그물이 접히거나 너무 늘어난 곳이 있는지(검사용): 칸 넓이가 원래의 몇 배인지 가장 작은 값 · 큰 값
 export function strain(mesh, solid) { // solid: 그림이 있는 칸만 본다(빈 칸은 접혀도 보이지 않는다)
