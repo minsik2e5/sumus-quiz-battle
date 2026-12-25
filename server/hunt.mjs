@@ -1,6 +1,6 @@
 import { dayKey, STANDARD_PET_KEYS, EPIC_PET_KEYS } from '../public/modules/core.js';
 import { HUNT, BALL_KINDS, BERRIES, HUNT_MONSTERS, MONSTER_KEYS, spawnPool, monsterReady, rollThrow, spawnTier, petTier, huntSlot, guardQuality } from '../public/modules/hunt-rules.js';
-import { displayEnglish } from '../public/modules/core.js';
+import { displayEnglish, sameChoice } from '../public/modules/core.js';
 import { cardMeaning } from '../public/modules/match-rules.js';
 import { findReceipt, keepReceipt, addBonus, secureRandom } from './rewards.mjs';
 
@@ -215,8 +215,8 @@ export function huntBerryQuiz(p, { spot, berry, words = [], now = Date.now(), ra
     const j = i + Math.floor(random() * (list.length - i));
     [list[i], list[j]] = [list[j], list[i]];
     const w = list[i], en = displayEnglish(w.word || '').trim(), ko = cardMeaning(w.meaning);
-    if (!en || !ko || seenEn.has(en.toLowerCase()) || seenKo.has(ko)) continue;
-    seenEn.add(en.toLowerCase()); seenKo.add(ko); pool.push({ en, ko });
+    if (!en || !ko || seenEn.has(en.toLowerCase()) || seenKo.has(ko) || (pool.length && sameChoice(pool[0].w, w))) continue; // V13.263 뜻이 겹치는 단어는 보기로 쓰지 않는다
+    seenEn.add(en.toLowerCase()); seenKo.add(ko); pool.push({ en, ko, w });
   }
   if (pool.length < HUNT.BERRY_QUIZ_MIN) fail('단어가 모자라요. 놀이터에서 게임 단어 범위를 더 골라 주세요.', 409);
   const choices = pool.map(w => w.ko).sort(() => random() - .5);

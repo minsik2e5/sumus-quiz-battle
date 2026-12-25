@@ -61,9 +61,11 @@ export function studentCard(state, student, deps, now = Date.now()) {
   const school = deps.school, week = deps.weekStart(now), today = deps.dayKey(now);
   const own = [], stat = [];
   for (const s of state.sessions) {
-    if (s.student_id !== student.id || s.division !== school.division) continue;
-    if (deps.sameSchool(s, school)) own.push(s);
-    if (deps.sameSchool(s, school) || !s.school_id) stat.push(s);
+    if (s.student_id !== student.id) continue;
+    const mine = s.division === school.division && deps.sameSchool(s, school);
+    if (mine) own.push(s);
+    // V13.263 숫자(이번 주 · 정답률 · 연습 수 · 마지막 학습)와 최근 3건은 옮기기 전 학교 · 부의 기록까지(학생 표와 같게). 연습 기록 목록은 지금 학교 것만.
+    if (mine || s.school_id) stat.push(s);
   }
   own.sort((a, b) => b.created_at - a.created_at);
   stat.sort((a, b) => b.created_at - a.created_at);
@@ -80,11 +82,11 @@ export function studentCard(state, student, deps, now = Date.now()) {
     .sort((a, b) => Number(b.submitted_at || 0) - Number(a.submitted_at || 0));
   const grammar = Object.values(state.grammarProgress?.[student.id] || {}).filter(item => !item?.school_id || item.school_id === school.id);
   const activity = deps.activity(student).slice(0, CARD_ACTIVITY);
-  const last = Math.max(Number(own[0]?.created_at || 0), Number(attempts[0]?.submitted_at || 0), Number(activity[0]?.at || 0), Number(deps.lastActiveAt(student) || 0),
+  const last = Math.max(Number(stat[0]?.created_at || 0), Number(attempts[0]?.submitted_at || 0), Number(activity[0]?.at || 0), Number(deps.lastActiveAt(student) || 0),
     ...grammar.map(item => Number(item.updated_at || 0)));
   // 최근 3건: 활동 기록(연습 · 시험 · 야차전 · 놀이터, 모드마다 한 줄)이 있으면 그것, 없으면 연습 · 시험 기록.
   const recent = activity.length ? activity.slice(0, CARD_RECENT).map(x => ({ at: x.at, k: x.k, t: x.t }))
-    : [...own.slice(0, CARD_RECENT).map(s => ({ at: s.created_at, k: s.run_mode === 'test' ? 'test' : 'practice', t: `${s.run_mode === 'test' ? '실전시험' : '단어 연습'} · ${Number(s.total || 0)}문제`, r: `${Number(s.correct || 0)}/${Number(s.total || 0)}` })),
+    : [...stat.slice(0, CARD_RECENT).map(s => ({ at: s.created_at, k: s.run_mode === 'test' ? 'test' : 'practice', t: `${s.run_mode === 'test' ? '실전시험' : '단어 연습'} · ${Number(s.total || 0)}문제`, r: `${Number(s.correct || 0)}/${Number(s.total || 0)}` })),
       ...attempts.slice(0, CARD_RECENT).map(a => ({ at: a.submitted_at, k: 'exam', t: str(exams.get(a.exam_id)?.title, 40) || '선생님 시험', r: `${a.score ?? '-'}점` }))]
       .sort((a, b) => b.at - a.at).slice(0, CARD_RECENT);
   return {

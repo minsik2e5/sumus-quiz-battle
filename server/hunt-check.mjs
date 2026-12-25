@@ -205,7 +205,7 @@ export async function runHuntChecks(assert) {
       'V13.162 화면: 하얀 번쩍임 → "야생의 ○○이 나타났다!", 줄어드는 원(나이스 · 그레이트 · 엑설런트), 도망 · 가방 · 열매, 황금 공 "정말 쓸까요?"');
     assert(ui.includes('wob-l') && ui.includes("ball-lock") && ui.includes('잡았다!') && ui.includes('빠져나왔어요') && ui.includes('도망쳤어요') && ui.includes("huntPetShow(res.key, res.tier === 'petEpic' ? 'epic' : 'basic')"),
       'V13.162 결과: 흔들림 → 딸깍 + 별 "잡았다!" / 빠져나옴 / 도망 연기, 펫은 알 상점과 같은 펫 공개 연출');
-    assert(ui.includes('function monsterBag()') && ui.includes('function monsterBook(') && ui.includes('function shop()') && ui.includes("api('/hunt/sell'") && ui.includes("api('/hunt/exchange'") && ui.includes("path: '/hunt/exchange'") && ui.includes("class=\"shadow\""),
+    assert(ui.includes('function monsterBag()') && ui.includes('function monsterBook(') && ui.includes('function shop()') && ui.includes("api('/hunt/sell'") && ui.includes("apiOnce('/hunt/exchange'") && ui.includes("path: '/hunt/exchange'") && ui.includes("class=\"shadow\""),
       'V13.162 지도 아래 가방(팔기 · 모두 팔기) · 도감(못 잡은 몬스터는 그림자) · 별조각 교환소(코인 · 랜덤 알 · 영웅 알)');
     assert(ui.includes('const reachOf = power =>') && ui.includes("'short'") && ui.includes("'over'") && ui.includes('function flightStep(now)') && ui.includes('hn-bshadow') && ui.includes('scaleAt(z)'),
       'V13.162 공은 원근 포물선으로 날아가 작아지고(그림자도 따라감), 약하면 앞에 떨어지고 세면 넘어간다(이때는 서버에 안 보내 공을 안 쓴다)');

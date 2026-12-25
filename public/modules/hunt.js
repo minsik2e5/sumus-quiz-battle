@@ -1,4 +1,4 @@
-import { api, esc, num, icon, toast } from './ui.js';
+import { api, apiOnce, esc, num, icon, toast } from './ui.js';
 import { CHARACTERS } from './core.js';
 import { coin } from './emblems.js';
 import { playSound, unlockSound, soundOn, preloadSound } from './sound.js';
@@ -789,7 +789,7 @@ function shop() {
 async function exchangeCoins(n, b) {
   if (b) b.disabled = true;
   try {
-    const res = await api('/hunt/exchange', { item: 'coins', amount: n });
+    const res = await apiOnce('/hunt/exchange', { item: 'coins', amount: n });
     setView(res.hunt);
     if (typeof res.points_balance === 'number') H.A.data.stats.points_balance = res.points_balance;
     sfx('coins'); toast(`${num(res.coins)}코인으로 바꿨어요!`);
