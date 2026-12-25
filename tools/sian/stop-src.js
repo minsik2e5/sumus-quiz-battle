@@ -1,0 +1,10 @@
+// 「그만!」 밑그림: 실제 무궁화 화면에 시안 배우들을 세워 찍음
+let pw; try { pw = require('playwright'); } catch (e) { pw = require('/opt/node-tools/node_modules/playwright'); }
+const port=process.argv[2],sl=ms=>new Promise(r=>setTimeout(r,ms));
+const CLS={민지:['cat',1],서준:['tiger',5],하윤:['pig',0],도현:['bear',7],지우:['bunny',6],예린:['chick',2],건우:['frog',3],수아:['penguin',4],시우:['fox',1],채원:['hamster',9],유준:['koala',8],다은:['bunny',0],은우:['panda',5],서연:['cat',6]},DOT=['#ec4899','#f97316','#ffb020','#22c55e','#14b8a6','#0ea5e9','#a855f7','#ff4d6d','#64748b','#3d7bff'];
+(async()=>{const b=await pw.chromium.launch(),c=await b.newContext({viewport:{width:1600,height:900},deviceScaleFactor:1.25});await c.addInitScript(()=>localStorage.setItem('sumus-live3d','0'));const h=await c.newPage();h.on('pageerror',e=>console.log('오류',e.message));const B='http://localhost:'+port;await h.goto(B+'/');
+await h.evaluate(()=>new Promise(ok=>socket.emit('sess:create',{first:'mg',mg:{level:1,dist:1,mode:'back'}},r=>{sessionStorage.setItem('sumus-sess',JSON.stringify({pin:r.pin,key:r.key}));for(const x of SUMUS_GAMES)sessionStorage.setItem(x.key,JSON.stringify(r[x.id]));ok();})));
+await h.goto(B+'/mg');await sl(700);await h.evaluate(()=>socket.emit('mg:bots',14));await sl(1200);
+const cast=([C,D])=>{let i=0;for(const [id,p] of roster){const n=Object.keys(C)[i++];if(!n)break;p.name=n;p.av={animal:C[n][0],color:C[n][1]};p.color=D[C[n][1]];}};await h.evaluate(cast,[CLS,DOT]);await h.evaluate(()=>{socket.off('mg:roster')});await sl(3500);
+await h.evaluate(()=>socket.emit('mg:start'));await h.waitForFunction(()=>W8.main==='back'&&[...players.values()].some(e=>e.dz>.5),null,{timeout:40000,polling:50});await h.evaluate(cast,[CLS,DOT]);await sl(900);
+await h.evaluate(()=>{const w=document.createTreeWalker(document.body,4);let n;while(n=w.nextNode())if(/^\s*\d:\d\d\s*$/.test(n.data))n.data='0:00';});await h.screenshot({path:__dirname+'/stop_src.jpg',type:'jpeg',quality:93});await b.close();})().catch(e=>{console.log('실패',e.message.slice(0,300));process.exit(1)});

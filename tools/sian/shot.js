@@ -1,0 +1,6 @@
+// 결과 발표 시안 찍기 (서버를 켠 뒤): node tools/sian/stop-src.js 3000 → node tools/sian/shot.js 3000 stop shadow win award phone league → 이 폴더에 <장면>.png
+// 그림은 tools/blender/ref/cer2/ 에 보관. 실제 게임의 무대 그림·점토 캐릭터로 그리므로 게임에서도 같은 모양으로 만들 수 있음
+let pw; try { pw = require('playwright'); } catch (e) { pw = require('/opt/node-tools/node_modules/playwright'); }
+const fs=require('fs');const [,,port,...L]=process.argv,S=__dirname;
+(async()=>{const b=await pw.chromium.launch();await Promise.all(L.map(async s=>{const c=await b.newContext({viewport:{width:1600,height:900},deviceScaleFactor:1.25}),p=await c.newPage();p.on('pageerror',e=>console.log(s,'오류',e.message));p.on('console',m=>/avatarImage|rror/.test(m.text())&&!/404|ERR_/.test(m.text())&&console.log(s,m.text().slice(0,160)));
+await p.route('**/sian.html*',r=>r.fulfill({contentType:'text/html',body:fs.readFileSync(S+'/'+'ceremony.html','utf8')}));await p.route('**/shot.jpg',r=>r.fulfill({contentType:'image/jpeg',body:fs.readFileSync(S+'/stop_src.jpg')}));const t=Date.now();await p.goto(`http://localhost:${port}/sian.html?s=${s}`);await p.waitForFunction(()=>window.__ok,null,{timeout:80000});await p.screenshot({path:`${S}/${s}.png`});console.log(s,((Date.now()-t)/1000).toFixed(1)+'초');}));await b.close();})().catch(e=>{console.log('실패',e.message.slice(0,300));process.exit(1)});
