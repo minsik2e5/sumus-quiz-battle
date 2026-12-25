@@ -1,4 +1,4 @@
-// V13.266 스도쿠 문제 은행 만들기(손으로 한 번 돌린다: node server/sudoku-make.mjs). 결과는 server/sudoku-bank.mjs.
+// V13.268 스도쿠 문제 은행 만들기(손으로 한 번 돌린다: node server/sudoku-make.mjs). 결과는 server/sudoku-bank.mjs.
 // 앱과 학생 요청은 이 파일을 쓰지 않는다. 씨앗이 정해져 있어 다시 돌려도 같은 은행이 나온다.
 import { writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';

@@ -1,4 +1,4 @@
-import { api, esc, num, icon, toast, modal } from './ui.js';
+import { api, apiOnce, esc, num, icon, toast, modal } from './ui.js';
 import { avatar } from './character.js';
 import { GACHA_ITEMS, GACHA_KEYS, GACHA_TIERS, GACHA_TIER_KEYS, GACHA_KINDS, ownedDecorations, LUCKY_BETS, LUCKY_DAILY, LUCKY_ODDS, LUCKY_TICKET_BET, LEGENDARY_RATE, LEGENDARY_PITY } from './rewards.js';
 import { titleEmblem, coin, uiArt, artOr, ART_READY } from './emblems.js';
@@ -285,7 +285,7 @@ async function pull(A, ticket, button) {
   unlockSound();
   const machine = document.getElementById('lk-machine');
   try {
-    const [res] = await Promise.all([api('/lucky/pull', ticket ? { ticket: true } : { bet: luckyBet }), machineSpin(machine)]);
+    const [res] = await Promise.all([apiOnce('/lucky/pull', ticket ? { ticket: true } : { bet: luckyBet }), machineSpin(machine)]);
     rewards(A).lucky = res.lucky;
     if (rewards(A).gacha) rewards(A).gacha.tickets = res.lucky.tickets;
     await machineDrop(machine);

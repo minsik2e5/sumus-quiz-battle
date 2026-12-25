@@ -1,4 +1,4 @@
-/* V13.266 · V13.268 스도쿠(놀이터, public/modules/sudoku.js). 클래스 sd-. 판 크기 --sd-b는 폭과 높이 중 작은 쪽에 맞추고, 남는 높이는 숫자판이 채운다. */
+/* V13.268 스도쿠(놀이터, public/modules/sudoku.js). 클래스 sd-. 판 크기 --sd-b는 폭과 높이 중 작은 쪽에 맞추고, 남는 높이는 숫자판이 채운다. */
 .sd-app{--sd-deep:#0b5c47;--sd-line:#34504a;--sd-top:calc(48px + env(safe-area-inset-top));min-height:100svh;background:var(--sumus-bg);color:var(--sumus-text);-webkit-tap-highlight-color:transparent;touch-action:manipulation}
 .sd-app button{font-family:inherit;touch-action:manipulation}
 .sd-top{display:flex;align-items:center;gap:6px;height:var(--sd-top);padding:env(safe-area-inset-top) 8px 0;max-width:960px;margin:auto;box-sizing:border-box}

@@ -508,7 +508,32 @@ export function shuffle(values, random = Math.random) {
   for (let i = result.length - 1; i > 0; i--) { const j = Math.floor(random() * (i + 1)); [result[i], result[j]] = [result[j], result[i]]; }
   return result;
 }
-export function buildQuestion(word, type, pool) {
+// V13.263 객관식 보기에 정답이 둘 나오지 않게: 두 단어의 뜻(쉼표로 나눈 뜻 · 활용형 · 인정하는 뜻)이 하나라도 겹치거나 영어가 같으면
+// 서로의 오답 보기로 쓰지 않는다(예: claim · argue = 주장하다). aliases: 선생님이 허용한 뜻.
+const choiceMeaningCache = new Map();
+function choiceMeanings(word, aliases = []) {
+  const extra = [...(Array.isArray(word.accepted_meanings) ? word.accepted_meanings : []), ...aliases];
+  const key = [word.meaning, ...extra].join('\u0001');
+  let set = choiceMeaningCache.get(key);
+  if (!set) {
+    if (choiceMeaningCache.size >= 4000) choiceMeaningCache.clear();
+    const accepted = new Set(meaningAccepted(word.meaning, extra));
+    // 채점(grade)은 끝 조사를 뗀 답도 인정한다(발명가 → 발명).
+    choiceMeaningCache.set(key, set = { accepted, typed: new Set([...accepted, ...[...accepted].map(stripMeaningParticle)]) });
+  }
+  return set;
+}
+const choiceEnglish = word => [...englishAccepted(word.word), ...(Array.isArray(word.alt_spellings) ? word.alt_spellings.map(normalizeEnglish) : [])];
+export function sameChoice(a, b, aliasesOf = () => []) {
+  const en = choiceEnglish(a);
+  if (choiceEnglish(b).some(x => en.includes(x))) return true;
+  const x = choiceMeanings(a, aliasesOf(a.id) || []), y = choiceMeanings(b, aliasesOf(b.id) || []);
+  for (const m of y.typed) if (x.accepted.has(m)) return true;
+  for (const m of x.typed) if (y.accepted.has(m)) return true;
+  return false;
+}
+// opts.fill: 보기가 모자랄 때만 부르는 같은 책 단어 목록. opts.aliasesOf(단어 id): 선생님이 허용한 뜻.
+export function buildQuestion(word, type, pool, { fill = null, aliasesOf } = {}) {
   const isEn = ['mean2eng_mc', 'mean2eng', 'write_en', 'spell', 'scramble', 'vowelblank', 'initial'].includes(type);
   let prompt = isEn ? word.meaning : displayEnglish(word.word);
   let hint = '';
@@ -518,8 +543,16 @@ export function buildQuestion(word, type, pool) {
   if (type === 'listen') prompt = '';
   const mc = ['eng2mean_mc', 'mean2eng_mc', 'eng2mean', 'mean2eng', 'listen'].includes(type);
   const value = w => isEn ? displayEnglish(w.word) : w.meaning;
-  const correct = value(word);
-  const options = mc ? shuffle([correct, ...shuffle([...new Set(pool.filter(w => w.id !== word.id).map(value))].filter(v => v !== correct)).slice(0, 3)]) : [];
+  const correct = value(word), wrong = [];
+  // 섞은 뒤 앞에서부터 겹치지 않는 세 개를 고른다(겹치는지는 앞에 온 단어만 본다).
+  const take = words => {
+    for (const w of shuffle(words.filter(w => w.id !== word.id && value(w) && value(w) !== correct))) {
+      if (wrong.length >= 3) break;
+      if (!wrong.includes(value(w)) && !sameChoice(word, w, aliasesOf)) wrong.push(value(w));
+    }
+  };
+  if (mc) { take(pool); if (wrong.length < 3 && fill) take(fill() || []); }
+  const options = mc ? shuffle([correct, ...wrong]) : [];
   return { word_id: word.id, type, prompt, hint, options, ...(type === 'listen' ? { audio: displayEnglish(word.word) } : {}) };
 }
 export function choosePracticeWord(words, mastery, state, random = Math.random) {

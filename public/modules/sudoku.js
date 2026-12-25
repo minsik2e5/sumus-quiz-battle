@@ -1,4 +1,4 @@
-import { api, esc, num, icon, toast, modal, buttonBusy, dialogOpen } from './ui.js';
+import { api, sendFinish, esc, num, icon, toast, modal, buttonBusy, dialogOpen } from './ui.js';
 import { coin } from './emblems.js';
 import { playSound, unlockSound, preloadSound } from './sound.js';
 import { coinShower } from './celebrate.js';
@@ -10,7 +10,7 @@ import { LESSON } from './sudoku-lesson.js';
 import { SUDOKU_SFX, sound, pop, wipe, shake, hop, reveal, fly, rise, stampIn, petSrc, reduced } from './sudoku-show.js';
 import { draw, homeView, startLabel, recordsView, boardView, resultView } from './sudoku-views.js';
 
-// V13.266 스도쿠(놀이터) · V13.268 손맛 · 설명 힌트 · 연습판 · 완성 그림. 첫 화면 → 푸는 화면 → 완성 그림 → 결과.
+// V13.268 스도쿠(놀이터): 손맛 · 설명 힌트 · 연습판 · 완성 그림. 첫 화면 → 푸는 화면 → 완성 그림 → 결과.
 // 문제 · 채점 · 시간 · 코인은 서버(server/sudoku.mjs). 서버 요청은 시작 · 힌트 · 끝(과 이어서 하기 · 순위 보기 GET)뿐이고
 // 한 칸마다 보내지 않는다. 푸는 중인 판은 이 폰에 저장한다(학생 · 판마다 따로, 하루 지난 것은 지운다).
 // 이 화면은 답을 받지 않는다: 겹친 숫자는 규칙으로만 표시하고, "상자 완성"은 숫자가 겹치지 않게 다 찼다는 뜻이다(맞았다는 뜻이 아니다).
@@ -18,7 +18,6 @@ import { draw, homeView, startLabel, recordsView, boardView, resultView } from '
 
 const PREFIX = 'sumus-sudoku:';
 const SET_KEY = 'sumus-sudoku-set';
-const RETRY_MS = [0, 1500, 4000];   // 끝내기를 같은 번호로 다시 보내는 간격
 const UNDO_MAX = 200;
 const HOLD_MS = 380;                // 길게 누르면 메모
 const IDLE_MS = 45000;              // 이만큼 가만히 있으면 펫이 힌트를 권한다(한 판에 두 번까지)
@@ -536,7 +535,7 @@ async function finish(again = false) {
   if (!again) { say('모두 채웠어요!', 'happy'); $('sd-app').classList.add('ending'); }
   // 결과를 먼저 보내고, 답이 오면 판을 뒤집는다: 맞지 않은 판에서 완성 연출이 나오지 않는다.
   const res = await send(body);
-  if (W !== cur || G !== game || !res) return;
+  if (W !== cur || G !== game) return;
   if (!again && !res.error && res.reason !== 'stale') {
     await reveal({ box: $('sd-box'), cells: G.cells, size: G.size, from: last, kind: G.mode === 'daily' ? 'daily' : G.level, pet: myPet(), sleep: wait });
     if (W !== cur || G !== game) return;
@@ -544,23 +543,12 @@ async function finish(again = false) {
   settle(res, body);
 }
 
-// 같은 번호로 다시 보낸다: 서버가 영수증으로 같은 답을 주므로 코인은 한 번만 들어온다.
-async function send(body) {
-  const cur = W;
-  let error = null;
-  for (const ms of RETRY_MS) {
-    if (ms) await wait(ms);
-    if (W !== cur) return null;
-    try { return await api('/games/sudoku/finish', body); }
-    catch (err) { error = err; if (!err.transient) break; }
-  }
-  return { error: error.message, transient: !!error.transient, status: error.status };
-}
+// 같은 번호로 다시 보낸다(공용 sendFinish: 끊기면 두 번 더): 서버가 영수증으로 같은 답을 주므로 코인은 한 번만 들어온다.
+const send = body => sendFinish('/games/sudoku/finish', body);
 function settle(res, body) {
-  if (!res) return;
   $('sd-app').classList.remove('ending');
   if (res.error && res.status === 409) { G.over = false; G.pending = false; $('sd-panel').inert = false; G.tickAt = Date.now(); saveGame(); return say(res.error, 'sad'); }
-  if (res.error && res.transient) { W.sent = body; return failed(res.error); }
+  if (res.resend) { W.sent = body; return failed(res.error); }
   W.sent = null;
   dropGame(body.id);
   const mode = G.mode, words = G.met, from = $('sd-box')?.getBoundingClientRect(); G = null;

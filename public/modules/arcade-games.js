@@ -83,7 +83,7 @@ export function wallCard(A, art) {
     </div>
   </article>`;
 }
-// V13.266 스도쿠: 카드 그림은 SVG로 그린다(그림 파일 없음). 힌트에 쓰는 단어는 게임 단어와 같고, 단어가 없어도 할 수 있다.
+// V13.268 스도쿠: 카드 그림은 SVG로 그린다(그림 파일 없음). 힌트에 쓰는 단어는 게임 단어와 같고, 단어가 없어도 할 수 있다.
 const SUDOKU_ART = (() => {
   const S = 34, X = 150, Y = 8, cell = (r, c, body) => `<g transform="translate(${X + c * S} ${Y + r * S})">${body}</g>`;
   const digits = [[0, 0, 5], [0, 3, 2], [1, 1, 3], [1, 4, 6], [2, 0, 1], [2, 2, 4], [2, 5, 5], [3, 3, 3], [4, 1, 6]].map(([r, c, d]) => cell(r, c, `<text x="17" y="24" text-anchor="middle">${d}</text>`)).join('');

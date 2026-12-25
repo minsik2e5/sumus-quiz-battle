@@ -20,7 +20,7 @@ export function runMenuChecks(assert) {
   assert(games.indexOf('${huntCard(A, art)}') > 0 && games.indexOf('${huntCard(A, art)}') < games.indexOf('${clawCard(A, art)}'), 'V13.180 인형뽑기 카드는 몬스터 사냥 다음');
   assert(games.includes('<h2 class="ag-head">게임</h2>') && games.includes('<h2 class="ag-head">상점 · 뽑기</h2>') && games.indexOf('${reelCard(A, art)}') < games.indexOf('${matchCard(A, art)}') && !games.slice(games.indexOf('export function gamesSection('), games.indexOf('export function partyRow(')).includes('arcade-party'),
     'V13.158 게임 묶음은 낚시터 → 짝 맞추기, 교실 게임 참가는 게임 묶음 밖');
-  assert(app.includes("if (d.action === 'arcade-words') return openWordsSheet(A,") && app.includes("return openMatchGame(A, back,") && app.includes("return openPartyJoin(A, back, { code });") && app.includes("A.tab = 'arcade';"), 'V13.151 놀이터에서 연 짝 맞추기 · 교실 게임은 끝나면 놀이터로 돌아온다');
+  assert(app.includes("if (d.action === 'arcade-words') return openWordsSheet(A,") && app.includes("return openMatchGame(A, back,") && app.includes("return openPartyJoin(A, back, { code });") && app.includes("const back = () => leaveTo('arcade');") /* V13.265 화면을 먼저 바꾸고 데이터는 뒤에서 받는다 */, 'V13.151 놀이터에서 연 짝 맞추기 · 교실 게임은 끝나면 놀이터로 돌아온다');
   assert(games.includes('const rangesKey = A => `sumus-yacha-ranges:${A.data.profile.id}`;') && battle.includes('const rangesKey = () => `sumus-yacha-ranges:${B.A.data.profile.id}`;'), 'V13.151 게임 단어는 야차전 단어 범위와 같은 저장값');
   assert(css.includes('.yl-tabs{grid-template-columns:repeat(4,minmax(0,1fr))}'), 'V13.151 야차전 탭은 다시 4칸');
   // 게임 단어 고르기: 저장값이 없으면 8단어가 넘는 첫 과.

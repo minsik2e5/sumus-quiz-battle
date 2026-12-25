@@ -87,6 +87,7 @@ export async function runWriteBudgetChecks() {
       for (let i = 0; i < 12; i++) {
         const before = storage.rowsWritten;
         const answer = await call(`/api/practice/${run.payload.id}/answer`, { method: 'POST', cookie, body: { question_id: questionId, answer: `__answer_${i}__`, prefetch_next: true } });
+        await object.mutations.flush(); // V13.265 연습 답은 빠른 길(V13.155): 응답 뒤에 모아 저장하는 줄까지 센다
         perAnswer.push(storage.rowsWritten - before);
         perCommit.push(object.local.metrics.commitRows);
         questionId = answer.payload.prefetched_next?.question_id;

@@ -1,4 +1,4 @@
-// V13.266 스도쿠 풀이기 · 난이도 매기기. 문제 은행을 만들 때(server/sudoku-make.mjs)와 검사할 때(server/sudoku-check.mjs)만 쓴다.
+// V13.268 스도쿠 풀이기 · 난이도 매기기. 문제 은행을 만들 때(server/sudoku-make.mjs)와 검사할 때(server/sudoku-check.mjs)만 쓴다.
 // 학생 요청 안에서는 부르지 않는다(답은 은행에 같이 들어 있다).
 import { boxShape } from '../public/modules/sudoku-rules.js';
 import { openCells } from '../public/modules/sudoku-logic.js';

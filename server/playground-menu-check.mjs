@@ -55,7 +55,7 @@ export async function runPlaygroundMenuChecks(assert) {
       && arcade.includes('id="GAMES"') && arcade.includes('오늘 6판') && !arcade.includes('id="TAJJA"') && arcade.includes('id="PARTY"')
       && tajja.includes('class="ag-big ag-rps"') && tajja.includes('class="ag-big ag-yabawi"') && tajja.includes('오늘 10판') && !view('tajja', r, { yabawi: false }).includes('ag-yabawi')
       && shop.includes('id="SHOP"') && shop.includes('오늘 7판') && rec.includes('id="BOOK"') && rec.includes('게임별 최고 기록') && rec.includes('±0.04초')
-      && bestRows(r, true).length === 11 && bestRows({}, false).length === 10 && /* V13.222 벽 통과 · V13.223 펫 아레나 · V13.266 스도쿠 줄 추가 */ todayLeft(r, false, 'tajja').length === 1 && todayLeft(r, true).length === 5,
+      && bestRows(r, true).length === 11 && bestRows({}, false).length === 10 && /* V13.222 벽 통과 · V13.223 펫 아레나 · V13.268 스도쿠 줄 추가 */ todayLeft(r, false, 'tajja').length === 1 && todayLeft(r, true).length === 5,
       "V13.209 카드를 누르면 '← 놀이터' 화면: 미니게임 · 코인 승부(야바위는 켜졌을 때만) · 상점 · 기록(최고 기록 + 도감)");
     assert(view('hub', r, { art: new Set(['menu-tajja']) }).includes('/assets/yabawi/menu-tajja.webp') && menuIcon('menu-tajja', '🃏', new Set()).includes('🃏') && !menuIcon('menu-arcade', '🎮', new Set()).includes('<img'),
       'V13.209 카드 그림은 있을 때만(없으면 이모지)');

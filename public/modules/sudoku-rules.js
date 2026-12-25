@@ -1,6 +1,6 @@
 import { DIVISION_CLASSES } from './school-classes.js';
 
-// V13.266 스도쿠(놀이터): 서버(server/sudoku.mjs) · 화면(sudoku.js) · 검사가 같이 쓰는 규칙과 숫자. 화면 코드는 없다.
+// V13.268 스도쿠(놀이터): 서버(server/sudoku.mjs) · 화면(sudoku.js) · 검사가 같이 쓰는 규칙과 숫자. 화면 코드는 없다.
 // 답은 이 파일에 없다. 겹친 숫자는 규칙(같은 줄 · 세로줄 · 상자)으로만 찾는다.
 export const SUDOKU = {
   DAILY: 3,                                      // 하루에 코인을 받는 판(자유 판 + 오늘의 스도쿠)

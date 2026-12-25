@@ -59,11 +59,22 @@ window.addEventListener('appinstalled', () => {
 });
 
 // A new version installs in the background (sw.js). Switch to it only when
-// the switch cannot interrupt anything: no exam/practice screen, no open
-// dialog, nobody typing. The switch reloads the page from the new cache.
+// the switch cannot interrupt anything. The switch reloads the page from the new cache.
+// V13.263: 전에는 막을 화면만 적어 두어 어법 · 빈칸영작 · 플래시카드 · 야바위 · 가위바위보가 빠져 있었다. 이제는 새로고침해도 되는 화면만 적는다:
+// 메뉴 화면(학생 · 선생님) · 로그인 · 여는 중 · 링크로 연 교실 TV. 그 밖의 화면이나 덮는 창이 열려 있으면 미루고, 닫히면 아래 타이머(3~5초)가 업데이트한다.
+const SAFE_SCREENS = '.student-app,.teacher-app,.auth,.boot';
 function updateIsSafe() {
-  return !document.querySelector('.session-app') && !document.querySelector('#modal-root .modal') &&
-    !['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName);
+  const screen = document.querySelector('#app')?.firstElementChild, tvLink = /[?&]tvc?=/.test(location.search);
+  if (screen && !tvLink && !screen.matches(SAFE_SCREENS)) return false;
+  if (document.querySelector('.session-app') || document.querySelector('#modal-root')?.childElementCount) return false;
+  if (['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName)) return false;
+  // 화면을 덮는 창은 body 바로 아래에 붙는다(플래시카드 · 야바위 · 가위바위보 · 연출). 토스트 · 설치 안내처럼 작은 것은 막지 않는다.
+  return ![...document.body.children].some(node => {
+    if (['app', 'modal-root', 'toast', 'inapp-guide'].includes(node.id) || node.matches('script,style,.pwa-install-hint')) return false;
+    const box = node.getBoundingClientRect();
+    if (!box.width || !box.height || getComputedStyle(node).visibility === 'hidden') return false;
+    return node.getAttribute('role') === 'dialog' || (getComputedStyle(node).position === 'fixed' && box.width >= innerWidth * .9 && box.height >= innerHeight * .9);
+  });
 }
 function applyWaitingUpdate(registration) {
   if (!registration.waiting || !navigator.serviceWorker.controller) return;

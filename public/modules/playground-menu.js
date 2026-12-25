@@ -69,7 +69,7 @@ function summary(tab, r, o) {
   return `<div class="home-next-v1358 study-daily-v1371 pg-today pg-today-${tab}${n ? '' : ' is-done-v1363'}"><span class="pg-today-ico" aria-hidden="true">${menuIcon(art, emoji, o.art)}</span><span><small>${label}</small><strong>${n ? `오늘 남은 판 ${num(n)}판` : '오늘 판을 다 했어요!'}</strong>${line ? `<em>${line}</em>` : ''}</span></div>`;
 }
 
-// V13.266 스도쿠는 기록이 있는 가장 어려운 난이도의 최고 시간.
+// V13.268 스도쿠는 기록이 있는 가장 어려운 난이도의 최고 시간.
 function sudokuBest(best = {}) {
   const key = ['hard', 'normal', 'easy'].find(k => best[k]);
   return key ? [`최고 시간 · ${LEVELS[key].label}`, sudokuTime(best[key])] : ['최고 시간', '—'];

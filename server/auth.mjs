@@ -18,8 +18,11 @@ export const publicProfile = p => {
   // 경험치 ledger of robot matches and exams, already counted into the stats sent with it.
   // V13.173: activity · usage는 선생님 전용 기록이라 학생 화면 · 목록에는 싣지 않는다(server/activity.mjs).
   // V13.180: claw(인형뽑기 기록 · 영수증)는 화면이 rewards.claw(clawView)로만 받는다.
-  const { password_hash, password, chance_live, bonus, blank, activity, usage, claw, ...safe } = p;
-  // V13.266 스도쿠: 하고 있는 판(은행 번호 · 힌트 단어 답)은 화면에 보내지 않는다. 화면은 rewards.sudoku(sudokuView)로만 받는다.
+  // V13.263: once(요청 번호 영수증)는 서버만 쓴다. 풀고 있는 열매 문제의 답(hunt.quiz.answer)과 아직 안 연 선물 속 펫도 보내지 않는다.
+  const { password_hash, password, chance_live, bonus, blank, activity, usage, claw, once, ...safe } = p;
+  if (safe.hunt?.quiz) { const { answer, ...quiz } = safe.hunt.quiz; safe.hunt = { ...safe.hunt, quiz }; }
+  if (safe.gift_box?.log?.some(g => g?.pet && !g.opened)) safe.gift_box = { ...safe.gift_box, log: safe.gift_box.log.map(g => { if (!g?.pet || g.opened) return g; const { pet, ...rest } = g; return rest; }) };
+  // V13.268 스도쿠: 하고 있는 판(은행 번호 · 힌트 단어 답)은 화면에 보내지 않는다. 화면은 rewards.sudoku(sudokuView)로만 받는다.
   if (safe.games?.sudoku) { const { sudoku, ...games } = safe.games; safe.games = games; }
   return safe;
 };

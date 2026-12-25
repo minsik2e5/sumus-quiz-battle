@@ -63,6 +63,7 @@ export function closeLive() {
   try { L.ws?.close(1000, 'bye'); } catch {}
   L = null;
 }
+let leftRoom = null; // 방금 스스로 나온 방: 친구 대전을 다시 열어도 저절로 들어가지 않는다(코드 · 초대로는 들어간다)
 async function home() {
   let d;
   try { d = await api('/games/arena/live'); } catch (err) { if (!L) return; return arenaUi.main(`<div class="ar-saving">${esc(err.message || '불러오지 못했어요.')}<button type="button" class="btn" data-ar="lv-back">돌아가기</button></div>`); }
@@ -70,7 +71,12 @@ async function home() {
   L.home = d;
   // V13.237 받은 초대가 새로 보이면 딩-동-딩(같은 초대는 한 번만).
   if (d.invite && d.invite.id !== L.heardInvite) { L.heardInvite = d.invite.id; arenaSound('invite'); }
-  if (d.room && d.room.id !== L.skip) return enter(d.room);
+  if (d.room && d.room.id !== L.skip && d.room.id !== leftRoom) {
+    if (d.room.is_host) return enter(d.room);
+    // V13.265 손님은 방에 다시 알리고 들어간다(대기실에서 나갔으면 방에 자리가 없다). 안 되면 아래 첫 화면.
+    try { const j = await api('/games/arena/live/join', { id: d.room.id, deco: decoWant() }); if (L) enter(j.room); return; }
+    catch { if (!L) return; }
+  }
   const list = replays(L.A).slice().reverse();
   arenaUi.main(`<section class="ar-live${lobbyArt()}">
     <div class="ar-title"><small>같은 학년 친구와 1:1 · 1:1:1 · 2:2</small><h1>친구 대전</h1></div>
@@ -105,7 +111,7 @@ export function liveClick(act, b) {
   if (act === 'lv-pick2') { L.picks[b.dataset.key] = Number(b.dataset.i) === 1 ? 1 : 0; sendTeam(); return true; }
   if (act === 'lv-ready') { send({ type: 'ready', on: b.dataset.on === '1' }); arenaUi.sfx('tap'); return true; }
   if (act === 'lv-start') { send({ type: 'start' }); buttonBusy(b); setTimeout(() => buttonBusy(b, false), 1500); return true; }
-  if (act === 'lv-leave') { send({ type: 'leave' }); closeLive(); arenaUi.lobby(); return true; }
+  if (act === 'lv-leave') { if (!L.room?.is_host) leftRoom = L.room?.id || null; send({ type: 'leave' }); closeLive(); arenaUi.lobby(); return true; }
   if (act === 'lv-emo') { emote(b.dataset.k); return true; }
   if (act === 'lv-replay') { replay(Number(b.dataset.i)); return true; }
   if (act === 'lv-home') { const A = L.A, skip = L.room?.id; closeLive(); openLive(A, { skip }); return true; }
@@ -129,6 +135,7 @@ async function invite(b) {
 
 /* ---------- 방 연결 ---------- */
 function enter(room) {
+  leftRoom = null;
   L.room = room;
   connect();
   // 시계 맞추기 · 살아 있음 알리기: 대기실 5초, 판 도중 1초(끊김 3초면 방이 컴퓨터로 바꾼다).
