@@ -11,7 +11,7 @@
 window.REVEAL = (() => {
   const WIN = [0, 2.1, 3.2, 3.95]; // 시상대 0~3명일 때 1등이 나오는 시각(초) = ceremony.js timeline() 의 win (한 판이 끝난 뒤에는 「그만!」 1초가 더 있음 = delay 1000)
   const NEXT = 2.1, AW = 2.1, SWAP = 1.55; // 1등 → 특별상 · 특별상 → 리그 · 리그 장면이 시작하고 순위가 다 바뀌는 데 걸리는 시간(초) = ceremony.js timeline()·drawLeague()
-  const LATE = 1200; // 신호가 늦거나 안 올 때 더 기다려 주는 시간(ms)
+  const LATE = 2800; // 신호가 늦거나 안 올 때 더 기다려 주는 시간(ms). 선생님 화면이 느려서 미뤄지는 시간(ceremony.js HOLD)보다 길게
   const pod = (n) => Math.max(0, Math.min(3, n | 0));
   const ms = (podium, delay) => { const w = WIN[pod(podium)]; return w ? Math.min(6000, (delay || 0) + w * 1000 + 250) : 0; };
   // 발표 시작부터 특별상 i 번째 카드·리그 순위가 다 나오는 시각(ms)
@@ -81,7 +81,7 @@ window.REVEAL = (() => {
     const back = lost; lost = false;
     if (ph !== 'end') { if (ph !== prev) cancel(); return; }
     if (prev === 'end' && (!back || view || timer)) return; ago = Math.max(0, +ago || 0);
-    if ((prev === 'none' || back) && ago > ms(podium, delay)) return;   // 이미 발표가 지남
+    if ((prev === 'none' || back) && ago > ms(podium, delay) + LATE) return;   // 이미 발표가 지남
     fresh = true; t0 = performance.now() - ago; dl = delay || 0;
     if (podium) start(podium, delay, again, ago);
   }

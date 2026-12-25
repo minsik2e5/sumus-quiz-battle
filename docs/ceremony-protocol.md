@@ -13,6 +13,7 @@
 | 리그 | 9.15 | `CEREMONY.feed({ league })` 가 왔을 때만 (상이 없으면 7.05) |
 | 마지막 화면 | 11.4 | 시상대 + 순위표 + 단추 |
 
+- 느린 PC 에서 화면이 0.2초 넘게 멈추면 그만큼 시간표를 미룸(다 합쳐 2.4초까지, `HOLD`) → 1등 장면이 통째로 지나가지 않음. 폰의 `LATE` 는 이보다 길어야 함
 - 클릭·Space·Enter = 바로 마지막 화면. `instant: true`(새로고침) = 연출 없음. `CEREMONY.hide()` 면 붙잡아 둔 게임 그리기까지 풀림
 - 게임이 넘길 것: `CEREMONY.show({ title, subtitle, badge, ask, ranking, podium?, awards: result.awards, buttons, instant, muted })`
 - 확인: `CEREMONY.seek(초, true)` 로 그 순간에 멈춤
@@ -29,7 +30,7 @@
 
 ## 학생 폰 (`public/reveal-wait.js`)
 - 끝나면 그림자 화면 「1등은 누구?」 → 1등·등수 카드 → (받았으면) 특별상 카드 → 리그 합계와 순위. 폰에서 실시간 3D 는 안 돌림
-- 선생님 화면이 실제로 바뀐 순간 `cer:cue`(`win`·`award`·`league`·`end` = 건너뜀)가 서버를 거쳐 폰으로 감. 신호가 안 오면 같은 시간표 + 1.2초 뒤에 스스로 바뀜
+- 선생님 화면이 실제로 바뀐 순간 `cer:cue`(`win`·`award`·`league`·`end` = 건너뜀)가 서버를 거쳐 폰으로 감. 신호가 안 오면 같은 시간표 + 2.8초 뒤에 스스로 바뀜
 - 발표 중에 새로고침한 폰도 `result.ago`(판이 끝난 지 몇 ms, 서버가 보내는 순간 계산)를 보고 남은 만큼 기다림
 - 시간표를 바꾸면 `WIN·NEXT·AW·SWAP` 도 같이 (`tests/16-ceremony.test.js` 가 검사)
 - 게임이 넘길 것: PART 5~10 은 `PK.init` 의 `endBig(e, res)`(큰 숫자)·`endLine(e, res)`(작은 글 한 줄)·`endFirst`(1등 글자, 기본 「1등!」), 나머지는 `REVEAL.phase(...)` + `REVEAL.card(...)`

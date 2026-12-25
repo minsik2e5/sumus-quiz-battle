@@ -266,19 +266,18 @@ html.cer-hold :not(.cer,.cer *){animation-play-state:paused!important}
   /* ── 구운 무대 그림 (블렌더, /clay/baked.js) ──
      bg = 하늘·달·바다·모래, arch = 풍선 아치·야자수·등불(투명), bits = 시상대·별·트로피·왕관·응원단 조각.
      셋이 다 준비돼야 쓴다. 꺼짐(?bake=0)·없음(8초 안에 안 옴)이면 'no' → 위의 3D 점토 배경. */
-  const BK = { t0: 0, bg: null, arch: null, bits: null, ok: false };
+  const BK = { bg: null, arch: null, bits: null, ok: false };
   function bkState() { // 'ok' | 'wait' | 'no'
     if (BK.ok) return 'ok';
-    if (!BK.t0) BK.t0 = performance.now();
-    const late = performance.now() - BK.t0 > 8000;
+    const late = (k) => performance.now() - (BK[k] || (BK[k] = performance.now())) > 8000;   // 받기 시작한 때부터 잼 (안 그러면 받아 보지도 않고 '없음' → 발표 도중에 무거운 3D 배경을 만들게 됨)
     if (!window.BAKED) {
-      if (!document.querySelector('script[src*="/clay/baked.js"]')) { const sc = document.createElement('script'); sc.src = '/clay/baked.js'; document.head.appendChild(sc); }
-      return late ? 'no' : 'wait';
+      if (!document.querySelector('script[src*="/clay/baked.js"]')) { const sc = document.createElement('script'); sc.src = '/clay/baked.js'; sc.onload = () => { if (!S) prebake(); else bkState(); }; document.head.appendChild(sc); }
+      return late('js') ? 'no' : 'wait';
     }
     if (BAKED.off) return 'no';
     for (const n of ['bg', 'arch', 'bits']) BK[n] = BAKED.get('cer/' + n);
     if (BK.bg && BK.arch && BK.bits) { BK.ok = true; return 'ok'; }
-    return late ? 'no' : 'wait';
+    return late('img') ? 'no' : 'wait';
   }
   // bits.webp 안의 조각 자리 [x, y, w, h] (cer_pack.py 가 출력한 값)
   const BITS = {
@@ -1029,12 +1028,15 @@ html.cer-hold :not(.cer,.cer *){animation-play-state:paused!important}
     const slow = a.sort((x, y) => x - y)[a.length >> 1] > 40; S.gaps = null; S.paced = (S.paced || 0) + 1;
     if (slow) { slowPc(true); if (S.paced === 1) { S.lite = true; S.dirty = true; } else S.paced = 2; }
   }
+  const HOLD = 2.4;
   function frame(pn) {
     if (!S) return;
     S.raf = raf(frame); if (S.pn) pace(pn - S.pn); S.pn = pn; step(pn);
   }
   function step(pn) {
-    const dt = Math.min(0.05, Math.max(0, (pn - S.lastPn) / 1000)), gapBig = pn - S.lastPn > 450; S.lastPn = pn;
+    // 느린 PC 에서 화면이 잠깐 멈추면 그만큼 시간표를 뒤로 미룬다 (1등·그림자 장면이 통째로 지나가 버리지 않게. 다 합쳐 HOLD 초까지, 폰은 reveal-wait.js LATE 만큼 더 기다림)
+    let gap = pn - S.lastPn; if (gap > 200 && gap < 4000 && S.freezeT == null && !S.done && !S.o.instant && T() - gap / 1000 < S.tl.trans) { const d = Math.min(gap - 60, HOLD * 1000 - (S.held || 0)); if (d > 0) { S.held = (S.held || 0) + d; S.t0 += d; gap -= d; } }
+    const dt = Math.min(0.05, Math.max(0, gap / 1000)), gapBig = gap > 450; S.lastPn = pn;
     if (S.dirty) layout();
     const t = T(), tl = S.tl;
     S.dk = tl.dark == null || t < tl.dark ? 0 : t < tl.win ? clamp((t - tl.dark) / 0.28, 0, 1) : clamp(1 - (t - tl.win) / 0.16, 0, 1);   // 불이 꺼진 정도
