@@ -59,6 +59,7 @@ body.b3 #rres{top:calc(var(--ly) - 8px);max-width:min(57vw,calc(100vw - 2*clamp(
 body.b3 #rres.show{display:flex;flex-direction:column;justify-content:center}
 body.final #tops,#tops.none{display:none}
 @media (max-width:1180px){#top{left:316px;transform:none;gap:8px;padding:9px 12px} #top .rd{font-size:12px} #top .rd~*{font-size:13px}}   /* 좁은 창: 왼쪽 방 번호와 오른쪽 전환 막대 사이 */
+@media (min-width:1181px) and (max-width:1360px){#top{left:calc(50% - 26px)}}   /* 음악 버튼이 생긴 만큼 왼쪽으로 */
 </style>
 </head>
 <body>
@@ -76,6 +77,7 @@ body.final #tops,#tops.none{display:none}
 <script src="/clay/bakecam.js"></script>
 <script src="/clay/live3d.js"></script>
 <script src="/common.js"></script>
+<script src="/bgm.js"></script>
 <script src="/ceremony.js"></script>
 <script src="/g/scene.js"></script>
 <script src="/crowd.js"></script>

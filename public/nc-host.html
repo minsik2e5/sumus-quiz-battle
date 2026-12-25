@@ -57,6 +57,8 @@
 #rres.show{animation:rr 5.1s ease forwards}
 @keyframes rr{0%{opacity:0;transform:translateX(-50%) scale(.6)}7%{opacity:1;transform:translateX(-50%) scale(1.05)}12%{transform:translateX(-50%)}88%{opacity:1}100%{opacity:0;transform:translateX(-50%)}}
 body.brk #num{visibility:hidden}
+@media (min-width:1181px) and (max-width:1360px){#top{left:calc(50% - 34px)}}   /* 음악 버튼이 생긴 만큼 왼쪽으로 */
+@media (max-width:1180px){#top{left:calc(50% - 50px)}}   /* 음악 버튼이 생긴 만큼 왼쪽으로 */
 </style>
 </head>
 <body>
@@ -74,6 +76,7 @@ body.brk #num{visibility:hidden}
 <script src="/clay/bakecam.js"></script>
 <script src="/clay/live3d.js"></script>
 <script src="/common.js"></script>
+<script src="/bgm.js"></script>
 <script src="/ceremony.js"></script>
 <script src="/g/scene.js"></script>
 <script src="/crowd.js"></script>
@@ -403,7 +406,7 @@ function frame(now) {
     $('#barI').style.transform = `scaleX(${clamp(left / tot, 0, 1)})`;
     $('#tmV').textContent = Math.ceil(left);
     $('#top').classList.toggle('warn', left <= 4);
-    if (Math.ceil(left) !== frame.lastS) { frame.lastS = Math.ceil(left); if (left <= 4 && left > 0) HK.sfx('tick'); }
+    BGM.left(left, tot);
   } else if (ph === 'ready') { $('#barI').style.transform = 'scaleX(1)'; $('#tmV').textContent = (P.cfg || {}).time || 15; $('#top').classList.remove('warn'); }
   else if (ph === 'break') { const left = Math.max(0, (P.nextAt - clock.now()) / 1000); $('#tmV').textContent = '⏸'; $('#barI').style.transform = `scaleX(${clamp(left / 5.2, 0, 1)})`; $('#top').classList.remove('warn'); }
   if (ph === 'play' || ph === 'break') paintAlive();

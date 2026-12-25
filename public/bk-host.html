@@ -148,6 +148,7 @@ button{font:inherit;cursor:pointer;border:0}
 <script src="/clay/baked.js"></script>
 <script src="/clay/live3d.js"></script>
 <script src="/common.js"></script>
+<script src="/bgm.js"></script>
 <script src="/rowtags.js"></script>
 <script src="/bk-common.js"></script>
 <script src="/bk-host-art.js"></script>
@@ -195,7 +196,7 @@ const snap = new Map();      // bk:s 스냅샷 (IQ.applyState)
 const ents = new Map();      // 화면의 골키퍼
 const shots = new Map();     // 슛 id → shot
 let volleys = [];            // 슛 묶음(슈터 한 명)
-let level = 0, readyAt = 0, cdShown = null, goShown = false, lastTick = -1;
+let level = 0, readyAt = 0, cdShown = null, goShown = false;
 let vOff = null;             // 서버시각 − performance.now (bk:s 기준, IQ 보간과 같은 방식)
 
 function joined(r) { room = r; setupJoin(r.pin); applyPhase(phase.phase); }
@@ -233,7 +234,7 @@ socket.on('bk:phase', (p) => {
   applyPhase(prev);
 });
 let lastRoster = 0;   // 명단·단계가 바뀔 때만 순위판 자리를 다시 잼
-socket.on('bk:roster', (l) => { lastRoster++; roster = new Map(l.map(p => [p.id, p])); syncEnts(); renderRoster(); updateHud(); renderLb(); });
+socket.on('bk:roster', (l) => { lastRoster++; roster = new Map(l.map(p => [p.id, p])); BGM.roster(l, phase.phase === 'lobby'); syncEnts(); renderRoster(); updateHud(); renderLb(); });
 socket.on('bk:shots', onShots);
 socket.on('bk:res', onRes);
 socket.on('bk:level', (l) => {
@@ -249,12 +250,13 @@ const vnow = () => window.__bkT != null ? window.__bkT : vOff != null ?performan
 
 function applyPhase(prev) {
   const p = phase.phase, inGame = p === 'play' || p === 'ready';
+  BGM.phase(phase);
   $('#lobby').classList.toggle('hidden', p !== 'lobby' || !room);
   $('#ctrl').classList.toggle('hidden', !inGame);
   $('#timer').classList.toggle('invis', !inGame);
   $('#lb').classList.toggle('hidden', !(inGame || p === 'end'));
   if (p === 'lobby' && prev !== 'lobby') clearPlay();
-  if (p === 'ready' && prev !== 'ready') { clearPlay(); lastTick = -1; }
+  if (p === 'ready' && prev !== 'ready') clearPlay();
   if (p === 'end' && prev !== 'end') showEnd(prev !== 'none');
   if (p !== 'end') CEREMONY.hide();
   paintSegs(); updateHud(); renderLb(); measureLobby(); placeTop(); lastRoster++;
@@ -1031,8 +1033,8 @@ function hudTick(now) {
   // 카운트다운
   if ((p === 'ready' || p === 'play') && readyAt && clock.ready) {
     const rem = readyAt - now, n = Math.ceil(rem / 1000);
-    if (p === 'ready' && rem > 0 && n !== cdShown) { cdShown = n; if (n <= 3) { showBig(String(n), 900); sfx('tick'); } else if (n === 4 || n === 5) showBig('준비~', 1100, '#ffe14d', 'mid'); }
-    if (rem <= 0 && !goShown) { goShown = true; if (rem > -1200 && !document.hidden) { showBig('킥오프!', 900, '#7dffb0'); sfx('whistle'); } }
+    if (p === 'ready' && rem > 0 && n !== cdShown) { cdShown = n; if (n <= 3) { showBig(String(n), 900); BGM.cue('count'); } else if (n === 4 || n === 5) showBig('준비~', 1100, '#ffe14d', 'mid'); }
+    if (rem <= 0 && !goShown) { goShown = true; if (rem > -1200 && !document.hidden) { showBig('킥오프!', 900, '#7dffb0'); BGM.cue('go'); sfx('whistle'); } }
   }
   let txt = '';
   if (p === 'play' || p === 'ready') {
@@ -1040,7 +1042,7 @@ function hudTick(now) {
       const end = phase.endsAt || (readyAt + (phase.time || 120) * 1000), rem = p === 'ready' ? (phase.time || 120) * 1000 : Math.max(0, end - now);
       const sec = Math.ceil(rem / 1000); txt = `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`;
       $('#timer').classList.toggle('warn', p === 'play' && sec <= 10);
-      if (p === 'play' && sec <= 5 && sec > 0 && sec !== lastTick) { lastTick = sec; if (!document.hidden) sfx('tick'); }
+      if (p === 'play') BGM.left(rem / 1000, phase.time || 120);
     } else {
       const el = p === 'play' && phase.playAt ? Math.max(0, now - phase.playAt) : 0, sec = Math.floor(el / 1000);
       txt = `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`;
@@ -1079,7 +1081,7 @@ function showEnd(fresh) {
 let AC = null, master = null, noiseBuf = null, muted = lsGet('sumus-island-mute') === '1';
 const paintMute = () => { $('#muteBtn').textContent = muted ? '🔇' : '🔊'; };
 paintMute();
-$('#muteBtn').onclick = () => { muted = !muted; lsSet('sumus-island-mute', muted ? '1' : '0'); paintMute(); unlockAudio(); };
+$('#muteBtn').onclick = () => { muted = !muted; BGM.mute(muted); paintMute(); unlockAudio(); };
 function unlockAudio() {
   try {
     if (!AC) { AC = new (window.AudioContext || window.webkitAudioContext)(); master = AC.createGain(); master.gain.value = 0.85; master.connect(AC.destination);
@@ -1129,8 +1131,7 @@ function sfx(k, a) {
     if (k === 'cheer') { const n = a || 1, v = Math.min(0.14, 0.04 + 0.02 * Math.log2(1 + n)); noise(1.3, 'bandpass', 1700, 1300, v, 0, 0.5, 0.25); noise(1.0, 'bandpass', 3200, 2600, v * 0.5, 0.05, 0.8, 0.2); for (let i = 0; i < Math.min(5, 1 + n / 4); i++) tone(2000 + Math.random() * 900, 0.14, 'sine', 0.025, Math.random() * 0.6, 2600 + Math.random() * 600); }
     if (k === 'wow') { tone(1318, 0.28, 'sine', 0.13); tone(1760, 0.34, 'sine', 0.11, 0.07); tone(2637, 0.22, 'sine', 0.05, 0.12); }
     if (k === 'out') { tone(330, 0.22, 'triangle', 0.1, 0, 230); tone(250, 0.32, 'triangle', 0.08, 0.16, 170); }
-    if (k === 'pop') tone(520, 0.1, 'sine', 0.09, 0, 980);
-    if (k === 'tick') tone(880, 0.12, 'square', 0.07);
+    if (k === 'pop') tone(520, 0.1, 'sine', 0.13, 0, 980);
     if (k === 'whistle') { whistle(0, 0.16); whistle(0.22, 0.55); }
     if (k === 'whistleEnd') { whistle(0, 0.3); whistle(0.38, 0.3); whistle(0.76, 0.85); }
     if (k === 'level') { [523, 659, 784, 1046].forEach((f, i) => tone(f, 0.2, 'triangle', 0.15, i * 0.08)); [784, 1046, 1318].forEach(f => tone(f, 0.5, 'triangle', 0.08, 0.34)); }

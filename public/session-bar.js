@@ -74,7 +74,7 @@
         if (!r || !r.ok) return alert((r && r.error) || '넘기지 못했습니다. 다시 눌러 주세요.');
         for (const g of GAMES) if (r[g.id]) sessionStorage.setItem(g.key, JSON.stringify(r[g.id]));
         try { sessionStorage.setItem('sumus-title', JSON.stringify({ id: to.id, t: Date.now() })); } catch (e) {}   // 새 화면에서 타이틀 카드
-        location.href = to.host;
+        const go = () => { location.href = to.host; }; window.BGM ? BGM.leave(go) : go();   // 음악은 살짝 줄였다가 다음 화면에서 이어짐
       });
     };
 

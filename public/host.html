@@ -287,6 +287,7 @@ code{background:#eef2f7;border-radius:6px;padding:1px 6px;font-size:13px}
 <script src="/clay/live3d.js"></script>
 <script src="/clay/mascot.js"></script>
 <script src="/common.js"></script>
+<script src="/bgm.js"></script>
 <script src="/tags.js"></script>
 <script src="/ceremony.js"></script>
 <script>
@@ -501,12 +502,12 @@ socket.on('connect', () => {
   });
   else if (saved && room) socket.emit('host:resume', saved, (r) => { if (!r.ok) recreateRoom(); });
 });
-socket.on('roster', (list) => { rosterMap = new Map(list.map(p => [p.id, p])); list.forEach(p => AV.warm(p.av)); renderRoster(); updateAlive(); });
+socket.on('roster', (list) => { rosterMap = new Map(list.map(p => [p.id, p])); list.forEach(p => AV.warm(p.av)); BGM.roster(list, phase.phase === 'lobby'); renderRoster(); updateAlive(); });
 socket.on('s', (arr, st) => IQ.applyState(players, arr, performance.now(), st));
 socket.on('phase', (p) => { const prev = phase; phase = p; phase.recvAt = performance.now(); onPhase(prev); });
 
-function showGame() { $('#setup').classList.add('hidden'); $('#game').classList.remove('hidden'); resize(); }
-function showSetup() { $('#game').classList.add('hidden'); $('#setup').classList.remove('hidden'); renderList(); renderMode(); }
+function showGame() { $('#setup').classList.add('hidden'); $('#game').classList.remove('hidden'); resize(); BGM.phase(phase); }
+function showSetup() { BGM.scene(null); $('#game').classList.add('hidden'); $('#setup').classList.remove('hidden'); renderList(); renderMode(); }
 
 function renderRoster() {
   const list = [...rosterMap.values()];
@@ -540,6 +541,7 @@ function updateAlive() {
 let revealFx = null; // {at, eliminated:Set, correct}
 function onPhase(prev) {
   const p = phase.phase;
+  BGM.phase($('#game').classList.contains('hidden') ? null : phase);
   $('#lobby').classList.toggle('hidden', p !== 'lobby');
   $('#qcard').classList.toggle('hidden', !(p === 'question' || p === 'reveal'));
   $('#timer').classList.toggle('hidden', p !== 'question');
@@ -567,7 +569,7 @@ function onPhase(prev) {
         ${o.text ? `<span class="t">${esc(o.text)}</span>` : ''}
         <span class="cnt"></span>
       </div>`).join('');
-    if (p === 'question') { phase.endsAtLocal = performance.now() + phase.remain; lastBeep = -1; if (prev.phase !== 'question') sfx('start'); }
+    if (p === 'question') { phase.endsAtLocal = performance.now() + phase.remain; if (prev.phase !== 'question') sfx('start'); }
   }
   if (p === 'reveal') {
     const r = phase.reveal;
@@ -626,7 +628,7 @@ let W = 0, H = 0, DPR = 1, layoutX = 0.5;
 function resize() { DPR = Math.min(2, devicePixelRatio || 1); W = innerWidth; H = innerHeight; cv.width = W * DPR; cv.height = H * DPR; }
 addEventListener('resize', resize);
 
-let lastT = performance.now(), lastBeep = -1;
+let lastT = performance.now();
 function frame(now) {
   const dt = Math.min(0.05, (now - lastT) / 1000); lastT = now; const t = now / 1000;
   requestAnimationFrame(frame);
@@ -735,14 +737,14 @@ function frame(now) {
     $('#tnum').textContent = sec;
     $('#tring').style.strokeDashoffset = 276.46 * (1 - remain / phase.timeLimit);
     $('#timer').classList.toggle('hot', sec <= 3);
-    if (sec <= 3 && sec > 0 && sec !== lastBeep) { lastBeep = sec; sfx('tick'); }
+    BGM.left(remain, phase.timeLimit);
   }
   if (oc) { LIVE3D.end(); ctx = ctx0; }
 }
 requestAnimationFrame(frame);
 
 /* ═════════ 소리 ═════════ */
-let AC = null, muted = false;
+let AC = null, muted = BGM.muted;   // 🔊 상태는 10게임이 같이 기억 (/bgm.js)
 // 긴 문제(빈칸 지문 등 최대 400자): 글자 크기를 줄여 카드 안 2~5줄로 맞춤. 길면 왼쪽 정렬
 function fitQ() {
   const el = $('#qt'); if (!el || $('#qcard').classList.contains('hidden')) return;
@@ -754,7 +756,8 @@ function fitQ() {
   while (el.scrollHeight > maxH && fs > 15) { fs *= 0.93; el.style.fontSize = fs + 'px'; }
 }
 addEventListener('resize', fitQ);
-$('#muteBtn').onclick = () => { muted = !muted; $('#muteBtn').textContent = muted ? '🔇' : '🔊'; };
+const paintMute = () => { $('#muteBtn').textContent = muted ? '🔇' : '🔊'; }; paintMute();
+$('#muteBtn').onclick = () => { muted = !muted; BGM.mute(muted); paintMute(); };
 function tone(f, d, type = 'sine', v = 0.18, when = 0, slide) {
   if (muted) return; AC = AC || new AudioContext();
   const o = AC.createOscillator(), g = AC.createGain(); const t0 = AC.currentTime + when;
@@ -764,7 +767,6 @@ function tone(f, d, type = 'sine', v = 0.18, when = 0, slide) {
 }
 function sfx(k) {
   try {
-    if (k === 'tick') tone(880, 0.12, 'square', 0.08);
     if (k === 'start') { tone(523, 0.12, 'triangle'); tone(784, 0.18, 'triangle', 0.18, 0.12); }
     if (k === 'reveal') { tone(660, 0.12, 'triangle'); tone(990, 0.3, 'triangle', 0.2, 0.12); }
     if (k === 'splash') { tone(300, 0.4, 'sawtooth', 0.06, 0, 60); }

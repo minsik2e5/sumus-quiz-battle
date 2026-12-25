@@ -61,6 +61,8 @@ body.bk #paperBox{border-radius:4px;box-shadow:inset 0 3px 6px rgba(90,50,15,.16
 #words .row span.saved{color:#16a34a}
 #words select,#words input{flex:1;min-width:0;border-radius:12px;border:2px solid #e5dcc8;padding:7px 10px;font:800 14px Pretendard,sans-serif;background:#fffdf6;color:var(--navy)}
 #words .dim{opacity:.45;pointer-events:none}
+@media (min-width:1181px) and (max-width:1360px){#top{left:calc(50% - 60px)}}   /* 음악 버튼이 생긴 만큼 왼쪽으로 */
+@media (max-width:1180px){#top{left:calc(50% - 115px)}}   /* 좁은 창: 오른쪽 전환 막대에 시간이 안 가리게 */
 </style>
 </head>
 <body>
@@ -90,6 +92,7 @@ body.bk #paperBox{border-radius:4px;box-shadow:inset 0 3px 6px rgba(90,50,15,.16
 <script src="/clay/backdrop.js"></script>
 <script src="/clay/baked.js"></script>
 <script src="/common.js"></script>
+<script src="/bgm.js"></script>
 <script src="/ceremony.js"></script>
 <script src="/g/scene.js"></script>
 <script src="/g/host-kit.js"></script>
@@ -284,7 +287,7 @@ function onPhase(p, prev) {
   if (ph === 'play') {
     const sub = p.sub, d = HK.roster.get(p.drawer);
     if (sub === 'pick' && phase0.sub !== 'pick') { strokes = []; chat = []; paintChat(); HK.sfx('pop'); }
-    if (sub === 'draw' && phase0.sub !== 'draw') HK.sfx('go');
+    if (sub === 'draw' && phase0.sub !== 'draw') BGM.cue('go');
     if (sub === 'reveal' && phase0.sub !== 'reveal') { if (p.hits.length) HK.sfx('cheer'); else HK.sfx('buzz'); }
     $('#tRd').textContent = `🎨 ${p.turn} / ${p.turns}`;
     $('#tWho').textContent = d ? `✏️ ${d.name} ${sub === 'pick' ? '단어 고르는 중' : sub === 'draw' ? '그리는 중' : ''}` : '';
@@ -386,7 +389,7 @@ function frame(now) {
   if (P.phase === 'play' && (P.sub === 'draw' || P.sub === 'pick')) {
     const left = Math.max(0, Math.ceil(((P.subEnd || 0) - clock.now()) / 1000));
     $('#tmV').textContent = left; $('#top').classList.toggle('warn', P.sub === 'draw' && left <= 10);
-    if (P.sub === 'draw' && left !== frame.s) { frame.s = left; if (left <= 5 && left > 0) HK.sfx('tick'); }
+    if (P.sub === 'draw') BGM.left(left, (P.cfg || {}).time);
   } else { $('#tmV').textContent = ''; $('#top').classList.remove('warn'); }
 }
 requestAnimationFrame(frame);

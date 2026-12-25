@@ -57,6 +57,7 @@ body.bk #rres .b{font-size:clamp(18px,min(2vw,3.6vh),38px);margin-top:.4vh}
 .teams .pc button:hover{color:var(--navy)}
 .teams .acts{grid-column:1/-1;display:flex;justify-content:flex-end}
 .teams .acts button{background:var(--soft);border-radius:10px;padding:6px 10px;font-weight:800;font-size:13px;color:var(--navy)}
+@media (max-width:1180px){#top{left:calc(50% - 50px)}}   /* 음악 버튼이 생긴 만큼 왼쪽으로 */
 </style>
 </head>
 <body>
@@ -75,6 +76,7 @@ body.bk #rres .b{font-size:clamp(18px,min(2vw,3.6vh),38px);margin-top:.4vh}
 <script src="/tags.js"></script>
 <script src="/clay/live3d.js"></script>
 <script src="/common.js"></script>
+<script src="/bgm.js"></script>
 <script src="/ceremony.js"></script>
 <script src="/g/scene.js"></script>
 <script src="/g/host-kit.js"></script>
@@ -521,7 +523,7 @@ function hudTick(ph) {
   if (ph !== 'lobby' && ph !== 'end') {
     $('#mk').style.left = (50 + dispX * 50) + '%';
     const left = Math.max(0, Math.ceil(((HK.phase.roundEnd || 0) - clock.now()) / 1000));
-    if (ph === 'play') { $('#tmV').textContent = mmss(left); $('#top').classList.toggle('warn', left <= 10); }
+    if (ph === 'play') { $('#tmV').textContent = mmss(left); $('#top').classList.toggle('warn', left <= 10); BGM.left(left, (HK.phase.cfg || {}).time); }
     else if (ph === 'ready') $('#tmV').textContent = mmss((HK.phase.cfg || {}).time || 50);
     else $('#top').classList.remove('warn');
   }

@@ -33,6 +33,7 @@
 .teams .acts button{background:var(--soft);border-radius:10px;padding:6px 10px;font-weight:800;font-size:13px;color:var(--navy)}
 #tip{position:fixed;left:50%;bottom:calc(1.1vh + 6px);transform:translateX(-50%);z-index:5;background:#fff;color:var(--c-ink);box-shadow:0 6px 0 var(--c-lip),0 18px 34px -18px rgba(40,20,60,.55);font-weight:800;font-size:clamp(14px,1.2vw,22px);line-height:1.3;border-radius:16px;padding:7px 18px;white-space:nowrap}
 #tip b{color:#C22F63}
+@media (max-width:1180px){#top{left:calc(50% - 50px)}}   /* 음악 버튼이 생긴 만큼 왼쪽으로 */
 </style>
 </head>
 <body>
@@ -47,6 +48,7 @@
 <script src="/clay/baked.js"></script>
 <script src="/clay/live3d.js"></script>
 <script src="/common.js"></script>
+<script src="/bgm.js"></script>
 <script src="/ceremony.js"></script>
 <script src="/g/scene.js"></script>
 <script src="/g/host-kit.js"></script>
@@ -74,7 +76,7 @@ HK.init({
       for (let k = 0; k < d.c.length; k += 3) { const i = d.c[k], o = d.c[k + 1]; const was = own[i], h0 = hp[i]; own[i] = o; hp[i] = d.c[k + 2]; const e = { i, was, t: performance.now(), steal: was >= 0 && was !== o, cap: was !== o, hit: was === o && hp[i] < h0 }; fx.push(e); if (BKOK) BK.hit(e); }
       for (let k = 0; k < d.t.length; k += 3) { pos.set(d.t[k], { i: d.t[k + 1], t: performance.now() }); }
       counts = d.n; paintPanels();
-      if (d.t.some((v, k) => k % 3 === 2 && v === 2)) HK.tone(300, 0.12, 'square', 0.06, 0, 180); else if (d.t.length) HK.tone(600 + Math.random() * 400, 0.05, 'sine', 0.05);
+      if (d.t.some((v, k) => k % 3 === 2 && v === 2)) HK.tone(300, 0.12, 'square', 0.09, 0, 180); else if (d.t.length) HK.tone(600 + Math.random() * 400, 0.05, 'sine', 0.09);
     },
   },
 });
@@ -440,7 +442,7 @@ function hudTick(P, ph) {
   if (ph === 'play') {
     const left = Math.max(0, Math.ceil(((P.roundEnd || 0) - clock.now()) / 1000));
     $('#tmV').textContent = mmss(left); $('#top').classList.toggle('warn', left <= 10);
-    if (left !== frame.lastS) { frame.lastS = left; if (left <= 5 && left > 0) HK.sfx('tick'); }
+    BGM.left(left, (P.cfg || {}).time);
   } else if (ph === 'ready') $('#tmV').textContent = mmss((P.cfg || {}).time || 90);
 }
 requestAnimationFrame(frame);

@@ -123,6 +123,7 @@ select{font:inherit}
 <script src="/clay/backdrop.js"></script>
 <script src="/clay/live3d.js"></script>
 <script src="/common.js"></script>
+<script src="/bgm.js"></script>
 <script src="/tags.js"></script>
 <script src="/ceremony.js"></script>
 <script>
@@ -172,7 +173,7 @@ async function setupJoin(pin) {
 }
 socket.on('mg:phase', (p) => { const prev = phase.phase; phase = p; endsAtLocal = performance.now() + p.remain; readyAtLocal = performance.now() + p.readyRemain; onPhase(prev); });
 socket.on('mg:w', (w) => { const prev = W8; W8 = w; onWatch(prev); });
-socket.on('mg:roster', (l) => { roster = new Map(l.map(p => [p.id, p])); l.forEach(p => AV.warm(p.av, ['back', 'happy'])); renderRoster(); });
+socket.on('mg:roster', (l) => { roster = new Map(l.map(p => [p.id, p])); l.forEach(p => AV.warm(p.av, ['back', 'happy'])); BGM.roster(l, phase.phase === 'lobby'); renderRoster(); });
 socket.on('mg:s', (arr, st) => {
   const seen = new Set(), nowMs = performance.now(); IQ.noteClock(typeof st === 'number' ? st : nowMs, nowMs);
   const t = typeof st === 'number' ? st : nowMs;
@@ -192,6 +193,7 @@ socket.on('mg:fin', ({ id, order }) => { fx.push({ type: 'fin', id, order, t0: p
 
 function onPhase(prev) {
   const p = phase.phase;
+  BGM.phase(phase);
   $('#lobby').classList.toggle('hidden', p !== 'lobby' || !room);
   $('#hudL').classList.toggle('hidden', !room);
   $('#hCnt').classList.toggle('hidden', !(p === 'play' || p === 'ready'));
@@ -199,7 +201,7 @@ function onPhase(prev) {
   $('#hLv').textContent = `LEVEL ${phase.level || 1}`;
   $('#lSet').textContent = `${phase.mode === 'back' ? '출발선으로' : '탈락'} · ${Math.round(phase.timeLimit / 60 * 10) / 10}분 · ${phase.startLevel}단계부터 · 거리 ${({ 1: '보통', 1.5: '길게', 2: '아주 길게' })[phase.dist] || '길게'}`;
   if (p === 'ready' && prev !== 'ready') countdown();
-  if (p === 'play' && prev === 'ready') showBig('시작!', 900);
+  if (p === 'play' && prev === 'ready') { showBig('시작!', 900); BGM.cue('go'); }
   if (p === 'end' && prev !== 'end') showEnd(prev !== 'none');
   if (p !== 'end') CEREMONY.hide();
   if (p === 'lobby') fx.length = 0;
@@ -239,7 +241,7 @@ function showBig(text, ms, color) {
   clearTimeout(bigTimer); bigTimer = setTimeout(() => b.classList.add('hidden'), ms);
 }
 function countdown() {
-  const step = () => { const left = Math.ceil((readyAtLocal - performance.now()) / 1000); if (phase.phase !== 'ready') return; if (left > 0) { showBig(left, 900); sfx('tick'); setTimeout(step, 1000); } };
+  const step = () => { const left = Math.ceil((readyAtLocal - performance.now()) / 1000); if (phase.phase !== 'ready') return; if (left > 0) { showBig(left, 900); if (left <= 3) BGM.cue('count'); setTimeout(step, 1000); } };
   setTimeout(step, Math.max(0, (readyAtLocal - performance.now()) % 1000));
 }
 function showEnd(fresh) { // 시상식: /ceremony.js
@@ -755,15 +757,16 @@ function frame(now) {
     vg.addColorStop(0, 'rgba(226,54,79,0)'); vg.addColorStop(1, `rgba(226,54,79,${a})`); ctx.fillStyle = vg; ctx.fillRect(0, 0, W, H);
   }
   if (phase.phase === 'play' || phase.phase === 'ready' || phase.phase === 'lobby') chantHUD(t);
-  if (phase.phase === 'play') { const left = Math.max(0, endsAtLocal - now) / 1000; $('#hTime').textContent = `${Math.floor(left / 60)}:${String(Math.floor(left % 60)).padStart(2, '0')}`; $('#hTime').style.background = left < 15 ? 'rgba(226,54,79,.9)' : ''; }
+  if (phase.phase === 'play') { const left = Math.max(0, endsAtLocal - now) / 1000; $('#hTime').textContent = `${Math.floor(left / 60)}:${String(Math.floor(left % 60)).padStart(2, '0')}`; $('#hTime').style.background = left < 15 ? 'rgba(226,54,79,.9)' : ''; BGM.left(left, phase.timeLimit); }
   else $('#hTime').textContent = `${Math.floor((phase.timeLimit || 120) / 60)}:${String((phase.timeLimit || 120) % 60).padStart(2, '0')}`;
   if (oc) { LIVE3D.end(); ctx = ctx0; }
 }
 requestAnimationFrame(frame);
 
 /* ═════════ 소리 ═════════ */
-let AC = null, muted = false;
-$('#muteBtn').onclick = () => { muted = !muted; $('#muteBtn').textContent = muted ? '🔇' : '🔊'; };
+let AC = null, muted = BGM.muted;   // 🔊 상태는 10게임이 같이 기억 (/bgm.js)
+const paintMute = () => { $('#muteBtn').textContent = muted ? '🔇' : '🔊'; }; paintMute();
+$('#muteBtn').onclick = () => { muted = !muted; BGM.mute(muted); paintMute(); };
 document.addEventListener('pointerdown', () => { if (!AC) try { AC = new AudioContext(); } catch (e) {} }, { once: true });
 function tone(f, d, type = 'triangle', v = 0.18, when = 0, slide) {
   if (muted) return; AC = AC || new AudioContext(); const o = AC.createOscillator(), g = AC.createGain(), t0 = AC.currentTime + when;
@@ -780,7 +783,6 @@ function sfx(k, n) {
     if (k === 'buzz') tone(160, 0.45, 'sawtooth', 0.12);
     if (k === 'boing') tone(500, 0.35, 'sine', 0.15, 0, 150);
     if (k === 'fin') { tone(784, 0.12); tone(1046, 0.25, 'triangle', 0.18, 0.1); }
-    if (k === 'tick') tone(880, 0.12, 'square', 0.07);
     if (k === 'lvup') [523, 659, 784].forEach((f, i) => tone(f, 0.18, 'triangle', 0.15, i * 0.1));
     if (k === 'win') [523, 659, 784, 1046].forEach((f, i) => tone(f, 0.25, 'triangle', 0.16, i * 0.13));
   } catch (e) {}

@@ -1,6 +1,6 @@
 // SUMUS ISLAND — PART 5~10 선생님 화면 공용 틀 (HK)
 // 방 열쇠로 다시 연결(resume) / 서버 재시작 후 같은 번호로 되찾기(create), QR·방 번호, 대기실 카드(명단·설정·봇·시작),
-// 진행 중 버튼, 3·2·1 카운트다운, 큰 글씨 배너, 효과음(WebAudio 합성), 시상식(/ceremony.js), 전체 화면.
+// 진행 중 버튼, 3·2·1 카운트다운, 큰 글씨 배너, 효과음(WebAudio 합성. 카운트다운·마지막 10초·입장 소리와 배경음악은 /bgm.js), 시상식(/ceremony.js), 전체 화면.
 // 게임 화면은 HK.init({...}) 한 번 부르고, 캔버스 그림·게임 연출만 만들면 됨.
 // 전역 socket / phase 를 만들어 둠 (/session-bar.js · /league.js 가 씀)
 window.HK = (() => {
@@ -136,11 +136,9 @@ window.HK = (() => {
       if (!ok()) return;
       const pn = performance.now(); if (pn - (lastSfx[k] || 0) < 60) return; lastSfx[k] = pn;
       if (HK.opts.sfx && HK.opts.sfx[k]) return HK.opts.sfx[k](a);
-      if (k === 'tick') tone(880, 0.12, 'square', 0.07);
-      if (k === 'go') { tone(1320, 0.35, 'square', 0.08); tone(660, 0.35, 'triangle', 0.1); }
       if (k === 'whistle') { whistle(0, 0.16); whistle(0.22, 0.55); }
       if (k === 'whistleEnd') { whistle(0, 0.3); whistle(0.38, 0.3); whistle(0.76, 0.85); }
-      if (k === 'pop') tone(520, 0.1, 'sine', 0.09, 0, 980);
+      if (k === 'pop') tone(520, 0.1, 'sine', 0.13, 0, 980);
       if (k === 'out') { tone(330, 0.22, 'triangle', 0.1, 0, 230); tone(250, 0.32, 'triangle', 0.08, 0.16, 170); }
       if (k === 'ding') { tone(1046, 0.25, 'sine', 0.12); tone(1568, 0.35, 'sine', 0.08, 0.06); }
       if (k === 'buzz') { tone(140, 0.35, 'sawtooth', 0.09); tone(147, 0.35, 'sawtooth', 0.07); }
@@ -210,11 +208,12 @@ window.HK = (() => {
       if (p.cfg) { Object.assign(HK.cfg, p.cfg); }
       apply(prev);
     });
-    socket.on(K + ':roster', (l) => { HK.roster = new Map(l.map(p => [p.id, p])); renderRoster(); o.onRoster && o.onRoster(l); });
+    socket.on(K + ':roster', (l) => { HK.roster = new Map(l.map(p => [p.id, p])); BGM.roster(l, HK.phase.phase === 'lobby'); renderRoster(); o.onRoster && o.onRoster(l); });
     for (const [ev, fn] of Object.entries(o.on || {})) socket.on(K + ':' + ev, (...a) => { try { fn(...a); } catch (e) { console.error(ev, e); } });
 
     function apply(prev) {
-      const p = HK.phase.phase;
+      const p = HK.phase.phase, P = HK.phase;
+      BGM.phase(P, { beat: P.beatMs ? { ms: P.beatMs, at: performance.now() + P.beatStart - (HK.clock.ready ? HK.clock.now() : P.serverT) } : null });   // 배경음악 (/bgm.js)
       $('#lobby').classList.toggle('hidden', p !== 'lobby' || !room);
       $('#ctrl').classList.toggle('hidden', p === 'lobby' || p === 'end' || p === 'none');
       if (p === 'ready' && prev !== 'ready') countdown();
@@ -231,8 +230,8 @@ window.HK = (() => {
       clearInterval(cdT);
       cdT = setInterval(() => {
         const left = (at - performance.now()) / 1000, n = Math.ceil(left);
-        if (left <= 0) { clearInterval(cdT); if (last !== 0) { banner(o.goText || '시작!', { ms: 900 }); sfx('go'); } return; }
-        if (n <= 3 && n !== last) { last = n; banner(String(n), { ms: 950 }); sfx('tick'); }
+        if (left <= 0) { clearInterval(cdT); if (last !== 0) { banner(o.goText || '시작!', { ms: 900 }); BGM.cue('go'); } return; }
+        if (n <= 3 && n !== last) { last = n; banner(String(n), { ms: 950 }); BGM.cue('count'); }
       }, 50);
     }
     // 버튼들
@@ -242,7 +241,7 @@ window.HK = (() => {
     $('#startBtn').onclick = () => start();
     $('#stopBtn').onclick = () => { if (confirm('지금 끝내고 결과를 볼까요?')) socket.emit(K + ':stop'); };
     $('#resetBtn').onclick = () => { if (confirm('결과 없이 대기실로 돌아갈까요?')) socket.emit(K + ':reset'); };
-    $('#muteBtn').onclick = () => { HK.muted = !HK.muted; lsSet('sumus-island-mute', HK.muted ? '1' : '0'); paintMute(); unlockAudio(); };
+    $('#muteBtn').onclick = () => { HK.muted = !HK.muted; BGM.mute(HK.muted); paintMute(); unlockAudio(); };
     const paintMute = () => { $('#muteBtn').textContent = HK.muted ? '🔇' : '🔊'; }; paintMute();
     $('#fsBtn').onclick = () => { try { if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen(); } catch (e) {} };
     for (const id of ['#startBtn', '#stopBtn', '#resetBtn', '#muteBtn', '#fsBtn', '#bot10', '#botClr']) $(id).onmousedown = (e) => e.preventDefault();

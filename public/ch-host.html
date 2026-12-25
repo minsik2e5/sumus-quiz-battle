@@ -36,6 +36,7 @@
 #rres .g.pass span{background:#D9F8EA;color:#0B8560}
 #rres.show{animation:rr 4.6s ease forwards}
 @keyframes rr{0%{opacity:0;transform:translateX(-50%) scale(.6)}7%{opacity:1;transform:translateX(-50%) scale(1.05)}12%{transform:translateX(-50%)}88%{opacity:1}100%{opacity:0;transform:translateX(-50%)}}
+@media (min-width:1181px) and (max-width:1360px){#top{left:calc(50% - 48px)}}   /* 음악 버튼이 생긴 만큼 왼쪽으로 */
 @media (max-width:1180px){#top{left:302px;transform:none;gap:8px;padding:9px 12px} #top .rd{font-size:12px} #top .ch{font-size:13px}}   /* 좁은 창: 왼쪽 방 번호와 오른쪽 전환 막대 사이 */
 </style>
 </head>
@@ -53,6 +54,7 @@
 <script src="/clay/bakecam.js"></script>
 <script src="/clay/live3d.js"></script>
 <script src="/common.js"></script>
+<script src="/bgm.js"></script>
 <script src="/tags.js"></script>
 <script src="/ceremony.js"></script>
 <script src="/g/scene.js"></script>
@@ -83,32 +85,31 @@ HK.init({
 });
 const clock = HK.clock;
 
-/* ── 음악 (선생님 PC 에서만) ── */
-const SONG = [ // [반음(도=0), 8분음표 길이]
-  [7, 1], [12, 1], [11, 1], [12, 1], [7, 1], [4, 1], [7, 2], [9, 1], [11, 1], [12, 1], [14, 1], [12, 2], [7, 2],
-  [5, 1], [9, 1], [7, 1], [5, 1], [4, 1], [5, 1], [7, 2], [2, 1], [4, 1], [5, 1], [7, 1], [4, 2], [0, 2]];
-const BASS = [0, 7, 5, 7, 0, 7, 5, 7, 5, 9, 7, 9, 0, 4, 7, 4];
-const mus = { on: false, t: 0, i: 0, k: 0, timer: 0, q: [] };   // q = 앞으로 울릴 8분음표 시각 (전구가 따라 깜빡임)
-const f0 = 392;
+/* ── 음악 (선생님 PC 에서만) ── 회전목마 왈츠 /snd/chair.mp3 를 /bgm.js 가 틀고, 멈추면 그 자리에서 뚝. 게임의 일부라 음악 버튼(끔)과 상관없이 나옴 */
+const waltz = BGM.tune('chair');
+const mus = { on: false, timer: 0, q: [] };   // q = 앞으로 울릴 박자 시각(초) (전구가 따라 깜빡임)
 function musicOn() {
-  if (mus.on) return; mus.on = true; mus.t = performance.now() / 1000 + 0.05;
+  if (mus.on) return; mus.on = true;
+  const w = waltz.play();
+  if (w) { for (let i = 0; i < 120; i++) mus.q.push(w.at + i * w.beat); return; }   // 39초치 (한 판 음악은 길어야 12.5초)
+  spareOn();
+}
+// 곡을 아직 못 받았거나 소리가 막혀 있으면: 같은 노래 앞부분을 그 자리에서 합성 (소리는 못 내도 전구 박자는 맞음)
+const SPARE = [[2, 7, 11], [11, 11, 7], [6, 9, 12], [12, 12, 9], [4, 9, 12], [14, 12, 9], [11, 14, 11], [9, -1, -1]], LOW = [0, 0, 2, 2, 9, 2, 0, 2];
+function spareOn() {
+  let i = 0, t = performance.now() / 1000 + 0.05;
   mus.timer = setInterval(() => {
     const now = performance.now() / 1000;
-    while (mus.on && mus.t < now + 0.12) {
-      const [n, len] = SONG[mus.i % SONG.length], step = 0.2, when = Math.max(0, mus.t - now);
-      HK.tone(f0 * Math.pow(2, n / 12), step * len * 0.9, 'square', 0.045, when);
-      HK.tone(f0 * Math.pow(2, n / 12) * 2, step * len * 0.5, 'triangle', 0.025, when);
-      for (let b = 0; b < len; b++) {
-        const bn = BASS[mus.k % BASS.length]; mus.k++; mus.q.push(mus.t + b * step);
-        HK.tone(98 * Math.pow(2, bn / 12), step * 0.8, 'triangle', 0.09, when + b * step);
-        if (mus.k % 2 === 0) HK.noise(0.04, 'highpass', 6000, 6000, 0.05, when + b * step);
-      }
-      mus.t += step * len; mus.i++;
+    while (mus.on && t < now + 0.12) {
+      const b = Math.floor(i / 3) % 8, k = i % 3, n = SPARE[b][k], when = Math.max(0, t - now); mus.q.push(t);
+      if (n >= 0) { HK.tone(392 * Math.pow(2, n / 12), 0.42, 'sine', 0.10, when); HK.tone(1568 * Math.pow(2, n / 12), 0.10, 'sine', 0.02, when); }
+      if (!k) HK.tone(98 * Math.pow(2, LOW[b] / 12), 0.4, 'triangle', 0.12, when); else HK.tone(294 * Math.pow(2, (LOW[b] % 7) / 12), 0.12, 'triangle', 0.05, when);
+      t += waltz.beat; i++;
     }
   }, 40);
 }
 function musicOff(scratch) {
-  if (!mus.on) return; mus.on = false; clearInterval(mus.timer); mus.q.length = 0;
+  if (!mus.on) return; mus.on = false; clearInterval(mus.timer); mus.q.length = 0; waltz.stop();
   if (scratch) { HK.noise(0.25, 'bandpass', 2400, 300, 0.18, 0, 1.5, 0.002); HK.tone(520, 0.22, 'sawtooth', 0.06, 0, 90); }
 }
 

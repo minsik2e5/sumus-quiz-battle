@@ -54,6 +54,8 @@
 - 배경 속 마스코트: `MASCOT` 자세에 `set:'mg'` 를 넣으면 스티커 테두리 없이 그 배경과 같은 빛·바닥 그림자로 구움(mascots3d.js `SETS`)
 - 공용: `public/common.js`(IQ.makeClock 서버 시계, 스냅샷 보간, drawChar), `public/session-bar.js`(게임 전환 막대), `public/ceremony.js`(공용 시상식 CEREMONY.show — 구운 밤바다 무대 `img/baked/cer`, 층 순서 하늘→불꽃→풍선 아치→조명→시상대→캐릭터, 멈춘 층은 한 장으로 합쳐 둠)
   - 발표 전에 1등이 새지 않게: 시상식 제목·설명에 시상대에 설 사람 이름이 있으면 1등이 나올 때까지 가림. 폰 결과 카드·리그 알림은 `public/reveal-wait.js`(REVEAL)가 최대 6초 기다림(시각은 ceremony.js `timeline()` 과 같아야 함). 느린 PC 는 시상식이 스스로 가벼워짐(강제: `?bg=lite`)
+- 배경음악·공용 소리: `public/bgm.js`(BGM) 한곳, 선생님 화면에서만. 게임은 `BGM.phase(단계)`·`BGM.left(남은 초, 한 판 초)`·`BGM.cue('count'|'go')` 만 부르면 곡·마지막 10초·카운트다운이 같게 나옴. 음악 버튼(끔/작게/보통, `sumus-bgm`)과 🔊(`sumus-island-mute`, 전부 끔)는 따로
+  - 곡은 새로 지은 것: `tools/bgm/songs.py` → `public/snd/*.mp3`(설명 `tools/bgm/README.md`, 고치면 `check.py` 로 재기). 의자 뺏기 음악은 게임의 일부라 `BGM.tune('chair')`(음악 버튼과 무관)
 - 오늘의 리그: server.js `setupLeague` + `public/league.js`(선생님) + `public/league-phone.js`(학생). 순위 점수 10/8/6/상위30% 4/참가 2, 중간에 멈춘 판은 기본 미반영
 - SUMUS RECORD: 게임별 역대 최고 기록, **선생님 PC 브라우저 localStorage `sumus-records`** 에 저장(학원 전체 하나). 다른 PC/브라우저로 옮길 때는 리그 창의 「💾 기록 백업」(JSON 파일) → 새 PC에서 「📂 불러오기」(기록은 더 좋은 쪽만 남김, 리그는 선택해서 덮어씀)
 - 이동 방식: 내 캐릭터는 폰에서 직접 움직이고 위치만 보고(서버는 속도 제한), 서버 40Hz 계산·20Hz 전송, 화면은 서버 시각 기준 보간
@@ -69,6 +71,6 @@
 서버 모듈(`jr.js`·`bk.js` 패턴) + `docs/*-protocol.md` 작성 → 선생님 화면/폰 화면을 서브에이전트 2개로 병렬 제작 → 통합·테스트. 테스트는 socket.io-client 스크립트로 서버 흐름 확인 + 브라우저 확인.
 
 ## 남은 계획 (2026-10 기준)
-- 맛보기까지 만든 것(게임에는 아직 안 넣음, 선생님이 고르면 진행): 대기실 음악 「섬」 `tools/bgm/island.py`(새로 지은 80초 반복곡), 결과 발표 시안 `tools/blender/ref/cer2/`(그만! → 그림자 → 1등 → 특별상 → 폰 → 리그), 그리는 도구 `tools/sian/`
-- 게임 전환 타이틀 카드 연출, 게임별 배경음악(기본 작게, 끄기 가능), 퀴즈쇼·무궁화 연출 강화
+- 맛보기까지 만든 것(게임에는 아직 안 넣음, 선생님이 고르면 진행): 결과 발표 시안 `tools/blender/ref/cer2/`(그만! → 그림자 → 1등 → 특별상 → 폰 → 리그), 그리는 도구 `tools/sian/`
+- 게임 전환 타이틀 카드 연출, 퀴즈쇼·무궁화 연출 강화
 - 사용자가 실제 수업에서 써 보고 줄 피드백 반영
