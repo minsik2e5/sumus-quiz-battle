@@ -63,24 +63,6 @@ html #rx ~ #pkFx{top:20%} html #chw ~ #pkFx{top:27%}
 html #pkFx small{font-family:Pretendard,sans-serif;font-weight:800;display:table;margin:10px auto 0;background:#fff;color:var(--p-ink);text-shadow:none;border-radius:999px;padding:6px 16px;font-size:min(4.6vw,19px);line-height:1.3;box-shadow:var(--p-sh)}
 html #pkFx.gold{color:#FFD63F} html #pkFx.green{color:#6BF0B4} html #pkFx.red{color:#FF8098} html #pkFx.blue{color:#A6D2FF}
 
-/* ── 결과 카드 ── */
-html #pkEnd, html #endv{background:rgba(74,56,98,.46);-webkit-backdrop-filter:none;backdrop-filter:none}
-html #pkEnd .card, html .ebox{border:0;border-radius:30px;box-shadow:0 8px 0 var(--c-lip),0 30px 60px -20px rgba(40,20,60,.6);padding:20px 18px}
-html #pkEnd .k{color:#C22F63;letter-spacing:0;font-size:15px} html .ebox .k{font-size:15px;color:#C22F63}
-html #pkEnd .big, html .ebox .rank{font-family:var(--f-disp);font-weight:400;color:var(--p-ink);font-size:min(16vw,64px)}
-html #pkEnd .sub{color:#5E5270;font-size:16px} html #pkEnd .top3, html .ebox .top3{font-size:16px}
-html #pkEnd .top3 div, html .ebox .top3 div{padding:7px 10px} html #pkEnd .top3 div.mine, html .ebox .top3 div.mine{background:#FFF1C2}
-html #pkEnd .top3 em, html .ebox .top3 em, html #pkEnd .note, html .ebox .note, html .ebox .grid span{color:#6F6380} html #pkEnd .note, html .ebox .note{font-size:14.5px}
-html .ebox .grid div{background:var(--c-soft)}
-/* 결과 발표 중 (reveal-wait.js): 선생님 화면에서 1등이 나올 때까지 */
-html #rvWait{position:fixed;inset:0;z-index:40;display:grid;place-items:center;padding:16px;background:rgba(74,56,98,.46);pointer-events:none;text-align:center;font-family:Pretendard,sans-serif}
-html #rvWait.deep{background:rgba(74,56,98,.9)}
-html #rvWait div{background:#fff;color:var(--p-ink);border-radius:32px;padding:26px 26px 24px;width:min(340px,100%);box-shadow:0 8px 0 var(--c-lip),0 30px 60px -20px rgba(40,20,60,.6);animation:rvIn .35s cubic-bezier(.2,1.4,.4,1)}
-html #rvWait b{display:block;font-family:var(--f-disp);font-weight:400;font-size:min(9.5vw,38px);line-height:1.2} html #rvWait p{margin:10px 0 16px;font-size:18px;font-weight:800;color:#5E5270;word-break:keep-all}
-html #rvWait i{display:inline-block;width:14px;height:14px;margin:0 5px;border-radius:50%;background:#FF6FA0;animation:rvDot .9s ease-in-out infinite alternate} html #rvWait i:nth-of-type(2){background:#FFC23C;animation-delay:.2s} html #rvWait i:nth-of-type(3){background:#4FC3E8;animation-delay:.4s}
-@keyframes rvIn{from{transform:scale(.7);opacity:0}} @keyframes rvDot{to{transform:translateY(-9px)}}
-@media (prefers-reduced-motion:reduce){html #rvWait div,html #rvWait i{animation:none}}
-
 /* ── 줄다리기 ── */
 html #teamBar{font-family:var(--f-disp);font-weight:400;font-size:19px;padding:9px 14px;text-shadow:0 1px 0 rgba(58,20,60,.3)}
 html #cmb{font-family:var(--f-disp);font-weight:400;font-size:22px;color:#FFD63F;text-shadow:var(--p-out)}
@@ -149,7 +131,6 @@ html #play .wait{font-size:17px;border-radius:22px;padding:13px 16px;box-shadow:
 html #play .qbox{border-radius:24px;padding:12px} html #play .qtext{font-size:min(5.4vw,21px);color:var(--p-ink)}
 html #play .o{font-size:min(4.9vw,19px);min-height:46px;border-radius:14px} html #play .o .n{width:28px;height:28px;font-size:16px;font-family:var(--f-disp);font-weight:400}
 html #play .joyhint{left:50%;right:auto;width:max-content;max-width:92vw;transform:translateX(-50%);background:#fff;color:var(--p-ink);font-size:15px;text-shadow:none;border-radius:999px;padding:7px 16px;box-shadow:var(--p-sh);opacity:1}
-html #endv .big{font-family:var(--f-disp);font-weight:400}
 
 /* ── 줄넘기 · 바나나킥 ── */
 html #scene .chip, html #scoreBox{background:#fff;color:var(--p-ink);border:0;box-shadow:var(--p-sh);font-size:15px;padding:6px 13px} html #scene .chip.warn{background:var(--a1);color:#fff}
@@ -170,10 +151,10 @@ html #scene ~ #pad{background:linear-gradient(#F3CB95,#E2AB6C);border-top:4px so
 html #pad:has(#btnL){background:linear-gradient(#8ADB8C,#4FB866);border-top:4px solid #fff} html #pad:has(#btnL)::before{background:rgba(255,255,255,.4);width:3px;opacity:1}
 html #padMsg{color:#6A5A86;font-family:var(--f-disp);font-weight:400;text-shadow:0 2px 0 #fff,0 -2px 0 #fff,2px 0 0 #fff,-2px 0 0 #fff}
 html #jumpBtn.wait{filter:none;opacity:.82}
-/* 퀴즈쇼·무궁화 마지막 화면: 가운데 흰 카드 */
+/* 퀴즈쇼 정답·무궁화 통과: 가운데 흰 카드 (판이 끝난 뒤의 결과 화면은 reveal-wait.js) */
 html .result div{font-family:var(--f-disp);font-weight:400;font-size:42px;border-radius:28px;padding:20px 34px 18px;box-shadow:0 8px 0 var(--c-lip),0 24px 44px -18px rgba(40,20,60,.6)} html .result small{font-family:Pretendard,sans-serif;font-weight:800;font-size:17px;color:#5E5270;margin-top:8px}
-html #endv > div:not(.ebox):not(.card), html #over > div{background:#fff;color:var(--p-ink);border-radius:32px;padding:28px 34px 24px;min-width:min(76vw,300px);box-shadow:0 8px 0 var(--c-lip),0 30px 60px -20px rgba(40,20,60,.6)}
-html #endv .sub, html #over .s{font-size:18px;font-weight:800;color:#5E5270;opacity:1} html #endv .big, html #over .b{color:var(--p-ink);font-size:min(15vw,60px);line-height:1.15} html #endv .sc{display:inline-block;margin-top:12px;background:#FFF1C2;color:#8A5200;font-weight:900;font-size:19px;border-radius:999px;padding:6px 18px}
+html #over > div{background:#fff;color:var(--p-ink);border-radius:32px;padding:28px 34px 24px;min-width:min(76vw,300px);box-shadow:0 8px 0 var(--c-lip),0 30px 60px -20px rgba(40,20,60,.6)}
+html #over .s{font-size:18px;font-weight:800;color:#5E5270;opacity:1} html #over .b{color:var(--p-ink);font-size:min(15vw,60px);line-height:1.15}
 html #over .b{font-family:var(--f-disp);font-weight:400;text-shadow:none} html #over.out{background:rgba(214,48,84,.72)} html #over.fin{background:rgba(16,160,100,.72)} html #over.out .b{color:var(--p-red)} html #over.fin .b{color:var(--p-green)}
 /* 게임 장면 위에 뜨는 점수·콤보 글씨: 밝은 하늘에서도 읽히게 진한 테두리 */
 html #fxSub, html #comboFx{font-family:var(--f-disp);font-weight:400;text-shadow:var(--p-out)!important}

@@ -67,10 +67,6 @@ button{font:inherit;border:0;cursor:pointer}
 .result small{display:block;font-size:15px;color:var(--muted);margin-top:4px}
 @keyframes pop{from{transform:scale(.4);opacity:0}}
 
-#endv{position:fixed;inset:0;background:rgba(6,26,48,.85);color:#fff;display:grid;place-items:center;text-align:center;z-index:10;padding:24px}
-#endv .big{font-size:56px;font-weight:900;color:var(--gold)}
-#endv .sub{font-size:18px;font-weight:800;margin-top:8px}
-#endv .sc{color:#c9d7ea;margin-top:6px}
 </style>
 <link rel="stylesheet" href="/clay/candy.css">
 <link rel="stylesheet" href="/clay/candy-phone.css">
@@ -114,7 +110,6 @@ button{font:inherit;border:0;cursor:pointer}
   </div>
 </section>
 
-<section id="endv" class="hidden"><div><div class="big" id="eBig"></div><div class="sub" id="eSub"></div><div class="sc" id="eSc"></div></div></section>
 
 <script src="/socket.io/socket.io.js"></script>
 <script src="/clay/av.js"></script>
@@ -181,7 +176,7 @@ function join(auto) {
     $('#join').classList.add('hidden'); $('#play').classList.remove('hidden'); resize();
   });
 }
-function showJoin() { REVEAL.cancel(); $('#play').classList.add('hidden'); $('#endv').classList.add('hidden'); $('#join').classList.remove('hidden'); }
+function showJoin() { REVEAL.cancel(); $('#play').classList.add('hidden'); $('#join').classList.remove('hidden'); }
 $('#joinBtn').onclick = () => join(false);
 /* 키보드가 올라와도 입장 버튼이 보이게 */ (() => { const nI = document.getElementById('nameIn'), jB = document.getElementById('joinBtn'); if (!nI || !jB) return; const show = () => { if (document.activeElement === nI) jB.scrollIntoView({ block: 'nearest' }); }; nI.setAttribute('enterkeyhint', 'go'); nI.addEventListener('focus', () => setTimeout(show, 350)); if (window.visualViewport) visualViewport.addEventListener('resize', () => setTimeout(show, 60)); })();
 $('#nameIn').addEventListener('keydown', (e) => { if (e.key === 'Enter') join(false); });
@@ -215,8 +210,7 @@ function updateStatus() {
 function esc(s) { return String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])); }
 function onPhase(prev) {
   const p = phase.phase;
-  { const r = phase.result || {}; REVEAL.phase(p, prev.phase, r.mode === 'survival' ? (r.survivors || []).length : (r.ranking || []).length, 1000, () => onPhase(phase)); } // 선생님 화면에서 1등이 나온 뒤에
-  $('#endv').classList.toggle('hidden', p !== 'end' || REVEAL.on);
+  { const r = phase.result || {}; REVEAL.phase(p, prev.phase, r.mode === 'survival' ? (r.survivors || []).length : (r.ranking || []).length, 1000, () => onPhase(phase), r.ago); } // 선생님 화면에서 1등이 나온 뒤에
   $('#wait').classList.toggle('hidden', p !== 'lobby');
   $('#qbox').classList.toggle('hidden', !(p === 'question' || p === 'reveal'));
   $('#tm').classList.toggle('hidden', p !== 'question');
@@ -244,14 +238,9 @@ function onPhase(prev) {
       setTimeout(() => { $('#result').innerHTML = html; $('#result').classList.remove('hidden'); buzz(wrong ? [80, 60, 80] : 60); }, 500);
     }
   }
-  if (p === 'end' && me) {
-    const r = phase.result; const rank = r.ranking.findIndex(x => x.id === me.id) + 1; const mine = r.ranking[rank - 1] || {};
-    if (r.mode === 'survival') {
-      const win = r.survivors.includes(me.id);
-      $('#eBig').textContent = win ? (r.survivors.length === 1 ? '우승!' : '생존!') : '수고했어요';
-      $('#eSub').textContent = win ? (r.survivors.length === 1 ? '최후의 1인입니다' : `생존자 ${r.survivors.length}명 중 한 명`) : '다음엔 끝까지 살아남아요';
-    } else { $('#eBig').textContent = `${rank}위`; $('#eSub').textContent = `${r.ranking.length}명 중`; }
-    $('#eSc').textContent = `${mine.score || 0}점`;
+  if (p === 'end' && me && !REVEAL.on) {
+    const r = phase.result, e = r.ranking.find(x => x.id === me.id) || {}, sv = r.mode === 'survival', ok = sv && r.survivors.includes(me.id);
+    REVEAL.card(r, me.id, { me: { name: me.name, color: me.color, av: AV.mine() }, big: `${(e.score || 0).toLocaleString()}점`, line: [ok && '끝까지 살아남았어요', e.correct && `정답 ${e.correct}개`], podium: sv ? r.survivors.length : r.ranking.length });
   }
   updateStatus();
 }

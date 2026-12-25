@@ -88,6 +88,7 @@ button{font:inherit;border:0;cursor:pointer}
 
 <script src="/socket.io/socket.io.js"></script>
 <script src="/clay/av.js"></script>
+<script src="/reveal-wait.js"></script>
 <script>
 const $ = (s) => document.querySelector(s);
 const SYL = ['무', '궁', '화', '꽃', '이', '피', '었', '습', '니', '다'];
@@ -147,7 +148,9 @@ const autoIn = new URLSearchParams(location.search).has('auto');
 socket.on('connect', () => { if (joined || (saved.pid && saved.pin && saved.pin === $('#pinIn').value) || (autoIn && saved.name && saved.pin === urlPin)) join(true); });
 socket.on('goto', (u) => { location.href = u; }); // 선생님이 PART 1로 넘김
 socket.on('mg:kicked', () => { joined = false; saved.pid = null; localStorage.setItem(LS, JSON.stringify({ name: saved.name, color })); $('#game').classList.add('hidden'); $('#join').classList.remove('hidden'); $('#jerr').textContent = '선생님이 방에서 내보냈습니다.'; });
-socket.on('mg:phase', (p) => { phase = p; if (p.phase !== 'play') setRun(false); render(); });
+socket.on('mg:phase', (p) => { const prev = phase.phase; phase = p; if (p.phase !== 'play') setRun(false); if (p.phase === 'end' && prev !== 'end' && prev !== 'none') buzz(120);
+  REVEAL.phase(p.phase, prev, finN(), 1000, render, (p.result || {}).ago); render(); }); // 결과는 선생님 화면에서 1등이 나온 뒤에 (1000 = 「그만!」)
+const finN = () => ((phase.result || {}).ranking || []).filter(x => x.fin).length; // 시상대에 서는 사람 = 통과한 사람
 socket.on('mg:w', (w) => { const prev = W8; W8 = w; if ((w.main === 'look' && prev.main !== 'look') || (w.crab === 'warn' && prev.crab !== 'warn')) buzz(w.main === 'look' ? 220 : [60, 60, 60]); render(); });
 socket.on('mg:roster', (l) => { roster = new Map(l.map(p => [p.id, p])); render(); });
 socket.on('mg:s', (arr) => { if (!me) return; for (let i = 0; i < arr.length; i += 4) if (arr[i] === me.id) { myZ = arr[i + 1] / 1000; $('#bar').style.width = (myZ * 100) + '%'; $('#dot').style.left = (myZ * 100) + '%'; } });
@@ -173,9 +176,13 @@ function render() {
   g.className = cls; $('#say').textContent = say; $('#sub').textContent = sub;
   $('#runBtn').disabled = !can; if (!can && running) { running = true; setRunForce(false); }
   $('#pill').textContent = p === 'play' ? `LEVEL ${W8.level || 1}` : p === 'end' ? '끝' : '대기 중';
+  if (p === 'end' && phase.result && !REVEAL.on) {
+    const e = phase.result.ranking.find(x => x.id === me.id) || {};
+    REVEAL.card(phase.result, me.id, { me: { name: me.name, color: me.color, av: AV.mine() }, big: e.fin ? `${(+e.t || 0).toFixed(1)}초` : `${e.z || 0}%`, line: e.fin ? (e.backs ? `${e.backs}번 잡혀도 끝까지 통과!` : '한 번도 안 잡히고 통과!') : (e.z ? '결승선까지 온 거리' : '다음 판에 다시 도전!'), podium: finN() });
+  }
   // 덮개 화면
   const ov = $('#over');
-  if (info.state === 'out' && p !== 'lobby') { ov.className = 'out'; ov.innerHTML = `<div><div class="b">${p === 'end' && !info.order ? '아쉬워요' : '잡혔다!'}</div><div class="s">${p === 'end' ? '다음 판에 다시 도전!' : '끝까지 응원해요'}</div></div>`; ov.classList.remove('hidden'); }
+  if (info.state === 'out' && p !== 'lobby') { ov.className = 'out'; ov.innerHTML = '<div><div class="b">잡혔다!</div><div class="s">끝까지 응원해요</div></div>'; ov.classList.remove('hidden'); }
   else if (info.state === 'fin') { ov.className = 'fin'; ov.innerHTML = `<div><div class="b">통과!</div><div class="s">${info.order}등으로 들어왔어요${info.backs ? ` · ${info.backs}번 잡힘` : ''}</div></div>`; ov.classList.remove('hidden'); }
   else ov.classList.add('hidden');
 }

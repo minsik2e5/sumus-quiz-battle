@@ -1,5 +1,5 @@
 // 특별상(award-rules.js)과 결과 발표의 리그 장면(server.js leagueScene): 서버에 남은 기록·리그 점수 그대로인지
-const { assert, waitFor, sleep, createSession, hostFor, phone, phaseOf, COLORS } = require('./lib');
+const { assert, waitFor, expectNone, sleep, createSession, hostFor, phone, phaseOf, COLORS } = require('./lib');
 const { RULES, pickAwards } = require('../award-rules');
 const ICONS = ['bolt', 'ice', 'heart', 'star', 'shield'];
 const ONE = [{ text: 'Q', options: [{ text: 'a' }, { text: 'b' }], answer: 0, time: 5 }];
@@ -44,7 +44,8 @@ module.exports = [
       const end = phaseOf(h, kind, (p) => p.phase === 'end', 38000); h.emit(START[kind] || kind + ':start');
       if (kind === 'quiz') { for (let i = 0; i < 3; i++) { await sleep(1500); h.emit('host:next'); await sleep(300); h.emit('host:next'); } } else await sleep(wait);
       h.emit(kind === 'quiz' ? 'host:finish' : kind + ':stop');
-      const res = (await end).result; check(kind, res, kind); return [kind, res.awards.map(x => x.award + ' ' + x.name + ' ' + x.why)];
+      const res = (await end).result; check(kind, res, kind); assert.ok(res.ago >= 0 && res.ago < 1500, kind + ' ago ' + res.ago);
+      if (['quiz', 'mg', 'jr', 'bk', 'tw'].includes(kind)) { await sleep(600); const back = await phone(kind, s.pin, '학생0', COLORS[0], a[0].pid); assert.ok(back.phase0.result.ago >= 500, kind + ' 다시 들어온 폰 ago ' + back.phase0.result.ago); } return [kind, res.awards.map(x => x.award + ' ' + x.name + ' ' + x.why)];
     };
     const out = await Promise.all([run('quiz'), run('mg', 13000), run('jr', 14000), run('bk', 16000), run('tw', 12000), run('nc', 15000), run('ch', 22000), run('rx', 13000), run('ld', 10000), run('dr', 24000)]);
     const none = out.filter(([, l]) => !l.length).map(x => x[0]); assert.ok(none.length <= 2, '상이 하나도 안 나온 게임: ' + none.join());
@@ -58,7 +59,7 @@ module.exports = [
       if (stop) h.emit('host:finish'); else { const r = phaseOf(h, 'quiz', (p) => p.phase === 'reveal'); h.emit('host:next'); await r; h.emit('host:next'); } const res = (await e).result, m = await u; const l = phaseOf(h, 'quiz', (p) => p.phase === 'lobby'); h.emit('host:reset'); await l; return { res, m }; };
     let prev = [];
     for (let k = 1; k <= 3; k++) {
-      const { m } = await round(false), S = m.scene, last = m.rounds[m.rounds.length - 1]; assert.ok(S, '장면 없음'); assert.equal(S.round, k); assert.equal(S.rows.length, 6);
+      const { m } = await round(false), S = m.scene, last = m.rounds[m.rounds.length - 1]; assert.ok(S, '장면 없음'); assert.equal(m.fresh, last.id); assert.deepEqual(S.was, Object.fromEntries(prev.map((x, i) => [x.id, i + 1])), '모두의 앞 순위'); assert.equal(S.round, k); assert.equal(S.rows.length, 6);
       S.rows.forEach((r, i) => {
         const st = m.standings[i], e = last.entries.find(x => x.id === r.id); assert.equal(r.id, st.id); assert.equal(r.total, st.total); assert.equal(r.rank, i + 1);
         assert.equal(r.add, e.pts, '이번 점수'); assert.equal(r.prev, r.total - e.pts); assert.equal(r.was, prev.findIndex(x => x.id === r.id) + 1, '앞 순위');
@@ -71,5 +72,12 @@ module.exports = [
     const ros = waitFor(hb, 'roster', (r) => r.length === 6); hb.emit('host:bots', 6); await ros;
     const q = phaseOf(hb, 'quiz', (p) => p.phase === 'question'); hb.emit('host:next'); await q; const rv = phaseOf(hb, 'quiz', (p) => p.phase === 'reveal'); hb.emit('host:next'); await rv; const u = waitFor(hb, 'league:update'); hb.emit('host:next');
     assert.equal((await u).scene, undefined, '봇만 있는 판');
+  } },
+
+  { name: '결과 발표 신호(cer:cue): 선생님 화면만 보낼 수 있고 같은 방 폰에만 간다', async fn() {
+    const s = await createSession({ first: 'quiz', quiz: { questions: ONE } }), h = await hostFor(s, 'quiz'), a = await phone('quiz', s.pin, '가', COLORS[0]), b = await phone('quiz', s.pin, '나', COLORS[1]);
+    const s2 = await createSession({ first: 'quiz', quiz: { questions: ONE } }), x = await phone('quiz', s2.pin, '다', COLORS[2]);
+    const got = waitFor(a, 'cer:cue', (k) => k === 'win'), none = expectNone(x, 'cer:cue'); h.emit('cer:cue', 'win'); assert.equal(await got, 'win'); await none;
+    const quiet = expectNone(a, 'cer:cue'); b.emit('cer:cue', 'win'); h.emit('cer:cue', 'hack'); h.emit('cer:cue', { k: 1 }); await quiet;
   } },
 ];

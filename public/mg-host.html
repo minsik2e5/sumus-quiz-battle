@@ -252,7 +252,7 @@ function showEnd(fresh) { // 시상식: /ceremony.js
   CEREMONY.show({
     badge: `PART 2 · 무궁화 꽃이 피었습니다 · ${back ? '출발선으로' : '탈락'}${distLbl ? ` · 거리 ${distLbl}` : ''}`,
     title: fin.length ? `통과 ${fin.length}명!` : '아무도 통과하지 못했어요',
-    subtitle: fin.length ? `통과 ${fin.length}명${fin[0].t != null ? ` · 가장 빠른 기록 ${sec(fin[0].t)}` : ''}${rk.length > fin.length ? ` · ${back ? '시간 안에 못 들어온 학생' : '탈락'} ${rk.length - fin.length}명` : ''}` : (rk.length ? '가장 멀리 간 순서로 보여 줘요' : ''),
+    subtitle: fin.length ? `통과 ${fin.length}명${fin[0].t != null ? ` · 가장 빠른 기록 ${sec(fin[0].t)}` : ''}` : (rk.length ? '가장 멀리 간 순서로 보여 줘요' : ''),
     podium: Math.min(3, fin.length), ask: '가장 먼저 통과한 친구는', awards: r.awards,
     ranking: rk.map(x => x.fin
       ? { id: x.id, name: x.name, color: x.color, av: x.av, rank: x.order || undefined, main: x.t != null ? sec(x.t) : `${x.order}등 통과`,

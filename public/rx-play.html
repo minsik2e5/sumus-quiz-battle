@@ -77,9 +77,8 @@ PK.init({
     round: () => render(),
     final: () => { const m = me(); if (PK.phase.duel || true) PK.fx(m.state === 'in' ? '⚔ 결승 진출!' : '⚔ 결승!', 'gold'); PK.sfx('win'); },
   },
-  endHead: (res, e, i) => { if (!e) return null; return { big: i === 0 ? '우승!' : e.finalist ? '준우승!' : e.late ? '다음엔 처음부터!' : `${i + 1}등`, sub: e.best != null ? `최고 ${secs(e.best)}` : '' }; },
-  endLine: (e) => `최고 ${e.best != null ? secs(e.best) : '-'} · 평균 ${e.avg != null ? secs(e.avg) : '-'} · 부정 출발 ${e.falses}`,
-  endStat: (x) => x.best != null ? secs(x.best) : '-',
+  endLine: (e) => [e.avg != null && `평균 ${secs(e.avg)}`, e.survived && `${e.survived}판 성공`],
+  endBig: (e) => (e.best != null ? secs(e.best) : `${e.survived}판 성공`),
 });
 $('#stage').insertAdjacentHTML('afterbegin', `<div id="rx"><div id="stat"><span id="stA"></span><span id="stB"></span></div><div id="duel" class="hidden"></div><div id="pad" class="idle"></div></div>`);
 const pad = $('#pad');

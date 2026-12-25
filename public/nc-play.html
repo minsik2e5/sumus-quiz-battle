@@ -86,9 +86,8 @@ PK.init({
     },
     round: () => render(),
   },
-  endHead: (res, e) => { if (!e) return null; return e.alive ? { big: '살아남았다!', sub: `${res.rounds}판 끝까지 생존 · ${e.score}점` } : { big: e.late ? '다음엔 처음부터!' : `${e.outRound}판 탈락`, sub: `${e.score}점 · 성공 ${e.survived}판` }; },
-  endLine: (e) => `${e.score}점 · 최고 숫자 ${e.best || '-'} · 💥 ${e.crashes}번`,
-  endStat: (x) => `${x.score}점`,
+  endLine: (e, res) => [e.alive ? `${res.rounds}판 끝까지 살아남았어요` : e.survived && `${e.survived}판 성공`, e.best && `최고 숫자 ${e.best}`],
+  endBig: (e) => `${e.score}점`,
 });
 const clock = PK.clock;
 

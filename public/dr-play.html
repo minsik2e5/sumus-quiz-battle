@@ -130,8 +130,8 @@ PK.init({
       else { fb(`「${d.text}」 아니에요`); PK.sfx('bad'); mine.push(d.text); render(); }
     },
   },
-  endLine: (e) => `${e.score}점 · 맞힘 ${e.hits}${e.fastest != null ? ` · 최고 ${(e.fastest / 1000).toFixed(1)}초` : ''}`,
-  endStat: (x) => `${x.score}점`,
+  endLine: (e) => [e.hits && `그림을 ${e.hits}번 맞혔어요`, e.fastest != null && `가장 빨리 ${(e.fastest / 1000).toFixed(1)}초`],
+  endBig: (e) => `${e.score}점`,
 });
 let prevSub = null;
 const clock = PK.clock;

@@ -818,21 +818,22 @@ function leagueAdd(r, kind, result) {
   const L = leagueOf(r.pin), n = result.ranking.length;
   L.rounds.push({ id: ++L.seq, kind, name: KIND_NAME[kind], label: roundLabel(kind, r, result), at: Date.now(), why: result.why || 'done', counted: result.why !== 'stop',
     entries: result.ranking.map((e, i) => ({ id: e.id, name: e.name, color: e.color, av: e.av, bot: !!e.bot, rank: i + 1, pts: leaguePts(i + 1, n) })) });
-  emitLeague(r.pin, leagueScene(L));
+  emitLeague(r.pin, { fresh: L.seq, scene: leagueScene(L) || undefined }); // fresh = 방금 끝난 판
 }
 // 특별상: 4등부터의 친구들 가운데 기록으로 (award-rules.js). 그 수업 방에서 받은 횟수를 기억해 골고루
 function giveAwards(r, kind) {
-  const s = linked(r) ? sessions.get(r.pin) : null, at = s || r;
+  const s = linked(r) ? sessions.get(r.pin) : null, at = s || r, t = Date.now();
+  Object.defineProperty(r.result, 'ago', { enumerable: true, get: () => Date.now() - t }); // 보내는 순간 기준, 판이 끝난 지 몇 ms (발표 중에 새로고침한 폰도 남은 만큼 기다리게)
   try { r.result.awards = pickAwards(kind, r.result, at.awarded || (at.awarded = new Map())); } catch (e) { console.error('[awards]', kind, e); r.result.awards = []; }
 }
 // 결과 발표의 리그 장면: 방금 끝난 판으로 점수와 순위가 어떻게 바뀌었는지. 반영되는 판이고 학생이 한 명이라도 뛴 판에만
-//   rows = 지금 순위 여섯 명까지 { prev 이 판 전 점수, add 이 판 점수, total, rank 지금 순위, was 이 판 전 순위(0 = 처음) }, up = 가장 많이 오른 친구
+//   rows = 지금 순위 여섯 명까지 { prev 이 판 전 점수, add 이 판 점수, total, rank 지금 순위, was 이 판 전 순위(0 = 처음) }, up = 가장 많이 오른 친구, was = 모두의 이 판 전 순위(폰이 씀)
 function leagueScene(L) {
   const last = L.rounds[L.rounds.length - 1]; if (!last || !last.counted || !last.entries.some(e => !e.bot)) return null;
   const before = standings({ rounds: L.rounds.slice(0, -1) }), was = new Map(before.map((s, i) => [s.id, [i + 1, s.total]]));
   const rows = standings(L).slice(0, 6).map((s, i) => { const [w, prev] = was.get(s.id) || [0, 0]; return { id: s.id, name: s.name, color: s.color, av: s.av, bot: s.bot, prev, add: s.total - prev, total: s.total, rank: i + 1, was: w }; });
   const up = rows.filter(x => x.was > x.rank).sort((a, b) => a.bot - b.bot || (b.was - b.rank) - (a.was - a.rank) || a.rank - b.rank)[0];
-  return { id: last.id, round: L.rounds.filter(x => x.counted).length, rows, up: up ? { id: up.id, name: up.name, n: up.was - up.rank, rank: up.rank } : null };
+  return { id: last.id, round: L.rounds.filter(x => x.counted).length, rows, up: up ? { id: up.id, name: up.name, n: up.was - up.rank, rank: up.rank } : null, was: Object.fromEntries([...was].map(([id, v]) => [id, v[0]])) };
 }
 function standings(L) {
   const m = new Map();
@@ -847,7 +848,7 @@ function standings(L) {
   return [...m.values()].sort((a, b) => b.total - a.total || b.golds - a.golds || a.name.localeCompare(b.name, 'ko'));
 }
 const leagueMsg = (L) => ({ rounds: L.rounds, standings: standings(L) });
-function emitLeague(pin, scene) { const L = leagueOf(pin); if (!L) return; const msg = leagueMsg(L); if (scene) msg.scene = scene; for (const k of kindList()) io.to(KINDS[k].sockRoom(pin)).emit('league:update', msg); }
+function emitLeague(pin, extra) { const L = leagueOf(pin); if (!L) return; const msg = Object.assign(leagueMsg(L), extra); for (const k of kindList()) io.to(KINDS[k].sockRoom(pin)).emit('league:update', msg); }
 function setupLeague(socket, on) {
   // 수업 방 선생님 화면에서만
   const hostL = () => { const d = socket.data || {}, kind = roleKind[d.role], r = kind && KINDS[kind].rooms.get(d.pin); return linked(r) ? { pin: r.pin, L: leagueOf(r.pin) } : null; };
@@ -867,6 +868,8 @@ function setupLeague(socket, on) {
   });
   // 최종 정산: 학생 폰에도 각자 결과
   on('league:final', () => { const h = hostL(); if (!h) return; const msg = leagueMsg(h.L); for (const k of kindList()) io.to(KINDS[k].sockRoom(h.pin)).emit('league:final', msg); });
+  // 결과 발표에서 1등·특별상·리그가 나온 순간(또는 건너뜀)을 학생 폰에 전달
+  on('cer:cue', (k) => { const h = hostL(); if (!h || !['win', 'award', 'league', 'end'].includes(k)) return; for (const x of kindList()) io.to(KINDS[x].sockRoom(h.pin)).emit('cer:cue', k); });
   // SUMUS RECORD 신기록: 선생님 브라우저가 판단해서 알려 주면 학생들에게 전달
   on('rec:new', (d) => {
     const h = hostL(); if (!h || !d) return;

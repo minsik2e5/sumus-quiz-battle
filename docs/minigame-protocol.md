@@ -23,7 +23,7 @@ PART 5부터의 게임은 모두 같은 서버 틀(`minigame.js`)과 화면 틀(
 | `xx:kicked` | 내보내짐 |
 | `goto` | 선생님이 다른 게임으로 바꿈 → `location.href` |
 
-`result` = `{why:'done'|'stop'|…, kind, cfg, at, ranking:[{id,name,color,av,bot,…}], rec?, …}` (ranking 은 순위순, 리그 점수에 그대로 쓰임).
+`result` = `{why:'done'|'stop'|…, kind, cfg, at, ranking:[{id,name,color,av,bot,…}], awards, rec?, …}` (ranking 은 순위순, 리그 점수에 그대로 쓰임. awards = 특별상, 서버가 채움 → 결과 발표는 `docs/ceremony-protocol.md`).
 `rec` = SUMUS RECORD 후보 `{key,label,v,text,low,e:{id,name,color}}` — 서버가 봇을 빼고 골라 둠. `/league.js` 가 이 PC 기록과 비교.
 
 ## 화면 → 서버 (공통)

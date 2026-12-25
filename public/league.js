@@ -144,9 +144,12 @@
     else { render(); ov.classList.add('on'); }
   };
 
+  // 결과 발표에서 1등·특별상·리그가 실제로 나온 순간을 폰에 알림 (PC 가 느려도 폰이 먼저 열리지 않게, 건너뛰면 폰도 바로)
+  addEventListener('cer:cue', (e) => socket.emit('cer:cue', e.detail));
+
   /* ── 서버와 동기화 (서버가 비었으면 이 PC 사본으로 되살림) ── */
   socket.on('league:update', (m) => { if (!m || !Array.isArray(m.rounds)) return;
-    if (m.scene && window.CEREMONY && CEREMONY.feed) CEREMONY.feed({ league: m.scene }); delete m.scene;   // 방금 끝난 판의 점수·순위 변화 → 결과 발표의 리그 장면
+    if (m.scene && window.CEREMONY && CEREMONY.feed) CEREMONY.feed({ league: m.scene }); delete m.scene; delete m.fresh;   // 방금 끝난 판의 점수·순위 변화 → 결과 발표의 리그 장면
     league = m; store(LKEY, league); if (ov.classList.contains('on')) render(); });
   let synced = false;
   function sync() {

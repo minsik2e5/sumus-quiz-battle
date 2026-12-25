@@ -129,26 +129,6 @@ button{font:inherit;border:0;cursor:pointer}
 #cheer{position:fixed;inset:0;pointer-events:none;overflow:hidden;z-index:5}
 #cheer span{position:absolute;font-size:30px;animation:cheerA 1.2s ease-out forwards}
 @keyframes cheerA{0%{opacity:1;transform:translateY(0) scale(.6)}100%{opacity:0;transform:translateY(-180px) scale(1.2)}}
-
-/* ── 끝 화면 ── */
-#endv{position:fixed;inset:0;z-index:8;overflow:auto;display:grid;place-items:center;padding:calc(18px + env(safe-area-inset-top)) 16px calc(18px + env(safe-area-inset-bottom));background:rgba(15,10,40,.78);-webkit-backdrop-filter:blur(3px);backdrop-filter:blur(3px)}
-.ebox{width:100%;max-width:400px;background:#fff;border-radius:24px;border:5px solid var(--gold);box-shadow:0 8px 0 var(--gold2);padding:20px 18px;text-align:center;color:var(--navy);animation:eIn .5s cubic-bezier(.2,1.3,.4,1)}
-@keyframes eIn{0%{transform:scale(.7);opacity:0}100%{transform:none;opacity:1}}
-.ebox .k{font-size:13px;font-weight:800;color:var(--muted)}
-.ebox .rank{font-size:min(17vw,72px);font-weight:900;line-height:1.05;margin:4px 0}
-.ebox .rank small{font-size:.32em;color:var(--muted);font-weight:800}
-.ebox .st{display:inline-block;border-radius:999px;padding:6px 14px;font-weight:900;font-size:15px;color:#fff}
-.ebox .msg{font-weight:900;font-size:19px;margin:12px 0 4px}
-.grid{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin-top:12px}
-.grid div{background:#f3f6fa;border-radius:14px;padding:9px 6px}
-.grid b{display:block;font-size:22px;font-weight:900}
-.grid span{font-size:12.5px;font-weight:800;color:var(--muted)}
-.top3{margin-top:12px;text-align:left;font-weight:800;font-size:14px}
-.top3 div{display:flex;align-items:center;gap:8px;padding:5px 8px;border-radius:10px}
-.top3 div.mine{background:#fff4cf}
-.top3 i{width:14px;height:14px;border-radius:50%;flex:0 0 auto}
-.top3 em{margin-left:auto;font-style:normal;color:var(--muted)}
-.ebox .note{margin-top:14px;font-size:13.5px;font-weight:800;color:var(--muted)}
 </style>
 <link rel="stylesheet" href="/clay/candy.css">
 <link rel="stylesheet" href="/clay/candy-phone.css">
@@ -197,7 +177,6 @@ button{font:inherit;border:0;cursor:pointer}
   <div id="pad"><button id="jumpBtn"><span class="lbl">점프!</span><small id="btnSub">줄이 발밑에 올 때 톡!</small><span class="bar"><i id="barFill"></i></span></button></div>
 </section>
 <div id="cheer"></div>
-<section id="endv" class="hidden"></section>
 
 <script src="/socket.io/socket.io.js"></script>
 <script src="/clay/av.js"></script>
@@ -259,7 +238,7 @@ const lastJ = new Map();                     // 다른 학생 id → 마지막 �
 
 /* ── 입장 ── */
 function keepMe(pin, name) { lsSet(LS, JSON.stringify({ pin, name: name || saved.name, color, pid: saved.pin === pin ? saved.pid : null })); }
-function showJoin(msg) { joined = false; REVEAL.cancel(); $('#game').classList.add('hidden'); $('#endv').classList.add('hidden'); $('#join').classList.remove('hidden'); if (msg != null) $('#jerr').textContent = msg; }
+function showJoin(msg) { joined = false; REVEAL.cancel(); $('#game').classList.add('hidden'); $('#join').classList.remove('hidden'); if (msg != null) $('#jerr').textContent = msg; }
 function join(auto) {
   const pin = $('#pinIn').value.trim(), name = $('#nameIn').value.trim();
   if (!auto) { if (!/^\d{4}$/.test(pin)) return ($('#jerr').textContent = '방 번호 4자리를 입력하세요.'); if (!name) return ($('#jerr').textContent = '이름을 입력하세요.'); }
@@ -314,8 +293,8 @@ on('jr:phase', (p) => {
     plan = prevPlan = null; myCombo = 0; fallAt = 0; invUntil = 0; myJumps = [];
   }
   if (ph !== 'play' && ph !== 'ready') cancelPending();
-  if (ph === 'end' && prev !== 'end') { if (!document.hidden) sfx('end'); }
-  REVEAL.phase(ph, prev, ((phase.result || {}).ranking || []).length, 1000, renderUI); // 결과는 선생님 화면에서 1등이 나온 뒤에
+  if (ph === 'end' && prev !== 'end' && prev !== 'none') buzz(120);
+  REVEAL.phase(ph, prev, ((phase.result || {}).ranking || []).length, 1000, renderUI, (phase.result || {}).ago); // 결과는 선생님 화면에서 1등이 나온 뒤에
   renderUI();
 });
 on('jr:roster', (l) => {
@@ -415,32 +394,12 @@ function renderUI() {
     $('#btnSub').textContent = out && ph !== 'end' ? '눌러서 친구들을 응원해요 👏' : ph === 'lobby' ? '연습 점프 — 아직 점수는 없어요' : ph === 'ready' ? '곧 시작! 줄을 잘 보세요' : '줄이 발밑에 올 때 톡!';
   }
   // 끝 화면
-  if (ph === 'end' && phase.result && !REVEAL.on) showEnd(phase.result); else $('#endv').classList.add('hidden');
+  if (ph === 'end' && phase.result && !REVEAL.on) showEnd(phase.result);
 }
-let endKey = '';
 function showEnd(res) {
-  const R = Array.isArray(res.ranking) ? res.ranking : [], i = R.findIndex(x => x.id === me.id), mine = R[i];
-  const k = JSON.stringify([res.why, res.stage, i, mine && mine.score]);
-  const ev = $('#endv'); ev.classList.remove('hidden');
-  if (k === endKey) return; endKey = k;
-  const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const top = R.slice(0, 3).map((p, j) => `<div class="${p.id === me.id ? 'mine' : ''}"><span>${['🥇', '🥈', '🥉'][j]}</span><i style="background:${esc(p.color)}"></i>${esc(p.name)}<em>${p.alive ? '생존' : 'S' + p.outStage + ' 탈락'} · ${p.score}</em></div>`).join('');
-  if (!mine) {
-    ev.innerHTML = `<div class="ebox"><div class="k">단체 줄넘기 결과</div><div class="msg">이번 판은 관전했어요 👀</div><div class="top3">${top}</div><div class="note">선생님이 다음 게임을 시작할 때까지 기다려 주세요</div></div>`;
-    return;
-  }
-  const rank = i + 1, total = R.length;
-  const msg = rank === 1 ? '오늘의 줄넘기 왕! 👑' : rank <= 3 ? '대단해요! 시상대에 올랐어요 🏅' : mine.alive ? '끝까지 살아남았어요! 💪' : rank <= Math.ceil(total / 2) ? '멋진 점프였어요! 👏' : '다음 판엔 더 높이! 🚀';
-  const st = mine.alive ? (res.why === 'clear' ? ['모든 단계 클리어!', '#1fb36b'] : ['끝까지 생존!', '#1fb36b']) : [`STAGE ${mine.outStage}에서 탈락`, '#e2364f'];
-  ev.innerHTML = `<div class="ebox"><div class="k">단체 줄넘기 결과</div>
-    <div class="rank">${rank}등<small> / ${total}명</small></div>
-    <span class="st" style="background:${st[1]}">${st[0]}</span>
-    <div class="msg">${msg}</div>
-    <div class="grid"><div><b>${mine.score.toLocaleString()}</b><span>점수</span></div><div><b>${mine.perfect}</b><span>PERFECT</span></div>
-    <div><b>${mine.best}</b><span>최고 콤보</span></div><div><b>${mine.jumps}</b><span>넘은 줄</span></div></div>
-    <div class="top3">${top}</div>
-    <div class="note">선생님이 다음 게임을 시작할 때까지 기다려 주세요</div></div>`;
-  if (!document.hidden) { if (rank <= 3) { buzz([60, 40, 60, 40, 160]); } }
+  const R = Array.isArray(res.ranking) ? res.ranking : [], e = R.find(x => x.id === me.id) || {};
+  REVEAL.card(res, me.id, { me: { name: me.name, color: me.color, av: AV.mine() }, big: `${(e.score || 0).toLocaleString()}점`, podium: R.length, cheer: () => sfx('end'),
+    line: [e.alive ? '끝까지 살아남았어요' : `STAGE ${e.outStage}까지`, e.perfect && `PERFECT ${e.perfect}번`, e.jumps && `줄 ${e.jumps}번`] });
 }
 
 let fxT = 0;

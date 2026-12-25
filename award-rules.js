@@ -35,7 +35,7 @@ const RULES = {
     { key: 'long', icon: 'heart', award: '끈기상', v: (e, r) => (r.mode === 'out' && !e.late ? min(e.survived, 15) : null), why: (e) => `${e.survived}초 동안 골문을 지켰어요` },
   ],
   tw: [
-    { key: 'perfect', icon: 'star', award: '박자상', on: (r) => r.cfg.mode !== 'quiz', v: (e) => min(e.perfect, 3), why: (e) => `PERFECT 를 ${e.perfect}번 맞혔어요`, top: (e) => `PERFECT ${e.perfect}번, 가장 많아요!` },
+    { key: 'perfect', icon: 'star', award: '박자상', on: (r) => r.cfg.mode !== 'quiz', v: (e) => min(e.perfect, 3), why: (e) => `PERFECT를 ${e.perfect}번 맞혔어요`, top: (e) => `PERFECT ${e.perfect}번, 가장 많아요!` },
     { key: 'combo', icon: 'bolt', award: '연속 영차상', on: (r) => r.cfg.mode !== 'quiz', v: (e) => min(e.best, 4), why: (e) => `${e.best}번 연속으로 박자를 맞혔어요`, top: (e) => `가장 길게! ${e.best}번 연속 박자` },
     { key: 'sure', icon: 'shield', award: '정확상', on: (r) => r.cfg.mode !== 'quiz', v: (e) => { const n = e.perfect + e.good + e.miss; return n >= 10 ? min(Math.round((e.perfect + e.good) / n * 100), 70) : null; }, why: (e) => `박자를 ${Math.round((e.perfect + e.good) / (e.perfect + e.good + e.miss) * 100)}% 맞혔어요` },
     { key: 'power', icon: 'heart', award: '영차상', v: (e) => min(e.power, 5), why: (e) => `팀에 힘을 ${e.power}만큼 보탰어요`, top: (e) => `힘 ${e.power}, 가장 많이 보탰어요` },

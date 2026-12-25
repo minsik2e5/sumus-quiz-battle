@@ -76,9 +76,8 @@ PK.init({
     },
     round: () => render(),
   },
-  endHead: (res, e) => { if (!e) return null; return e.alive ? { big: '우승!', sub: `${res.rounds}판 끝까지 앉았어요` } : { big: e.late ? '다음엔 처음부터!' : `${e.outRound}판 탈락`, sub: e.best != null ? `가장 빨리 ${(e.best / 1000).toFixed(2)}초` : '' }; },
-  endLine: (e) => `가장 빨리 ${e.best != null ? (e.best / 1000).toFixed(2) + '초' : '-'} · 먼저 누름 ${e.earlies}번`,
-  endStat: (x) => x.alive ? '우승' : `${x.outRound}판`,
+  endLine: (e) => (e.best != null ? `가장 빨리 앉은 시간 ${(e.best / 1000).toFixed(2)}초` : ''),
+  endBig: (e, res) => (e.alive ? `${res.rounds}판 생존` : `${e.survived}판 성공`),
 });
 const clock = PK.clock;
 $('#stage').insertAdjacentHTML('afterbegin', `<div id="chw"><div id="stat"><span id="stA"></span><span id="stB"></span></div><div id="say"></div><div id="main" style="flex:1 1 0;min-height:0;width:100%;display:flex;flex-direction:column;align-items:center"></div></div>`);

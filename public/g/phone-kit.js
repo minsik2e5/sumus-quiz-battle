@@ -60,19 +60,7 @@ window.PK = (() => {
   @keyframes pkFl{0%{opacity:1}100%{opacity:0}}
   #pkNet{top:50%;transform:translateY(-50%)}
   #pkNet span{display:inline-block;background:rgba(196,42,67,.92);border-radius:14px;padding:10px 16px;font-weight:900;font-size:16px}
-  #pkEnd{position:absolute;inset:0;z-index:25;display:grid;place-items:center;padding:16px;background:rgba(4,14,30,.72)}
-  #pkEnd .card{width:min(400px,100%);max-height:100%;overflow:auto;padding:18px;text-align:center;color:var(--navy);border-width:5px;animation:pkIn .5s cubic-bezier(.2,1.5,.4,1)}
-  #pkEnd .k{font-weight:900;letter-spacing:2px;color:#c27c3a;font-size:13px}
-  #pkEnd .big{font-weight:900;font-size:60px;line-height:1;margin:6px 0}
-  #pkEnd .sub{font-weight:800;color:#516b88;font-size:15px}
-  #pkEnd .line{margin-top:10px;font-weight:900;font-size:18px}
-  #pkEnd .top3{margin-top:10px;text-align:left;font-weight:800;font-size:14px}
-  #pkEnd .top3 div{display:flex;align-items:center;gap:8px;padding:5px 8px;border-radius:10px}
-  #pkEnd .top3 div.mine{background:#fff4cf}
-  #pkEnd .top3 i{width:14px;height:14px;border-radius:50%;flex:0 0 auto}
-  #pkEnd .top3 em{margin-left:auto;font-style:normal;color:var(--muted);white-space:nowrap}
-  #pkEnd .note{margin-top:12px;font-size:13px;font-weight:800;color:var(--muted)}
-  @keyframes pkIn{from{transform:scale(.4);opacity:0}}`;
+`;
 
   function build(o) {
     const st = document.createElement('style'); st.textContent = CSS; document.head.appendChild(st);
@@ -94,7 +82,6 @@ window.PK = (() => {
       <div id="stage">
         <div class="pk-layer" id="pkCount"></div><div class="pk-layer" id="pkFx"></div><div id="pkFlash"></div>
         <div class="pk-layer hidden" id="pkNet"><span>연결 끊김 — 다시 연결 중…</span></div>
-        <div id="pkEnd" class="hidden"></div>
       </div>
     </section>`);
   }
@@ -118,6 +105,7 @@ window.PK = (() => {
     if (k === 'tick') tone(880, 0.1, 'square', 0.06);
     if (k === 'go') tone(1320, 0.3, 'square', 0.07);
     if (k === 'out') { tone(330, 0.22, 'triangle', 0.1, 0, 230); tone(250, 0.32, 'triangle', 0.08, 0.16, 170); }
+    if (k === 'stop') { tone(784, 0.16, 'triangle', 0.13); tone(523, 0.34, 'triangle', 0.13, 0.15); }
     if (k === 'win') [523, 659, 784, 1046].forEach((f, i) => tone(f, 0.2, 'triangle', 0.13, i * 0.1));
   }
   const buzz = (p) => { try { navigator.vibrate && navigator.vibrate(p); } catch (e) {} };
@@ -131,16 +119,10 @@ window.PK = (() => {
   function flash(color) { const el = $('#pkFlash'); el.style.background = `radial-gradient(ellipse at center,${color || 'rgba(255,40,70,.15)'},rgba(0,0,0,0) 75%)`; el.classList.remove('on'); void el.offsetWidth; el.classList.add('on'); }
   const chip = (t) => { $('#pkChip').textContent = t || ''; };
 
-  function endCard(result) {
-    const rk = (result && result.ranking) || [], id = PK.me && PK.me.id, i = rk.findIndex(e => e.id === id), e = rk[i];
-    const head = PK.opts.endHead ? PK.opts.endHead(result, e, i) : null;
-    const line = e && PK.opts.endLine ? PK.opts.endLine(e, result, i) : '';
-    $('#pkEnd').innerHTML = `<div class="card th-card"><div class="k">PART ${PK.opts.no} · ${esc(PK.opts.title)} 결과</div>
-      <div class="big">${head ? head.big : e ? (i + 1) + '등' : '관전'}</div><div class="sub">${head ? esc(head.sub) : `${rk.length}명 중`}</div>
-      ${line ? `<div class="line">${line}</div>` : ''}
-      <div class="top3">${rk.slice(0, 3).map((x, k) => `<div class="${x.id === id ? 'mine' : ''}"><span>${['🥇', '🥈', '🥉'][k]}</span><i style="background:${esc(x.color)}"></i>${esc(x.name)}<em>${PK.opts.endStat ? esc(PK.opts.endStat(x, result)) : ''}</em></div>`).join('')}</div>
-      <div class="note">선생님 화면을 봐 주세요 · 다음 게임을 기다려요</div></div>`;
-    $('#pkEnd').classList.remove('hidden');
+  // 결과 카드 (모양·시각은 reveal-wait.js 한곳). 게임은 큰 숫자 endBig, 작은 글 한 줄 endLine, 1등 글자 endFirst 만 고름
+  function endCard(res) {
+    const rk = res.ranking || [], e = rk.find(x => PK.me && x.id === PK.me.id), o = PK.opts, f = (g) => (e && g ? g(e, res) : '');
+    REVEAL.card(res, PK.me && PK.me.id, { me: { name: PK.me && PK.me.name, color: PK.me && PK.me.color, av: PK.av }, big: f(o.endBig), line: f(o.endLine), first: o.endFirst, late: e && e.late, podium: rk.length, cheer: () => sfx('win') });
   }
 
   // 위 막대의 내 캐릭터 얼굴
@@ -211,9 +193,9 @@ window.PK = (() => {
       const prev = PK.phase.phase; PK.phase = p;
       if (p.phase === 'ready' && prev !== 'ready') countdown(p.readyRemain || 0);
       if (p.phase !== 'ready') { clearInterval(cdT); $('#pkCount').textContent = ''; }
-      if (p.phase === 'end' && p.result) { if (prev !== 'end' && prev !== 'none') { sfx('win'); buzz([60, 40, 120]); } }
-      const end = () => { const r = PK.phase.phase === 'end' && PK.phase.result; if (r && !(window.REVEAL && REVEAL.on)) endCard(r); else $('#pkEnd').classList.add('hidden'); };
-      if (window.REVEAL) REVEAL.phase(p.phase, prev, ((p.result || {}).ranking || []).length, 1000, end); // 1000 = 「그만!」
+      if (p.phase === 'end' && p.result) { if (prev !== 'end' && prev !== 'none') { sfx('stop'); buzz(120); } }
+      const end = () => { const r = PK.phase.phase === 'end' && PK.phase.result; if (r && PK.me && window.REVEAL && !REVEAL.on) endCard(r); };
+      if (window.REVEAL) REVEAL.phase(p.phase, prev, ((p.result || {}).ranking || []).length, 1000, end, (p.result || {}).ago); // 1000 = 「그만!」
       end();
       try { o.onPhase && o.onPhase(p, prev); } catch (e) { report('onPhase ' + (e && e.stack || e)); }
     });

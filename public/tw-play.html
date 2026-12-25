@@ -87,9 +87,9 @@ PK.init({
       render();
     },
   },
-  endHead: (res, e) => { if (!e) return null; const win = res.winner === e.team; return { big: win ? '승리!' : '아쉽!', sub: `${TEAM[e.team].e} ${TEAM[e.team].name} 팀 · ${(res.wins || [0, 0]).join(' : ')}` }; },
-  endLine: (e, res) => res.cfg.mode === 'quiz' ? `힘 ${e.power} · 정답 ${e.correct}개` : `힘 ${e.power} · PERFECT ${e.perfect}번`,
-  endStat: (x) => `힘 ${x.power}`,
+  endLine: (e, res) => [res.winner == null ? '비겼어요' : `${TEAM[res.winner].name} 팀 승리`, res.cfg.mode === 'quiz' ? e.correct && `정답 ${e.correct}개` : e.perfect && `PERFECT ${e.perfect}번`],
+  endBig: (e) => `힘 ${e.power}`,
+  endFirst: 'MVP!',
 });
 const clock = PK.clock;
 const myTeam = () => { const m = PK.myInfo(); return m && (m.team === 0 || m.team === 1) ? m.team : 0; };

@@ -17,6 +17,12 @@ module.exports = [
       assert.ok(ms >= tl.win * 1000, `시상대 ${P}명 stop=${stop}: 폰 ${ms}ms < 선생님 화면 ${tl.win}초`);
       assert.ok(ms <= tl.win * 1000 + 600, `시상대 ${P}명: 폰이 너무 늦음 ${ms}ms`);
     }
+    // 특별상 카드·리그 순위도 선생님 화면보다 먼저 나오지 않게
+    for (const P of [0, 1, 2, 3]) for (const awards of [0, 1, 3]) for (const league of [false, true]) {
+      const tl = C.timeline(P, 5, { stop: true, awards, league });
+      for (let i = 0; i < awards; i++) { const m = R.awardMs(P, 1000, i), on = (tl.award + 0.06 + i * 0.2) * 1000; assert.ok(m >= on && m <= on + 600, `특별상 ${i}: 폰 ${m} 선생님 ${on}`); }
+      if (league) { const m = R.leagueMs(P, 1000, awards), on = (tl.league + 1.54) * 1000; assert.ok(m >= on && m <= on + 600, `리그: 폰 ${m} 선생님 ${on}`); assert.ok(m <= (tl.end + 1) * 1000); }
+    }
   } },
   { name: '결과 발표: 장면이 차례대로 이어지고 10초쯤에 끝난다', fn: async () => {
     const C = load('ceremony.js').CEREMONY;

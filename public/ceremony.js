@@ -156,7 +156,8 @@ html.cer-hold :not(.cer,.cer *){animation-play-state:paused!important}
 .cer.run .cer-bar{opacity:0;pointer-events:none}
 .cer-plate.dim{opacity:.62}
 .cer-plate.off{opacity:0!important;transition:opacity .15s linear}
-.cer-rb{height:1.7em;width:1.35em;margin:-.42em 0 -.42em .2em;vertical-align:middle;flex:none}
+.cer-rb{height:1.75em;width:1.39em;margin:-.42em -.34em -.42em;flex:none}
+.cer-n1{display:inline-block;max-width:none}
 .cer-skip{position:absolute;left:16px;bottom:clamp(14px,2.2vh,24px);font-size:clamp(11px,1.6vh,15px);font-weight:800;color:rgba(255,255,255,.5);pointer-events:none;transition:opacity .4s}
 `;
   let cssDone = false;
@@ -605,7 +606,7 @@ html.cer-hold :not(.cer,.cer *){animation-play-state:paused!important}
     const c = e.tagColor || (/탈락|실패|못|아웃|OUT/i.test(e.tag) ? '#d6455c' : '#1fa866');
     return ` <em class="cer-tag" style="--tc:${esc(c)}">${esc(e.tag)}</em>`;
   }
-  // 특별상을 받은 친구는 순위표 이름 옆에 작은 리본
+  // 특별상을 받은 친구는 순위표에서 색 점 자리에 작은 리본 (이름 칸이 좁아지지 않게)
   const RB = {};
   function ribbonHtml(e) {
     const a = (S && S.o.awards || []).find(x => x && x.id != null && x.id === e.id); if (!a || !window.AWARDS) return '';
@@ -614,7 +615,7 @@ html.cer-hold :not(.cer,.cer *){animation-play-state:paused!important}
   }
   function rowEl(e) {
     const d = document.createElement('div'); d.className = 'cer-row'; d.style.setProperty('--c', e.color);
-    d.innerHTML = `<span class="cer-rk">${esc(e.rank)}</span><i class="cer-dot"></i><span class="cer-nm">${esc(e.name)}${tagHtml(e)}${ribbonHtml(e)}</span>${e.main != null && e.main !== '' ? `<b class="cer-mn">${esc(e.main)}</b>` : ''}${e.stats.length ? `<span class="cer-ch">${e.stats.map(s => `<span>${esc(s)}</span>`).join('')}</span>` : ''}`;
+    d.innerHTML = `<span class="cer-rk">${esc(e.rank)}</span>${ribbonHtml(e) || '<i class="cer-dot"></i>'}<span class="cer-nm"><span class="cer-n1">${esc(e.name)}</span>${tagHtml(e)}</span>${e.main != null && e.main !== '' ? `<b class="cer-mn">${esc(e.main)}</b>` : ''}${e.stats.length ? `<span class="cer-ch">${e.stats.map(s => `<span>${esc(s)}</span>`).join('')}</span>` : ''}`;
     return d;
   }
 
@@ -647,9 +648,10 @@ html.cer-hold :not(.cer,.cer *){animation-play-state:paused!important}
   function jumpToEnd(silent) {
     S.t0 = performance.now() - S.tl.end * 1000 - 50;
     for (const k of eventKeys()) S.fired.add(k);
-    S.done = true; S.doneAt = performance.now(); S.silentEnd = silent; S.nextRocket = T() + 2; S.root.classList.remove('run');
+    cue('end'); S.done = true; S.doneAt = performance.now(); S.silentEnd = silent; S.nextRocket = T() + 2; S.root.classList.remove('run');
     for (const k in S.plates) S.plates[k].classList.add('on');
   }
+  const cue = (k) => { try { window.dispatchEvent(new CustomEvent('cer:cue', { detail: k })); } catch (e) { } };   // 화면이 실제로 바뀐 순간 → league.js 가 서버로 → 폰(reveal-wait.js)도 그때 바뀜. win·award·league·end(건너뜀)
   const winMusic = () => { try { window.BGM && BGM.scene('win'); } catch (e) { } };
   function eventKeys() { const ks = ['stop', 'dark', 'win', 'award', 'league']; S.tl.drums.forEach((_, i) => ks.push('drum' + i)); for (const r in S.tl.reveal) ks.push('land' + r); ks.push('table'); return ks; }
   function seek(sec, freeze) {
@@ -808,11 +810,16 @@ html.cer-hold :not(.cer,.cer *){animation-play-state:paused!important}
     }
     return { k, fs, pw, cw, bw, cx, s, h1, dpt: bw * 0.1, cols, floor: bottom, used: Math.min(used, avail) };
   }
+  // 이름이 칸보다 조금 길면 글씨만 살짝 줄여 한 줄로 (72% 아래로 줄여야 하면 두 줄로 꺾음)
+  function squeeze(rows) {
+    const n = rows.map(r => r.querySelector('.cer-n1')); for (const q of n) { q.style.whiteSpace = 'nowrap'; q.style.fontSize = ''; }
+    const k = n.map(q => q.parentNode.clientWidth / Math.max(1, q.offsetWidth)); n.forEach((q, i) => { if (k[i] >= 1) return; if (k[i] >= 0.72) q.style.fontSize = (k[i] * 0.985).toFixed(3) + 'em'; else q.style.whiteSpace = ''; });
+  }
   function tableCfg(Wt, Ht, fs, cols, slim) {
     const gapC = Math.max(10, Wt * 0.012), gapR = fs * (slim ? 0.22 : 0.3), colH = Ht - fs * 0.82 * 1.7 - 4;
     const colW = Math.min((Wt - (cols - 1) * gapC) / cols, fs * 32);
     S.meas.classList.toggle('slim', !!slim); S.meas.style.fontSize = fs + 'px'; S.meas.style.width = colW + 'px';
-    const hs = S.rowEls.map(r => r.offsetHeight);
+    squeeze(S.rowEls); const hs = S.rowEls.map(r => r.offsetHeight);
     return { fs, cols, colW, gapC, gapR, colH, max: Math.max(...hs), pages: pack(hs, colH, gapR, cols) };
   }
   const maxColsAt = (Wt, fs) => clamp(Math.floor((Wt + 12) / (fs * 17 + 12)), 1, 3);
@@ -861,6 +868,7 @@ html.cer-hold :not(.cer,.cer *){animation-play-state:paused!important}
       }
       S.pagesEl.appendChild(p); S.pageEls.push(p);
     });
+    squeeze([...S.pagesEl.querySelectorAll('.cer-row')]);
     S.page = S.page % f.pages.length;
     if (S.tblCenter) { const ph = Math.max(...S.pageEls.map(p => p.offsetHeight)); if (ph < f.colH) { S.pagesEl.style.height = ph + 'px'; S.tbl.style.top = (S.tblRect.y + (f.colH - ph) / 2) + 'px'; } }
     const n = f.pages.length;
@@ -944,7 +952,7 @@ html.cer-hold :not(.cer,.cer *){animation-play-state:paused!important}
     S.flash = 0.6;
   }
   function fire(key, late) {
-    if (S.fired.has(key)) return; S.fired.add(key);
+    if (S.fired.has(key)) return; S.fired.add(key); if (key === 'win' || key === 'award' || key === 'league') cue(key);
     const quiet = late || S.seekSilent;
     if (key === 'stop') { if (!quiet) SND.stop(); return; }
     if (key === 'dark') { if (!quiet) SND.dark(); return; }

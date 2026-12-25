@@ -65,9 +65,9 @@ PK.init({
       else if (d.res === 'cd') { cdUntil = performance.now() + 150; }
     },
   },
-  endHead: (res, e) => { if (!e) return null; const win = res.winner === e.team; return { big: res.winner == null ? '무승부!' : win ? '승리!' : '아쉽!', sub: `${TEAM[e.team].e} ${TEAM[e.team].name} 팀 · ${(res.counts || [])[e.team] || 0}칸` }; },
-  endLine: (e) => `${e.caps}칸 차지 · 뺏기 ${e.steals} · 튼튼하게 ${e.ups}`,
-  endStat: (x) => `${x.caps}칸`,
+  endLine: (e, res) => [res.winner == null ? '비겼어요' : `${TEAM[res.winner].name} 팀 승리`, e.steals && `뺏기 ${e.steals}번`, e.ups && `지키기 ${e.ups}번`],
+  endBig: (e) => `${e.caps}칸`,
+  endFirst: 'MVP!',
 });
 const clock = PK.clock;
 const myTeam = () => { const m = PK.myInfo(); return m && m.team >= 0 ? m.team : 0; };
