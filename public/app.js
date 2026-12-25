@@ -41,6 +41,7 @@ import { openRunner } from './modules/runner.js';
 import { arcadeWords, wordsLabel, openWordsSheet, partyCode } from './modules/arcade-games.js';
 import { openMatchGame } from './modules/match-game.js';
 import { openWallGame } from './modules/wall.js';
+import { openSudoku } from './modules/sudoku.js';
 import { openArena } from './modules/arena.js';
 import { openPartyJoin } from './modules/party.js';
 // V13.149 테스트 앱(sumus-voca-test)에서는 화면 위에 '테스트 앱' 표시를 띄워 운영과 헷갈리지 않게 한다.
@@ -1293,6 +1294,8 @@ $('#app').addEventListener('click', async event => {
       window.scrollTo(0, 0);
       return openWallGame(A, () => leaveTo('arcade'), { words: w.list, codes: w.picked, label: wordsLabel(A, w.picked) });
     }
+    // V13.268 놀이터 스도쿠: 힌트 단어는 다른 단어 게임과 같은 게임 단어(없어도 게임은 한다).
+    if (d.action === 'sudoku-open') { const w = arcadeWords(A); window.scrollTo(0, 0); return openSudoku(A, async () => { A.screen = null; A.tab = 'arcade'; try { await refresh(); } catch {} render(); window.scrollTo(0, 0); }, { codes: w.ok ? w.picked : [], label: wordsLabel(A, w.picked), coming: !w.codes.length }); }
     // V13.225 놀이터 펫 아레나 2: 직접 조종하는 펫 대전(단어 없음, 코인 판 입장권은 단어 연습으로).
     if (d.action === 'arena-open') { window.scrollTo(0, 0); return openArena(A, () => leaveTo('arcade')); }
     // V13.230 첫 화면의 펫 아레나 친구 대전 초대.

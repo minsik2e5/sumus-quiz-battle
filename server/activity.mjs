@@ -23,6 +23,7 @@ export const ACTIVITY_MODES = {
   timing: { label: '10초 맞추기', icon: '⏱️' },
   runner: { label: '펫 대행진', icon: '🏃' },
   wall: { label: '벽 통과', icon: '🧱' },
+  sudoku: { label: '스도쿠', icon: '🔢' },
   arena: { label: '펫 아레나', icon: '🏟️' },
   dungeon: { label: '던전', icon: '🏰' },
   treasure: { label: '보물 사냥', icon: '💰' },

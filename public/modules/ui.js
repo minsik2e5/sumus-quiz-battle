@@ -115,7 +115,7 @@ export async function sendFinish(path, body, { waits = [700, 1500], timeoutMs = 
   for (let n = 0; ; n++) {
     try { return await api(path, body, undefined, { timeoutMs }); }
     catch (err) {
-      if (!err.transient) return { paid: false, reason: 'error', error: err.message };
+      if (!err.transient) return { paid: false, reason: 'error', error: err.message, status: err.status };
       if (n >= waits.length) return { paid: false, reason: 'error', error: '연결이 끊겨 아직 저장하지 못했어요. 인터넷을 확인하고 다시 보내 주세요.', resend: true };
       await new Promise(resolve => setTimeout(resolve, waits[n]));
     }

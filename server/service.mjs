@@ -64,6 +64,7 @@ import { REEL } from '../public/modules/reel-rules.js';
 import { TIMING } from '../public/modules/timing-rules.js';
 import { matchStart, matchFinish, matchView, matchBoard, matchGhost } from './games.mjs';
 import { wallStart, wallFinish, wallView, wallLine } from './wall.mjs';
+import { sudokuStart, sudokuLive, sudokuAsk, sudokuAnswer, sudokuFinish, sudokuBoard, sudokuView, sudokuLine } from './sudoku.mjs';
 import { ARENA } from '../public/modules/arena-rules.js';
 import { arenaStart, arenaFinish, arenaView, arenaLine, arenaPoolFor, arenaPoolPut, grantArenaTicket } from './arena.mjs';
 import { setDeco } from './arena-deco.mjs';
@@ -1575,7 +1576,7 @@ async function serviceRoutes(state, method, path, body, token, options = {}) {
       school_league: leagueFor(state, competition, p, now),
       idle_students: teacher && selectedSchool ? idleStudents(state, competition, selectedSchool, now) : null,
       league: teacher ? null : leagueView(competition, p),
-      rewards: teacher ? null : { attendance: attendanceView(p, now), gacha: gachaView(p), lucky: luckyView(p, now), rps: rpsFor(state, p, now), yabawi: yabawiView(p, now), market_open: marketOpen(state), bot: botView(p, now), monster: monsterView(p, now, monsterContext(state, p)), match: matchView(p, now, gameWeekKey(now)), wall: wallView(p, now), arena: arenaView(p, now), reel: reelView(p, now), hunt: huntView(p, now), claw: clawView(p, now), runner: runnerView(p, now, runnerCtx(state, p)), timing: timingView(p, now, dailyConfig(state, now)), blank: p.role === 'student' ? blankView(p, now) : null },
+      rewards: teacher ? null : { attendance: attendanceView(p, now), gacha: gachaView(p), lucky: luckyView(p, now), rps: rpsFor(state, p, now), yabawi: yabawiView(p, now), market_open: marketOpen(state), bot: botView(p, now), monster: monsterView(p, now, monsterContext(state, p)), match: matchView(p, now, gameWeekKey(now)), wall: wallView(p, now), sudoku: sudokuView(p, now), arena: arenaView(p, now), reel: reelView(p, now), hunt: huntView(p, now), claw: clawView(p, now), runner: runnerView(p, now, runnerCtx(state, p)), timing: timingView(p, now, dailyConfig(state, now)), blank: p.role === 'student' ? blankView(p, now) : null },
       care: teacher ? null : careView(p, lastActiveBefore(state, p, now), now, activePetKey(state, p.id)),
       push: teacher ? null : pushView(state, p),
       notice: teacher ? null : pickNotice(noticeFor(state, p, studentSchool, now), p, now, NOTICE_SHOW_DAYS), // V13.260 여러 명 처리 공지(학생 프로필 칸)도
@@ -2312,6 +2313,38 @@ async function serviceRoutes(state, method, path, body, token, options = {}) {
     const result = wallFinish(p, { id: str(body.id, 80), picks: Array.isArray(body.picks) ? body.picks.slice(0, 15) : [], pet: activePetKey(state, p.id), now });
     if (!result.again && result.reason !== 'quit') logActivity(p, 'wall', wallLine(result), now);
     return { ...result, points_balance: coinBalance(state, p), stats: stats(state, p) };
+  }
+  // V13.268 스도쿠(server/sudoku.mjs). 서버 요청은 시작 · 힌트 · 끝에만(한 칸마다 보내지 않는다). 이어서 하기 · 순위는 GET.
+  if (path === '/games/sudoku/start' && method === 'POST') {
+    requireRole(p, 'student');
+    if (!p.pets?.length) fail('먼저 첫 펫을 골라주세요.', 409);
+    return sudokuStart(p, { id: id(), mode: body.mode === 'daily' ? 'daily' : 'free', level: str(body.level, 10), now: Date.now() });
+  }
+  if (path === '/games/sudoku/live' && method === 'GET') {
+    requireRole(p, 'student');
+    return sudokuLive(p, str(body.id, 80), Date.now());
+  }
+  if (path === '/games/sudoku/hint' && method === 'POST') {
+    requireRole(p, 'student');
+    const now = Date.now(), gameId = str(body.id, 80);
+    if (body.n !== undefined) return sudokuAnswer(p, { id: gameId, n: Number(body.n), pick: Number(body.pick), board: str(body.board, 81), now });
+    const school = schoolForProfile(state, p);
+    if (!school) fail('학생 학교 설정을 확인해주세요.', 409);
+    const asked = Array.isArray(body.range_codes) ? [...new Set(body.range_codes.map(String))].slice(0, 60) : [];
+    const words = asked.length ? scopedWords(state, school.id, asked, p.class_name) : [];
+    if (words.length < 8) fail('단어가 준비되면 힌트를 쓸 수 있어요.', 409);
+    return sudokuAsk(p, { id: gameId, cell: Number(body.cell), words, now });
+  }
+  if (path === '/games/sudoku/finish' && method === 'POST') {
+    requireRole(p, 'student');
+    const now = Date.now();
+    const result = sudokuFinish(state, p, { id: str(body.id, 80), board: str(body.board, 81), playMs: body.play_ms, pet: activePetKey(state, p.id), ranked: isRankedStudent(p), now });
+    if (!result.again && !['stale', 'fast'].includes(result.reason)) logActivity(p, 'sudoku', sudokuLine(result), now);
+    return { ...result, points_balance: coinBalance(state, p), stats: stats(state, p) };
+  }
+  if (path === '/games/sudoku/board' && method === 'GET') {
+    requireRole(p, 'student');
+    return sudokuBoard(state, p, { back: body.day === 'yesterday' ? 1 : 0, hidden: isPrivate, now: Date.now() });
   }
   // V13.225 펫 아레나 2(server/arena.mjs): 직접 조종하는 3:3 펫 대전. 상대는 같은 반 친구 팀(없으면 연습 상대)을 컴퓨터가 조종.
   // 렉 방지: 친구 팀은 작은 목록 state.arenaTeams(반마다 최근 20팀)에서만 본다. 쓰기 요청 안에서 다른 학생 기록을 훑지 않는다.

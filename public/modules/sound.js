@@ -40,7 +40,9 @@ export const SOUND_GAIN = {
   'ar-tornado': .6, 'ar-ice': .7, 'ar-poison': .6, 'ar-invite': .75, 'ar-ready': .75,
   // 펫 대행진(크라우드 러너) 16개(docs/sound/runner-synth.mjs, 표 runner-sfx.js). 펫 대행진에 들어갈 때만 받는다.
   'rn-gate-good': .7, 'rn-gate-bad': .5, 'rn-multiply': .65, 'rn-shoot': .3, 'rn-rock-hit': .45, 'rn-rock-break': .75, 'rn-saw': .55, 'rn-hammer': .7,
-  'rn-rescue': .8, 'rn-card': .65, 'rn-cannon': .5, 'rn-castle-hit': .5, 'rn-castle-fall': .95, 'rn-star': .75, 'rn-fail': .65, 'rn-start': .7
+  'rn-rescue': .8, 'rn-card': .65, 'rn-cannon': .5, 'rn-castle-hit': .5, 'rn-castle-fall': .95, 'rn-star': .75, 'rn-fail': .65, 'rn-start': .7,
+  // V13.268 스도쿠(docs/sound/sudoku-synth.mjs): 숫자 음 하나(화면이 숫자마다 높이를 바꿔 낸다). 스도쿠에 들어갈 때만 받는다.
+  'sd-note': .5
 };
 // 이어지는 소리: key -> 한 주기(초). 파일은 같은 주기가 세 번 이어져 있고, 가운데 주기만 되풀이한다(reel-synth.mjs의 LOOP).
 export const SOUND_LOOP = { 'reel-strain': .8, 'deep-hum': 1.2 };

@@ -22,6 +22,8 @@ export const publicProfile = p => {
   const { password_hash, password, chance_live, bonus, blank, activity, usage, claw, once, ...safe } = p;
   if (safe.hunt?.quiz) { const { answer, ...quiz } = safe.hunt.quiz; safe.hunt = { ...safe.hunt, quiz }; }
   if (safe.gift_box?.log?.some(g => g?.pet && !g.opened)) safe.gift_box = { ...safe.gift_box, log: safe.gift_box.log.map(g => { if (!g?.pet || g.opened) return g; const { pet, ...rest } = g; return rest; }) };
+  // V13.268 스도쿠: 하고 있는 판(은행 번호 · 힌트 단어 답)은 화면에 보내지 않는다. 화면은 rewards.sudoku(sudokuView)로만 받는다.
+  if (safe.games?.sudoku) { const { sudoku, ...games } = safe.games; safe.games = games; }
   return safe;
 };
 // Optional existing Supabase Auth integration. A local password is never substituted

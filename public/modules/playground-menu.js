@@ -9,6 +9,7 @@ import { TEST_HOST } from './claw-physics.js';
 import { YABAWI_ART } from './yabawi-art.js';
 import { matchTime } from './match-rules.js';
 import { rodOf } from './reel-rules.js';
+import { LEVELS, sudokuTime } from './sudoku-rules.js';
 import { ENTRY_ART } from './entry-art.js';
 
 export const PG_MENU_LIVE = true;
@@ -43,7 +44,7 @@ export function menuIcon(name, fallback, art = YABAWI_ART) {
 // 오늘 남은 판: 탭마다 그 탭 게임만 센다(기록 탭은 없음). tab 'all'은 전체.
 export function todayLeft(r, yabawi, tab = 'all') {
   const rows = {
-    arcade: [['짝 맞추기', r.match?.left ?? 5], ['벽 통과', r.wall?.left], ['펫 아레나', r.arena?.left], ['10초 맞추기', r.timing?.left ?? 3]],
+    arcade: [['짝 맞추기', r.match?.left ?? 5], ['벽 통과', r.wall?.left], ['스도쿠', r.sudoku?.left], ['펫 아레나', r.arena?.left], ['10초 맞추기', r.timing?.left ?? 3]],
     tajja: [['가위바위보', r.rps?.left], ...(yabawi ? [['야바위', r.yabawi?.left]] : [])],
     shop: [['코인 뽑기', r.lucky?.left]],
     records: []
@@ -68,12 +69,19 @@ function summary(tab, r, o) {
   return `<div class="home-next-v1358 study-daily-v1371 pg-today pg-today-${tab}${n ? '' : ' is-done-v1363'}"><span class="pg-today-ico" aria-hidden="true">${menuIcon(art, emoji, o.art)}</span><span><small>${label}</small><strong>${n ? `오늘 남은 판 ${num(n)}판` : '오늘 판을 다 했어요!'}</strong>${line ? `<em>${line}</em>` : ''}</span></div>`;
 }
 
+// V13.268 스도쿠는 기록이 있는 가장 어려운 난이도의 최고 시간.
+function sudokuBest(best = {}) {
+  const key = ['hard', 'normal', 'easy'].find(k => best[k]);
+  return key ? [`최고 시간 · ${LEVELS[key].label}`, sudokuTime(best[key])] : ['최고 시간', '—'];
+}
+
 // 기록 탭: 게임별 최고 기록 + 도감(모은 꾸미기).
 export function bestRows(r, yabawi) {
   const m = r.match || {}, t = r.timing || {}, h = r.hunt || {}, c = r.claw || {}, f = r.reel || {};
   const rows = [
     ['🃏', '짝 맞추기', '내 최고', m.best ? matchTime(m.best) : '—'],
     ['🧱', '벽 통과', '최고 점수', r.wall?.best ? `${num(r.wall.best)}점` : '—'],
+    ['🔢', '스도쿠', ...sudokuBest(r.sudoku?.best)],
     ['🏟️', '펫 아레나', '최고 연승', r.arena?.best_streak ? `${num(r.arena.best_streak)}연승` : '—'],
     ['🎯', '10초 맞추기', '내 최고', t.best == null ? '—' : `±${(t.best / 1000).toFixed(2)}초`],
     ['🔥', '10초 맞추기', '연속 완벽', `${num(t.streak_best || 0)}번`],
@@ -107,7 +115,7 @@ function hub(A, o) {
   const r = A.data.rewards || {}, left = tab => total(todayLeft(r, o.yabawi, tab));
   return `${heading('놀이터')}${wallet(o.balance)}${summary('all', r, o)}
   <div class="study-hub-grid study-hub-simple pg-hub">
-    ${card('arcade', '', '미니게임', '낚시 · 짝 맞추기 · 벽 통과 · 펫 아레나 · 몬스터 사냥 · 인형뽑기 · 10초 맞추기 · 펫 대행진', menuIcon('menu-arcade', '🎮', o.art), left('arcade'))}
+    ${card('arcade', '', '미니게임', '낚시 · 짝 맞추기 · 벽 통과 · 스도쿠 · 펫 아레나 · 몬스터 사냥 · 인형뽑기 · 10초 맞추기 · 펫 대행진', menuIcon('menu-arcade', '🎮', o.art), left('arcade'))}
     ${card('tajja', '', '코인 승부', o.yabawi ? '가위바위보 · 야바위' : '가위바위보', menuIcon('menu-tajja', '🃏', o.art), left('tajja'))}
     ${card('shop', '', '상점', '코인 뽑기 · 알 상점', menuIcon('menu-shop', '🛍️', o.art), left('shop'))}
     ${card('records', '', '기록', '게임별 최고 기록 · 도감', recordIcon(), 0)}
