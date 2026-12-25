@@ -4,7 +4,7 @@ import { writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { solutions, gradePuzzle, CLUES } from './sudoku-solve.mjs';
 
-const COUNT = { easy: 60, normal: 80, hard: 60 };
+const COUNT = { easy: 60, normal: 100, hard: 60 };
 let seed = 20261224;
 const random = () => { seed = (seed + 0x6D2B79F5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 2 ** 32; };
 const shuffled = list => list.map(x => [random(), x]).sort((a, b) => a[0] - b[0]).map(x => x[1]);

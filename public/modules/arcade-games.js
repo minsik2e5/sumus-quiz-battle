@@ -94,7 +94,7 @@ export function sudokuCard(A) {
   const w = arcadeWords(A), v = A.data.rewards?.sudoku || {}, d = v.daily || {}, on = d.live || v.free;
   const daily = d.done ? `오늘의 스도쿠 완료 ${sudokuTime(d.done.ms)}` : d.live ? '오늘의 스도쿠 푸는 중' : '오늘의 스도쿠 아직!';
   return `<article class="ag-big ag-sudoku">
-    <div class="ag-big-art" aria-hidden="true">${SUDOKU_ART}<span class="ag-big-title"><small>혼자 · 숫자 퍼즐</small><strong>스도쿠</strong><em>줄과 상자에 숫자를 하나씩! 막히면 단어를 맞혀 힌트를 받아요</em></span></div>
+    <div class="ag-big-art" aria-hidden="true">${SUDOKU_ART}<span class="ag-big-title"><small>혼자 · 숫자 퍼즐</small><strong>스도쿠</strong><em>다 채우면 판이 내 펫 그림으로! 막히면 단어로 힌트를 받아요</em></span></div>
     <div class="ag-big-body">
       <ul class="ag-stats" aria-label="내 스도쿠">
         <li><b>${num(v.games || 0)}</b><small>푼 판</small></li>

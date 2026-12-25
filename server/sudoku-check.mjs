@@ -1,10 +1,14 @@
 // V13.266 검사: 스도쿠(public/modules/sudoku-rules.js · sudoku.js, server/sudoku.mjs · sudoku-bank.mjs).
 //   문제는 모두 답이 하나 · 난이도는 필요한 풀이 방법으로 · 답은 화면에 안 감 · 코인은 하루 3판, 같은 끝내기는 한 번만 · 순위는 작게.
-import { readFileSync } from 'node:fs';
+import { readFileSync, statSync } from 'node:fs';
+import { SOUND_KEYS } from '../public/modules/sound.js';
 import { fileURLToPath } from 'node:url';
-import { SUDOKU, LEVELS, LEVEL_KEYS, conflicts, remaining, isDone, isElementary, dailyLevel, sudokuTime, peersOf } from '../public/modules/sudoku-rules.js';
+import { SUDOKU, LEVELS, LEVEL_KEYS, conflicts, remaining, isDone, isElementary, dailyLevel, sudokuTime, peersOf, noteRate } from '../public/modules/sudoku-rules.js';
 import { SUDOKU_BANK } from './sudoku-bank.mjs';
-import { solutions, humanSolve, gradePuzzle, CLUES } from './sudoku-solve.mjs';
+import { solutions, humanSolve, gradePuzzle, openness, isSymmetric, parse, CLUES } from './sudoku-solve.mjs';
+import { walk, nextCell, explain, unitsOf, josa } from '../public/modules/sudoku-logic.js';
+import { LESSON } from '../public/modules/sudoku-lesson.js';
+import { homeView, recordsView, resultView } from '../public/modules/sudoku-views.js';
 import { vary, dailyPuzzle, sudokuView, sudokuStart, sudokuLive, sudokuAsk, sudokuAnswer, sudokuFinish, sudokuBoard, sudokuLine } from './sudoku.mjs';
 import { publicProfile } from './auth.mjs';
 import { ACTIVITY_MODES } from './activity.mjs';
@@ -32,14 +36,48 @@ export async function runSudokuChecks(assert) {
     const many = all.filter(([, puzzle, solution]) => { const s = solutions(puzzle, 2); return s.length !== 1 || s[0] !== solution; });
     assert(!many.length, `V13.266 모든 문제는 답이 하나뿐이다 (${all.length}개)`);
     assert(all.every(([k, puzzle]) => gradePuzzle(puzzle) === k), 'V13.266 난이도는 빈칸 수와 필요한 풀이 방법으로: 쉬움 6×6 · 보통은 줄과 상자를 같이 봐야 · 어려움은 짝 · 겹치는 줄 같은 방법이 꼭 필요(찍기 없음)');
-    assert(SUDOKU_BANK.hard.every(([p]) => !humanSolve(p, { max: 1 }).solved) && SUDOKU_BANK.normal.every(([p]) => humanSolve(p, { max: 1 }).solved) && CLUES.hard[1] < CLUES.normal[0], 'V13.266 보통은 1단계 방법만으로 풀리고, 어려움은 1단계만으로는 안 풀린다');
+    assert(SUDOKU_BANK.hard.every(([p]) => !humanSolve(p, { max: 1 }).solved) && SUDOKU_BANK.normal.every(([p]) => humanSolve(p, { max: 1 }).solved) && CLUES.hard[1] <= CLUES.normal[0], 'V13.266 보통은 1단계 방법만으로 풀리고, 어려움은 1단계만으로는 안 풀린다');
     // 검사 도구 자체 시험: 답이 둘인 문제 · 답이 없는 문제를 잡아낸다.
     assert(solutions('.'.repeat(36), 2).length === 2 && solutions('11' + '.'.repeat(34), 2).length === 0 && gradePuzzle('.'.repeat(81)) === null, 'V13.266 답 세기 자체 시험(답이 여럿 · 없음)');
     // 숫자 · 줄 바꾸기로 늘려도 답은 하나, 난이도도 그대로.
     let ok = true; const looks = new Set();
-    LEVEL_KEYS.forEach((k, n) => { for (let s = 0; s < 40; s++) { const base = SUDOKU_BANK[k][s], [p, a] = vary(base, s * 7919 + n), found = solutions(p, 2); ok &&= found.length === 1 && found[0] === a && gradePuzzle(p) === k && p !== base[0]; } });
+    LEVEL_KEYS.forEach((k, n) => { for (let s = 0; s < 40; s++) { const base = SUDOKU_BANK[k][s], [p, a] = vary(base, s * 7919 + n), found = solutions(p, 2); ok &&= found.length === 1 && found[0] === a && gradePuzzle(p) === k && isSymmetric(p) && p !== base[0]; } });
     for (let s = 0; s < 200; s++) looks.add(vary(SUDOKU_BANK.easy[0], s)[0]);
-    assert(ok && looks.size > 195, 'V13.266 숫자 · 줄을 바꿔 늘린 문제도 답이 하나 · 같은 난이도 · 모양은 판마다 다름');
+    assert(ok && looks.size > 195, 'V13.268 숫자 · 줄을 바꿔 늘린 문제도 답이 하나 · 같은 난이도 · 점대칭 그대로 · 모양은 판마다 다름');
+  }
+  // 1-2) V13.268 난이도 · 설명 힌트의 논리.
+  {
+    const all = LEVEL_KEYS.flatMap(k => SUDOKU_BANK[k].map(x => [k, ...x]));
+    assert(all.every(([, p]) => isSymmetric(p)), 'V13.268 처음 숫자의 자리는 모두 점대칭(반 바퀴 돌려도 같은 모양)');
+    const o = Object.fromEntries(LEVEL_KEYS.map(k => [k, SUDOKU_BANK[k].map(([p]) => openness(p))]));
+    assert(o.easy.every(x => !x.cuts && !x.few) && o.normal.every(x => !x.cuts && x.few <= 1) && o.hard.every(x => x.cuts >= 1 && x.cuts <= 3 && x.deep <= 2 && x.cuts + x.few >= 2) && SUDOKU_BANK.hard.every(([p]) => humanSolve(p, { max: 2 }).solved), 'V13.268 난이도는 막히는 정도까지: 쉬움은 늘 여러 칸이 보이고, 보통은 막힘이 많아야 한 번, 어려움은 메모를 줄이는 곳이 1 ~ 3번(두 칸 짝 · 겹치는 줄까지만)');
+    const bad = all.filter(([k, p, a]) => walk(parse(p), LEVELS[k].size).values.join('') !== a);
+    assert(!bad.length, `V13.268 모든 문제가 설명할 수 있는 네 가지 방법만으로 끝까지 풀린다(${all.length}개)`);
+    // 실제로 풀어 가며 "쉬운 칸 찾기"가 고른 칸마다 까닭이 있고, 까닭이 가리키는 숫자가 답과 같다.
+    let steps = 0, ok = true;
+    for (const [k, p, a] of LEVEL_KEYS.flatMap(k => SUDOKU_BANK[k].slice(0, 12).map(x => [k, ...x]))) {
+      const n = LEVELS[k].size, g = parse(p);
+      for (;;) {
+        const s = nextCell(g, n); if (!s) break;
+        const e = explain(g, n, s.cell, s.value); steps++;
+        ok &&= s.value === Number(a[s.cell]) && !!e && e.scenes.length >= 2 && e.scenes.length <= 6 && e.scenes.at(-1).target === s.cell && e.scenes.every(x => x.text && !x.text.includes('undefined') && x.area.length) && !e.scenes.at(-1).marks.includes(s.cell);
+        g[s.cell] = s.value;
+      }
+      ok &&= g.join('') === a;
+    }
+    assert(ok && steps > 1200, `V13.268 설명 힌트: 쉬운 칸마다 까닭 장면이 있고 답과 맞는다(${steps}칸)`);
+    const [hp, ha] = SUDOKU_BANK.hard[0], hg = parse(hp), stuck = hg.findIndex((v, c) => !v && !explain(hg, 9, c, Number(ha[c])));
+    assert(stuck >= 0 && explain(hg, 9, stuck, Number(ha[stuck])) === null && unitsOf(6).length === 18 && unitsOf(9).every(u => new Set(u.cells).size === 9), 'V13.268 아직 까닭을 찾을 수 없는 칸은 지어내지 않고 없다고 한다');
+    assert([1, 3, 6, 7, 8].every(d => josa(d, '이/가') === `${d}이`) && [2, 4, 5, 9].every(d => josa(d, '이/가') === `${d}가`), 'V13.268 숫자 뒤 조사(1이 · 2가 · 3이 · 4가 …)');
+    // 연습판: 답이 하나이고, 차례대로 따라가면 메모 칸은 정말 두 숫자만 남는다.
+    const found = solutions(LESSON.puzzle, 2), g = parse(LESSON.puzzle);
+    let good = found.length === 1 && found[0] === LESSON.solution;
+    for (const s of LESSON.steps.filter(x => !x.free)) {
+      const can = [1, 2, 3, 4, 5, 6].filter(d => !peersOf(6)[s.cell].some(c => g[c] === d)), v = Number(LESSON.solution[s.cell]);
+      if (s.memo) good &&= can.join() === s.memo.join();
+      else { const u = unitsOf(6).find(x => x.kind === s.look && x.cells.includes(s.cell)); good &&= (s.marks ? s.marks.every(c => g[c] === v) && explain(g, 6, s.cell, v)?.way === 'place' : u.cells.filter(c => !g[c]).length === 1); g[s.cell] = v; }
+    }
+    assert(good && LESSON.steps.length === 6 && LESSON.steps.at(-1).free, 'V13.268 연습판: 가로줄 → 세로줄 → 상자 → 막는 줄 → 메모 순서가 실제 판과 맞는다');
   }
   // 2) 규칙.
   {
@@ -96,6 +134,36 @@ export async function runSudokuChecks(assert) {
     const r = sudokuFinish(state, p, { id: 'h1', board: good, playMs: 5 * MIN, now: T0 + 6 * MIN });
     assert(r.hints === 3 && r.paid && !r.record && !p.games.sudoku.best, 'V13.266 힌트를 쓴 판도 코인은 받고, 신기록은 힌트 없는 판끼리');
   }
+  // 4-2) V13.268 잘못 둔 칸 알려 주기 · 기록 · 달력.
+  {
+    const p = { id: 's3', role: 'student', class_name: '고1A', division: 'high' }, state = { profiles: [p] };
+    const s = sudokuStart(p, { id: 'w1', mode: 'free', level: 'normal', now: T0, random: seeded(9) }), good = answerOf(s.puzzle), blanks = [...s.puzzle].map((ch, i) => ch === '.' ? i : -1).filter(i => i >= 0);
+    const board = bad => [...s.puzzle].map((ch, i) => ch !== '.' ? ch : i === bad ? String(Number(good[i]) % 9 + 1) : i === blanks[6] ? good[i] : '0').join('');
+    sudokuAsk(p, { id: 'w1', cell: blanks[0], words: WORDS, now: T0, random: seeded(2) });
+    const pick = p.games.sudoku.free.h[0].w.i, a = sudokuAnswer(p, { id: 'w1', n: 1, pick, board: board(blanks[3]), now: T0 }), again = sudokuAnswer(p, { id: 'w1', n: 1, pick, board: board(blanks[4]), now: T0 });
+    assert(a.ok && a.wrong.join() === String(blanks[3]) && again.wrong.join() === String(blanks[3]), 'V13.268 맞힌 힌트는 잘못 둔 칸도 알려 준다. 판을 바꿔 다시 물어도 처음 결과 그대로(답을 캐낼 수 없음)');
+    sudokuAsk(p, { id: 'w1', cell: blanks[1], words: WORDS, now: T0, random: seeded(2) });
+    const no = sudokuAnswer(p, { id: 'w1', n: 2, pick: (p.games.sudoku.free.h[1].w.i + 1) % 4, board: board(blanks[3]), now: T0 });
+    assert(!no.ok && !no.wrong.length && no.value === null, 'V13.268 단어를 틀리면 잘못 둔 칸도 알려 주지 않는다');
+    const all9 = [...s.puzzle].map((ch, i) => ch !== '.' ? ch : String(Number(good[i]) % 9 + 1)).join('');
+    sudokuAsk(p, { id: 'w1', cell: blanks[2], words: WORDS, now: T0, random: seeded(2) });
+    assert(sudokuAnswer(p, { id: 'w1', n: 3, pick: p.games.sudoku.free.h[2].w.i, board: all9, now: T0 }).wrong.length === 9, 'V13.268 저장하는 잘못 둔 칸은 9개까지');
+    // 달력: 사흘 이어서 → 하루 쉼 → 다시, 달이 바뀌면 새 달력.
+    const play = (d, id) => { const now = T0 + d * DAY, x = sudokuStart(p, { id, mode: 'daily', now }); return sudokuFinish(state, p, { id, board: answerOf(x.puzzle), now: now + 5 * MIN }); };
+    play(0, 'c0'); play(1, 'c1'); const third = play(2, 'c2').sudoku.calendar;
+    assert(third.month === '2026-12' && third.days.join() === '24,25,26' && third.streak === 3 && third.longest === 3, 'V13.268 이번 달 달력과 이어서 푼 날');
+    assert(sudokuView(p, T0 + 3 * DAY).calendar.streak === 3 && sudokuView(p, T0 + 4 * DAY).calendar.streak === 0 && sudokuView(p, T0 + 4 * DAY).calendar.days.length === 3, 'V13.268 오늘 아직 안 풀었으면 어제까지 이어진 수, 하루 쉬면 0부터(도장은 남는다)');
+    const later = play(4, 'c4').sudoku.calendar, next = play(8, 'c8').sudoku.calendar;
+    assert(later.streak === 1 && later.longest === 3 && next.month === '2027-01' && next.days.join() === '1' && next.longest === 3 && Object.keys(p.games.sudoku.cal).length === 2, 'V13.268 달이 바뀌면 달력은 새로(한 달치만 저장), 가장 길게는 남는다');
+    const v = sudokuView(p, T0 + 8 * DAY + 6 * MIN);
+    assert(v.counts.normal === 5 && v.clean.normal === 5 && JSON.stringify(p.games.sudoku).length < 700, `V13.268 난이도별 푼 판 · 힌트 없이 푼 판(${JSON.stringify(p.games.sudoku).length}바이트)`);
+    const fast = { id: 's4', role: 'student', class_name: '고1A' }, x = sudokuStart(fast, { id: 'f', mode: 'daily', now: T0 }); sudokuFinish({ profiles: [fast] }, fast, { id: 'f', board: answerOf(x.puzzle), now: T0 + 1000 });
+    assert(!sudokuView(fast, T0 + 2000).calendar.days.length, 'V13.268 너무 빠른 기록은 도장도 없다');
+    // 화면 조각이 빈 기록 · 꽉 찬 기록에서 모두 그려진다.
+    const pet = { key: 'cat', form: 1 }, empty = sudokuView({ id: 'n', class_name: '초5' }, T0), base = { level: 'normal', pet, saved: null, pending: null, codes: 0, label: '', coming: false, grade: '고1', first: true };
+    const html = [homeView({ ...base, v: empty }), homeView({ ...base, v, first: false }), recordsView({ v: empty, pet }), recordsView({ v, pet }), resultView({ res: { mode: 'daily', level: 'normal', ms: 61000, hints: 0, coins: 10, record: true, before: 70000 }, v, pet, petWith: '나비와', words: [{ en: 'calm', ko: '<b>차분한', ok: true }] })];
+    assert(html.every(h => !/undefined|NaN|null/.test(h)) && html[0].includes('스도쿠가 처음인가요?') && html[3].includes('1월의 스도쿠') && html[4].includes('0:09') && html[4].includes('&lt;b&gt;차분한'), 'V13.268 첫 화면 · 내 기록 · 결과 화면이 빈 기록에서도 그려지고, 만난 단어는 안전하게 적는다');
+  }
   // 5) 오늘의 스도쿠 · 순위.
   {
     const day = dayKey(T0), mk = (id, cls, extra = {}) => ({ id, role: 'student', display_name: `이름${id}`, class_name: cls, school: '학교', avatar_key: 'dog', division: /^초|^예비중/.test(cls) ? 'elementary' : 'high', ...extra });
@@ -145,9 +213,17 @@ export async function runSudokuChecks(assert) {
     assert(app.includes("d.action === 'sudoku-open'") && games.includes('data-action="sudoku-open"') && games.includes('${sudokuCard(A)}') && arcade.includes('${sudokuCard(A)}') && source('../public/modules/teacher-activity.js').includes("sudoku: ['🔢', '스도쿠']") && build.includes('"v13266.css"') && source('../docs/app-audit.mjs').includes("'s-game-sudoku-play'"), 'V13.266 놀이터 카드(SVG 그림) · 선생님 활동 목록 · CSS · 화면 점검 장면');
     assert(todayLeft({ sudoku: { left: 2 } }, false, 'arcade').some(x => x[0] === '스도쿠' && x[1] === 2) && bestRows({ sudoku: { best: { easy: 61000, normal: 300000 } } }, false).some(x => x[1] === '스도쿠' && x[2] === '최고 시간 · 보통' && x[3] === '5:00'), 'V13.266 놀이터 오늘 남은 판 · 기록 탭');
     assert(svc.includes("path === '/games/sudoku/board' && method === 'GET'") && svc.includes("path === '/games/sudoku/live' && method === 'GET'") && [...ui.matchAll(/api\([`']([^`'?$]+)/g)].map(m => m[1]).every(x => ['/games/sudoku/start', '/games/sudoku/live', '/games/sudoku/hint', '/games/sudoku/finish', '/games/sudoku/board'].includes(x)), 'V13.266 서버 요청은 시작 · 힌트 · 끝과 보기 GET뿐(한 칸마다 보내지 않음)');
-    const pub = [ui, source('../public/modules/sudoku-rules.js')].join('');
+    const pub = [ui, ...['rules', 'logic', 'show', 'views', 'lesson'].map(x => source(`../public/modules/sudoku-${x}.js`))].join('');
     assert(!pub.includes('sudoku-bank') && !pub.includes('SUDOKU_BANK') && !source('../public/sw.js').includes('sudoku-bank'), 'V13.266 문제 은행(답)은 화면 파일에 없다');
     assert(ui.includes('class="session-app sd-app"') && ['clearInterval(W.clock)', "document.removeEventListener('keydown', onKey)", "document.removeEventListener('visibilitychange', onVisibility)", "window.removeEventListener('pagehide', saveGame)", "window.removeEventListener('online', onOnline)", 'W.timers.forEach(clearTimeout)'].every(x => ui.includes(x)), 'V13.266 맨 바깥 .session-app(푸는 도중 새로고침 안 함), 나갈 때 타이머 · 이벤트 정리');
-    assert(ui.includes('data-sd="retry"') && ui.includes('RETRY_MS') && ui.includes('localStorage.removeItem(key)') && ui.includes('단어 준비 중') && ui.includes("'겹친 숫자") && css.includes('content:"!"') && css.includes('prefers-reduced-motion:reduce'), 'V13.266 끊기면 같은 번호로 다시 보내기 · 오래된 저장 지움 · 단어 준비 중 안내 · 겹친 숫자는 색과 느낌표 · 움직임 줄이기');
+    assert(ui.includes('data-sd="retry"') && ui.includes('RETRY_MS') && ui.includes('localStorage.removeItem(key)') && ui.includes('준비 중') && ui.includes("'겹친 숫자") && css.includes('content:"!"') && css.includes('prefers-reduced-motion:reduce'), 'V13.266 끊기면 같은 번호로 다시 보내기 · 오래된 저장 지움 · 단어 준비 중 안내 · 겹친 숫자는 색과 느낌표 · 움직임 줄이기');
+    // V13.268 손맛 · 소리 · 접근성.
+    const show = source('../public/modules/sudoku-show.js'), views = source('../public/modules/sudoku-views.js'), synth = source('../docs/sound/sudoku-synth.mjs');
+    const used = [...show.match(/SUDOKU_SFX = \[(.*?)\]/)[1].matchAll(/'([^']+)'/g)].map(m => m[1]), mine = ['sd-note'];
+    assert(used.every(k => SOUND_KEYS.includes(k)) && mine.every(k => used.includes(k) && synth.includes(`def('${k}'`) && statSync(fileURLToPath(new URL(`../public/assets/sfx/${k}.mp3`, import.meta.url))).size < 3 * 1024) && ![ui, show].join('').includes('always: true') && noteRate(1) === 1 && noteRate(6) === 2, 'V13.268 스도쿠 소리: 앱의 소리 끄기를 따르고, 숫자마다 음 높이가 다르다(새 소리는 3KB 안 하나, 나머지는 있던 소리)');
+    const frames = [...show.matchAll(/animate\([^;]*?\[(\{.*?\})\]/g)].map(m => m[1]).join(' ');
+    assert(frames.length > 300 && [...frames.matchAll(/([a-zA-Z]+):/g)].every(m => ['transform', 'opacity', 'offset'].includes(m[1])) && show.includes('if (reduced()) return;') && show.includes('!reduced()') && show.includes('lowEnd()'), 'V13.268 움직임은 transform · opacity만, 움직임 줄이기면 안 하고, 저사양 폰은 상자 9장으로 줄인다');
+    assert(ui.includes('aria-label="나가기"') && source('../public/modules/ui.js').includes('data-close aria-label="닫기"') && ui.includes('role="grid"') && ui.includes('event.shiftKey') && views.includes("startLabel") && css.includes('.goal:empty::after{content:"?"'), 'V13.268 나가기 · 닫기 이름, 판은 grid 역할, 키보드로 메모 · 여러 칸, 물음표로도 볼 칸을 알림');
+    assert(ui.includes("G.mode === 'lesson') return;") && !source('../public/modules/sudoku-lesson.js').includes('api('), 'V13.268 연습판은 저장 · 서버 요청 없음');
   }
 }

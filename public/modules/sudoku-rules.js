@@ -14,7 +14,7 @@ export const SUDOKU = {
 export const LEVELS = {
   easy: { label: '쉬움', size: 6, note: '6×6 · 1부터 6까지' },
   normal: { label: '보통', size: 9, note: '9×9 · 줄과 상자를 살펴요' },
-  hard: { label: '어려움', size: 9, note: '9×9 · 메모가 꼭 필요해요' }
+  hard: { label: '어려움', size: 9, note: '9×9 · 메모가 필요해요' }
 };
 export const LEVEL_KEYS = Object.keys(LEVELS);
 export const isElementary = p => p?.division === 'elementary' || (!p?.division && (DIVISION_CLASSES.elementary.includes(p?.class_name) || /^초/.test(p?.class_name || '')));
@@ -48,3 +48,6 @@ export function remaining(values, size) {
 }
 export const isDone = (values, size) => values.length === size * size && values.every(v => v >= 1 && v <= size) && !conflicts(values, size).size;
 export const sudokuTime = ms => { const s = Math.max(0, Math.floor(Number(ms || 0) / 1000)), h = Math.floor(s / 3600), pad = n => String(n).padStart(2, '0'); return h ? `${h}:${pad(Math.floor(s / 60) % 60)}:${pad(s % 60)}` : `${Math.floor(s / 60)}:${pad(s % 60)}`; };
+
+// 숫자마다 다른 음(화면 소리): 도 레 미 솔 라 도 레 미 솔. 어떤 순서로 눌러도 어울린다. sd-note(도)를 몇 배로 낼지.
+export const noteRate = d => 2 ** ([0, 2, 4, 7, 9, 12, 14, 16, 19][d - 1] / 12);

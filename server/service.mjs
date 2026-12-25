@@ -2293,7 +2293,7 @@ async function serviceRoutes(state, method, path, body, token, options = {}) {
   if (path === '/games/sudoku/hint' && method === 'POST') {
     requireRole(p, 'student');
     const now = Date.now(), gameId = str(body.id, 80);
-    if (body.n !== undefined) return sudokuAnswer(p, { id: gameId, n: Number(body.n), pick: Number(body.pick), now });
+    if (body.n !== undefined) return sudokuAnswer(p, { id: gameId, n: Number(body.n), pick: Number(body.pick), board: str(body.board, 81), now });
     const school = schoolForProfile(state, p);
     if (!school) fail('학생 학교 설정을 확인해주세요.', 409);
     const asked = Array.isArray(body.range_codes) ? [...new Set(body.range_codes.map(String))].slice(0, 60) : [];

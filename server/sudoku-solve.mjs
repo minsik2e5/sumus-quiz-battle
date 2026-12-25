@@ -1,6 +1,7 @@
 // V13.266 스도쿠 풀이기 · 난이도 매기기. 문제 은행을 만들 때(server/sudoku-make.mjs)와 검사할 때(server/sudoku-check.mjs)만 쓴다.
 // 학생 요청 안에서는 부르지 않는다(답은 은행에 같이 들어 있다).
 import { boxShape } from '../public/modules/sudoku-rules.js';
+import { openCells } from '../public/modules/sudoku-logic.js';
 
 const bitCount = m => { let n = 0; while (m) { m &= m - 1; n++; } return n; };
 const digitOf = m => 32 - Math.clz32(m);
@@ -103,15 +104,38 @@ export function humanSolve(puzzle, { max = 3, hidden = true } = {}) {
   return { solved: g.every(Boolean), tier, used, grid: g.join('') };
 }
 
-// 난이도: 빈칸 수와 필요한 방법을 같이 본다. 어느 난이도에도 안 맞으면 null.
-//   쉬움(6×6): 1단계 방법으로 풀림. 보통(9×9): 1단계로 풀리지만 "한 칸 후보 하나"만 봐서는 안 풀림(줄 · 상자를 같이 봐야 함).
-//   어려움(9×9): 1단계로는 막히고 2 · 3단계(짝 · 겹치는 줄 등)가 꼭 필요함. 찍어서 푸는 문제는 넣지 않는다.
-export const CLUES = { easy: [15, 18], normal: [32, 38], hard: [24, 30] };
+// 막히는 정도: 지금 알 수 있는 칸을 모두 채우는 것을 한 물결로 세어, 물결마다 몇 칸이 보이는지 본다. 사람에게 어려운 까닭은
+// 방법의 어려움과 고를 수 있는 수가 적은 것 둘이다(docs/sudoku-research.md의 난이도 연구).
+// few = 두 칸 이하만 보이는 물결 수(마지막 한 줄 몫은 빼고), cuts = 메모를 줄여야 하는 물결 수, deep = 가장 깊이 줄인 단계.
+export function openness(puzzle) {
+  const size = Math.sqrt(puzzle.length), g = parse(puzzle);
+  let few = 0, cuts = 0, deep = 0, waves = 0;
+  for (;;) {
+    const blank = g.filter(v => !v).length;
+    if (!blank) return { few, cuts, deep, waves };
+    const { cut, cells } = openCells(g, size);
+    if (!cells.size) return null;
+    if (cut) { cuts++; deep = Math.max(deep, cut); } else if (blank > size && cells.size <= 2) few++;
+    waves++;
+    for (const [c, d] of cells) g[c] = d;
+  }
+}
+// 점대칭: 처음 주는 숫자의 자리가 판을 반 바퀴 돌려도 같다.
+export const isSymmetric = puzzle => [...puzzle].every((ch, i) => (ch === '.') === (puzzle[puzzle.length - 1 - i] === '.'));
+
+// 난이도: 빈칸 수가 아니라 필요한 방법 + 막히는 정도로 정한다. 어느 난이도에도 안 맞으면 null.
+//   쉬움(6×6): 1단계 방법으로 풀리고, 늘 채울 칸이 여럿 보인다.
+//   보통(9×9): 1단계로 풀리지만 "한 칸 후보 하나"만 봐서는 안 풀림(줄 · 상자를 같이 봐야 함). 길게 막히는 곳은 없다.
+//   어려움(9×9): 1단계로는 막히고 2단계(두 칸 짝 · 겹치는 줄)가 꼭 필요함. 그보다 어려운 방법 · 찍기가 필요한 문제는 넣지 않는다
+//     (그래서 막힌 곳이면 어디든 화면이 까닭을 설명할 수 있다: public/modules/sudoku-logic.js).
+export const CLUES = { easy: [14, 18], normal: [30, 36], hard: [24, 30] };
 export function gradePuzzle(puzzle) {
   const clues = [...puzzle].filter(ch => ch !== '.').length, fits = k => clues >= CLUES[k][0] && clues <= CLUES[k][1];
-  const h = humanSolve(puzzle);
+  const h = humanSolve(puzzle, { max: 2 });
   if (!h.solved) return null;
-  if (puzzle.length === 36) return h.tier === 1 && fits('easy') ? 'easy' : null;
-  if (h.tier === 1) return fits('normal') && !humanSolve(puzzle, { max: 1, hidden: false }).solved ? 'normal' : null;
-  return fits('hard') ? 'hard' : null;
+  const o = openness(puzzle);
+  if (!o) return null;
+  if (puzzle.length === 36) return h.tier === 1 && fits('easy') && !o.few ? 'easy' : null;
+  if (h.tier === 1) return fits('normal') && o.few <= 1 && !humanSolve(puzzle, { max: 1, hidden: false }).solved ? 'normal' : null;
+  return fits('hard') && o.cuts + o.few >= 2 && o.cuts <= 3 && o.deep <= 2 ? 'hard' : null;
 }

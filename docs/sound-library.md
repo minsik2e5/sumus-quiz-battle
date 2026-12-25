@@ -135,6 +135,7 @@
 | `rn-star` | 펫 대행진: 별 띵(1 · 2 · 3번째는 한 음씩 높게) | 우리가 합성(`docs/sound/runner-synth.mjs`의 `rn-star`) | 7KB |
 | `rn-fail` | 펫 대행진: 아깝게 짐(내려가다 끝음이 올라감) | 우리가 합성(`docs/sound/runner-synth.mjs`의 `rn-fail`) | 9KB |
 | `rn-start` | 펫 대행진: 출발 카운트 삑 · 삑 · 삑 → 1.5초에 출발! | 우리가 합성(`docs/sound/runner-synth.mjs`의 `rn-start`) | 13KB |
+| `sd-note` | 스도쿠: 숫자 놓기(숫자마다 음 높이가 다름) · 줄과 상자 완성 · 다 풀었을 때의 가락 | 우리가 합성(`docs/sound/sudoku-synth.mjs`의 `sd-note`) | 2KB |
 
 ## 출처와 라이선스
 - **우리가 합성한 소리**: `docs/sound/synth.mjs`로 만든다(종소리 배음 · 마림바 · 쓸어올리는 바람 소리 · 저음 울림 · 반짝이 · 리버브를 겹침). 다시 만들 때: `npm i --no-save @breezystack/lamejs` 후 `node docs/sound/synth.mjs <출력 폴더>` → 원하는 파일을 `public/assets/sfx/<key>.mp3`로 복사. 우리가 만든 것이라 제약이 없다.

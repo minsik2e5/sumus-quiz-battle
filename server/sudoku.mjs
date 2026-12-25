@@ -1,7 +1,9 @@
 // V13.266 스도쿠(놀이터). 문제는 미리 만든 은행(sudoku-bank.mjs)에서 꺼내 숫자 · 줄을 바꿔 낸다(요청 안에서 새로 만들지 않는다).
-//   p.games.sudoku { day, plays, n, best{ 난이도: ms }, free, daily, dd }
-//     free · daily: 하고 있는 판 { id, at, l: 난이도, k: 은행 번호, s: 씨앗, d?: 오늘의 스도쿠 날짜, h: 쓴 힌트[{ c: 칸, a?: 맞았나, w: 단어 문제 }] }
+//   p.games.sudoku { day, plays, n, best{ 난이도: ms }, free, daily, dd, c, z, cal, st }
+//     free · daily: 하고 있는 판 { id, at, l: 난이도, k: 은행 번호, s: 씨앗, d?: 오늘의 스도쿠 날짜, h: 쓴 힌트[{ c: 칸, a?: 맞았나, w: 단어 문제, b?: 틀린 칸(많아야 9개) }] }
 //     dd: 마지막으로 끝낸 오늘의 스도쿠 { d: 날짜, ms, h: 힌트 수, x?: 순위에 안 들어감 }
+//     c { 난이도: 푼 판 수 } · z { 난이도: 힌트 없이 푼 판 수 } (V13.268 내 기록)
+//     cal { m: '2026-12', b: 날짜 비트 } 이번 달에 끝낸 오늘의 스도쿠(한 달치만, 숫자 하나) · st { d: 마지막 날, n: 이어진 날, m: 가장 길게 }
 //   한 학생에 판은 많아야 둘(자유 · 오늘)이고 쌓이는 목록이 없다(약 1KB 아래). 끝내기 영수증은 rewards.mjs keepReceipt(최근 10개 · 7일).
 //   이 묶음은 publicProfile이 뺀다(auth.mjs): 화면은 sudokuView와 요청의 답만 받는다. 답(풀이)은 보내지 않는다.
 //   state.sudokuDaily { 날짜: { 학년: { n: 끝낸 학생 수, r: [[학생 id, ms, 힌트 수], …빠른 순 30명] } } } 3일치만.
@@ -22,13 +24,23 @@ const box = p => games(p).sudoku ||= {};
 const hash = text => { let h = 2166136261; for (const ch of text) h = Math.imul(h ^ ch.charCodeAt(0), 16777619); return h >>> 0; };
 const seeded = seed => () => { seed = (seed + 0x6D2B79F5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 2 ** 32; };
 const mix = (list, random) => { const a = [...list]; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
-// 같은 문제를 다르게 보이게: 숫자 바꾸기 + 상자 묶음끼리 · 묶음 안에서 줄 바꾸기. 답이 하나뿐인 것과 푸는 방법은 그대로다.
+// 같은 문제를 다르게 보이게: 숫자 바꾸기 + 마주 보는 줄 묶음끼리 짝을 맞춘 줄 바꾸기 + (9×9) 가로세로 뒤집기.
+// 답이 하나뿐인 것, 푸는 방법, 숫자 자리의 점대칭(보기 좋은 모양)이 모두 그대로다.
 export function vary([puzzle, solution], seed) {
   const size = Math.sqrt(puzzle.length), { h, w } = boxShape(size), random = seeded(seed), seq = n => Array.from({ length: n }, (_, i) => i);
   const digits = mix(seq(size), random).map(i => i + 1);
-  const lines = span => mix(seq(size / span), random).flatMap(b => mix(seq(span), random).map(i => b * span + i));
-  const rows = lines(h), cols = lines(w);
-  const turn = text => rows.flatMap(r => cols.map(c => text[r * size + c])).map(ch => ch === '.' ? '.' : digits[Number(ch) - 1]).join('');
+  const lines = span => {
+    const bands = size / span, out = Array(size);
+    for (let b = 0; b < Math.ceil(bands / 2); b++) {
+      const twin = bands - 1 - b, inner = mix(seq(span), random), to = random() < .5 ? b : twin;
+      // 가운데 묶음은 자기 안에서 마주 보므로 통째로 뒤집거나 그대로 둔다.
+      const order = b === twin ? (random() < .5 ? seq(span) : seq(span).reverse()) : inner;
+      order.forEach((from, i) => { out[b * span + i] = to * span + from; out[size - 1 - (b * span + i)] = size - 1 - (to * span + from); });
+    }
+    return out;
+  };
+  const rows = lines(h), cols = lines(w), flip = h === w && random() < .5;
+  const turn = text => rows.flatMap((r, y) => cols.map((c, x) => flip ? text[rows[x] * size + cols[y]] : text[r * size + c])).map(ch => ch === '.' ? '.' : digits[Number(ch) - 1]).join('');
   return [turn(puzzle), turn(solution)];
 }
 const boardOf = live => vary(SUDOKU_BANK[live.l][live.k], live.s);
@@ -36,6 +48,23 @@ const boardOf = live => vary(SUDOKU_BANK[live.l][live.k], live.s);
 export function dailyPuzzle(day, level) {
   const s = hash(`sudoku|${day}|${level}`);
   return { l: level, k: s % SUDOKU_BANK[level].length, s };
+}
+
+/* ---------- 달력 · 이어진 날 ---------- */
+// 오늘의 스도쿠를 끝낸 날. 한 달을 숫자 하나(비트 31개)에 담고 달이 바뀌면 새로 시작한다: 쌓이지 않는다.
+const dayBefore = day => dayKey(Date.parse(`${day}T12:00:00+09:00`) - DAY_MS);
+function markDay(g, day) {
+  const month = day.slice(0, 7), last = g.st?.d;
+  if (g.cal?.m !== month) { if (g.cal && g.cal.m > month) return; g.cal = { m: month, b: 0 }; }
+  g.cal.b = (g.cal.b | (1 << (Number(day.slice(8)) - 1))) >>> 0;
+  if (last >= day) return;
+  const n = last === dayBefore(day) ? Number(g.st.n || 0) + 1 : 1;
+  g.st = { d: day, n, m: Math.max(n, Number(g.st?.m || 0)) };
+}
+// 이어진 날: 오늘 아직 안 풀었으면 어제까지 이어진 수를 보여 준다(오늘 풀면 하나 늘어난다).
+function calendarView(g, day) {
+  const on = g.st && (g.st.d === day || g.st.d === dayBefore(day)), b = g.cal?.m === day.slice(0, 7) ? g.cal.b >>> 0 : 0;
+  return { month: day.slice(0, 7), days: Array.from({ length: 31 }, (_, i) => i + 1).filter(d => b & (1 << (d - 1))), streak: on ? g.st.n : 0, longest: Number(g.st?.m || 0) };
 }
 
 /* ---------- 보기 ---------- */
@@ -46,6 +75,7 @@ export function sudokuView(p, now = Date.now()) {
   const free = running(g.free, now), today = running(g.daily, now), done = g.dd?.d === day ? g.dd : null;
   return {
     left: Math.max(0, SUDOKU.DAILY - (g.day === day ? Number(g.plays || 0) : 0)), daily_max: SUDOKU.DAILY, best: { ...(g.best || {}) }, games: Number(g.n || 0),
+    counts: { ...(g.c || {}) }, clean: { ...(g.z || {}) }, calendar: calendarView(g, day),
     free: free ? { id: free.id, level: free.l } : null,
     daily: { day, level, live: today?.d === day ? today.id : null, done: done ? { ms: done.ms, hints: done.h, ranked: !done.x } : null }
   };
@@ -107,11 +137,13 @@ export function sudokuAsk(p, { id, cell, words, now = Date.now(), random = secur
   return { question: askView(used.length, used.at(-1)), hints: used.length };
 }
 // 답하기: 같은 번호(n)를 다시 보내면 처음 정한 결과를 그대로 준다.
-export function sudokuAnswer(p, { id, n, pick, now = Date.now() }) {
+// board: 지금 판. 맞혔을 때만 잘못 둔 칸을 알려 준다(까닭 설명이 틀린 숫자에 기대지 않게). 처음 한 번 정한 것만 돌려주므로
+// 판을 바꿔 가며 여러 번 물어 답을 캐낼 수 없다.
+export function sudokuAnswer(p, { id, n, pick, board = '', now = Date.now() }) {
   const live = running(liveById(box(p), id), now), x = live?.h?.[n - 1];
   if (!x) fail('힌트 문제를 찾지 못했어요.', 404);
-  if (x.a === undefined) { x.a = pick === x.w.i ? 1 : 0; x.r = x.w.i; delete x.w; }
-  return { ok: !!x.a, answer: x.r, cell: x.c, value: x.a ? Number(boardOf(live)[1][x.c]) : null, hints: live.h.length };
+  if (x.a === undefined) { x.a = pick === x.w.i ? 1 : 0; x.r = x.w.i; delete x.w; if (x.a) { const [puzzle, solution] = boardOf(live), text = String(board); if (text.length === puzzle.length) { const bad = [...text].map((ch, c) => puzzle[c] === '.' && ch !== '0' && ch !== '.' && ch !== solution[c] && c !== x.c ? c : -1).filter(c => c >= 0).slice(0, 9); if (bad.length) x.b = bad; } } }
+  return { ok: !!x.a, answer: x.r, cell: x.c, value: x.a ? Number(boardOf(live)[1][x.c]) : null, wrong: x.a && x.b ? x.b : [], hints: live.h.length };
 }
 
 /* ---------- 끝내기 ---------- */
@@ -139,10 +171,13 @@ function settle(state, p, g, live, { elapsed, playMs, pet, ranked, now }) {
   }
   if (fast) return { ...base, reason: 'fast' };
   g.n = Number(g.n || 0) + 1;
+  (g.c ||= {})[live.l] = Number(g.c[live.l] || 0) + 1;
+  if (!hints) (g.z ||= {})[live.l] = Number(g.z[live.l] || 0) + 1;
+  if (mode === 'daily') markDay(g, live.d);
   // 신기록은 힌트를 쓰지 않은 판끼리 견준다.
   const best = Number(g.best?.[live.l] || 0), record = !hints && (!best || ms < best);
   if (record) (g.best ||= {})[live.l] = ms;
-  const out = { ...base, record, first: record && !best }, today = dayKey(now);
+  const out = { ...base, record, first: record && !best, ...(best ? { before: best } : {}) }, today = dayKey(now);
   if (g.day !== today) { g.day = today; g.plays = 0; }
   if (g.plays >= SUDOKU.DAILY) return { ...out, reason: 'daily' };
   g.plays++;
