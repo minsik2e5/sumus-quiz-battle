@@ -56,6 +56,7 @@ module.exports = function makeGame(ctx, spec) {
     const out = spec.rank(r, why);
     r.result = Object.assign({ why, kind: K, cfg: r.cfg, at: Date.now() }, out);
     if (spec.rec) { try { const c = spec.rec(r.result, r); if (c) r.result.rec = c; } catch (e) { console.error('[' + K + '-rec]', e); } }
+    ctx.awards && ctx.awards(r, K);
     r.phase = 'end'; r.readyAt = 0;
     emitPhase(r); emitRoster(r);
     ctx.onFinish && ctx.onFinish(r, K);

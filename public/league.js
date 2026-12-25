@@ -140,12 +140,14 @@
     socket.emit('league:final');
     ov.classList.remove('on');
     const entries = st.map(s => ({ id: s.id, name: s.name, color: s.color, av: s.av, main: s.total + '점', stats: [s.golds ? `1등 ${s.golds}회` : null, `${s.played}판 참가`].filter(Boolean) }));
-    if (window.CEREMONY && CEREMONY.show) CEREMONY.show({ title: '오늘의 리그 최종 정산', subtitle: `${league.rounds.filter(r => r.counted).length}판 · ${st.length}명`, badge: 'SUMUS LEAGUE', ranking: entries, buttons: [{ label: '닫기', primary: true, onClick: () => CEREMONY.hide() }], muted });
+    if (window.CEREMONY && CEREMONY.show) CEREMONY.show({ title: '오늘의 리그 최종 정산', subtitle: `${league.rounds.filter(r => r.counted).length}판 · ${st.length}명`, badge: 'SUMUS LEAGUE', ask: '오늘의 MVP는', stop: false, ranking: entries, buttons: [{ label: '닫기', primary: true, onClick: () => CEREMONY.hide() }], muted });
     else { render(); ov.classList.add('on'); }
   };
 
   /* ── 서버와 동기화 (서버가 비었으면 이 PC 사본으로 되살림) ── */
-  socket.on('league:update', (m) => { if (!m || !Array.isArray(m.rounds)) return; league = m; store(LKEY, league); if (ov.classList.contains('on')) render(); });
+  socket.on('league:update', (m) => { if (!m || !Array.isArray(m.rounds)) return;
+    if (m.scene && window.CEREMONY && CEREMONY.feed) CEREMONY.feed({ league: m.scene }); delete m.scene;   // 방금 끝난 판의 점수·순위 변화 → 결과 발표의 리그 장면
+    league = m; store(LKEY, league); if (ov.classList.contains('on')) render(); });
   let synced = false;
   function sync() {
     socket.emit('league:get', null, (r) => {
@@ -187,7 +189,9 @@
     recs[c.key] = { label: c.label, v: c.v, text: c.text, name: c.e.name, color: c.e.color, at: Date.now() };
     store(RKEY, recs);
     const prev = old ? `이전 기록 ${old.name} · ${old.text}` : '첫 기록!';
-    recT = setTimeout(() => { celebrate(c, prev); socket.emit('rec:new', { kind: cur, label: c.label, value: c.text, prev, name: c.e.name, id: c.e.id }); }, 7600); // 시상식이 끝난 뒤
+    const tell = () => { celebrate(c, prev); socket.emit('rec:new', { kind: cur, label: c.label, value: c.text, prev, name: c.e.name, id: c.e.id }); };
+    const wait = () => { recT = window.CEREMONY && CEREMONY.showing && !CEREMONY.state.done ? setTimeout(wait, 300) : setTimeout(tell, 2500); };   // 결과 발표(특별상·리그까지)가 다 끝난 뒤
+    clearTimeout(recT); recT = setTimeout(wait, 1500);
   }
   for (const ev of window.SUMUS_GAMES ? [...new Set(SUMUS_GAMES.map(g => g.ev))] : ['phase', 'mg:phase', 'jr:phase', 'bk:phase']) socket.on(ev, onPhase);
 

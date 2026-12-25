@@ -119,6 +119,7 @@ module.exports = function createBK(ctx) {
       : b.score - a.score || b.saves - a.saves || a.goals - b.goals);
     r.result = { why, mode: r.mode, time: r.time, ranking: rank.map(p => ({ id: p.id, name: p.name, color: p.color, av: p.av, alive: p.state === 'in', score: p.score, saves: p.saves, goals: p.goals, perfect: p.perfect, best: p.best,
       survived: Math.max(0, Math.round(((p.state === 'in' ? now : p.outAt) - r.playAt) / 1000)), bot: !!p.bot })) };
+    ctx.awards && ctx.awards(r, 'bk');
     r.phase = 'end'; r.endAt = 0; emitPhase(r); emitRoster(r);
     ctx.onFinish && ctx.onFinish(r, 'bk');
   }

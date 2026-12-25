@@ -106,6 +106,7 @@ module.exports = function createJR(ctx) {
     const ps = [...r.players.values()];
     const rank = ps.slice().sort((a, b) => (b.state === 'in') - (a.state === 'in') || (b.outStage || 0) - (a.outStage || 0) || b.score - a.score);
     r.result = { why, stage: r.stage, stages: LAST, mode: r.mode, ranking: rank.map(p => ({ id: p.id, name: p.name, color: p.color, av: p.av, alive: p.state === 'in', hearts: p.hearts, score: p.score, jumps: p.jumps, perfect: p.perfect, best: p.best, outStage: p.outStage || 0, bot: !!p.bot })) };
+    ctx.awards && ctx.awards(r, 'jr');
     r.phase = 'end'; r.endAt = 0; r.nextStage = 0;
     emitPhase(r); emitRoster(r);
     ctx.onFinish && ctx.onFinish(r, 'jr');

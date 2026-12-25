@@ -8,6 +8,7 @@ const QRCode = require('qrcode');
 const { Server } = require('socket.io');
 const createJR = require('./jr');
 const { cleanAv, randomAv, botName } = require('./avatar');
+const { pickAwards } = require('./award-rules');
 const coalesce = require('./coalesce');
 const createBK = require('./bk');
 // PART 5~10 (공용 틀 minigame.js 위에 만든 게임들): [모듈, 학생 주소, 선생님 주소, 선생님 화면 파일, 학생 화면 파일]
@@ -163,7 +164,7 @@ function adoptOrphans(kind, pin, isLinked) {
   if (!isLinked) KINDS.quiz.rooms.delete(pin); else sessions.get(pin).active = kind;
   io.to(pin).emit('goto', KINDS[kind].path + '?pin=' + pin + '&auto=1');
 }
-const gameCtx = { io, uid, rand, COLORS, KINDS, linked, inactive, carryFrom, activeRedirect, removeFromPeers, claimPin, linkSession, adoptOrphans, FULL, onFinish: (r, kind) => leagueAdd(r, kind, r.result) };
+const gameCtx = { io, uid, rand, COLORS, KINDS, linked, inactive, carryFrom, activeRedirect, removeFromPeers, claimPin, linkSession, adoptOrphans, FULL, awards: (r, kind) => giveAwards(r, kind), onFinish: (r, kind) => leagueAdd(r, kind, r.result) };
 const jr = createJR(gameCtx);
 const bk = createBK(gameCtx);
 const minis = MINI.map(([k, make, play, host]) => ({ k, play, host, g: make(gameCtx) }));
@@ -247,12 +248,14 @@ function reveal(room) {
   const counts = new Array(room.n).fill(0);
   const alivePlayers = [...room.players.values()].filter(p => p.alive);
   const wrong = [];
+  const right = [];
   for (const p of alivePlayers) {
     const z = zoneOf(room, p);
     if (z >= 0) counts[z]++;
-    if (z === q.answer) p.score += 100, p.streak = (p.streak || 0) + 1;
-    else wrong.push(p), p.streak = 0;
+    if (z === q.answer) { right.push(p); if (p.missed) p.again = (p.again || 0) + 1; p.missed = false; p.score += 100; p.streak = (p.streak || 0) + 1; p.best = Math.max(p.best || 0, p.streak); }
+    else wrong.push(p), p.streak = 0, p.missed = true;
   }
+  if (alivePlayers.length >= 4 && right.length < alivePlayers.length / 2) for (const p of right) p.rare = (p.rare || 0) + 1; // 절반 넘게 틀린 문제를 맞힘 (특별상 기록)
   let saved = false;
   let eliminated = [];
   if (room.mode === 'survival') {
@@ -272,8 +275,9 @@ function finish(room, why) {
   const ps = [...room.players.values()];
   const survivors = ps.filter(p => p.alive);
   const ranking = ps.slice().sort((a, b) => (b.alive - a.alive) * (room.mode === 'survival' ? 1 : 0) || b.score - a.score)
-    .map(p => ({ id: p.id, name: p.name, color: p.color, av: p.av, score: p.score, alive: p.alive, correct: Math.round(p.score / 100), bot: !!p.bot }));
+    .map(p => ({ id: p.id, name: p.name, color: p.color, av: p.av, score: p.score, alive: p.alive, correct: Math.round(p.score / 100), best: p.best || 0, rare: p.rare || 0, again: p.again || 0, bot: !!p.bot }));
   room.result = { why: why || 'done', mode: room.mode, survivors: survivors.map(p => p.id), ranking };
+  giveAwards(room, 'quiz');
   room.phase = 'end';
   emitPhase(room);
   leagueAdd(room, 'quiz', room.result);
@@ -304,7 +308,7 @@ function next(room) {
 function resetRoom(room) {
   clearTimeout(room.timer); clearTimeout(room.autoTimer); room.autoAt = 0;
   room.phase = 'lobby'; room.qIndex = -1; room.zones = null; room.endsAt = 0; room.result = null; room.lastReveal = null;
-  for (const p of room.players.values()) { p.alive = true; p.score = 0; p.streak = 0; teleport(p, spawnPos(room)); }
+  for (const p of room.players.values()) { p.alive = true; p.score = 0; p.streak = 0; p.best = p.rare = p.again = 0; p.missed = false; teleport(p, spawnPos(room)); }
   emitPhase(room); emitRoster(room);
 }
 
@@ -648,6 +652,7 @@ function mgFinish(r, why) {
   const fin = ps.filter(p => p.state === 'fin').sort((a, b) => a.order - b.order);
   const rest = ps.filter(p => p.state !== 'fin').sort((a, b) => b.z - a.z);
   r.result = { why, dist: r.dist, ranking: [...fin, ...rest].map(p => ({ id: p.id, name: p.name, color: p.color, av: p.av, fin: p.state === 'fin', order: p.order || 0, z: Math.round(p.z * 100), backs: p.backs || 0, timeout: !!p.timeout, t: p.state === 'fin' && p.finT ? Math.round(p.finT * 10) / 10 : null, bot: !!p.bot })) };
+  giveAwards(r, 'mg');
   r.phase = 'end'; r.endsAt = 0; r.main = 'back'; r.crab = 'off';
   mgEmitPhase(r); mgEmitWatch(r); mgEmitRoster(r);
   leagueAdd(r, 'mg', r.result);
@@ -813,7 +818,21 @@ function leagueAdd(r, kind, result) {
   const L = leagueOf(r.pin), n = result.ranking.length;
   L.rounds.push({ id: ++L.seq, kind, name: KIND_NAME[kind], label: roundLabel(kind, r, result), at: Date.now(), why: result.why || 'done', counted: result.why !== 'stop',
     entries: result.ranking.map((e, i) => ({ id: e.id, name: e.name, color: e.color, av: e.av, bot: !!e.bot, rank: i + 1, pts: leaguePts(i + 1, n) })) });
-  emitLeague(r.pin);
+  emitLeague(r.pin, leagueScene(L));
+}
+// 특별상: 4등부터의 친구들 가운데 기록으로 (award-rules.js). 그 수업 방에서 받은 횟수를 기억해 골고루
+function giveAwards(r, kind) {
+  const s = linked(r) ? sessions.get(r.pin) : null, at = s || r;
+  try { r.result.awards = pickAwards(kind, r.result, at.awarded || (at.awarded = new Map())); } catch (e) { console.error('[awards]', kind, e); r.result.awards = []; }
+}
+// 결과 발표의 리그 장면: 방금 끝난 판으로 점수와 순위가 어떻게 바뀌었는지. 반영되는 판이고 학생이 한 명이라도 뛴 판에만
+//   rows = 지금 순위 여섯 명까지 { prev 이 판 전 점수, add 이 판 점수, total, rank 지금 순위, was 이 판 전 순위(0 = 처음) }, up = 가장 많이 오른 친구
+function leagueScene(L) {
+  const last = L.rounds[L.rounds.length - 1]; if (!last || !last.counted || !last.entries.some(e => !e.bot)) return null;
+  const before = standings({ rounds: L.rounds.slice(0, -1) }), was = new Map(before.map((s, i) => [s.id, [i + 1, s.total]]));
+  const rows = standings(L).slice(0, 6).map((s, i) => { const [w, prev] = was.get(s.id) || [0, 0]; return { id: s.id, name: s.name, color: s.color, av: s.av, bot: s.bot, prev, add: s.total - prev, total: s.total, rank: i + 1, was: w }; });
+  const up = rows.filter(x => x.was > x.rank).sort((a, b) => a.bot - b.bot || (b.was - b.rank) - (a.was - a.rank) || a.rank - b.rank)[0];
+  return { id: last.id, round: L.rounds.filter(x => x.counted).length, rows, up: up ? { id: up.id, name: up.name, n: up.was - up.rank, rank: up.rank } : null };
 }
 function standings(L) {
   const m = new Map();
@@ -828,7 +847,7 @@ function standings(L) {
   return [...m.values()].sort((a, b) => b.total - a.total || b.golds - a.golds || a.name.localeCompare(b.name, 'ko'));
 }
 const leagueMsg = (L) => ({ rounds: L.rounds, standings: standings(L) });
-function emitLeague(pin) { const L = leagueOf(pin); if (!L) return; const msg = leagueMsg(L); for (const k of kindList()) io.to(KINDS[k].sockRoom(pin)).emit('league:update', msg); }
+function emitLeague(pin, scene) { const L = leagueOf(pin); if (!L) return; const msg = leagueMsg(L); if (scene) msg.scene = scene; for (const k of kindList()) io.to(KINDS[k].sockRoom(pin)).emit('league:update', msg); }
 function setupLeague(socket, on) {
   // 수업 방 선생님 화면에서만
   const hostL = () => { const d = socket.data || {}, kind = roleKind[d.role], r = kind && KINDS[kind].rooms.get(d.pin); return linked(r) ? { pin: r.pin, L: leagueOf(r.pin) } : null; };
