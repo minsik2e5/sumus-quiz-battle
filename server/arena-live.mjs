@@ -111,7 +111,12 @@ export function liveJoin(state, p, school, pets, { code, id, now = Date.now() })
   const c = cleanCode(code);
   const x = list(state).find(e => openEntry(e, now) && (id ? e.id === id : c && e.code === c && e.s === school?.id));
   if (!x) fail(id ? '초대한 방이 닫혔어요.' : '그 번호의 방을 찾지 못했어요. 번호를 다시 확인해 주세요.', 404);
-  if (x.h === p.id || x.m.includes(p.id)) return { room: roomView(x, p) };
+  if (x.h === p.id) return { room: roomView(x, p) };
+  // V13.265 이미 들어왔던 손님: 대기실에서 나갔으면 방에는 자리가 없다. 방에 다시 알린다(자리가 있으면 방이 그대로 둔다).
+  if (x.m.includes(p.id)) {
+    const ticket = x.t[p.id] ||= liveTicket();
+    return { room: roomView(x, p), _arenas: [{ action: 'join', again: true, id: x.id, ticket, player: livePlayer(p, pets) }] };
+  }
   if (!entryFits(x, p, school)) fail('같은 학년 친구 방에만 들어갈 수 있어요.', 403);
   // 꽉 찼는지는 방이 정한다(대기실에서 나간 친구 자리는 비어 있다). 방이 받지 못하면 undoLiveJoin으로 되돌린다.
   if (x.m.length >= 8) fail('방이 꽉 찼어요.', 409);

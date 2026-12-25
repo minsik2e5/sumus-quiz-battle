@@ -31,6 +31,7 @@ import { rewardEventModal } from './modules/reward-events-ui.js';
 import { timingDailyModal } from './modules/timing-daily-ui.js';
 import { EGG_PRICE } from './modules/core.js';
 import { openGuardSheet, maybeGuardMoment } from './modules/streak-guard-ui.js';
+import { startBackButton } from './modules/back-button.js';
 import { partyCreateModal, openPartyTv } from './modules/party-tv.js';
 import { openReel } from './modules/reel.js';
 import { openHunt } from './modules/hunt.js';
@@ -175,7 +176,25 @@ async function loadBootstrap() {
   if (!data?.profile) throw Object.assign(new Error('계정 정보를 받지 못했어요. 다시 로그인해 주세요. 계속 그러면 앱을 껐다 켜 주세요.'), { status: 0 });
   return data;
 }
-async function refresh() { A.data = await loadBootstrap(); A.loadedAt = Date.now(); globalThis.__SUMUS_BOOTSTRAP__ = A.data; if (A.data.profile.role === 'teacher') { A.school = A.data.profile.active_school; markTeacherRecordsStale(); forgetStudentDetail(); forgetResults(); } else { if (Array.isArray(A.data.profile.stars) && !starsSaving) { let pending = []; try { pending = JSON.parse(localStorage.getItem('sumus:stars-pending:' + A.data.profile.id) || '[]'); } catch {} A.memStars = [...new Set([...A.data.profile.stars, ...pending])]; } checkPushHere(); } }
+async function refresh() { applyBootstrap(await loadBootstrap()); }
+function applyBootstrap(data) { A.data = data; A.loadedAt = Date.now(); globalThis.__SUMUS_BOOTSTRAP__ = A.data; if (A.data.profile.role === 'teacher') { A.school = A.data.profile.active_school; markTeacherRecordsStale(); forgetStudentDetail(); forgetResults(); } else { if (Array.isArray(A.data.profile.stars) && !starsSaving) { let pending = []; try { pending = JSON.parse(localStorage.getItem('sumus:stars-pending:' + A.data.profile.id) || '[]'); } catch {} A.memStars = [...new Set([...A.data.profile.stars, ...pending])]; } checkPushHere(); } }
+// V13.265 화면은 가진 데이터로 바로 그리고, 최신 데이터는 뒤에서 받아 다시 그린다(느린 인터넷에서 나가기가 멈추지 않게).
+// 그 사이 다른 게임 · 시험을 열었거나 계정이 바뀌었거나 더 새 요청이 있으면 넣지 않는다.
+let behindTurn = 0;
+const screenInUse = () => !!document.querySelector('#modal-root > *') || !!document.activeElement?.closest?.('#app input, #app textarea, #app select');
+async function refreshBehind({ quiet = false } = {}) {
+  const turn = ++behindTurn, who = A.data?.profile?.id;
+  const stale = () => turn !== behindTurn || !A.data || A.data.profile?.id !== who || !!A.screen;
+  let data;
+  try { data = await loadBootstrap(); }
+  catch (err) { if (!stale() && !quiet) toast(err.status === 401 ? err.message : '최신 기록을 아직 못 받았어요. 인터넷이 돌아오면 다시 받을게요.'); return; }
+  if (stale()) return;
+  applyBootstrap(data);
+  // 창이 떠 있거나 글자를 넣는 중이면 끝난 뒤에 다시 그린다(최대 1분, 그 뒤는 다음 새로고침이 맡는다).
+  const paint = tries => { if (stale()) return; if (!screenInUse()) return renderKeepScroll(); if (tries < 60) setTimeout(paint, 1000, tries + 1); };
+  paint(0);
+}
+function leaveTo(tab = null) { A.screen = null; if (tab) A.tab = tab; render(); window.scrollTo(0, 0); return refreshBehind(); }
 globalThis.__SUMUS_APPLY_BOOTSTRAP__ = data => { A.data = data; A.loadedAt = Date.now(); globalThis.__SUMUS_BOOTSTRAP__ = data; if (data?.profile?.role === 'teacher') A.school = data.profile.active_school; if (!A.screen) render(); };
 let roleModules = { teacher: null, student: null };
 function ensureRoleEnhancements() {
@@ -416,7 +435,7 @@ function confirmFirstPet(key) {
     catch (err) { toast(err.message); buttonBusy(b, false); }
   };
 }
-configureSessions(A, render, refresh);
+configureSessions(A, render, refresh, refreshBehind);
 function navigate(tab) {
   A.tab = tab;
   if (tab === 'practice') { A.studyView = 'hub'; A.practiceRunMode = 'practice'; }
@@ -497,11 +516,63 @@ function loginView(role = A.role, division = A.division) {
     } catch (err) { $('#login-error').textContent = err.message; buttonBusy(b, false); }
   };
 }
+// V13.265 시작 화면: 로그인 화면은 서버가 401(로그인 안 됨)이라고 답했을 때만. 그 밖의 실패는 스스로 몇 번 더 해 보고
+// (3 · 6 · 12 · 24초, 그 뒤 멈춤) '다시 시도'를 보여 준다. 인터넷이 돌아오거나 앱으로 돌아오면 바로 이어서 연다.
+const START_RETRY_MS = [3000, 6000, 12000, 24000];
+let starting = false, startTurn = 0, startTries = 0, startTimer, startSlow, startLoading = false;
+function startNote(text, retry) {
+  const note = $('#start-note'), box = $('#start-actions');
+  if (note) note.textContent = text;
+  if (box) box.hidden = !retry;
+}
+function startView() {
+  clearTimeout(window.__SUMUS_BOOT_TIMER__);
+  $('#app').innerHTML = `<div class="auth auth-v1327"><div class="auth-form auth-card-v1327"><div class="auth-hero-v1330"><img src="/sumus-logo-green.svg" alt="SUMUS VOCA"><h1>SUMUS <em>VOCA</em></h1><p id="start-note" role="status">불러오고 있어요…</p></div><div id="start-actions" hidden><button type="button" class="btn primary full" id="start-retry">다시 시도</button><button type="button" class="text-button full" id="start-login">로그인 화면으로</button></div></div></div>`;
+  $('#start-retry').onclick = () => { startTries = 0; openApp(); };
+  $('#start-login').onclick = () => { stopStart(); loginView(); };
+}
+function stopStart() { starting = false; startLoading = false; startTurn++; clearTimeout(startTimer); clearTimeout(startSlow); }
+async function openApp() {
+  const turn = ++startTurn;
+  clearTimeout(startTimer); clearTimeout(startSlow);
+  if (!starting || !$('#start-note')) startView();
+  starting = true; startLoading = true;
+  startNote('불러오고 있어요…', false);
+  startSlow = setTimeout(() => startNote('인터넷이 느려요. 조금만 더 기다려 주세요.', true), 8000);
+  let data;
+  // Ask for the data directly: a 401 means "not logged in", so a separate
+  // /session round trip (~0.7 s from Korea) is not needed first.
+  try { data = await loadBootstrap(); }
+  catch (e) {
+    if (turn !== startTurn) return;
+    clearTimeout(startSlow); startLoading = false;
+    if (e.status === 401) { stopStart(); return loginView(); }
+    startNote(e.transient || !e.status ? '인터넷 연결을 확인하고 있어요. 연결되면 바로 열려요.' : (e.message || '화면을 불러오지 못했어요.'), true);
+    if (startTries < START_RETRY_MS.length) startTimer = setTimeout(openApp, START_RETRY_MS[startTries++]);
+    return;
+  }
+  if (turn !== startTurn) return;
+  stopStart();
+  applyBootstrap(data);
+  preferences();
+  A.tab = A.data.profile.role === 'teacher' ? 'dashboard' : A.data.profile.avatar_key ? 'home' : 'studio';
+  render();
+  startPolling();
+  // V13.77: /?go=yacha from a notification or an app shortcut.
+  const go = new URLSearchParams(location.search).get('go');
+  if (go || location.search) history.replaceState(null, '', '/');
+  if (A.data.profile.role === 'student' && A.data.active_practice) {
+    try { await resumeActivePractice(); }
+    catch { toast('풀던 문제를 불러오지 못했어요. 잠시 후 이어서 풀기를 눌러 주세요.'); }
+  } else if (go) openGo(go);
+}
+document.addEventListener('visibilitychange', () => { if (starting && !startLoading && document.visibilityState === 'visible') openApp(); });
 window.addEventListener('offline', () => toast('인터넷 연결이 끊겼어요. 현재 화면은 유지할게요.'));
-window.addEventListener('online', async () => {
+window.addEventListener('online', () => {
   toast('연결이 복구됐어요.');
+  if (starting) return openApp();
   if (!A.data || A.screen) return;
-  try { await refresh(); renderKeepScroll(); } catch {}
+  refreshBehind({ quiet: true });
 });
 // V13.134: 한 브라우저의 로그인은 모든 탭이 같이 쓴다. 다른 탭에서 학생 미리보기 · 다른 계정 로그인을 하면 이 탭의
 // 화면은 그대로인데 요청은 그 계정으로 가서 '권한이 없어요'가 난다. 탭이 다시 보이거나 권한 오류가 나면 지금 로그인된
@@ -520,9 +591,9 @@ async function checkSessionOwner(force = false) {
 }
 window.addEventListener('sumus:forbidden', () => checkSessionOwner(true));
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') checkSessionOwner(); });
-window.addEventListener('pageshow', async event => {
+window.addEventListener('pageshow', event => {
   if (!event.persisted || !A.data || A.screen) return;
-  try { await refresh(); renderKeepScroll(); } catch {}
+  refreshBehind({ quiet: true });
 });
 // V13.63: pets with a run cycle run three laps when tapped; the rest hop. The sheet is loaded
 // on the first tap (the pet hops meanwhile) and runs from the next tap on.
@@ -617,7 +688,7 @@ async function currentPushSubscription() {
 }
 // Whether this phone receives the 알림 (the account may have it on another phone). A phone the
 // server forgot (removed after an error) is registered again without asking.
-let pushChecked = false;
+let pushChecked = ''; // 확인한 학생 번호(같은 폰에서 다른 학생이 로그인하면 다시 확인해 그 학생 것으로 옮긴다)
 async function checkPushHere() {
   if (A.data?.profile?.role !== 'student') return;
   try {
@@ -626,8 +697,8 @@ async function checkPushHere() {
     A.pushHere = !!sub && Notification.permission === 'granted';
     // Once per app start: make sure the server still has this phone, with the current key
     // (the phone may have been moved to another login or dropped after an error).
-    if (A.pushHere && !pushChecked) {
-      pushChecked = true;
+    if (A.pushHere && pushChecked !== A.data.profile.id) {
+      pushChecked = A.data.profile.id;
       const { key } = await api('/push/key', {});
       let current = sub;
       if (sub.options?.applicationServerKey && toB64u(sub.options.applicationServerKey) !== key) {
@@ -751,7 +822,7 @@ function maybeMissedYou() {
     if (art) { art.closest('.partner-card-v1358')?.classList.add('missed-v1376'); showPose(art, 'sad', 2200); setTimeout(() => showPose(art, 'happy', 2400), 2300); pokePet(art); }
   }, 500);
 }
-async function leaveBattle() { A.screen = null; await petChanged(); window.scrollTo(0, 0); }
+function leaveBattle() { A.style = null; return leaveTo(); }
 // V13.61: a student on the home screen checks for a friend's challenge every 20 seconds
 // (a small request; the full refresh stays every 2 minutes).
 // V13.244 요청 수 자동 조절: 서버가 내려 주는 배수(poll_scale 1 · 2 · 4)만큼 자동 새로고침을 건너뛴다. 간격을 줄이는 길은 없다(1 미만은 1로 본다).
@@ -923,7 +994,7 @@ $('#app').addEventListener('click', async event => {
       buttonBusy(b);
       const { openBlankWriting } = await import('./blank-writing.js');
       window.scrollTo(0, 0);
-      return openBlankWriting(A, { group: A.blankGroup, step: Number(d.blankStep) }, async () => { A.screen = null; try { await refresh(); } catch {} render(); window.scrollTo(0, 0); });
+      return openBlankWriting(A, { group: A.blankGroup, step: Number(d.blankStep) }, () => leaveTo());
     }
     if (d.study) {
       if (d.study === 'blank') {
@@ -983,7 +1054,7 @@ $('#app').addEventListener('click', async event => {
       A.memRevealed = [...set];
       render();
       requestAnimationFrame(() => {
-        const nextButton = $('[data-memorize-word]').find(item => item.dataset.memorizeWord === wordId);
+        const nextButton = $$('[data-memorize-word]').find(item => item.dataset.memorizeWord === wordId);
         const nextRow = nextButton?.closest('.memorize-row');
         if (!nextRow) return;
         nextRow.classList.add('memorize-flip-in');
@@ -1208,7 +1279,7 @@ $('#app').addEventListener('click', async event => {
     // V13.151 놀이터 '게임': 짝 맞추기 · 교실 게임 참가(야차전에서 옮겨 옴). 끝나면 놀이터로 돌아온다.
     if (d.action === 'arcade-words') return openWordsSheet(A, () => renderKeepScroll());
     if (d.action === 'arcade-match' || d.action === 'arcade-party') {
-      const back = async () => { A.screen = null; A.tab = 'arcade'; try { await refresh(); } catch {} render(); window.scrollTo(0, 0); };
+      const back = () => leaveTo('arcade');
       if (d.action === 'arcade-party') { const code = partyCode(); if (!code) return; window.scrollTo(0, 0); return openPartyJoin(A, back, { code }); }
       const w = arcadeWords(A);
       if (!w.ok) return toast('단어를 8개 이상 골라 주세요.');
@@ -1220,19 +1291,19 @@ $('#app').addEventListener('click', async event => {
       const w = arcadeWords(A);
       if (!w.ok) return toast('단어를 8개 이상 골라 주세요.');
       window.scrollTo(0, 0);
-      return openWallGame(A, async () => { A.screen = null; A.tab = 'arcade'; try { await refresh(); } catch {} render(); window.scrollTo(0, 0); }, { words: w.list, codes: w.picked, label: wordsLabel(A, w.picked) });
+      return openWallGame(A, () => leaveTo('arcade'), { words: w.list, codes: w.picked, label: wordsLabel(A, w.picked) });
     }
     // V13.225 놀이터 펫 아레나 2: 직접 조종하는 펫 대전(단어 없음, 코인 판 입장권은 단어 연습으로).
-    if (d.action === 'arena-open') { window.scrollTo(0, 0); return openArena(A, async () => { A.screen = null; A.tab = 'arcade'; try { await refresh(); } catch {} render(); window.scrollTo(0, 0); }); }
+    if (d.action === 'arena-open') { window.scrollTo(0, 0); return openArena(A, () => leaveTo('arcade')); }
     // V13.230 첫 화면의 펫 아레나 친구 대전 초대.
-    if (d.action === 'arena-accept' && A.data.arena_invite) { const inv = A.data.arena_invite; A.data.arena_invite = null; window.scrollTo(0, 0); return openArena(A, async () => { A.screen = null; A.tab = 'home'; try { await refresh(); } catch {} render(); window.scrollTo(0, 0); }, { join: inv.id }); }
+    if (d.action === 'arena-accept' && A.data.arena_invite) { const inv = A.data.arena_invite; A.data.arena_invite = null; window.scrollTo(0, 0); return openArena(A, () => leaveTo('home'), { join: inv.id }); }
     if (d.action === 'arena-decline') { buttonBusy(b); await api('/games/arena/live/decline', { id: d.id }).catch(() => {}); A.data.arena_invite = null; renderKeepScroll(); toast('초대를 거절했어요.'); return; }
     // V13.162 놀이터 몬스터 사냥.
-    if (d.action === 'claw-open') { window.scrollTo(0, 0); return openClaw(A, async () => { A.screen = null; A.tab = 'arcade'; try { await refresh(); } catch {} render(); window.scrollTo(0, 0); }); }
-    if (d.action === 'hunt-open') { window.scrollTo(0, 0); return openHunt(A, async () => { A.screen = null; A.tab = 'arcade'; try { await refresh(); } catch {} render(); window.scrollTo(0, 0); }); }
-    if (d.action === 'runner-open') { window.scrollTo(0, 0); return openRunner(A, async () => { A.screen = null; A.tab = 'arcade'; try { await refresh(); } catch {} render(); window.scrollTo(0, 0); }); }
-    if (d.action === 'timing-open') { window.scrollTo(0, 0); return openTiming(A, async () => { A.screen = null; A.tab = 'arcade'; try { await refresh(); } catch {} render(); window.scrollTo(0, 0); }); }
-    if (d.action === 'reel-open') { window.scrollTo(0, 0); return openReel(A, async () => { A.screen = null; A.tab = 'arcade'; try { await refresh(); } catch {} render(); window.scrollTo(0, 0); }); }
+    if (d.action === 'claw-open') { window.scrollTo(0, 0); return openClaw(A, () => leaveTo('arcade')); }
+    if (d.action === 'hunt-open') { window.scrollTo(0, 0); return openHunt(A, () => leaveTo('arcade')); }
+    if (d.action === 'runner-open') { window.scrollTo(0, 0); return openRunner(A, () => leaveTo('arcade')); }
+    if (d.action === 'timing-open') { window.scrollTo(0, 0); return openTiming(A, () => leaveTo('arcade')); }
+    if (d.action === 'reel-open') { window.scrollTo(0, 0); return openReel(A, () => leaveTo('arcade')); }
     // V13.91 나 메뉴판: 어려운 단어 opens 단어 학습 on the ★ words; 알림 scrolls to its settings.
     if (d.action === 'me-stars') { A.tab = 'practice'; A.studyView = 'vocab'; A.memorizeFilter = 'starred'; savePreferences(); render(); window.scrollTo(0, 0); return; }
     if (d.action === 'me-notify') { const box = document.getElementById('me-notify'); box?.scrollIntoView({ behavior: 'smooth', block: 'center' }); box?.classList.add('flash-v1391'); setTimeout(() => box?.classList.remove('flash-v1391'), 1200); return; }
@@ -1242,7 +1313,7 @@ $('#app').addEventListener('click', async event => {
     if (d.action === 'tournament-tv') return openTournamentTv(d.id);
     if (d.action === 'tournament-tv-link') return tournamentTvLink(d.id);
     if (d.action === 'gift') return giftModal(d.student ? [d.student] : []);
-    if (d.action === 'class-tv') { A.screen = 'class-tv'; window.scrollTo(0, 0); return openClassTv(A, async () => { A.screen = null; try { await refresh(); } catch {} render(); }); }
+    if (d.action === 'class-tv') { A.screen = 'class-tv'; window.scrollTo(0, 0); return openClassTv(A, () => leaveTo()); }
     if (d.action === 'class-tv-link') return classTvLink();
     // V13.149 교실 게임(보물 사냥 · 반 전체 낚시): 만들면 바로 TV 화면.
     if (d.action === 'party-new') return partyNew();
@@ -1478,7 +1549,7 @@ $('#app').addEventListener('click', event => {
 });
 $('#app').addEventListener('toggle', event => { if (event.target.matches?.('[data-st-fold]')) A.stFold = event.target.open; }, true);
 document.addEventListener('keydown', event => { if (event.key === 'Escape' && A.stOpen && A.data?.profile?.role === 'teacher' && !document.querySelector('#modal-root .modal')) { A.stOpen = ''; renderKeepScroll(); } });
-const partyNew = () => partyCreateModal(A, party => { window.scrollTo(0, 0); openPartyTv(A, party, async () => { A.screen = null; try { await refresh(); } catch {} render(); }); });
+const partyNew = () => partyCreateModal(A, party => { window.scrollTo(0, 0); openPartyTv(A, party, () => leaveTo()); });
 const SCHOOL_ACTIONS = { 'add-student': ['학생 등록', () => addStudent()], notice: ['공지 보내기', () => noticeModal()], gift: ['코인 선물', () => giftModal([])], 'party-new': ['교실 게임', () => partyNew()] };
 // 전체 보기에서 학교가 필요한 기능(학생 등록 · 공지 · 코인 선물 · 교실 게임): 학교를 고르면 그 학교 화면으로 가서 바로 연다.
 function pickSchoolModal(action) {
@@ -1546,7 +1617,10 @@ function bindPageForms() {
   });
   bindWizardFields(); // V13.261 시험 · 과제 마법사 칸(예전 #exam-form)
 }
-async function logout() { await api('/logout', {}); clearInterval(poll); clearTeacherAdmin(); leaveSession(); A.data = null; A.ranges = {}; A.style = null; A.examForm = null; A.examFormDirty = false; A.teacherAll = undefined; A.scopeClass = ''; clearTeacherOverview(); clearTeacherTodo(); A.todoDone = null; $('#modal-root').innerHTML = ''; loginView(); }
+async function logout() {
+  // V13.265 이 폰의 알림 주소를 같이 보내 서버가 지운다(다음에 로그인한 학생에게 앞 학생 알림이 가지 않게). 1.5초 안에 못 읽으면 그냥 나간다.
+  const sub = await Promise.race([currentPushSubscription().catch(() => null), new Promise(resolve => setTimeout(resolve, 1500, null))]);
+  await api('/logout', sub?.endpoint ? { push_endpoint: sub.endpoint } : {}); pushChecked = ''; A.pushHere = false; clearInterval(poll); clearTeacherAdmin(); leaveSession(); A.data = null; A.ranges = {}; A.style = null; A.examForm = null; A.examFormDirty = false; A.teacherAll = undefined; A.scopeClass = ''; clearTeacherOverview(); clearTeacherTodo(); A.todoDone = null; $('#modal-root').innerHTML = ''; loginView(); }
 // ---------- V13.259 오늘 할 일 카드에서 바로 처리 ----------
 const todoScope = () => scopedTodo(A, teacherAllView(A), teacherAllView(A) ? '' : scopeClass(A));
 const todoSchools = list => [...new Set(list.map(r => r.school_id))];
@@ -1682,22 +1756,22 @@ function examMenuModal(id) {
     </div>
     ${hasAttempts ? '<p class="sumus-account-note">응시 기록이 있는 시험은 삭제할 수 없어요. 문제 구성을 바꾸려면 수정본으로 복제하세요.</p>' : ''}`, '시험 운영');
   $('#exam-menu-toggle').onclick = async event => {
-    buttonBusy(event.currentTarget);
+    const pressed = event.currentTarget; buttonBusy(pressed);
     try { await api('/exams/' + id, { active: !exam.active }, 'PATCH'); close(); await refresh(); render(); toast(exam.active ? '시험 배정을 중지했어요.' : '시험을 다시 배정했어요.'); }
-    catch (err) { toast(err.message); buttonBusy(event.currentTarget, false); }
+    catch (err) { toast(err.message); buttonBusy(pressed, false); }
   };
   $('#exam-menu-clone').onclick = async event => {
-    buttonBusy(event.currentTarget);
+    const pressed = event.currentTarget; buttonBusy(pressed);
     try {
       const copy = await api('/exams/' + id + '/clone', {}, 'POST');
       close(); await refresh(); render(); toast('수정본을 만들었어요. 내용을 확인해 저장해주세요.'); examEditModal(copy.id);
-    } catch (err) { toast(err.message); buttonBusy(event.currentTarget, false); }
+    } catch (err) { toast(err.message); buttonBusy(pressed, false); }
   };
   $('#exam-menu-delete').onclick = async event => {
     if (!confirm('이 시험을 삭제할까요?')) return;
-    buttonBusy(event.currentTarget);
+    const pressed = event.currentTarget; buttonBusy(pressed);
     try { await api('/exams/' + id, {}, 'DELETE'); close(); await refresh(); render(); toast('시험을 삭제했어요.'); }
-    catch (err) { toast(err.message); buttonBusy(event.currentTarget, false); }
+    catch (err) { toast(err.message); buttonBusy(pressed, false); }
   };
 }
 function examEditModal(id) {
@@ -1783,17 +1857,17 @@ function meaningAliasModal(wordId) {
   $$('[data-alias-remove]').forEach(button => button.addEventListener('click', async event => {
     const alias = decodeURIComponent(event.currentTarget.dataset.aliasRemove || '');
     if (!confirm(`"${alias}" 허용 뜻만 삭제할까요?`)) return;
-    buttonBusy(event.currentTarget);
+    const pressed = event.currentTarget; buttonBusy(pressed);
     try {
       await api('/meaning-aliases/' + encodeURIComponent(wordId) + '/' + encodeURIComponent(alias), {}, 'DELETE');
       close(); await refresh(); render(); toast('선택한 허용 뜻을 삭제했어요.');
-    } catch (err) { toast(err.message); buttonBusy(event.currentTarget, false); }
+    } catch (err) { toast(err.message); buttonBusy(pressed, false); }
   }));
   $('#meaning-alias-clear')?.addEventListener('click', async event => {
     if (!confirm('추가로 등록한 허용 뜻을 모두 지울까요? 기본 유효답은 유지됩니다.')) return;
-    buttonBusy(event.currentTarget);
+    const pressed = event.currentTarget; buttonBusy(pressed);
     try { await api('/meaning-aliases/' + encodeURIComponent(wordId), {}, 'DELETE'); close(); await refresh(); render(); toast('추가 허용 뜻을 초기화했어요.'); }
-    catch (err) { toast(err.message); buttonBusy(event.currentTarget, false); }
+    catch (err) { toast(err.message); buttonBusy(pressed, false); }
   });
 }
 function parseDelimitedRows(text) {
@@ -1866,12 +1940,12 @@ function vocabImportModal() {
   $('#vocab-import-save').addEventListener('click', async event => {
     if (!preview || !rows.length) return;
     if (!confirm(`${A.school} ${preview.grade} 단어 ${preview.valid}개를 등록할까요? 기존 업로드 데이터는 교체됩니다.`)) return;
-    buttonBusy(event.currentTarget);
+    const pressed = event.currentTarget; buttonBusy(pressed);
     try {
       const result = await api('/vocab-import/commit', { grade: preview.grade, rows }, 'POST');
       A.vocabGrade = preview.grade; close(); await refresh(); render();
       toast(`${result.grade} 단어 ${result.count}개를 등록했어요.`);
-    } catch (err) { $('#vocab-import-error').textContent = err.message; buttonBusy(event.currentTarget, false); }
+    } catch (err) { $('#vocab-import-error').textContent = err.message; buttonBusy(pressed, false); }
   });
 }
 function activeClassOptions() { return schoolClasses(activeSchoolRef()); }
@@ -2102,7 +2176,7 @@ async function classTvLink() {
 function openTournamentTv(id) {
   A.screen = 'bracket-tv';
   window.scrollTo(0, 0);
-  openBracketTv(A, id, async () => { A.screen = null; try { await refresh(); } catch {} render(); window.scrollTo(0, 0); });
+  openBracketTv(A, id, () => leaveTo());
 }
 // V13.66 teacher: open an academy tournament for one grade (or class).
 // V13.247 대상: 중2 · 중3(V13.249 원일중은 예비고1도), 고1 전체 · 고1A · 고1B, 단원고2는 고2(school-classes.js gradeTargets).
@@ -2259,23 +2333,6 @@ if (tvToken) {
 } else {
 // V13.137: 고장 난 회원가입 화면(V13.32~13.136)이 비밀번호를 주소창(?password=…)에 남겼다. 열자마자 지운다.
 if (/[?&](password|username)=/.test(location.search)) history.replaceState(null, '', '/');
-loginView();
-try {
-  // Ask for the data directly: a 401 means "not logged in", so a separate
-  // /session round trip (~0.7 s from Korea) is not needed first.
-  await refresh();
-  preferences();
-  A.tab = A.data.profile.role === 'teacher' ? 'dashboard' : A.data.profile.avatar_key ? 'home' : 'studio';
-  render();
-  startPolling();
-  // V13.77: /?go=yacha from a notification or an app shortcut.
-  const go = new URLSearchParams(location.search).get('go');
-  if (go || location.search) history.replaceState(null, '', '/');
-  if (A.data.profile.role === 'student' && A.data.active_practice) await resumeActivePractice();
-  else if (go) openGo(go);
-} catch (e) {
-  if (e.status !== 401) {
-    $('#login-error').textContent = '서버 응답이 느립니다. 잠시 후 다시 로그인해주세요.';
-  }
-}
+startBackButton(A, navigate); // V13.265 폰 뒤로가기 = 열린 화면의 나가기
+openApp();
 }

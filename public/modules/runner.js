@@ -120,13 +120,15 @@ async function startGame(stage, mode = 'stage') {
   R.busy = true;
   const id = `rn-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
   let res;
+  const mine = R; // V13.265 기다리는 동안 나갔으면(R이 비거나 새로 열림) 아무것도 하지 않는다
   try { res = await api('/runner/start', { id, stage, mode, rules: RUNNER.RULES }); }
-  catch (err) { R.busy = false; toast(err.message || '시작하지 못했어요.'); return lobby(); }
+  catch (err) { if (R !== mine) return; R.busy = false; toast(err.message || '시작하지 못했어요.'); return lobby(); }
+  if (R !== mine) return;
   if (res.runner) R.v = res.runner;
   // 판에 쓸 그림(구출 펫 · 그림 74 · 재료)을 디코드까지 기다린다(최대 1.8초): 판 첫 몇 초에 처음 그리기 비용이 몰리지 않게
   await Promise.race([warmArt(res.pet?.key, res.pet?.form, theme(res.stage)).catch(() => {}), new Promise(r => setTimeout(r, 1800))]);
+  if (R !== mine) return;
   R.busy = false;
-  if (!R) return;
   playGame(res);
 }
 
