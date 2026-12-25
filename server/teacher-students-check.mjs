@@ -124,7 +124,7 @@ export async function runTeacherStudentsChecks(assert, expectStatus) {
   for (const key of ['최근 기록', '코인 주기', '반 · 학교 옮기기', '비밀번호 초기화', '이름 바꾸기', '숨기기', 'data-st-delete', '기록 더 보기', '시험범위 정복', '오늘 뭘 했나']) assert(ui.includes(key), `V13.260 상세 창: ${key}`);
   assert(/A\.isAdmin \? `<details class="st2-danger">/.test(ui), 'V13.260 삭제는 관리자만, 더보기 안에');
   for (const key of ['data-st-pop="${k}"', "'코인 주기'", "'반 옮기기'", "'공지'", 'data-st-clear', '해제']) assert(ui.includes(key), `V13.260 여러 명 띠: ${key}`);
-  assert(appSrc.includes("api('/teacher/students/bulk', body)") && !/for \([^)]*\) [^;]*api\('\/teacher\/students\/bulk'/.test(appSrc), 'V13.260 여러 명 처리는 한 번에 묶어 보낸다(학생마다 요청하지 않음)');
+  assert(appSrc.includes("apiOnce('/teacher/students/bulk', body)") && !/for \([^)]*\) [^;]*api(?:Once)?\('\/teacher\/students\/bulk'/.test(appSrc), 'V13.260 여러 명 처리는 한 번에 묶어 보낸다(학생마다 요청하지 않음)');
   assert(/\.st2-open \.st2-table \.c-week,\.st2-open \.st2-table \.c-acc,\.st2-open \.st2-table \.c-coins\{display:none\}/.test(css) && /width:384px/.test(css), 'V13.260 상세 창(384px)이 열리면 이번 주 막대 · 정답률 · 코인 열을 숨긴다');
   assert(/@media \(max-width:860px\)\{[\s\S]*\.st2-table-wrap\{display:none\}[\s\S]*\.st2-list\{display:block\}[\s\S]*border-radius:22px 22px 0 0/.test(css), 'V13.260 폰: 표 대신 줄 목록, 상세는 아래 시트');
   assert(teacherSrc.includes('data-st-open="${esc(r.id)}" data-st-go="students"') && appSrc.includes('if (d.stOpen)'), 'V13.260 맨 위 검색에서 고르면 학생 메뉴의 상세 창이 바로 열린다');

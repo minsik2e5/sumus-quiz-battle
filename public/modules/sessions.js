@@ -9,6 +9,7 @@ import { gradeBooks } from './school-classes.js';
 import { uiArt, artOr } from './emblems.js';
 import { EXAM_XP_PER_ANSWER, EXAM_COINS, STUDY_COINS } from './rewards.js';
 import { rewardEventResult } from './reward-events-ui.js';
+import { setBackBlock } from './back-button.js';
 
 // V13.73: a 발음 듣기 button next to an English word shown as the question (never next to a
 // Korean meaning: there the English sound would give the answer away).
@@ -24,8 +25,14 @@ function speakEnglish(text) {
   u.onerror = () => toast('발음을 재생하지 못했어요. 다시 눌러주세요.');
   speechSynthesis.speak(u);
 }
-let A, redraw, refresh, examState = null, practiceState = null, prefetchedPractice = null, practiceAdvanceTimer = null, practiceOffset = 0, practiceAutoFinishing = false, practiceQuestionTimingOut = false, practiceGuardId = null, pendingPracticeSave = false, timer, saving = Promise.resolve(), inputVersion = 0, dirty = false, syncError = '', debounce, audio;
-export function configureSessions(state, render, reload) { A = state; redraw = render; refresh = reload; }
+let A, redraw, refresh, behind = () => {}, examState = null, practiceState = null, prefetchedPractice = null, practiceAdvanceTimer = null, practiceOffset = 0, practiceAutoFinishing = false, practiceQuestionTimingOut = false, practiceGuardId = null, pendingPracticeSave = false, timer, saving = Promise.resolve(), inputVersion = 0, dirty = false, syncError = '', debounce, audio;
+export function configureSessions(state, render, reload, reloadBehind) { A = state; redraw = render; refresh = reload; behind = reloadBehind || (() => reload().then(render, () => {})); }
+// V13.265 결과 화면에서 나가기: 화면부터 바꾸고 최신 기록은 뒤에서 받는다(인터넷이 끊겨도 버튼이 듣게).
+function leaveResult(tab, doneId = null) {
+  leaveSession(); A.tab = tab;
+  if (doneId && A.data.active_practice === doneId) { A.data.active_practice = null; A.data.active_practice_summary = null; }
+  redraw(); window.scrollTo(0, 0); behind();
+}
 const mount = html => { $('#app').innerHTML = html; window.scrollTo(0, 0); };
 const draftKey = () => `sumus:v12:exam:${A.data.profile.id}:${examState.attempt.id}`;
 function localSave() {
@@ -33,22 +40,14 @@ function localSave() {
   try { localStorage.setItem(draftKey(), JSON.stringify({ answers: examState.attempt.answers, index: examState.index, revision: examState.attempt.revision, dirty })); }
   catch { syncError = '이 기기에 임시 저장하지 못했어요. 서버 저장 상태를 확인해주세요.'; }
 }
+// 실전 모드의 뒤로가기 막기(방문 기록은 back-button.js 한 곳에서만 다룬다).
 function testBackGuard() {
-  if (!practiceGuardId || !practiceState || practiceState.finished || practiceState.run_mode !== 'test') return;
-  history.pushState({ sumusTestGuard: practiceGuardId }, '', location.href);
+  if (!practiceGuardId || !practiceState || practiceState.finished || practiceState.run_mode !== 'test') return false;
   toast('실전 모드에서는 뒤로 갈 수 없어요. 시험을 끝까지 완료해주세요.');
+  return true;
 }
-function armTestGuard(id) {
-  if (practiceGuardId === id) return;
-  disarmTestGuard();
-  practiceGuardId = id;
-  history.pushState({ sumusTestGuard: id }, '', location.href);
-  window.addEventListener('popstate', testBackGuard);
-}
-function disarmTestGuard() {
-  window.removeEventListener('popstate', testBackGuard);
-  practiceGuardId = null;
-}
+function armTestGuard(id) { practiceGuardId = id; setBackBlock(testBackGuard); }
+function disarmTestGuard() { practiceGuardId = null; setBackBlock(null); }
 export function leaveSession() { clearInterval(timer); clearTimeout(debounce); clearTimeout(practiceAdvanceTimer); timer = null; practiceAdvanceTimer = null; prefetchedPractice = null; practiceOffset = 0; practiceAutoFinishing = false; practiceQuestionTimingOut = false; pendingPracticeSave = false; serverNext.clear(); lastServerAnswer = null; brokenSession = null; disarmTestGuard(); A.screen = null; }
 export async function openExam(eid) {
   const e = A.data.exams.find(e => e.id === eid); if (!e) return;
@@ -160,9 +159,10 @@ async function submitExam(auto = false) {
       x.autoRetryAt = Date.now() + Math.min(30000, 2000 * 2 ** (x.autoFailures - 1));
     }
     const offline = navigator.onLine === false;
-    const node = $('#submit-error'); if (node) node.innerHTML = `<div class="error-box">${auto ? (offline ? '시간이 종료됐어요. 인터넷이 연결되면 자동으로 제출 결과를 확인해요.' : '시간이 종료됐어요. 서버 제출 결과를 확인 중이에요.') : esc(err.message)}<button id="retry-submit">다시 확인</button></div>`;
+    // V13.264 안내보다 먼저 다시 그린다(버튼을 다시 누를 수 있게). 예전에는 안내 뒤에 그려서 안내가 바로 지워졌다. 안내 칸은 최종 확인 화면에만 있다.
+    if (!auto || !$('#submit-error')) { x.review = true; renderExam(); }
+    const node = $('#submit-error'); if (node) node.innerHTML = `<div class="error-box">${auto ? (offline ? '시간이 종료됐어요. 인터넷이 연결되면 자동으로 제출 결과를 확인해요.' : '시간이 종료됐어요. 서버 제출 결과를 확인 중이에요.') : `제출하지 못했어요. ${esc(err.message)}`}<button id="retry-submit">${auto ? '다시 확인' : '다시 제출'}</button></div>`;
     $('#retry-submit')?.addEventListener('click', () => submitExam(auto));
-    if (!auto) renderExam();
   }
 }
 export async function openResult(id) { const data = await api(`/attempts/${id}`); if (A.data.profile.role === 'teacher') {
@@ -172,8 +172,8 @@ export async function openResult(id) { const data = await api(`/attempts/${id}`)
 function showExamResult(data) {
   leaveSession(); if (examState) { try { localStorage.removeItem(draftKey()); } catch {} }
   A.screen = 'result'; const a = data.attempt, e = data.exam, reveal = a.score !== undefined;
-  mount(`<div class="session-app"><main class="result-page"><span class="pill">${a.auto_submitted ? '시간 종료 · 자동 제출' : '제출 완료'}</span><h1>${reveal ? '실전시험을 마쳤어요.' : '답안을 제출했어요.'}</h1><p>${esc(e.title)}</p>${reveal ? `<div class="result-number">${a.score}<small>점</small></div><span class="pill ${a.score >= e.passing_score ? 'green' : ''}">${a.score >= e.passing_score ? '통과했어요' : '조금 더 연습해봐요'}</span><div class="record-stats"><div><strong>${a.correct}</strong><span>정답</span></div><div><strong>${a.total - a.correct}</strong><span>오답 · 미응답</span></div><div><strong>${a.total}</strong><span>전체 문제</span></div></div>` : `${icon('lock', 'result-lock')}<p>선생님이 결과를 공개하면<br>시험 기록에서 확인할 수 있어요.</p>`}${a.reward ? `<div class="result-reward-card exam-reward-v1370"><div><span>코인</span><strong><i class="coin-ico" aria-hidden="true"></i>+${Number(a.reward.coins || 0)}</strong></div><div><span>경험치</span><strong>+${Number(a.reward.xp || 0)}</strong></div></div>` : ''}<button class="btn ink full" id="result-home">시험 목록으로</button>${reveal ? '<button class="btn full" id="result-answers">답안 확인하기</button>' : ''}<p class="quiet-note">실전시험은 푼 문제마다 경험치 ${EXAM_XP_PER_ANSWER}, 절반 이상 풀면 코인 ${EXAM_COINS}개를 받아요(시험마다 처음 한 번). 점수는 따로 기록돼요.</p><section id="result-details"></section></main></div>`);
-  $('#result-home').onclick = async () => { leaveSession(); A.tab = 'exam'; await refresh(); redraw(); };
+  mount(`<div class="session-app"><main class="result-page"><span class="pill">${a.auto_submitted ? '시간 종료 · 자동 제출' : '제출 완료'}</span><h1>${reveal ? '실전시험을 마쳤어요.' : '답안을 제출했어요.'}</h1><p>${esc(e.title)}</p>${reveal ? `<div class="result-number">${a.score}<small>점</small></div><span class="pill ${a.score >= e.passing_score ? 'green' : ''}">${a.score >= e.passing_score ? '통과했어요' : '조금 더 연습해봐요'}</span><div class="record-stats"><div><strong>${a.correct}</strong><span>정답</span></div><div><strong>${a.total - a.correct}</strong><span>오답 · 미응답</span></div><div><strong>${a.total}</strong><span>전체 문제</span></div></div>` : `${icon('lock', 'result-lock')}<p>선생님이 결과를 공개하면<br>시험 기록에서 확인할 수 있어요.</p>`}${a.reward ? `<div class="result-reward-card exam-reward-v1370"><div><span>코인</span><strong><i class="coin-ico" aria-hidden="true"></i>+${Number(a.reward.coins || 0)}</strong></div><div><span>경험치</span><strong>+${Number(a.reward.xp || 0)}</strong></div></div>` : ''}<button class="btn ink full" data-back id="result-home">시험 목록으로</button>${reveal ? '<button class="btn full" id="result-answers">답안 확인하기</button>' : ''}<p class="quiet-note">실전시험은 푼 문제마다 경험치 ${EXAM_XP_PER_ANSWER}, 절반 이상 풀면 코인 ${EXAM_COINS}개를 받아요(시험마다 처음 한 번). 점수는 따로 기록돼요.</p><section id="result-details"></section></main></div>`);
+  $('#result-home').onclick = () => leaveResult('exam');
   $('#result-answers')?.addEventListener('click', () => {
     $('#result-details').innerHTML = a.details.map((d, index) => `<div class="wrong-word"><span class="pill ${d.correct ? 'green' : 'red'}">${d.number}번 ${d.correct ? '정답' : '오답'}</span><p><b>${esc(d.word)}</b></p><p>${esc(d.meaning)}</p><small>내 답안: ${esc(d.answer || '미응답')}</small>${!d.correct && d.type === 'write_meaning' && d.answer ? `<button class="meaning-dispute-button" data-exam-dispute="${index}">🙋 이 답도 맞는 것 같아요</button>` : ''}</div>`).join('');
     $$('[data-exam-dispute]').forEach(button => button.addEventListener('click', async () => {
@@ -292,7 +292,7 @@ async function resolveExistingPractice(data, payload) {
   const close = modal(`<span class="pill">${data.run_mode === 'test' ? '실전 모드 진행 중' : '연습 진행 중'}</span><h2>이미 진행 중인 학습이 있어요.</h2><p>${esc(rangeText)} · ${esc(PRACTICE_TYPES[data.mode] || data.mode)} · ${data.target}문제</p><div class="detail-grid"><div><b>${Math.min(Number(data.score_total || 0), Number(data.target || 0))} / ${data.target}</b><small>진행</small></div><div><b>${data.timer_mode === 'question' ? left + '초' : time(left)}</b><small>${data.timer_mode === 'question' ? '현재 문제' : '남은 시간'}</small></div></div><p class="quiet-note">새로 고른 범위로 시작한 것처럼 바꾸지 않고, 먼저 기존 학습을 어떻게 할지 확인해요.</p><button class="btn primary full" id="resume-existing-practice">기존 학습 이어가기</button>${data.run_mode !== 'test' ? '<button class="btn full" id="finish-existing-practice">기존 연습 저장 후 새 설정 시작</button>' : ''}`, '진행 중인 학습');
   $('#resume-existing-practice').onclick = () => { close(); enterPracticeSession(data); };
   $('#finish-existing-practice')?.addEventListener('click', async event => {
-    buttonBusy(event.currentTarget);
+    const pressed = event.currentTarget; buttonBusy(pressed);
     try {
       await api(`/practice/${data.id}/finish`, {});
       await refresh();
@@ -300,7 +300,7 @@ async function resolveExistingPractice(data, payload) {
       close();
       enterPracticeSession(next);
     } catch (error) {
-      buttonBusy(event.currentTarget, false);
+      buttonBusy(pressed, false);
       toast(error.message);
     }
   });
@@ -337,12 +337,31 @@ async function syncPracticeState() {
     if (!latest || practiceState?.id !== current.id) return;
     practiceOffset = Number(latest.server_time || Date.now()) - Date.now();
     prefetchedPractice = null;
-    practiceState = latest;
-    if (latest.finished) finishPracticeView();
-    else renderPractice();
+    if (latest.finished) { practiceState = latest; return finishPracticeView(); }
+    refreshPracticeView(latest);
   } catch (error) {
     if (!error?.transient) toast(error.message);
   }
+}
+
+// V13.265 서버에서 다시 받은 상태를 화면에 넣는다. 같은 문제면 쓰던 답을 지우지 않는다: 보이는 것이 같으면 그리지 않고,
+// 다르면(이탈 수 등) 다시 그린 뒤 글자 · 커서를 되돌린다.
+const drawnKey = x => JSON.stringify([x.question_id, !!x.feedback, x.score_total, x.target, x.question_is_retry, x.leaves, x.leave_limit, x.passed_left, x.can_pass, x.revisit, x.deadline, x.question_deadline, x.timer_mode]);
+function refreshPracticeView(latest) {
+  const before = practiceState, input = $('#practice-answer');
+  const same = before.question_id === latest.question_id && !before.feedback && !latest.feedback && !!input && !input.disabled && !input.readOnly;
+  if (same && drawnKey(before) === drawnKey(latest)) { Object.assign(before, latest); return; }
+  const draft = same ? draftOf(input) : null;
+  practiceState = latest;
+  renderPractice();
+  if (draft) keepDraft(draft);
+}
+const draftOf = input => ({ text: input.value, focused: document.activeElement === input, at: input.selectionStart, to: input.selectionEnd });
+function keepDraft(draft) {
+  const next = $('#practice-answer');
+  if (!draft || !next || next.disabled || !draft.text && !draft.focused) return;
+  next.value = draft.text;
+  if (draft.focused) { next.focus({ preventScroll: true }); try { next.setSelectionRange(draft.at, draft.to); } catch {} }
 }
 
 export async function startPractice(options = {}) {
@@ -439,26 +458,26 @@ function renderPractice() {
     $('#practice-keep-going').onclick = close;
     $('#practice-save-leave').onclick = async event => {
       buttonBusy(event.currentTarget);
-      await drainPracticeAnswers();
+      // V13.265 인터넷이 끊겨 있어도 3초 넘게 붙잡지 않는다(남은 답은 뒤에서 이어 저장된다).
+      const soon = work => Promise.race([work, new Promise(resolve => setTimeout(resolve, 3000, null))]);
+      await soon(drainPracticeAnswers());
       // V13.76: leaving a 실전시험 from its own button counts like switching apps.
-      const out = testMode ? await reportTestLeave(x.id, { phase: 'out' }) : null;
+      const out = testMode ? await soon(reportTestLeave(x.id, { phase: 'out' })) : null;
       if (out?.finished && out.id && practiceState?.id === x.id) { close(); practiceState = out; finishPracticeView(); return; }
-      close(); leaveSession(); redraw();
-      try { await refresh(); redraw(); }
-      catch (error) { toast(error.message || '최신 기록을 불러오지 못했어요.'); }
+      close(); leaveSession(); redraw(); behind();
     };
     if ($('#practice-finish-exit')) $('#practice-finish-exit').onclick = async event => {
       if (!confirm('지금 끝내면 코인은 받지 못해요(경험치는 남아요). 코인은 끝까지 풀어야 받아요.\n그래도 종료할까요? 종료하면 이어서 풀 수 없어요.')) return;
-      buttonBusy(event.currentTarget);
+      const pressed = event.currentTarget; buttonBusy(pressed);
       try {
         await drainPracticeAnswers();
         practiceState = await api(`/practice/${x.id}/finish`, {});
         close();
         finishPracticeView();
-      } catch (e) { buttonBusy(event.currentTarget, false); toast(e.message); }
+      } catch (e) { buttonBusy(pressed, false); toast(e.message); }
     };
   };
-  $('#practice-sound').onclick = () => { A.sound = !A.sound; try { localStorage.setItem('sumus:sound', String(A.sound)); } catch {} renderPractice(); };
+  $('#practice-sound').onclick = () => { A.sound = !A.sound; try { localStorage.setItem('sumus:sound', String(A.sound)); } catch {} const input = $('#practice-answer'), draft = input && !input.disabled ? draftOf(input) : null; renderPractice(); keepDraft(draft); };
   $('#speak-prompt')?.addEventListener('click', () => speakEnglish(q.prompt));
   $('#listen-word')?.addEventListener('click', () => {
     if (!('speechSynthesis' in window)) return toast('이 기기에서는 듣기를 지원하지 않아요.');
@@ -850,6 +869,7 @@ async function answerPractice(answer, button) {
       pendingPracticeSave = false;
       practiceState = x;
       renderPractice();
+      if (!x.question.options.length) keepDraft({ text: answer, focused: false }); // V13.265 저장에 실패한 답을 다시 보낼 수 있게 남긴다
     }
     if (e?.status === 409 && e.message?.includes('현재 문제')) {
       try {
@@ -938,7 +958,7 @@ function finishPracticeView() {
     ${x.run_mode === 'test' ? '<p class="self-test-auto-note-v13123">✓ 선생님이 이 결과를 바로 확인해요</p>' : ''}
     ${answerRows.length || reviewCount ? '<button class="btn full" id="practice-answer-review">답안 보기</button>' : ''}
     <div id="practice-answer-details" class="answer-review-panel" hidden>${detailHtml}</div>
-    <div class="result-secondary-actions"><button class="text-button" id="practice-records">내 기록</button><button class="text-button" id="practice-home">홈으로</button></div>
+    <div class="result-secondary-actions"><button class="text-button" id="practice-records">내 기록</button><button class="text-button" id="practice-home" data-back>홈으로</button></div>
     <p class="quiet-note">코인은 끝까지 풀고 정답률 ${Math.round(STUDY_COINS.min_accuracy * 100)}% 이상일 때 학습 완료·만점·꾸준함으로 쌓이고(하루 ${STUDY_COINS.cap}개까지${x.reward_event ? `, 이벤트 중에는 ${Math.floor(STUDY_COINS.cap * Number(x.reward_event.multiplier || 1))}개까지` : ''}), 경험치는 맞힌 만큼 쌓여요. 점수는 오답 복습 재정답으로 올라가지 않고, 승인된 재채점만 반영돼요.</p>
   </main></div>`);
   if (x.run_mode === 'test' && !interrupted) animateTestResult(score, perfect);
@@ -956,12 +976,12 @@ function finishPracticeView() {
     event.currentTarget.textContent = panel.hidden ? '답안 보기' : '답안 접기';
   });
   $('#practice-retry-wrong')?.addEventListener('click', async event => {
-    buttonBusy(event.currentTarget);
+    const pressed = event.currentTarget; buttonBusy(pressed);
     try { await startPractice({ wordIds: missedWordIds, mode: x.mode, runMode: 'practice' }); }
-    catch (error) { buttonBusy(event.currentTarget, false); toast(error.message); }
+    catch (error) { buttonBusy(pressed, false); toast(error.message); }
   });
   $('#practice-repeat-range')?.addEventListener('click', async event => {
-    buttonBusy(event.currentTarget);
+    const pressed = event.currentTarget; buttonBusy(pressed);
     try {
       leaveSession();
       A.studyView = 'vocab'; A.tab = 'practice'; A.mode = x.mode || 'write_meaning'; A.practiceRunMode = 'practice';
@@ -980,14 +1000,11 @@ function finishPracticeView() {
         A.ranges[A.school] = [...new Set((x.range_codes || []).map(code => String(code).replace(/@[hd]$/, '')))];
         A.target = [10,20,30].includes(Number(x.target)) ? Number(x.target) : 'all';
       }
-      await refresh();
-      redraw();
-    } catch (error) { buttonBusy(event.currentTarget, false); toast(error.message); }
+      redraw(); behind();
+    } catch (error) { buttonBusy(pressed, false); toast(error.message); }
   });
-  $('#practice-next-exam')?.addEventListener('click', async () => {
-    leaveSession(); A.tab = 'exam'; A.examKind = null; await refresh(); redraw();
-  });
-  const go = async tab => { leaveSession(); A.tab = tab; await refresh(); redraw(); };
+  $('#practice-next-exam')?.addEventListener('click', () => { A.examKind = null; leaveResult('exam', x.id); });
+  const go = tab => leaveResult(tab, x.id);
   $('#practice-home').onclick = () => go('home'); $('#practice-records').onclick = () => go('records');
 }
 let practiceHiddenAt = 0;

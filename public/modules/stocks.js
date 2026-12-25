@@ -1,7 +1,7 @@
 // V13.82 문법 증권거래소 (놀이터). Prices come from the server every hour (server/market.mjs);
 // this module draws the board, a share's page with its 48-hour chart, and the order buttons.
 // Korean market colours: a rise is red, a fall is blue.
-import { api, esc, num, toast, modal } from './ui.js';
+import { api, apiOnce, esc, num, toast, modal } from './ui.js';
 import { coin } from './emblems.js';
 import { MARKET, tradeFee, stockOf } from './market.js';
 
@@ -129,7 +129,7 @@ export function openStock(key, { onBalance, onChange } = {}) {
     const s = market.stocks.find(x => x.key === key);
     busy = true; button.disabled = true;
     try {
-      const res = await api('/market/trade', { key, side, qty, price: s.price });
+      const res = await apiOnce('/market/trade', { key, side, qty, price: s.price });
       market = res.market;
       onBalance?.(res.points_balance);
       const t = res.trade;

@@ -107,9 +107,16 @@ export async function runCloudflareCheck() {
     VOCA_COMMIT_GROUP_MS: 0
   };
   // A new object on the same storage is what a Durable Object restart looks like.
-  const boot = () => new VocaStateObject({ storage, blockConcurrencyWhile: callback => callback(), waitUntil: () => {} }, env);
+  // V13.265 요청 직후 1초는 '바쁨'이라 백업을 미룬다(V13.212, yacha-lag-check가 본다). 여기서는 백업을 바로 불러 보므로 끈다.
+  // 연습 답은 빠른 길(V13.155)이라 응답 뒤 0.5초 안에 모아 저장한다. 백업을 부르기 전에 그 저장부터 끝낸다.
+  const quiet = made => {
+    made.busy = () => false;
+    made.ready.then(() => { const run = made.sync.run; made.sync.run = async () => { await made.mutations.flush(); return run(); }; }, () => {});
+    return made;
+  };
+  const boot = () => quiet(new VocaStateObject({ storage, blockConcurrencyWhile: callback => callback(), waitUntil: () => {} }, env));
   // 한 저장소에는 상태 객체가 하나만 산다(Cloudflare가 보장). 곁가지 검사용 객체는 자기 저장소를 쓴다.
-  const bootSide = () => new VocaStateObject({ storage: createStorageMock(), blockConcurrencyWhile: callback => callback(), waitUntil: () => {} }, env);
+  const bootSide = () => quiet(new VocaStateObject({ storage: createStorageMock(), blockConcurrencyWhile: callback => callback(), waitUntil: () => {} }, env));
   const client = object => async (path, options = {}) => {
     const response = await object.fetch(new Request(`https://sumus-voca.example${path}`, {
       method: options.method || 'GET',
@@ -306,6 +313,7 @@ export async function runCloudflareCheck() {
       await object.sync.run();
       partsStore.patches = [];
       await call(`/api/practice/${run.payload.id}/answer`, { method: 'POST', cookie: partsCookie, body: { question_id: run.payload.question_id, answer: '__parts__' } });
+      await object.mutations.flush(); // 답 저장(빠른 길)의 줄은 빼고 백업이 쓰는 줄만 센다
       const rowsBeforeSync = storage.rowsWritten;
       await object.sync.run();
       // V13.144: 파트 백업 한 번이 로컬에 쓰는 줄은 해시 한 줄 + meta 한 줄뿐(예전: 바뀐 파트마다 한 줄 + meta 여러 줄 + 성공 시각 2줄).
@@ -323,7 +331,7 @@ export async function runCloudflareCheck() {
 
       const canonical = value => JSON.stringify(value, (key, item) => item && typeof item === 'object' && !Array.isArray(item) ? Object.fromEntries(Object.keys(item).sort().map(k => [k, item[k]])) : item);
       const live = object.mutations.current().state;
-      const restoredObject = new VocaStateObject({ storage: createStorageMock(), blockConcurrencyWhile: callback => callback(), waitUntil: () => {} }, env);
+      const restoredObject = quiet(new VocaStateObject({ storage: createStorageMock(), blockConcurrencyWhile: callback => callback(), waitUntil: () => {} }, env));
       await restoredObject.ready;
       assert.equal(canonical(restoredObject.mutations.current().state), canonical(live), '로컬 사본이 없으면 파트 백업에서 똑같이 복원해야 합니다.');
       partsStore.patches = [];
@@ -361,8 +369,11 @@ export async function runCloudflareCheck() {
 
 // pathToFileURL: a hand-built `file://${path}` never matches on Windows, which made this check exit 0 without running.
 if (import.meta.url === pathToFileURL(process.argv[1]).href) {
+  // V13.265 검사 중에 unref 타이머만 남으면 Node가 조용히 0으로 끝나 뒤 검사가 아예 돌지 않았다(통과로 보였다).
+  // 끝날 때까지 붙잡아 두고, 그래도 끝까지 오지 못하면 실패로 끝낸다.
+  const hold = setInterval(() => {}, 1000), limit = setTimeout(() => { console.error('[cloudflare-check] FAIL 15분 안에 끝나지 않았어요.'); process.exit(1); }, 15 * 60000);
   runCloudflareCheck().then(runWriteBudgetChecks).then(runBattleRoomChecks).then(runDungeonRoomChecks).then(runPartyRoomChecks).then(runArenaRoomChecks).then(runTestAppChecks).catch(error => {
     console.error('[cloudflare-check] FAIL', error);
     process.exitCode = 1;
-  });
+  }).finally(() => { clearInterval(hold); clearTimeout(limit); });
 }

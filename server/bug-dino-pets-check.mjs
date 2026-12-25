@@ -172,7 +172,7 @@ export async function runBugDinoPetsChecks(assert) {
 
   // ---- 화면: 알 상점 탭 · 연출 재사용 · 도감 시리즈 칸 · CSS · 알 그림
   const ui = source('../public/modules/pet-moments.js'), luckyUi = source('../public/modules/lucky.js'), book = source('../public/modules/petbook.js'), build = source('./build-assets.mjs');
-  assert(ui.includes("api('/shop/egg', { kind: 'series' })") && ui.includes("series: { name: '곤충 · 공룡 알', price: se.price }") && ui.includes("'<span class=\"legend-egg-done\">다 모았어요</span>'") && ui.includes('이미 만난 친구는 다시 나오지 않아요!'),
+  assert(ui.includes("apiOnce('/shop/egg', { kind: 'series' })") && ui.includes("series: { name: '곤충 · 공룡 알', price: se.price }") && ui.includes("'<span class=\"legend-egg-done\">다 모았어요</span>'") && ui.includes('이미 만난 친구는 다시 나오지 않아요!'),
     'V13.195 알 상점 새 탭 "곤충 · 공룡 알"(1,000코인, 다 모으면 "다 모았어요")');
   assert(ui.includes("legendaryShow({ legendary: { key: res.key, series: true } })") && ui.includes("epicShow({ key: res.key, from: 'series' })") && ui.includes('eggRevealHtml(body, res.key, () => close(true));') && luckyUi.includes("from === 'series'") && luckyUi.includes('res.legendary.series'),
     'V13.195 알 깨기 연출 재사용(기본 = 알 이름 카드 · 영웅 = 영웅 연출 · 렉스 = 전설 연출, 시리즈 문구)');

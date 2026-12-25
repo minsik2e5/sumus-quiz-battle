@@ -134,6 +134,8 @@ export class ArenaRoom {
         tickets: { [host.id]: msg.ticket }, seats: [{ id: host.id, name: host.name, pets: host.pets, team: liveTeam(host.pets, [], LIVE.MODES[mode].team), tm: 0, ready: false, dc: roomDeco(host.dc) }], emotes: {}, reported: false };
     } else {
       const r = this.room;
+      // V13.265 같은 입장표로 또 온 들어가기: 이미 자리가 있으면(대기실 · 판 중) 아무것도 바꾸지 않는다.
+      if (r && msg.action === 'join' && r.phase !== 'closed' && this.seatOf(msg.player?.id) && r.tickets[msg.player.id] === msg.ticket) return json({ ok: true, again: true });
       if (!r || r.phase !== 'lobby') return json({ error: r ? '이미 시작한 방이에요.' : '방이 닫혔어요.' }, r ? 409 : 404);
       if (msg.action === 'join') {
         const p = msg.player;

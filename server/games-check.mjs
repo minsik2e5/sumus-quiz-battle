@@ -671,7 +671,7 @@ export async function runGamesChecks(assert) {
     const { SOUND_GAIN } = await import('../public/modules/sound.js');
     assert(svc.includes('ghost: matchGhost(state.profiles, p, weekKey, { hidden: isPrivate })') && svc.includes('splits: Array.isArray(body.splits) ? body.splits.slice(0, 24) : null'),
       'V13.149 고스트는 시작(이미 쓰는 요청)에 실려 오고, 끝내기에 짝마다 시간이 실린다(쓰기 횟수는 그대로)');
-    assert(mg.includes("api('/games/match/finish', { id: M.id, ms, misses: M.misses, splits: M.splits })") && mg.includes('function ghostRun(t)') && mg.includes('function ghostGap(split)') && mg.includes("tag.textContent = '추월!'") && mg.includes('고스트를 이겼어요!'),
+    assert(mg.includes("sendFinish('/games/match/finish', { id: M.id, ms, misses: M.misses, splits: M.splits })") && mg.includes('function ghostRun(t)') && mg.includes('function ghostGap(split)') && mg.includes("tag.textContent = '추월!'") && mg.includes('고스트를 이겼어요!'),
       'V13.149 짝 맞추기 고스트: 친구가 짝마다 시간대로 달리고, 앞섬 · 뒤짐 · 추월이 보이고, 결과에 고스트를 이겼는지 나온다');
     assert(mg.includes("grid.classList.add('deal')") && mg.includes("grid.classList.add('reveal')") && mg.includes("ringEl.querySelector(lost === 1 ? '.s3' : '.s2')?.classList.add('lost')") && mg.includes("sfx('warn-beep'") && mg.includes('const WARN_MS = 3000'),
       'V13.149 짝 맞추기: 카운트다운에 카드 딜링 · GO에 물결 뒤집기, 시간 링의 별 기준선이 지나면 별이 떨어지고 3초 전부터 삑삑');

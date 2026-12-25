@@ -130,7 +130,7 @@ export async function runTeacherClassResultsChecks(assert, expectStatus) {
     'V13.261 결과 화면: 왼쪽 시험 목록(이번 주 · 지난주) · 응시 · 평균 · 반 평균 흐름 · 많이 틀린 단어 · 결과표(점수 막대 · 맞힌 수 · 걸린 시간 · 미응시 줄 응원 코인)');
   assert(res.includes('data-exam-answer-open') && ops.includes("closest('button[data-exam-answer-open]')") && ops.includes('openAnswer(button.dataset.examId, button.dataset.examAnswerOpen)') && res.includes('data-exam-ops') && res.includes('data-practice-record'),
     'V13.261 재채점(답안 창) · 응시 현황 · 학생 실전시험 답안 보기(이의제기 포함)가 결과표에서 그대로 열린다');
-  assert(app.includes("api('/teacher/students/bulk', { action: 'coin', student_ids: ids, amount, note: CHEER_NOTE })") && res.includes('CHEER_MAX = 60'), 'V13.261 응원 코인은 여러 명 처리 한 번(60명까지)');
+  assert(app.includes("apiOnce('/teacher/students/bulk', { action: 'coin', student_ids: ids, amount, note: CHEER_NOTE })") && res.includes('CHEER_MAX = 60'), 'V13.261 응원 코인은 여러 명 처리 한 번(60명까지)');
   // 학생 이름 누르기 통일 · 옛 기록 창 삭제
   assert(app.includes('if (d.student) return stOpen(d.student);') && students.includes('export const studentPanel') && teacher.includes('st2-float') && teacher.includes('studentPanel(A, A.stOpen)'),
     'V13.261 학생 이름은 어디서나(오늘 · 결과 · 수업) ③의 상세 창을 연다');

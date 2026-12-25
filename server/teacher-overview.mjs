@@ -44,19 +44,20 @@ function computeOverview(state, { schools, sameSchool, dayKey, weekStart, lastAc
     rows.set(x.id, r);
     bySchool.get(school.id).students.push(r);
   }
-  // 연습 기록 한 번 훑기. 학교 기록(그 학교에서 한 것)과 통계 기록(같은 부의 전 학교, 선생님 첫 화면 statSessions와 같음).
+  // 연습 기록 한 번 훑기. 학교 기록(그 학교에서 한 것)과 통계 기록(그 학생이 다닌 전 학교, 선생님 첫 화면 statSessions와 같음).
   for (const s of state.sessions) {
     const r = rows.get(s.student_id);
     if (!r) continue;
     r.rp += Number(s.reward_points || 0); // V13.260 코인(연습 보상)은 학교 · 부와 상관없이 그 학생의 모든 연습
-    if (s.division !== r.school.division) continue;
-    const own = sameSchool(s, r.school);
+    // V13.263 부를 넘어 옮긴 학생(예비중1 → 중1)의 옛 부 기록도 통계에 넣는다. 실전시험 수 · 점수만 지금 학교 것.
+    const own = s.division === r.school.division && sameSchool(s, r.school);
     if (!own && !s.school_id) continue;
     const t = Number(s.created_at || 0), isToday = dayKey(t) === today;
+    if (t > r.last) r.last = t;
+    if (isToday) r.today = true;
+    if (t >= week.start) { r.week_count++; r.week_total += Number(s.total || 0); }
     if (own) {
-      if (t > r.last) r.last = t;
-      if (isToday) { r.today = true; if (s.run_mode === 'test') r.tests_today++; }
-      if (t >= week.start) { r.week_count++; r.week_total += Number(s.total || 0); }
+      if (isToday && s.run_mode === 'test') r.tests_today++;
       // V13.259 "오늘" 아래 숫자: 이번 주 실전시험(그 학교에서 한 것) 수 · 점수 합.
       if (t >= week.start && t < week.end && s.run_mode === 'test') { r.wt++; r.ws += Number(s.score ?? (s.total ? Math.round(s.correct / s.total * 100) : 0)); }
     }

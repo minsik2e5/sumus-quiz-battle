@@ -345,7 +345,7 @@ export function yabawiGame(A, { bet, live = null, onBalance }) {
       $('#yw-controls').innerHTML = '';
       tension(false);
       let res;
-      try { res = await api('/yabawi/pick', body); }
+      try { res = await api('/yabawi/pick', { ...body, rid: g.round?.rid || null }); }
       catch (err) {
         toast(err.message);
         if (body.stop != null) { g.aborted = false; } // 잡기가 거절되면(드문 경우) 그대로 고르기로 간다

@@ -1,6 +1,7 @@
 // V13.205 야바위(놀이터). 판은 서버가 만들고(공 자리 · 맞바꾸는 순서 · 밑장빼기), 고른 컵 · '동작 그만'도 서버가 판정한다.
 //   p.yabawi { day, plays, bets, paid, best, wins_total, losses_total, caught_total, jackpots, biggest,
-//              live: { id, bet, pot, wins, await: 'pick'|'choice', round, started, at }, log[{ at, bet, wins, paid }] }
+//              live: { id, bet, pot, wins, await: 'pick'|'choice', round, started, at }, log[{ at, bet, wins, paid }],
+//              V13.265 last: { rid, r } 마지막으로 고른 판의 답 하나(응답이 끊긴 폰이 다시 보내면 같은 답) }
 // 판돈은 points_spent로 빠지고, 받은 코인(paid)은 rewardIncome으로 잔액에 들어간다.
 import { randomBytes } from 'node:crypto';
 import { dayKey } from '../public/modules/core.js';
@@ -71,7 +72,7 @@ function settleStale(y, now) {
   const stale = y.live;
   return { ...stale, paid: settle(y, now, stale.wins > 0 ? stale.pot : stale.bet) };
 }
-const roundOut = r => ({ stage: r.stage, cups: r.cups, start: r.start, swaps: r.swaps, ms: r.ms, fakes: r.fakes || [], cheat: r.cheat });
+const roundOut = r => ({ stage: r.stage, cups: r.cups, start: r.start, swaps: r.swaps, ms: r.ms, fakes: r.fakes || [], cheat: r.cheat, rid: r.rid || null });
 
 // 판 받기: 새 판(bet), 이긴 뒤 더블(double), 또는 섞다가 닫은 판 이어 보기(아무것도 없이 → 같은 판을 처음부터).
 export function yabawiDeal(p, { bet, double = false }, balance, { random = secureRandom, now = Date.now() } = {}) {
@@ -98,14 +99,16 @@ export function yabawiDeal(p, { bet, double = false }, balance, { random = secur
   }
   const live = y.live;
   live.round = dealRound(live.wins, random);
+  live.round.rid = `${live.id}-${live.wins}`;
   live.await = 'pick';
   live.started = live.at = now;
   return { round: roundOut(live.round), bet: live.bet, pot: live.pot, wins: live.wins, yabawi: yabawiView(p, now) };
 }
 
 // 컵 고르기(slot) 또는 '동작 그만'(stop: 그때까지 끝난 맞바꾸기 수). 밑장빼기를 잡으면 그 판은 이긴다.
-export function yabawiPick(p, { slot, stop = null }, { now = Date.now() } = {}) {
+export function yabawiPick(p, { slot, stop = null, rid = null }, { now = Date.now() } = {}) {
   const y = p.yabawi ||= {};
+  if (rid && y.last?.rid === rid) return { ...y.last.r, again: true, yabawi: yabawiView(p, now) };
   const live = y.live;
   if (live?.await !== 'pick' || !live.round) fail('고를 판이 없어요.', 409);
   const round = live.round, elapsed = now - Number(live.started || 0);
@@ -120,11 +123,12 @@ export function yabawiPick(p, { slot, stop = null }, { now = Date.now() } = {}) 
   const win = caught || slot === ball;
   live.at = now;
   const out = { slot: caught ? null : slot, ball, cheat: round.cheat, caught, bet: live.bet };
+  const keep = r => { if (round.rid) y.last = { rid: round.rid, r }; return r; };
   if (!win) {
     y.losses_total = Number(y.losses_total || 0) + 1;
     const wins = live.wins;
     settle(y, now, 0);
-    return { ...out, result: 'lose', wins, pot: 0, paid: 0, done: true, yabawi: yabawiView(p, now) };
+    return { ...keep({ ...out, result: 'lose', wins, pot: 0, paid: 0, done: true }), yabawi: yabawiView(p, now) };
   }
   live.wins++; live.pot *= 2; live.round = null;
   y.wins_total = Number(y.wins_total || 0) + 1;
@@ -133,7 +137,7 @@ export function yabawiPick(p, { slot, stop = null }, { now = Date.now() } = {}) 
   let paid = 0;
   if (wins >= YABAWI.MAX_WINS) paid = settle(y, now, pot);
   else live.await = 'choice';
-  return { ...out, result: 'win', wins, pot, paid, done: !y.live, yabawi: yabawiView(p, now) };
+  return { ...keep({ ...out, result: 'win', wins, pot, paid, done: !y.live }), yabawi: yabawiView(p, now) };
 }
 
 // 이긴 뒤 판돈 받고 끝내기.

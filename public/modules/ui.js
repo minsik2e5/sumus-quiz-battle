@@ -97,6 +97,43 @@ export async function api(path, body, method, opts = {}) {
   }
   throw lastError || Object.assign(new Error('연결을 확인해주세요.'), { status: 0, transient: true });
 }
+// V13.263 코인 · 선물을 쓰는 요청: 요청 번호(rid)를 붙인다. 응답을 못 받고 같은 것을 다시 누르면 같은 번호로 보내 서버가 한 번만 처리한다.
+// 번호는 성공하면 버리고, 10분이 지나면 새로 만든다.
+const newRid = () => `r${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 12).padEnd(10, '0')}`;
+const onceIds = new Map();
+export async function apiOnce(path, body = {}) {
+  const key = path + JSON.stringify(body), now = Date.now();
+  for (const [k, x] of onceIds) if (now - x.at > 600000) onceIds.delete(k);
+  if (!onceIds.has(key)) onceIds.set(key, { id: newRid(), at: now });
+  const res = await api(path, { ...body, rid: onceIds.get(key).id });
+  onceIds.delete(key);
+  return res;
+}
+// V13.263 미니게임 끝내기: 끊기면 같은 판 번호로 두 번 더 보낸다(서버는 판마다 한 번만 정산). 그래도 안 되면 resend: true로 돌려주고,
+// 결과 화면이 "다시 보내기" 버튼(resendHtml · bindResend)을 보여 준다. 세 번 다 기다려도 30초를 넘지 않는다(짝 맞추기 시간 확인).
+export async function sendFinish(path, body, { waits = [700, 1500], timeoutMs = 8000 } = {}) {
+  for (let n = 0; ; n++) {
+    try { return await api(path, body, undefined, { timeoutMs }); }
+    catch (err) {
+      if (!err.transient) return { paid: false, reason: 'error', error: err.message };
+      if (n >= waits.length) return { paid: false, reason: 'error', error: '연결이 끊겨 아직 저장하지 못했어요. 인터넷을 확인하고 다시 보내 주세요.', resend: true };
+      await new Promise(resolve => setTimeout(resolve, waits[n]));
+    }
+  }
+}
+export const resendHtml = (res, cls = 'btn primary full') => res?.resend ? `<button type="button" class="${cls}" style="grid-column:1/-1" data-resend>다시 보내기</button>` : '';
+export function bindResend(root, send, done) {
+  const b = root?.querySelector('[data-resend]');
+  if (!b) return;
+  b.onclick = async event => {
+    event.stopPropagation();
+    buttonBusy(b);
+    const res = await send();
+    if (!b.isConnected) return;
+    if (res?.resend) { buttonBusy(b, false); toast(res.error); return; }
+    done(res);
+  };
+}
 export function buttonBusy(button, busy = true) { if (!button) return; button.disabled = busy; button.classList.toggle('busy', busy); if (busy) button.setAttribute('aria-busy', 'true'); else button.removeAttribute('aria-busy'); }
 // The app's one dialog: named (aria-label), modal, Tab stays inside, Escape and the backdrop
 // close it, and focus goes back where it was. V13.101 opts: `onClose` runs once however it

@@ -30,7 +30,7 @@ export async function runBootstrapGuardChecks(assert) {
     // 3. 시간 제한은 본문을 다 받을 때까지: 선생님 홈은 30초(느린 와이파이), 나머지는 12초 그대로.
     const ui = source('../public/modules/ui.js'), app = source('../public/app.js');
     assert(ui.includes('setTimeout(() => controller.abort(), Number(opts.timeoutMs) || 12000)') && ui.includes("controller.signal.aborted ? '받는 데 시간이 너무 걸렸어요'")
-      && app.includes('const BOOTSTRAP_TIMEOUT_MS = 30000;') && app.includes("async function refresh() { A.data = await loadBootstrap();")
+      && app.includes('const BOOTSTRAP_TIMEOUT_MS = 30000;') && app.includes("async function refresh() { applyBootstrap(await loadBootstrap()); }") && app.includes("function applyBootstrap(data) { A.data = data;") /* V13.265 */
       && app.includes("if (!data?.profile) throw Object.assign(new Error('계정 정보를 받지 못했어요."),
       'V13.212.1 선생님 홈은 본문까지 30초, 계정 정보가 없으면 한 번 더 받고 그래도 없으면 한국어 안내(영어 오류로 멈추지 않음)');
   } finally {

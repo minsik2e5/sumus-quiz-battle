@@ -1,4 +1,4 @@
-import { $, api, esc, num, toast } from './ui.js';
+import { $, api, apiOnce, esc, num, toast } from './ui.js';
 import { eggTapHtml, bindEggTap } from './pet-growth.js';
 import { CHARACTERS, PET_FORMS, PET_NAME_MAX, EGG_PRICE, EPIC_EGG_PRICE, EPIC_EGG_LEGENDARY_RATE, STANDARD_PET_KEYS, EPIC_PET_KEYS, LEGENDARY_PET_KEYS, LEGEND_EGG_PRICE, LEGEND_EGG_EPIC_NEED, SERIES_RANKS, seriesEggNew, seasonOnSale, cleanPetName } from './core.js';
 import { epicShow, legendaryShow, mythicShow } from './lucky.js';
@@ -198,7 +198,7 @@ export async function buyEgg(A, onChanged, kind, via = null) {
   if (kind === 'legend') {
     momentOpen = true;
     let res;
-    try { res = await api(A.data.legend_egg?.waiting ? '/legend-egg/open' : '/legend-egg/buy', {}); }
+    try { res = await apiOnce(A.data.legend_egg?.waiting ? '/legend-egg/open' : '/legend-egg/buy', {}); }
     finally { momentOpen = false; }
     onChanged?.();
     await legendEggResultShow(res);
@@ -206,7 +206,7 @@ export async function buyEgg(A, onChanged, kind, via = null) {
   }
   momentOpen = true;
   let res;
-  try { res = await api(via?.path || '/shop/egg', via?.body || { kind: ['epic', 'season', 'series'].includes(kind) ? kind : 'basic' }); }
+  try { res = await apiOnce(via?.path || '/shop/egg', via?.body || { kind: ['epic', 'season', 'series'].includes(kind) ? kind : 'basic' }); }
   finally { momentOpen = false; }
   // V13.197.1 곤충 · 공룡 알: 시리즈 영웅 · 렉스는 연출, 시리즈 기본은 아래 알 이름 카드.
   if (res.mythic || res.legendary || res.epic || res.limited || (res.series && res.rank !== 'basic')) { onChanged?.(); await eggShow(res, kind); if (res.done) await seriesDoneShow(A, res); return res; }
@@ -346,7 +346,7 @@ export function openEggShop(A, onChanged, kind = 'basic') {
       const button = event.currentTarget; button.disabled = true;
       buying = true;
       try {
-        const res = await api('/shop/egg', { kind });
+        const res = await apiOnce('/shop/egg', { kind });
         buying = false;
         // V13.98: a 영웅 알 can open as a legendary pet (1%), with the legendary show.
         if (res.mythic || res.legendary || res.epic || res.limited) { close(true); await eggShow(res, kind); return; }
@@ -386,7 +386,7 @@ export function openEggShop(A, onChanged, kind = 'basic') {
     if (buy) buy.onclick = async () => {
       buy.disabled = true; buying = true;
       try {
-        const res = await api('/shop/egg', { kind: 'series' });
+        const res = await apiOnce('/shop/egg', { kind: 'series' });
         buying = false;
         if (res.series_egg) A.data.series_egg = res.series_egg;
         if (res.rank !== 'basic') { close(true); await eggShow(res, 'series'); if (res.done) await seriesDoneShow(A, res); return; }
@@ -421,7 +421,7 @@ export function openEggShop(A, onChanged, kind = 'basic') {
     if (go) go.onclick = async () => {
       go.disabled = true; buying = true;
       try {
-        const res = await api(le.waiting ? '/legend-egg/open' : '/legend-egg/buy', {});
+        const res = await apiOnce(le.waiting ? '/legend-egg/open' : '/legend-egg/buy', {});
         buying = false;
         close(true);
         await legendEggResultShow(res);

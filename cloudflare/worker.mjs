@@ -14,6 +14,7 @@ export { PartyRoom };
 import { ArenaRoom, arenaReportKey } from './arena-room.mjs';
 export { ArenaRoom };
 import { selfSignup, checkSignupCode, signupCodeGuard } from '../server/signup.mjs';
+import { joinCodeGuard, joinCodeRoom } from '../server/join-guard.mjs';
 import { examAdmin } from '../server/exam-admin.mjs';
 import { migrateState, stateSizeReport } from '../server/state.mjs';
 import { hashToken } from '../server/auth.mjs';
@@ -522,12 +523,6 @@ export class VocaStateObject {
       }
       // Each password check runs scrypt up to three times.
       if (url.pathname === '/api/profile/password') this.rateLimit(`${address}:password:${hashToken(token).slice(0, 16)}`, 8, 15 * 60000, '비밀번호 변경 시도가 많습니다. 잠시 후 다시 시도해주세요.');
-      if (url.pathname === '/api/battle/join' || url.pathname === '/api/battle/preview') {
-        this.rateLimit(`${address}:battle-join`, 30, 10 * 60000, '대결 방 참가 시도가 많아요. 잠시 후 다시 시도해주세요.');
-      }
-      if (url.pathname === '/api/dungeon/join' || url.pathname === '/api/dungeon/preview') {
-        this.rateLimit(`${address}:dungeon-join`, 30, 10 * 60000, '던전 방 참가 시도가 많아요. 잠시 후 다시 시도해주세요.');
-      }
       // V13.129: 학생 한 명(로그인 세션)의 요청 수 제한. 고장 난 화면이 요청을 쏟아 내도 한 줄짜리 저장 줄을
       // 다 차지하지 못하게 한다(넉넉하게: 변경 10초에 60번, 첫 화면 불러오기 1분에 60번).
       if (token && request.method !== 'GET') this.rateLimit(`user:${hashToken(token).slice(0, 16)}`, 60, 10000, '요청이 너무 많아요. 잠시 후 다시 시도해주세요.');
@@ -582,12 +577,18 @@ export class VocaStateObject {
       };
 
       const startedAt = Date.now();
+      // V13.265 야차전 · 던전 방 코드: 학생마다 틀린 코드만 센다(server/join-guard.mjs).
+      const joinRoom = joinCodeRoom(url.pathname);
+      const joinTry = joinRoom ? joinCodeGuard(this.rates, { room: joinRoom, student: tokenUser(this.mutations.current().state, token ? hashToken(token) : ''), address }) : null;
+      const withJoinCount = async fn => { try { const out = await fn(); joinTry?.(null); return out; } catch (error) { joinTry?.(error); throw error; } };
       // V13.212: 나머지 변경은 요청한 학생의 숙련도만 깊게 복사한다(tokenOwner). 바꾸는 것이 없는 POST는 GET처럼 읽는다.
-      const result = request.method === 'GET' || isReadPost(request.method, url.pathname)
+      const run = async () => { const out = request.method === 'GET' || isReadPost(request.method, url.pathname)
         ? await readState(this.mutations.current().state, execute)
         : isQuickWrite(request.method, url.pathname) ? await this.mutations.fast(execute, quickOwn(url.pathname), quickSettle)
           : isViewPost(request.method, url.pathname) ? await this.mutations.view(execute, tokenUser(this.mutations.current().state, token ? hashToken(token) : ''), tokenOwner(token ? hashToken(token) : ''))
             : await this.mutations.durable(execute, tokenOwner(token ? hashToken(token) : ''));
+        return out; };
+      const result = await withJoinCount(run);
       // Room set-up for yacha battles: the questions (with answers) go to the room only.
       // `_battles` (V13.66) carries several room messages, e.g. when a tournament is called off.
       const roomMessages = [...(result?._battle ? [result._battle] : []), ...(Array.isArray(result?._battles) ? result._battles : [])];
@@ -631,7 +632,8 @@ export class VocaStateObject {
         const reply = await room.fetch('https://arena/admin', { method: 'POST', headers: JSON_HEADERS, body: JSON.stringify(message) }).catch(() => null);
         if (!reply?.ok && message.action !== 'close') {
           const why = await reply?.json().catch(() => null);
-          await this.mutations.durable(state => undoLiveJoin(state, message) ? true : NO_MUTATION);
+          // V13.265 다시 들어가기(again)는 방이 분명히 거절했을 때만 되돌린다(잠깐 끊긴 것이면 자리가 남아 있을 수 있다).
+          if (!message.again || (reply && reply.status < 500)) await this.mutations.durable(state => undoLiveJoin(state, message) ? true : NO_MUTATION);
           throw Object.assign(Error(why?.error || '아레나 방을 준비하지 못했어요. 잠시 후 다시 시도해주세요.'), { status: reply && reply.status < 500 ? 409 : 503 });
         }
       }
