@@ -1,7 +1,7 @@
-// 그리기: 라이브러리 없는 WebGL 하나. 그물 하나 = 그리기 한 번. 여러 마리도 캔버스 하나에 그릴 수 있다.
+// 그리기: 라이브러리 없는 WebGL 하나. 그물 하나 = 그리기 한 번. 점마다 x · y · 진하기(· 밝기). 여러 마리도 캔버스 하나에 그릴 수 있다.
 import { ATLAS_H, SIZE, STRIP } from './pet-rig.js';
-const VS = 'attribute vec2 u;attribute vec3 p;uniform vec4 m;varying vec2 t;varying float a;void main(){t=u;a=p.z;gl_Position=vec4(p.xy*m.xy+m.zw,0.,1.);}';
-const FS = 'precision mediump float;uniform sampler2D s;varying vec2 t;varying float a;void main(){gl_FragColor=texture2D(s,t)*a;}';
+const VS = 'attribute vec2 u;attribute vec4 p;uniform vec4 m;varying vec2 t;varying float a,l;void main(){t=u;a=p.z;l=p.w;gl_Position=vec4(p.xy*m.xy+m.zw,0.,1.);}';
+const FS = 'precision mediump float;uniform sampler2D s;varying vec2 t;varying float a,l;void main(){vec4 c=texture2D(s,t)*a;gl_FragColor=vec4(min(c.rgb*l,c.a),c.a);}';
 export class Stage {
   constructor(canvas, options = {}) {
     const o = { alpha: true, premultipliedAlpha: true, antialias: false, depth: false, stencil: false, powerPreference: 'low-power', ...options };
@@ -21,7 +21,7 @@ export class Stage {
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, this.mips ? gl.LINEAR_MIPMAP_LINEAR : gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
     const uv = new Float32Array(mesh.count * 2); for (let k = 0; k < mesh.count; k++) { uv[k * 2] = mesh.u[k]; uv[k * 2 + 1] = mesh.v[k]; }
     const make = (target, data, use) => { const b = gl.createBuffer(); gl.bindBuffer(target, b); gl.bufferData(target, data, use); return b; };
-    return { tex, uv: make(gl.ARRAY_BUFFER, uv, gl.STATIC_DRAW), pos: make(gl.ARRAY_BUFFER, mesh.out.byteLength, gl.DYNAMIC_DRAW), idx: make(gl.ELEMENT_ARRAY_BUFFER, mesh.index, gl.STATIC_DRAW), n: mesh.index.length };
+    return { tex, uv: make(gl.ARRAY_BUFFER, uv, gl.STATIC_DRAW), pos: make(gl.ARRAY_BUFFER, mesh.out.byteLength, gl.DYNAMIC_DRAW), idx: make(gl.ELEMENT_ARRAY_BUFFER, mesh.index, gl.STATIC_DRAW), n: mesh.index.length, size: mesh.stride || 3 };
   }
   drop(h) { const gl = this.gl; gl.deleteTexture(h.tex); gl.deleteBuffer(h.uv); gl.deleteBuffer(h.pos); gl.deleteBuffer(h.idx); }
   clear() { const gl = this.gl; gl.viewport(0, 0, this.canvas.width, this.canvas.height); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); }
@@ -31,7 +31,7 @@ export class Stage {
     gl.uniform4f(this.view, 2 * k / W, -2 * k / H, 2 * x / W - 1, 1 - 2 * y / H);
     gl.bindTexture(gl.TEXTURE_2D, h.tex);
     gl.bindBuffer(gl.ARRAY_BUFFER, h.uv); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
-    gl.bindBuffer(gl.ARRAY_BUFFER, h.pos); gl.bufferSubData(gl.ARRAY_BUFFER, 0, out); gl.vertexAttribPointer(1, 3, gl.FLOAT, false, 0, 0);
+    gl.bindBuffer(gl.ARRAY_BUFFER, h.pos); gl.bufferSubData(gl.ARRAY_BUFFER, 0, out); gl.vertexAttribPointer(1, h.size, gl.FLOAT, false, 0, 0);
     gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, h.idx); gl.drawElements(gl.TRIANGLES, h.n, gl.UNSIGNED_SHORT, 0);
   }
   end() { this.gl.getExtension('WEBGL_lose_context')?.loseContext(); }
