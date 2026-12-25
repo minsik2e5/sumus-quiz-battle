@@ -1559,7 +1559,7 @@ html.cer-hold :not(.cer,.cer *){animation-play-state:paused!important}
       const sc = word(Math.round(p) + '점', 42 * k, { fill: '#fff', line: '#2a1260' }), sx = X + L1 + 66 * k; say(ctx, sc, sx, y + 29 * k, 1, -1);
       if (r.add && g > 0.02) say(ctx, word('+' + r.add, 32 * k, { fill: '#ffe27a', line: '#7a3d00', lw: 0.2 }), sx + sc.tw + 18 * k, y + 27 * k, 0.7 + 0.3 * back((w - 0.35) / 0.3), -1);
     }
-    const u = S.league.up; if (u && w > 1.5) { const m = word(`${u.name}, ${u.n}계단 올라 ${u.rank}위!`, Math.min(40 * k, W * 0.03), { line: '#1d6b4a', lw: 0.2, fill: '#c9ffe4' }); ctx.globalAlpha = 1 - o; say(ctx, m, W - S.pad - 14 * k, Math.max(92 * k, (S.obB || 0) + 32 * k), back((w - 1.5) / 0.3), 1); }
+    const u = S.league.up; if (u && w > 1.5) { const m = word(`${u.name}, ${u.n}계단 올라 ${u.rank}위!`, Math.min(40 * k, W * 0.03), { line: '#1d6b4a', lw: 0.2, fill: '#c9ffe4' }); ctx.globalAlpha = 1 - o; say(ctx, m, W - S.pad - 14 * k, Math.max(92 * k, (S.obB || 0) + 42 * k), back((w - 1.5) / 0.3), 1); }
     ctx.restore();
   }
   function fallbackChar(ctx, x, y, s, c) { ctx.fillStyle = c; ctx.beginPath(); ctx.ellipse(x, y - s * 0.8, s * 0.45, s * 0.6, 0, 0, 7); ctx.fill(); ctx.fillStyle = '#ffe0c4'; ctx.beginPath(); ctx.arc(x, y - s * 1.7, s * 0.55, 0, 7); ctx.fill(); }
