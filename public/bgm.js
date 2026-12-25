@@ -2,7 +2,7 @@
 //   BGM.scene('lobby')     대기실 곡 「섬」
 //   BGM.scene('play')      그 게임의 곡. 없는 게임(무궁화·반응속도·줄넘기, 의자 뺏기는 따로)은 조용히 사라짐
 //   BGM.scene('ceremony')  0.4초 안에 사라짐 (두구두구를 위해)
-//   BGM.scene('win')       축하 곡 (1등이 나온 뒤)
+//   BGM.scene('win')       축하 곡 (1등이 나올 때 부르면 팡파르가 끝나갈 때 = 2.1초 뒤에 시작. 바꾸려면 { after: 초 })
 //   BGM.scene(null)        끔
 //   BGM.phase(p)           게임 단계 정보(p.phase, p.sub …)를 주면 위 장면을 알아서 고름 — 게임 화면은 이것만 부르면 됨
 //   BGM.left(초, 한판초)   남은 시간을 매 프레임 알려 주면 마지막 10초 알림·5초 똑딱·음악 빨라짐을 맡음
@@ -126,7 +126,7 @@ window.BGM = (() => {
     try {
       const was = scn; scn = name;
       if (name === 'lobby') return set({ song: 'island', fade: 0.8, in: 0.5 });
-      if (name === 'win') return was === 'win' ? undefined : set({ song: 'win', fade: 0.3, in: 0.05, fresh: true, at: performance.now() + (o.after == null ? 0 : o.after * 1000) });
+      if (name === 'win') return was === 'win' ? undefined : set({ song: 'win', fade: 0.3, in: 0.05, fresh: true, at: performance.now() + (o.after == null ? 2.1 : o.after) * 1000 });   // 1등 팡파르(ceremony.js, 2.3초)가 끝나갈 때 이어받음
       if (name === 'ceremony') { soon('win'); return set({ song: null, fade: 0.35 }); }   // 발표하는 동안 축하 곡을 받아 둠
       if (name === 'play') {
         const g = game(), song = o.beat ? PULL[Math.round(o.beat.ms)] : PLAY[g]; if (!song) return set({ song: null, fade: 0.8 });
