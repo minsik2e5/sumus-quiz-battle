@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 390 300" width="390" height="300">
+<!-- 시안용 임시 그림: 놀이터 구역 장면(위쪽 절반). 외곽선 #2b2140 3px, 납작한 색. -->
+<defs>
+  <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#cfc6ff"/><stop offset="1" stop-color="#ffe3f1"/></linearGradient>
+</defs>
+<rect width="390" height="300" fill="url(#sky)"/>
+<!-- 먼 언덕 -->
+<path d="M0 214 C60 180 120 196 170 206 C230 176 300 182 390 204 V300 H0 Z" fill="#a9e3a0" stroke="#2b2140" stroke-width="3"/>
+<!-- 구름 -->
+<g fill="#fff"><path d="M24 70 a16 16 0 0 1 28 -10 a20 20 0 0 1 36 6 a12 12 0 0 1 12 12 H24 Z"/><path d="M150 40 a12 12 0 0 1 22 -8 a16 16 0 0 1 28 4 a10 10 0 0 1 10 10 H150 Z" opacity=".8"/></g>
+<!-- 줄 전구 -->
+<path d="M0 96 C60 120 120 120 176 98" fill="none" stroke="#2b2140" stroke-width="2"/>
+<g stroke="#2b2140" stroke-width="2"><circle cx="24" cy="106" r="5" fill="#ffd23f"/><circle cx="58" cy="114" r="5" fill="#ff8fb1"/><circle cx="94" cy="116" r="5" fill="#7fd0ff"/><circle cx="130" cy="112" r="5" fill="#ffd23f"/><circle cx="162" cy="103" r="5" fill="#a6f08f"/></g>
+
+<!-- 관람차 -->
+<g transform="translate(296 236)">
+  <path d="M-40 0 L0 -112 L40 0" fill="none" stroke="#2b2140" stroke-width="8" stroke-linejoin="round"/>
+  <path d="M-40 0 L0 -112 L40 0" fill="none" stroke="#ff9ec7" stroke-width="3" stroke-linejoin="round"/>
+  <circle cy="-112" r="74" fill="none" stroke="#2b2140" stroke-width="4"/>
+  <circle cy="-112" r="74" fill="none" stroke="#fff" stroke-width="1.6" stroke-dasharray="4 6"/>
+  <circle cy="-112" r="56" fill="none" stroke="#2b2140" stroke-width="2"/>
+  <g stroke="#2b2140" stroke-width="2.5"><path d="M0 -186 V-38 M-74 -112 H74 M-52 -164 L52 -60 M52 -164 L-52 -60"/></g>
+  <circle cy="-112" r="11" fill="#ffd23f" stroke="#2b2140" stroke-width="3"/>
+  <g stroke="#2b2140" stroke-width="3" stroke-linejoin="round">
+    <rect x="-13" y="-204" width="26" height="22" rx="7" fill="#ff6b6b"/><rect x="40" y="-180" width="26" height="22" rx="7" fill="#5b7cfa"/>
+    <rect x="62" y="-123" width="26" height="22" rx="7" fill="#ffd23f"/><rect x="40" y="-66" width="26" height="22" rx="7" fill="#7ed36b"/>
+    <rect x="-66" y="-180" width="26" height="22" rx="7" fill="#b18cff"/><rect x="-88" y="-123" width="26" height="22" rx="7" fill="#5fd0cf"/>
+  </g>
+  <g fill="#fff" opacity=".9"><rect x="-8" y="-200" width="7" height="5" rx="2"/><rect x="45" y="-176" width="7" height="5" rx="2"/><rect x="-61" y="-176" width="7" height="5" rx="2"/></g>
+</g>
+
+<!-- 천막 매표소 -->
+<g transform="translate(92 236)">
+  <ellipse cy="4" rx="70" ry="9" fill="#2b2140" opacity=".15"/>
+  <rect x="-56" y="-60" width="112" height="60" rx="6" fill="#fffaf0" stroke="#2b2140" stroke-width="3"/>
+  <g fill="#ff6b6b"><rect x="-44" y="-60" width="16" height="60"/><rect x="-12" y="-60" width="16" height="60"/><rect x="20" y="-60" width="16" height="60"/></g>
+  <rect x="-56" y="-60" width="112" height="60" rx="6" fill="none" stroke="#2b2140" stroke-width="3"/>
+  <path d="M-66 -56 L0 -104 L66 -56 Z" fill="#ffd23f" stroke="#2b2140" stroke-width="3" stroke-linejoin="round"/>
+  <path d="M-66 -56 q11 12 22 0 q11 12 22 0 q11 12 22 0 q11 12 22 0 q11 12 22 0 q11 12 22 0" fill="#ff8f6b" stroke="#2b2140" stroke-width="3" stroke-linejoin="round"/>
+  <path d="M0 -104 V-122" stroke="#2b2140" stroke-width="3"/><path d="M0 -122 L18 -116 L0 -110 Z" fill="#5b7cfa" stroke="#2b2140" stroke-width="2.5" stroke-linejoin="round"/>
+  <rect x="-30" y="-40" width="60" height="22" rx="6" fill="#2b2350" stroke="#2b2140" stroke-width="3"/>
+  <text y="-24" text-anchor="middle" font-family="Jua, sans-serif" font-size="15" fill="#ffd23f">★ ★ ★</text>
+</g>
+<!-- 앞쪽 땅 -->
+<path d="M0 248 C90 236 200 240 390 250 V300 H0 Z" fill="#86d872" stroke="#2b2140" stroke-width="3"/>
+<path d="M0 262 C100 252 220 256 390 264" fill="none" stroke="#6cc35d" stroke-width="6" stroke-linecap="round"/>
+</svg>
