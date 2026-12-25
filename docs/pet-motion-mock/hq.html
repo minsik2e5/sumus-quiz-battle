@@ -1,0 +1,12 @@
+<!doctype html><html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>나비 고퀄 시안</title>
+<style>body{margin:0;font-family:"Noto Sans KR",system-ui,sans-serif;background:linear-gradient(#f3fbf7,#dff1e8);color:#16372d;min-height:100vh;text-align:center}h1{font-size:18px;margin:0;padding:18px 0 4px}p{margin:0;font-size:14px;color:#48665b}canvas{width:min(96vw,520px);aspect-ratio:1;touch-action:manipulation;cursor:pointer}button{font:700 15px inherit;border:1px solid #0a8a63;background:#fff;color:#0a8a63;border-radius:10px;padding:10px 14px;margin:4px}</style>
+<h1>나비 최종 · 스스로 움직여요</h1><p id="what"></p><canvas width="1040" height="1040"></canvas><div id="acts"></div>
+<script type="module">
+import { PetPlayer } from './engine/pet-live.js'; import { Stage } from './engine/pet-gl.js'; import { bestPlayer, zoneOf } from './engine/pet-puppet.js'; import { load, srcOf } from './stage.js';
+const c = document.querySelector('canvas'), info = await load('cat', 3), stage = new Stage(c), one = new URLSearchParams(location.search).get('step') === '1', pet = await bestPlayer(stage, info, { src: srcOf('cat', 3), dir: one ? 'parts/none' : 'parts/cat-3', seed: Date.now() & 0xffff, fallback: PetPlayer }), pad = 135, size = 770;
+window.pet = pet; document.getElementById('what').textContent = (pet.mesh ? '2단계: 임시 부분 그림' : '1단계: 지금 그림 한 장') + ' · 머리, 배, 꼬리를 눌러 보세요';
+c.onpointerdown = e => { const r = c.getBoundingClientRect(), p = v => (v * 1040 - pad) / size * 512; pet.motion.tap(zoneOf(p((e.clientX - r.left) / r.width), p((e.clientY - r.top) / r.height), info)); };
+const names = { tilt: '갸웃', look: '두리번', stretch: '기지개', flick: '꼬리 톡', sweep: '꼬리 휘두르기', wave: '손 인사', yawn: '하품' }; for (const k in names) if (pet.motion.table[k]) { const b = document.createElement('button'); b.textContent = names[k]; b.onclick = () => pet.motion.play(k); document.getElementById('acts').append(b); }
+const still = matchMedia('(prefers-reduced-motion: reduce)').matches; let last = 0; const paint = dt => { pet.update(dt); stage.clear(); pet.draw([pad, pad, size]); }; paint(1 / 60);
+if (!still) requestAnimationFrame(function loop(t) { if (last && !document.hidden) paint(Math.min(.05, (t - last) / 1000)); last = t; requestAnimationFrame(loop); });
+</script></html>

@@ -1,0 +1,31 @@
+<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>펫 움직임 시안</title><link rel="stylesheet" href="view.css"><style id="now"></style></head><body><main>
+<h1>펫 움직임 시안</h1><p>지금 그림 한 장을 코드로 휘어서 움직입니다. 오른쪽 펫의 머리를 문질러 보세요.</p>
+<div class="bar"><select id="pet" aria-label="펫"></select><select id="form" aria-label="단계"><option value="0">알</option><option value="1">아기</option><option value="2">성장</option><option value="3" selected>최종</option></select><button id="mark" aria-pressed="true">꼬리 · 귀 표시 쓰기</button></div>
+<div class="bar" id="scenes"></div>
+<div class="pair"><div class="card"><b>지금</b><div class="pet now"><img alt=""></div></div><div class="card after"><b>바꾼 뒤</b><div class="pet" id="live"><img alt=""></div></div></div>
+<p class="note" id="note" aria-live="off"></p>
+<h2>모든 펫 한꺼번에</h2><p>꼬리 · 귀 표시 없이 자동 움직임만 넣었습니다. 화면에 보일 때만 움직입니다.</p>
+<div class="bar"><select id="allform" aria-label="모음 단계"><option value="0">알</option><option value="1">아기</option><option value="2">성장</option><option value="3" selected>최종</option></select><button id="allgo" class="main">모두 보기</button><button id="hop">다 같이 폴짝</button></div><canvas id="all" hidden></canvas>
+<h2>표시 찍기</h2><p><a href="mark.html">꼬리 · 귀 · 머리 · 눈을 찍는 화면</a></p></main>
+<script type="module">
+import { ACTIVE_PET_KEYS, CHARACTERS } from '../../public/modules/core.js'; import { PetLive, PetPlayer } from './engine/pet-live.js'; import { Stage } from './engine/pet-gl.js'; import { LABEL, load, nowScene, NOW_CSS, srcOf } from './stage.js';
+const $ = id => document.getElementById(id), still = matchMedia('(prefers-reduced-motion: reduce)'); $('now').textContent = NOW_CSS; const MARKED = { cat: '나비', penguin: '펭이', gumiho: '미호' };
+const order = [...Object.keys(MARKED), ...ACTIVE_PET_KEYS.filter(k => !MARKED[k])]; $('pet').innerHTML = order.map(k => `<option value="${k}">${CHARACTERS[k].ko}${MARKED[k] ? ' (표시 있음)' : ''}</option>`).join('');
+$('scenes').innerHTML = Object.entries(LABEL).map(([k, v]) => `<button data-scene="${k}" aria-pressed="${k === 'idle'}">${v}</button>`).join('');
+let live, info, src, scene = 'idle', turn = 0; const now = document.querySelector('.now'), box = $('live');
+const pick = name => { scene = name; document.querySelectorAll('[data-scene]').forEach(b => b.setAttribute('aria-pressed', b.dataset.scene === name)); nowScene(now, info, src, name); live?.scene(name); };
+async function show() {
+  const my = ++turn, pet = $('pet').value, form = +$('form').value, i = await load(pet, form, $('mark').getAttribute('aria-pressed') !== 'true'); if (my !== turn) return; live?.end(); info = i; src = srcOf(pet, form); box.querySelector('img').src = src('');
+  live = new PetLive(box, info, { src, seed: Date.now() % 9999, onStill: why => why !== '끝' && ($('note').textContent = `지금 그림으로 돌아왔습니다: ${why}`) }); window.live = live; await live.ready; if (my === turn) pick(scene);
+}
+$('scenes').onclick = e => e.target.dataset.scene && pick(e.target.dataset.scene); $('pet').onchange = $('form').onchange = show; $('mark').onclick = e => { e.target.setAttribute('aria-pressed', e.target.getAttribute('aria-pressed') !== 'true'); show(); };
+let back = 0; const rub = e => { const r = box.getBoundingClientRect(); if (scene !== 'pet') pick('pet'); live?.touch(e.clientX - r.left, e.clientY - r.top); clearTimeout(back); back = setTimeout(() => pick('idle'), 1600); };
+box.parentNode.onpointerdown = rub; box.parentNode.onpointermove = e => (e.buttons || e.pointerType === 'mouse' && scene === 'pet' && back) && rub(e);
+setInterval(() => { if (live?.mode === 'live') $('note').textContent = `한 프레임 계산 · 그리기 명령 ${live.cost.toFixed(2)}ms${live.cap ? ' · 느려서 1초 30번으로 낮춤' : ''}`; }, 1000); show();
+// 모음: 캔버스 하나에 모두. 보일 때만 1초 30번
+let crowd = [], stage, raf = 0, last = 0, seen = false, gen = 0; const canvas = $('all'), place = () => { const cols = innerWidth < 600 ? 6 : 12, w = canvas.parentNode.clientWidth - 32, d = Math.min(2, devicePixelRatio), g = w / cols, rows = Math.ceil(ACTIVE_PET_KEYS.length / cols); canvas.width = w * d; canvas.height = rows * g * 1.08 * d; canvas.style.height = rows * g * 1.08 + 'px'; return i => [(i % cols + .08) * g * d, ((i / cols | 0) * 1.08 + .12) * g * d, g * .84 * d]; };
+const loop = t => { raf = seen && !document.hidden && !still.matches ? requestAnimationFrame(loop) : 0; if (t - last < 30) return; const dt = Math.min(.1, (t - last) / 1000); last = t; stage.clear(); for (const [p, b] of crowd) { p.update(dt); p.draw(b); } }, go = () => { if (stage && !raf && seen && !document.hidden) raf = requestAnimationFrame(loop); };
+new IntersectionObserver(([e]) => { seen = e.isIntersecting; go(); }).observe(canvas); addEventListener('visibilitychange', go);
+$('allgo').onclick = async () => { const my = ++gen, f = +$('allform').value; canvas.hidden = false; for (const [p] of crowd) p.end(); crowd = []; const at = place(); stage ||= new Stage(canvas); for (const [i, k] of ACTIVE_PET_KEYS.entries()) { const p = new PetPlayer(stage, await load(k, f, true), { src: srcOf(k, f), seed: i * 31 + 3 }); await p.start(); if (my !== gen) return p.end(); crowd.push([p, at(i)]); go(); } };
+$('hop').onclick = () => crowd.forEach(([p], i) => setTimeout(() => p.motion.hop(1), i * 14));
+</script></body></html>
