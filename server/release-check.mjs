@@ -116,6 +116,7 @@ import { runDanwonMiddleChecks } from './danwon-middle-check.mjs';
 import { runNeEtymChecks } from './ne-etym-check.mjs';
 import { runTeacherExamsChecks } from './teacher-exams-check.mjs'; // V13.264 선생님이 낸 시험 · 과제(학생 화면) · 선생님 화면 버그
 import { runElementaryChecks } from './elementary-check.mjs'; // V13.262 초등부 · 예비중1 · 중1
+import { runCoinsRecordsChecks } from './coins-records-check.mjs'; // V13.263 코인 · 기록 지키기
 import { runStudentTidyChecks } from './student-tidy-check.mjs';
 import { runRewardEventChecks } from './reward-event-check.mjs';
 import { runDungeonRewardChecks } from './dungeon-reward-check.mjs';
@@ -1687,6 +1688,7 @@ await runPlaygroundMenuChecks(assert);
     await runDanwonMiddleChecks(assert, expectStatus); // V13.250 단원중 · 중2 동아(윤정미) 7 · 8과
     await runNeEtymChecks(assert, expectStatus); // V13.253 공용 단어장 능률VOCA 어원편 3,001단어(고등부 · 예비고1)
     await runElementaryChecks(assert, expectStatus); // V13.262 초등부(SUMUS 초등: 초5 · 초6 · 예비중1) · 예비중1 1800 · 예비중1 → 중1
+    await runCoinsRecordsChecks(assert, expectStatus); // V13.263 요청 번호 · 미니게임 다시 보내기 · 객관식 정답 하나 · 500문제 넘는 연습 · 숨길 답 · 업데이트 미루기
     await runStudentTidyChecks(assert); // V13.251 학생 화면 정리(영어 꼬리표 · 단어 학습 고르기 두 겹 · 반복 카드)
     await runRewardEventChecks(assert, expectStatus);
     await runDungeonRewardChecks(assert, expectStatus);

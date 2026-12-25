@@ -14,7 +14,7 @@ const marketOpen = state => MARKET_OPEN || state.market?.open === true;
 import { rpsView, rpsPlay, rpsCash, openEgg } from './rewards.mjs';
 import { yabawiView, yabawiDeal, yabawiPick, yabawiCash, yabawiLine } from './yabawi.mjs';
 import { logActivity, activityOf, activityOverview, lastActiveAt } from './activity.mjs';
-import { tidyProfileLogs, rewardIncome, attendanceCoins, attendanceView, checkIn, gachaView, luckyView, pullLucky, addBonus, bonusRecords, careView, petCare, botStart, botFinish, botView, monsterStart, monsterFinish, monsterView, monsterScope, examReward, unpaidTitles, payTitles, giveGift, giftsWaiting, openGifts, legendEggView, grantLegendEgg, legendEggOpen, legendEggBuy, seriesEggView, seriesEggBuy } from './rewards.mjs';
+import { findReceipt, keepReceipt, tidyProfileLogs, rewardIncome, attendanceCoins, attendanceView, checkIn, gachaView, luckyView, pullLucky, addBonus, bonusRecords, careView, petCare, botStart, botFinish, botView, monsterStart, monsterFinish, monsterView, monsterScope, examReward, unpaidTitles, payTitles, giveGift, giftsWaiting, openGifts, legendEggView, grantLegendEgg, legendEggOpen, legendEggBuy, seriesEggView, seriesEggBuy } from './rewards.mjs';
 import { DAY_MS, rankingWeek, gradeOf, sameGradeBand, rankGrade, battleStreaks, createCompetition, leagueStandings, isRankedStudent, isPrivate, setUnitCounter, setRangeCounter } from './competition.mjs';
 import { schoolLeague, myTeamKey } from './school-league.mjs';
 import { createTournament, tournamentRanges, tournamentHasSchool, decideMatch, findMatch, playerMatch, eliminatedIn, roundLabel, tournamentPrizes, TOURNAMENT_MIN_PLAYERS, TOURNAMENT_MAX_PLAYERS, TOURNAMENT_PRIZES } from './tournament.mjs';
@@ -36,7 +36,7 @@ import { gangseoSepMockBook } from './gangseo-sep-mock.mjs';
 import { danwonSepMockBook } from './danwon-sep-mock.mjs';
 import { danwon2SepMockBook } from './danwon2-sep-mock.mjs';
 import { prehigh1Book } from './prehigh1-vocab.mjs'; // V13.249 원일중 예비고1 1800단어
-import { sharedRangeWords, sharedWordById, visibleSharedWord, visibleSharedBooks, allSharedWords, sharedBooksForClient, sharedUnitPayload, sharedBookById, isSharedCode, kindOf, keepKind, schoolHasPrehigh } from './shared-books.mjs'; // V13.253 공용 단어장(능률VOCA 어원편)
+import { sharedRangeWords, sharedWordById, visibleSharedWord, visibleSharedBooks, allSharedWords, sharedBooksForClient, sharedUnitPayload, sharedBookById, isSharedCode, kindOf, keepKind, schoolHasPrehigh, SHARED_BOOKS } from './shared-books.mjs'; // V13.253 공용 단어장(능률VOCA 어원편)
 import { danwonMiddleBooks } from './danwon-middle-vocab.mjs'; // V13.250 단원중 중2 기말 동아(윤정미) 7 · 8과
 import { schoolClassAllowed, schoolGrades, schoolClasses, DIVISIONS, divisionLabel, crossDivisionMove } from '../public/modules/school-classes.js';
 import { bookForSchool } from './book-reach.mjs'; // V13.262 1800 단어장을 예비중1도 함께 본다(책 복사 없이)
@@ -204,6 +204,11 @@ const normalizeDisputeAnswer = value => String(value ?? '').normalize('NFKC').to
 // records may still point at them.
 const findWord = (state, wordId) => allBooks(state).flatMap(book => book.words || []).find(word => word.id === wordId)
   || ybmKimRetiredWords.find(word => word.id === wordId) || sharedWordById(wordId); // V13.253 공용 단어장
+// V13.263 객관식 보기(core.js buildQuestion): 허용한 뜻까지 보고 겹치는 단어를 빼고, 범위에 보기가 모자랄 때만 같은 책에서 채운다.
+const choiceOptions = (state, word) => ({
+  aliasesOf: id => state.meaningAliases?.[id] || [],
+  fill: () => [...allBooks(state), ...SHARED_BOOKS].find(book => (book.words || []).some(w => w.id === word.id))?.words || []
+});
 const addMeaningAlias = (state, wordId, alias, { source = 'teacher', created_by = null } = {}) => {
   const value = str(alias, 80);
   if (!value) fail('허용할 뜻을 입력해주세요.');
@@ -1366,8 +1371,28 @@ const MUTATING_WITHOUT_METHOD_CHECK = /^\/(?:logout|practice\/[^/]+\/(?:answer|n
 export async function service(state, method, path, body, token, options = {}) {
   const gate = teacherGate(state, method, path, token);
   const out = await serviceRoutes(state, method, path, body, token, options);
-  if (gate) recordTeacherAction(state, gate, { method, path, body, out });
+  if (gate && !out?.again) recordTeacherAction(state, gate, { method, path, body, out });
   if (gate && method !== 'GET') clearResultsCache(); // V13.261 결과 화면(1분 캐시)이 선생님이 고친 것(재채점 · 이의제기 · 시험 만들기)을 바로 보이게
+  return out;
+}
+// V13.263 코인 · 선물을 쓰는 요청은 화면이 만든 요청 번호(rid)마다 한 번만 처리한다. 응답이 끊겨 같은 번호로 다시 오면 코인을 다시 빼지
+// 않고 그때의 결과를 돌려준다(keepReceipt). 영수증은 그 계정에 최근 ONCE_KEEP개, 결과 칸만(프로필 · 잔액 같은 화면 값은 지금 것으로 다시 만든다).
+// 여러 명 반 옮기기(move)는 두 번 해도 같은 결과라 영수증을 남기지 않는다.
+const ONCE_PATHS = new Set(['/shop/egg', '/shop/streak-guard', '/legend-egg/open', '/legend-egg/buy', '/lucky/pull', '/runner/upgrade', '/hunt/exchange', '/reel/exchange', '/market/trade', '/teacher/gifts', '/teacher/students/bulk', '/teacher/todo/cheer']);
+const ONCE_KEEP = 5;
+const ONCE_LIVE = {
+  profile: (state, p) => publicProfile(p), stats: (state, p) => stats(state, p), points_balance: (state, p) => coinBalance(state, p),
+  hunt: (state, p) => huntView(p), reel: (state, p) => reelView(p), runner: (state, p) => runnerView(p, Date.now()), lucky: (state, p) => luckyView(p),
+  series_egg: (state, p) => seriesEggView(p), legend_egg: (state, p) => legendEggView(p), streak_guard: (state, p) => guardView(mySessions(state, p.id), p.streak_guard),
+  market: (state, p) => marketView(state, p, coinBalance(state, p)), gifts_sent: (state, p) => (p.gifts_sent || []).slice(-10).reverse()
+};
+async function once(state, p, path, rid, run) {
+  const seen = findReceipt(p.once, path, rid);
+  if (seen) return { ...seen.r, ...Object.fromEntries(seen.live.map(key => [key, ONCE_LIVE[key](state, p)])), again: true };
+  const out = await run(), box = p.once ||= {}, entries = Object.entries(out);
+  keepReceipt(box, path, rid, Object.fromEntries(entries.filter(([key]) => !ONCE_LIVE[key] && key !== 'legend_news' && !key.startsWith('_'))), Date.now());
+  box.done.at(-1).live = entries.map(([key]) => key).filter(key => ONCE_LIVE[key]);
+  box.done = box.done.slice(-ONCE_KEEP);
   return out;
 }
 async function serviceRoutes(state, method, path, body, token, options = {}) {
@@ -1454,6 +1479,10 @@ async function serviceRoutes(state, method, path, body, token, options = {}) {
   const p = state.profiles.find(p => p.id === auth?.user_id && p.active);
   if (!p) fail('다시 로그인해주세요.', 401);
   if (path === '/logout') { state.tokens = state.tokens.filter(t => t !== auth); return { ok: true, _clearCookie: true }; }
+  if (method === 'POST' && ONCE_PATHS.has(path) && body?.action !== 'move' && /^[a-z0-9-]{8,40}$/i.test(String(body?.rid || ''))) {
+    const { rid, ...rest } = body;
+    return once(state, p, path, String(rid), () => serviceRoutes(state, method, path, rest, token, options));
+  }
   const teacher = p.role === 'teacher';
   if (path === '/bootstrap') {
     const studentSchool = schoolForProfile(state, p);
@@ -1472,9 +1501,10 @@ async function serviceRoutes(state, method, path, body, token, options = {}) {
     // V13.247 학교를 옮긴 학생(예: 단원고 → 단원고2): 코인 · 경험치 · 레벨 · 연속 학습은 사람마다라 전 학교 연습도 센다
     // (서버가 코인을 쓸 때 세는 것과 같게). 연습 기록 목록 · 결과 분석은 범위 이름이 학교마다라 지금 학교 것만(위 sessions).
     // 학교를 옮긴 적 없는 학생은 다른 학교 기록이 없어 전과 같다.
+    // V13.263 부를 넘어 옮긴 학생(예비중1 → 중1)의 옛 부 기록도 센다(옛 기록의 division은 그대로 elementary라 빠져서 0으로 보였다).
     const carried = new Map();
     for (const s of state.sessions) {
-      if (s.division !== selectedDivision || !s.school_id || sameSchool(s, selectedSchool) || !(teacher ? studentIds.has(s.student_id) : s.student_id === p.id)) continue;
+      if (!s.school_id || (s.division === selectedDivision && sameSchool(s, selectedSchool)) || !(teacher ? studentIds.has(s.student_id) : s.student_id === p.id)) continue;
       if (!carried.has(s.student_id)) carried.set(s.student_id, []);
       carried.get(s.student_id).push(s);
     }
@@ -1525,7 +1555,7 @@ async function serviceRoutes(state, method, path, body, token, options = {}) {
       // 학생별 이번 주 · 지난주 · 마지막 학습은 session_digest, 전체 기록은 결과 분석 탭의 GET /teacher/records.
       profiles: teacher ? studentProfiles.map(s => ({ ...teacherStudentRow(s, stats(state, s, statSessions(s.id, sessionsByStudent.get(s.id) || []), battlesByStudent)), active_at: lastActiveAt(s) })) : [],
       sessions: teacher ? homeSessions(sessions, dayKey, now).map(sessionSummary) : sessions.map(hydrateSession), exams: visibleExams,
-      session_digest: teacher ? sessionDigest(sessions, now) : null,
+      session_digest: teacher ? sessionDigest(carried.size ? [...sessions, ...[...carried.values()].flat()] : sessions, now) : null,
       sessions_scope: teacher ? 'home' : 'all',
       assignments: state.assignments.filter(a => teacher ? sameSchool(a, selectedSchool) : (a.class_name === p.class_name && sameSchool(a, studentSchool) && a.active)),
       attempts: attempts.map(a => attemptSummary(a, state, p)), server_time: Date.now(),
@@ -3508,7 +3538,7 @@ async function serviceRoutes(state, method, path, body, token, options = {}) {
     if (Date.now() < e.available_at || Date.now() >= e.due_at) fail('응시 가능한 시간이 아닙니다.');
     if (state.examAttempts.filter(a => a.exam_id === e.id && a.student_id === p.id).length >= e.max_attempts) fail('응시 횟수를 모두 사용했습니다.');
     const words = scopedWords(state, e.school_id, e.range_codes, examWordGrade(e.class_name)), chosen = shuffle(words).slice(0, e.question_count);
-    const a = { id: id(), exam_id: e.id, student_id: p.id, status: 'active', started_at: Date.now(), deadline: Math.min(Date.now() + e.duration_sec * 1000, e.due_at), questions: chosen.map(w => buildQuestion(w, e.exam_type, words)), keys: chosen, answers: {}, revision: 0, lease: id() };
+    const a = { id: id(), exam_id: e.id, student_id: p.id, status: 'active', started_at: Date.now(), deadline: Math.min(Date.now() + e.duration_sec * 1000, e.due_at), questions: chosen.map(w => buildQuestion(w, e.exam_type, words, choiceOptions(state, w))), keys: chosen, answers: {}, revision: 0, lease: id() };
     state.examAttempts.push(a); return { attempt: attemptView(a, state, p), exam: e, server_time: Date.now() };
   }
   if (/^\/sessions\/[^/]+$/.test(path) && method === 'GET') {
@@ -3787,7 +3817,7 @@ function nextPractice(x, state, preparePreview = true) {
   if (!word) { x.retry = x.retry.filter(r => words.some(w => w.id === r.id)); word = choosePracticeWord(words, state.mastery[x.student_id] || {}, { ...x, retry: [] }); isRetry = false; }
   if (!x.seen.includes(word.id)) x.seen.push(word.id);
   const mode = x.mode === 'mixed' ? shuffle(Object.keys(PRACTICE_TYPES).filter(k => k !== 'mixed'))[0] : x.mode;
-  x.question = buildQuestion(word, mode, words); x.question_id = id(); x.question_is_retry = isRetry; x.feedback = null;
+  x.question = buildQuestion(word, mode, words, choiceOptions(state, word)); x.question_id = id(); x.question_is_retry = isRetry; x.feedback = null;
   startQuestionTimer(x, mode);
   if (preparePreview) prepareNextPreview(x, state);
 }
@@ -3894,6 +3924,18 @@ function practiceReward(x, state, endedAt, answeredCount, perfect, { complete = 
   return { points, breakdown };
 }
 
+// V13.263 답 상세(answer_records)는 최근 500개만 남긴다. 500문제가 넘는 연습에서 앞에 푼 답을 미응답으로 세지 않게, 빠진 답은 점수 칸
+// (score_total · score_correct)으로 센다.
+function answerCounts(x, scoreTotal, scoreCorrect) {
+  const records = x.answer_records || [];
+  const answeredCount = Math.min(scoreTotal, Math.max(records.length, Number(x.score_total || 0)));
+  const dropped = Math.max(0, answeredCount - records.length);
+  const droppedCorrect = Math.min(dropped, Math.max(0, scoreCorrect - records.filter(item => item.correct).length));
+  const wrongCount = records.filter(item => item.correct === false && !item.regraded && !item.timed_out).length + dropped - droppedCorrect;
+  const timedOutCount = records.filter(item => item.timed_out && !item.regraded).length;
+  return { answeredCount, wrongCount, unansweredCount: Math.max(0, scoreTotal - answeredCount) + timedOutCount };
+}
+
 // `natural`: the practice ended by itself (every word done). A practice closed by the
 // student midway, by the 3-day clean-up or by a school change pays no coins.
 // `staleAt`: closed by the 3-day clean-up; the record is dated at the last answer.
@@ -3909,19 +3951,17 @@ function finishPractice(x, state, autoSubmitted = false, { natural = false, stal
   const scoreCorrect = Math.min(scoreTotal, Number(x.score_correct || 0));
   const score = Math.round(scoreCorrect / scoreTotal * 100);
   const answerRecords = (x.answer_records || []).map(item => ({ ...item }));
-  const wrongCount = answerRecords.filter(item => item.correct === false && !item.regraded && !item.timed_out).length;
-  const timedOutCount = answerRecords.filter(item => item.timed_out && !item.regraded).length;
-  const unansweredCount = Math.max(0, scoreTotal - answerRecords.length) + timedOutCount;
+  const { answeredCount, wrongCount, unansweredCount } = answerCounts(x, scoreTotal, scoreCorrect);
   const perfect = score === 100 && wrongCount === 0 && unansweredCount === 0;
   // A timer that ran out counts as finished only with at least half of the words answered.
-  const complete = !staleAt && (natural || answerRecords.length >= scoreTotal || (autoSubmitted && answerRecords.length * 2 >= scoreTotal));
+  const complete = !staleAt && (natural || answeredCount >= scoreTotal || (autoSubmitted && answeredCount * 2 >= scoreTotal));
   // V13.142: the event in effect when the practice ended (server time). Coins: see practiceReward.
   // 경험치 goes up only for a practice finished to its end (a practice left midway keeps its own 경험치).
   const student = state.profiles.find(item => item.id === x.student_id);
   const event = answerRecords.length ? activeEventFor(state, student, endedAt) : null;
-  const reward = practiceReward(x, state, endedAt, answerRecords.length, perfect, { complete, correct: scoreCorrect, event });
+  const reward = practiceReward(x, state, endedAt, answeredCount, perfect, { complete, correct: scoreCorrect, event });
   // V13.173 끝난 연습만 한 줄(답마다 쓰는 빠른 길에는 쓰지 않는다). 정리로 닫는 연습(staleAt)은 남기지 않는다.
-  if (student && !staleAt && answerRecords.length) logActivity(student, x.run_mode === 'test' ? 'test' : 'practice', `${x.run_mode === 'test' ? '실전시험' : '연습'} ${answerRecords.length}문제 · ${score}점`, endedAt);
+  if (student && !staleAt && answerRecords.length) logActivity(student, x.run_mode === 'test' ? 'test' : 'practice', `${x.run_mode === 'test' ? '실전시험' : '연습'} ${answeredCount}문제 · ${score}점`, endedAt);
   const xpBonus = complete ? eventXp(event, Number(x.xp || 0)) : 0;
   const eventCoin = (reward.breakdown || []).find(item => item.event)?.points || 0;
   x.xp = Number(x.xp || 0) + xpBonus;
@@ -3945,7 +3985,7 @@ function finishPractice(x, state, autoSubmitted = false, { natural = false, stal
     correct: scoreCorrect,
     total: scoreTotal,
     attempts_total: x.total,
-    answered_count: answerRecords.length,
+    answered_count: answeredCount,
     score,
     wrong_count: wrongCount,
     unanswered_count: unansweredCount,
@@ -4016,9 +4056,7 @@ function practiceView(x, state) {
   const hideTestScore = x.run_mode === 'test' && !x.finished;
   const practiceKeys = x.run_mode !== 'test' && x.timer_mode !== 'question';
   const answerRecords = x.answer_records || [];
-  const wrongCount = answerRecords.filter(item => item.correct === false && !item.regraded && !item.timed_out).length;
-  const timedOutCount = answerRecords.filter(item => item.timed_out && !item.regraded).length;
-  const unansweredCount = Math.max(0, scoreTotal - answerRecords.length) + timedOutCount;
+  const { wrongCount, unansweredCount } = answerCounts(x, scoreTotal, scoreCorrect);
   const perfect = x.finished && score === 100 && wrongCount === 0 && unansweredCount === 0;
   return {
     id: x.id, school: x.school, mode: x.mode, run_mode: x.run_mode || 'practice', target: x.target,

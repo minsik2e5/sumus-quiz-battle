@@ -1,4 +1,4 @@
-import { api, esc, num, toast, modal, buttonBusy } from './ui.js';
+import { api, apiOnce, esc, num, toast, modal, buttonBusy } from './ui.js';
 import { coin } from './emblems.js';
 import { STREAK_GUARD, dayNum } from './streak-guard.js';
 
@@ -86,7 +86,7 @@ export function openGuardSheet(A, onChange) {
     }
     buttonBusy(b);
     try {
-      const r = await api('/shop/streak-guard', {});
+      const r = await apiOnce('/shop/streak-guard', {});
       A.data.stats.streak_guard = r.streak_guard;
       A.data.stats.points_balance = r.points_balance;
       document.querySelectorAll('.coin-chip-v1366 b').forEach(x => { x.textContent = num(r.points_balance); });
