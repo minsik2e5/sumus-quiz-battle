@@ -1148,6 +1148,8 @@ function petSummary(ctx, profile) {
 }
 // V13.66 tournament as the app draws it: the bracket with names, which matches are being
 // played, and for a student their own next match.
+// V13.264 취소 · 승자 지정: 관리자, 대회를 만든 선생님, 참가 학교를 모두 맡은 선생님만(보기 · TV는 한 학교만 맡아도 된다).
+const canManageTournament = (p, t) => isAdmin(p) || t.teacher_id === p.id || (t.school_ids || [t.school_id]).every(id => p.school_ids?.includes(id));
 function tournamentView(state, ctx, t, viewer, now = Date.now()) {
   // V13.198 학교별 단어 대회는 이름 옆에 학교를 보인다.
   const multi = !!t.school_ranges, schoolName = x => multi ? schoolForProfile(state, x)?.name || '' : undefined;
@@ -1169,6 +1171,7 @@ function tournamentView(state, ctx, t, viewer, now = Date.now()) {
     schools: multi ? Object.keys(t.school_ranges).map(id => state.schools.find(s => s.id === id)?.name || '') : null,
     champion: person(t.champion), runner_up: person(t.runner_up),
     rounds: t.rounds.map(round => ({ label: roundLabel(round.length), matches: round.map(m => ({ id: m.id, a: person(m.a), b: person(m.b), winner: m.winner || null, by: m.by || null, draws: Number(m.draws || 0), live: open.get(m.id)?.status || null })) })),
+    ...(viewer.role === 'teacher' ? { can_manage: canManageTournament(viewer, t) } : {}),
     me: viewer.role === 'student' ? { match, out: eliminatedIn(t, viewer.id), champion: t.champion === viewer.id } : null
   };
 }
@@ -1746,7 +1749,7 @@ async function serviceRoutes(state, method, path, body, token, options = {}) {
         return pending.get(id) || 0;
       }
     };
-    if (path === '/teacher/results') return { ...resultsList(state, p, deps, { school: scope || 'all' }), server_time: Date.now() };
+    if (path === '/teacher/results') return { ...resultsList(state, p, deps, { school: scope || 'all', older: body?.older === '1', page: body?.page }), server_time: Date.now() };
     const item = resultItem(state, p, deps, decodeURIComponent(path.slice('/teacher/results/'.length)));
     if (!item) fail('시험 결과를 찾을 수 없어요.', 404);
     return { ...item, server_time: Date.now() };
@@ -3085,6 +3088,7 @@ async function serviceRoutes(state, method, path, body, token, options = {}) {
     requireRole(p, 'teacher');
     const t = (state.tournaments || []).find(x => x.id === tournamentRoute[1] && p.school_ids?.some(id => tournamentHasSchool(x, id)));
     if (!t) fail('대회를 찾지 못했어요.', 404);
+    if (!canManageTournament(p, t)) fail('다른 학교가 함께하는 대회예요. 대회를 만든 선생님이나 관리자만 바꿀 수 있어요.', 403);
     if (t.status !== 'active') fail('이미 끝난 대회예요.', 409);
     const now = Date.now();
     const waiting = (state.battles || []).filter(b => b.tournament_id === t.id && b.status === 'waiting');
@@ -3445,7 +3449,7 @@ async function serviceRoutes(state, method, path, body, token, options = {}) {
     const targetClass = str(body.class_name, 30);
     if (!str(body.title) || !targetClass) fail('제목과 대상을 입력해주세요.');
     if (path === '/assignments' && !divisionClassAllowed(school, targetClass)) fail(`${divisionLabel(school.division)} 반을 선택해주세요.`);
-    if (path === '/exams' && !examClassAllowed(school, targetClass)) fail(school.division === 'high' ? '학교 전체 또는 고등부 반을 선택해주세요.' : '중등부 반을 선택해주세요.');
+    if (path === '/exams' && !examClassAllowed(school, targetClass)) fail(school.division === 'high' ? '학교 전체 또는 고등부 반을 선택해주세요.' : `${divisionLabel(school.division)} 반을 선택해주세요.`);
     const words = scopedWords(state, school.id, body.range_codes, path === '/exams' ? examWordGrade(targetClass) : targetClass);
     const due = Number(body.due_at); if (!Number.isFinite(due) || due <= Date.now()) fail('마감 시간을 확인해주세요.');
     const common = { id: id(), teacher_id: p.id, title: str(body.title), class_name: targetClass, division: school.division, school_id: school.id, school: school.name, range_codes: [...new Set(body.range_codes.map(String))], book_id: words[0].book_id, active: true, created_at: Date.now(), due_at: due };
@@ -3483,7 +3487,7 @@ async function serviceRoutes(state, method, path, body, token, options = {}) {
     if (!locked) {
       const ranges = body.range_codes !== undefined ? [...new Set((body.range_codes || []).map(String))] : e.range_codes;
       const targetClass = body.class_name !== undefined ? str(body.class_name, 30) : e.class_name;
-      if (!examClassAllowed(school, targetClass)) fail(school.division === 'high' ? '학교 전체 또는 고등부 반을 선택해주세요.' : '중등부 반을 선택해주세요.');
+      if (!examClassAllowed(school, targetClass)) fail(school.division === 'high' ? '학교 전체 또는 고등부 반을 선택해주세요.' : `${divisionLabel(school.division)} 반을 선택해주세요.`);
       const words = scopedWords(state, school.id, ranges, examWordGrade(targetClass));
       if (body.class_name !== undefined) e.class_name = targetClass;
       if (body.range_codes !== undefined) { e.range_codes = ranges; e.book_id = words[0].book_id; }

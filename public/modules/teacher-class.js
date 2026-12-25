@@ -104,7 +104,7 @@ function stepConfirm(A, w) {
   const r = wizardRanges(A, w);
   const name = w.kind === 'exam' ? '시험 이름' : '과제명';
   const lines = w.kind === 'exam'
-    ? [['대상', `${A.school} · ${classLabel(w.class_name)} · ${num(targetCount(A, w.class_name))}명`], ['범위', `${r.selected.map(c => rangeLabel(A.school, c)).join(' · ')} · ${num(r.total)}단어`], ['문제', `${w.question_count === 'all' ? `단어 전체 (${num(r.total)}문제)` : `${num(w.question_count)}문제`} · ${EXAM_TYPES[w.exam_type]?.label}`], ['시간 · 기간', `${num(w.minutes)}분 · ${w.available.replace('T', ' ')} ~ ${w.due.replace('T', ' ')}`]]
+    ? [['대상', `${A.school} · ${classLabel(w.class_name)} · ${num(targetCount(A, w.class_name))}명`], ['범위', `${r.selected.map(c => rangeLabel(A.school, c)).join(' · ')} · ${num(r.total)}단어`], ['문제', `${w.question_count === 'all' ? `단어 전체 (${num(r.total)}문제)` : `${num(r.questions)}문제`} · ${EXAM_TYPES[w.exam_type]?.label}`], ['시간 · 기간', `${num(w.minutes)}분 · ${w.available.replace('T', ' ')} ~ ${w.due.replace('T', ' ')}`]]
     : [['반', `${A.school} · ${w.class_name} · ${num(targetCount(A, w.class_name))}명`], ['범위', `${r.selected.map(c => rangeLabel(A.school, c)).join(' · ')} · ${num(r.total)}단어`], ['목표', `${num(w.target_questions)}문제`], ['마감', `${w.due_date} 23:59까지`]];
   const extra = w.kind === 'exam' ? `<div class="wz-3col"><label class="wz-f"><span>통과 점수</span><input type="number" min="0" max="100" data-wz-field="passing_score" value="${esc(w.passing_score)}"></label><label class="wz-f"><span>응시 가능 횟수</span><input type="number" min="1" max="10" data-wz-field="max_attempts" value="${esc(w.max_attempts)}"></label>
       <label class="wz-check"><input type="checkbox" data-wz-field="release_result" ${w.release_result ? 'checked' : ''}><span>제출 후 결과 공개<small>점수와 정답을 학생이 볼 수 있어요</small></span></label></div>` : '';
@@ -119,7 +119,8 @@ export function wizardPayload(A, w = A.wz) {
   const range_codes = withKind(A, r.selected);
   const title = String(w.title || '').trim() || autoTitle(A, w);
   if (w.kind === 'asg') return { path: '/assignments', body: { school_id: A.data.profile.active_school_id, title, class_name: w.class_name, target_questions: Number(w.target_questions), range_codes, due_at: new Date(w.due_date + 'T23:59:59').getTime() } };
-  return { path: '/exams', body: { title, school: A.school, range_codes, class_name: w.class_name, exam_type: w.exam_type, question_count: w.question_count === 'all' ? 'all' : Number(w.question_count),
+  return { path: '/exams', body: { title, school: A.school, range_codes, class_name: w.class_name, exam_type: w.exam_type, question_count: w.question_count === 'all' || (r.total && Number(w.question_count) >= r.total) ? 'all' : Number(w.question_count), // V13.264 단어가 문제 수보다 적으면 있는 단어 전부
+   
     duration_sec: Number(w.minutes) * 60, passing_score: Number(w.passing_score), max_attempts: Number(w.max_attempts), available_at: new Date(w.available).getTime(), due_at: new Date(w.due).getTime(), release_result: !!w.release_result } };
 }
 
