@@ -1,0 +1,45 @@
+<!doctype html><html lang="ko"><meta charset="utf-8"><title>펫 움직임 영상 찍기</title>
+<style>*{box-sizing:border-box}body{margin:0;width:1280px;height:720px;overflow:hidden;font-family:"Noto Sans KR","Noto Sans CJK KR",system-ui,sans-serif;background:#eaf6f0;color:#16372d}
+.half{position:absolute;top:0;bottom:0;width:640px;background:radial-gradient(70% 44% at 50% 82%,#c9e8da,#0000 72%),linear-gradient(#f3fbf7,#dff1e8)}.half+.half{left:640px;border-left:2px solid #fff}
+.tag{position:absolute;top:26px;left:32px;font-weight:800;font-size:26px}.half.after .tag{color:#0a8a63}.pet{position:absolute;left:70px;top:120px;width:500px;height:500px}.pet img{width:100%;height:100%;display:block}
+.now .pet{filter:drop-shadow(0 12px 13px rgba(27,60,50,.12))}.cap{position:absolute;left:0;right:0;bottom:24px;text-align:center;font-weight:800;font-size:28px;z-index:5}
+.finger{position:absolute;width:46px;height:46px;border-radius:50%;margin:-23px;background:#fff8;border:3px solid #0a8a63;z-index:4;opacity:0}canvas.all{position:absolute;inset:0}
+.name{position:absolute;bottom:88px;width:420px;text-align:center;font-weight:800;font-size:26px}</style><style id="now"></style><body></body>
+<script type="module">
+import { PetLive, PetPlayer, PADDING } from './engine/pet-live.js'; import { Stage } from './engine/pet-gl.js'; import { load, srcOf, NOW_CSS, LABEL } from './stage.js';
+const q = new URLSearchParams(location.search), type = q.get('type') || 'pet', pet = q.get('pet') || 'cat', form = +(q.get('form') ?? 3), B = document.body; document.getElementById('now').textContent = NOW_CSS; let t = 0;
+const wait = img => img.decode().catch(() => {}); const cssClock = ms => { for (const a of document.getAnimations()) { a.pause(); a.currentTime = ms - (a._from ??= ms === 0 ? 0 : ms); } };
+const ease = x => x < 0 ? 0 : x > 1 ? 1 : x * x * (3 - 2 * x);
+async function duo() { // 전 / 후. 장면표: [시작 초, 장면]
+  const plan = q.get('plan') ? JSON.parse(q.get('plan')) : [[0, 'idle'], [5, 'pet'], [8.2, 'eat'], [11, 'sad'], [13.6, 'cheer']], src = srcOf(pet, form), info = await load(pet, form);
+  B.innerHTML = `<div class="half before"><div class="tag">지금</div><div class="now"><div class="pet"><img src="${src('')}"></div></div><i class="finger"></i></div><div class="half after"><div class="tag">바꾼 뒤</div><div class="pet"><img src="${src('')}"></div><i class="finger"></i></div><div class="cap"></div>`;
+  const now = B.querySelector('.now'), img = now.querySelector('img'), cap = B.querySelector('.cap'), box = B.querySelector('.after .pet'), pics = {}; for (const p of ['', 'happy', 'eat', 'sad', 'cheer']) { pics[p] = new Image(); pics[p].src = src(p); await wait(pics[p]); }
+  const live = new PetLive(box, info, { src, manual: true, force: true, gl: { preserveDrawingBuffer: true }, seed: +(q.get('seed') || 7) }); await live.ready; for (const p of ['happy', 'eat', 'sad', 'cheer']) await live.player.card(p);
+  let at = -1, poke = -9; window.live = live;
+  return async dt => {
+    t += dt; const i = plan.findLastIndex(p => p[0] <= t + 1e-6), name = plan[i][1];
+    if (i !== at) { at = i; cap.textContent = LABEL[name]; await live.scene(name); const P = { pet: 'happy', eat: 'eat', sad: 'sad', cheer: 'cheer' }[name] || ''; img.src = pics[P].src; await wait(img); poke = ['pet', 'cheer', 'eat'].includes(name) ? t : -9; }
+    now.classList.toggle('poke', t - poke < .7);
+    const fingers = B.querySelectorAll('.finger'), on = t - plan[i][0]; if (name === 'pet') { const x = 300 + Math.sin(on * 3.1) * 105, y = 84 + Math.cos(on * 6.2) * 10; live.touch(x, y); fingers.forEach(f => { f.style.left = 70 + x + 'px'; f.style.top = 120 + y + 'px'; f.style.opacity = ease(on * 4); }); } else fingers.forEach(f => { f.style.opacity = 0; });
+    for (const a of document.getAnimations()) { a.pause(); a.currentTime = (t - poke < .7 ? t - poke : t) * 1000; }
+    live.paint(dt);
+  };
+}
+async function evo() { // 세 마리 나란히(단계 셋 또는 펫 셋)
+  const trio = (q.get('trio') || [1, 2, 3].map(f => `${pet}-${f}`).join()).split(',').map(n => [n.split('-')[0], +n.split('-')[1]]), names = (q.get('names') || '아기,성장,최종').split(',');
+  B.innerHTML = trio.map(([p, f], i) => `<div class="pet" style="left:${20 + i * 420}px;top:150px;width:400px;height:400px"><img src="${srcOf(p, f)('')}"></div><div class="name" style="left:${10 + i * 420}px">${names[i]}</div>`).join('') + '<div class="cap"></div><div class="tag">' + (q.get('tag') || '같은 움직임 코드, 단계마다 표시만 다름') + '</div>';
+  B.style.background = 'radial-gradient(90% 40% at 50% 76%,#c9e8da,#0000 72%),linear-gradient(#f3fbf7,#dff1e8)';
+  const list = []; for (const [i, box] of [...B.querySelectorAll('.pet')].entries()) { const l = new PetLive(box, await load(...trio[i]), { src: srcOf(...trio[i]), manual: true, force: true, gl: { preserveDrawingBuffer: true }, seed: 5 + i * 9 }); await l.ready; list.push(l); }
+  const plan = q.get('trio') ? [[0, 'idle']] : [[0, 'idle'], [4.5, 'pet'], [6.8, 'eat'], [9, 'sad'], [11.2, 'cheer']]; let at = -1; window.list = list;
+  return async dt => { t += dt; const i = plan.findLastIndex(p => p[0] <= t + 1e-6), name = plan[i][1]; if (i !== at) { at = i; B.querySelector('.cap').textContent = LABEL[name]; for (const l of list) await l.scene(name); } for (const l of list) { if (name === 'pet') l.touch(200 + Math.sin(t * 3) * 90, 70); l.paint(dt); } };
+}
+async function crowd() { // 여러 펫을 캔버스 하나에
+  const names = q.get('pets').split(','), cols = +(q.get('cols') || 8), size = +(q.get('size') || 150), page = +(q.get('page') || 0), raw = q.get('raw');
+  B.innerHTML = `<canvas class="all" width="${1280 * devicePixelRatio}" height="${720 * devicePixelRatio}" style="width:1280px;height:720px"></canvas><div class="cap" style="bottom:5px;font-size:19px">${q.get('cap') || ''}</div>`; B.style.background = 'linear-gradient(#f3fbf7,#dff1e8)';
+  const stage = new Stage(B.querySelector('canvas'), { preserveDrawingBuffer: true }), rows = Math.ceil(names.length / cols), gx = 1280 / cols, gy = (q.get('cap') ? 676 : 716) / rows, D = devicePixelRatio, list = [];
+  for (const [i, n] of names.entries()) { const [p, f] = n.split('-'), pl = new PetPlayer(stage, await load(p, +f, raw ? 'raw' : true), { src: srcOf(p, +f), seed: i * 31 + 3 }); await pl.start(); if (q.get('pose')) await pl.scene(q.get('pose')); list.push([pl, [(i % cols * gx + (gx - size) / 2) * D, (Math.floor(i / cols) * gy + (gy - size) / 2 + 4) * D, size * D]]); }
+  window.list = list; let hop = 0;
+  return async dt => { t += dt; stage.clear(); for (const [i, [pl, box]] of list.entries()) { if (q.get('hop') && Math.floor((t + i % cols * .12 + (i / cols | 0) * .1 - 2) / 5) > (pl.n ?? -1)) { pl.n = (pl.n ?? -1) + 1; if (t > 1.5) pl.motion.hop(1); } pl.update(dt); pl.draw(box); } };
+}
+window.step = await ({ pet: duo, evo, crowd })[type](); await window.step(1e-4); window.ready = true;
+</script></html>
