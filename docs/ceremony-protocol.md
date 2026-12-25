@@ -1,6 +1,6 @@
 # 결과 발표 (한 판이 끝난 뒤, 10게임 공용)
 
-시안: `tools/blender/ref/cer2/{stop,shadow,win,award,phone,league}.webp`, 만든 화면과 비교: 같은 폴더 `compare_*.webp`
+시안: `tools/blender/ref/cer2/{stop,shadow,win,award,phone,league}.webp`, 만든 화면과 비교: 같은 폴더 `compare_*.webp`, 10게임 모음 `games_10.webp`
 
 ## 시간표 (선생님 화면 `public/ceremony.js` `timeline(P, R, {stop, awards, league})`, 시상대 3명일 때 초)
 | 장면 | 시각 | 비고 |
