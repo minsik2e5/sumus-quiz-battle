@@ -6,6 +6,7 @@ import { bookHasRel, cleanRel, relOk, visibleWords, effectiveSel, REL_LABEL } fr
 import { icon } from './ic.js';
 import { modal } from './ui.js';
 import { bossSvg } from '/play/boss.js';
+import { openSheet } from './sheet.js';
 
 const KINDS = [
   { id: 'mc_en_ko', icon: 'abc', title: '영어 → 뜻', sub: '4지선다', ex: 'apple → ① 사과' },
@@ -234,6 +235,7 @@ export function createSetup(root, { books, trivia, triviaCats, defaultTime, onCh
     </div>
     <div class="tv-modal" id="sTrivia" hidden></div>
     <div class="tv-modal" id="sSave" hidden></div>
+    <div class="tv-modal" id="sSheet" hidden></div>
   </div>`;
 
   const grid = $('#sGrid', root);
@@ -606,7 +608,7 @@ export function createSetup(root, { books, trivia, triviaCats, defaultTime, onCh
       </div>
       <div class="sx-bot">
       <button class="btn pink go-btn" data-act="lobby" ${ready ? '' : 'disabled'}>${ready ? `대기실 열기${icon('play')}` : `${icon('alert-triangle')}<span class="go-warn">문제를 골라 주세요</span>`}</button>
-      <button class="sx-save" data-act="saveSet">${icon('bookmark')}이 수업 저장</button>
+      <div class="sx-links"><button class="sx-save" data-act="saveSet">${icon('bookmark')}이 수업 저장</button>${allSelected().length ? `<button class="sx-save" data-act="sheet">${icon('file-text')}단어 시험지 인쇄</button>` : ''}</div>
       </div>`;
   }
 
@@ -952,6 +954,30 @@ export function createSetup(root, { books, trivia, triviaCats, defaultTime, onCh
     onToast?.(where === 'server' ? `‘${name}’ 수업을 저장했어요` : `‘${name}’ 수업을 이 컴퓨터에 저장했어요`);
   });
 
+  /* ---------------- 단어 시험지 인쇄 (sheet.js) ---------------- */
+  // 범위 글: 책마다 고른 단원을 "DAY 20~22, DAY 30" 처럼 묶는다
+  function sheetRange(words) {
+    const out = [];
+    for (const b of incBooks()) {
+      const has = new Set(words.filter(w => w._b === b.id).map(w => w.unit));
+      if (!has.size) continue;
+      const all = b.words.length, mine = words.filter(w => w._b === b.id).length;
+      const segs = [];
+      if (b.units && mine < all) for (let i = 0; i < b.units.length; i++) {
+        if (!has.has(b.units[i])) continue;
+        let j = i; while (j + 1 < b.units.length && has.has(b.units[j + 1])) j++;
+        segs.push(i === j ? b.units[i] : `${b.units[i]}~${b.units[j].replace(/^\D+/, '') || b.units[j]}`); i = j;
+      }
+      out.push([b.name, segs.slice(0, 3).join(', ') + (segs.length > 3 ? ` 외 ${segs.length - 3}곳` : '')].filter(Boolean).join(' '));
+    }
+    return out.join(' · ').slice(0, 120);
+  }
+  function openWordSheet() {
+    const words = allSelected();
+    if (!words.length) { onToast?.('단어를 먼저 골라 주세요'); return; }
+    openSheet($('#sSheet', root), { words, title: '단어 시험', range: sheetRange(words), className: className() || '', onToast });
+  }
+
   /* ---------------- 시작 화면 (C) ---------------- */
   function renderHome() {
     const box = $('#sHome', root);
@@ -995,7 +1021,7 @@ export function createSetup(root, { books, trivia, triviaCats, defaultTime, onCh
     if (e.target === pk) { closePicker(); return; }
     const t = e.target.closest('[data-book],[data-chip],[data-rel],[data-act],[data-set],[data-step],[data-tog],[data-kind],[data-cls],[data-gpart],[data-gtype],[data-ppart],[data-ptype],[data-ltab],[data-gtab],[data-mix],[data-sload],[data-sdel]');
     if (!t || !root.contains(t) || t.disabled) return;
-    if (t.closest('#sTrivia') || t.closest('#sSave')) return;
+    if (t.closest('#sTrivia') || t.closest('#sSave') || t.closest('#sSheet')) return;
     viewAuto = false;
     touched = true;
     if (t.dataset.sdel) {
@@ -1089,6 +1115,7 @@ export function createSetup(root, { books, trivia, triviaCats, defaultTime, onCh
     else if (act === 'picker') openPicker(t.dataset.tab);
     else if (act === 'pickClose') closePicker();
     else if (act === 'saveSet') openSave();
+    else if (act === 'sheet') openWordSheet();
     else if (act === 'home') setView('home');
     else if (act === 'newLesson') setView('new');
     else if (act === 'quick') goLobby();

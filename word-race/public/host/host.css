@@ -369,6 +369,7 @@ body.r43 .dsum { font-size: 17px; }
 .sx-save { align-self: center; display: flex; align-items: center; gap: 8px; border: 0; background: none; padding: 6px 16px; border-radius: 999px; font: 800 23px var(--f-body); color: var(--sub); }
 .sx-save:hover { color: var(--pink-d); background: var(--pink-t); }
 .sx-save .ic { font-size: 26px; }
+.sx-links { display: flex; justify-content: center; gap: 6px; }
 /* 세부 설정: 두 칸짜리 (한 줄 = 이름 + 조절). 넓은 줄(.w)은 두 칸을 다 씀. 안쪽 스크롤 없음 */
 .advc { padding: 14px 30px 18px; border-radius: 30px; box-shadow: var(--sh); display: flex; flex-direction: column; min-height: 0; flex: none; }
 .advc.open { flex: 1 0 auto; }
@@ -424,7 +425,7 @@ body.r43 .dsum { font-size: 17px; }
 /* 세부 설정을 펴면 요약 카드는 한 줄로 (숫자 + 대기실 열기). 위에 붙어 있어서 스크롤해도 버튼이 보인다 */
 .nw-r.adv-open .sx-top, .nw-r.adv-open .sx-bot { display: contents; }
 .nw-r.adv-open .sumc { flex: none; flex-direction: row; align-items: center; flex-wrap: nowrap; padding: 16px 30px; gap: 24px; position: sticky; top: 0; z-index: 3; }
-.nw-r.adv-open .sx-t, .nw-r.adv-open .sx-kinds, .nw-r.adv-open .sx-mix, .nw-r.adv-open .sx-save { display: none; }
+.nw-r.adv-open .sx-t, .nw-r.adv-open .sx-kinds, .nw-r.adv-open .sx-mix, .nw-r.adv-open .sx-save, .nw-r.adv-open .sx-links { display: none; }
 .nw-r.adv-open .sx-big .n { font-size: 72px; }
 .nw-r.adv-open .sx-big small { font-size: 26px; padding-bottom: 8px; }
 .nw-r.adv-open .sx-big .stepper { gap: 10px; }
@@ -1595,3 +1596,50 @@ body.r43 .fp-list.big .fp-row { height: 66px; }
 .wfold { margin-left: auto; width: 44px; height: 44px; border: 0; border-radius: 50%; background: transparent; color: var(--word-d); display: grid; place-items: center; cursor: pointer; }
 .wfold svg { width: 26px; height: 26px; transition: transform .15s; }
 .wfold.open svg { transform: rotate(180deg); }
+
+/* ---------- 단어 시험지 인쇄 (sheet.js) ---------- */
+.sheet-box { width: min(1500px, calc(100% - 60px)); height: min(960px, calc(100% - 50px)); padding: 34px 38px; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 36px; border-radius: var(--r-xl); box-shadow: var(--sh-lg), 0 40px 80px -30px rgba(58, 48, 70, .45); animation: toastIn .35s cubic-bezier(.2, .9, .3, 1.1); }
+.shb-l { display: flex; flex-direction: column; gap: 18px; min-width: 0; min-height: 0; }
+.shb-l h2 { display: flex; align-items: center; gap: 12px; font-size: 42px; }
+.shb-l h2 .ic { color: var(--pink); }
+.shb-l label, .shb-g { display: grid; grid-template-columns: 96px minmax(0, 1fr); align-items: center; gap: 14px; font: 800 22px var(--f-body); color: var(--sub); }
+.shb-g > div { display: flex; flex-wrap: wrap; gap: 10px; }
+.shb-l input { height: 56px; min-width: 0; font: 700 23px var(--f-body); color: var(--ink); padding: 0 18px; border: 0; border-radius: var(--r-sm); background: var(--soft); box-shadow: inset 0 0 0 2px var(--line); }
+.shb-l input:focus { outline: 0; background: #fff; box-shadow: inset 0 0 0 2px var(--pink), 0 0 0 5px var(--pink-t); }
+.shb-l .kc { height: 50px; padding: 0 20px; border: 0; border-radius: 999px; background: var(--soft); font: 800 21px var(--f-body); color: var(--sub); cursor: pointer; }
+.shb-l .kc.on { background: var(--word); color: #fff; }
+.shb-re { align-self: flex-start; margin-left: 110px; display: flex; align-items: center; gap: 8px; border: 0; background: none; font: 800 21px var(--f-body); color: var(--word-d); cursor: pointer; }
+.shb-b { margin-top: auto; display: flex; gap: 14px; }
+.shb-b .btn { height: 76px; font-size: 27px; padding: 0 28px; white-space: nowrap; } .shb-b .btn.pink { flex: 1; }
+.shb-r { display: flex; flex-direction: column; align-items: center; gap: 12px; min-height: 0; --pz: .6; }
+.shb-r p { font: 700 20px var(--f-body); color: var(--sub); }
+.shb-pv { width: calc(210mm * var(--pz)); height: calc(296.5mm * var(--pz)); overflow: hidden; border-radius: 8px; box-shadow: 0 0 0 1px var(--line), var(--sh); background: #fff; }
+.shb-pv .sh-page { transform: scale(var(--pz)); transform-origin: 0 0; }
+body.r43 .sheet-box { padding: 24px 26px; gap: 24px; }
+body.r43 .shb-l { gap: 14px; } body.r43 .shb-l h2 { font-size: 34px; } body.r43 .shb-l label, body.r43 .shb-g { grid-template-columns: 74px minmax(0, 1fr); font-size: 19px; }
+body.r43 .shb-l .kc { height: 44px; padding: 0 14px; font-size: 18px; } body.r43 .shb-re { margin-left: 88px; font-size: 19px; }
+body.r43 .shb-b { gap: 10px; } body.r43 .shb-b .btn { height: 64px; font-size: 21px; padding: 0 16px; }
+
+/* 시험지 한 장 (A4) — 흑백 인쇄 기준 */
+.sh-page { width: 210mm; height: 296.5mm; padding: 13mm 13mm 9mm; box-sizing: border-box; display: flex; flex-direction: column; background: #fff; color: #111; font-family: Pretendard, system-ui, sans-serif; overflow: hidden; }
+.sh-page header { display: flex; align-items: flex-end; justify-content: space-between; gap: 8mm; padding-bottom: 3mm; border-bottom: .6mm solid #111; margin-bottom: 3mm; min-height: 15mm; }
+.sh-t { min-width: 0; } .sh-t b { display: block; font-size: 19pt; font-weight: 800; line-height: 1.15; } .sh-t span { display: block; font-size: 9.5pt; font-weight: 500; color: #444; margin-top: 1mm; line-height: 1.25; }
+.sh-t em { font-style: normal; font-size: 12pt; margin-left: 3mm; padding: .4mm 2.4mm; border: .4mm solid #111; border-radius: 1.6mm; vertical-align: 1mm; }
+.sh-n { flex: none; display: flex; gap: 4mm; font-size: 10.5pt; font-weight: 700; white-space: nowrap; }
+.sh-n u { display: inline-block; min-width: 14mm; text-align: center; text-decoration: none; border-bottom: .3mm solid #111; } .sh-n u.nm { min-width: 26mm; }
+.sh-cols { flex: 1; display: grid; grid-template-columns: 1fr 1fr; gap: 8mm; min-height: 0; }
+.sh-r { display: grid; grid-template-columns: 7mm minmax(0, 1fr) minmax(0, 1fr); align-items: center; gap: 0 2mm; box-sizing: border-box; border-bottom: .2mm solid #bbb; overflow: hidden; }
+.sh-r.en { grid-template-columns: 7mm minmax(0, 34mm) minmax(0, 1fr); } .sh-r.ko { grid-template-columns: 7mm minmax(0, 1fr) minmax(0, 36mm); }
+.sh-r i { font-style: normal; font-size: 8.5pt; font-weight: 700; color: #666; text-align: right; }
+.sh-q, .sh-a { font-size: 11.5pt; line-height: 1.18; overflow-wrap: anywhere; word-break: keep-all; }
+.sh-q { font-weight: 700; } .sh-a { font-weight: 800; border-left: .2mm dotted #bbb; padding-left: 2mm; min-height: 5mm; }
+.sh-page footer { display: flex; justify-content: space-between; font-size: 8pt; font-weight: 500; color: #777; padding-top: 2mm; }
+#sheetPrint { position: absolute; left: -400mm; top: 0; width: 210mm; visibility: hidden; pointer-events: none; }
+@media print {
+  @page { size: A4 portrait; margin: 0; }
+  html.sheet-print, html.sheet-print body { overflow: visible !important; height: auto !important; min-height: 0 !important; background: #fff !important; }
+  html.sheet-print body::before, html.sheet-print body::after, html.sheet-print::before { display: none !important; }
+  html.sheet-print body > *:not(#sheetPrint) { display: none !important; }
+  html.sheet-print #sheetPrint { position: static; visibility: visible; }
+  html.sheet-print .sh-page { break-after: page; } html.sheet-print .sh-page:last-child { break-after: auto; }
+}
