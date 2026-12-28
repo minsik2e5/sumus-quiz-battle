@@ -157,7 +157,8 @@ export class GameRoom extends DurableObject {
     if (conn.role === 'player') {
       const now = Date.now();
       const live = this.game && this.game.phase === 'hex';   // 땅 없애기 진행 중: 조이스틱 입력이 초당 십수 번 온다
-      conn.tokens = Math.min(live ? 40 : 20, conn.tokens + ((now - conn.at) / 1000) * (live ? 25 : 4));
+      const isle = !live && this.game && this.game.phase === 'lobby' && this.game.isle;   // 섬 대기실: 움직일 때 초당 몇 번
+      conn.tokens = Math.min(live ? 40 : isle ? 30 : 20, conn.tokens + ((now - conn.at) / 1000) * (live ? 25 : isle ? 12 : 4));
       conn.at = now;
       if (conn.tokens < 1) return;
       conn.tokens -= 1;
@@ -193,6 +194,7 @@ export class GameRoom extends DurableObject {
         this.doJoin(ws, conn, m);
       } else if (conn.pid) {
         this.dispatch(this.game.player(conn.pid, msg));
+        if (msg.t === 'lv') return;   // 저장할 것이 없다
       }
       this.touch(phase0 !== this.game.phase);
     } catch (err) {

@@ -15,6 +15,7 @@
 //  - 대기실에서 미리 만들어 compileAsync (prepare) → 시작 순간 멈칫하지 않게
 import * as T from 'three';
 import { RoomEnvironment } from '/vendor/RoomEnvironment.js';
+import { soften, softKart } from '../shared/looks.js';
 import { buildAvatar, clayKit, clayLook } from '../shared/clay.js';
 import { stackBoard, hexXY } from '../shared/hex.js';
 import { icon } from './ic.js';
@@ -132,6 +133,7 @@ export function bakeAvatar(av, shared) {
     const m = o.material; let key, kind;
     if (m === shared.outline) { kind = 'ol'; key = 'ol'; }
     else if (m.isMeshToonMaterial && !m.map && !m.transparent && m.side === T.FrontSide && !(m.emissive && (m.emissive.r + m.emissive.g + m.emissive.b) > 0) && !m.vertexColors) { kind = 'toon'; key = 'toon'; }
+    else if (m.isMeshPhongMaterial && !m.map && !m.transparent && m.side === T.FrontSide && !m.vertexColors) { kind = 'soft'; key = 'soft'; }   // 점토 캐릭터 (looks.js soften)
     else if (m.isMeshBasicMaterial && !m.map && !m.transparent && m.side === T.FrontSide && !m.vertexColors) { kind = 'basic'; key = 'basic'; }
     else { kind = 'same'; key = 'm' + m.id; }
     const bk = a.id + '|' + key; let b = buckets.get(bk);
@@ -143,7 +145,7 @@ export function bakeAvatar(av, shared) {
   root.updateMatrixWorld(true);
   buckets.forEach(b => {
     if (b.list.length < 2 && b.kind === 'same') return;
-    const needUv = b.kind === 'same' && !!(b.mat.map || b.mat.alphaMap), vc = b.kind === 'toon' || b.kind === 'basic', on = b.kind === 'ol';
+    const needUv = b.kind === 'same' && !!(b.mat.map || b.mat.alphaMap), vc = b.kind === 'toon' || b.kind === 'soft' || b.kind === 'basic', on = b.kind === 'ol';
     if (b.list.some(o => !o.geometry.attributes.normal || (on && !o.geometry.attributes.onormal) || (needUv && !o.geometry.attributes.uv))) return;
     inv.copy(b.a.matrixWorld).invert();
     let nv = 0, ni = 0;
@@ -179,7 +181,7 @@ export function bakeAvatar(av, shared) {
     if (uv) geo.setAttribute('uv', new T.BufferAttribute(uv, 2));
     geo.setIndex(new T.BufferAttribute(idx, 1));
     geo.computeBoundingSphere();
-    const mesh = new T.Mesh(geo, b.kind === 'toon' ? shared.toon : b.kind === 'basic' ? shared.basic : b.mat);
+    const mesh = new T.Mesh(geo, b.kind === 'soft' ? shared.soft : b.kind === 'toon' ? shared.toon : b.kind === 'basic' ? shared.basic : b.mat);
     mesh.castShadow = false; mesh.receiveShadow = false; mesh.userData.toon = 1; mesh.userData.baked = 1;
     if (on) { mesh.renderOrder = -1; mesh.userData.ol = 1; mesh.raycast = () => { }; }
     b.a.add(mesh);
@@ -220,7 +222,7 @@ export async function createTile(container, opts = {}) {
   const tileMat = O(new T.MeshToonMaterial({ color: 0xffffff, vertexColors: true, gradientMap: grad3 }));
   const kartMat = O(new T.MeshToonMaterial({ color: 0xffffff, vertexColors: true, gradientMap: k.grad }));   // 캐릭터 굽기용 (정점 색)
   const vcBasic = O(new T.MeshBasicMaterial({ color: 0xffffff, vertexColors: true }));
-  const bakeShared = { toon: kartMat, basic: vcBasic, outline: k.outline, cached: k.cached };
+  const bakeShared = { toon: kartMat, soft: O(softKart(T)), basic: vcBasic, outline: k.outline, cached: k.cached };
   const cloudMat = O(new T.MeshToonMaterial({ color: 0xffffff, gradientMap: k.grad }));
   function cTex(w, h, draw) { const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h); const t = O(new T.CanvasTexture(c)); t.colorSpace = T.SRGBColorSpace; return t; }
   const blobTex = cTex(64, 64, (g, w) => { const gr = g.createRadialGradient(w / 2, w / 2, 2, w / 2, w / 2, w / 2); gr.addColorStop(0, 'rgba(70,45,100,.34)'); gr.addColorStop(.6, 'rgba(70,45,100,.18)'); gr.addColorStop(1, 'rgba(60,40,90,0)'); g.fillStyle = gr; g.fillRect(0, 0, w, w); });
@@ -375,7 +377,7 @@ export async function createTile(container, opts = {}) {
   const chars = new Map();
   let order = 0;
   function buildChar(d) {
-    const av = buildAvatar(T, d.avatar || {});
+    const av = buildAvatar(T, d.avatar || {}); soften(T, av.group);
     av.group.traverse(o => { if (o.isMesh) { o.castShadow = false; o.receiveShadow = false; } });
     const rootG = new T.Group(), holder = new T.Group(); rootG.add(holder); holder.add(av.group); scene.add(rootG);
     av.group.scale.setScalar(CH);
@@ -957,7 +959,7 @@ export async function createTile(container, opts = {}) {
           const ak = a => JSON.stringify(a || {});
           if (ak(c.data.avatar) !== ak(d.avatar)) {
             const vis = c.vis, cell = c.cell; c.av.dispose(); c.holder.clear();
-            c.av = buildAvatar(T, d.avatar || {}); c.av.group.scale.setScalar(CH); c.holder.add(c.av.group); try { bakeAvatar(c.av, bakeShared); } catch (e) { }
+            c.av = buildAvatar(T, d.avatar || {}); soften(T, c.av.group); c.av.group.scale.setScalar(CH); c.holder.add(c.av.group); try { bakeAvatar(c.av, bakeShared); } catch (e) { }
             c.avOl = []; c.av.group.traverse(o => { if (o.userData.ol) c.avOl.push(o); }); c.topY = (c.av.height || 1.4) * CH + .25; fresh.push(c); c.vis = vis; c.cell = cell;
           }
           c.data = { ...c.data, ...d }; updTag(c);

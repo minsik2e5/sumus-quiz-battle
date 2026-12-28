@@ -1726,3 +1726,27 @@ html.season-winter .tcell.step .face { stroke: #EAF3FF; }
   #s-hex.hx-3d .hx-stick { position: fixed; left: 0; top: 44px; bottom: 0; width: 50vw; height: auto; grid-area: auto; }
   #s-hex.hx-3d .hx-jumpz { position: fixed; right: 0; bottom: 0; width: 50vw; height: 56%; grid-area: auto; }
 }
+
+/* ---------- 섬 대기실 조종기 (play/isle.js) ---------- */
+.lobby-pad { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 12px; flex: 1 1 210px; min-height: 170px; max-height: 340px; }
+.lobby-pad[hidden] { display: none; }
+.lobby-pad .hx-stick { height: 100%; background: rgba(255, 255, 255, .72); }
+.lobby-pad .hx-base { top: 50%; }
+.lobby-pad .hx-hint { color: var(--sub); }
+.lp-jump { align-self: center; width: clamp(92px, 27vw, 124px); aspect-ratio: 1; border: 0; border-radius: 50%; background: var(--quiz); color: var(--a3-ink); font-size: 24px; box-shadow: 0 8px 0 var(--quiz-d), inset 0 4px 0 rgba(255, 255, 255, .4); touch-action: none; user-select: none; -webkit-user-select: none; }
+.lp-jump:active { transform: translateY(5px); box-shadow: 0 3px 0 var(--quiz-d), inset 0 4px 0 rgba(255, 255, 255, .4); }
+.lp-jump.hit { animation: hxHit .26s var(--spring); }
+#s-lobby.isle .lobby-stage { height: 128px; margin-top: 0; }
+#s-lobby.isle .lobby-stage .halo { width: 130px; height: 130px; margin: -66px 0 0 -65px; }
+#s-lobby.isle .lobby-stage .floor { width: 90px; margin-left: -45px; bottom: 8px; }
+#s-lobby.isle .lobby-stage .avatar-box.huge { width: 136px; height: 136px; margin-top: 0; }
+#s-lobby.isle .lobby-card { margin-bottom: 0; padding: 10px 14px; }
+#s-lobby.isle .lobby-name { min-height: 34px; margin-top: 0; }
+#s-lobby.isle .lobby-name .np { --np-fs: 19px; }
+@media (max-height: 640px) {
+  #s-lobby.isle .lobby-stage { height: 92px; }
+  #s-lobby.isle .lobby-stage .avatar-box.huge { width: 98px; height: 98px; }
+  #s-lobby.isle .lobby-stage .halo { width: 96px; height: 96px; margin: -48px 0 0 -48px; }
+  .lobby-pad { min-height: 150px; }
+}
+#s-lobby.isle .lobby-btns .btn { min-height: 46px; font-size: 15px; padding-block: 8px; }

@@ -16,8 +16,8 @@ async function ensure(T, box) {
     const renderer = new T.WebGLRenderer({ canvas, alpha: true, antialias: true, powerPreference: 'low-power' });
     renderer.setClearColor(0x000000, 0);
     const scene = new T.Scene();
-    const [{ RoomEnvironment }, { clayLook }] = await Promise.all([import('/vendor/RoomEnvironment.js'), import('/shared/clay.js')]);
-    clayLook(T, renderer, scene, RoomEnvironment);   // 빔·이미지와 같은 조명
+    const [{ RoomEnvironment }, { softLook }] = await Promise.all([import('/vendor/RoomEnvironment.js'), import('/shared/clay.js')]);
+    softLook(T, renderer, scene, RoomEnvironment);   // 캐릭터 그림과 같은 조명
     const cam = new T.PerspectiveCamera(24, 1, 0.1, 60);
     D.R = { renderer, scene, cam, canvas };
   }

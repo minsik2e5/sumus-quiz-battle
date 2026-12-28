@@ -1,6 +1,7 @@
 // stage.js — 빔 3D 무대 [3D]
 import * as THREE from 'three';
 import { RoomEnvironment } from '/vendor/RoomEnvironment.js';
+import { soften } from '../shared/looks.js';
 import { buildAvatar, buildLaurel, buildTrophy, buildWinterSet, clayKit, clayLook, disposeClayCache, lighter } from '../shared/clay.js';
 import { playEmote } from '../shared/emotes.js';
 import { icon } from './ic.js';
@@ -403,6 +404,7 @@ export async function createStage(container, opts = {}) {
   function teamColorOf(p) { return teamCount && p.data.team != null && p.data.team >= 0 ? TEAM_COLORS[p.data.team % 4] : null; }
   function makeAvatar(p) {
     const av = buildAvatar(THREE, p.data.avatar, { teamColor: teamColorOf(p) });
+    soften(THREE, av.group);   // 점토 캐릭터를 가벼운 재질로 (30명)
     av.group.traverse(o => { if (o.isMesh) o.receiveShadow = false; });
     scene.add(av.group); p.av = av; av.group.position.copy(p.pos); av.group.scale.setScalar(p.scale);
     applyMood(p);

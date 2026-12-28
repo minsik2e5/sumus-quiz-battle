@@ -51,3 +51,13 @@
 ## 작업 습관
 - 큰 변경은 에이전트로 나눠 하되 같은 파일을 동시에 고치지 않게 소유 파일을 나눈다. 끝나면 `npm test`, 4가지 방식(classic/bell/race/boss) 끝까지 돌리기, 이름 검사 후 커밋·푸시, 빌드 성공 확인.
 - 작업 중간에 커밋하면 안 될 때는 `word-race-wip` 브랜치에만 스냅샷을 올린다(배포 안 됨).
+
+## 섬 대기실 + 새 캐릭터 (2026-12-28)
+
+- **캐릭터**: `sumus-island` 브랜치의 부드러운 점토 캐릭터를 `shared/clay.js`·`shared/looks.js` 로 가져옴. 그림(스티커·섬)은 촘촘한 공(`clayKit().dense`), 게임 3D 장면은 `soften()` 으로 가벼운 재질 + 예전 촘촘함·예전 빛(`clayLook`) 그대로. 그림·춤 화면만 새 빛(`softLook`).
+- **섬 대기실**: `host/isle.js`(움직임·부딪힘·바다에 퐁당·그리기), `host/tags.js`(이름표 비켜서기), `play/isle.js`(폰 조종기). 계산은 전부 빔 PC 가 하고 서버는 저장 없이 건네주기만 한다.
+  - 빔 → 서버 `{t:'isle', on}`: 섬이 떠 있는지. 서버는 `lobby`·`welcome` 에 `isle` 을 실어 폰의 조종기를 켜고 끈다.
+  - 폰 → 서버 → 빔 `{t:'lv', x, y, j}` (x·y −100~100, j 점프 번호). 바뀔 때만(110ms 간격) + 누르는 동안 1초마다. 빔은 2.6초 소식이 없으면 멈춘다.
+  - 보기 전환(섬 ↔ 출석판·팀 정하기)은 localStorage `wr.lobby.view`. 느린 PC 는 물결 무늬를 자동으로 뺀다(`lite`).
+- 시험: `node scripts/isle-bots.mjs --base … --code 1234 --n 30 --sec 40`, 빔 `?dbg` 에서 `__dbgIsle()`.
+- 섬·바다 그림(`shared/img/isle.webp`, `sea.webp`)은 `sumus-island` 에서 직접 구운 것을 줄인 것.

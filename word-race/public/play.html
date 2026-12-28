@@ -133,8 +133,14 @@
         <div class="lobby-sub" id="lobbySub"></div></div>
       </div>
       <div class="lobby-btns">
+        <button class="btn soft" id="lobbyEdit" type="button" hidden><i data-i="paw"></i>캐릭터 꾸미기</button>
         <button class="btn soft" id="changeTeam" type="button" hidden><i data-i="arrows-shuffle"></i>팀 바꾸기</button>
         <a class="btn soft" href="/me" target="_blank" rel="noopener" data-rec hidden><i data-i="notebook"></i>내 기록 · 포인트</a>
+      </div>
+      <!-- 섬 대기실 조종기 (play/isle.js) -->
+      <div class="lobby-pad" id="lobbyPad" hidden>
+        <div class="hx-stick"><div class="hx-base"><i class="hx-knob"></i></div><span class="hx-hint">누르고 끌면 섬에서 움직여요</span></div>
+        <button type="button" class="lp-jump display">점프</button>
       </div>
     </div>
   </section>

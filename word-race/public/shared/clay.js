@@ -1,7 +1,9 @@
 // clay.js — 말랑 워드 레이스 클레이 동물 캐릭터 [3D]
 // 캐릭터 스펙 v2: { animal, color: 0..9 | '#hex', hat, face, outfit, hand, fx, vestColor, vestNum } (REDESIGN.md §2)
+// 겉모습: 'soft'(기본, 부드러운 점토) / 'toon'(예전 먹선). 게임 장면에서는 looks.js soften() 으로 가벼운 재질로 바꿔 쓴다.
 // 아이템 3D 는 items.js (clay.js → items.js 한 방향 import, 순환 없음). 목록·정리는 catalog.js.
 import { normAvatar, FREE_ITEMS, SLOTS, SLOTS_3D, ITEM_SLOTS, SLOT_NAMES, VEST_COLORS } from './catalog.js';
+import { LOOKS, lookOn, soften } from './looks.js';
 import { addItems, teamScarf, customEye, customMouth, patternMaterial } from './items.js';
 
 export { ITEM_SLOTS, SLOT_NAMES, VEST_COLORS, normAvatar };
@@ -61,7 +63,23 @@ export const darker = (h, t = .2) => mix(h, '#2b1f2e', t);
 
 const A = .70, B = .66, C = .64;
 const EYE = .62, TONE = .3;   // 손그림 점 눈 크기 (1 = 예전 큰 눈)
-let K = null;
+let K = null, GRAIN = null;
+// 점토 결: 작은 반복 노멀맵 (값 노이즈 2겹 → 높이 → 법선). 한 번만 만든다.
+function clayGrain(T) {
+  if (GRAIN && GRAIN.T === T) return GRAIN.tex;
+  const N = 128, h = new Float32Array(N * N), rnd = (x, y, s) => { const v = Math.sin(x * 127.1 + y * 311.7 + s * 74.7) * 43758.5453; return v - Math.floor(v); };
+  const sm = t => t * t * (3 - 2 * t);
+  const noise = (x, y, f, s) => { const X = x * f / N, Y = y * f / N, i = Math.floor(X), j = Math.floor(Y), u = sm(X - i), v = sm(Y - j), w = q => ((q % f) + f) % f;
+    const a = rnd(w(i), w(j), s), b = rnd(w(i + 1), w(j), s), c = rnd(w(i), w(j + 1), s), d = rnd(w(i + 1), w(j + 1), s); return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v; };
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) h[y * N + x] = noise(x, y, 16, 1) * .6 + noise(x, y, 40, 2) * .4;
+  const d = new Uint8Array(N * N * 4);
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+    const H = (a, b) => h[((b + N) % N) * N + ((a + N) % N)], dx = (H(x + 1, y) - H(x - 1, y)) * 2, dy = (H(x, y + 1) - H(x, y - 1)) * 2, l = Math.hypot(dx, dy, 1), i = (y * N + x) * 4;
+    d[i] = (-dx / l * .5 + .5) * 255; d[i + 1] = (-dy / l * .5 + .5) * 255; d[i + 2] = (1 / l * .5 + .5) * 255; d[i + 3] = 255;
+  }
+  const tex = new T.DataTexture(d, N, N, T.RGBAFormat); tex.wrapS = tex.wrapT = T.RepeatWrapping; tex.repeat.set(5, 3); tex.generateMipmaps = true; tex.minFilter = T.LinearMipmapLinearFilter; tex.magFilter = T.LinearFilter; tex.needsUpdate = true;
+  GRAIN = { T, tex }; return tex;
+}
 export function clayKit(T) {
   if (K && K.T === T) return K;
   const geos = new Map(), mats = new Map();
@@ -71,16 +89,19 @@ export function clayKit(T) {
   const col = h => new T.Color(h);
   K = {
     T, geos, mats, G, Mt, cached,
-    clay: h => Mt('c' + h, () => new T.MeshPhysicalMaterial({ color: col(h), roughness: .72, metalness: 0, sheen: .8, sheenRoughness: .5, sheenColor: col('#ffffff'), envMapIntensity: .5 })),
-    std: (h, r = .8) => Mt('s' + h + r, () => new T.MeshStandardMaterial({ color: col(h), roughness: r, metalness: 0, envMapIntensity: .45 })),
-    gloss: h => Mt('g' + h, () => new T.MeshPhysicalMaterial({ color: col(h), roughness: .18, clearcoat: 1, clearcoatRoughness: .08, envMapIntensity: .9 })),
+    // 점토: 넓은 부드러운 광택 + 겉 솜털(sheen) + 아주 옅은 결(노멀맵) + 그늘 쪽 따뜻한 빛 스며듦 흉내(같은 색 emissive 조금)
+    clay: h => Mt('c' + h, () => new T.MeshPhysicalMaterial({ color: col(h), roughness: .58, metalness: 0, sheen: .45, sheenRoughness: .55, sheenColor: col(lighter(h, .6)),
+      normalMap: clayGrain(T), normalScale: new T.Vector2(.05, .05), emissive: col(h).multiplyScalar(.07), envMapIntensity: .5 })),
+    std: (h, r = .8) => Mt('s' + h + r, () => new T.MeshStandardMaterial({ color: col(h), roughness: Math.min(r, .7), metalness: 0, emissive: col(h).multiplyScalar(.06), envMapIntensity: .5 })),
+    gloss: h => Mt('g' + h, () => new T.MeshPhysicalMaterial({ color: col(h), roughness: .25, clearcoat: 1, clearcoatRoughness: .1, envMapIntensity: .35 })),
     gold: () => Mt('gold', () => new T.MeshPhysicalMaterial({ color: col('#ffc93c'), roughness: .28, metalness: .65, clearcoat: .7, clearcoatRoughness: .15, envMapIntensity: 1.2 })),
     // 트로피 금색: 금속 반사는 줄이고 말랑한 노란빛 + 겉 광택 (gold 와 같은 물리 재질 종류라 셰이더가 새로 생기지 않는다)
     trophyGold: () => Mt('trophyGold', () => new T.MeshPhysicalMaterial({ color: col('#ffc42f'), roughness: .42, metalness: .1, clearcoat: .9, clearcoatRoughness: .18, envMapIntensity: 1 })),
     white: () => Mt('white', () => new T.MeshBasicMaterial({ color: 0xffffff })),
     sweat: () => Mt('sweat', () => new T.MeshPhysicalMaterial({ color: col('#8fd0ff'), roughness: .1, clearcoat: 1, transparent: true, opacity: .85 })),
     lens: () => Mt('lens', () => new T.MeshPhysicalMaterial({ color: col('#d8efff'), roughness: .05, transparent: true, opacity: .3, depthWrite: false })),
-    sph: (s = 20) => G('sph' + s, () => new T.SphereGeometry(1, s, Math.round(s * .7))),
+    dense: false,   // true 인 동안 만든 공은 촘촘하게 (한 번만 그리는 그림용). 게임 장면은 30명이 움직이니 예전 촘촘함 그대로
+    sph: (s = 20) => (K.dense ? G('sphD' + s, () => new T.SphereGeometry(1, Math.round(s * 1.6), Math.round(s * 1.1))) : G('sph' + s, () => new T.SphereGeometry(1, s, Math.round(s * .7)))),
     torus: (r, t, arc = Math.PI * 2) => G(`to${r}|${t}|${arc}`, () => new T.TorusGeometry(r, t, 8, 24, arc)),
     cone: (r, h, s = 16) => G(`co${r}|${h}|${s}`, () => new T.ConeGeometry(r, h, s)),
     cyl: (a, b, h, s = 18, open = false) => G(`cy${a}|${b}|${h}|${s}|${open}`, () => new T.CylinderGeometry(a, b, h, s, 1, open)),
@@ -166,7 +187,8 @@ function mk(k, geo, mat, p, s, r) {
   return m;
 }
 
-export function buildAvatar(T, specIn, { teamColor } = {}) {
+export function buildAvatar(T, specIn, { teamColor, look = 'soft' } = {}) {
+  const toon = look === 'toon';   // 'soft'(기본) = 블렌더 같은 부드러운 점토 / 'toon' = 예전 2단 음영 + 먹선
   const k = clayKit(T), spec = normSpec(specIn), an = spec.animal, col = mix(spec.color, '#fff8f0', TONE);   // 손그림 느낌: 고른 색을 살짝 연하게
   const Z = new T.Vector3(0, 0, 1);
   const surf = (x, y, side = 1) => {
@@ -176,9 +198,9 @@ export function buildAvatar(T, specIn, { teamColor } = {}) {
   const group = new T.Group(), emote = new T.Group(), squash = new T.Group(), lean = new T.Group(), core = new T.Group();
   // emote: 세리머니(emotes.js)가 자유롭게 움직이는 마디
   emote.name = 'emote'; group.add(emote); emote.add(squash); squash.add(lean); lean.add(core); core.position.y = B;
-  const bodyM = k.clay(col), lightM = k.clay(lighter(col, .55)), creamM = k.clay('#fff8ee'), darkM = k.clay('#4a3f52');
+  const bodyM = k.clay(col), lightM = k.clay(lighter(col, toon ? .55 : .72)), creamM = k.clay('#fff8ee'), darkM = k.clay('#4a3f52');
   const pinkM = k.std('#ffb3c6', .9), eyeM = k.gloss('#1e1822'), noseM = k.gloss('#3a2c38'), orangeM = k.clay('#ffa53d');
-  const S = k.sph(20), S40 = k.sph(40);
+  const S = k.sph(20), S40 = k.sph(k.dense ? 48 : 40);
   const add = (m, par = core) => { par.add(m); return m; };
   const stick = (obj, x, y, lift = 0, spin = 0, side = 1, par = core) => {
     const { p, n } = surf(x, y, side); obj.position.copy(p).addScaledVector(n, lift); obj.quaternion.setFromUnitVectors(Z, n);
@@ -282,7 +304,7 @@ export function buildAvatar(T, specIn, { teamColor } = {}) {
     else stick(eg, s * cfg.eyeX, cfg.eyeY, 0);
     const open = new T.Group(); eg.add(open);
     open.add(mk(k, S, eyeM, [0, 0, 0], [.085, .105, .05]));
-    open.add(mk(k, k.sph(10), k.white(), [.028, .04, .045], .027)); open.add(mk(k, k.sph(8), k.white(), [-.025, -.03, .045], .013));
+    open.add(mk(k, k.sph(10), k.white(), [.028, .04, .05], .029)); open.add(mk(k, k.sph(8), k.white(), [-.025, -.03, .05], .014));
     const happy = mk(k, k.torus(.065, .02, Math.PI), eyeM, [0, -.03, .02]); eg.add(happy);
     const closed = mk(k, k.torus(.06, .018, Math.PI), eyeM, [0, .03, .02], [1, .6, 1], [0, 0, Math.PI]); eg.add(closed);
     const brow = mk(k, k.cap(.017, .1), eyeM, [0, .17, .02], 1, [0, 0, Math.PI / 2 + (s < 0 ? .35 : -.35)]); eg.add(brow);
@@ -347,7 +369,7 @@ export function buildAvatar(T, specIn, { teamColor } = {}) {
   const setTeamColor = c => {
     if (scarf) { scarf.removeFromParent(); scarf = null; }
     if (!c || spec.outfit !== 'none') return;
-    scarf = teamScarf(T, api, c, k); if (k.toonify) k.toonify(group);
+    scarf = teamScarf(T, api, c, k); if (toon) k.toonify(group);
   };
 
   group.traverse(o => { if (o.isMesh && !o.castShadow) o.castShadow = false; });
@@ -402,12 +424,15 @@ export function buildAvatar(T, specIn, { teamColor } = {}) {
   api.tick(0, 0);
   api.itemSet = addItems(T, api, spec, k);   // 모자·얼굴·옷·손·효과 (tick 을 감싸고 topY/height/crownAnchor 를 고친다)
   setTeamColor(teamColor);
-  k.toonify(group);
+  if (toon) k.toonify(group);
+  else group.traverse(o => { if (o.isMesh && !o.material?.transparent) { o.castShadow = true; o.receiveShadow = true; } });
   return api;
 }
 
 // ---------- 공통 조명·색감 (빔 무대와 이미지가 같은 느낌) ----------
-// Neutral 톤매핑: 파스텔 색이 탁해지지 않게. 위 큰 빛 + 앞쪽 부드러운 보조광 + 뒤 테두리 빛(림)으로 입체감.
+// 블렌더 기준 그림(tools/blender/render_av.py)과 같은 배치: 왼쪽 위 앞 큰 주광 + 오른쪽 낮은 따뜻한 보조광 + 뒤쪽 분홍 가장자리 빛,
+// 분홍빛 도는 환경. Neutral 톤매핑으로 파스텔이 탁해지지 않게.
+// (게임 장면용) 배경이 이 빛에 맞춰져 있어 예전 값 그대로 둔다
 export function clayLook(T, renderer, scene, RoomEnvironment, { shadow = false, shadowSize = 2048 } = {}) {
   renderer.outputColorSpace = T.SRGBColorSpace;
   renderer.toneMapping = T.NeutralToneMapping ?? T.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.0;
@@ -417,6 +442,20 @@ export function clayLook(T, renderer, scene, RoomEnvironment, { shadow = false, 
   const sun = new T.DirectionalLight(0xfff2e6, 2.6); sun.position.set(3, 7, 6);
   const fill = new T.DirectionalLight(0xffe9f2, .9); fill.position.set(-5, 2, 4);
   const rim = new T.DirectionalLight(0xffffff, 2.2); rim.position.set(-2, 4, -6);
+  scene.add(hemi, sun, fill, rim);
+  if (shadow) { sun.castShadow = true; sun.shadow.mapSize.set(shadowSize, shadowSize); }
+  return { hemi, sun, fill, rim, env };
+}
+// (캐릭터 그림·춤 화면용) 블렌더 기준 그림과 같은 배치
+export function softLook(T, renderer, scene, RoomEnvironment, { shadow = false, shadowSize = 2048 } = {}) {
+  renderer.outputColorSpace = T.SRGBColorSpace;
+  renderer.toneMapping = T.NeutralToneMapping ?? T.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.0;
+  const pm = new T.PMREMGenerator(renderer); const env = pm.fromScene(new RoomEnvironment(), .04).texture; scene.environment = env; pm.dispose();
+  scene.environmentIntensity = .65;
+  const hemi = new T.HemisphereLight(0xfff6f8, 0xe8c4c4, .85);
+  const sun = new T.DirectionalLight(0xfffaf4, 3.8); sun.position.set(-4.5, 7, 6);
+  const fill = new T.DirectionalLight(0xfff0e0, .6); fill.position.set(5, 2.5, 4);
+  const rim = new T.DirectionalLight(0xffe6f0, 1.9); rim.position.set(2, 5, -6);
   scene.add(hemi, sun, fill, rim);
   if (shadow) { sun.castShadow = true; sun.shadow.mapSize.set(shadowSize, shadowSize); }
   return { hemi, sun, fill, rim, env };
@@ -575,47 +614,77 @@ async function ensureR() {
     const canvas = document.createElement('canvas');
     const renderer = new T.WebGLRenderer({ canvas, alpha: true, antialias: true, preserveDrawingBuffer: true });
     renderer.setPixelRatio(1); renderer.setClearColor(0x000000, 0);
-    const scene = new T.Scene(); clayLook(T, renderer, scene, RoomEnvironment);
+    renderer.shadowMap.enabled = true; renderer.shadowMap.type = T.PCFSoftShadowMap;   // 귀·팔·모자가 몸에 드리우는 부드러운 그림자
+    const scene = new T.Scene(); const L = softLook(T, renderer, scene, RoomEnvironment, { shadow: true, shadowSize: 1024 });
+    const sh = L.sun.shadow; sh.radius = 6; sh.bias = -.0005; sh.normalBias = .02; sh.camera.near = .1; sh.camera.far = 30;
+    scene.add(L.sun.target);
     const cam = new T.PerspectiveCamera(24, 1, .1, 50);
-    R = { T, renderer, scene, cam, canvas };
+    R = { T, renderer, scene, cam, canvas, sun: L.sun, L };
   }
   clearTimeout(rTimer);
   return R;
 }
-// 손그림 스티커 테두리: 그림 둘레에 흰 띠 + 먹색 띠 (그림은 테두리 자리만큼 살짝 줄여 가운데)
-function stickerize(src, px) {
-  // 빠른 버전: 그림을 한 번만 읽어 거리(테두리까지 몇 px)를 계산해서 흰 띠·먹색 띠를 칠한다 (예전: 캔버스 128번 겹쳐 그리기)
-  const out = document.createElement('canvas'); out.width = out.height = px; const g = out.getContext('2d', { willReadFrequently: true });
-  const pad = Math.round(px * .06), inner = px - pad * 2, wB = Math.max(2, px * .032), wW = Math.max(1.5, px * .022);
-  g.drawImage(src, pad, pad, inner, inner);
-  const id = g.getImageData(0, 0, px, px), d = id.data, n = px * px, INF = 1e9, D = new Float32Array(n);
+// 큰 그림을 (w, h) 크기로 반씩 줄이기 (한 번에 줄이면 거칠어서)
+function downsample(src, w, h = w) {
+  let cur = src, cw = src.width, ch = src.height;
+  while (cw > w || ch > h) {
+    const nw = Math.max(w, Math.round(cw / 2)), nh = Math.max(h, Math.round(ch / 2)), c = document.createElement('canvas'); c.width = nw; c.height = nh;
+    const g = c.getContext('2d'); g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high'; g.drawImage(cur, 0, 0, nw, nh); cur = c; cw = nw; ch = nh;
+  }
+  return cur;
+}
+// 스티커 테두리 칠하기 (제자리): 그림 둘레에 흰 띠(wW) + 먹색 띠(wB). 그림을 한 번만 읽어 거리(테두리까지 몇 px)를 계산한다.
+function stickerBand(g, w, h, wB, wW) {
+  const id = g.getImageData(0, 0, w, h), d = id.data, n = w * h, INF = 1e9, D = new Float32Array(n);
   for (let i = 0; i < n; i++) D[i] = d[i * 4 + 3] > 110 ? 0 : INF;   // 반 넘게 불투명한 곳 = 그림 (희미한 점은 털처럼 번지지 않게 뺀다)
   // 2번 훑는 거리 근사 (가로·세로 1, 대각선 1.414)
   const R2 = Math.SQRT2;
-  for (let y = 0; y < px; y++) for (let x = 0; x < px; x++) { const i = y * px + x; let v = D[i]; if (!v) continue;
-    if (x) v = Math.min(v, D[i - 1] + 1); if (y) { v = Math.min(v, D[i - px] + 1); if (x) v = Math.min(v, D[i - px - 1] + R2); if (x < px - 1) v = Math.min(v, D[i - px + 1] + R2); } D[i] = v; }
-  for (let y = px - 1; y >= 0; y--) for (let x = px - 1; x >= 0; x--) { const i = y * px + x; let v = D[i]; if (!v) continue;
-    if (x < px - 1) v = Math.min(v, D[i + 1] + 1); if (y < px - 1) { v = Math.min(v, D[i + px] + 1); if (x < px - 1) v = Math.min(v, D[i + px + 1] + R2); if (x) v = Math.min(v, D[i + px - 1] + R2); } D[i] = v; }
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const i = y * w + x; let v = D[i]; if (!v) continue;
+    if (x) v = Math.min(v, D[i - 1] + 1); if (y) { v = Math.min(v, D[i - w] + 1); if (x) v = Math.min(v, D[i - w - 1] + R2); if (x < w - 1) v = Math.min(v, D[i - w + 1] + R2); } D[i] = v; }
+  for (let y = h - 1; y >= 0; y--) for (let x = w - 1; x >= 0; x--) { const i = y * w + x; let v = D[i]; if (!v) continue;
+    if (x < w - 1) v = Math.min(v, D[i + 1] + 1); if (y < h - 1) { v = Math.min(v, D[i + w] + 1); if (x < w - 1) v = Math.min(v, D[i + w + 1] + R2); if (x) v = Math.min(v, D[i + w - 1] + R2); } D[i] = v; }
   const cl = v => v < 0 ? 0 : v > 1 ? 1 : v;
   for (let i = 0; i < n; i++) {
     const dd = D[i]; if (dd > wB + 1) continue;
     const j = i * 4, aB = cl(wB + .5 - dd), aW = cl(wW + .5 - dd);
     // 띠 색: 흰 띠(안쪽) 위에 먹색 띠(바깥) → 띠 알파 aB, 흰 비율 aW/aB
     const k = aB ? aW / aB : 0, rr = 43 + (255 - 43) * k, gg = 33 + (255 - 33) * k, bb = 41 + (255 - 41) * k;
-    // 원래 그림(src)을 띠 위에 얹기
     const sa = d[j + 3] / 255, oa = sa + aB * (1 - sa);
     if (oa <= 0) { d[j + 3] = 0; continue; }
     d[j] = (d[j] * sa + rr * aB * (1 - sa)) / oa; d[j + 1] = (d[j + 1] * sa + gg * aB * (1 - sa)) / oa; d[j + 2] = (d[j + 2] * sa + bb * aB * (1 - sa)) / oa; d[j + 3] = oa * 255;
   }
   g.putImageData(id, 0, 0);
+}
+// 손그림 스티커 테두리 (아바타, 휴대폰·꾸미기 화면): 그림은 테두리 자리만큼 살짝 줄여 가운데
+function stickerize(src, px) {
+  const out = document.createElement('canvas'); out.width = out.height = px; const g = out.getContext('2d', { willReadFrequently: true });
+  const pad = Math.round(px * .06), inner = px - pad * 2;
+  g.drawImage(src, pad, pad, inner, inner);
+  stickerBand(g, px, px, Math.max(2, px * .032), Math.max(1.5, px * .022));
   return out.toDataURL('image/png');
 }
 // 아바타 하나를 그려 PNG dataURL 로. o: {mood, teamColor, rotY, elev, ghost, minExt}
 // ghost 면 아이템만 화면에 꽉 차게 잡는다 (꾸미기 탭 썸네일). 몸은 ghost:'hide' 면 안 보이게(깊이만 써서 몸 뒤 부분은 가림),
 // ghost:'soft' 거나 아이템이 없으면(none) 옅은 실루엣으로 그린다.
+export const ARM_ZOOM = 1.3;   // 손동작 그림은 팔이 잘리지 않게 이만큼 넓게 찍는다 (av.js 가 크기를 되돌린다)
+// 선생님 화면은 같은 캐릭터를 여러 자세·방향으로 이어서 찍으므로 마지막 한 명을 들고 있는다 (매번 다시 만들지 않게)
+let LAST = null;
+function softActor(T, s, team) {
+  const key = JSON.stringify(s) + (team || '');
+  if (!LAST || LAST.key !== key || LAST.T !== T) {
+    if (LAST) LAST.av.dispose();
+    const av = buildAvatar(T, s, { teamColor: team || null }); soften(T, av.group);   // 시안과 같은 낮 빛용 재질 (looks.js, 실시간 3D 와 같음)
+    LAST = { T, key, av, rest: [] };
+    av.group.traverse((m) => { if (m.userData.ph != null) m.castShadow = false; LAST.rest.push([m, m.position.clone(), m.quaternion.clone(), m.scale.clone()]); });   // 반짝이 별 그림자가 몸에 얼룩처럼 지지 않게
+  }
+  for (const [m, p, q, z] of LAST.rest) { m.position.copy(p); m.quaternion.copy(q); m.scale.copy(z); }   // 지난 자세의 흔적(팔·기울기·숨은 별 크기) 없이
+  return LAST.av;
+}
 async function renderImg(s, size, o = {}) {
-  const { T, renderer, scene, cam, canvas } = await ensureR();
-  const av = buildAvatar(T, s, { teamColor: o.teamColor || null }); av.setMood(o.mood || 'idle'); av.tick(0, 0);
+  const { T, renderer, scene, cam, canvas, sun, L } = await ensureR();
+  const K0 = clayKit(T); K0.dense = true;
+  let av; try { av = o.soft ? softActor(T, s, o.teamColor) : buildAvatar(T, s, { teamColor: o.teamColor || null }); } finally { K0.dense = false; }
+  av.setMood(o.mood || 'idle'); av.tick(0, 0);
   if (o.emote) { // 세리머니 한 장면 (dance 썸네일)
     const { playEmote } = await import('./emotes.js');
     const em = playEmote(T, av, o.emote, { loop: false, seed: 1 });
@@ -636,12 +705,27 @@ async function renderImg(s, size, o = {}) {
     if (Math.max(s0.x, s0.y) < minE) box.expandByVector(new T.Vector3(minE / 2, minE / 2, 0));
   } else box.setFromObject(av.group);
   const c = box.getCenter(new T.Vector3()), sz = box.getSize(new T.Vector3());
-  const ext = Math.max(sz.x, sz.y) * .62 + .08, dist = ext / Math.tan(12 * Math.PI / 180);
+  const ext = (Math.max(sz.x, sz.y) * .62 + .08) * (o.arms ? ARM_ZOOM : 1), dist = ext / Math.tan(12 * Math.PI / 180);
   cam.position.set(c.x, c.y + dist * (o.elev ?? .18), c.z + dist); cam.lookAt(c);
+  // 그림자 상자를 캐릭터에 맞춘다 (주광 방향 그대로, 캐릭터 중심 기준)
+  const rad = Math.max(sz.x, sz.y, sz.z) * .75 + .1, sc = sun.shadow.camera;
+  sun.target.position.copy(c); sun.position.copy(c).add(new T.Vector3(...(o.soft ? LOOKS.day.sun[2] : [-4.5, 7, 6])).normalize().multiplyScalar(8));
+  sc.left = sc.bottom = -rad; sc.right = sc.top = rad; sc.updateProjectionMatrix(); sun.target.updateMatrixWorld(); sun.shadow.needsUpdate = true;
+  if (o.arms) { // 손동작 한 장면 (카메라는 팔을 내린 몸 기준으로 이미 맞춰 둠 → 기본 자세 그림과 크기·위치가 같다): 팔 들기(z)·앞뒤(x) 를 바로 놓는다. arms = [왼z, 왼x, 오른z, 오른x], lz = 몸 기울기
+    const A = o.arms; av.arms.forEach((a, i) => { const sg = i ? 1 : -1; a.rotation.z = sg * A[i * 2]; a.rotation.x = A[i * 2 + 1]; });
+    if (o.lz) av.lean.rotation.z = o.lz;
+    av.group.updateMatrixWorld(true);
+  }
   const px = Math.round(size * Math.min(2, Math.max(1, (typeof devicePixelRatio === 'number' ? devicePixelRatio : 1))));
-  renderer.setSize(px, px, false); renderer.render(scene, cam);
-  const url = o.ghost || o.frame || o.noSticker ? canvas.toDataURL('image/png') : stickerize(canvas, px);
-  av.dispose();
+  // 2배로 그려 줄이기: 테두리·눈이 매끈하게 (큰 그림은 화면 버퍼 한도 안에서)
+  const ss = px <= 768 ? 2 : 1.5, big = Math.round(px * ss);
+  const back = o.soft ? lookOn(T, renderer, L, 'day') : null, at = sun.position.clone();
+  if (back) sun.position.copy(at);
+  renderer.setSize(big, big, false); renderer.render(scene, cam); if (back) back();
+  const src = big === px ? canvas : downsample(canvas, px, px);
+  if (o.canvas) src.ppu = px / (2 * ext);
+  const url = o.canvas ? src : o.ghost || o.frame || o.soft ? src.toDataURL('image/png') : stickerize(src, px);   // canvas: PNG 로 바꿨다 푸는 일 없이 바로
+  if (o.soft) av.group.removeFromParent(); else av.dispose();
   // 그림 도구(WebGL)는 90초 동안 살려 둔다: 친구가 들어올 때마다 새로 만들면 셰이더를 다시 만드느라 화면이 멈칫한다
   rTimer = setTimeout(() => { try { R.renderer.dispose(); R.renderer.forceContextLoss(); } catch (e) { } R = null; }, 90000);
   return url;
@@ -651,11 +735,17 @@ const queue = (key, job, fb) => {
   const p = chain = chain.then(job).catch(e => { console.warn('avatarImage fallback', e); return fb(); });
   IMG.set(key, p); return p;
 };
-/** 캐릭터 PNG dataURL (Promise). 캐시 키 = 동물·색·3D 아이템 전부 + 크기 + 표정(+팀색, 방향). opts: {mood, teamColor, rotY(기본 -0.35, 뒤 보기 ≈ 2.8)} */
+/** 캐릭터 PNG dataURL (Promise). 캐시 키 = 동물·색·3D 아이템 전부 + 크기 + 표정(+팀색, 방향). opts: {mood, teamColor, rotY(기본 -0.35, 뒤 보기 ≈ 2.8), soft(테두리 없이 — 선생님 화면)} */
 export function avatarImage(spec, size = 256, opts = {}) {
   const s = normSpec(spec), mood = MOODS.has(opts.mood) ? opts.mood : 'idle', team = opts.teamColor || '', rotY = Number.isFinite(opts.rotY) ? opts.rotY : -.35;
-  const key = ['av', s.animal, s.color, ...SLOTS_3D.map(k => s[k]), s.vestColor, s.vestNum, size, mood, team, rotY].join('|');
-  return queue(key, () => renderImg(s, size, { mood, teamColor: team, rotY }), () => fallbackImg(s, size));
+  const arms = Array.isArray(opts.arms) && opts.arms.length === 4 && opts.arms.every(Number.isFinite) ? opts.arms : null, lz = +opts.lz || 0;
+  const key = ['av', s.animal, s.color, ...SLOTS_3D.map(k => s[k]), s.vestColor, s.vestNum, size, mood, team, rotY, arms ? arms.join(',') + ',' + lz : '', opts.soft ? 'soft' : ''].join('|');
+  return queue(key, () => renderImg(s, size, { mood, teamColor: team, rotY, arms, lz, soft: !!opts.soft }), () => fallbackImg(s, size));
+}
+/** 섬 대기실용(host/isle.js): 테두리 없는 그림을 캔버스로 돌려줌 (.ppu = 세계 1 이 몇 px). 못 그리면 null. 보관은 부르는 쪽이 한다 */
+export function avatarCanvas(spec, size = 256, { mood, teamColor, rotY, arms, lz } = {}) {
+  const s = normSpec(spec), p = chain = chain.then(() => renderImg(s, size, { mood: MOODS.has(mood) ? mood : 'idle', teamColor, rotY: rotY ?? -.35, arms, lz: +lz || 0, soft: true, canvas: true })).catch((e) => { console.warn('avatarCanvas', e); return null; });
+  return p;
 }
 /** 아이템 하나만 보이는 썸네일 dataURL (Promise, 캐시). id 'none' 이면 빈 실루엣(눈·입·무늬는 기본 얼굴/몸). 꾸미기 화면 슬롯 탭용.
  *  plate/title 은 3D 가 없어서 '' (화면 쪽 plate.js 가 그린다). dance 는 기본 곰이 그 세리머니를 하는 한 장면 */

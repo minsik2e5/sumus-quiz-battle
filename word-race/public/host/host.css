@@ -1644,3 +1644,33 @@ body.r43 .shb-b { gap: 10px; } body.r43 .shb-b .btn { height: 64px; font-size: 2
   html.sheet-print .sh-page { break-after: page; } html.sheet-print .sh-page:last-child { break-after: auto; }
 }
 .sx-lbk { align-items: center; } .sx-lbk > span { font: 800 22px var(--f-body); color: var(--sub); margin-right: 4px; } body.r43 .sx-lbk > span { font-size: 19px; }
+
+/* ---------- 섬 대기실 (host/isle.js) ---------- */
+.lb-sea { position: absolute; inset: 0; z-index: 0; }
+.lb-sea canvas { position: absolute; display: block; }
+.isl-tags { position: absolute; inset: 0; pointer-events: none; }
+.isl-tag { position: absolute; left: 0; top: 0; padding: 0; border: 0; background: none; cursor: pointer; pointer-events: auto; will-change: transform; white-space: nowrap; }
+.isl-tag .np { --np-fs: 21px; }
+.many .isl-tag .np { --np-fs: 18px; }
+.isl-tag.tm::before { content: ""; position: absolute; inset: -3px -4px; border-radius: 999px; background: var(--tc); z-index: -1; }
+.lb.on-isle { z-index: 1; pointer-events: none; }
+.lb.on-isle .join, .lb.on-isle .start-btn, .lb.on-isle .lb-right, .lb.on-isle .rh button { pointer-events: auto; }
+.lb.on-isle .brand, .lb.on-isle .lb-game { background: rgba(255, 255, 255, .9); border-radius: 999px; box-shadow: var(--sh); }
+body .lb.on-isle .lb-top .brand { width: auto; flex: none; padding: 9px 28px 9px 10px; }
+.lb.on-isle .lb-game { flex: 0 1 auto; margin: 0 auto; padding: 10px 24px; min-height: 54px; }
+body .lb.on-isle .lb-right { width: auto; flex: none; }
+.lb-right { gap: 12px; }
+.lb.on-isle .roster { background: none; box-shadow: none; padding: 0; position: relative; }
+.lb.on-isle .rh { min-height: 76px; }
+.lb.on-isle .rh .cnt b { font-size: 46px; }
+.lb.on-isle .rh .cnt { align-items: center; background: rgba(255, 255, 255, .94); box-shadow: var(--sh); }
+.lb.on-isle .rh .cls-tag, .isl-team { box-shadow: var(--sh); }
+.isl-team { display: inline-flex; align-items: center; gap: 8px; height: 46px; padding: 0 18px 0 14px; border-radius: 999px; background: rgba(255, 255, 255, .94); font: 400 20px var(--f-disp); color: var(--ink); white-space: nowrap; }
+.isl-team i { width: 18px; height: 18px; border-radius: 50%; background: var(--tc); }
+.isl-team b { font: 400 26px var(--f-disp); color: var(--tc); }
+.lb.on-isle .rfoot { margin-top: auto; align-self: center; max-width: 100%; padding: 10px 24px; border-radius: 999px; background: rgba(255, 255, 255, .92); box-shadow: var(--sh); color: var(--ink); }
+.isl-empty { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); display: flex; align-items: center; gap: 18px; padding: 24px 34px; border-radius: var(--r-xl); background: rgba(255, 255, 255, .94); box-shadow: var(--sh-lg); font: 400 32px/1.35 var(--f-disp); color: var(--ink); }
+.isl-empty .ic { font-size: 52px; color: var(--pink); }
+body.r43 .lb.on-isle .lb-game { font-size: 16px; padding: 8px 16px; }
+body.r43 .isl-team { padding: 0 12px 0 10px; font-size: 17px; }
+body[data-screen="lobby"] .modal-wrap { backdrop-filter: none; background: rgba(40, 60, 90, .42); }   /* 뒤에서 섬이 계속 움직이니 흐림 효과는 뺀다 */

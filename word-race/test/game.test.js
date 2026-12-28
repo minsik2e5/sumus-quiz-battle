@@ -401,3 +401,16 @@ test('보스전: 체력 0 → 퇴치하면 바로 끝 + 스냅샷', () => {
   assert.equal(g.phase, 'final');
   assert.equal(r.hostMsgs(r.sent, 'final').at(-1).boss.win, true);
 });
+
+test('섬 대기실: 조이스틱은 빔에 섬이 떠 있는 대기실에서만 빔으로 건네준다', () => {
+  const { g, sent, advance } = rig();
+  const a = g.join({ name: '홍길동' }).pid;
+  assert.equal(g.player(a, { t: 'lv', x: 100, y: 0, j: 0 }).length, 0);   // 섬이 꺼져 있음
+  g.host({ t: 'isle', on: true });
+  advance(2000);
+  assert.ok(sent.some((o) => o.to === a && o.msg.t === 'lobby' && o.msg.isle === true));
+  const out = g.player(a, { t: 'lv', x: 500, y: 'x', j: 3 });
+  assert.deepEqual(out.map((o) => [o.to, o.msg.t, o.msg.pid, o.msg.x, o.msg.y, o.msg.j]), [['host', 'lv', a, 100, 0, 3]]);
+  g.host({ t: 'isle', on: false });
+  assert.equal(g.player(a, { t: 'lv', x: 0, y: 0, j: 3 }).filter((o) => o.msg.t === 'lv').length, 0);
+});

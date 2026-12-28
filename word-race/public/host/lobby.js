@@ -1,5 +1,6 @@
-// 대기실: QR · 방 번호 · 출석판(반 명단 카드가 입장하면 켜짐) · 팀 배정 · 시작 버튼
-import { $, $$, esc, avatarHtml, clamp } from './util.js';
+// 대기실: 섬(폰으로 뛰어다니기, host/isle.js) 또는 출석판 · QR · 방 번호 · 출석판(반 명단 카드가 입장하면 켜짐) · 팀 배정 · 시작 버튼
+import { $, $$, esc, avatarHtml, clamp, lsGet, lsSet } from './util.js';
+import { createIsle } from './isle.js';
 import { icon } from './ic.js';
 import { modal } from './ui.js';
 import { plateHtml } from '/shared/plate.js';
@@ -8,11 +9,12 @@ const NEW_MS = 5000;   // "방금" 표시 시간
 
 export function createLobby(root, ctx) {
   root.innerHTML = `
+    <div class="lb-sea" id="lSea" hidden></div>
     <div class="lb">
       <header class="lb-top">
         <div class="brand"><span class="mark">${icon('flag')}</span><div><h1 class="display">말랑 워드 레이스</h1><small>대기실</small></div></div>
         <div class="lb-game" id="lSum"></div>
-        <div class="lb-right"><button class="btn" data-l="setup">${icon('chevron-left')}메뉴판으로</button></div>
+        <div class="lb-right"><button class="btn view" data-l="view" id="lView"></button><button class="btn" data-l="setup">${icon('chevron-left')}메뉴판으로</button></div>
       </header>
       <main class="lb-main">
         <div class="lb-left">
@@ -29,6 +31,17 @@ export function createLobby(root, ctx) {
         <section class="card roster" id="lRoster"></section>
       </main>
     </div>`;
+
+  // 섬이 기본. 출석판(팀전은 팀 정하기)으로 바꾼 것은 이 PC 에 기억한다
+  let isleOn = lsGet('wr.lobby.view', 'isle') !== 'board';
+  let visible = false;
+  const isle = createIsle($('#lSea', root), { sfx: ctx.sfx, onPick: pid => playerMenu(pid) });
+  function syncIsle() {
+    const show = visible && isleOn;
+    $('.lb', root).classList.toggle('on-isle', isleOn);
+    isle.show(show);
+    ctx.isleView(show);
+  }
 
   let lastCode = '';
   let players = [];
@@ -98,13 +111,24 @@ export function createLobby(root, ctx) {
     else cnt = `<b class="num" id="lCount">${on.length}</b>명 입장`;
     const total = roster.length ? inCount + guests.length : on.length;
 
+    $('#lView', root).innerHTML = isleOn ? `${icon(team ? 'users' : 'clipboard-list')}${team ? '팀 정하기' : '출석판'}` : `${icon('mood-smile')}섬으로`;
+    isle.setPlayers(on, { color: p => (team && p.team != null ? ctx.teamColors[p.team] : null) });
+
     const foot = roster.length
       ? (waiting.length
         ? `${icon('hourglass')}아직 안 들어온 친구 <b>${waiting.slice(0, 14).map(s => esc(s.name)).join(' · ')}${waiting.length > 14 ? ` 외 ${waiting.length - 14}명` : ''}</b>`
         : `${icon('circle-check')}<b>모두 들어왔어요!</b>`)
       : `${icon('qrcode')}QR을 찍으면 여기에 나타나요`;
 
-    if (team) {
+    if (isleOn) {
+      const n = cfg?.teamCount || 2;
+      R.innerHTML = `
+        <div class="rh">${className ? `<span class="chip cls-tag">${esc(className)}</span>` : ''}
+          ${team ? Array.from({ length: n }, (_, t) => `<span class="isl-team" style="--tc:${ctx.teamColors[t]}"><i></i>${esc(ctx.teamNames[t])} <b>${on.filter(p => p.team === t).length}</b></span>`).join('') : ''}
+          <div class="cnt">${cnt}</div></div>
+        ${on.length ? '' : `<div class="isl-empty">${icon('device-mobile')}<span>QR을 찍고 들어오면<br>섬에 퐁 떨어져요!</span></div>`}
+        <div class="rfoot">${roster.length ? foot : `${icon('device-mobile')}폰을 누르고 끌면 움직여요 · 섬 밖은 바다!`}</div>`;
+    } else if (team) {
       const n = cfg.teamCount || 2;
       const cols = [];
       for (let t = 0; t < n; t++) cols.push({ t, ps: on.filter(p => p.team === t) });
@@ -183,6 +207,7 @@ export function createLobby(root, ctx) {
     const a = b.dataset.l;
     if (a === 'start') ctx.start();
     else if (a === 'setup') ctx.goSetup();
+    else if (a === 'view') { isleOn = !isleOn; lsSet('wr.lobby.view', isleOn ? 'isle' : 'board'); syncIsle(); render(players, lastCfg); }
     else if (a === 'shuffle') { ctx.send({ t: 'shuffleTeams' }); ctx.sfx('whoosh'); }
   });
   root.addEventListener('dragstart', e => {
@@ -210,5 +235,9 @@ export function createLobby(root, ctx) {
     dragPid = null;
   });
 
-  return { setRoom, render, setSummary, refresh: () => render(players, lastCfg) };
+  return {
+    setRoom, render, setSummary, refresh: () => render(players, lastCfg),
+    setVisible(v) { visible = !!v; syncIsle(); },
+    move: m => isle.input(m), cheer: pid => { if (isle.on) isle.cheer(pid); }, isleDebug: () => isle.debug(),
+  };
 }

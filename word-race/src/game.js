@@ -788,6 +788,7 @@ export class Game {
         case 'hello': return this._hello();
         case 'setAuto': return this._setAuto(msg);
         case 'revive': return this._revive(msg);
+        case 'isle': return this._isle(!!msg.on);
         default: return;
       }
     });
@@ -1389,7 +1390,7 @@ export class Game {
 
   _welcome(p) {
     const m = {
-      t: 'welcome', pid: p.pid, code: this.code, phase: this.phase, mode: this.config.mode, teamPick: this.config.teamPick, teamCount: this.config.teamCount,
+      t: 'welcome', pid: p.pid, code: this.code, isle: !!this.isle, phase: this.phase, mode: this.config.mode, teamPick: this.config.teamPick, teamCount: this.config.teamCount,
       you: this.publicPlayer(p), items: { ...this.itemsOf(p) }, paused: this.paused, total: this.questions.length,
       style: this.config.style, season: this.config.season, examDate: this.config.examDate,
     };
@@ -1460,6 +1461,7 @@ export class Game {
         case 'move': return this._tileMove(p, msg);
         case 'in': return this._hexIn(p, msg);
         case 'cheer': return this._cheer(p, msg);
+        case 'lv': return this._lobbyMove(p, msg);
         case 'pickTeam':
           if (this.phase !== 'lobby' || !this.isTeam || this.config.teamPick !== 'choose') return this._err(p, '지금은 팀을 고를 수 없어요');
           if (this._pick(p, msg.team)) this._teamsChanged({ type: 'team', pid: p.pid });
@@ -1470,6 +1472,20 @@ export class Game {
   }
 
   _err(p, text) { this._emit(p.pid, { t: 'error', msg: text }); }
+
+  /** 섬 대기실이 빔에 떠 있는지 (빔이 알려 줌). 켜져 있을 때만 폰에 조이스틱이 보인다 */
+  _isle(on) {
+    if (this.isle === on) return;
+    this.isle = on;
+    this._lobbyDirty();
+  }
+
+  /** 섬 대기실 조이스틱 (저장 안 함): 서버는 계산하지 않고 빔에 그대로 건네준다. x·y = -100~100, j = 점프 번호 */
+  _lobbyMove(p, msg) {
+    if (this.phase !== 'lobby' || !this.isle) return;
+    const v = (n) => { n = Math.round(Number(n)); return Number.isFinite(n) ? Math.max(-100, Math.min(100, n)) : 0; };
+    this._emit('host', { t: 'lv', pid: p.pid, x: v(msg.x), y: v(msg.y), j: (Number(msg.j) || 0) & 255 });
+  }
 
   /** 응원 (저장 안 함): 정해진 단계에서만, 한 사람 1초에 1번. 넘치면 조용히 버림 */
   _cheer(p, msg) {
@@ -1601,7 +1617,7 @@ export class Game {
   }
   _flushLobby() {
     if (this.phase !== 'lobby') return;
-    const base = { t: 'lobby', count: this.players.size, mode: this.config.mode, teamPick: this.config.teamPick, teamCount: this.config.teamCount, teams: this.teamCounts(), season: this.config.season, examDate: this.config.examDate };
+    const base = { t: 'lobby', isle: !!this.isle, count: this.players.size, mode: this.config.mode, teamPick: this.config.teamPick, teamCount: this.config.teamCount, teams: this.teamCounts(), season: this.config.season, examDate: this.config.examDate };
     const states = new Map();
     for (const p of this.players.values()) {
       if (!p.online) continue;

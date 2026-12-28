@@ -57,6 +57,7 @@
 // 성능: 타일은 층 × 구역(10단위)마다 InstancedMesh(절두체 컬링), 파편·먼지·그림자는 풀링, 재질은 공유. renderer.info.programs ≤ 20.
 import * as T from 'three';
 import { RoomEnvironment } from '/vendor/RoomEnvironment.js';
+import { soften, softKart } from './looks.js';
 import { buildAvatar, clayKit, clayLook } from './clay.js';
 import { stackBoard, hexXY } from './hex.js';
 import { MV } from './hexmove.js';
@@ -168,7 +169,7 @@ export function createHexScene(container, opts = {}) {
   const tileMat = O(new T.MeshToonMaterial({ color: 0xffffff, vertexColors: true, gradientMap: grad3 }));
   const kartMat = O(new T.MeshToonMaterial({ color: 0xffffff, vertexColors: true, gradientMap: k.grad }));
   const vcBasic = O(new T.MeshBasicMaterial({ color: 0xffffff, vertexColors: true }));
-  const bakeShared = { toon: kartMat, basic: vcBasic, outline: k.outline, cached: k.cached };
+  const bakeShared = { toon: kartMat, soft: O(softKart(T)), basic: vcBasic, outline: k.outline, cached: k.cached };
   const cloudMat = O(new T.MeshToonMaterial({ color: 0xffffff, gradientMap: k.grad }));
   function cTex(w, h, draw) { const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h); const t = O(new T.CanvasTexture(c)); t.colorSpace = T.SRGBColorSpace; return t; }
   const blobTex = cTex(64, 64, (g, w) => { const gr = g.createRadialGradient(w / 2, w / 2, 2, w / 2, w / 2, w / 2); gr.addColorStop(0, 'rgba(70,45,100,.34)'); gr.addColorStop(.6, 'rgba(70,45,100,.18)'); gr.addColorStop(1, 'rgba(60,40,90,0)'); g.fillStyle = gr; g.fillRect(0, 0, w, w); });
@@ -390,7 +391,7 @@ export function createHexScene(container, opts = {}) {
     c.topY = (c.av.height || 1.4) * CHS + .25;
   }
   function buildChar(d) {
-    const av = buildAvatar(T, d.avatar || {});
+    const av = buildAvatar(T, d.avatar || {}); soften(T, av.group);
     const rootG = new T.Group(), holder = new T.Group(); rootG.add(holder); holder.add(av.group); scene.add(rootG);
     const lod = new T.Mesh(lodGeo, LOD_COL[hash(d.pid) % LOD_COL.length]); lod.scale.setScalar(.62 * CHS); lod.position.y = .6 * CHS; lod.visible = false; holder.add(lod);
     const c = {
@@ -1023,7 +1024,7 @@ export function createHexScene(container, opts = {}) {
           const ak = a => JSON.stringify(a || {});
           if (ak(c.data.avatar) !== ak(d.avatar)) {
             const vis = c.vis; c.av.dispose(); c.holder.clear();
-            c.av = buildAvatar(T, d.avatar || {}); c.holder.add(c.av.group); c.lodMesh.visible = false; c.lod = false; c.holder.add(c.lodMesh); bakeInto(c); fresh.push(c); c.vis = vis;
+            c.av = buildAvatar(T, d.avatar || {}); soften(T, c.av.group); c.holder.add(c.av.group); c.lodMesh.visible = false; c.lod = false; c.holder.add(c.lodMesh); bakeInto(c); fresh.push(c); c.vis = vis;
           }
           c.data = { ...c.data, ...d };
         }

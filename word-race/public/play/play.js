@@ -1,5 +1,6 @@
 // 말랑 워드 레이스 — 학생 폰 컨트롤러 (스티커북 디자인)
 import { fillAvatar, cachedAvatar, renderAvatar, loadClay, colorHex, blobHtml, warmMoods, setRenderGate, itemThumb, cachedThumb, norm, SLOT_IC, flatPreview } from './avatar.js';
+import { createPad } from './isle.js';
 import { initEditor, openEditor, updateUnlocks, getSpec, isDirty, setEditorName, stopDance } from './editor.js';
 import { plateHtml, titleHtml, titleId } from '/shared/plate.js';
 import * as P from '/shared/protocol.js';
@@ -113,6 +114,7 @@ function show(id) {
   if (id !== 's-q') { $('glowDouble').classList.remove('on'); stopTimer(); }
   if (id !== 's-result') TL.stop();
   if (id !== 's-hex') HX.stop();
+  if (id !== 's-lobby') S.padOff?.();   // 섬 조종기는 대기실에서만
   if (id !== 's-result' && id !== 's-final') document.querySelectorAll('.confetti i').forEach((e) => e.remove());
 }
 
@@ -408,7 +410,7 @@ async function submitCode() {
 }
 
 // ------------------------------------------------------------------ 캐릭터 꾸미기 (입장 / 혼자 / 게임 뒤)
-// mode: 'join' 입장 전 · 'solo' /play?edit (내 기록에서) · 'after' 게임 끝난 뒤
+// mode: 'join' 입장 전 · 'lobby' 대기실에서 · 'solo' /play?edit (내 기록에서) · 'after' 게임 끝난 뒤
 const ED = { mode: 'join', from: null, busy: false };
 
 function editorFrame(mode) {
@@ -476,6 +478,7 @@ $('joinGo').addEventListener('click', () => {
 });
 $('edBack').addEventListener('click', () => {
   if (ED.mode === 'after') { show('s-final'); return; }
+  if (ED.mode === 'lobby') { ED.mode = 'join'; showLobby(); return; }
   if (ED.mode === 'solo') { location.href = ED.from === 'me' ? '/me' : '/play'; return; }
   showCode(S.code || '');
 });
@@ -506,7 +509,8 @@ async function submitEditor() {
     if (ED.mode === 'join') { startLink(); return; }
     toast('저장했어요!', 'ok', 2000, 'check');
     vibrate([20, 40, 20]);
-    if (ED.mode === 'after') { paintMe(true); setTimeout(() => show('s-final'), 300); }
+    if (ED.mode === 'lobby') { ED.mode = 'join'; sendJoin(); showLobby(); }   // 같은 자리로 다시 입장 = 빔의 캐릭터도 바뀐다
+    else if (ED.mode === 'after') { paintMe(true); setTimeout(() => show('s-final'), 300); }
     else if (ED.from === 'me') setTimeout(() => { location.href = '/me'; }, 700);
   } finally { ED.busy = false; $('joinGo').disabled = false; }
 }
@@ -780,6 +784,7 @@ function takeRoom(m) {
   if (m.teamCount) S.teamCount = m.teamCount;
   if (Array.isArray(m.teams)) S.teams = m.teams;
   if (typeof m.count === 'number') S.count = m.count;
+  if (typeof m.isle === 'boolean') S.isle = m.isle;
   if (m.you) {
     S.you = { ...(S.you || {}), ...m.you };
     if (m.you.name) S.name = m.you.name;
@@ -824,7 +829,17 @@ const teamCount = (t) => {
   return typeof v === 'number' ? v : (v.members ?? v.count ?? 0);
 };
 
+// 섬 대기실: 빔에 섬이 떠 있을 때만 조종기가 보인다
+const pad = createPad($('lobbyPad'), { send: (m) => send(m), buzz: () => vibrate(12) });
+function syncPad(on) {
+  pad.show(on);
+  $('s-lobby').classList.toggle('isle', on);
+}
+S.padOff = () => syncPad(false);
+$('lobbyEdit').addEventListener('click', () => { editorFrame('lobby'); openEd(); });
+
 function showLobby() {
+  if (S.screen === 's-join' && ED.mode === 'lobby') return;   // 꾸미는 중에는 화면을 바꾸지 않는다
   const team = S.mode === 'team';
   const myTeam = S.you ? S.you.team : null;
   if (team && S.teamPick === 'choose' && (myTeam == null || S.wantTeamPick)) { showTeamPick(); return; }
@@ -841,7 +856,10 @@ function showLobby() {
   } else banner.classList.remove('on');
   $('lobbySub').innerHTML = sub;
   $('changeTeam').hidden = !(team && S.teamPick === 'choose');
+  $('lobbyEdit').hidden = false;
+  if (S.isle) $('lobbyTitle').textContent = '빔 화면의 섬에서 놀아요!';
   show('s-lobby');
+  syncPad(!!S.isle);
   paintMe();
   warmLater();
 }
@@ -853,6 +871,8 @@ function showWait(title, sub) {
   $('lobbyTitle').textContent = title;
   $('lobbySub').innerHTML = esc(sub) + (S.you && S.you.score != null ? ` · 내 점수 <b>${num(S.you.score)}</b>` : '');
   $('changeTeam').hidden = true;
+  $('lobbyEdit').hidden = true;
+  syncPad(false);
   show('s-lobby');
   paintMe();
 }

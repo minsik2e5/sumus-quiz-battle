@@ -14,6 +14,7 @@
 //  - 문제 동안은 30fps, 느리면 해상도 → 외곽선 순서로 화질을 낮춘다
 import * as T from 'three';
 import { RoomEnvironment } from '/vendor/RoomEnvironment.js';
+import { soften, softKart } from '../shared/looks.js';
 import { buildAvatar, clayKit, clayLook, lighter, darker } from '../shared/clay.js';
 import { icon } from './ic.js';
 import { esc, avatarHtml } from './util.js';
@@ -170,6 +171,7 @@ function bakeAvatar(av, shared) {
     const m = o.material; let key, kind;
     if (m === shared.outline) { kind = 'ol'; key = 'ol'; }
     else if (m.isMeshToonMaterial && !m.map && !m.transparent && m.side === T.FrontSide && !(m.emissive && (m.emissive.r + m.emissive.g + m.emissive.b) > 0) && !m.vertexColors) { kind = 'toon'; key = 'toon'; }
+    else if (m.isMeshPhongMaterial && !m.map && !m.transparent && m.side === T.FrontSide && !m.vertexColors) { kind = 'soft'; key = 'soft'; }   // 점토 캐릭터 (looks.js soften)
     else if (m.isMeshBasicMaterial && !m.map && !m.transparent && m.side === T.FrontSide && !m.vertexColors) { kind = 'basic'; key = 'basic'; }
     else { kind = 'same'; key = 'm' + m.id; }
     const bk = a.id + '|' + key; let b = buckets.get(bk);
@@ -181,7 +183,7 @@ function bakeAvatar(av, shared) {
   root.updateMatrixWorld(true);
   buckets.forEach(b => {
     if (b.list.length < 2 && b.kind === 'same') return;
-    const needUv = b.kind === 'same' && !!(b.mat.map || b.mat.alphaMap), vc = b.kind === 'toon' || b.kind === 'basic', on = b.kind === 'ol';
+    const needUv = b.kind === 'same' && !!(b.mat.map || b.mat.alphaMap), vc = b.kind === 'toon' || b.kind === 'soft' || b.kind === 'basic', on = b.kind === 'ol';
     if (b.list.some(o => !o.geometry.attributes.normal || (on && !o.geometry.attributes.onormal) || (needUv && !o.geometry.attributes.uv))) return;
     inv.copy(b.a.matrixWorld).invert();
     let nv = 0, ni = 0;
@@ -217,7 +219,7 @@ function bakeAvatar(av, shared) {
     if (uv) geo.setAttribute('uv', new T.BufferAttribute(uv, 2));
     geo.setIndex(new T.BufferAttribute(idx, 1));
     geo.computeBoundingSphere();
-    const mesh = new T.Mesh(geo, b.kind === 'toon' ? shared.toon : b.kind === 'basic' ? shared.basic : b.mat);
+    const mesh = new T.Mesh(geo, b.kind === 'soft' ? shared.soft : b.kind === 'toon' ? shared.toon : b.kind === 'basic' ? shared.basic : b.mat);
     mesh.castShadow = false; mesh.receiveShadow = false; mesh.userData.toon = 1; mesh.userData.baked = 1;
     if (on) { mesh.renderOrder = -1; mesh.userData.ol = 1; mesh.raycast = () => { }; }
     b.a.add(mesh);
@@ -260,7 +262,7 @@ export async function createRace(container, opts = {}) {
   // 카트·캐릭터가 같이 쓰는 재질 (정점 색)
   const kartMat = O(new T.MeshToonMaterial({ color: 0xffffff, vertexColors: true, gradientMap: k.grad }));
   const vcBasic = O(new T.MeshBasicMaterial({ color: 0xffffff, vertexColors: true }));
-  const bakeShared = { toon: kartMat, basic: vcBasic, outline: k.outline, cached: k.cached };
+  const bakeShared = { toon: kartMat, soft: O(softKart(T)), basic: vcBasic, outline: k.outline, cached: k.cached };
   const env = new T.Group(); scene.add(env);
   const mesh = (g, m, x = 0, y = 0, z = 0, par = env, cast = false) => { const o = new T.Mesh(g, m); o.position.set(x, y, z); o.castShadow = cast; o.receiveShadow = true; par.add(o); return o; };
   function cTex(w, h, draw, rep) { const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h); const t = O(new T.CanvasTexture(c)); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 4; if (rep) { t.wrapS = t.wrapT = T.RepeatWrapping; t.repeat.set(...rep); } return t; }
@@ -420,7 +422,7 @@ export async function createRace(container, opts = {}) {
     usedColor.set(best, (usedColor.get(best) || 0) + 1); return best;
   }
   function makeAvatar(kt, spec) {
-    const av = buildAvatar(T, spec || {});
+    const av = buildAvatar(T, spec || {}); soften(T, av.group);
     av.group.traverse(o => { if (o.isMesh) { o.castShadow = false; o.receiveShadow = false; } });
     av.group.scale.setScalar(.82); av.group.position.set(0, .62, -.15);
     try { bakeAvatar(av, bakeShared); } catch (e) { console.warn('[race] bake', e); }

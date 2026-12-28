@@ -228,6 +228,7 @@ function show(name) {
     }
   }
   document.body.dataset.screen = name;
+  lobby?.setVisible(name === 'lobby');
   if (name === 'setup' || name === 'lobby') { st('setMode', 'lobby'); bgm('lobby'); }
   if (name !== 'game') { $('#itemFeed').innerHTML = ''; }
   renderCtrl();
@@ -505,6 +506,7 @@ window.addEventListener('keydown', unlock, { capture: true });
 /* =========================================================
    7. 게임 흐름
    ========================================================= */
+let isleSent = false;   // 서버에 알린 '섬 대기실 켜짐'
 let setup = null, lobby = null, game = null, board = null, bossFx = null, intro = null;
 const ctx = {
   state, send, now, st, sfx: playSfx, bgm, confetti, player, onlineCount,
@@ -512,6 +514,11 @@ const ctx = {
   teamColors: P.TEAM_COLORS, teamNames: P.TEAM_NAMES, shapes: P.CHOICE_SHAPES, items: P.ITEMS,
   next, start, goSetup: () => show('setup'), restart, again,
   roster: id => setup?.rosterOf(id) || [],
+  // 섬 대기실이 화면에 떠 있는지: 폰에 조이스틱을 켜고, 뒤에 가려진 3D 무대는 쉬게 한다
+  isleView(on) {
+    if (on !== isleSent) { isleSent = on; send({ t: 'isle', on }); }
+    if (on) st('pause', true); else if (!race?.active && !tile?.active && !hex?.active) st('pause', false);
+  },
   autoBoxHtml, willNextBeFinal,
   isMuted: () => !!sfx.muted,
   isBell, bellSeats, syncBell,
@@ -576,6 +583,7 @@ let race = null, raceP = null, raceGen = 0;
 const raceQs = new URLSearchParams(location.search);
 const raceQuality = raceQs.get('q') === 'high' ? 'high' : 'auto', raceDbg = raceQs.has('dbg');   // ?q=high: 화질 자동 낮춤 끄기 (점검용)
 if (raceDbg) window.__dbgSend = m => send(m);   // 점검용: 주소에 ?dbg 가 있을 때만 (브라우저 시험에서 설정·시작을 직접 보냄)
+if (raceDbg) window.__dbgIsle = () => lobby?.isleDebug();
 function ensureRace() {
   if (race) return Promise.resolve(race);
   if (raceP) return raceP;
@@ -973,7 +981,8 @@ function onMsg0(m) {
       if (state.phase === 'reveal' || state.phase === 'board') setAutoEnds(m.autoEndsAt ?? (auto.on ? now() + auto.sec * 1000 : 0));
       renderCtrl(); return;
     case 'auto': return onAuto(m);
-    case 'cheer': return onCheer(m);
+    case 'cheer': lobby?.cheer(m.pid); return onCheer(m);
+    case 'lv': return lobby?.move(m);
     case 'reveal':
       state.phase = 'reveal'; state.paused = false;
       if (m.ranking) state.ranking = m.ranking;
@@ -1051,6 +1060,7 @@ function onHello(m) {
   refreshJoin();
   const prevPhase = state.phase;
   state.phase = m.phase || 'lobby';
+  if (isleSent) send({ t: 'isle', on: true });   // 다시 연결된 방에도 알림
   state.ranking = m.ranking || [];
   state.teams = m.teams || [];
   setPlayers(m.players || []);
@@ -1232,7 +1242,7 @@ async function boot() {
     if (state.leader && !state.bell && !state.boss) st('setLeader', state.leader);
     board.stageReady?.();
     if (state.bell && state.phase !== 'lobby') syncBell();
-    if (race?.active) st('pause', true);
+    if (race?.active || (isleSent && state.screen === 'lobby')) st('pause', true);
   }
 }
 
