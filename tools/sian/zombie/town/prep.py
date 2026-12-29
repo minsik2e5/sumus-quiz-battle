@@ -4,7 +4,7 @@ from shapely.geometry import shape, box, Polygon
 from shapely.affinity import scale
 LAT=math.cos(math.radians(37.334)); K=0.6785924718
 def m(c): return [round((c[0]-126.803)*111320*LAT/K,1), round((37.3385-c[1])*110950/K,1)]
-X0,Y0,X1,Y1=850,740,1345,1140; bx=box(X0-90,Y0-90,X1+140,Y1+130); o={'b':[],'r':[],'g':[]}
+X0,Y0,X1,Y1=850,740,1345,1140; bx=box(760,560,1560,1270); o={'b':[],'r':[],'g':[]}
 for r in json.load(open(SRC+'building.json')):
     g=shape(json.loads(r['geometry']))
     for p in (g.geoms if g.geom_type=='MultiPolygon' else [g]):
@@ -13,7 +13,7 @@ for r in json.load(open(SRC+'building.json')):
 for r in json.load(open(SRC+'segment.json')):
     if r['subtype']!='road': continue
     g=json.loads(r['geometry']); c=[m(q) for q in g['coordinates']]
-    if any(X0-90<q[0]<X1+90 and Y0-90<q[1]<Y1+90 for q in c): o['r'].append({'c':r['class'],'n':(r['names'] or {}).get('primary'),'p':c})
+    if any(760<q[0]<1560 and 560<q[1]<1270 for q in c): o['r'].append({'c':r['class'],'n':(r['names'] or {}).get('primary'),'p':c})
 for r in json.load(open(SRC+'land_use.json')):
     if r['class'] in('park','grass','garden'):
         g=json.loads(r['geometry']); 
