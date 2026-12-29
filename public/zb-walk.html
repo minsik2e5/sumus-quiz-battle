@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#2a2458">
+<meta name="robots" content="noindex">
+<title>폰 시험: 3D 선부동 — SUMUS ISLAND</title>
+<!-- 학생 폰에서 3D 동네가 부드럽게 도는지 재는 시험 페이지. 동네는 tools/sian/zombie/town/bake.js 가 미리 구운 것(public/img/town), 움직임·재기는 zb-walk.js -->
+<style>
+@font-face{font-family:P;src:url(/clay/fonts/Pretendard-ExtraBold.woff2);font-weight:800;font-display:swap}
+@font-face{font-family:P;src:url(/clay/fonts/Pretendard-Medium.woff2);font-weight:500;font-display:swap}
+@font-face{font-family:C;src:url(/clay/fonts/Cafe24Ssurround.woff2);font-display:swap}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;overflow:hidden;background:#2a2458;font-family:P,sans-serif;font-weight:800;color:#3a3046;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+#gl{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
+.hide{display:none!important}
+.chip{position:fixed;padding:8px 14px;border-radius:99px;background:rgba(28,22,86,.86);color:#fff;font-size:16px;line-height:1.2;white-space:nowrap}
+#fps{left:12px;top:calc(12px + env(safe-area-inset-top));font-variant-numeric:tabular-nums}
+#lvl{left:12px;top:calc(56px + env(safe-area-inset-top));border:0;font:inherit;font-size:15px;background:#fff;color:#3a3046;min-height:44px;padding:8px 16px}
+#place{left:50%;bottom:calc(22px + env(safe-area-inset-bottom));transform:translateX(-50%)}
+#say{left:50%;top:22%;transform:translateX(-50%);background:#fff;color:#3a3046;font-size:18px;padding:12px 20px;white-space:normal;width:max-content;max-width:86vw;text-align:center;border-radius:20px;word-break:keep-all}
+#mm{position:fixed;right:12px;top:calc(12px + env(safe-area-inset-top));width:112px;height:112px;border-radius:50%;overflow:hidden;border:3px solid #fff;background:#3a3178}
+#mm canvas{position:absolute;left:0;top:0;transform-origin:0 0;will-change:transform}
+#mm i{position:absolute;left:50%;top:50%;width:0;height:0;margin:-9px 0 0 -7px;border-left:7px solid transparent;border-right:7px solid transparent;border-bottom:17px solid #ffe15a;filter:drop-shadow(0 0 2px #2b2058)}
+#joy{position:fixed;width:120px;height:120px;margin:-60px 0 0 -60px;border-radius:50%;background:rgba(255,255,255,.16);border:3px solid rgba(255,255,255,.6);pointer-events:none}
+#joy i{position:absolute;left:50%;top:50%;width:50px;height:50px;margin:-25px 0 0 -25px;border-radius:50%;background:rgba(255,255,255,.92)}
+#hint{position:fixed;left:0;right:0;bottom:calc(76px + env(safe-area-inset-bottom));display:flex;justify-content:center;gap:10px;pointer-events:none;color:#fff;font-size:16px;text-align:center}
+#hint span{background:rgba(28,22,86,.86);border-radius:16px;padding:10px 14px;word-break:keep-all}
+@media (orientation:landscape){#hint{justify-content:space-between;padding:0 24px;bottom:calc(20px + env(safe-area-inset-bottom))}}
+#ov{position:fixed;inset:0;display:flex;padding:18px 16px;overflow:auto;background:rgba(32,24,84,.62)}
+.card{margin:auto;background:#fff;border-radius:26px;padding:24px 20px 20px;width:100%;max-width:400px;text-align:center;word-break:keep-all}
+.card h1{font:400 30px/1.25 C,P;margin:0 0 10px;color:#3a3046}
+.card p{font-size:17px;line-height:1.55;font-weight:500;margin:0 0 16px;color:#4d4160}
+.btn{display:block;width:100%;min-height:56px;border:0;border-radius:18px;font:inherit;font-size:20px;background:#ff5f94;color:#fff;box-shadow:0 5px 0 #c73668;margin:0 0 14px;cursor:pointer}
+.btn.b2{background:#efe9f8;color:#3a3046;box-shadow:0 5px 0 #cfc4e2;margin:0}
+.btn:active{transform:translateY(3px);box-shadow:0 2px 0 #c73668}.btn.b2:active{box-shadow:0 2px 0 #cfc4e2}
+.btn:focus-visible,#lvl:focus-visible{outline:3px solid #1f63d6;outline-offset:3px}
+#bar{height:14px;border-radius:9px;background:#e9e2f4;overflow:hidden;margin:4px 0 10px}#bar i{display:block;height:100%;width:0;background:#4bb58f}
+.big{font:400 40px/1.1 C,P;border-radius:20px;padding:20px 10px 16px;margin:0 0 14px;color:#fff}.big small{display:block;font:800 17px/1.4 P;margin-top:8px}
+.g3{background:#0b8560}.g2{background:#1f63d6}.g1{background:#b35a00}.g0{background:#d42c57}
+table{width:100%;border-collapse:collapse;font-size:17px;margin:0 0 14px}td{padding:9px 4px;border-top:2px solid #f0eaf8;text-align:right;font-variant-numeric:tabular-nums}td:first-child{text-align:left}tr.on td{color:#0b8560}
+.sm{font-size:13.5px!important;color:#6f6580!important;margin:12px 0 0!important;overflow-wrap:anywhere}
+#pc{display:flex;gap:18px;align-items:center;justify-content:center;text-align:left;background:#f4effb;border-radius:18px;padding:14px;margin:0 0 16px}#pc img{width:132px;height:132px;border-radius:10px;background:#fff;flex:none}#pc p{margin:0;font-size:16px}
+</style>
+</head>
+<body>
+<canvas id="gl"></canvas>
+<div id="hud" class="hide">
+  <div class="chip" id="fps"></div><button class="chip" id="lvl" type="button"></button>
+  <div id="mm" aria-hidden="true"><i></i></div><div class="chip" id="place"></div>
+  <div id="hint"><span>왼쪽을 누르고 끌면 걸어요</span><span>오른쪽을 끌면 둘러봐요</span></div>
+</div>
+<div id="joy" class="hide"><i></i></div>
+<div class="chip hide" id="say" role="status"></div>
+<div id="ov"><div class="card" id="card"><h1>3D 선부동 폰 시험</h1><p id="ld">동네를 불러오고 있어요</p><div id="bar"><i></i></div></div></div>
+<script>
+// 옛날 브라우저는 아래 module 을 아예 못 읽으므로 먼저 알려 줌
+window.addEventListener('error', function (e) { var l = document.getElementById('ld'); if (!window.ZW && l) { l.textContent = '이 폰은 3D 화면을 열 수 없어요. 쌤에게 알려 주세요.'; } }, true);
+</script>
+<script type="module" src="/zb-walk.js"></script>
+</body>
+</html>

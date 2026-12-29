@@ -54,6 +54,7 @@ for (const [k, , play, host] of MINI) {
 app.get('/host-remote.js', (_, res) => res.type('js').send(fileOr('F_HOSTREMOTE', 'host-remote.js')));
 app.use(express.static(path.join(__dirname, 'public')));
 app.get('/', (_, res) => res.sendFile(path.join(__dirname, 'public', 'index.html')));
+app.get('/walk', (_, res) => res.sendFile(path.join(__dirname, 'public', 'zb-walk.html')));   // 3D 선부동 폰 시험 (홈에는 안 보임)
 app.get('/avatar', (_, res) => res.sendFile(path.join(__dirname, 'public', 'avatar.html')));
 app.get('/play', (_, res) => res.sendFile(path.join(__dirname, 'public', 'play.html')));
 
