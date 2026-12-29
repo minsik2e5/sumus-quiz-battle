@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<script>try { if (!sessionStorage.getItem('sumus-sess')) location.replace('/?need=1'); } catch (e) { location.replace('/'); }</script>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SUMUS ISLAND 맛보기 — 좀비 섬</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
+<link rel="stylesheet" href="/g/theme.css">
+<link rel="stylesheet" href="/clay/candy.css">
+<style>
+#top{position:fixed;left:50%;top:14px;transform:translateX(-50%);z-index:5;display:flex;align-items:center;gap:clamp(8px,1vw,18px);background:#fff;color:var(--c-ink);box-shadow:0 6px 0 var(--c-lip),0 18px 34px -18px rgba(40,20,60,.55);border-radius:24px;padding:6px 20px;white-space:nowrap}
+#top .rd{font-family:var(--f-disp);font-size:clamp(14px,1.2vw,22px);color:#fff;background:#7c62d8;border-radius:999px;padding:.14em .8em}
+#top .tm{font-weight:900;font-size:clamp(28px,3vw,54px);line-height:1;font-variant-numeric:tabular-nums;min-width:2.2em;text-align:center}
+#top .n{font-weight:900;font-size:clamp(16px,1.6vw,30px);font-variant-numeric:tabular-nums}
+#top .n.z{color:#2f8a0c}
+#top .lp{display:flex;gap:6px}
+#top .lp i{width:clamp(14px,1.25vw,24px);height:clamp(14px,1.25vw,24px);border-radius:50%;background:#d9d3ec;border:2px solid #b9b0dc}
+#top .lp i.on{background:#ffcf4d;border-color:#e39a12;box-shadow:0 0 12px #ffc13d}
+#top.warn .tm{color:#D42C57;animation:tw .5s ease-in-out infinite alternate}
+@keyframes tw{to{transform:scale(1.08)}}
+#feed{position:fixed;left:20px;top:84px;z-index:5;display:flex;flex-direction:column;gap:7px;align-items:flex-start;pointer-events:none}
+#feed div{background:rgba(255,255,255,.95);color:#1b2433;font-weight:800;font-size:clamp(14px,1.15vw,21px);border-radius:14px;padding:6px 14px;box-shadow:0 4px 0 rgba(30,20,80,.35);animation:fi .25s ease-out}
+#feed b{color:#2f8a0c}#feed u{text-decoration:none;color:#C22F63}
+@keyframes fi{from{transform:translateX(-30px);opacity:0}}
+#tip{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);z-index:5;background:#fff;color:var(--c-ink);box-shadow:0 6px 0 var(--c-lip);font-weight:800;font-size:clamp(15px,1.35vw,25px);border-radius:999px;padding:.5em 1.3em;white-space:nowrap}
+#tip b{color:#C22F63}
+#sum{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:8;padding:3vh 3vw;text-align:center;min-width:44vw;color:var(--c-ink)}
+#sum h2{margin:0;font-size:clamp(28px,3.4vw,62px);font-weight:900}
+#sum p{margin:.5em 0 0;font-size:clamp(16px,1.7vw,30px);font-weight:800;line-height:1.5}
+#sum .t{display:flex;gap:1.4vw;justify-content:center;margin-top:2.4vh}
+#sum .t div{background:var(--c-soft,#f3effb);border-radius:20px;padding:1.4vh 1.6vw;font-weight:900;font-size:clamp(16px,1.6vw,28px)}
+#sum .t small{display:block;font-size:.72em;color:#6b5fa0}
+@media (max-width:1700px){#top{left:calc(50% - 110px)}}   /* 오른쪽 게임 바꾸기 막대와 안 겹치게 */
+</style>
+</head>
+<body>
+<canvas id="cv"></canvas>
+<div id="top" class="hidden"><span class="rd" id="rdV"></span><span class="tm" id="tmV">1:15</span><span class="n" id="hV"></span><span class="n z" id="zV"></span><span class="lp" id="lpV"><i></i><i></i><i></i><i></i><i></i></span></div>
+<div id="feed"></div>
+<div id="tip" class="hidden"></div>
+<div id="sum" class="th-card hidden"></div>
+
+<script src="/socket.io/socket.io.js"></script>
+<script src="/clay/av.js"></script>
+<script src="/clay/backdrop.js"></script>
+<script src="/clay/baked.js"></script>
+<script src="/clay/live3d.js"></script>
+<script src="/common.js"></script>
+<script src="/bgm.js"></script>
+<script src="/ceremony.js"></script>
+<script src="/zb-map.js"></script>
+<script src="/zb-draw.js"></script>
+<script src="/g/scene.js"></script>
+<script src="/g/host-kit.js"></script>
+<script>
+'use strict';
+const $ = (s) => document.querySelector(s), esc = HK.esc, clamp = (v, a, b) => Math.max(a, Math.min(b, v)), V = ZB.V;
+const mmss = (s) => `${Math.floor(s / 60)}:${String(Math.max(0, s) % 60).padStart(2, '0')}`;
+const players = new Map(), turnT = new Map(), fx = [], trail = []; let lamps = [], endAt = 0, revealAt = 0, boat = null, shake = 0, tipT = 0, tick10 = 0;
+const nm = (id) => (HK.roster.get(id) || {}).name || '친구';
+
+HK.init({
+  kind: 'zb', no: 11, title: '좀비 섬 (맛보기)', emoji: '🧟', cfgKey: 'sumus-zb:cfg', defaults: { time: 75, rounds: 3 },
+  settings: [{ k: 'rounds', label: '판 수', opts: [[1, '1판'], [2, '2판'], [3, '3판']] }, { k: 'time', label: '한 판', opts: [[60, '1분'], [75, '1분 15초'], [90, '1분 30초']] }],
+  summary: (c) => `${c.rounds}판 · ${mmss(c.time)}`,
+  how: '① 처음 10초는 <b>누가 좀비인지</b> 그 사람 폰에만 보여요<br>② 사람은 <b>등불 5개</b>를 켜면 배가 와요. 배를 타면 탈출!<br>③ 좀비에게 닿으면 <b>나도 좀비</b>가 되어 친구를 쫓아요',
+  startLabel: '좀비 섬 시작!', goText: '흩어져라!',
+  onPhase, onRoster: (l) => { for (const p of l) { const a = AV.of(p); AV.warm(a, ['idle', 'happy', 'wow']); if (window.LIVE3D) { LIVE3D.warm(p.id, a); LIVE3D.warm(p.id + '#z', ZD.zspec(a)); } } },
+  on: {
+    s: (a, t, lm) => { IQ.applyState(players, a, performance.now(), t); if (lm) lamps = lm; },
+    d: ([id]) => { const e = players.get(id); if (e) HK.noise(0.16, 'bandpass', 900, 2200, 0.05); },
+    e: (d) => {
+      const now = performance.now();
+      if (d.k === 'reveal') { for (const id of d.ids) turnT.set(id, now); shake = now; HK.banner(`<small>좀비는 바로</small>${d.ids.map(i => esc(nm(i))).join(', ')}!`, { cls: 'mid', ms: 2300, color: '#c8ff8a' }); HK.tone(520, 0.6, 'sawtooth', 0.14, 0, 110); HK.tone(82, 0.9, 'square', 0.12, 0.05, 44); HK.noise(0.7, 'lowpass', 1600, 200, 0.2); }
+      if (d.k === 'bite') { turnT.set(d.id, now); fx.push({ k: 'bite', x: d.x, y: d.y, t: now }); feed(`🧟 <b>${esc(nm(d.by))}</b> → ${esc(nm(d.id))}`); HK.tone(300, 0.22, 'sawtooth', 0.1, 0, 90); HK.noise(0.18, 'lowpass', 1400, 300, 0.16);
+        if (d.left === 1) { const l = [...players].find(([id, e]) => id !== d.id && !((e.buf[e.buf.length - 1] || {}).f & 88)); HK.banner(`<small>마지막 한 명</small>${l ? esc(nm(l[0])) : ''}`, { cls: 'mid', ms: 1800 }); HK.sfx('drum'); } }
+      if (d.k === 'lamp') { fx.push({ k: 'lamp', i: d.i, t: now }); feed(`🏮 등불 ${d.n}개째 · ${d.by.slice(0, 2).map(i => esc(nm(i))).join(', ')}${d.by.length > 2 ? ` 외 ${d.by.length - 2}명` : ''}`); HK.sfx('ding'); }
+      if (d.k === 'boat') { HK.banner(`<small>등불을 모두 켰어요!</small>⛵ ${ZB.DOCKS[d.d].name} 나루터로!`, { cls: 'mid', ms: 2400, color: '#ffe15a' }); HK.tone(196, 1.2, 'sawtooth', 0.12); HK.tone(247, 1.2, 'sawtooth', 0.09); tip(`⛵ <b>${ZB.DOCKS[d.d].name} 나루터</b>에 배가 와요. 사람은 타고, 좀비는 막아요!`, 0); }
+      if (d.k === 'esc') { feed(`⛵ <u>${esc(nm(d.id))}</u> 탈출!`); HK.sfx('level'); }
+    },
+  },
+});
+function feed(h) { const el = document.createElement('div'); el.innerHTML = h; const f = $('#feed'); f.prepend(el); while (f.children.length > 5) f.lastChild.remove(); setTimeout(() => el.remove(), 5200); }
+function tip(h, ms) { clearTimeout(tipT); $('#tip').innerHTML = h; $('#tip').classList.toggle('hidden', !h); if (ms) tipT = setTimeout(() => $('#tip').classList.add('hidden'), ms); }
+
+function onPhase(p, prev) {
+  const ph = p.phase, now = performance.now(); endAt = now + (p.left || 0); revealAt = now + (p.revealIn || 0); if (p.lamps) lamps = p.lamps;
+  boat = p.boat ? Object.assign({ at: now + p.boat.in, end: now + p.boat.out }, p.boat) : null;
+  $('#top').classList.toggle('hidden', ph !== 'play'); $('#rdV').textContent = `${p.round || 1} / ${p.rounds || 3}판`;
+  if (ph !== 'play') { $('#feed').innerHTML = ''; tip(''); }
+  if (ph === 'lobby' || ph === 'ready') { players.clear(); turnT.clear(); }
+  if (ph === 'play' && p.sub === 'hide' && !boat) { turnT.clear(); tip('이 중에 <b>숨은 좀비</b>가 있어요. 10초 뒤 정체가 드러나요!', 0); if (prev !== 'play') { HK.banner(`<small>${p.round}판</small>좀비는 누구?`, { cls: 'mid', ms: 1700 }); HK.sfx('drum'); } }
+  if (ph === 'play' && p.sub === 'hunt' && !boat && !(p.lit || []).some(Boolean)) tip('사람은 <b>등불 옆에 가만히</b> 서서 5개를 켜요. 좀비는 닿으면 잡아요!', 12000);
+  const s = ph === 'break' ? p.sum : null; $('#sum').classList.toggle('hidden', !s);
+  if (s) { HK.hideBanner(); HK.sfx('whistleEnd'); const names = (a) => a.slice(0, 6).map(i => esc(nm(i))).join(', ') + (a.length > 6 ? ` 외 ${a.length - 6}명` : '');
+    $('#sum').innerHTML = `<h2>${s.esc.length ? `⛵ ${s.esc.length}명 탈출!` : s.stay.length ? `🧍 ${s.stay.length}명이 버텼어요!` : '🧟 모두 좀비가 됐어요!'}</h2><p>${s.esc.length ? names(s.esc) : s.stay.length ? names(s.stay) : `첫 좀비 ${names(s.first)}`}</p><div class="t">${s.top.map((x, i) => `<div>${esc(nm(x.id))}<small>${i ? '' : '이번 판 최고 '}+${x.pt}점</small></div>`).join('')}</div>`; }
+  if (ph === 'end' && prev !== 'end') showEnd(prev !== 'none');
+}
+function showEnd(fresh) {
+  const r = HK.phase.result || { ranking: [] }, rk = r.ranking || [];
+  HK.ceremony({ badge: '맛보기 · 좀비 섬', title: rk[0] ? `🧟 ${rk[0].name} 우승!` : '좀비 섬 끝!', ask: '🧟 좀비 섬의 주인공은', subtitle: `${r.rounds}판 점수를 더한 순서`,
+    ranking: rk.map(x => ({ id: x.id, name: x.name, color: x.color, av: x.av, main: `${x.score}점`, stats: [`탈출 ${x.escs}번`, `잡기 ${x.bites}명`, `등불 ${x.lamps}개`] })) }, fresh);
+}
+
+/* ── 그리기: 섬 전체 ── */
+const cv = $('#cv'), ctx0 = cv.getContext('2d'); let W = 0, H = 0, DPR = 1;
+function resize() { DPR = Math.min(2, devicePixelRatio || 1); W = innerWidth; H = innerHeight; cv.width = W * DPR; cv.height = H * DPR; }
+addEventListener('resize', resize); resize();
+HK.live3d(cv, { elev: 60, light: { look: 'night', dir: [-4, 9, 4] }, shadow: { opacity: 0.3, color: '#2a1a5c' } });
+function lobbySpot(i, n) { const ring = i < 10 ? 0 : i < 26 ? 1 : 2, r = [0.3, 0.52, 0.72][ring], c = [Math.min(n, 10), Math.min(n - 10, 16), n - 26][ring], a = (i - [0, 10, 26][ring]) / Math.max(1, c) * 6.283 + ring * 0.3 - 1.57; return { x: Math.cos(a) * r, y: Math.sin(a) * r }; }
+let last = performance.now();
+function frame(now) {
+  requestAnimationFrame(frame); const dt = Math.min(0.05, (now - last) / 1000), t = now / 1000; last = now;
+  const p = HK.phase, ph = p.phase, play = ph === 'play' || ph === 'break', r = p.R || 1.87; IQ.stepInterp(players, dt);
+  const k = Math.max(W / ZB.PLATE.w, H / ZB.PLATE.h), sh = clamp(1 - (now - shake) / 600, 0, 1), cx = W * (ph === 'lobby' ? 0.62 : 0.5) + Math.sin(now / 18) * sh * 12, cy = H * 0.5 + Math.cos(now / 23) * sh * 9;
+  const X = (x) => cx + x * k, Y = (y) => cy + y * k * ZB.RATIO, ch = (play ? 0.158 * k / Math.max(1.5, r) : 0.078 * k * Math.min(1, 1.15 - HK.roster.size / 90));
+  ctx0.setTransform(DPR, 0, 0, DPR, 0, 0); ZD.ground(ctx0, cx, cy, k, W, H); ZD.night(ctx0, W, H, (p.lit || []).filter(Boolean).length);
+  const lit = p.lit || [];
+  ZB.LAMPS.forEach(([x, y], i) => ZD.lampFloor(ctx0, X(x), Y(y), ch * 1.1, V.lampR / r * k, (lamps[i] || 0) / 100, !!lit[i], t, false));
+  if (boat) { const D = ZB.DOCKS[boat.d], u = clamp(1 - (boat.at - now) / 3000, 0, 1), go = clamp((now - boat.end) / 1500, 0, 1); ctx0.save(); ctx0.translate(X(D.x), Y(D.y)); ctx0.scale(1, ZB.RATIO); ctx0.fillStyle = `rgba(120,255,170,${0.22 + 0.12 * Math.sin(t * 6)})`; ctx0.strokeStyle = '#d6ffe6'; ctx0.lineWidth = 4; ctx0.beginPath(); ctx0.arc(0, 0, V.dockR / r * k, 0, 7); ctx0.fill(); ctx0.stroke(); ctx0.restore(); ZD.boat(ctx0, X(D.bx), Y(D.by), ch, u - go, t, D.bx, D.by); }
+  for (const q of trail) { const a = 1 - (now - q.t) / 420; if (a > 0) { ctx0.fillStyle = q.z ? `rgba(150,240,80,${a * 0.5})` : `rgba(255,255,255,${a * 0.6})`; ctx0.beginPath(); ctx0.ellipse(X(q.x), Y(q.y) - ch * 0.1, ch * 0.22, ch * 0.13, 0, 0, 7); ctx0.fill(); } } while (trail.length && now - trail[0].t > 420) trail.shift();
+  // 자리 모으기
+  const L = []; let hn = 0, zn = 0;
+  if (play) { const gone = (p.sum || {}).esc || []; for (const [id, e] of players) { const f = e.buf.length ? e.buf[e.buf.length - 1].f : 0; if (f & 64 || gone.includes(id)) continue; if (f & 24) zn++; else hn++; if (e.bx == null) continue; L.push({ id, e, f, x: e.bx, y: e.by }); } }
+  else if (ph !== 'end') { const l = [...HK.roster.values()]; l.forEach((q, i) => { const s = lobbySpot(i, l.length); L.push({ id: q.id, e: q, f: 0, x: s.x, y: s.y, still: true }); }); }
+  L.sort((a, b) => a.y - b.y);
+  for (const q of L) if (q.f & 24) { ctx0.save(); ctx0.translate(X(q.x), Y(q.y)); ctx0.scale(1, ZB.RATIO); ZD.glow(ctx0, 0, 0, ch * 0.75, '140,255,70', 0.75); ctx0.restore(); }
+  const front = ZB.LAMPS.map(([x, y]) => L.some(q => q.y < y && y - q.y < 0.24 && Math.abs(q.x - x) < 0.09)), post = (c, fr) => ZB.LAMPS.forEach(([x, y], i) => { if (front[i] === fr) ZD.lamp(c, X(x), Y(y), ch, !!lit[i], t); });
+  post(ctx0, false);
+  const oc = HK.l3begin(W, H, DPR, { e: 60 }), c = oc || ctx0; if (oc) oc.setTransform(DPR, 0, 0, DPR, 0, 0);
+  for (const q of L) {
+    const pl = HK.roster.get(q.id); if (!pl) continue; const tr = turnT.get(q.id), age = tr ? (now - tr) / 1000 : 9, turning = q.f & 16, z = !!(q.f & 8) || (turning && age > 0.75), e = q.e, dash = q.f & 32, av = AV.of(pl);
+    if (dash && (!e.tr || now - e.tr > 40)) { e.tr = now; trail.push({ x: q.x, y: q.y, t: now, z }); }
+    const b = e.buf, n = b && b.length > 1 ? { x: b[b.length - 1].x - b[b.length - 2].x, y: b[b.length - 1].y - b[b.length - 2].y } : null;
+    if (n && Math.hypot(n.x, n.y) > 0.004) { const a = Math.atan2(n.x, n.y); let d = a - (e.yaw || 0); while (d > Math.PI) d -= 6.283; while (d < -Math.PI) d += 6.283; e.yaw = (e.yaw || 0) + d * Math.min(1, dt * 10); }
+    HK.drawAv(c, q.id + (z ? '#z' : ''), z ? ZD.zspec(av) : av, X(q.x) + (turning ? Math.sin(t * 55) * ch * 0.03 : 0), Y(q.y), ch, { pose: z ? 'wow' : turning ? 'sad' : 'idle', yaw: e.yaw || 0, still: !!q.still, lift: tr && age < 0.5 ? Math.sin(age / 0.5 * Math.PI) * ch * 0.35 : 0, pitch: dash ? 0.5 : z ? 0.16 : 0, alpha: pl.connected ? 1 : 0.5, shadow2d: [ch * 0.3, 0.2] });
+  }
+  post(c, true);
+  for (const q of L) if (q.f & 8) ZD.badge(c, X(q.x), Y(q.y) - ch * 1.36, ch * 0.2);
+  ZD.names(c, L.filter(q => HK.roster.has(q.id)).map(q => ({ x: X(q.x), y: Y(q.y) + ch * 0.28, text: HK.roster.get(q.id).name, kind: q.f & 24 ? 'z' : '' })), Math.max(13, ch * 0.25));
+  for (const q of fx) { const a = (now - q.t) / 800; if (a > 1) continue; const [x, y] = q.k === 'lamp' ? ZB.LAMPS[q.i] : [q.x, q.y]; c.strokeStyle = q.k === 'lamp' ? `rgba(255,214,100,${1 - a})` : `rgba(170,255,90,${1 - a})`; c.lineWidth = 9 * (1 - a) + 1; c.beginPath(); c.ellipse(X(x), Y(y), ch * (0.4 + a * 2.6), ch * (0.4 + a * 2.6) * ZB.RATIO, 0, 0, 7); c.stroke(); } while (fx.length && now - fx[0].t > 800) fx.shift();
+  if (oc) HK.l3end();
+  if (ph === 'play') {
+    const hide = p.sub === 'hide', left = Math.max(0, Math.ceil(((hide ? revealAt : endAt) - now) / 1000)); $('#tmV').textContent = hide ? left : mmss(left); $('#top').classList.toggle('warn', hide || left <= 10);
+    $('#hV').textContent = `사람 ${hn}`; $('#zV').textContent = hide ? '좀비 ?' : `좀비 ${zn}`; [...$('#lpV').children].forEach((el, i) => el.classList.toggle('on', !!lit[i]));
+    if (hide) { if (left !== tick10) { tick10 = left; HK.tone(70, 0.14, 'sine', 0.34); HK.tone(58, 0.16, 'sine', 0.3, 0.17); } } else BGM.left(left, (p.cfg || {}).time);
+  }
+}
+requestAnimationFrame(frame);
+</script>
+<script src="/games.js"></script>
+<script src="/session-bar.js"></script>
+</body>
+</html>

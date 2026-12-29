@@ -29,6 +29,7 @@
     - 선생님 화면은 구운 무대: `tools/blender/stage/ld_bake.py`(bg·atlas) → `ld_pack.py` → `public/img/baked/ld/`. 48° 정사영, 좌표 식은 파이썬과 ld-host.html `BK` 가 같아야 하고, 지도(`ld.js` MAP)를 바꾸면 다시 구워야 함(안 맞으면 예전 화면으로 나옴)
   - PART 10 그림 맞히기 `/dr` · `/dp` — `dr.js`, `docs/dr-protocol.md` (사람만 그림, 단어는 그리는 폰에만, 기본 단어는 묶음 8개(cfg `cats`), 선생님 단어는 PC localStorage `sumus-dr:words` + 이름 붙인 묶음 `sumus-dr:packs`)
     - 선생님 화면은 구운 바닷가 화실(`dr_bake.py` → `img/baked/dr/`, 이젤이 종이 자리에 맞춰짐). 그리는 폰은 화면 전체를 90도 눕혀 씀(`rot`, 좌표 변환은 dr-play.html `toPt` 한곳, 「세로로 보기」는 폰에 기억)
+- 맛보기(시험판) 좀비 섬 `/zb` · `/zp` — `zb.js`, `docs/zb-protocol.md`. `games.js` 의 `beta: true` 라 홈 타일 10개에는 없고 머리 줄 「맛보기」 버튼으로 고름. 지도·숫자는 `public/zb-map.js` 한곳, 숨은 좀비는 공개 전까지 그 폰의 `zb:me` 에만 실음, 밸런스는 `tools/sian/zombie/balance.js`
 - 꾸미기 바탕: 세로 화면 `img/deco/avbg.webp`, 가로로 넓은 화면(PC) `img/deco/avbgw.webp` (avatar.html media query)
 - 캐릭터: 말랑 워드 레이스(`word-race` 브랜치)의 3D 클레이 동물을 `public/clay/` 에 복사해 씀. `public/clay/av.js`(AV.draw: three.js 로 자세별 그림을 한 번 만들어 2D 캔버스에 drawImage, 휴대폰 게임 중에는 lazy 로 새 그림 안 만듦), 꾸미기 화면 `/avatar`(public/avatar.html + clay/editor.js, 아이템 전부 열림), 학생 폰 localStorage `sumus-island-av` → 입장 때 `av` 로 보냄 → 서버 `avatar.js` cleanAv 로 정리해 roster·결과·리그에 실어 보냄(봇은 randomAv)
   - 그림 두 가지: **선생님 화면은 테두리 없는 부드러운 그림**(`AV.soft`, candy.css 만 있는 화면. 연한 캐릭터가 안 묻히게 둘레에 번지는 그늘 `SHADE`), 휴대폰·꾸미기 화면은 흰+먹색 스티커 테두리(clay.js `stickerize`). 마스코트도 선생님 화면에서는 테두리 없음(clay.js `hostSoft`)
@@ -73,6 +74,6 @@
 
 ## 남은 계획 (2026-10 기준)
 - 시안(미리 보기 그림) 그리는 도구: `tools/sian/`
-- 새 게임 「좀비 섬」: 구성안 `docs/zb-plan.md`, 시안 `tools/blender/ref/zombie/`, 그리는 도구 `tools/sian/zombie/`(제작은 사용자가 정한 뒤)
+- 「좀비 섬」: 맛보기까지 만듦. 학생들과 해 본 뒤 그래픽에 더 들일지, 접을지 사용자가 정함. 구성안 `docs/zb-plan.md`, 시안 `tools/blender/ref/zombie/`
 - 게임 전환 타이틀 카드 연출, 퀴즈쇼·무궁화 연출 강화
 - 사용자가 실제 수업에서 써 보고 줄 피드백 반영

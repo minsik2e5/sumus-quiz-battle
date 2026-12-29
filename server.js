@@ -19,6 +19,7 @@ const MINI = [
   ['rx', require('./rx'), '/rp', '/rx'],
   ['ld', require('./ld'), '/lp', '/ld'],
   ['dr', require('./dr'), '/dp', '/dr'],
+  ['zb', require('./zb'), '/zp', '/zb'],   // 좀비 섬: 맛보기(시험판)
 ];
 
 const PORT = process.env.PORT || 3000;
@@ -384,6 +385,7 @@ function newRoom(pin, extra) {
     phase: 'lobby', qIndex: -1, zones: null, n: 0, endsAt: 0, touched: Date.now() }, extra);
 }
 io.on('connection', (socket) => {
+  socket.setMaxListeners(20);   // 게임마다 disconnect 를 하나씩 들음
   // 잘못된 데이터가 와도 서버가 죽지 않도록 모든 이벤트를 감쌈
   const on = (ev, fn) => socket.on(ev, (...a) => { try { fn(...a); } catch (e) { console.error('[' + ev + ']', e); } });
   // 방 만들기는 한 연결에서 1분에 10번까지

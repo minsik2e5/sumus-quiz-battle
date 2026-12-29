@@ -19,6 +19,9 @@ html body .b{display:flex;flex-direction:column;gap:1em;width:100%;max-width:116
 .pick b{position:absolute;left:.5em;bottom:.3em;z-index:1;font:400 1.62em/1.2 var(--f-disp);color:#fff;-webkit-text-stroke:.24em #3A3046;paint-order:stroke fill;white-space:nowrap;pointer-events:none}
 .pick i{position:absolute;left:.5em;top:.45em;z-index:1;min-width:1.75em;height:1.75em;padding:0 .4em;border-radius:99px;display:grid;place-items:center;background:#fff;color:var(--c-ink);font:400 1.08em/1 var(--f-disp);pointer-events:none}
 .pick em{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);font-style:normal;font-size:3.4em;pointer-events:none}
+.beta button{border:0;cursor:pointer;font:800 1em/1 inherit;font-family:inherit;padding:.75em 1.15em;border-radius:99px;background:#fff;color:var(--c-ink);box-shadow:0 .28em 0 var(--c-lip);white-space:nowrap}
+.beta button b{color:#7c4fd0}
+.beta button.on{background:#7c4fd0;color:#fff;box-shadow:0 .28em 0 #57339c}.beta button.on b{color:#fff}
 .pick button:hover{transform:translateY(-2px)}
 .pick button.on{box-shadow:0 0 0 .42em var(--c-pink),0 .72em 0 .16em var(--c-pink-d),0 1.4em 1.8em -.8em rgba(224,80,127,.7)}
 .pick button.on i{background:var(--c-pink);color:#fff}
@@ -86,6 +89,7 @@ html .dock{box-shadow:0 .42em 0 var(--c-lip),0 1.4em 2.4em -1.2em rgba(0,50,90,.
   <header class="top">
     <h1>SUMUS ISLAND</h1>
     <p class="sub">먼저 할 게임을 고르고 방을 열어요. 방 하나로 모든 게임을 오갈 수 있어요.</p>
+    <nav class="beta" id="beta" aria-label="맛보기 게임"></nav>
     <a class="btn" href="/play">학생 입장</a>
   </header>
   <div class="need" id="need">먼저 여기서 수업 방을 열어 주세요. (선생님 화면은 수업 방 안에서만 열려요)</div>
@@ -161,8 +165,10 @@ document.querySelector('.cols').insertAdjacentHTML('beforeend', NEW.map(g => `<s
   <div class="hint wide" id="n_${g.id}_hint"></div></div></section>`).join(''));
 // 게임 그림: /img/home/<id>.webp (tools/shoot-home.js 로 실제 게임 화면을 찍은 것). 아직 없는 새 게임은 이모지로
 const pic = (g) => `<img src="/img/home/${g.id}.webp" alt="" onerror="this.outerHTML='<em>${g.emoji || '🎮'}</em>'">`;
-document.getElementById('first').style.setProperty('--n', Math.ceil(GAMES.length / 2));
-document.getElementById('first').innerHTML = GAMES.map(g => `<button data-v="${g.id}">${pic(g)}<i>${g.no}</i><b>${escH(g.label)}</b></button>`).join('');
+const MAIN = GAMES.filter(g => !g.beta), BETA = GAMES.filter(g => g.beta);
+document.getElementById('first').style.setProperty('--n', Math.ceil(MAIN.length / 2));
+document.getElementById('first').innerHTML = MAIN.map(g => `<button data-v="${g.id}">${pic(g)}<i>${g.no}</i><b>${escH(g.label)}</b></button>`).join('');
+document.getElementById('beta').innerHTML = BETA.map(g => `<button data-v="${g.id}">맛보기 <b>${g.emoji} ${escH(g.label)}</b></button>`).join('');   // 시험판은 머리 줄의 작은 버튼으로
 for (const g of GAMES) { // 설정 칸 왼쪽의 큰 그림 + 제목 + 한 줄 소개
   let p = document.querySelector(`.part[data-g="${g.id}"]`);
   if (!p) { document.querySelector('.cols').insertAdjacentHTML('beforeend', `<section class="part" data-g="${g.id}"><div class="set one"><div class="hint">정할 것이 없는 게임이에요. 바로 시작하면 돼요.</div></div></section>`); p = document.querySelector(`.part[data-g="${g.id}"]`); }
@@ -199,8 +205,9 @@ seg('#jMode', () => jcfg.mode, (v) => { jcfg.mode = v; saveJ(); });
 seg('#jLv', () => jcfg.level, (v) => { jcfg.level = +v; saveJ(); });
 seg('#bMode', () => bcfg.mode, (v) => { bcfg.mode = v; saveB(); });
 seg('#bTime', () => bcfg.time, (v) => { bcfg.time = +v; saveB(); });
-const showPart = () => { document.querySelectorAll('.part').forEach(p => p.classList.toggle('on', p.dataset.g === first)); const g = GAMES.byId(first); $('#sayFirst').innerHTML = `먼저 <u>${escH(g.label)}</u>부터 시작해요`; };
+const showPart = () => { document.querySelectorAll('#beta button').forEach(b => { const on = b.dataset.v === first; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); }); document.querySelectorAll('.part').forEach(p => p.classList.toggle('on', p.dataset.g === first)); const g = GAMES.byId(first); $('#sayFirst').innerHTML = `먼저 <u>${escH(g.label)}</u>부터 시작해요`; };
 seg('#first', () => first, (v) => { first = v; localStorage.setItem(FIRST, v); showPart(); });
+$('#beta').onclick = (e) => { const b = e.target.closest('[data-v]'); if (!b) return; first = b.dataset.v; localStorage.setItem(FIRST, first); document.querySelectorAll('#first button').forEach(x => { x.classList.remove('on'); x.setAttribute('aria-pressed', false); }); showPart(); };
 showPart();
 $('#qGather').checked = qcfg.gather !== false;
 $('#qGather').onchange = (e) => { qcfg.gather = e.target.checked; saveQ(); };

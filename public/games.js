@@ -30,6 +30,11 @@ window.SUMUS_GAMES = (() => {
       cfg: 'sumus-dr:cfg', title: '그림 맞히기', defaults: { lang: 'mix', src: 'base', turns: 5, time: 80 },
       set: [{ k: 'lang', label: '단어', opts: [['ko', '한국어'], ['en', '영어'], ['mix', '섞어서']] }, { k: 'turns', label: '그리는 차례', opts: [[3, '3번'], [5, '5번'], [8, '8번'], [12, '12번']] }, { k: 'time', label: '그리는 시간', opts: [[45, '45초'], [60, '60초'], [80, '80초'], [100, '100초']] }],
       hint: (c) => `한 명이 폰으로 그리면 큰 화면에 실시간으로 나와요. 나머지는 폰으로 정답 입력! 빨리 맞힐수록 점수가 높고, 그린 사람도 점수를 받아요. (${c.turns}번 그리기)` },
+    // beta: 시험판. 홈의 그림 타일 대신 아래 작은 「맛보기」 버튼으로 고름
+    { id: 'zb', no: 11, beta: true, label: '좀비 섬', emoji: '🧟', host: '/zb', phone: '/zp', key: 'sumus-zb:host', ev: 'zb:phase', busy: ['ready', 'play', 'break'],
+      cfg: 'sumus-zb:cfg', title: '좀비 섬 (맛보기)', defaults: { rounds: 3, time: 75 },
+      set: [{ k: 'rounds', label: '판 수', opts: [[1, '1판'], [2, '2판'], [3, '3판']] }, { k: 'time', label: '한 판', opts: [[60, '1분'], [75, '1분 15초'], [90, '1분 30초']] }],
+      hint: () => '처음 10초는 누가 좀비인지 그 사람 폰에만 보여요. 사람은 등불 5개를 켜고 배를 타면 탈출, 좀비에게 닿으면 나도 좀비!' },
   ];
   L.byId = (id) => L.find(g => g.id === id);
   L.cur = () => { const p = location.pathname.replace(/\/+$/, '') || '/'; return L.find(g => g.host === p) || L[0]; };

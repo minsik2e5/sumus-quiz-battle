@@ -1,0 +1,225 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#1c1c56">
+<title>좀비 섬 (맛보기) — SUMUS ISLAND</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
+<link rel="stylesheet" href="/g/theme.css">
+<link rel="stylesheet" href="/clay/candy.css">
+<link rel="stylesheet" href="/clay/candy-phone.css">
+<style>
+#zb{position:absolute;inset:0;touch-action:none;background:#5250c0}
+#mv{position:absolute;inset:0;width:100%;height:100%;display:block}
+#edge{position:absolute;inset:0;pointer-events:none;opacity:0;box-shadow:inset 0 0 90px 26px rgba(255,40,80,.95)}
+#edge.z{box-shadow:inset 0 0 70px 14px rgba(120,230,50,.75)}
+#hud{position:absolute;left:10px;right:10px;top:8px;display:flex;justify-content:space-between;align-items:flex-start;pointer-events:none;gap:8px}
+#role{font-weight:900;font-size:16px;padding:7px 14px;border-radius:999px;background:#fff;color:#1b2433;box-shadow:0 3px 0 rgba(20,10,60,.35);white-space:nowrap}
+#role.z{background:#b7f36b;color:#1d4a08}
+#tm{font-weight:900;font-size:24px;line-height:1;padding:7px 14px;border-radius:999px;background:rgba(28,22,86,.82);color:#fff;font-variant-numeric:tabular-nums}
+#tm.warn{background:#d42c57}
+#lamps{display:flex;gap:5px;background:rgba(28,22,86,.82);padding:7px 10px;border-radius:999px}
+#lamps i{width:15px;height:15px;border-radius:50%;background:#4b4590;border:2px solid #8d86cf;position:relative;overflow:hidden}
+#lamps i.on{background:#ffcf4d;border-color:#fff2b8;box-shadow:0 0 10px #ffc13d}
+#say{position:absolute;left:14px;right:14px;top:58px;text-align:center;pointer-events:none}
+#say span{display:inline-block;font-weight:900;font-size:16px;line-height:1.35;color:#fff;background:rgba(28,22,86,.86);border-radius:16px;padding:8px 16px;word-break:keep-all}
+#say span:empty{display:none}
+#say b{color:#ffe15a}
+#joy{position:absolute;width:120px;height:120px;margin:-60px 0 0 -60px;border-radius:50%;background:rgba(255,255,255,.16);border:3px solid rgba(255,255,255,.55);pointer-events:none}
+#knob{position:absolute;left:50%;top:50%;width:54px;height:54px;margin:-27px 0 0 -27px;border-radius:50%;background:rgba(255,255,255,.88)}
+#act{position:absolute;right:calc(16px + env(safe-area-inset-right));bottom:calc(22px + env(safe-area-inset-bottom));width:112px;height:112px;border-radius:50%;background:#ff5f93;color:#fff;font-weight:900;font-size:21px;box-shadow:0 7px 0 #b92e63,0 12px 26px rgba(20,10,60,.45);display:grid;place-items:center;overflow:hidden;touch-action:none}
+#act.z{background:#5fb82a;box-shadow:0 7px 0 #35780f,0 12px 26px rgba(20,10,60,.45)}
+#act:active,#act.dn{transform:translateY(5px);box-shadow:0 2px 0 rgba(0,0,0,.4)}
+#act i{position:absolute;left:0;right:0;bottom:0;height:0;background:rgba(20,10,50,.5)}
+#act span{position:relative;pointer-events:none}
+#jh{position:absolute;left:18px;bottom:calc(60px + env(safe-area-inset-bottom));font-weight:800;font-size:14.5px;color:#fff;text-shadow:0 1px 4px rgba(10,0,50,.8);pointer-events:none;max-width:52vw;line-height:1.4}
+#msg{position:absolute;left:14px;right:14px;top:50%;transform:translateY(-50%);text-align:center;pointer-events:none}
+#msg .card{background:#fff;border-radius:24px;padding:18px 18px 16px;box-shadow:0 7px 0 rgba(28,22,86,.55);color:#1b2433}
+#msg h3{margin:0 0 10px;font-size:min(7vw,27px);font-weight:900}
+#msg ol{margin:0;padding-left:22px;text-align:left;font-weight:800;font-size:min(4.1vw,16px);line-height:1.6;word-break:keep-all}
+#msg p{margin:10px 0 0;font-weight:800;font-size:14px;color:#5d6b80}
+#msg .big{font-size:44px;font-weight:900;color:#e0416a;line-height:1.15}
+</style>
+</head>
+<body>
+<script src="/socket.io/socket.io.js"></script>
+<script src="/clay/av.js"></script>
+<script src="/common.js"></script>
+<script src="/zb-map.js"></script>
+<script src="/zb-draw.js"></script>
+<script src="/g/scene.js"></script>
+<script src="/g/phone-kit.js"></script>
+<script>
+'use strict';
+const $ = (s) => document.querySelector(s), esc = (s) => PK.esc(s), clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const V = ZB.V, players = new Map(), trail = [], fx = [];
+const mine = { x: 0, y: 0, vx: 0, vy: 0, face: 1, ep: -1, st: 'h', ready: false, dashEnd: 0, cd: 0, dx: 1, dy: 0, stun: 0, sentAt: 0, rest: false };
+let hidden = false, lamps = [], endAt = 0, revealAt = 0, boat = null, myPt = 0, turnT = new Map(), camR = 0, danger = 0, beat = 0;
+const P = () => PK.phase, R = () => P().R || 1.87, hunt = () => P().phase === 'play' && P().sub === 'hunt';
+
+PK.init({
+  kind: 'zb', no: 11, title: '좀비 섬 (맛보기)', emoji: '🧟', bg: 'mg', warm: ['idle', 'happy', 'wow', 'sad'], goText: '숨어라!',
+  onJoined: () => { resize(); render(); },
+  onPhase: (p, prev) => {
+    const now = performance.now(); endAt = now + (p.left || 0); revealAt = now + (p.revealIn || 0);
+    boat = p.boat ? Object.assign({ at: now + p.boat.in, end: now + p.boat.out }, p.boat) : null; if (p.lamps) lamps = p.lamps;
+    if (p.phase === 'lobby' || p.phase === 'ready') { mine.ready = false; players.clear(); }
+    if (p.phase === 'break' && prev !== 'break') { document.getElementById('pkFx').className = 'pk-layer'; const e = ((p.sum || {}).pts || []).find(x => PK.me && x[0] === PK.me.id); myPt = e ? e[1] : 0; PK.sfx('stop'); }
+    render();
+  },
+  onRoster: (l) => { render(); if (P().phase !== 'play') l.forEach(p => AV.warm(AV.of(p), ['idle', 'wow'])); },
+  on: {
+    s: (a, t, lm) => { IQ.applyState(players, a, performance.now(), t); if (lm) lamps = lm; },
+    me: (d) => {
+      Object.assign(mine, { x: d.x, y: d.y, vx: 0, vy: 0, ep: d.ep, ready: true, dashEnd: 0 }); hidden = !!d.z;
+      if (P().sub === 'hunt') return;   // 다시 들어옴
+      mine.cd = 0; setTimeout(() => { if (mine.st === 'h') PK.fx(hidden ? '쉿! 숨은 좀비' : '너는 사람!', 'gold', hidden ? '아무도 몰라요. 사람 옆에 붙어 있어요' : '누가 좀비인지 몰라요. 조심!'); }, 500);
+      PK.buzz(hidden ? [60, 60, 60] : [60, 60, 60]);   // 옆 사람이 진동으로 알아채지 못하게 똑같이
+      render();
+    },
+    d: ([id, z]) => { if (id !== (PK.me || {}).id) { const e = players.get(id); if (e) e.dashT = performance.now(); } },
+    e: (d) => {
+      const my = (PK.me || {}).id, now = performance.now(), nm = (id) => (PK.roster.get(id) || {}).name || '친구';
+      if (d.k === 'reveal') {
+        hidden = false; for (const id of d.ids) turnT.set(id, now);
+        if (d.ids.includes(my)) { mine.stun = now + 1500; mine.cd = 0; PK.fx('정체 공개!', 'green', '이제 사람을 잡아요'); PK.buzz([200, 60, 200]); } else { PK.fx('좀비다!', 'red', d.ids.map(nm).join(', ')); PK.buzz([60, 40, 200]); mine.cd = 0; }
+        scream();
+      }
+      if (d.k === 'bite') {
+        turnT.set(d.id, now); fx.push({ k: 'bite', x: d.x, y: d.y, t: now });
+        if (d.id === my) { PK.fx('잡혔다!', 'green', `${nm(d.by)} 좀비에게… 나도 좀비가 돼요`); PK.buzz([120, 50, 260]); PK.sfx('out'); PK.flash('rgba(120,230,50,.75)'); mine.cd = now + 2300; }
+        else if (d.by === my) { PK.fx('잡았다!', 'gold', '+25점'); PK.buzz([40, 30, 90]); PK.sfx('great'); }
+        else if ((d.help || []).includes(my)) { PK.fx('도움!', 'blue', '+10점'); PK.sfx('good'); }
+        else PK.tone(300, 0.18, 'sawtooth', 0.04, 0, 120);
+      }
+      if (d.k === 'lamp') { fx.push({ k: 'lamp', i: d.i, t: now }); if ((d.by || []).includes(my) && mine.st === 'h') { PK.fx('등불 켰다!', 'gold', '+12점'); PK.sfx('great'); PK.buzz(60); } else PK.sfx('good'); }
+      if (d.k === 'boat') { PK.fx('배가 온다!', mine.st === 'h' ? 'gold' : 'red', mine.st === 'h' ? `${ZB.DOCKS[d.d].name} 나루터로 뛰어요!` : `${ZB.DOCKS[d.d].name} 나루터를 막아요!`); PK.buzz([80, 40, 80]); PK.tone(196, 0.9, 'sawtooth', 0.07); PK.tone(247, 0.9, 'sawtooth', 0.05); }
+      if (d.k === 'esc') { if (d.id === my) { PK.fx('탈출 성공!', 'gold', '+60점'); PK.sfx('win'); PK.buzz([60, 40, 60, 40, 200]); } else PK.sfx('good'); }
+    },
+  },
+  endBig: (e) => `${e.score}점`,
+  endLine: (e) => [e.escs && `탈출 ${e.escs}번`, e.bites && `잡기 ${e.bites}명`, e.lamps && `등불 ${e.lamps}개`],
+  endFirst: '섬의 주인공!',
+});
+const clock = PK.clock;
+const scream = () => { PK.tone(520, 0.5, 'sawtooth', 0.08, 0, 130); PK.tone(90, 0.7, 'square', 0.07, 0.05, 50); };
+$('#stage').insertAdjacentHTML('afterbegin', `<div id="zb"><canvas id="mv"></canvas><div id="edge"></div>
+  <div id="hud"><div id="role"></div><div id="lamps">${'<i></i>'.repeat(5)}</div><div id="tm"></div></div><div id="say"><span></span></div>
+  <div id="jh">화면 아무 데나 누르고 끌면 움직여요</div><div id="joy" class="hidden"><div id="knob"></div></div><button id="act"><i></i><span>구르기</span></button><div id="msg"></div></div>`);
+
+/* ── 조작: 끌어서 이동 + 버튼 하나 ── */
+const zb = $('#zb'), joy = $('#joy'), knob = $('#knob'), actB = $('#act'); let tid = null, ox = 0, oy = 0, ix = 0, iy = 0; const JR = 56;
+zb.addEventListener('pointerdown', (e) => {
+  if (e.target.closest('#act') || tid !== null) return; tid = e.pointerId; try { zb.setPointerCapture(tid); } catch (x) {}
+  const r = zb.getBoundingClientRect(); ox = e.clientX - r.left; oy = e.clientY - r.top; joy.style.left = ox + 'px'; joy.style.top = oy + 'px'; joy.classList.toggle('hidden', P().phase !== 'play'); knob.style.transform = ''; if (P().phase === 'play') $('#jh').classList.add('hidden'); e.preventDefault();
+});
+zb.addEventListener('pointermove', (e) => {
+  if (e.pointerId !== tid) return; const r = zb.getBoundingClientRect(); let dx = e.clientX - r.left - ox, dy = e.clientY - r.top - oy; const d = Math.hypot(dx, dy);
+  if (d > JR) { const k = JR / d; if (d > JR * 1.5) { ox += dx * (1 - JR * 1.5 / d); oy += dy * (1 - JR * 1.5 / d); joy.style.left = ox + 'px'; joy.style.top = oy + 'px'; } dx *= k; dy *= k; }   // 손가락이 멀리 가면 동그라미가 따라옴
+  knob.style.transform = `translate(${dx}px,${dy}px)`; const m = Math.min(1, d / JR); if (m < 0.14) ix = iy = 0; else { ix = dx / Math.min(d, JR); iy = dy / Math.min(d, JR); } e.preventDefault();
+});
+const up = (e) => { if (e.pointerId !== tid) return; tid = null; ix = iy = 0; joy.classList.add('hidden'); }; zb.addEventListener('pointerup', up); zb.addEventListener('pointercancel', up);
+document.addEventListener('touchmove', (e) => { if (!$('#game').classList.contains('hidden')) e.preventDefault(); }, { passive: false });
+function dash() {
+  const now = performance.now(); if (P().phase !== 'play' || !(mine.st === 'h' || mine.st === 'z') || now < mine.cd || now < mine.stun) return;
+  const m = Math.hypot(ix, iy); if (m > 0.1) { mine.dx = ix / m; mine.dy = iy / m; }
+  const z = mine.st === 'z'; mine.dashEnd = now + V.dashMs; mine.cdAll = z ? V.lungeCd : V.rollCd; mine.cd = now + mine.cdAll; PK.act('d', { x: +mine.dx.toFixed(3), y: +mine.dy.toFixed(3) }); PK.buzz(25); PK.tone(z ? 160 : 420, 0.22, z ? 'sawtooth' : 'sine', 0.09, 0, z ? 420 : 900);
+}
+actB.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); actB.classList.add('dn'); dash(); }); for (const n of ['pointerup', 'pointercancel', 'pointerleave']) actB.addEventListener(n, () => actB.classList.remove('dn'));
+const keys = new Set(); addEventListener('keydown', (e) => { if (e.target.tagName === 'INPUT') return; if (e.code === 'Space') { if (!e.repeat) dash(); e.preventDefault(); return; } keys.add(e.key.toLowerCase()); kb(); }); addEventListener('keyup', (e) => { keys.delete(e.key.toLowerCase()); kb(); });
+function kb() { if (tid !== null) return; const h = (a, b) => (keys.has(a) || keys.has(b) ? 1 : 0), x = h('arrowright', 'd') - h('arrowleft', 'a'), y = h('arrowdown', 's') - h('arrowup', 'w'), m = Math.hypot(x, y) || 1; ix = x / m; iy = y / m; }
+
+/* ── 내 움직임: 폰에서 바로 계산하고 자리를 보고 (서버는 속도만 제한) ── */
+function step(dt, now) {
+  const me = players.get((PK.me || {}).id), lf = me && me.buf.length ? me.buf[me.buf.length - 1].f : 1; mine.st = lf & 64 ? 'e' : lf & 16 ? 't' : lf & 8 ? 'z' : 'h';
+  if (P().phase !== 'play' || !mine.ready || mine.st === 'e' || mine.st === 't' || now < mine.stun) { mine.vx = mine.vy = 0; mine.moving = false; return; }
+  const da = now < mine.dashEnd, rush = P().sub === 'hunt' && endAt - now < 15000, sp = ZB.speed(R(), mine.st === 'z', rush, mine.x, mine.y) * (da ? V.dash : 1), k = 1 - Math.exp(-dt * (da ? 30 : 14)), jx = da ? mine.dx : ix, jy = da ? mine.dy : iy;
+  mine.vx += (jx * sp - mine.vx) * k; mine.vy += (jy * sp - mine.vy) * k; mine.x += mine.vx * dt; mine.y += mine.vy * dt; ZB.solve(mine);
+  const v = Math.hypot(mine.vx, mine.vy) * R(); mine.moving = v > 0.08; if (Math.abs(mine.vx) * R() > 0.06) mine.face = mine.vx < 0 ? -1 : 1; if (mine.moving && !da) { const m = Math.hypot(mine.vx, mine.vy); mine.dx = mine.vx / m; mine.dy = mine.vy / m; }
+  if (!mine.moving && me && now - mine.sentAt > 900 && Math.hypot(me.tx - mine.x, me.ty - mine.y) * R() > 0.06) { mine.x += (me.tx - mine.x) * Math.min(1, dt * 4); mine.y += (me.ty - mine.y) * Math.min(1, dt * 4); }
+  if ((mine.moving && now - mine.sentAt > 48) || (!mine.moving && !mine.rest)) { PK.socket.volatile.emit('zb:a', { k: 'p', v: [+mine.x.toFixed(4), +mine.y.toFixed(4), mine.face, mine.ep] }); mine.sentAt = now; mine.rest = !mine.moving; }
+  if (mine.moving) mine.rest = false;
+}
+
+/* ── 그리기: 내 둘레를 크게 ── */
+const cv = $('#mv'), ctx = cv.getContext('2d'); let W = 0, H = 0, DPR = 1, lastT = performance.now();
+function resize() { const r = zb.getBoundingClientRect(); DPR = Math.min(2, devicePixelRatio || 1); W = r.width; H = r.height; cv.width = W * DPR; cv.height = H * DPR; }
+addEventListener('resize', resize);
+function arrow(x, y, px, py, col, label, t) {   // 화면 밖 목표를 가리키는 화살표
+  const pad = 40, x0 = pad, x1 = W - pad, y0 = 118, y1 = H - 150; if (px > 0 && px < W && py > 90 && py < H - 60) return;
+  const a = Math.atan2(py - y, px - x), dx = Math.cos(a), dy = Math.sin(a), s = Math.min(dx > 0 ? (x1 - x) / dx : (x0 - x) / dx || 1e9, dy > 0 ? (y1 - y) / dy : (y0 - y) / dy || 1e9), X = x + dx * Math.abs(s), Y = y + dy * Math.abs(s), k = 1 + 0.08 * Math.sin(t * 7);
+  ctx.save(); ctx.translate(X, Y); ctx.fillStyle = 'rgba(28,22,86,.86)'; ctx.beginPath(); ctx.arc(0, 0, 21, 0, 7); ctx.fill(); ctx.font = '19px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = '#fff'; ctx.fillText(label, 0, 1);
+  ctx.rotate(a); ctx.scale(k, k); ctx.fillStyle = col; ctx.beginPath(); ctx.moveTo(35, 0); ctx.lineTo(23, -10); ctx.lineTo(23, 10); ctx.closePath(); ctx.fill(); ctx.restore();
+}
+function frame(now) {
+  requestAnimationFrame(frame); const dt = Math.min(0.05, (now - lastT) / 1000), t = now / 1000; lastT = now;
+  if (!PK.joined) return; if (!W) resize(); if (!W) return;
+  const p = P(), play = p.phase === 'play', my = (PK.me || {}).id, r = R();
+  step(dt, now); IQ.stepInterp(players, dt);
+  const wide = !play || mine.st === 'e' || !mine.ready, unit = clamp(W / 1.28, 250, 430); camR += ((wide ? 1 : 0) - camR) * Math.min(1, dt * 3);
+  const k = unit * r * (1 - camR) + Math.min(W / (play ? 2.1 : 1.45), H / 1.5) * camR, half = H / 2 / (k * ZB.RATIO), cy = clamp(mine.y, -Math.max(0, 1.55 - half), Math.max(0, 1.55 - half)) * (1 - camR), cx = clamp(mine.x, -Math.max(0, 1.3 - W / 2 / k), Math.max(0, 1.3 - W / 2 / k)) * (1 - camR);
+  const X = (x) => W / 2 + (x - cx) * k, Y = (y) => H * 0.5 + (y - cy) * k * ZB.RATIO, ch = Math.max(26, 0.215 * k / r);
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0); ZD.ground(ctx, X(0), Y(0), k, W, H); ZD.night(ctx, W, H, (p.lit || []).filter(Boolean).length);
+  const lit = p.lit || [], open = play && p.sub === 'hunt';
+  ZB.LAMPS.forEach(([x, y], i) => ZD.lampFloor(ctx, X(x), Y(y), ch, V.lampR / r * k, (lamps[i] || 0) / 100, !!lit[i], t, open && !lit[i] && Math.hypot(mine.x - x, mine.y - y) * r < V.lampR));
+  if (boat) { const D = ZB.DOCKS[boat.d], u = clamp(1 - (boat.at - now) / 3000, 0, 1), go = clamp((now - boat.end) / 1500, 0, 1); ctx.save(); ctx.translate(X(D.x), Y(D.y)); ctx.scale(1, ZB.RATIO); ctx.fillStyle = `rgba(120,255,170,${0.22 + 0.12 * Math.sin(t * 6)})`; ctx.strokeStyle = '#d6ffe6'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(0, 0, V.dockR / r * k, 0, 7); ctx.fill(); ctx.stroke(); ctx.restore(); ZD.boat(ctx, X(D.bx), Y(D.by), ch, u - go, t, D.bx, D.by); }
+  // 사람들 (앞뒤 순서대로), 등불 기둥도 같이
+  const L = [], N = []; let near = 9, prey = null, pd = 9;
+  if (play) for (const [id, e] of players) {
+    const f = e.buf.length ? e.buf[e.buf.length - 1].f : 0; if (f & 64) continue; const self = id === my, x = self && mine.ready ? mine.x : e.bx, y = self && mine.ready ? mine.y : e.by; if (x == null) continue;
+    const z = !!(f & 8), d = self ? 9 : Math.hypot(x - mine.x, y - mine.y) * r; if (z && d < near) near = d; if (!z && !(f & 16) && d < pd) { pd = d; prey = { x, y }; }
+    L.push({ y, f: () => {
+      const q = PK.roster.get(id) || (self ? PK.me : null); if (!q) return; const da = self ? now < mine.dashEnd : !!(f & 32); if (da && (!e.tr || now - e.tr > 40)) { e.tr = now; trail.push({ x, y, t: now, z }); }
+      const tr = f & 16 ? clamp((now - (turnT.get(id) || now)) / 1400, 0, 1) : null, rv = z && turnT.has(id) && now - turnT.get(id) < 1200 ? clamp((now - turnT.get(id)) / 900, 0, 1) : null;
+      if (self) { ctx.strokeStyle = mine.st === 'z' ? '#b7f36b' : '#ffe15a'; ctx.lineWidth = 3; ctx.beginPath(); ctx.ellipse(X(x), Y(y), ch * 0.46, ch * 0.24, 0, 0, 7); ctx.stroke(); }
+      ZD.who(ctx, self ? PK.av : AV.of(q), id, X(x), Y(y), ch, { z: z && (rv == null || rv >= 1), turn: tr != null ? tr : rv != null && rv < 1 ? rv : null, moving: self ? mine.moving : e.moving, face: self ? mine.face : e.face, t, dash: da, alpha: q.connected === false ? 0.5 : 1 }, DPR);
+      if (z && (rv == null || rv >= 1)) ZD.badge(ctx, X(x), Y(y) - ch * 1.12, ch * 0.17);
+    } }); const q0 = PK.roster.get(id); if (q0) N.push({ x: X(x), y: Y(y) + ch * 0.27, text: q0.name, kind: self ? 'me' : z ? 'z' : '' });
+  }
+  ZB.LAMPS.forEach(([x, y], i) => L.push({ y, f: () => ZD.lamp(ctx, X(x), Y(y), ch, !!lit[i], t) }));
+  for (const q of trail) { const a = 1 - (now - q.t) / 380; if (a > 0) { ctx.fillStyle = q.z ? `rgba(150,240,80,${a * 0.5})` : `rgba(255,255,255,${a * 0.6})`; ctx.beginPath(); ctx.ellipse(X(q.x), Y(q.y) - ch * 0.12, ch * 0.24 * (1.4 - a * 0.5), ch * 0.14 * (1.4 - a * 0.5), 0, 0, 7); ctx.fill(); } } while (trail.length && now - trail[0].t > 380) trail.shift();
+  L.sort((a, b) => a.y - b.y).forEach(q => q.f()); ZD.names(ctx, N, Math.max(11, ch * 0.21));
+  for (const q of fx) { const a = (now - q.t) / 700; if (a > 1) continue; const [x, y] = q.k === 'lamp' ? ZB.LAMPS[q.i] : [q.x, q.y]; ctx.strokeStyle = q.k === 'lamp' ? `rgba(255,214,100,${1 - a})` : `rgba(160,255,80,${1 - a})`; ctx.lineWidth = 6 * (1 - a) + 1; ctx.beginPath(); ctx.ellipse(X(x), Y(y), ch * (0.4 + a * 2.2), ch * (0.4 + a * 2.2) * ZB.RATIO, 0, 0, 7); ctx.stroke(); } while (fx.length && now - fx[0].t > 700) fx.shift();
+  // 가리키는 화살표
+  if (open && !wide) {
+    const mx = X(mine.x), my2 = Y(mine.y) - ch * 0.5;
+    if (boat) arrow(mx, my2, X(ZB.DOCKS[boat.d].x), Y(ZB.DOCKS[boat.d].y), '#7dffb0', '⛵', t);
+    else if (mine.st === 'h') { const c = ZB.LAMPS.map(([x, y], i) => ({ x, y, i })).filter(q => !lit[q.i]).sort((a, b) => Math.hypot(a.x - mine.x, a.y - mine.y) - Math.hypot(b.x - mine.x, b.y - mine.y))[0]; if (c) arrow(mx, my2, X(c.x), Y(c.y), '#ffc13d', '🏮', t); }
+    if (mine.st === 'z' && prey) arrow(mx, my2, X(prey.x), Y(prey.y), '#ff6b8e', '🏃', t);
+  }
+  hud(p, now, t, near, open);
+}
+let sayT = null;
+function hud(p, now, t, near, open) {
+  const play = p.phase === 'play', z = mine.st === 'z' || mine.st === 't';
+  for (const id of ['#hud', '#act', '#say']) $(id).classList.toggle('hidden', !play); if (!play) { $('#edge').style.opacity = 0; $('#jh').classList.add('hidden'); return; }
+  const role = mine.st === 'e' ? '⛵ 탈출!' : mine.st === 't' ? '변하는 중…' : z ? '🧟 좀비' : hidden ? '🤫 숨은 좀비' : '🧍 사람', rl = $('#role'); if (rl.textContent !== role) { rl.textContent = role; rl.classList.toggle('z', z); }
+  const left = Math.max(0, Math.ceil(((p.sub === 'hide' ? revealAt : endAt) - now) / 1000)), tm = $('#tm'); tm.textContent = p.sub === 'hide' ? `${left}` : `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`; tm.classList.toggle('warn', p.sub === 'hide' || left <= 15);
+  [...$('#lamps').children].forEach((el, i) => el.classList.toggle('on', !!(p.lit || [])[i]));
+  const on = open && !boat && mine.st === 'h' ? ZB.LAMPS.findIndex(([x, y], i) => !(p.lit || [])[i] && Math.hypot(x - mine.x, y - mine.y) * R() < V.lampR) : -1;
+  let s = '';
+  if (p.sub === 'hide') s = hidden ? `너는 <b>숨은 좀비</b>! 사람 옆에 붙어 있어요<br>정체 공개까지 <b>${left}초</b>` : `이 중에 <b>숨은 좀비</b>가 있어요<br>정체 공개까지 <b>${left}초</b>`;
+  else if (mine.st === 'e') s = '배에 탔어요! 친구들을 응원해요';
+  else if (mine.st === 't') s = '몸이 이상해요…';
+  else if (boat) s = z ? `⛵ <b>${ZB.DOCKS[boat.d].name} 나루터</b>를 막아요!` : now < boat.at ? `⛵ 배가 와요! <b>${ZB.DOCKS[boat.d].name} 나루터</b>로!` : `⛵ 어서 타요! <b>${Math.max(0, Math.ceil((boat.end - now) / 1000))}초</b> 뒤 떠나요`;
+  else if (z) s = '사람을 <b>쫓아가 닿으면</b> 잡아요. 등불 근처를 노려요!';
+  else if (on >= 0) s = mine.moving ? '<b>가만히 서면</b> 등불이 켜져요' : `등불 켜는 중… <b>${lamps[on] || 0}%</b>`;
+  else s = '<b>등불 5개</b>를 켜면 배가 와요';
+  if (s !== sayT) { sayT = s; $('#say span').innerHTML = s; }
+  const b = $('#act'), nm = z ? '덮치기' : '구르기', cd = Math.max(0, mine.cd - now), sp = b.querySelector('span'); b.classList.toggle('z', z); b.classList.toggle('hidden', mine.st === 'e' || !play); const lab = cd > 0 ? String(Math.ceil(cd / 1000)) : nm; if (sp.textContent !== lab) sp.textContent = lab; b.querySelector('i').style.height = (cd > 0 ? cd / (mine.cdAll || 6000) * 100 : 0) + '%';
+  // 좀비가 가까우면 가장자리가 붉어지고 두근두근
+  danger = open && mine.st === 'h' ? clamp((0.8 - near) / 0.6, 0, 1) : 0; const e = $('#edge'); e.classList.toggle('z', z); e.style.opacity = z ? 0.32 : danger * (0.62 + 0.38 * Math.sin(t * (6 + danger * 9)));
+  if (danger > 0.05 && now > beat) { beat = now + 900 - danger * 560; PK.tone(62, 0.13, 'sine', 0.3); PK.tone(52, 0.15, 'sine', 0.26, 0.15); if (danger > 0.6) PK.buzz(18); }
+}
+function render() {
+  const p = P(), ph = p.phase, m = $('#msg'); if (!PK.me) return;
+  PK.chip(ph === 'play' || ph === 'break' ? `${p.round} / ${p.rounds}판` : '맛보기'); $('#zb').classList.toggle('playing', ph === 'play');
+  m.classList.toggle('hidden', ph === 'play' || ph === 'end');
+  if (ph === 'lobby' || ph === 'none' || ph === 'ready') m.innerHTML = `<div class="card"><h3>🧟 좀비 섬</h3><ol><li>처음 10초는 <b class="hy">누가 좀비인지</b> 그 사람 폰에만 보여요</li><li>사람: <b class="hy">등불 옆에 가만히</b> 서서 5개를 켜면 배가 와요</li><li>좀비에게 닿으면 <b class="hr">나도 좀비</b>! 이제 친구를 쫓아요</li></ol><p>화면을 끌면 움직이고, 오른쪽 버튼으로 구르기·덮치기</p>${ph === 'lobby' ? '<p>선생님이 시작하면 출발해요</p>' : ''}</div>`;
+  if (ph === 'break') { const s = p.sum || {}, me = (PK.roster.get(PK.me.id) || PK.me); m.innerHTML = `<div class="card"><h3>${p.round}판 끝!</h3><div class="big">+${myPt}점</div><p>${(s.esc || []).length ? `탈출한 사람 ${s.esc.length}명` : (s.stay || []).length ? `끝까지 버틴 사람 ${s.stay.length}명` : '모두 좀비가 됐어요'} · 지금까지 ${me.score || 0}점</p><p>${p.round < p.rounds ? '좀비를 새로 뽑아요. 곧 다음 판!' : '이제 결과를 볼게요!'}</p></div>`; }
+}
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>

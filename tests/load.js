@@ -46,6 +46,7 @@ const GAMES = {
   nc: { act: (s) => { if (Math.random() < 0.08) s.emit('nc:a', { k: 'press', ts: Date.now() }); }, hz: 2 },
   ch: { act: (s) => s.emit('ch:a', { k: 'sit', i: Math.floor(Math.random() * 60), ts: Date.now() }), hz: 2 },
   rx: { act: (s) => s.emit('rx:a', { k: 'tap', n: s.sigN || 0, ms: 200 + Math.random() * 200 }), hz: 1, on: (s) => s.on('rx:sig', (d) => { s.sigN = d.n; }) },
+  zb: { act: (s, t) => { const a = t / 900 + s.k; s.emit('zb:a', { k: 'p', v: [+(Math.cos(a) * 0.5).toFixed(4), +(Math.sin(a) * 0.5).toFixed(4), 1, s.ep | 0] }); }, hz: 20, on: (s) => s.on('zb:me', (d) => { s.ep = d.ep; }) },
   ld: { cfg: { teams: 4, time: 60 }, act: (s) => s.emit('ld:a', { k: 'tap', i: Math.floor(Math.random() * 140) }), hz: 1.7 },
   dr: { cfg: { time: 100 }, act: (s, t) => { // 그리는 사람은 획을 20Hz로, 나머지는 가끔 답
     if (s.drawing) s.emit('dr:a', { k: 's', id: 1 + Math.floor(t / 1500), c: 0, w: 1, pts: [Math.round(500 + Math.cos(t / 200) * 300), Math.round(375 + Math.sin(t / 200) * 250)] });
