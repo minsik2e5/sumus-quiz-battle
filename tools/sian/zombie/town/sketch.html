@@ -1,0 +1,42 @@
+<!doctype html><meta charset="utf-8"><style>@font-face{font-family:P;src:url(PRET)}@font-face{font-family:C;src:url(CAFE)}body{margin:0}canvas{display:block}</style><canvas id=c width=3200 height=1800 style="width:1600px;height:900px"></canvas><script>
+const T=TOWN, X0=850,Y0=716,k=1600/495,R=.72, c=document.getElementById('c').getContext('2d'); c.scale(2,2); const X=x=>(x-X0)*k, Y=y=>(y-Y0)*k*R;
+const P=(p,h=0)=>{c.beginPath();p.forEach((q,i)=>c[i?'lineTo':'moveTo'](X(q[0]),Y(q[1])-h));c.closePath()};
+const near=(b,x,y)=>Math.hypot(b.c[0]-x,b.c[1]-y)<9;
+const KIND=[[1191,763,'볼링장','🎳','#ef7fa6',96],[1254,773,'문화센터','🎵','#7aa7ee',96],[1253,857,'빵집','🥐','#f3b75c',64],[1099,882,'편의점','🏪','#63c9a0',52],[1245,908,'약국','💊','#8fd07a',66],[1053,913,'문구점','✏️','#f0a066',84],[1179,937,'병원','➕','#eef1f8',104],[967,946,'갈비 골목','🍖','#e58a72',50],[1130,963,'노래방','🎤','#b48be8',84],[973,978,'분식집','🍢','#f2c15a',46],[978,1018,'복지관','🏠','#86c5e0',62],[946,1071,'우체국','📮','#ee6a62',48],[1284,1010,'교회','🔔','#d9cdf0',66]];
+async function main(){await document.fonts.load('20px P');await document.fonts.load('20px C');
+ const g=c.createLinearGradient(0,0,0,900);g.addColorStop(0,'#cfc3e6');g.addColorStop(1,'#d9c9dd');c.fillStyle=g;c.fillRect(0,0,1600,900);
+ c.lineJoin=c.lineCap='round';
+ const W={secondary:34,tertiary:26,residential:13,service:9,living_street:10}, line=(r,w,s)=>{c.strokeStyle=s;c.lineWidth=w*k*.8;c.beginPath();r.p.forEach((q,i)=>c[i?'lineTo':'moveTo'](X(q[0]),Y(q[1])));c.stroke()};
+ for(const r of T.r)if(W[r.c]&&W[r.c]<20)line(r,W[r.c]+1,'#e6d9e6');
+ for(const r of T.r)if(W[r.c]>=20)line(r,W[r.c]+5,'#efe6ee'); for(const r of T.r)if(W[r.c]>=20)line(r,W[r.c],'#8d83b5');
+ for(const p of T.g){P(p);c.fillStyle='#8fcf9b';c.fill()}
+ for(const r of T.r)if(W[r.c]>=20)line(r,W[r.c],'#8d83b5'); c.setLineDash([18,16]);for(const r of T.r)if(W[r.c]>=20&&r.n!=='선부광장로'){line(r,.9,'#fff3c9')}c.setLineDash([]);
+ // 횡단보도
+ const zeb=(x,y,a,n=6)=>{c.save();c.translate(X(x),Y(y));c.scale(1,R);c.rotate(a);c.fillStyle='rgba(255,255,255,.9)';for(let i=0;i<n;i++)c.fillRect(-34,(i-n/2)*13,68,7);c.restore()}; zeb(1301,918,0);zeb(1283,966,1.1);zeb(885,1004,0,7);zeb(1306,812,0);zeb(1040,1064,1.1);
+ // 공영주차장
+ c.save();c.fillStyle='#b9aed6';P([[1128,858],[1160,844],[1176,876],[1144,892]]);c.fill();c.strokeStyle='#fff';c.lineWidth=2.5;for(let i=0;i<5;i++){c.beginPath();c.moveTo(X(1131+i*7.5),Y(858-i*3.4));c.lineTo(X(1138+i*7.5),Y(873-i*3.4));c.stroke()}c.restore();
+ const glow=(x,y,r,a,col='255,205,90')=>{const g=c.createRadialGradient(x,y,0,x,y,r);g.addColorStop(0,`rgba(${col},${a})`);g.addColorStop(1,`rgba(${col},0)`);c.fillStyle=g;c.fillRect(x-r,y-r,2*r,2*r)};
+ // 밤
+ c.globalCompositeOperation='multiply';c.fillStyle='rgba(120,104,196,.55)';c.fillRect(0,0,1600,900);c.globalCompositeOperation='source-over';
+ const SW=[[1033,868,1],[1216,838,1],[1106,1000,0],[1212,985,0],[930,1032,0]]; for(const[x,y,on]of SW)if(on)glow(X(x),Y(y),230,.75);
+ const D=[]; for(const b of T.b){const K=KIND.find(q=>near(b,q[0],q[1])),h=K?K[5]*.62:26,col=K?K[4]:'#b7acd6';D.push([Math.max(...b.p.map(q=>q[1])),()=>{const lit=SW.some(s=>s[2]&&Math.hypot(s[0]-b.c[0],s[1]-b.c[1])<62);
+   P(b.p.map(q=>[q[0]+5,q[1]+5]));c.fillStyle='rgba(40,24,90,.28)';c.fill();
+   for(let i=0;i<b.p.length-1;i++){const a=b.p[i],d=b.p[i+1];c.beginPath();c.moveTo(X(a[0]),Y(a[1]));c.lineTo(X(d[0]),Y(d[1]));c.lineTo(X(d[0]),Y(d[1])-h);c.lineTo(X(a[0]),Y(a[1])-h);c.closePath();}
+   // 벽: 아래에서 위로 겹쳐 그리기
+   for(let z=0;z<h;z+=.5){P(b.p,z);c.fillStyle=lit?'#c9b2d8':'#9488c2';if(z%22>8&&z%22<16)c.fillStyle=lit?'#ffe9a6':'#5f55a0';c.fill()}
+   P(b.p,h);c.fillStyle=col;c.fill();c.lineWidth=5;c.strokeStyle='rgba(255,255,255,.75)';c.stroke(); if(!lit){P(b.p,h);c.fillStyle='rgba(76,60,160,.3)';c.fill()}
+   if(K){c.fillStyle='#fff';const x=X(b.c[0]),y=Y(b.c[1])-h;c.textAlign='center';c.textBaseline='middle';c.font='30px sans-serif';c.fillText(K[3],x,y-13);c.font='19px C';c.lineWidth=5;c.strokeStyle='#3a2d6b';c.strokeText(K[2],x,y+15);c.fillStyle='#fff';c.fillText(K[2],x,y+15)}}])}
+ // 배전함(불 켜기)
+ SW.forEach(([x,y,on],i)=>D.push([y,()=>{const a=X(x),b=Y(y);c.save();c.translate(a,b);c.scale(1,R);c.setLineDash([9,8]);c.strokeStyle=on?'#ffd75e':'#fff';c.lineWidth=4;c.beginPath();c.arc(0,0,44,0,7);c.stroke();c.restore();c.fillStyle='#4b4180';c.fillRect(a-3,b-62,6,62);c.beginPath();c.arc(a,b-68,17,0,7);c.fillStyle=on?'#ffd75e':'#6d63a8';c.fill();c.lineWidth=3;c.strokeStyle='#fff';c.stroke();c.font='20px C';c.textAlign='center';c.textBaseline='middle';c.fillStyle=on?'#5a3b00':'#fff';c.fillText(i+1,a,b-67)}]));
+ // 지하도
+ [[900,775],[1240,1062]].forEach(([x,y])=>D.push([y,()=>{const a=X(x),b=Y(y);c.fillStyle='#2b2360';c.beginPath();c.roundRect(a-34,b-26,68,38,8);c.fill();c.strokeStyle='#ffe07a';c.lineWidth=4;c.stroke();c.fillStyle='#7cc6ff';c.beginPath();c.roundRect(a-52,b-66,104,30,15);c.fill();c.font='17px C';c.fillStyle='#123';c.textAlign='center';c.textBaseline='middle';c.fillText('지하도 ↔',a,b-50)}]));
+ // 막차 버스
+ D.push([1086,()=>{const a=X(1010),b=Y(1086);c.save();c.translate(a,b);c.rotate(-.36);c.fillStyle='rgba(30,20,80,.3)';c.fillRect(-84,4,176,24);c.fillStyle='#37b6a4';c.beginPath();c.roundRect(-86,-56,172,66,16);c.fill();c.fillStyle='#fff3b8';for(let i=0;i<5;i++){c.beginPath();c.roundRect(-74+i*31,-46,25,24,5);c.fill()}c.fillStyle='#22315e';for(const w of[-50,50]){c.beginPath();c.arc(w,12,12,0,7);c.fill()}c.fillStyle='#fff';c.font='18px C';c.textAlign='center';c.fillText('막차',0,-6);c.restore()}]);
+ // 캐릭터
+ const im=new Image();im.src='IDLE';await im.decode(); const cw=1500/CO,chh=1530/RO, who=(x,y,i,j,z,n)=>D.push([y,()=>{const a=X(x),b=Y(y),h=76,w=h*cw/chh;c.fillStyle='rgba(30,20,80,.3)';c.beginPath();c.ellipse(a,b,24,10,0,0,7);c.fill();c.drawImage(im,i*cw,j*chh,cw,chh,a-w/2,b-h+6,w,h);if(z){c.beginPath();c.arc(a,b-h-3,13,0,7);c.fillStyle='#25410f';c.fill();c.globalAlpha=1;c.lineWidth=2.5;c.strokeStyle='#b9ff5e';c.stroke();c.font='16px sans-serif';c.textAlign='center';c.textBaseline='middle';c.fillText('🧟',a,b-h-2)}c.font='15px P';c.textAlign='center';c.lineWidth=5;c.strokeStyle=z?'#1d4a0b':'#2b2058';c.strokeText(n,a,b+17);c.fillStyle=z?'#c8ff8a':'#fff';c.fillText(n,a,b+17)}]);
+ WHO
+ D.sort((a,b)=>a[0]-b[0]).forEach(d=>d[1]());
+ for(const[x,y,on]of SW)if(on)glow(X(x),Y(y)-66,70,.9,'255,235,160');
+ const lab=(t,x,y,a=0)=>{c.save();c.translate(X(x),Y(y));c.rotate(a);c.font='21px P';c.textAlign='center';c.textBaseline='middle';c.lineWidth=5;c.strokeStyle='rgba(60,46,120,.85)';c.strokeText(t,0,0);c.fillStyle='#fff';c.fillText(t,0,0);c.restore()};
+ lab('선부광장',905,808);lab('화정로',1090,1056,-.36);lab('선부광장1로',1306,880,1.5);lab('동산로',884,950,1.5); document.title='ok'}
+main()</script>
