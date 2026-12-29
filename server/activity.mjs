@@ -18,6 +18,7 @@ export const ACTIVITY_MODES = {
   hunt: { label: '몬스터 사냥', icon: '🎯' },
   claw: { label: '인형뽑기', icon: '🧸' },
   blank: { label: '빈칸영작', icon: '✍️' },
+  listen: { label: '듣기', icon: '🎧' },
   fish: { label: '낚시', icon: '🎣' },
   match: { label: '짝 맞추기', icon: '🃏' },
   timing: { label: '10초 맞추기', icon: '⏱️' },

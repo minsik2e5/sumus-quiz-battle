@@ -239,7 +239,7 @@ export async function runStateSlimChecks(assert, { verbose = false } = {}) {
       'V13.225 서버가 깨어나고 2분 뒤에 첫 옮기기를 한다(1시간을 기다리지 않는다)');
   }
   assert(/archiveMode !== 'off' && this\.writeLevel\(\) === 'ok' && archiveDue\(/.test(worker), "V13.216 워커: 옮기기는 쓰기 한도가 넉넉한 날('ok')만");
-  assert(worker.includes('archive: this.archive }') && worker.includes('this.archive.stats()'), 'V13.216 워커: 답안 보기 · 이의 신청이 보관 표를 쓰고 health에 보관 크기를 보인다');
+  assert(worker.includes('origin: url.origin, archive: this.archive') && worker.includes('this.archive.stats()'), 'V13.216 워커: 답안 보기 · 이의 신청이 보관 표를 쓰고 health에 보관 크기를 보인다');
   const bootBlock = worker.slice(worker.indexOf('this.ready = ctx.blockConcurrencyWhile'), worker.indexOf('writeLevel() {'));
   assert(!/this\.archive\.(get|stats)\(/.test(bootBlock), 'V13.216 워커 시작은 보관 표를 읽지 않는다');
   assert(archive.put([{ id: 'too-big', student_id: 'x', created_at: 0, text: 'x'.repeat(ARCHIVE_ROW_MAX_CHARS + 1) }]) === 0 && archive.get('too-big') === null, 'V13.216 보관 줄 하나의 크기 상한');

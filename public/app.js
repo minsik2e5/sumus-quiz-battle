@@ -13,6 +13,8 @@ import { onTeacherRecordsLoaded, markTeacherRecordsStale, clearTeacherRecords, f
 import { onTeacherOverviewLoaded, clearTeacherOverview, staleTeacherOverview } from './modules/teacher-overview.js';
 import { onStudentCardLoaded, forgetStudentCard, COIN_AMOUNTS as ST_COINS } from './modules/teacher-students.js';
 import { onResultsLoaded, forgetResults, CHEER_COINS } from './modules/teacher-results.js';
+import { onListenLoaded, leaveListen, listenClick, uploadPack } from './modules/teacher-listen.js';
+import { parseListenGo } from './modules/listen-rules.js';
 import { wizardState, wizardPayload, wizardRanges, wizardGrade, targetOptions } from './modules/teacher-class.js';
 import { configureSessions, openExam, openResult, openPracticeRecord, sessionWithDetails, startPractice, resumeActivePractice, leaveSession } from './modules/sessions.js';
 import { maybePetMoment, maybeLegendEggMoment, openPetNameModal, openEggShop, buyEgg, petJosa } from './modules/pet-moments.js';
@@ -317,6 +319,9 @@ onResultsLoaded(() => {
   if (['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName)) return;
   renderKeepScroll();
 });
+// V13.269 듣기 결과표(GET /teacher/listen)가 오면 다시 그린다.
+const redrawListen = () => { if (A.data?.profile?.role === 'teacher' && !A.screen && A.tab === 'results-listen' && !document.querySelector('#modal-root .modal')) renderKeepScroll(); };
+onListenLoaded(redrawListen);
 // V13.264 시험 운영 창(exam-ops.js)에서 연장 · 재응시 · 재채점하면 시험 정보(A.data)를 새로 받는다(예전에는 옛 마감일로 수정됐다).
 // 창이 떠 있는 동안은 뒤 화면을 두고, 창을 닫으면 다시 그린다.
 const redrawAfterExam = () => { if (A.data?.profile?.role === 'teacher' && !A.screen && !document.querySelector('#modal-root .modal')) renderKeepScroll(); };
@@ -432,7 +437,10 @@ function confirmFirstPet(key) {
   $('#cancel-first-pet').onclick = close;
   $('#confirm-first-pet').onclick = async event => {
     const b = event.currentTarget; buttonBusy(b);
-    try { await api('/pets/choose', { key }); close(); await refresh(); A.style = null; A.tab = 'home'; render(); window.scrollTo(0, 0); toast(`이제 ${petJosa(c.ko, '과', '와')} 함께 공부해요!`); }
+    try { await api('/pets/choose', { key }); close(); await refresh(); A.style = null; A.tab = 'home'; render(); window.scrollTo(0, 0); toast(`이제 ${petJosa(c.ko, '과', '와')} 함께 공부해요!`);
+      // V13.269 가입하면서 찍은 듣기 QR: 첫 펫을 고르면 그 문항을 연다.
+      const later = A.listenLater; A.listenLater = null;
+      if (later) openListening(later).catch(() => toast('듣기 화면을 불러오지 못했어요. QR을 다시 찍어 주세요.')); }
     catch (err) { toast(err.message); buttonBusy(b, false); }
   };
 }
@@ -470,7 +478,7 @@ function signupView(division = A.division) {
       const joined = await api('/signup', values);
       const joinedDivision = joined.division || division;
       const login = await api('/login', { username: values.username, password: values.password, role:'student', division: joinedDivision });
-      A.role = login.profile?.role || 'student'; A.division = joinedDivision; await refresh(); preferences(); A.tab = A.data.profile.avatar_key ? 'home' : 'studio'; render(); startPolling();
+      A.role = login.profile?.role || 'student'; A.division = joinedDivision; await refresh(); preferences(); A.tab = A.data.profile.avatar_key ? 'home' : 'studio'; render(); startPolling(); afterLoginGo();
     } catch (err) { $('#signup-error').textContent = err.message; buttonBusy(b, false); }
   };
   const codeInput = $('[name="code"]'), codeResult = $('#signup-code-result');
@@ -513,7 +521,7 @@ function loginView(role = A.role, division = A.division) {
   $('#login-form').onsubmit = async e => {
     e.preventDefault(); const b = $('[type="submit"]', e.currentTarget); buttonBusy(b); $('#login-error').textContent = '';
     try {
-      const values = Object.fromEntries(new FormData(e.currentTarget)); const login = await api('/login', { ...values, role: A.role, division: A.division }); A.role = login.profile?.role || A.role; await refresh(); preferences(); A.tab = A.data.profile.role === 'teacher' ? 'dashboard' : A.data.profile.avatar_key ? 'home' : 'studio'; render(); startPolling(); if (A.data.profile.role === 'student' && A.data.active_practice) await resumeActivePractice();
+      const values = Object.fromEntries(new FormData(e.currentTarget)); const login = await api('/login', { ...values, role: A.role, division: A.division }); A.role = login.profile?.role || A.role; await refresh(); preferences(); A.tab = A.data.profile.role === 'teacher' ? 'dashboard' : A.data.profile.avatar_key ? 'home' : 'studio'; render(); startPolling(); if (!afterLoginGo() && A.data.profile.role === 'student' && A.data.active_practice) await resumeActivePractice();
     } catch (err) { $('#login-error').textContent = err.message; buttonBusy(b, false); }
   };
 }
@@ -561,8 +569,10 @@ async function openApp() {
   startPolling();
   // V13.77: /?go=yacha from a notification or an app shortcut.
   const go = new URLSearchParams(location.search).get('go');
+  const listenGo = parseListenGo(go); // V13.269 연습지 QR: 풀던 단어 연습이 있어도 찍은 문항을 먼저 연다(연습은 홈에서 이어서)
   if (go || location.search) history.replaceState(null, '', '/');
-  if (A.data.profile.role === 'student' && A.data.active_practice) {
+  if (listenGo) openGo(go);
+  else if (A.data.profile.role === 'student' && A.data.active_practice) {
     try { await resumeActivePractice(); }
     catch { toast('풀던 문제를 불러오지 못했어요. 잠시 후 이어서 풀기를 눌러 주세요.'); }
   } else if (go) openGo(go);
@@ -776,7 +786,31 @@ function noticeModal() {
 }
 // Notification links (/?go=yacha) and the app's shortcuts open that tab.
 const GO_TABS = new Set(['home', 'practice', 'exam', 'yacha', 'arcade', 'me', 'ranking', 'records', 'titles', 'challenge', 'dungeon']);
+// V13.269 듣기 화면(public/listen.js). go: { set, n }이면 그 문항부터.
+async function openListening(go = null) {
+  if (!A.data || A.screen) return;
+  A.screen = 'listen'; // 파일을 받는 동안 알 깨기 같은 홈 화면 창이 끼어들지 않게 먼저 잡아 둔다
+  let listen;
+  try { listen = await import('./listen.js'); } catch (err) { if (A.screen === 'listen') A.screen = null; throw err; }
+  if (!A.data || A.screen !== 'listen') return;
+  return listen.openListen(A, go, () => leaveTo('practice'));
+}
+// 로그인하지 않은 채 QR을 찍었으면 로그인 · 가입 뒤에 그 문항을 연다.
+function afterLoginGo() {
+  const go = new URLSearchParams(location.search).get('go');
+  if (!parseListenGo(go)) return false;
+  history.replaceState(null, '', '/');
+  return openGo(go) !== false;
+}
 function openGo(go) {
+  const listen = parseListenGo(go);
+  if (listen) {
+    if (!A.data || A.screen) return false;
+    if (A.data.profile.role !== 'student') { toast('듣기 QR은 학생 계정으로 열 수 있어요.'); return false; }
+    if (A.data.stats?.needs_pet_pick) { A.listenLater = listen; toast('첫 펫을 고르면 찍은 문항이 열려요.'); return false; }
+    openListening(listen).catch(() => toast('듣기 화면을 불러오지 못했어요. QR을 다시 찍어 주세요.'));
+    return true;
+  }
   if (!GO_TABS.has(go) || !A.data || A.data.profile.role !== 'student' || A.screen || A.data.stats?.needs_pet_pick) return false;
   // V13.81: a 도전장 notification opens the challenge itself (or home, if it is gone).
   if (go === 'challenge') {
@@ -799,6 +833,12 @@ document.addEventListener('change', async event => {
   if (!daily) return;
   try { const r = await api('/push/settings', { daily: daily.checked }); A.data.push = r.push; toast(daily.checked ? '저녁 7시 공부 알림을 켰어요.' : '저녁 공부 알림을 껐어요.'); }
   catch (err) { daily.checked = !daily.checked; toast(err.message); }
+});
+// V13.269 듣기 자료 파일(.listen) 고르기(관리자).
+document.addEventListener('change', event => {
+  if (event.target?.id !== 'tl-file') return;
+  const file = event.target.files?.[0];
+  if (file) uploadPack(file, redrawListen);
 });
 // V13.249 반 전체 학년 올리기: 반을 바꾸면 지난 미리보기는 지운다(새로 미리보기를 눌러야 옮기기 버튼이 나온다).
 document.addEventListener('change', event => {
@@ -997,6 +1037,9 @@ $('#app').addEventListener('click', async event => {
       window.scrollTo(0, 0);
       return openBlankWriting(A, { group: A.blankGroup, step: Number(d.blankStep) }, () => leaveTo());
     }
+    // V13.269 듣기: 학생 카드 · 선생님 결과표.
+    if (d.study === 'listen') { buttonBusy(b); try { await openListening(); } finally { buttonBusy(b, false); } return; }
+    if (A.data?.profile?.role === 'teacher' && await listenClick(d, redrawListen)) return;
     if (d.study) {
       if (d.study === 'blank') {
         if (A.data.profile.division !== 'middle') return;
@@ -1623,7 +1666,7 @@ function bindPageForms() {
 async function logout() {
   // V13.265 이 폰의 알림 주소를 같이 보내 서버가 지운다(다음에 로그인한 학생에게 앞 학생 알림이 가지 않게). 1.5초 안에 못 읽으면 그냥 나간다.
   const sub = await Promise.race([currentPushSubscription().catch(() => null), new Promise(resolve => setTimeout(resolve, 1500, null))]);
-  await api('/logout', sub?.endpoint ? { push_endpoint: sub.endpoint } : {}); pushChecked = ''; A.pushHere = false; clearInterval(poll); clearTeacherAdmin(); leaveSession(); A.data = null; A.ranges = {}; A.style = null; A.examForm = null; A.examFormDirty = false; A.teacherAll = undefined; A.scopeClass = ''; clearTeacherOverview(); clearTeacherTodo(); A.todoDone = null; $('#modal-root').innerHTML = ''; loginView(); }
+  await api('/logout', sub?.endpoint ? { push_endpoint: sub.endpoint } : {}); pushChecked = ''; A.pushHere = false; clearInterval(poll); clearTeacherAdmin(); leaveListen(); A.listenLater = null; leaveSession(); A.data = null; A.ranges = {}; A.style = null; A.examForm = null; A.examFormDirty = false; A.teacherAll = undefined; A.scopeClass = ''; clearTeacherOverview(); clearTeacherTodo(); A.todoDone = null; $('#modal-root').innerHTML = ''; loginView(); }
 // ---------- V13.259 오늘 할 일 카드에서 바로 처리 ----------
 const todoScope = () => scopedTodo(A, teacherAllView(A), teacherAllView(A) ? '' : scopeClass(A));
 const todoSchools = list => [...new Set(list.map(r => r.school_id))];

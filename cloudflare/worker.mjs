@@ -13,6 +13,9 @@ export { PartyRoom };
 // V13.230 펫 아레나 실시간 친구 대전 방.
 import { ArenaRoom, arenaReportKey } from './arena-room.mjs';
 export { ArenaRoom };
+// V13.269 듣기 자료 보관함(음원 · 대본 문장).
+import { ListenStore, attachListenLinks, listenMedia, listenStored, LISTEN_PATH } from './listen-store.mjs';
+export { ListenStore };
 import { selfSignup, checkSignupCode, signupCodeGuard } from '../server/signup.mjs';
 import { joinCodeGuard, joinCodeRoom } from '../server/join-guard.mjs';
 import { examAdmin } from '../server/exam-admin.mjs';
@@ -573,8 +576,11 @@ export class VocaStateObject {
           ? adminOutput
           : url.pathname === '/api/signup' && request.method === 'POST'
             ? await withCodeCount(() => selfSignup(state, body))
-            : await service(state, request.method, path, body, token, { preauthenticatedUserId, origin: url.origin, archive: this.archive });
+            : await service(state, request.method, path, body, token, { preauthenticatedUserId, origin: url.origin, archive: this.archive, listenStored: stored });
       };
+
+      // V13.269 듣기 자료를 열기 전에 음원이 다 올라왔는지 보관함에 묻는다(저장 줄에 서기 전에).
+      const stored = url.pathname === '/api/teacher/listen/switch' && body?.on === true ? await listenStored(this.env, String(body.id || '')) : null;
 
       const startedAt = Date.now();
       // V13.265 야차전 · 던전 방 코드: 학생마다 틀린 코드만 센다(server/join-guard.mjs).
@@ -639,6 +645,7 @@ export class VocaStateObject {
       }
       // After the rooms are ready: a 도전장 for a room that failed to open is never sent.
       if (pushMessages.length) this.ctx.waitUntil(this.deliverPush(pushMessages, url.origin).catch(error => console.error('[push]', error?.message)));
+      await attachListenLinks(this.env, result); // V13.269 음원 · 대본 주소(10분)
       const elapsed = Date.now() - startedAt;
       const { commitMs, commitBytes } = this.local.metrics;
       // The last successful backup time is read from ctx.storage once, after a restart.
@@ -733,6 +740,11 @@ export default {
   async fetch(request, env) {
     const url = new URL(request.url);
     if (url.pathname.startsWith('/api/internal/')) return securityHeaders(json({ error: '요청한 기능을 찾을 수 없습니다.' }, 404), url.pathname);
+    // V13.269 듣기 음원 · 대본은 서명을 확인하고 보관함으로 바로 간다(메인 상태 객체를 거치지 않는다).
+    if (LISTEN_PATH.test(url.pathname)) {
+      try { return securityHeaders(await listenMedia(request, env, url), url.pathname); }
+      catch (error) { console.error('[listen]', error?.message); return securityHeaders(json({ error: '듣기 자료를 읽지 못했어요. 잠시 후 다시 해 주세요.' }, 503), url.pathname); }
+    }
     // V13.129: 너무 큰 요청은 상태 객체에 보내기 전에 막는다(단어장 가져오기가 가장 크다: 100만 글자).
     if (url.pathname.startsWith('/api/') && Number(request.headers.get('content-length') || 0) > bodyByteLimit(1000000)) return securityHeaders(json({ error: '요청이 너무 큽니다.' }, 413), url.pathname);
     // Battle sockets go straight to their room; a 101 response must not be re-wrapped.

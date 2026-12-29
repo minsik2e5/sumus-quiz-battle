@@ -13,6 +13,7 @@ import { teacherOverview } from './teacher-overview.js';
 import { todayPage, todoLeft, teacherTodoData } from './teacher-today.js';
 import { studentsPage, studentPanel } from './teacher-students.js';
 import { resultsItemsPage } from './teacher-results.js';
+import { listenPage } from './teacher-listen.js';
 import { wizardHtml, previewHtml } from './teacher-class.js';
 // V13.76 실전시험: how often the student left the test screen (the third time hands it in).
 function leaveNote(s) {
@@ -53,7 +54,7 @@ const NAV = [['dashboard', '오늘', 'check'], ['students', '학생', 'users'], 
 const navFor = A => NAV.filter(([id]) => id !== 'admin' || isAdminTeacher(A));
 export const TEACHER_TABS = NAV.map(t => t[0]);
 const ADMIN_TABS = [['admin', '선생님 계정'], ['admin-codes', '가입 코드'], ['admin-move', '학년 올리기'], ['books', '단어장'], ['admin-trim', '데이터 정리'], ['admin-settings', '설정']];
-const TAB_GROUP = { dashboard: 'dashboard', students: 'students', class: 'class', tournaments: 'class', results: 'results', 'results-flow': 'results', grammar: 'results', petdex: 'petdex', admin: 'admin', 'admin-codes': 'admin', 'admin-move': 'admin', 'admin-trim': 'admin', 'admin-settings': 'admin' };
+const TAB_GROUP = { dashboard: 'dashboard', students: 'students', class: 'class', tournaments: 'class', results: 'results', 'results-flow': 'results', 'results-listen': 'results', grammar: 'results', petdex: 'petdex', admin: 'admin', 'admin-codes': 'admin', 'admin-move': 'admin', 'admin-trim': 'admin', 'admin-settings': 'admin' };
 const tabGroup = A => ['books', 'disputes'].includes(A.tab) ? (isAdminTeacher(A) ? 'admin' : 'class') : TAB_GROUP[A.tab] || 'dashboard';
 // V13.258 권한: 관리자(원래 관리자 포함 · 옛 교사 계정) / 선생님(맡은 학교만). 서버가 모든 요청에서 다시 확인한다(server/teacher-roles.mjs).
 export const isAdminTeacher = A => { const p = A.data?.profile; return p?.role === 'teacher' && (p.owner === true || p.teacher_role !== 'teacher'); };
@@ -130,7 +131,7 @@ export function teacherPage(A) {
   const group = tabGroup(A);
   // V13.259 "오늘" 옆 빨간 숫자 = 남은 할 일 카드 수(GET /teacher/todo, 1분 캐시). 지금 고른 학교 · 반 기준.
   const left = todoLeft(A, all, all ? '' : scopeClass(A));
-  const pages = { dashboard, students, class: classPage, books, disputes, results: resultsItems, 'results-flow': resultsFlow, grammar: resultsFlow, tournaments, petdex: teacherPetDex,
+  const pages = { dashboard, students, class: classPage, books, disputes, results: resultsItems, 'results-flow': resultsFlow, 'results-listen': resultsListen, grammar: resultsFlow, tournaments, petdex: teacherPetDex,
     ...(admin ? { admin: adminAccounts, 'admin-codes': adminCodes, 'admin-move': adminMove, 'admin-trim': adminTrim, 'admin-settings': adminSettings } : {}) };
   const content = (pages[A.tab] || dashboard)(A);
   const navButtons = cls => navFor(A).map(([id, label, i]) => `<button data-go="${id}" class="${cls} ${group === id ? 'active' : ''}" ${group === id ? 'aria-current="page"' : ''}>${icon(i)}<span>${label}</span>${id === 'dashboard' && left ? `<em class="nav-count" aria-label="남은 할 일 ${left}개">${left}</em>` : ''}${id === 'admin' && cls === '' ? '<small class="t2-tag">관리자</small>' : ''}</button>`).join('');
@@ -546,8 +547,13 @@ function disputes(A) {
 //   시험 · 과제별 = modules/teacher-results.js(GET /teacher/results, 전체 보기에서도 맡은 모든 학교).
 //   학생별 흐름 = 예전 결과 분석(이번 주 요약 · 연습 기록 · 실전시험 결과 · 이전 배정시험) + 어법 · 어휘 분석(접는 칸) + 학생 활동 · 인기.
 //   전체 보기에서 학생별 흐름은 학교를 먼저 고른다(범위 이름이 학교마다 달라 섞으면 헷갈린다).
-const resultsTabs = A => subTabs({ tab: A.tab === 'results' ? 'results' : 'results-flow' }, [['results', '시험 · 과제별'], ['results-flow', '학생별 흐름']]);
-const resultsHead = A => `<div class="tt-page-head rs-page-head"><div><h2>결과</h2><small>시험 · 과제별 결과표와 학생별 흐름${teacherAllView(A) ? ' · 맡은 학교 전체' : ` · ${esc(A.data.profile.active_school || '')}`}</small></div><button type="button" class="btn secondary rs-export" data-action="export-results">${icon('download')} 내보내기</button></div>${resultsTabs(A)}`;
+const resultsTabs = A => subTabs({ tab: ['results', 'results-listen'].includes(A.tab) ? A.tab : 'results-flow' }, [['results', '시험 · 과제별'], ['results-flow', '학생별 흐름'], ['results-listen', '듣기']]);
+const resultsHead = A => `<div class="tt-page-head rs-page-head"><div><h2>결과</h2><small>시험 · 과제별 결과표와 학생별 흐름${teacherAllView(A) ? ' · 맡은 학교 전체' : ` · ${esc(A.data.profile.active_school || '')}`}</small></div>${A.tab === 'results-listen' ? '' : `<button type="button" class="btn secondary rs-export" data-action="export-results">${icon('download')} 내보내기</button>`}</div>${resultsTabs(A)}`;
+// V13.269 결과 → 듣기(modules/teacher-listen.js): 고등부 문항별 결과표와 자료 올리기(관리자).
+function resultsListen(A) {
+  const all = teacherAllView(A);
+  return `${resultsHead(A)}${listenPage(A, { schools: allSchools(A), all, scope: all ? 'all' : A.data.profile.active_school_id, admin: isAdminTeacher(A), cls: all ? '' : scopeClass(A) })}`;
+}
 function resultsItems(A) {
   const all = teacherAllView(A), scope = all ? 'all' : A.data.profile.active_school_id;
   const exams = new Set((A.data.exams || []).map(e => e.id));

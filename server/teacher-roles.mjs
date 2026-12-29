@@ -63,6 +63,7 @@ export const TEACHER_ROUTES = [
   ['POST', /^\/admin\/exams\/[^/]+\/extend$/, 'teacher', '시험 시간 연장'],
   // V13.261 결과 메뉴(보기 GET): 시험 · 과제별 목록 · 고른 시험 한 개(맡은 학교 것만, server/teacher-results.mjs)
   ['GET', '/teacher/results', 'teacher'], ['GET', /^\/teacher\/results\/[^/]+$/, 'teacher'],
+  ['GET', '/teacher/listen', 'teacher'], // V13.269 듣기 결과표
   ['PATCH', /^\/meaning-disputes\/[^/]+\/resolve$/, 'teacher', '뜻 이의제기 처리'],
   // 교실 게임 · 대회 · 공지 · 선물 · 이벤트 · 반 대항전
   ['GET', '/teacher/party', 'teacher'], ['POST', '/teacher/party', 'teacher', '교실 게임 열기'], ['POST', '/teacher/party/close', 'teacher', '교실 게임 닫기'],
@@ -80,6 +81,8 @@ export const TEACHER_ROUTES = [
   ['POST', '/teacher/timing-daily', 'admin', '10초 챌린지 바꾸기'],          // 모든 학교에 걸리는 설정
   ['POST', '/teacher/battle-settings', 'admin', '다른 학교 대결 설정'],      // 모든 학교에 걸리는 설정
   ['POST', '/teacher/settings', 'admin', '안 들어온 학생 기준 바꾸기'],  // V13.259 모든 선생님 오늘 할 일에 걸리는 설정
+  ['POST', '/teacher/listen/save', 'admin', '듣기 자료 올리기'],              // 모든 학교 고등부에 보이는 자료
+  ['POST', '/teacher/listen/switch', 'admin', body => body?.on === true ? '듣기 자료 열기' : '듣기 자료 닫기'],
   ['GET', '/teacher/class-move', 'admin'], ['POST', '/teacher/class-move', 'admin', '반 전체 학년 올리기'],
   ['DELETE', /^\/students\/[^/]+$/, 'admin', '학생 계정 지우기'],
   ['POST', '/vocab-import/preview', 'admin'], ['POST', '/vocab-import/commit', 'admin', '단어 파일 등록'],

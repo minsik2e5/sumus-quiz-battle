@@ -37,6 +37,10 @@
       {
         "name": "ARENA_ROOM",
         "class_name": "ArenaRoom"
+      },
+      {
+        "name": "LISTEN_STORE",
+        "class_name": "ListenStore"
       }
     ]
   },
@@ -69,6 +73,12 @@
       "tag": "v5",
       "new_sqlite_classes": [
         "ArenaRoom"
+      ]
+    },
+    {
+      "tag": "v6",
+      "new_sqlite_classes": [
+        "ListenStore"
       ]
     }
   ],
@@ -104,7 +114,8 @@
           { "name": "BATTLE_ROOM", "class_name": "BattleRoom" },
           { "name": "DUNGEON_ROOM", "class_name": "DungeonRoom" },
           { "name": "PARTY_ROOM", "class_name": "PartyRoom" },
-          { "name": "ARENA_ROOM", "class_name": "ArenaRoom" }
+          { "name": "ARENA_ROOM", "class_name": "ArenaRoom" },
+          { "name": "LISTEN_STORE", "class_name": "ListenStore" }
         ]
       }
     }

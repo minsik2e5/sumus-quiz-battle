@@ -36,6 +36,8 @@ export const STATE_BUDGET_KB = {
   timingDaily: 30,          // 10초 맞추기 오늘의 챌린지.
   sudokuDaily: 100,         // V13.268 오늘의 스도쿠 순위 { 날짜: { 학년: { n: 끝낸 수, r: [[학생 id, ms, 힌트]] } } }: 학년마다 빠른 순 30명 · 3일치만(한 줄 약 0.05KB, 학년 14개가 다 차도 약 70KB).
                             //   끝낼 때 자기 학년 목록 30줄만 고치고 3일 지난 날짜를 지운다. 학생별 판 · 기록은 프로필 games.sudoku 안(하고 있는 판 많아야 2개 · 최고 시간 3개 · V13.268 푼 판 수 6개 · 이번 달 달력은 숫자 하나(비트 31개) · 이어진 날 3개, 약 1KB 아래, 쌓이는 목록 없음).
+  listenSets: 60,           // V13.269 듣기 자료 목록(정답 · 제목 · 쪽 · 빈칸 답): 자료 20개 × 문항 40개 상한(자료 하나 약 1.5KB). 음원 · 대본은 따로 된 보관함 객체(cloudflare/listen-store.mjs).
+                            //   학생 기록은 프로필 listen 안: 문항마다 한 칸(약 0.05KB, 두 시험을 다 해도 약 2KB). 같은 문항을 다시 해도 늘지 않는다.
   arenaTeams: 120,          // V13.225 펫 아레나 친구 팀: 반마다 최근 20팀 · 전체 600팀 · 30일 지나면 뺀다(한 팀 약 0.12KB). V13.236 팀 주인의 입장 효과 e(기본이면 안 적음, 약 14바이트 더).
   runnerRaid: 16,           // V13.243 펫 대행진 주간 반 보스: 반 묶음(같은 학교 · 학년대)마다 { w: 주, hp, d: 피해 합계, n: 참여 수, k: 격파 때, b: 보스, p: 지난주 한 줄 }(한 줄 약 0.22KB).
                             //   판 끝은 d에 숫자 하나 더하기(O(1)). 주가 바뀌면 지난주 한 줄(p)만 남기고, 2주 넘게 안 쓴 묶음은 지우고, 묶음은 60개까지(runner-modes.js RAID.GROUPS_MAX).
@@ -106,7 +108,8 @@ export const RESPONSE_BUDGET_KB = {
   //   GET /api/teacher/results: 왼쪽 목록(이번 주 · 지난주, 60줄 상한, 한 줄 약 0.25KB)
   //   GET /api/teacher/results/:id: 고른 시험 한 개(응시 · 평균 · 반 평균 흐름 6점 · 많이 틀린 단어 8개 · 결과표 120줄 상한, 한 줄 약 0.2KB)
   teacher_results: 30,
-  teacher_result_item: 40
+  teacher_result_item: 40,
+  teacher_listen: 60            // V13.269 GET /api/teacher/listen: 자료 하나의 결과표(학생 200줄 상한). 기록은 그 자료를 한 학생만, 화면이 1분 동안 다시 묻지 않는다.
 };
 
 // 화면이 서버에 자동으로 묻는 간격(setInterval 안에서 api 호출)의 하한(ms).
