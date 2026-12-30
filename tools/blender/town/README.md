@@ -46,6 +46,11 @@ node check.mjs <일거리 폴더> <일거리>/out/town.json            # 「뚫�
 
 **겉모습 표 `areas/<구역>.mjs`** — `export const look = [ … ]`. 한 줄이 건물 하나(`at` = `map.json` 의 `c`, 6점 안쪽이면 맞음). 보기: `tools/sian/zombie/town/real.js`.
 `{ at:[1191,763], n:10, wall:['tile','#cfd6da'], win:'grid', frame:'#fff', roof:'#ccc', sides:[{ a:200, shops:[['약국','#1f9d55','#fff'], …], s:[…], v0:[…], v1:[…] }], def:{…} }`
+더 쓸 수 있는 것(보기: `areas/east.mjs`):
+- `parts:[{w, win:'grid', teal:1, full:1}]` 청록 유리벽(빈틈 없이 이어짐) · `acs:1`(건물) 창마다 밑에 실외기(간판 자리는 피함)
+- 벽에 `f2:'gal'` 2층 열린 발코니 · `s` 의 `[층,'roof',글자,0,색,왼쪽,오른쪽]` 옥상에 선 글자 · `b:[[조각, 가로 자리 0~1, 가운데 높이, 크기]…]` 큰 간판·현수막(조각은 `areas/<구역>_cells.py` 에서 구움)
+- 벽 고르기: `a`(보는 쪽) + `min`·`max`(벽 길이) · 둥근 모서리는 `east.mjs` 의 `round(점들, 몇째, 반지름, 조각 수)`
+
 고치기: `poly:[[x,y]…]`(모양 바꾸기) · `skip:1`(없애기) · `add:1`(지도에 없는 건물, `poly` 필요) · `signs:[[글자,바탕,글자색,0가로|1세로|2창문]…]`(파이썬에서 쓸 간판만 등록).
 
 **배치 `areas/<구역>.py`** — `street.py` 안의 이름을 다 쓸 수 있다.

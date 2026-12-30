@@ -1,2 +1,42 @@
-// east — 겉모습 표
-export const look = [];
+// 동쪽·남동쪽 상가 겉모습(2025-12 거리 녹화를 보고 옮김. 가게는 종류만). 조각 m_e_* 는 east_cells.py
+import { REAL } from '../../../sian/zombie/town/real.js';
+const old = (x, y) => REAL.find(q => Math.hypot(q.at[0] - x, q.at[1] - y) < 6), NAVY = '#24305c', RED = '#d8304a';
+// 모서리 i 를 둥글게(반지름 t, n 조각)
+export const round = (P, i, t, n = 6) => { const c = P[i], a = P[(i + P.length - 1) % P.length], b = P[(i + 1) % P.length], u = (p) => { const l = Math.hypot(p[0] - c[0], p[1] - c[1]); return [c[0] + (p[0] - c[0]) / l * t, c[1] + (p[1] - c[1]) / l * t]; }, A = u(a), B = u(b), Q = []; for (let k = 0; k <= n; k++) { const s = k / n, r = 1 - s; Q.push([r * r * A[0] + 2 * r * s * c[0] + s * s * B[0], r * r * A[1] + 2 * r * s * c[1] + s * s * B[1]]); } return [...P.slice(0, i), ...Q, ...P.slice(i + 1)]; };
+const teal = [{ w: 1, win: 'grid', teal: 1, full: 1 }];
+export const look = [
+  // 볼링장 건물: 둥글게 휜 청록 유리벽, 커다란 치과 간판, 초록 의원 띠, 낚시 현수막. 남·동쪽은 흰 벽
+  { at: [1191, 763], n: 10, wall: ['panel', '#eef0f4'], win: 'sq', frame: '#8fa6b8', roof: '#b9c6d2', trim: '#f4f4f8', poly: round([[1165.3, 800.5], [1167.2, 768.3], [1163.7, 768.1], [1166.4, 723.9], [1218.1, 727.2], [1213.5, 803.4]], 3, 19, 7), sides: [
+    { a: -176.5, min: 2, max: 4.4, parts: teal, ground: 'none', b: [['m_e_pain', .5, 3.45, .62], ['m_e_big', .28, 6.1, .92], ['m_e_t1', .72, 6.2, .9], ['m_e_t2', .96, 6.2, .9]], s: [[10, 'roof', '볼링 · 당구', 0, '#ffe14a', .04, .96]] },
+    { a: -177, min: 4.4, max: 5.2, shops: [['안경', '#1f2a5a', '#fff', 1.5], ['안경', '#26367a', '#fff', 1]], parts: teal, b: [['m_e_fish', .5, 2.38, .86], ['m_e_bone', .44, 3.4, .9], ['m_e_t0', .3, 6.6, .95], ['m_e_t4', .74, 6.6, .95], ['m_e_pin', .52, 8.6, .8], ['m_e_pin', .9, 5.4, .62]], s: [[10, 'roof', '골프 클럽', 0, '#7af0ff', .1, .9]] },
+    { a: -87, min: 2, shops: [['약국', '#f7d02c', '#1f56b8', 1.6], ['안과', '#2f6fd0', '#fff', 1], ['카페', '#8a6248', '#fff', 1]], parts: teal, b: [['m_e_tooth2', .5, 2.32, .92], ['m_e_pain', .5, 3.4, .74], ['m_e_pin', .22, 6.2, .8], ['m_e_t3', .8, 6.4, .95]], s: [[10, 'roof', '볼링장', 0, '#ff9ac0', .1, .7]] },
+    { a: 93, min: 3, shops: [['국밥', '#e2604a', '#fff', 1], ['분식', '#f06aa0', '#fff', 1, '#f06aa0'], ['만두', '#f5d63c', '#c8302c', .9, '#f2c02c'], ['볼링장', '#a838b4', '#fff04a', 1.3]], parts: [{ w: .24, win: 'grid', teal: 1 }, { w: .76, win: 'sq' }], b: [['m_e_fish', .3, 3.4, .5], ['m_e_bowl', .74, 2.3, .8]] },
+    { a: 3, min: 5, ground: 'win', parts: [{ w: .3, win: 'sq' }, { w: .12, win: 'grid', teal: 1 }, { w: .58, win: 'sq' }], v1: [['정형외과', '#5aa83c', '#fff'], ['재활', '#3f8fd0', '#fff']] }], def: { ground: 'none', parts: teal } },
+  // 현수막 상가: 광장 쪽은 간판으로 가득, 주차장 쪽은 흰 벽에 파란 띠
+  { at: [1099, 882], n: 5, wall: ['plain', '#f4f2ee'], win: 'bay', frame: '#2f7a78', roof: '#e8763a', trim: '#e8763a', sides: [
+    { a: -117, shops: [['족발', '#4a2a22', '#ffe9c0', 2, RED], ['곱창', '#2f2a2a', '#9af04a', 1.2, RED], ['횟집', '#2f7fd0', '#fff', 1.3, '#2f86e0'], ['식당', '#c8604a', '#fff', 1.2, RED]], b: [['m_e_golf', .62, 5.52, .86], ['m_e_golf2', .06, 5.5, .5], ['m_e_song', .2, 4.36, .66], ['m_e_live', .66, 4.34, .84], ['m_e_gym', .3, 3.22, .72], ['m_e_buffet', .84, 3.22, .7], ['m_e_t5', 1, 3.9, .86]], s: [[2, 'win', '술 · 안주', '#f7f0da', '#c8502c', .04, .4], [5, 'roof', '스크린 골프', 0, '#9af0ff', .12, .92]] },
+    { a: -27, ground: 'win', parts: [{ w: .3, win: 'sq' }, { w: .18, win: 'none' }, { w: .52, win: 'sq' }], b: [['m_e_golf2', .82, 5.5, .46]] },
+    { a: 63, shops: [['횟집', '#2f2a2a', '#ff9aa8', 1.2], ['주점', '#e9e4da', '#c8302c', 1], ['식당', '#c8604a', '#fff', 1]], s: [[2, 'win', '라이브 클럽', '#f7f0da', '#c8962c', .04, .56], [3, 'win', '스크린 골프', '#e6f0dc', '#3f7fc0', .04, .96]], b: [['m_e_buffet', .7, 4.5, .8]] },
+    { a: 153, shops: [['노래방', '#e8763a', '#fff', 1.4]], b: [['m_e_song', .5, 3.3, .8], ['m_e_gym', .5, 4.4, .74]] }], def: { shops: [['치킨', '#f0643c', '#fff', 1]] } },
+  // 오피스텔: 짙은 회색 아래 두 층(2층은 열린 발코니), 위는 밝은 회색에 작은 창
+  { at: [1053, 913], n: 9, wall: ['stone', '#e2e0e4'], win: 'sq', frame: '#eef4f2', roof: '#c0bcb4', base: ['#4c5064', GFUF(1.05)], sides: [
+    { a: -114, f2: 'gal', shops: [['동물병원', '#f4f7f8', '#2f8fa0', 1.2], ['편의점', '#7a4fb8', '#fff', 1.2], ['카페', '#f5cf3c', '#4a2a10', 1], ['치킨', '#f0643c', '#fff', 1]], b: [['m_e_pc', .16, 2.84, .72], ['m_e_law', .74, 2.84, .84]] },
+    { a: 155, f2: 'gal', shops: [['피자', '#d8304a', '#fff', 1], ['부동산', '#2c86dc', '#fff', 1], ['빵집', NAVY, '#fff', 1.2, NAVY]], b: [['m_e_gym', .5, 2.84, .7]] },
+    { a: 66, ground: 'park', s: [[1, 'over', '나가는 곳', '#3b3e45', '#ffe9a0', .3, .7]] }, { a: -25, ground: 'win', parts: [{ w: .42, win: 'sq' }, { w: .14, win: 'grid', teal: 1 }, { w: .44, win: 'none' }] }], def: { ground: 'win' } },
+  // 8층 흰 타일 두 채: 창마다 실외기, 검은 아래 두 층
+  { at: [967, 946], n: 8, wall: ['tile', '#f0f1f4'], win: 'sq', acs: 1, frame: '#2f8f90', roof: '#c9ccd2', base: ['#34343f', GFUF(1)], sides: [
+    { a: -116, shops: [['갈비', '#2c2a2e', '#f4dcae', 2.2], ['국밥', '#8a2430', '#fff', 1], ['밥솥', '#2a2a30', '#f4f4f4', 1], ['편의점', '#6a4fc0', '#fff', 1], ['전자', '#26262c', '#e8ecf4', 1.1]], s: [[2, 'over', '숯불 갈비', '#2c2a2e', '#f4dcae', .3, .62]] },
+    { a: -177, shops: [['카페', '#4a4038', '#fff', 1]] }, { a: 63, shops: [['PC방', '#f2dc2c', '#c8202c', 1], ['편의점', '#6a4fc0', '#fff', 1], ['주차장', '#f2c02c', '#c8302c', 1]] }], def: { shops: [['찜 전문', '#c8452e', '#fff', 1.3], ['호프', '#d89a2c', '#fff', 1]] } },
+  { at: [973, 978], n: 8, wall: ['tile', '#eceae8'], win: 'sq', acs: 1, frame: '#2f8f90', roof: '#c9ccd2', base: ['#3e3c4a', GFUF(1)], sides: [], def: { shops: [['갈비', '#c8452e', '#fff', 1.3], ['편의점', '#2a9ad0', '#fff', 1], ['찌개', '#e08a2c', '#fff', 1], ['꽃 · 화분', '#eef7fb', '#2f6fa8', 1]] } },
+  // 초록 유리 5층: 분홍 띠와 옥상 글자
+  { ...old(1253, 857), wall: ['stone', '#e6e0d6'], win: 'ribbon', frame: '#2f8a84', sides: [{ ...old(1253, 857).sides[0], s: [...old(1253, 857).sides[0].s, [5, 'roof', 'PC방', 0, '#ff8ab0', .06, .4]] }, { ...old(1253, 857).sides[1], b: [['m_e_golf2', .72, 4.4, .9]], s: [...old(1253, 857).sides[1].s, [5, 'roof', '스크린 골프', 0, '#9af0ff', .08, .72]] },
+    { a: -177, shops: [['왕갈비', '#33312e', '#fff', 1.6, '#3f5a4e'], ['고깃집', '#c23a3a', '#fff', 1.2], ['카페', '#4a4038', '#fff', 1]], b: [['m_e_gym', .3, 2.3, .8], ['m_e_golf2', .8, 2.3, .7], ['m_e_song', .5, 3.4, .7]], s: [[5, 'roof', 'PC방', 0, '#ff8ab0', .05, .4]], v0: [['한의원', '#3a4fa0', '#fff']] }] },
+  // 마트·주차 건물
+  { ...old(1254, 773), wall: ['panel', '#cfccd8'], sides: [{ a: 3, shops: [['마트', '#d8492c', '#fff', 1.6], ['과일', '#4a9a4a', '#fff', 1, '#3f9a5a'], ['빵집', NAVY, '#fff', 1, NAVY]], parts: [{ w: .2, win: 'none' }, { w: .6, win: 'grid', blue: 1 }, { w: .2, win: 'none' }], b: [['m_e_mart', .5, 2.4, 1]], s: [[6, 'roof', '마 트', 0, '#ff9a6a', .3, .7]] }, old(1254, 773).sides[1], { a: -87, shops: [['꽃 · 화분', '#eef7fb', '#2f6fa8', 1], ['편의점', '#2f9a5a', '#fff', 1.2], ['분식', '#f5d63c', '#3c2b10', 1, '#2f8f6a']], parts: [{ w: .5, win: 'grid', blue: 1 }, { w: .5, win: 'none' }], b: [['m_e_mart', .74, 2.5, .8]] }] },
+  // 삼일로 건너: 높은 흰 건물, 둥근 모서리 크림색 건물, 뒤쪽 두 채
+  { at: [1260, 646], n: 13, wall: ['plain', '#f6f4f2'], win: 'sq', frame: '#ffffff', roof: '#d9dde6', trim: '#c9d2e2', base: ['#8fb4c8', GFUF(0)], sides: [{ a: 93, ground: 'lobby', parts: [{ w: .8, win: 'sq' }, { w: .2, win: 'grid', teal: 1 }], b: [['m_e_bone', .4, 2.4, .8]] }, { a: 3, ground: 'lobby', v0: [['내과', '#4aa0dc', '#fff'], ['치과', '#f0a02c', '#fff']] }, { a: -177, ground: 'lobby' }], def: { ground: 'win' } },
+  { at: [1202, 625], n: 5, wall: ['stone', '#f6ead4'], win: 'ribbon', frame: '#7a5a48', roof: '#e2d4bc', trim: '#fff6e6', poly: round(round([[1187.1, 656.4], [1188.9, 621.8], [1169.9, 620.9], [1170.8, 598.2], [1226.4, 601.4], [1223.2, 657.4]], 2, 13, 5), 0, 17, 6), sides: [{ a: 93, min: 1.6, shops: [['은행', '#2f6fd0', '#fff', 1.3], ['카페', '#8a6248', '#fff', 1], ['서점', '#3f8a5a', '#fff', 1]] }, { a: 3, min: 2, shops: [['미용실', '#e05a8a', '#fff', 1], ['세탁소', '#46a7c0', '#fff', 1], ['반찬', '#f5d63c', '#3c2b10', 1, '#3f9a5a']] }, { a: -177, min: 1.6, shops: [['꽃 · 화분', '#eef7fb', '#2f6fa8', 1], ['빵집', '#a8583a', '#fff', 1.2, '#a8583a']] }], def: { ground: 'none', parts: [{ w: 1, win: 'ribbon' }] } },
+  { at: [1276, 596], n: 4, wall: ['tile', '#d8a890'], win: 'bay', frame: '#5a4a48', roof: '#b8806a', sides: [{ a: 3, shops: [['약국', '#1f9d55', '#fff', 1], ['김밥', '#fbfaf6', '#2a2a2a', 1, '#e8763a'], ['미용실', '#e05a8a', '#fff', 1]] }], def: { shops: [['식당', '#c8604a', '#fff', 1], ['세탁소', '#46a7c0', '#fff', 1]] } },
+  { at: [1188, 582], n: 3, wall: ['plain', '#dfe6ea'], win: 'bay', frame: '#3f7a8a', roof: '#a8b8c4', sides: [], def: { ground: 'win' } },
+];
+function GFUF(k) { return 1.65 + 1.12 * k; }

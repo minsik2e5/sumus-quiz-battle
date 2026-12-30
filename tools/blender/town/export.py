@@ -9,7 +9,8 @@ FARG = [1.08, 1.08, 1.08, 1]   # 멀리용 나무 밝기를 가까이 것과 맞
 SR = .3; SB = SR   # 나무는 거리 SR × K 부터 멀리용으로. SB 보다 작은 물건(= 그 안에서만 보이는 것)은 자잘한 것 파일로
 MOON = np.array([-.283, .743, -.606])   # light.py 의 달빛이 오는 쪽
 enc = lambda v: (np.clip(v / GAIN, 0, 1) ** (1 / 2.2) * 255 + .5).astype(np.uint8); names = list(Z['names']); P, N, U, C, T, E, tri = [Z[k] for k in ('P', 'N', 'U', 'C', 'T', 'E', 'tri')]; RC = [PK['rec'].get(n, PK['rec']['flat']) for n in names]; rec = np.array([q[1:] for q in RC]); pg = np.array([q[0] for q in RC]); lum = lambda c: c @ np.array([.2126, .7152, .0722])
-def tone(v): return v * EX / (1 + .22 * np.maximum(0, v * EX - .8))   # 아주 밝은 데만 눌러 줌
+def tone(v):   # 색 맞춤: 어두운 곳은 푸른 보라, 밝은 곳은 따뜻한 살구빛으로 기울이고 아주 밝은 데만 눌러 줌
+    v = v * EX; y = (v @ np.array([.3, .5, .2]))[..., None]; t = np.clip((y - .18) / .75, 0, 1); t = t * t * (3 - 2 * t); v = v * (np.array([.84, .74, 1.22]) * (1 - t) + np.array([1.10, 1.0, .90]) * t); return v / (1 + .26 * np.maximum(0, v - .75))
 L = L.copy(); rf = np.flatnonzero(np.isin(np.array(names)[C], ['t_slab', 't_urea'])); q = L[rf].mean(-1); m = q.max(1, keepdims=True); k = q < m * .3; L[rf] = np.where(k[..., None], (L[rf] * ~k[..., None]).sum(1, keepdims=True) / np.maximum(1, (~k).sum(1))[:, None, None] * .6, L[rf])   # 옥상: 모서리가 옥탑 속에 묻혀 까맣게 번지는 것을 막음
 lit = E[:, None, None]; own = np.where(lit > .5, lit, 0); light = np.where(lit > .5, own, tone(L * 1.3) + np.where(lit > 0, lit, 0) * .9); col = enc(np.repeat(T[:, None, :], 4, 1) * light); isflat = np.array([n == 'flat' for n in names])[C]; r = rec[C]; uv = np.stack([r[:, None, 0] + U[..., 0] * (r[:, None, 2] - r[:, None, 0]), r[:, None, 1] + U[..., 1] * (r[:, None, 3] - r[:, None, 1])], -1); uv[isflat] = r[isflat][:, None, :2]; page = pg[C]
 # 정전이면 등불 빛을 빼고 달빛만: 그때의 밝기를 색의 넷째 값에 따로 적음
@@ -67,9 +68,20 @@ def four(n, F):   # 이웃한 점끼리 무늬 네 귀퉁이 가운데 다른 �
         g[i] = -1; return False
     assert go(0); return np.array([(.06, .06), (.94, .06), (.94, .94), (.06, .94)])[g]
 ICO = [ico(0), ico(1)]; FU = [four(len(d), f) for d, f in ICO]
+def paint(V, D, c, t, q, fs, ik, a, b):   # 멀리용 덩어리의 점마다: 둘레의 진짜 잎 색을 섞고(바깥쪽일수록 많이), 무늬 자리를 정함
+    vs = P[fs].reshape(-1, 3); cv = col[fs].reshape(-1, 4).astype(float); w = np.exp(-((V[:, None] - vs[None]) ** 2).sum(-1) / (.10 * np.square(b - a).mean())) * np.exp(4 * np.minimum(0, ((vs - c) @ D.T).T / t[:, None] - 1)) + 1e-12; w /= w.sum(1, keepdims=True); ce = np.bincount(C[fs]).argmax(); rr = rec[ce]; uu = np.repeat(rr[None, :2], len(V), 0) if names[ce] == 'flat' else rr[:2] + FU[ik] * (rr[2:] - rr[:2]); far.append((V, np.minimum(255, (w @ cv ** 2.2) ** (1 / 2.2) * FARG + .5).astype(np.uint8), uu, ICO[ik][1], int(pg[ce]), *q))
+faces = lambda m: np.concatenate([order[at[c]:at[c + 1]] for c in bi[m]])
 for g in np.unique(root):
-    m = np.flatnonzero(root == g); cs = bi[m]; fs = np.concatenate([order[at[c]:at[c + 1]] for c in cs]); tn = int(nt[fs].sum()); a, b = P[fs].min((0, 1)), P[fs].max((0, 1)); c0 = (a + b) / 2; c0[1] = (bc[m][:, 1] * br[m].prod(1)).sum() / br[m].prod(1).sum(); ik = 1 if tn > 240 else 0; D, F = ICO[ik]; o = (c0 - bc[m][:, :])[None] / br[m][None]; d = D[:, None] / br[m][None]; A = (d * d).sum(-1); B = (o * d).sum(-1); q = B * B - A * ((o * o).sum(-1) - 1); t = np.where(q > 0, (-B + np.sqrt(np.maximum(0, q))) / A, 0).max(1); t = np.maximum(t, np.median(t) * .5) * (1.03 if len(m) > 1 else 1.0); V = c0 + D * t[:, None]
-    vs = P[fs].reshape(-1, 3); cv = col[fs].reshape(-1, 4).astype(float); w = np.exp(-((V[:, None] - vs[None]) ** 2).sum(-1) / (.10 * np.square(b - a).mean())) * np.exp(4 * np.minimum(0, ((vs - c0) @ D.T).T / t[:, None] - 1)) + 1e-12; w /= w.sum(1, keepdims=True); ce = np.bincount(C[fs]).argmax(); rr = rec[ce]; fl = names[ce] == 'flat'; uu = np.repeat(rr[None, :2], len(V), 0) if fl else rr[:2] + FU[ik] * (rr[2:] - rr[:2]); far.append((V, np.minimum(255, (w @ cv ** 2.2) ** (1 / 2.2) * FARG + .5).astype(np.uint8), uu, F, int(pg[ce]), c0, float(np.linalg.norm(b - a) / 2))); kind[fs] = 1; mid[fs] = c0; S[fs] = far[-1][-1]; grp[fs] = grp.max() + 1
+    m = np.flatnonzero(root == g); fs = faces(m); tn = int(nt[fs].sum()); a, b = P[fs].min((0, 1)), P[fs].max((0, 1)); c0 = (a + b) / 2; c0[1] = (bc[m][:, 1] * br[m].prod(1)).sum() / br[m].prod(1).sum(); q = (c0, float(np.linalg.norm(b - a) / 2))
+    if len(m) >= 3 and tn > 240:   # 여러 덩어리 나무: 네 무리로 묶어 무리마다 스무 면짜리 덩어리
+        X = bc[m] * [1, 1.25, 1]; ct = X[[X[:, 1].argmax()]]
+        while len(ct) < min(4, len(m)): ct = np.concatenate([ct, X[[((X[:, None] - ct[None]) ** 2).sum(-1).min(1).argmax()]]])
+        for _ in range(8): k = ((X[:, None] - ct[None]) ** 2).sum(-1).argmin(1); ct = np.array([X[k == i].mean(0) if (k == i).any() else ct[i] for i in range(len(ct))])
+        D = ICO[0][0]
+        for i in np.unique(k): fg = faces(m[k == i]); vs = P[fg].reshape(-1, 3); a, b = vs.min(0), vs.max(0); c = (a + b) / 2; V = c + (vs[(((vs - c) / np.maximum(.05, b - a)) @ D.T).argmax(0)] - c) * 1.06; paint(V, D, c, np.maximum(.05, ((V - c) * D).sum(1)), q, fg, 0, a, b)
+    else:
+        ik = 1 if tn > 240 else 0; D = ICO[ik][0]; o = (c0 - bc[m][:, :])[None] / br[m][None]; d = D[:, None] / br[m][None]; A = (d * d).sum(-1); B = (o * d).sum(-1); s = B * B - A * ((o * o).sum(-1) - 1); t = np.where(s > 0, (-B + np.sqrt(np.maximum(0, s))) / A, 0).max(1); t = np.maximum(t, np.median(t) * .5) * (1.03 if len(m) > 1 else 1.0); paint(c0 + D * t[:, None], D, c0, t, q, fs, ik, a, b)
+    kind[fs] = 1; mid[fs] = c0; S[fs] = q[1]; grp[fs] = grp.max() + 1
 
 # ── 타일마다 적기 ──
 NT = math.ceil(HALF * 2 / TS); tx = lambda c: np.clip(np.floor((c[..., 0] - X0) / TS), 0, NT - 1).astype(int) * NT + np.clip(np.floor((c[..., 2] - Z0) / TS), 0, NT - 1).astype(int); ctr = P.mean(1); own2 = np.where((big & (np.linalg.norm((phi - plo)[part], axis=1) > TS))[:, None], ctr, mid); tile = tx(own2)
