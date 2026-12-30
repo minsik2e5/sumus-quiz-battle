@@ -289,7 +289,7 @@ export function tutPlay(K, G) {
   function win(t) { i++; K.act('t', { i }); const k = st.k; q('.yay').innerHTML = `${YAY[(i - 1) % YAY.length]}<small>${STEP[k].ok}</small>`; const y = q('.yay'); y.classList.remove('on'); void y.offsetWidth; y.classList.add('on'); snd(i >= C.steps.length ? 'star' : 'great'); buzz(i >= C.steps.length ? [40, 40, 40, 40, 120] : [30, 30, 60]); for (const c of ['#ffe15a', '#ff9fdc', '#9dffc4']) K.puff(K.me.x, .9, K.me.z, c, 9, 2.4, 900, .8); q('.pp').querySelectorAll('i').forEach((e, j) => { e.className = j < i ? 'ok' : ''; }); finger(''); say(i < C.steps.length ? `다음은 <b>${STEP[C.steps[i]].n}</b>` : '모두 해냈어요!', STEP[k].ok); if (k === 'switch') st.lit = 1; st.end = t; next = t + 1100; if (i >= C.steps.length) setTimeout(() => { if (mode === 'try') { enter('wait'); if (P && P.tut) say('준비 끝! 최고예요', `친구들을 기다려요 <b>${P.tut.done}/${P.tut.n}</b>`); } }, 1300); }
 
   function frame(p_, t, dt, T_) {
-    if (selfie.want) selfie.shot(t); if (!mode || !P || !P.tut) return null; const E = K.E, X = K.X; marks = {}; lead = late = null;
+    if (selfie.want) selfie.shot(t); yieldHint(); if (!mode || !P || !P.tut) return null; const E = K.E, X = K.X; marks = {}; lead = late = null;
     if (mode === 'show') { if (t >= tryAt) enter(i >= C.steps.length ? 'wait' : 'try'); else { const n = clamp(Math.floor((t - base) / P.tut.showMs), 0, C.show.length - 1); if (n !== scn) { scn = n; const [, h, s] = C.show[n]; q('.card h2').innerHTML = h; q('.card p').innerHTML = s; q('.card .no').textContent = n + 1; el.querySelectorAll('.pic img').forEach((e, j) => e.classList.toggle('on', j === n)); const c = q('.card'); c.classList.remove('in'); void c.offsetWidth; c.classList.add('in'); } return null; } }
     if (!K.W || !me.ready) return null; if (E && !Q) Q = toys(E); if (!E) Q = null; if (Q) Q.clear();
     if (mode === 'try' && t >= next && (!st || st.end)) { if (st) clean(); if (i < C.steps.length) begin(t); }
@@ -312,21 +312,28 @@ export function tutPlay(K, G) {
 
   /* ── 내 역할 카드: 그림(내 캐릭터를 앞에서 찍은 사진) + 할 일 세 줄 ── */
   const selfie = { want: 0, el: null, shot(t) { if (!K.E || t < selfie.want) return; const c = selfie.el, E = K.E, w = E.who.get(K.my()); selfie.want = 0; if (!c || !w || !w.on) return; const cam = E.cam, p = cam.position.clone(), r = cam.quaternion.clone(), a = w.yaw, h = w.m.position.y, hid = []; for (const o of E.who.values()) { if (o !== w && o.m.visible) { o.m.visible = false; hid.push(o); } o.tg = o.noTag; o.noTag = true; } const asp = innerWidth / innerHeight, D = 2.05 * Math.max(1, 1 / asp * .8); cam.position.set(w.x + Math.sin(a + .42) * D, .95 + h, w.z + Math.cos(a + .42) * D); cam.lookAt(w.x, .56 + h, w.z); E.people({}); for (const o of E.who.values()) o.noTag = o.tg; E.render(); const g = E.R.domElement, s = Math.min(g.width, g.height) * (asp < 1 ? .92 : .82), x = c.getContext('2d'); x.drawImage(g, (g.width - s) / 2, (g.height - s) / 2, s, s, 0, 0, c.width, c.height); c.classList.add('ok'); for (const o of hid) o.m.visible = true; cam.position.copy(p); cam.quaternion.copy(r); cam.updateMatrixWorld(); } };
-  let rcT = 0;
+  let rcT = 0, carded = 0, hid = false;   // carded = 이번 판에 역할 카드를 띄웠는지
   /** o = { role: 표의 이름 } 또는 { title, lines, side 쫓는 쪽이면 1 }. 처음 보는 역할은 할 일 세 줄(3.9초), 본 적 있으면 한 줄만(2.1초). 걸리는 ms 를 돌려줌 */
   function role(o) {
+    carded = 1;
     const name = typeof o === 'string' ? o : o.role || o.title, R = C.role[name] || { n: o.title, c: kind === 'zt' ? (o.side ? 'z' : 'h') : o.side ? 'p' : 't', l: o.lines || (o.sub ? [o.sub] : []) }; if (!R.n) return 0; let r = document.querySelector('#tutR'); if (r) r.remove(); const old = seen.has('role:' + name); once('role:' + name);
     r = $$(`<div id="tutR" class="c-${R.c}${old ? ' sm' : ''}"><div class="in"><div class="ph"><canvas width="320" height="320"></canvas></div><div class="tx"><h2>${R.n}</h2><ol>${(old ? R.l.slice(0, 1) : R.l).map(l => `<li>${l}</li>`).join('')}</ol></div></div></div>`); over.append(r); const c = r.querySelector('canvas'), x = c.getContext('2d'); if (PK.av) try { AV.draw(x, PK.av, 160, 296, 250, { pose: 'happy' }); } catch (e) { } if (K.E) { selfie.el = c; selfie.want = now() + 120; }
     clearTimeout(rcT); rcT = setTimeout(() => { r.classList.add('out'); setTimeout(() => r.remove(), 320); }, old ? 2100 : 3900); return old ? 2100 : 3900;
   }
 
   /* ── 처음 겪는 순간의 한 줄 도움말 (한 폰에 한 번씩) ── */
-  const once = (n) => { if (seen.has(n)) return false; seen.add(n); try { localStorage.setItem(LSK, JSON.stringify([...seen])); } catch (e) { } return true; }, que = []; let hT = 0, hb = null;
+  const once = (n) => { if (seen.has(n)) return false; seen.add(n); try { localStorage.setItem(LSK, JSON.stringify([...seen])); } catch (e) { } return true; }, que = []; let hT = 0, hb = null, cur = null;
+  /** 역할 카드나 「좀비다!」 같은 큰 글자가 떠 있는 동안에는 도움말이 기다림 */
+  const busy = () => { const f = document.querySelector('#pkFx'); return !!document.querySelector('#tutR') || !!(f && f.textContent && +getComputedStyle(f).opacity > .05); };
   function hint(name, text) { const h = text || C.hint[name]; if (!h || mode || seen.has('h:' + name)) return false; if (que.some(x => x[0] === name)) return false; que.push([name, h]); if (!hT) pump(); return true; }
-  function pump() { const n = que.shift(); if (!n) { hT = 0; return; } if (document.querySelector('#tutR')) { que.unshift(n); hT = setTimeout(pump, 500); return; } once('h:' + n[0]); if (!hb) hb = $$('<div id="tutT" role="status"></div>'); if (hb.parentNode !== over) over.append(hb); hb.innerHTML = `<span>${n[1]}</span>`; hb.className = 'on'; snd('hint'); hT = setTimeout(() => { hb.className = ''; hT = setTimeout(pump, 500); }, 3600); }
+  function pump() { const n = que.shift(); if (!n) { hT = 0; return; } if (busy()) { que.unshift(n); hT = setTimeout(pump, 500); return; } once('h:' + n[0]); if (!hb) hb = $$('<div id="tutT" role="status"></div>'); if (hb.parentNode !== over) over.append(hb); hb.innerHTML = `<span>${n[1]}</span>`; hb.className = 'on'; cur = n; snd('hint'); hT = setTimeout(() => { hb.className = ''; cur = null; hT = setTimeout(pump, 500); }, 3600); }
+  function yieldHint() { if (!cur || !busy()) return; que.unshift(cur); cur = null; hb.className = ''; clearTimeout(hT); hT = setTimeout(pump, 700); }
 
   K.card = role; K.hint = hint;
   return window.TUT = K.use({
+    me(d) { hid = !!d.z; },
+    /** 판이 시작됐는데 게임이 역할 카드를 안 띄웠으면(소식 순서가 어긋난 때) 대신 띄움 */
+    round(p, t, again) { carded = 0; if (kind === 'zt' && !again && p.sub === 'hide') setTimeout(() => { if (!carded && P && P.phase === 'play' && P.sub === 'hide' && me.st === 'h') role({ role: hid ? 'hidden' : 'human' }); }, 1300); return null; },
     phase, frame, dash() { dashed = 1; return null; }, guide: () => lead, hud: () => ({ role: '연습', say: '', left: K.tut.left - now() }), marks: () => (mode ? marks : null), draw(X) { if (late) late(X); return null; }, get mode() { return mode; }, get step() { return st && !st.end ? st.k : ''; }, get i() { return i; }, get target() { return st && !st.end ? (st.k === 'look' ? { a: st.a } : st.p) : null; },
   });
 }
