@@ -1,5 +1,5 @@
 // 좀비 동네 (걷는 맛보기 = 시험판) — 서버. 지도·속도·길 찾기는 public/zt-map.js, 화면과 주고받는 말은 docs/zt-protocol.md
-// 한 판: 숨은 좀비(10초, 좀비 폰만 앎) → 정체 공개 → 추격. 사람은 정전된 동네의 스위치를 모두 켜면 막차가 오고, 타면 탈출.
+// 한 판: 숨은 좀비(10초, 좀비 폰만 앎) → 정체 공개 → 추격. 사람은 정전된 동네의 스위치(두 곳씩 차례로 열림)를 모두 켜면 막차가 오고, 타면 탈출.
 // 좀비에게 닿으면 1.5초 뒤 좀비가 됨. 시간이 다 되거나 동네에 사람이 없으면 판 끝. 판 점수를 더해 순위. (둥근 섬에서 하는 것은 zb.js)
 // 숨은 좀비가 새지 않게: 공개 전에는 명단·단계·위치 어디에도 표시가 없고, 그 사람 폰에만 'zt:me' 로 알림
 const makeGame = require('./minigame');
@@ -27,7 +27,7 @@ module.exports = function createZT(ctx) {
 
   function startRound(r, now) {
     const g = r.g, ps = all(r), n = ps.length; g.round++; if (!g.w) g.w = M.world(META); g.zone = M.zone(n); g.w.setZone(g.zone);
-    // 숨은 좀비: 덜 해 본 사람 먼저 (여덟에 한 명쯤)
+    // 숨은 좀비: 덜 해 본 사람 먼저 (대여섯에 한 명쯤)
     const k = Math.max(1, Math.round(n / V.first)), pool = ps.filter(here).sort((a, b) => a.firsts - b.firsts || Math.random() - 0.5), first = new Set(pool.slice(0, Math.min(k, Math.max(1, n - 1))).map(p => p.id));
     ps.sort(() => Math.random() - 0.5).forEach((p, i) => {
       const z = first.has(p.id), a = i * 2.4, d = 1.1 * Math.sqrt(i + 0.6);
@@ -35,7 +35,7 @@ module.exports = function createZT(ctx) {
       if (z) p.firsts++;
       place(r, p, M.START.x + Math.cos(a) * d, M.START.z + Math.sin(a) * d);
     });
-    g.sw = pickSw(g.w, M.swCount(n)); g.pos = g.sw.map(i => { const s = M.SPOTS[i], [x, z] = g.w.free(s.x, s.z); return { x, z }; });
+    g.sw = pickSw(g.w, M.swCount(n)); g.open = Math.min(g.sw.length, M.swOpen(n)); g.pos = g.sw.map(i => { const s = M.SPOTS[i], [x, z] = g.w.free(s.x, s.z); return { x, z }; });
     Object.assign(g, { sub: 'hide', at: now, revealAt: now + HIDE, endAt: now + r.cfg.time * 1000, pw: g.sw.map(() => 0), lit: g.sw.map(() => 0), bus: null, sum: null, F: { sw: [], bus: null, z: null, h: null, at: 0 } });
     r.phase = 'play';
     for (const p of ps) me(r, p);
@@ -60,7 +60,7 @@ module.exports = function createZT(ctx) {
   function light(r, i, now) {
     const g = r.g, by = all(r).filter(p => hum(p) && p.sw === i);
     g.lit[i] = 1; g.pw[i] = 1; for (const p of by) { p.lamps++; p.rp += PT.sw; }
-    const n = g.lit.filter(Boolean).length; game.emit(r, 'e', { k: 'sw', i, n, by: by.map(p => p.id) });
+    const n = g.lit.filter(Boolean).length, was = g.open; g.open = Math.min(g.sw.length, was + 1); game.emit(r, 'e', { k: 'sw', i, n, by: by.map(p => p.id), next: g.open > was ? g.sw[was] : -1 });
     if (n === g.sw.length) { // 막차: 사람들한테서 너무 멀지도 바로 앞도 아닌 정류장
       const hs = all(r).filter(p => p.st === 'h'), mid = { x: hs.reduce((a, p) => a + p.x, 0) / (hs.length || 1), z: hs.reduce((a, p) => a + p.z, 0) / (hs.length || 1) };
       const L = M.STOPS.map((s, d) => ({ s, d, far: dist(s, mid) })).filter(q => !g.w.out(q.s.x, q.s.z, 1.5)), ok = L.filter(q => q.far > 9 && q.far < 38), d = (pick(ok) || L.sort((a, b) => a.far - b.far)[0]).d;
@@ -100,7 +100,7 @@ module.exports = function createZT(ctx) {
       }
     } else {
       const zd = hunt ? w.at(F.z, p.x, p.z) : 99, bus = g.bus; if (bus && !F.bus) F.bus = w.field([bus]);
-      if (!bus && (ai.go < 0 || g.lit[ai.go] || Math.random() < 0.02)) { const L = g.pos.map((q, i) => ({ i, v: (dist(p, q) + 4) * rand(0.5, 1.6) - (hunt ? Math.min(20, w.at(F.z, q.x, q.z)) * 0.5 : 0) })).filter(q => !g.lit[q.i]).sort((a, b) => a.v - b.v); ai.go = L.length ? L[0].i : -1; }
+      if (!bus && (ai.go < 0 || g.lit[ai.go] || Math.random() < 0.02)) { const L = g.pos.map((q, i) => ({ i, v: (dist(p, q) + 4) * rand(0.5, 1.6) - (hunt ? Math.min(20, w.at(F.z, q.x, q.z)) * 0.5 : 0) })).filter(q => !g.lit[q.i] && q.i < g.open).sort((a, b) => a.v - b.v); ai.go = L.length ? (hunt ? L[0] : pick(L)).i : -1; }
       const goal = bus ? F.bus : ai.go >= 0 ? F.sw[ai.go] || (F.sw[ai.go] = w.field([g.pos[ai.go]])) : null, gd = goal ? w.at(goal, p.x, p.z) : 99;
       if (zd < (bus ? (gd < zd ? 2 : 4.5) : 6 + p.skill * 2)) { s = ai.fl = w.flee(F.z, p.x, p.z, bus ? goal : null, ai.fl); m *= 0.4; if (zd < 2 && now >= p.cd && Math.random() < p.skill * 0.7 && s) dash(r, p, s.x, s.z, now); }
       else if (goal) { ai.fl = null; const q = bus || g.pos[ai.go], R = bus ? 0.6 : V.swR * (0.35 + 0.5 * (p.seed % 1)); if (dist(p, q) > R) s = w.down(goal, p.x, p.z) || null; }
@@ -139,7 +139,7 @@ module.exports = function createZT(ctx) {
     if (g.sub === 'hunt') {
       // 스위치: 정체가 공개된 뒤부터, 가까이 멈춰 서 있으면 올라감
       if (!g.bus) for (let i = 0; i < g.sw.length && !g.bus; i++) {
-        if (g.lit[i]) continue; let n = 0; const q = g.pos[i];
+        if (g.lit[i] || i >= g.open) continue; let n = 0; const q = g.pos[i];
         for (const p of ps) { const on = hum(p) && here(p) && !p.mv && dist(p, q) < V.swR; if (on) { p.sw = i; n++; } else if (p.sw === i) p.sw = -1; }
         if (n) { g.pw[i] = Math.min(1, g.pw[i] + dt * 1000 / V.swMs * (1 + MORE * Math.min(2, n - 1))); if (g.pw[i] >= 1) light(r, i, now); }
       }
@@ -179,7 +179,7 @@ module.exports = function createZT(ctx) {
     phaseExtra(r) {
       const g = r.g, now = Date.now(), b = g.bus;
       return { round: g.round || 0, rounds: r.cfg.rounds, sub: g.sub || '', zone: g.zone || M.zone(r.players.size), left: g.endAt ? Math.max(0, g.endAt - now) : 0, revealIn: g.sub === 'hide' ? Math.max(0, g.revealAt - now) : 0, rush: RUSH,
-        sw: g.sw || [], pos: (g.pos || []).map(q => [+q.x.toFixed(2), +q.z.toFixed(2)]), lit: g.lit || [], pw: (g.pw || []).map(v => Math.round(v * 100)), bus: b ? { d: b.d, x: b.x, z: b.z, in: Math.max(0, b.in - now), out: Math.max(0, b.out - now) } : null, sum: r.phase === 'break' ? g.sum : null, nextIn: r.phase === 'break' ? Math.max(0, g.nextAt - now) : 0 };
+        swN: (g.sw || []).length, sw: (g.sw || []).slice(0, g.open), pos: (g.pos || []).slice(0, g.open).map(q => [+q.x.toFixed(2), +q.z.toFixed(2)]), lit: g.lit || [], pw: (g.pw || []).map(v => Math.round(v * 100)), bus: b ? { d: b.d, x: b.x, z: b.z, in: Math.max(0, b.in - now), out: Math.max(0, b.out - now) } : null, sum: r.phase === 'break' ? g.sum : null, nextIn: r.phase === 'break' ? Math.max(0, g.nextAt - now) : 0 };
     },
     canStart: (r) => (r.players.size >= 3 ? true : '3명부터 할 수 있어요. 혼자 볼 때는 「봇 10명 추가」를 누르세요.'),
     start(r) { Object.assign(r.g, { round: 0, sub: '', sw: [], lit: [], pw: [], pos: [] }); for (const p of r.players.values()) p.st = 'h'; },

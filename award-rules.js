@@ -73,6 +73,12 @@ const RULES = {
     { key: 'life', icon: 'shield', award: '끈기상', v: (e) => min(e.life, 15), why: (e) => `${e.life}초 동안 안 잡혔어요`, top: (e) => `가장 오래! ${e.life}초 동안 안 잡혔어요` },
     { key: 'rolls', icon: 'heart', award: '구르기상', v: (e) => min(e.rolls, 2), why: (e) => `${e.rolls}번 굴러서 피했어요`, top: (e) => `${e.rolls}번, 가장 많이 굴렀어요` },
   ],
+  zt: [
+    { key: 'bites', icon: 'bolt', award: '좀비왕', v: (e) => min(e.bites, 1), why: (e) => `친구 ${e.bites}명을 잡았어요`, top: (e) => `${e.bites}명, 가장 많이 잡았어요` },
+    { key: 'lamps', icon: 'star', award: '전기기사상', v: (e) => min(e.lamps, 1), why: (e) => `스위치를 ${e.lamps}개 켰어요`, top: (e) => `스위치를 ${e.lamps}개, 가장 많이 켰어요` },
+    { key: 'life', icon: 'shield', award: '끈기상', v: (e) => min(e.life, 20), why: (e) => `${e.life}초 동안 안 잡혔어요`, top: (e) => `가장 오래! ${e.life}초 동안 안 잡혔어요` },
+    { key: 'rolls', icon: 'heart', award: '구르기상', v: (e) => min(e.rolls, 2), why: (e) => `${e.rolls}번 굴러서 피했어요`, top: (e) => `${e.rolls}번, 가장 많이 굴렀어요` },
+  ],
   dr: [
     { key: 'fast', icon: 'bolt', award: '번개상', v: (e) => fast(e.fastest), why: (e) => `${(e.fastest / 1000).toFixed(1)}초 만에 맞혔어요`, top: (e) => `가장 빨리! ${(e.fastest / 1000).toFixed(1)}초 만에 정답` },
     { key: 'hits', icon: 'star', award: '탐정상', v: (e) => min(e.hits, 1), why: (e) => `그림을 ${e.hits}번 맞혔어요`, top: (e) => `그림을 ${e.hits}번, 가장 많이 맞혔어요` },

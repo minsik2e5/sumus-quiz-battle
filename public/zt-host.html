@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<script>try { if (!sessionStorage.getItem('sumus-sess')) location.replace('/?need=1'); } catch (e) { location.replace('/'); }</script>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SUMUS ISLAND 맛보기 — 좀비 동네</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
+<link rel="stylesheet" href="/g/theme.css">
+<link rel="stylesheet" href="/clay/candy.css">
+<!-- 선생님 화면: 3D 선부동 중계 카메라 + 전체 지도. 그리기는 zt-host.js, 3D 엔진은 zt-3d.js, 규칙·지도는 zt-map.js -->
+<style>
+@font-face{font-family:C;src:url(/clay/fonts/Cafe24Ssurround.woff2);font-display:swap}
+#top{position:fixed;left:50%;top:14px;transform:translateX(-50%);z-index:5;display:flex;align-items:center;gap:clamp(8px,1vw,18px);background:#fff;color:var(--c-ink);box-shadow:0 6px 0 var(--c-lip),0 18px 34px -18px rgba(40,20,60,.55);border-radius:24px;padding:6px 20px;white-space:nowrap}
+#top .rd{font-family:var(--f-disp);font-size:clamp(14px,1.2vw,22px);color:#fff;background:#7c62d8;border-radius:999px;padding:.14em .8em}
+#top .tm{font-weight:900;font-size:clamp(28px,3vw,54px);line-height:1;font-variant-numeric:tabular-nums;min-width:2.2em;text-align:center}
+#top .n{font-weight:900;font-size:clamp(16px,1.6vw,30px);font-variant-numeric:tabular-nums}
+#top .n.z{color:#2f8a0c}
+#top .lp{display:flex;gap:6px}
+#top .lp i{width:clamp(14px,1.25vw,24px);height:clamp(14px,1.25vw,24px);border-radius:50%;background:#d9d3ec;border:2px solid #b9b0dc}
+#top .lp i.on{background:#ffcf4d;border-color:#e39a12;box-shadow:0 0 12px #ffc13d}
+#top.warn .tm{color:#D42C57;animation:tw .5s ease-in-out infinite alternate}
+@keyframes tw{to{transform:scale(1.08)}}
+#feed{position:fixed;left:20px;top:84px;z-index:5;display:flex;flex-direction:column;gap:7px;align-items:flex-start;pointer-events:none}
+#feed div{background:rgba(255,255,255,.95);color:#1b2433;font-weight:800;font-size:clamp(14px,1.15vw,21px);border-radius:14px;padding:6px 14px;box-shadow:0 4px 0 rgba(30,20,80,.35);animation:fi .25s ease-out}
+#feed b{color:#2f8a0c}#feed u{text-decoration:none;color:#C22F63}
+@keyframes fi{from{transform:translateX(-30px);opacity:0}}
+#tip{position:fixed;left:50%;top:104px;transform:translateX(-50%);z-index:5;background:#fff;color:var(--c-ink);box-shadow:0 6px 0 var(--c-lip);font-weight:800;font-size:clamp(15px,1.35vw,25px);border-radius:999px;padding:.5em 1.3em;white-space:nowrap}
+#tip b{color:#C22F63}
+#sum{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:8;padding:3vh 3vw;text-align:center;min-width:44vw;color:var(--c-ink)}
+#sum h2{margin:0;font-size:clamp(28px,3.4vw,62px);font-weight:900}
+#sum p{margin:.5em 0 0;font-size:clamp(16px,1.7vw,30px);font-weight:800;line-height:1.5}
+#sum .t{display:flex;gap:1.4vw;justify-content:center;margin-top:2.4vh}
+#sum .t div{background:var(--c-soft,#f3effb);border-radius:20px;padding:1.4vh 1.6vw;font-weight:900;font-size:clamp(16px,1.6vw,28px)}
+#sum .t small{display:block;font-size:.72em;color:#6b5fa0}
+html body #hkBig.mid{top:29%;font-size:clamp(42px,5.2vw,100px);white-space:normal;width:min(94vw,17em)}
+#gl{position:fixed;inset:0;width:100%;height:100%;display:block}
+#map{position:fixed;right:20px;bottom:20px;z-index:4;width:min(24vw,40vh);height:min(24vw,40vh);border-radius:26px;border:5px solid #fff;box-shadow:0 7px 0 rgba(30,20,80,.45);background:#3a3178}
+#cap{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);z-index:5;background:rgba(28,22,86,.88);color:#fff;font-weight:800;font-size:clamp(16px,1.5vw,28px);border-radius:999px;padding:.42em 1.2em;white-space:nowrap}
+#cap b{color:#ffe15a}#cap u{text-decoration:none;color:#b9ff8a}
+#osm{position:fixed;right:26px;bottom:2px;z-index:3;font-size:12px;font-weight:700;color:rgba(255,255,255,.75)}
+#ld{position:fixed;inset:0;z-index:2;display:grid;place-items:center;background:#3b2f7c;color:#fff;font-weight:900;font-size:clamp(20px,2vw,34px)}
+@media (max-width:1700px){#top{left:calc(50% - 110px)}}   /* 오른쪽 게임 바꾸기 막대와 안 겹치게 */
+</style>
+</head>
+<body>
+<canvas id="gl"></canvas><div id="ld">선부동을 불러오고 있어요</div>
+<div id="top" class="hidden"><span class="rd" id="rdV"></span><span class="tm" id="tmV">2:00</span><span class="n" id="hV"></span><span class="n z" id="zV"></span><span class="lp" id="lpV"></span></div>
+<div id="feed"></div>
+<div id="tip" class="hidden"></div>
+<div id="cap" class="hidden"></div>
+<canvas id="map" class="hidden"></canvas>
+<div id="osm">지도 자료 © OpenStreetMap 기여자</div>
+<div id="sum" class="th-card hidden"></div>
+
+<script src="/socket.io/socket.io.js"></script>
+<script src="/clay/av.js"></script>
+<script src="/clay/backdrop.js"></script>
+<script src="/clay/baked.js"></script>
+<script src="/clay/live3d.js"></script>
+<script src="/common.js"></script>
+<script src="/bgm.js"></script>
+<script src="/ceremony.js"></script>
+<script src="/zt-map.js"></script>
+<script src="/g/scene.js"></script>
+<script src="/g/host-kit.js"></script>
+<script type="module" src="/zt-host.js"></script>
+<!-- 모듈은 늦게 실행되므로 게임 전환 막대도 그 뒤에(defer): HK 가 만든 자리에 들어가야 버튼이 안 겹침 -->
+<script defer src="/games.js"></script>
+<script defer src="/session-bar.js"></script>
+</body>
+</html>

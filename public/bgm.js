@@ -24,7 +24,7 @@ window.BGM = (() => {
     chair: { len: 62.599, beat: 0.32604, meter: 3 },
     pull1: { len: 22.4, beat: 0.35, meter: 4 }, pull2: { len: 20.48, beat: 0.32, meter: 4 }, pull3: { len: 18.56, beat: 0.29, meter: 4 },   // 줄다리기 「영차」 박자(700·640·580ms)에 맞춘 신나는 곡
   };
-  const PLAY = { quiz: 'think', dr: 'think', nc: 'tense', zb: 'tense', tw: 'fun', ld: 'fun', bk: 'fun' };
+  const PLAY = { quiz: 'think', dr: 'think', nc: 'tense', zb: 'tense', zt: 'tense', tw: 'fun', ld: 'fun', bk: 'fun' };
   const PULL = { 700: 'pull1', 640: 'pull2', 580: 'pull3' };
   // 크기: 파일은 모두 -15.5 LUFS. 말소리보다 작게는 18dB, 보통은 12dB 작게 (tools/bgm/README.md)
   const VOL = { off: 0, low: -19, mid: -13 }, NEXT = { low: 'mid', mid: 'off', off: 'low' }, NAME = { off: '끔', low: '작게', mid: '보통' };
