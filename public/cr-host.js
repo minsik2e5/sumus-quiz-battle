@@ -4,7 +4,8 @@ import { townHost } from '/town-host.js';
 import { WEAR, props } from '/cr-3d.js';
 TOWN.world = CR.world;   // 공용 틀이 감옥 울타리와 아지트 천막이 있는 지도를 쓰게
 const V = CR.V, J = CR.JAIL, now = () => performance.now(), mmss = (s) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`, spot = (i) => (CR.SPOTS[i] || {}).n || '저쪽';
-let Q = null, pw = 0, kn = 0, lastSpot = '', half = 0, hideAt = 0, jailO = null; const seen = new Map(), held = new Map();   // held = 보석을 집은 때(오래 들고 있는 도둑을 먼저 비춤)
+// yard = 이번 판에 갇힌 사람이 있는 감옥을 비춘 시간(ms) · huntAt = 경찰이 출발한 때
+let Q = null, pw = 0, kn = 0, lastSpot = '', half = 0, hideAt = 0, jailO = null, yard = 0, yardT = 0, huntAt = 0; const seen = new Map(), held = new Map();   // held = 보석을 집은 때(오래 들고 있는 도둑을 먼저 비춤)
 
 const K = townHost({
   kind: 'cr', no: 13, title: '경찰과 도둑 (맛보기)', emoji: '🚓', cfgKey: 'sumus-cr:cfg', defaults: { time: 180, rounds: 3 }, map: CR,
@@ -15,7 +16,7 @@ const K = townHost({
 
   onPhase(p) { if (p.jw) p.jw.forEach((j, k) => { j.k = k; }); if (p.phase === 'lobby' || p.phase === 'ready') { pw = kn = half = 0; seen.clear(); held.clear(); } },
   onRound(p, t, again) {
-    pw = kn = half = 0; seen.clear(); held.clear(); if (p.sub !== 'hide' || again) return; hideAt = t;
+    pw = kn = half = yard = yardT = huntAt = 0; seen.clear(); held.clear(); if (p.sub !== 'hide' || again) return; hideAt = t;
     K.tip(`도둑은 10초 동안 흩어져요! 보석 <b>${p.goal}개</b>를 아지트로 나르면 도둑 승리`); setTimeout(() => { if (HK.phase.sub === 'hide') HK.banner(`<small>${p.round}판 · 이번 경찰은</small>${K.names(cops(), 3)}`, { cls: 'mid', ms: 2600, color: '#a9ccff' }); }, 900);
   },
   extra(w) { pw = w[0] || 0; kn = w[1] || 0; },
@@ -38,16 +39,21 @@ const K = townHost({
 
   /** 숨는 10초: 파출소 앞 경찰 → 시계탑 감옥 → (틀이) 흩어지는 도둑들 */
   hideShot(p, t) { const u = t - hideAt; if (u < 3600) return { k: 'hideCop', x: CR.COPS.x, z: CR.COPS.z, D: 9 + u / 1500, el: .5, hole: 3.4, ms: 99999, cap: '🚓 경찰은 <b>10초</b> 뒤에 출발' }; if (u < 6400) { if (K.cam.k !== 'hideJail') jailO = Object.assign(jailShot(99999, '🔒 잡히면 <b>시계탑 감옥</b>으로!', CR.GATES[0].a, 14), { k: 'hideJail' }); return jailO; } return null; },
-  /** 비출 장면 고르기: 바로 앞 추격 → 감옥 문이 열리는 중 → 쫓기는 도둑 → 보석을 나르는 도둑 → 집는 중 → 감옥. 갇힌 사람은 추격에서 뺌 */
+  /** 비출 장면 고르기: 바로 뒤까지 쫓긴 도둑 → 감옥 문이 열리는 중 → (한 판에 한 번은 꼭) 감옥 → 가까운 추격 → 보석을 나르는 도둑 → 감옥 → 집는 중(짧게) → 걷는 도둑. 갇힌 사람은 추격에서 뺌 */
   shots(p, t, A, B, want) {
-    const T = A.filter(h => !(h.f & (512 | 16))), C = B.filter(c => c.f & 8 && !(c.f & 16)); let b = null;
+    const T = A.filter(h => !(h.f & (512 | 16))), C = B.filter(c => c.f & 8 && !(c.f & 16)), n = (p.n || {}).j || 0; let b = null;
     for (const h of T) for (const c of C) { const d = Math.hypot(h.x - c.x, h.z - c.z) + (h.f & 1024 ? 6 : 0) - (h.f & 256 ? 1.2 : 0) + (h.id === K.cam.last ? 1.5 : 0); if (!b || d < b.d) b = { d, h, c }; }
-    const at = K.cam.k === 'spot' && CR.fromJail(K.cam.x, K.cam.z) < 5 && t < K.cam.till; if (pw > 25 && !at && !(b && b.d < 1.8)) { const o = jailShot(3600, '🔓 감옥 문이 열려요!', door(T.filter(h => CR.fromJail(h.x, h.z) < 8))); return Object.assign(o, { now: 1 }); }
-    if (!want) return null; if (b && b.d < 8.5) return { k: 'chase', id: b.h.id, by: b.c.id, ms: 4600 };
+    const at = K.cam.k === 'spot' && CR.fromJail(K.cam.x, K.cam.z) < 5 && t < K.cam.till, chase = (ms) => { lastSpot = ''; return { k: 'chase', id: b.h.id, by: b.c.id, ms }; }, hot = b && b.d < 4;
+    if (at && n) yard += Math.min(100, t - (yardT || t)); yardT = t; huntAt = huntAt || t; const u = t - huntAt, owe = n > 0 && yard < 2000 && !at && (u > 35000 || n >= 3);   // owe = 이번 판에 아직 감옥을 안 보여 줌
+    if (pw > 25 && !at && !hot) return Object.assign(jailShot(3600, '🔓 감옥 문이 열려요!', door(T.filter(h => CR.fromJail(h.x, h.z) < 8))), { now: 1 });
+    const cell = (ms) => { lastSpot = 'jail'; return jailShot(ms, `🔒 감옥 <b>${n}명</b>이 구해 주길 기다려요`, door(A.filter(h => h.f & 512))); };
+    if (owe && ((want && !hot) || (u > 60000 && !hot) || u > 90000)) return Object.assign(cell(4000), { now: 1 });
+    if (!want) return null; if (b && b.d < 8.5) return chase(4600);
     const L = T.filter(h => h.f & 256).sort((a, c) => (held.get(a.id) || 0) - (held.get(c.id) || 0)); if (L.length && lastSpot !== 'carry') { lastSpot = 'carry'; return { k: 'look', id: L[0].id, D: 9.5, el: .56, ms: 3800, cap: `💎 <b>${K.esc(K.nm(L[0].id))}</b> 보석을 나르는 중` }; }
-    const w = T.find(h => h.f & 128); if (w) { lastSpot = 'work'; return { k: 'look', id: w.id, D: 8.4, ms: 3200, cap: `💎 <b>${K.esc(K.nm(w.id))}</b> 보석을 집는 중` }; }
-    if ((p.n || {}).j && lastSpot !== 'jail') { lastSpot = 'jail'; return jailShot(3400, `🔒 감옥 <b>${p.n.j}명</b>이 구해 주길 기다려요`, door(A.filter(h => h.f & 512))); }
-    if (b) { lastSpot = ''; return { k: 'chase', id: b.h.id, by: b.c.id, ms: 4200 }; } const o = T[0] || C[0] || A[0]; return o ? { k: 'look', id: o.id, ms: 3200 } : null;
+    if (n && lastSpot !== 'jail') return cell(3400);
+    if (b && b.d < 16) return chase(4200);
+    const w = T.find(h => h.f & 128); if (w && lastSpot !== 'work') { lastSpot = 'work'; return { k: 'look', id: w.id, D: 8.4, ms: 1900, cap: `💎 <b>${K.esc(K.nm(w.id))}</b> 보석을 집는 중` }; }
+    lastSpot = ''; const o = T.find(h => h.f & 2 && h.id !== K.cam.id) || L[0] || C.find(c => c.f & 2) || T[0] || C[0] || A[0]; return o ? { k: 'look', id: o.id, ms: 3000 } : null;
   },
   top(p, t) { const hide = p.sub === 'hide', n = p.n || {}; return { left: (hide ? K.goAt : K.endAt) - t, count: hide, a: `💎 ${p.got || 0} / ${p.goal || 0}`, b: `🔒 ${n.j || 0} / ${(n.j || 0) + (n.h || 0)}` }; },
   look: (id, f) => (f & 8 ? 2 : 3),
