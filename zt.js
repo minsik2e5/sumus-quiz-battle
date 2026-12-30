@@ -175,12 +175,12 @@ module.exports = function createZT(ctx) {
     }
     const zs = ps.filter(p => zed(p) && now >= (p.stun || 0));
     for (const p of ps) {
-      if (p.st !== 'h' || now < p.safe) continue; grab(r, p, now);
-      let m = 99, by = null; const roll = now < p.dashEnd;   // 구르는 동안은 안 잡힘
+      if (p.st !== 'h') continue; grab(r, p, now); const safe = now < p.safe;   // 막 되살아난 3초: 안 잡히지만 줍고 타는 것은 됨
+      let m = 99, by = null; const roll = safe || now < p.dashEnd;   // 구르는 동안은 안 잡힘
       for (const z of zs) { const d = dist(p, z); if (d < 4) p.near.set(z.id, now); if (d < m) { m = d; by = z; } if (!roll && d < V.touch && g.w.line(p.x, p.z, z.x, z.z)) { bite(r, z, p, now); changed = true; break; } }
       if (p.st !== 'h') continue;
       // 아슬아슬: 좀비 코앞까지 갔다가 벗어남
-      if (!p.close) { if (m < V.nearIn && g.w.line(p.x, p.z, by.x, by.z)) p.close = now; }
+      if (safe) p.close = 0; else if (!p.close) { if (m < V.nearIn && g.w.line(p.x, p.z, by.x, by.z)) p.close = now; }
       else if (m > V.nearOut) { p.close = 0; if (now >= p.nearAt) { p.nearAt = now + V.nearCd; p.nears++; p.rn++; p.rp += PT.near; game.emit(r, 'e', { k: 'near', id: p.id }); } }
       if (g.bus && now >= g.bus.in && here(p) && dist(p, g.bus) < V.busR) {
         const close = p.close ? 1 : 0; if (close) { p.nears++; p.rn++; p.rp += PT.near; } p.close = 0;

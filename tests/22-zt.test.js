@@ -91,7 +91,7 @@ module.exports = [
     // 셋이 잡힘 → 둘 남음: 켤 수가 줄지만 하나는 더 켜야 함
     const was = g.need; for (const p of S.H.slice(2)) { S.park(p); S.at(Z, p.x, p.z); S.until(() => p.st !== 'h', 3); S.park(); } assert.ok(g.need < was, '켤 수가 안 줆'); assert.equal(g.need, Math.max(3, M.swNeed(2))); assert.equal(S.e('need').pop().n, g.need); assert.ok(!g.bus);
     S.at(A, g.pos[2].x, g.pos[2].z); S.until(() => g.bus, 14); assert.equal(S.e('bus').length, 1); assert.equal(S.e('sw').pop().left, 0); assert.equal(S.e('sw').pop().next, -1); assert.ok(g.pos.length > g.need || g.open <= g.sw.length);
-    S.park(); S.at(A, g.bus.x, g.bus.z); S.run(2); assert.equal(A.st, 'h', '도착 전에는 못 탐'); S.at(B2, g.bus.x + .5, g.bus.z); S.until(() => r.phase === 'break', 8); assert.equal(g.sum.why, 'bus'); assert.deepEqual(g.sum.esc.slice().sort(), [A.id, B2.id].sort()); assert.ok(A.rp >= 60 + 45); assert.equal(g.sum.king, Z.id); assert.equal(g.sum.best.bite[1], 3);
+    S.park(); S.at(A, g.bus.x, g.bus.z); S.run(2); assert.equal(A.st, 'h', '도착 전에는 못 탐'); S.at(B2, g.bus.x + .5, g.bus.z); B2.safe = g.bus.out + 9e5; /* 막 되살아나 안 잡히는 동안에도 탈 수 있어야 함 */ S.until(() => r.phase === 'break', 8); assert.equal(g.sum.why, 'bus'); assert.deepEqual(g.sum.esc.slice().sort(), [A.id, B2.id].sort()); assert.ok(A.rp >= 60 + 45); assert.equal(g.sum.king, Z.id); assert.equal(g.sum.best.bite[1], 3);
   } },
 
   { name: '마지막 생존자(빨라지고 모두에게 보임) · 빗나간 덮치기는 1초 느려짐 · 아슬아슬 +3 · 배고픈 좀비 · 마지막 30초', timeout: 20000, fn() {
