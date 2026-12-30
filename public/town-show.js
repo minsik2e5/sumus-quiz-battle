@@ -12,8 +12,9 @@ const CSS = `#shw{position:fixed;inset:0;z-index:12;pointer-events:none;overflow
 #shw .m{position:relative;margin:.06em 0 .04em;letter-spacing:-.02em;animation:shM .55s .07s cubic-bezier(.2,1.7,.4,1) both} #shw .m i{position:absolute;inset:0;z-index:-1;font-style:normal;color:#2c1f5c;-webkit-text-stroke:.17em #2c1f5c;stroke-linejoin:round;text-shadow:0 .07em 0 #2c1f5c} #shw .m b{font-weight:inherit;color:var(--f,#fff)}
 #shw .s{font-size:.33em;line-height:1.25;padding:.2em .8em .24em;border-radius:99px;background:rgba(28,18,72,.9);animation:shK .4s .24s cubic-bezier(.2,1.4,.4,1) both} #shw .s b{color:var(--c,#ffe15a)} #shw .k:empty,#shw .s:empty{display:none}
 #shw .tt.bye{opacity:0;transform:translateX(-50%) translateY(14%);transition:.22s} @keyframes shK{from{opacity:0;transform:translateY(60%) scale(.7)}} @keyframes shM{from{opacity:0;transform:scale(1.9)}40%{opacity:1}} @keyframes shIn{from{opacity:0}}
-body.beam #map,body.beam #feed,body.beam #tip,body.beam #cap,body.beam #sum{transition:opacity .25s} body.beam.show-on #map,body.beam.show-on #feed,body.beam.show-on #tip,body.beam.show-on #cap,body.beam.show-on #sum,body.beam.show-on #hkBig,body.beam.show-on #ctrl,body.beam.show-say #hkBig{opacity:0!important;animation:none!important}
-body.beam:not(.show-on) #sum{animation:shSum .5s cubic-bezier(.2,1.5,.4,1)} @keyframes shSum{from{opacity:0;transform:translate(-50%,-42%) scale(.86)}}`;
+body.beam #map,body.beam #feed,body.beam #tip,body.beam #cap,body.beam #sum{transition:opacity .25s} body.beam.show-on #map,body.beam.show-on #feed,body.beam.show-on #tip,body.beam.show-on #cap,body.beam.show-on #sum,body.beam.show-on #hkBig,body.beam.show-on #ctrl,body.beam.show-say #hkBig,body.beam.show-say #tip{opacity:0!important;animation:none!important}
+body.beam:not(.show-on) #sum{animation:shSum .5s cubic-bezier(.2,1.5,.4,1)} @keyframes shSum{from{opacity:0;transform:translate(-50%,-42%) scale(.86)}}
+body.beam.show-line #sum{top:auto;bottom:3.4vh;transform:translateX(-50%);padding:2.2vh 3vw} @media (max-width:1100px){body.beam.show-line #sum{left:57%}} body.beam.show-line #map,body.beam.show-line #feed,body.beam.show-line #tip{opacity:0} @keyframes shLine{from{opacity:0;transform:translate(-50%,16%) scale(.9)}} body.beam.show-line:not(.show-on) #sum{animation-name:shLine}`;
 
 /** 두 게임의 큰 순간. 돌려주는 것: { pri 세기, ms, shots [{ at, on() 볼 자리들, D [처음, 끝], el [처음, 끝], turn 도는 각, a 보고 싶은 쪽, keep, hole }], say [{ at, k, m, s, c, f }], dark, spot 빛 반지름, hop(id), tone, cls, cue [[때, 할 일]], end() } */
 const BOOK = {
@@ -23,9 +24,10 @@ const BOOK = {
     return {
       round(p) { const z = mid(p), s = window.TOWN.START; return { pri: 2, ms: 3300, shots: [{ at: 0, on: () => [[z.x, z.z]], to: [s.x, s.z], D: [52, 15], el: [1.15, .6], turn: .5, sky: 1, slow: 1 }], say: [{ at: 350, k: `${p.round}판 · 정전이에요!`, m: '좀비는 누구?', s: '10초 뒤에 드러나요', c: '#c8ff8a' }], vg: .5 }; },
       reveal(d) { first = 0; const L = d.ids.slice(0, 3), n = L.length, seg = n > 1 ? 1250 : 2700; return { pri: 5, ms: n * seg + 300, tone: '#2f8a0c', vg: .9, shots: L.map((id, i) => ({ at: i * seg, on: () => who(id), D: [9, 4.9], el: [.5, .3], turn: .55, hole: 1.7 })), say: L.map((id, i) => ({ at: i * seg + 60, k: i ? (i < n - 1 ? '그리고' : '마지막은') : '좀비는 바로', m: one(id) + '!', s: i === n - 1 ? '닿으면 나도 좀비. 도망쳐요!' : '', c: '#c8ff8a', f: '#d6ff9c' })), dark: .93, spot: 4.2, end: () => K.cut({ k: 'look', id: L[n - 1], ms: 1800 }) }; },
-      bite(d) { if (d.left !== 1) return null; return H.lastOne(d.id, 24, '마지막 한 명', '모두가 쫓고 있어요. 끝까지 버텨라!'); },
+      last(d) { return H.lastOne(d.id, '마지막 한 명', '혼자 남아서 조금 빨라졌어요!'); },
+      cure(d) { return { pri: 3, ms: 2600, vg: .5, tone: '#8f2a68', shots: [{ at: 0, on: () => who(d.id), D: [8.4, 4.8], el: [.5, .3], turn: .5, hole: 1.7 }], say: [{ at: 60, k: `🧪 ${one(d.by)} 덕분에`, m: `${one(d.id)} 돌아왔다!`, s: '좀비가 다시 사람이 됐어요', c: '#ffb8da', f: '#ffd3e8' }], hop: (id) => id === d.id || id === d.by }; },
       sw(d, p) {
-        const q = (p.pos || [])[d.i]; if (!q) return null; if (d.next >= 0) { if (K.near(2.2)) return null; return { pri: 2, ms: 2700, vg: .3, shots: [{ at: 0, on: () => [q], D: [9, 33], el: [.6, 1.08], turn: .4, hole: 3, sky: 1, slow: 1 }], say: [{ at: 150, k: `${names(d.by, 2)} 해냈다!`, m: `💡 불 ${d.n}개 / ${p.swN}개`, s: `다음 스위치는 <b>${H.esc(Z.SPOTS[d.next].n)}</b>`, c: '#ffe15a' }], cue: [[250, () => K.snd('power', { at: 0 })]] }; }
+        const q = (p.pos || [])[d.i]; if (!q) return null; if (d.left > 0) { if (K.near(2.2)) return null; return { pri: 2, ms: 2700, vg: .3, shots: [{ at: 0, on: () => [q], D: [9, 33], el: [.6, 1.08], turn: .4, hole: 3, sky: 1, slow: 1 }], say: [{ at: 150, k: `${names(d.by, 2)} 해냈다!`, m: `💡 불 ${d.n}개 / ${p.swN}개`, s: d.next >= 0 ? `다음 스위치는 <b>${H.esc(Z.SPOTS[d.next].n)}</b>` : `<b>${d.left}개</b>만 더 켜면 막차!`, c: '#ffe15a' }], cue: [[250, () => K.snd('power', { at: 0 })]] }; }
         H.power = { q, t: now() }; return null;
       },   // 마지막 스위치는 막차 소식과 이어서 한 장면으로
       bus(d, p) { const z = mid(p), q = H.power ? H.power.q : [z.x, z.z], wait = Math.max(2600, (p.bus ? p.bus.in : 5000)); H.bus = { d: d.d, x: 0, z: 0, at: null }; const b = p.bus && p.bus.d === d.d ? p.bus : Object.assign({}, Z.STOPS[d.d]); H.bus.x = b.x; H.bus.z = b.z;
@@ -34,11 +36,11 @@ const BOOK = {
       esc(d) { if (first) return null; return { did: () => { first = 1; }, pri: 3, ms: 1900, vg: .3, shots: [busShot(0, [11, 8.5], [.34, .26])], say: [{ at: 0, k: '첫 탈출!', m: `${one(d.id)} 탔다!`, c: '#ffe15a' }], cue: [[80, () => { const s = stop(); K.puff(s.x, 1.4, s.z, '#ffe15a', 26, 3, 1100, .9); K.snd('cheer'); }]] }; },
       over(p) {
         const s = p.sum, E = s.esc.length, gone = { k: '막차 출발!', m: `🚌 ${E}명 탈출!`, s: names(s.esc, 5), c: '#ffe15a', f: '#ffe15a' };
-        if (E) { const o = H.win(s.esc, Object.assign({}, gone, { k: '사람 승리!' }), 0, null, H.bus ? 1700 : 0); if (H.bus) { const g = now() + 450; H.leave = (t) => clamp((t - g) / 2600, 0, 1); o.shots.unshift(busShot(0, [10, 14], [.24, .36])); o.say.unshift({ at: 80, k: '막차', m: '🚌 출발!', c: '#ffe15a' }); o.cue.unshift([120, () => K.snd('horn')]); } return o; }
+        if (E) { const o = H.win(s.esc, Object.assign({}, gone, { k: '사람 승리!' }), 0, null, H.bus ? 1700 : 0); if (H.bus) { const early = !!(p.bus && p.bus.out > 0); o.shots.unshift(busShot(0, [10, 14], [.24, .36])); o.say.unshift({ at: 80, k: '막차', m: early ? '🚌 모두 탔다!' : '🚌 출발!', c: '#ffe15a' }); o.cue.unshift([120, () => K.snd('horn')]); } return o; }
         return s.stay.length ? H.win(s.stay, { k: '시간 끝! 끝까지 버텼다', m: '사람 승리!', s: names(s.stay, 5), c: '#ffe15a', f: '#ffe9a0' }, 0) : H.win(at(8, 1), { k: '아무도 못 피했어요', m: '좀비 승리!', s: `첫 좀비 ${names(s.first, 3)}`, c: '#c8ff8a', f: '#d6ff9c' }, 1, '#2f8a0c'); },
-      late(X, p, t, T) { if (H.leave && H.bus && H.bus.at) X.bus(H.bus, 1, H.leave(t), T, Z.V.busR); },
-      reset() { H.bus = null; H.power = null; H.leave = null; H.line = null; first = 0; },
-      back(p) { if (p.bus) { H.bus = { d: p.bus.d, x: p.bus.x, z: p.bus.z, at: null }; } }, rush: 30,
+      reset() { H.bus = null; H.power = null; H.line = null; first = 0; },
+      back(p) { if (p.bus) { H.bus = { d: p.bus.d, x: p.bus.x, z: p.bus.z, at: null }; } },
+      rush() { H.flash({ k: '서둘러요!', m: '마지막 30초!', s: '좀비도 스위치도 빨라져요', c: '#ffe15a', f: '#ffe15a' }, 2600); return null; },
     };
   },
   cr(K, H) {
@@ -48,14 +50,14 @@ const BOOK = {
       round(p) { const c = p.cops || cops(), z = mid(p), s = window.TOWN.START; return { pri: 2, ms: 4300, vg: .35, shots: [{ at: 0, on: () => [[z.x, z.z]], to: [s.x, s.z], D: [54, 17], el: [1.15, .62], turn: .45, sky: 1, slow: 1, ms: 2300 }, { at: 2300, on: () => H.group(cops()), D: [9.5, 6.6], el: [.5, .32], turn: .4, hole: 2.4 }], say: [{ at: 300, k: `${p.round}판`, m: `💎 보석 ${p.goal}개!`, s: '도둑은 보석을 <b>⛺ 아지트</b>로 날라요', c: '#ffd0e4' }, { at: 2350, k: '이번 판 경찰은', m: names(c.length ? c : cops(), 3), s: '10초 뒤에 출동해요', c: '#a9ccff', f: '#cfe2ff' }] }; },
       go() { return { pri: 4, ms: 2300, cls: 'siren', vg: .9, shots: [{ at: 0, on: () => H.group(cops()), D: [6.4, 10], el: [.28, .42], turn: -.4, hole: 2.4 }], say: [{ at: 0, k: '10초가 지났어요', m: '🚓 경찰 출동!', c: '#a9ccff', f: '#cfe2ff' }], cue: [[200, () => K.snd('siren')]] }; },
       free(d) { const by = (d.by || []).length > 0, t = now(); if (!by || (t - freed < 9000 && d.ids.length < 3)) return null; const q = C.out(d.a, C.V.jailR + 1.7); return { did: () => { freed = t; }, pri: 3, ms: 2700, vg: .4, shots: [{ at: 0, on: () => [[q.x, q.z]], D: [13, 8.4], el: [.62, .4], a: d.a, keep: .7, turn: .35, hole: 3.4 }], say: [{ at: 60, k: `${names(d.by, 2)} 덕분에`, m: `탈옥! ${d.ids.length}명`, s: names(d.ids, 4), c: '#a8ffbf', f: '#baffcc' }], hop: (id) => d.ids.includes(id), cue: [[150, () => K.puff(q.x, 1, q.z, '#a8ffbf', 28, 3.2, 1000, .9)]] }; },
-      catch(d) { if (d.left !== 1) return null; return H.lastOne(d.id, 8 | 16 | 512, '마지막 도둑', '친구를 구하면 뒤집을 수 있어요!'); },
+      catch(d) { if (d.left !== 1) return null; const l = at(8 | 16 | 512, 0).filter(i => i !== d.id)[0]; return l && H.lastOne(l, '마지막 도둑', '친구를 구하면 뒤집을 수 있어요!'); },
       home(d, p) { const left = d.goal - d.n; if (left !== 1 || told) return null; const q = den(p, d.d); return { did: () => { told = 1; }, pri: 3, ms: 2200, vg: .4, shots: [{ at: 0, on: () => [[q.x, q.z]], D: [11, 7.4], el: [.6, .42], turn: .4, hole: 2.8 }], say: [{ at: 0, k: '도둑 승리까지', m: '💎 보석 1개!', s: '경찰은 아지트를 막아요', c: '#ffd0e4' }] }; },
       over(p) {
         const s = p.sum, r = s.win === 'r', why = s.why === 'goal' ? `보석 ${s.got}개 모두 날랐다!` : s.why === 'all' ? '도둑을 모두 잡았다!' : s.why === 'left' ? '도둑이 모두 나갔어요' : `시간 끝! 보석 ${s.got} / ${s.goal}`;
         const o = H.win(r ? s.free.concat(s.jail || []) : s.cops, { k: r ? '모두 해냈어요' : '정의는 이긴다', m: r ? '도둑 승리!' : '경찰 승리!', s: names(r ? s.free : s.cops, 5), c: r ? '#ffd0e4' : '#a9ccff', f: r ? '#ffc0dc' : '#cfe2ff' }, r ? 3 : 2, null, 1500), q = den(p, 0);
         if (r) { o.shots.unshift({ at: 0, on: () => [[q.x, q.z]], D: [7.5, 10.5], el: [.36, .5], turn: .4, hole: 2.8 }); o.say.unshift({ at: 60, k: '⛺ 아지트', m: why, c: '#ffd0e4' }); } else { o.shots.unshift(yard(0, [14, 11], [.6, .5])); o.say.unshift({ at: 60, k: '🔒 시계탑 감옥', m: why, c: '#a9ccff' }); } return o;
       },
-      reset() { freed = -9e9; told = 0; H.line = null; }, rush: 30,
+      reset() { freed = -9e9; told = 0; H.line = null; }, hurry: 30000,
     };
   },
 };
@@ -64,9 +66,9 @@ const BOOK = {
 export function showHost(K, G) {
   if (!BOOK[G.kind] || new URLSearchParams(location.search).get('show') === '0') return null;
   const st = document.createElement('style'); st.textContent = CSS; document.head.append(st); const el = document.createElement('div'); el.id = 'shw'; el.innerHTML = '<div class="vg"></div><div class="bt"></div><div class="tt"></div>'; document.body.append(el); const tt = el.lastChild, V = K.view, S = K.S;
-  let cur = null, own = null, sh = null, base = null, said = -1, done = 0, byeT = 0, wide = now() + 16000, live = false, rushed = false, chase = null, sum = null;
+  let cur = null, own = null, sh = null, base = null, said = -1, done = 0, byeT = 0, wide = now() + 16000, live = false, rushed = false, chase = null, sum = null, wait = null;
   const H = {
-    esc: K.esc, bus: null, power: null, leave: null, line: null, names: (a, n) => K.names(a, n), one: (id) => K.esc(K.nm(id)),
+    esc: K.esc, bus: null, power: null, line: null, names: (a, n) => K.names(a, n), one: (id) => K.esc(K.nm(id)),
     who: (id) => { const e = S.map.get(id), w = K.E.who.get(id); return e ? [[e.x, e.z]] : w ? [[w.x, w.z]] : null; },
     /** 표시(mask)가 있는(on) · 없는 사람 id. 나간 사람은 뺌 */
     at: (mask, on) => [...S.map].filter(([, e]) => !(e.f & 64) && !!(e.f & mask) === !!on).map(([id]) => id),
@@ -74,7 +76,7 @@ export function showHost(K, G) {
     mid: (p) => { const z = (p || HK.phase).zone; return z ? { x: z.x, z: z.z } : { x: window.TOWN.START.x, z: window.TOWN.START.z }; },
     /** 가장 촘촘히 모인 무리의 한가운데 한 자리 */
     group(ids) { const L = ids.map(i => S.map.get(i)).filter(e => e && !(e.f & 64)); if (!L.length) return null; let b = null; for (const q of L) { const N = L.filter(o => Math.hypot(o.x - q.x, o.z - q.z) < 4.2); if (!b || N.length > b.length) b = N; } return [[b.reduce((s, o) => s + o.x, 0) / b.length, b.reduce((s, o) => s + o.z, 0) / b.length]]; },
-    lastOne(not, mask, k, s) { const L = H.at(mask, 0).filter(i => i !== not); if (!L.length) return null; const id = L[0]; chase = id; return { pri: 6, ms: 2900, vg: 1, tone: '#1a0f45', dark: .95, spot: 3.6, shots: [{ at: 0, on: () => H.who(id), D: [10, 5.4], el: [.62, .34], turn: .9, hole: 1.8 }], say: [{ at: 60, k, m: H.one(id) + '!', s, c: '#ffe15a', f: '#ffe9a0' }], end: () => K.cut({ k: 'chase', id, ms: 5200 }) }; },
+    lastOne(id, k, s) { chase = id; return { pri: 6, ms: 2900, vg: 1, tone: '#1a0f45', dark: .95, spot: 3.6, shots: [{ at: 0, on: () => H.who(id), D: [10, 5.4], el: [.62, .34], turn: .9, hole: 1.8 }], say: [{ at: 60, k, m: H.one(id) + '!', s, c: '#ffe15a', f: '#ffe9a0' }], end: () => K.cut({ k: 'chase', id, ms: 5200 }) }; },
     /** 이긴 편 발표: 어디에 있었든 학원 앞에 모두 모여 줄 서서 깡충깡충(그리기만). t0 = 앞에 다른 장면이 있으면 그 길이 */
     win(ids, say, look, tone, t0 = 0) {
       const L = ids.filter(i => HK.roster.has(i)), n = L.length, st = window.TOWN.START, a = K.front, rows = Math.ceil(n / (n <= 5 ? 5 : 6)), sa = Math.sin(a), ca = Math.cos(a), b = Math.max(0, rows - 1) * .5, ink = ['#ffe15a', '#ff9cc8', '#8fe0ff', '#b9ff8a'], pop = (q, i) => [t0 + q, () => { for (const o of [-2.6, 0, 2.6]) K.puff(st.x + ca * o + sa * .6, 2.4, st.z - sa * o + ca * .6, ink[(i + (o > 0)) % 4], 11, 3, 1300, .7); }];
@@ -88,12 +90,15 @@ export function showHost(K, G) {
   function play(o) { if (!o || !K.E || document.hidden) return false; const t = now(); if (cur && o.pri < cur.pri && t - cur.t0 < cur.ms * .8) return false; if (cur && cur.end && o.pri < 9) cur.end = null; cur = o; o.t0 = t; sh = null; said = -1; done = 0; document.body.classList.add('show-on'); el.className = 'on ' + (o.cls || ''); el.style.setProperty('--tone', o.tone || '#2a1c5e'); el.style.setProperty('--vg', o.vg ?? .6); tt.innerHTML = ''; return true; }
   function stop(quiet) { if (!cur) return; const c = cur; cur = own = sh = null; document.body.classList.remove('show-on'); el.className = ''; bye(); for (const h of K.E.holes) h.w = 0; if (!quiet && HK.phase.phase === 'play') { K.cam.till = 0; if (c.end) c.end(); } }
   /** 게임 화면은 그대로 두고 위쪽에 큰 글자만 */
-  function flash(q, ms) { if (cur) return; say(q, true); document.body.classList.add('show-say'); clearTimeout(byeT); byeT = setTimeout(() => { bye(); document.body.classList.remove('show-say'); }, ms); }
+  function flash(q, ms) { if (cur) { wait = [q, ms]; return; } wait = null; say(q, true); document.body.classList.add('show-say'); clearTimeout(byeT); byeT = setTimeout(() => { bye(); document.body.classList.remove('show-say'); }, ms); }
+
+  /** 바로 옆에 스위치·천막이 있으면 그 반대쪽에서 비춤(사람이 물건 뒤에 안 숨게) */
+  function beside([x, z]) { let b = null; for (const q of [...(HK.phase.pos || []), ...(HK.phase.dens || [])]) { const d = Math.hypot(x - q[0], z - q[1]); if (d < 3.4 && d > .3 && (!b || d < b.d)) b = { d, a: Math.atan2(x - q[0], z - q[1]) }; } return b ? b.a : null; }
 
   function run(t, dt) {
     const o = cur, ms = t - o.t0; if (ms >= o.ms) { stop(); return null; }
     let i = o.shots.length - 1; while (i > 0 && o.shots[i].at > ms) i--; const s = o.shots[i];
-    if (s !== sh) { if (s.line) H.line = o.line; const P = s.on(); if (!P) { stop(); return null; } sh = s; const e = s.sky ? s.el[1] : s.el[1], b = K.aim(s.sky && s.to ? [s.to] : P, e, s.D[1], s.a ?? V.a, s.keep ?? .1); base = { a: b.a, up: s.sky ? 0 : b.e - e, x: P[0][0], z: P[0][1] }; }
+    if (s !== sh) { if (s.line) H.line = o.line; const P = s.on(); if (!P) { stop(); return null; } sh = s; const e = s.el[1], g = P.length < 2 && !s.sky ? beside(P[0]) : null, b = K.aim(s.sky && s.to ? [s.to] : P, e, s.D[1], s.a ?? g ?? V.a, s.keep ?? (g == null ? .1 : 2.2)); base = { a: b.a, up: s.sky ? 0 : b.e - e, x: P[0][0], z: P[0][1] }; }
     for (; done < (o.cue || []).length && o.cue[done][0] <= ms; done++) o.cue[done][1]();   // 때가 된 소리·반짝임
     for (let k = o.say.length - 1; k >= 0; k--) if (o.say[k].at <= ms) { if (k !== said) { said = k; say(o.say[k]); } break; }
     if (o.ms - ms < 230 && !tt.classList.contains('bye')) bye();
@@ -101,7 +106,13 @@ export function showHost(K, G) {
     const D = mix(s.D[0], s.D[1], e), el_ = mix(s.el[0], s.el[1], e) + base.up, a = base.a + (s.turn || 0) * (u - .7), ce = Math.cos(el_) * D, y = .8, c = K.E.cam; c.position.set(base.x + Math.sin(a) * ce, y + Math.sin(el_) * D, base.z + Math.cos(a) * ce); c.lookAt(base.x, y, base.z);
     V.x = base.x; V.z = base.z; V.D = D; V.el = el_; V.a = K.cam.want = a; const HL = s.to ? [[base.x, base.z]] : P; K.E.holes.forEach((h, j) => { const q = HL[j]; if (q && D < 40) h.set(q[0], .5, q[1], s.hole || (s.to ? 5 : 2.2)); else h.w = 0; });
     const l = K.E.lights[0]; if (o.spot) l.set(P[0][0], P[0][1], o.spot, io(ms / 400)); else l.set(base.x, base.z, 11, .5);
-    own = { camera: 1, light: 1, holes: 1, near: D < 9 ? .7 : 1.6, up: s.sky ? .1 : .15, tags: { near: 60, k: .058, min: .7, max: D < 9 ? 1.9 : 2.4, gap: 2 } }; if (o.dark != null) own.dark = typeof o.dark === 'function' ? o.dark(ms) : o.dark * io(ms / 350); return own;
+    own = { camera: 1, light: 1, holes: 1, near: D < 9 ? .7 : 1.6, up: s.sky ? .1 : D < 9 ? .2 : .16, tags: { near: 60, k: .058, min: .7, max: D < 9 ? 1.9 : 2.4, gap: 2 } }; if (o.dark != null) own.dark = typeof o.dark === 'function' ? o.dark(ms) : o.dark * io(ms / 350); return own;
+  }
+
+  /** 판 결과 카드가 떠 있는 동안: 이긴 편이 카드 위쪽에서 계속 깡충깡충 */
+  function hold(t) {
+    const q = H.line, n = q.L.length, rows = Math.ceil(n / (n <= 5 ? 5 : 6)), st = window.TOWN.START, f = K.front, b = Math.max(0, rows - 1) * .5, x = st.x - Math.sin(f) * b, z = st.z - Math.cos(f) * b, a = f + .17 * Math.sin(t / 2600), D = 8.6 + rows * 1.1, e = .24, ce = Math.cos(e) * D, c = K.E.cam; c.position.set(x + Math.sin(a) * ce, .8 + Math.sin(e) * D, z + Math.cos(a) * ce); c.lookAt(x, .8, z);
+    V.x = x; V.z = z; V.D = D; V.el = e; V.a = K.cam.want = a; K.E.holes.forEach((h, j) => { if (j) h.w = 0; else h.set(x, .5, z, 3.6); }); K.E.lights[0].set(x, z, 11, .5); return { camera: 1, light: 1, holes: 1, near: 1.6, up: .27, tags: { near: 60, k: .058, min: .7, max: 2, gap: 2 } };
   }
 
   const M = K.use({
@@ -110,18 +121,17 @@ export function showHost(K, G) {
       live = p.phase === 'play' && p.sub !== 'tut'; if (p.phase === 'break' && prev === 'play' && p.sum && sum !== p.sum) { sum = p.sum; if (cur) stop(true); play(B.over(p)); }
       else if (!live && p.phase !== 'break' && cur) stop(true); if (p.phase === 'lobby' || p.phase === 'ready') { B.reset(); sum = null; }
     },
-    e(d, t) { if (!live) return; const f = B[d.k]; if (typeof f === 'function' && ['round', 'over', 'late', 'reset', 'back'].indexOf(d.k) < 0) { const o = f(d, HK.phase, t); if (o && play(o) && o.did) o.did(); } },
-    frame(p, t, dt) { if (live && !rushed && K.endAt - t < B.rush * 1000 && K.endAt - t > 6000 && p.sub === 'hunt' && !p.bus) { rushed = true; flash({ k: '서둘러요!', m: '마지막 30초!', c: '#ffe15a', f: '#ffe15a' }, 2300); } return cur ? run(t, dt) : null; },
+    e(d, t) { if (!live) return; const f = B[d.k]; if (typeof f === 'function' && ['round', 'over', 'reset', 'back'].indexOf(d.k) < 0) { const o = f(d, HK.phase, t); if (o && play(o) && o.did) o.did(); } },
+    frame(p, t, dt) { if (live && !rushed && K.endAt - t < B.hurry && K.endAt - t > 6000 && p.sub === 'hunt' && !p.bus) { rushed = true; flash({ k: '서둘러요!', m: '마지막 30초!', c: '#ffe15a', f: '#ffe15a' }, 2300); } if (wait && !cur) { if (live && K.endAt - t > 20000) flash(...wait); wait = null; } const L = !cur && !!H.line && p.phase === 'break'; document.body.classList.toggle('show-line', L); return cur ? run(t, dt) : L ? hold(t) : null; },
     draw(X, p, t, T, dt) {
-      if (B.late && p.phase === 'break') B.late(X, p, t, T);
       if (H.line && p.phase === 'break') { const q = H.line, n = q.L.length, st = window.TOWN.START, a = K.front, sa = Math.sin(a), ca = Math.cos(a), set = new Map(q.L.map((id, i) => [id, i])); for (const [id, w] of K.E.who) { const i = set.get(id); w.on = i != null; if (!w.on) continue; const c = K.seat(i, n); w.look = q.look; w.zom = q.look === 1 ? 1 : 0; w.jailed = false; w.x = st.x - sa * c.b + ca * c.s; w.z = st.z - ca * c.b - sa * c.s; w.yaw = a + Math.sin(T * 2.2 + i * 1.7) * .3; K.E.gait(w, 0, dt); w.m.position.y += Math.abs(Math.sin(T * 5 + i * 1.3)) * .42; } }
       if (cur && cur.hop) { const u = t - cur.t0; for (const [id, w] of K.E.who) if (w.on && cur.hop(id)) { const h = Math.abs(Math.sin(u / 1000 * 5.4 + String(id).charCodeAt(0) * 1.3)); w.m.position.y += h * .46; } } return null; },
     /** 평소 중계에 보태는 장면: 마지막 한 명은 계속 따라가고, 조용할 때 가끔 하늘에서 동네를 내려다봄 */
     shots(p, t, A, B_, want, b) {
-      if (!want) return null; if (chase != null && A.length <= 2 && A.some(q => q.id === chase)) return { k: 'chase', id: chase, by: b ? b.z.id : null, ms: 4200 };
+      if (!want || H.bus) return null; if (chase != null && A.length <= 2 && A.some(q => q.id === chase)) return { k: 'chase', id: chase, by: b ? b.z.id : null, ms: 4200 };
       if (t > wide && A.length > 3 && !(b && b.d < 5)) { wide = t + 26000; const g = H.group(A.map(q => q.id)) || [[V.x, V.z]], z = H.mid(p); return { k: 'sky', id: null, x: mix(g[0][0], z.x, .5), z: mix(g[0][1], z.z, .5), D: 36, el: 1.02, ms: 3200 }; } return null;
     },
   });
-  Object.assign(M, { play, stop, flash, B, H }); Object.defineProperty(M, 'cur', { get: () => cur }); return (window.SHOW = M);
+  H.flash = flash; Object.assign(M, { play, stop, flash, B, H }); Object.defineProperty(M, 'cur', { get: () => cur }); return (window.SHOW = M);
 }
 export { BOOK };
