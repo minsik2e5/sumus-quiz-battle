@@ -92,7 +92,7 @@ function keepClear(pts, el, D, t, x, z) { hole = pts; if (!cam.chk) { cam.want =
 /* ── 그리기 ── */
 const LOB = Math.atan2(ZT.START.x - ZT.wx(1366), ZT.START.z - ZT.wz(1012)), zom = (id, f, t) => (f & 24 ? ((t - (turnT.get(id) ?? -9e9)) / 1500 > .55 ? 1 : 0) : 0);
 /** 대기실: 학원 앞 길에 앞줄부터 어긋나게 줄지어 섬 */
-function seat(i, n) { const per = n <= 5 ? 5 : 7, row = Math.floor(i / per), c = Math.min(per, n - row * per), k = i % per; return { s: ((k - (c - 1) / 2) + (row % 2 ? .5 : 0)) * 1.2, b: row * 1.3 }; }
+function seat(i, n) { const per = n <= 5 ? 5 : 6, row = Math.floor(i / per), c = Math.min(per, n - row * per), k = i % per; return { s: ((k - (c - 1) / 2) + (row % 2 ? .5 : 0)) * 1.08 - .5, b: row * 1.25 }; }
 let last = now(), fps = [], slow = 0, mapT = 0;
 function frame(n) {
   requestAnimationFrame(frame); const raw = (n - last) / 1000, dt = Math.min(.05, Math.max(.001, raw)), t = now(), T = t / 1000; last = n; const p = HK.phase, ph = p.phase, on = ph === 'play' || ph === 'break'; S.step(dt); hud(p, t); if (!E || !W || document.hidden || (ended && t - ended > 1500)) return;
