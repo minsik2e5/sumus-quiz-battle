@@ -5,6 +5,7 @@
 import sys, json, math, os, glob, base64, time, zlib; import numpy as np; from PIL import Image, ImageDraw
 W, OUT = sys.argv[1:3]; H0 = os.path.dirname(os.path.abspath(__file__)); EX = float(os.environ.get('EX', 1.75)); GAIN = 2.0; T0 = time.time(); Z = np.load(W + '/geom.npz'); PK = json.load(open(W + '/pack.json')); L = np.load(W + '/light.npz')['L']; J = json.load(open(W + '/lights.json')); G = json.load(open(W + '/grid.json')); DD = json.load(open(W + '/data.json')); X0, Z0, X1, Z1 = J['area']; CX, CZ = (X0 + X1) / 2, (Z0 + Z1) / 2; HALF = max(X1 - X0, Z1 - Z0) / 2
 Q = 512; TS = 13; BD = 2; BB = 4   # Q = 자리 눈금 · TS = 타일 크기 · 자잘한 것은 BD×BD 타일, 뼈대는 BB×BB 타일이 파일 하나
+FARG = [1.08, 1.08, 1.08, 1]   # 멀리용 나무 밝기를 가까이 것과 맞춤
 SR = .3; SB = SR   # 나무는 거리 SR × K 부터 멀리용으로. SB 보다 작은 물건(= 그 안에서만 보이는 것)은 자잘한 것 파일로
 MOON = np.array([-.283, .743, -.606])   # light.py 의 달빛이 오는 쪽
 enc = lambda v: (np.clip(v / GAIN, 0, 1) ** (1 / 2.2) * 255 + .5).astype(np.uint8); names = list(Z['names']); P, N, U, C, T, E, tri = [Z[k] for k in ('P', 'N', 'U', 'C', 'T', 'E', 'tri')]; RC = [PK['rec'].get(n, PK['rec']['flat']) for n in names]; rec = np.array([q[1:] for q in RC]); pg = np.array([q[0] for q in RC]); lum = lambda c: c @ np.array([.2126, .7152, .0722])
@@ -53,10 +54,22 @@ def ico(k):   # 둥근 공: 12 또는 42점
         for a, b, d in f: x, y, z = h(a, b), h(b, d), h(d, a); g += [(a, x, z), (b, y, x), (d, z, y), (x, y, z)]
         f = g
     v = np.array(v); return v / np.linalg.norm(v, axis=1, keepdims=True), np.array(f)
-ICO = [ico(0), ico(1)]
+def four(n, F):   # 이웃한 점끼리 무늬 네 귀퉁이 가운데 다른 곳을 쓰게(세모마다 무늬가 고르게 펴짐)
+    nb = [set() for _ in range(n)]; [nb[a].update((b, c)) or nb[b].update((a, c)) or nb[c].update((a, b)) for a, b, c in F.tolist()]; g = [-1] * n; seq = [0]
+    while len(seq) < n: seq.append(max((i for i in range(n) if i not in seq), key=lambda i: len(nb[i] & set(seq))))
+    def go(k):
+        if k == n: return True
+        i = seq[k]
+        for c in range(4):
+            if all(g[j] != c for j in nb[i]):
+                g[i] = c
+                if go(k + 1): return True
+        g[i] = -1; return False
+    assert go(0); return np.array([(.06, .06), (.94, .06), (.94, .94), (.06, .94)])[g]
+ICO = [ico(0), ico(1)]; FU = [four(len(d), f) for d, f in ICO]
 for g in np.unique(root):
-    m = np.flatnonzero(root == g); cs = bi[m]; fs = np.concatenate([order[at[c]:at[c + 1]] for c in cs]); tn = int(nt[fs].sum()); a, b = P[fs].min((0, 1)), P[fs].max((0, 1)); c0 = (a + b) / 2; c0[1] = (bc[m][:, 1] * br[m].prod(1)).sum() / br[m].prod(1).sum(); D, F = ICO[1 if tn > 240 else 0]; o = (c0 - bc[m][:, :])[None] / br[m][None]; d = D[:, None] / br[m][None]; A = (d * d).sum(-1); B = (o * d).sum(-1); q = B * B - A * ((o * o).sum(-1) - 1); t = np.where(q > 0, (-B + np.sqrt(np.maximum(0, q))) / A, 0).max(1); t = np.maximum(t, np.median(t) * .5) * (1.03 if len(m) > 1 else 1.0); V = c0 + D * t[:, None]
-    vs = P[fs].reshape(-1, 3); cv = col[fs].reshape(-1, 4).astype(float); w = np.exp(-((V[:, None] - vs[None]) ** 2).sum(-1) / (.10 * np.square(b - a).mean())) + 1e-12; w /= w.sum(1, keepdims=True); ce = np.bincount(C[fs]).argmax(); rr = rec[ce]; fl = names[ce] == 'flat'; uu = np.repeat(rr[None, :2], len(V), 0) if fl else rr[:2] + (.06 + .88 * ((np.arange(len(V))[:, None] * [.618034, .754878] + g * .37) % 1)) * (rr[2:] - rr[:2]); far.append((V, (w @ cv + .5).astype(np.uint8), uu, F, int(pg[ce]), c0, float(np.linalg.norm(b - a) / 2))); kind[fs] = 1; mid[fs] = c0; S[fs] = far[-1][-1]; grp[fs] = grp.max() + 1
+    m = np.flatnonzero(root == g); cs = bi[m]; fs = np.concatenate([order[at[c]:at[c + 1]] for c in cs]); tn = int(nt[fs].sum()); a, b = P[fs].min((0, 1)), P[fs].max((0, 1)); c0 = (a + b) / 2; c0[1] = (bc[m][:, 1] * br[m].prod(1)).sum() / br[m].prod(1).sum(); ik = 1 if tn > 240 else 0; D, F = ICO[ik]; o = (c0 - bc[m][:, :])[None] / br[m][None]; d = D[:, None] / br[m][None]; A = (d * d).sum(-1); B = (o * d).sum(-1); q = B * B - A * ((o * o).sum(-1) - 1); t = np.where(q > 0, (-B + np.sqrt(np.maximum(0, q))) / A, 0).max(1); t = np.maximum(t, np.median(t) * .5) * (1.03 if len(m) > 1 else 1.0); V = c0 + D * t[:, None]
+    vs = P[fs].reshape(-1, 3); cv = col[fs].reshape(-1, 4).astype(float); w = np.exp(-((V[:, None] - vs[None]) ** 2).sum(-1) / (.10 * np.square(b - a).mean())) * np.exp(4 * np.minimum(0, ((vs - c0) @ D.T).T / t[:, None] - 1)) + 1e-12; w /= w.sum(1, keepdims=True); ce = np.bincount(C[fs]).argmax(); rr = rec[ce]; fl = names[ce] == 'flat'; uu = np.repeat(rr[None, :2], len(V), 0) if fl else rr[:2] + FU[ik] * (rr[2:] - rr[:2]); far.append((V, np.minimum(255, (w @ cv ** 2.2) ** (1 / 2.2) * FARG + .5).astype(np.uint8), uu, F, int(pg[ce]), c0, float(np.linalg.norm(b - a) / 2))); kind[fs] = 1; mid[fs] = c0; S[fs] = far[-1][-1]; grp[fs] = grp.max() + 1
 
 # ── 타일마다 적기 ──
 NT = math.ceil(HALF * 2 / TS); tx = lambda c: np.clip(np.floor((c[..., 0] - X0) / TS), 0, NT - 1).astype(int) * NT + np.clip(np.floor((c[..., 2] - Z0) / TS), 0, NT - 1).astype(int); ctr = P.mean(1); own2 = np.where((big & (np.linalg.norm((phi - plo)[part], axis=1) > TS))[:, None], ctr, mid); tile = tx(own2)
@@ -94,8 +107,8 @@ for t in range(NT * NT):
     kd = i // BD * nD + j // BD; both = np.concatenate([Hh, Dd]); dv, di, dk = pack(*faces(both, o)) if len(both) else (np.zeros((0, 14), int), np.zeros(0, int), np.zeros(0, bool)); hn = int(nt[Hh].sum()); nH = int(dk[:hn].sum()) * 3; tD = near(Dd, dk[hn:])
     if len(di): det.setdefault(kd, Pack()).add(dv, di)
     allp = np.concatenate([P[ix].reshape(-1, 3), *[far[k][0] for k in fx]]); bl, bh = allp.min(0), allp.max(0); tiles.append([i, j, *[round(float(v), 2) for v in (*bl, *bh)], int(kb), int(kd) if len(di) else -1, len(av), nP, len(fi) - nP, len(dv), nH, len(di) - nH, tB, tD]); stat += [nP // 3, (len(fi) - nP) // 3, nH // 3, (len(di) - nH) // 3]
-# 땅: 26 단위마다 한 덩어리(무늬는 겹겹 그림의 층 번호로). 뼈대 파일 뒤에 이어 붙임
-gk = []; gv, gf = [], []; nv = 0; GQ = 256; GS = 26; NG = math.ceil(HALF * 2 / GS)
+# 땅: 52 단위(뼈대 파일 하나)마다 한 덩어리(무늬는 겹겹 그림의 층 번호로). 뼈대 파일 뒤에 이어 붙임
+gk = []; gv, gf = [], []; nv = 0; GQ = 256; GS = 52; NG = math.ceil(HALF * 2 / GS)
 for n, w, a in PK['tiles']:
     if f'G_{n}_v' not in Z.files: continue
     v, c, f = [Z[f'G_{n}_{k}'] for k in 'vci']; f = f[(np.abs(v[f] - [CX, 0, CZ]).max((1, 2)) < HALF + 1.9)]; v = np.clip(v, [CX - HALF - 1.9, -9, CZ - HALF - 1.9], [CX + HALF + 1.9, 9, CZ + HALF + 1.9]); gv.append(np.concatenate([v, enc(c), np.full((len(v), 1), len(gk))], 1)); gf.append(f + nv); nv += len(v); gk.append([n, w])
@@ -140,7 +153,7 @@ def sky(path):   # 하늘 그림: 말랑한 구름 여덟 덩이 + 멀리 불 �
         for dx in (-180, 0, 180):
             if abs(x + dx) < 100: o = bpy.data.objects.new('b', me); o.location = (x + dx, y, base_); o.rotation_euler = (0, 0, box.r); s.collection.objects.link(o)
     hill = mat('#6d5cb0')
-    for x, w, h in [(-70, 62, 8.5), (-28, 50, 6.4), (22, 66, 9.6), (66, 46, 7.0), (-96, 40, 6.0)]:
+    for x, w, h in [(-92 + i * 11 + R.uniform(-4, 4), R.uniform(20, 40), R.uniform(3.2, 7.4)) for i in range(16)]:
         for dx in (-180, 0, 180): bpy.ops.mesh.primitive_uv_sphere_add(segments=48, ring_count=24, radius=1, location=(x + dx, 90, base_)); o = bpy.context.object; o.scale = (w / 2, 8, h); o.data.materials.append(hill); bpy.ops.object.shade_smooth()
     glow = [mat('#ffcf86', ('#ffbe6a', 1.35)), mat('#fff0cc', ('#ffe6b4', 1.2)), mat('#ffb0a0', ('#ff9c8c', 1.0))]; dark = mat('#4b428c')
     for y, cols, hs, ws, gap, lit in ((40, ('#7f6cc0', '#8a74c4', '#7664ba'), (5.5, 12.5), (3.2, 6.5), (0, 3.5), .30), (0, ('#5c4fa2', '#675aae', '#544894'), (2.6, 8.0), (3.6, 8.5), (0, 5), .42)):
