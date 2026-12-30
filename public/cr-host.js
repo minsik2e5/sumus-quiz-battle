@@ -4,7 +4,7 @@ import { townHost } from '/town-host.js';
 import { WEAR, props } from '/cr-3d.js';
 TOWN.world = CR.world;   // 공용 틀이 감옥 울타리와 아지트 천막이 있는 지도를 쓰게
 const V = CR.V, J = CR.JAIL, now = () => performance.now(), mmss = (s) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`, spot = (i) => (CR.SPOTS[i] || {}).n || '저쪽';
-let Q = null, pw = 0, kn = 0, lastSpot = '', half = 0; const seen = new Map(), held = new Map();   // held = 보석을 집은 때(오래 들고 있는 도둑을 먼저 비춤)
+let Q = null, pw = 0, kn = 0, lastSpot = '', half = 0, hideAt = 0; const seen = new Map(), held = new Map();   // held = 보석을 집은 때(오래 들고 있는 도둑을 먼저 비춤)
 
 const K = townHost({
   kind: 'cr', no: 13, title: '경찰과 도둑 (맛보기)', emoji: '🚓', cfgKey: 'sumus-cr:cfg', defaults: { time: 180, rounds: 3 }, map: CR,
@@ -15,8 +15,8 @@ const K = townHost({
 
   onPhase(p) { if (p.jw) p.jw.forEach((j, k) => { j.k = k; }); if (p.phase === 'lobby' || p.phase === 'ready') { pw = kn = half = 0; seen.clear(); held.clear(); } },
   onRound(p, t, again) {
-    pw = kn = half = 0; seen.clear(); held.clear(); if (p.sub !== 'hide' || again) return; const c = p.cops || [];
-    K.tip(`도둑은 10초 동안 흩어져요! 보석 <b>${p.goal}개</b>를 아지트로 나르면 도둑 승리`); setTimeout(() => { if (HK.phase.sub === 'hide') HK.banner(`<small>${p.round}판 · 이번 경찰은</small>${K.names(c.length ? c : cops(), 4)}`, { cls: 'mid', ms: 2600, color: '#a9ccff' }); }, 900);
+    pw = kn = half = 0; seen.clear(); held.clear(); if (p.sub !== 'hide' || again) return; hideAt = t;
+    K.tip(`도둑은 10초 동안 흩어져요! 보석 <b>${p.goal}개</b>를 아지트로 나르면 도둑 승리`); setTimeout(() => { if (HK.phase.sub === 'hide') HK.banner(`<small>${p.round}판 · 이번 경찰은</small>${K.names(cops(), 3)}`, { cls: 'mid', ms: 2600, color: '#a9ccff' }); }, 900);
   },
   extra(w) { pw = w[0] || 0; kn = w[1] || 0; },
   e(d, t) {
@@ -36,6 +36,8 @@ const K = townHost({
     if (d.k === 'newcop') { HK.banner(`<small>새 경찰</small>${K.esc(K.nm(d.id))}`, { cls: 'mid', ms: 1600, color: '#a9ccff' }); }
   },
 
+  /** 숨는 10초: 파출소 앞 경찰 → 시계탑 감옥 → (틀이) 흩어지는 도둑들 */
+  hideShot(p, t) { const u = t - hideAt; if (u < 3600) return { k: 'hideCop', x: CR.COPS.x, z: CR.COPS.z, D: 9 + u / 1500, el: .5, hole: 3.4, ms: 99999, cap: '🚓 경찰은 <b>10초</b> 뒤에 출발' }; if (u < 6400) return { k: 'hideJail', x: J.x, z: J.z, D: 15.5, el: .52, hole: 4.6, ms: 99999, cap: '🔒 잡히면 <b>시계탑 감옥</b>으로!' }; return null; },
   /** 비출 장면 고르기: 바로 앞 추격 → 감옥 문이 열리는 중 → 쫓기는 도둑 → 보석을 나르는 도둑 → 집는 중 → 감옥. 갇힌 사람은 추격에서 뺌 */
   shots(p, t, A, B, want) {
     const T = A.filter(h => !(h.f & (512 | 16))), C = B.filter(c => c.f & 8 && !(c.f & 16)); let b = null;

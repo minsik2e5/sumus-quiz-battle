@@ -28,7 +28,7 @@ const K = townPlay({
     if (d.k === 'go') { K.me.stun = 0; c ? PK.fx('출동!', 'blue', '도둑을 잡으러 가요!') : PK.fx('경찰 출동!', 'red', '이제 잡히면 감옥이에요'); PK.buzz([80, 40, 160]); sfx('whistle', () => { PK.tone(1900, .16, 'square', .05); PK.tone(1900, .34, 'square', .05, .22, 2100); }); }
     if (d.k === 'pick') {
       if (d.id === I) { my.jw = d.c; PK.fx(d.again ? '주웠다!' : '보석이다!', 'gold', '⛺ 아지트로 날라요'); PK.buzz([30, 30, 60]); sfx('jewel', () => { PK.tone(880, .12, 'sine', .12); PK.tone(1320, .2, 'sine', .12, .09); }); K.hint('cr-carry', '보석을 들면 조금 느려져요. <b>⛺ 아지트</b> 빛기둥으로!'); }
-      else if (c && !d.again) { const j = (P().jw || [])[d.i]; pings.push({ x: d.x, z: d.y, end: t + 4500, n: spot(j && j[5]) }); if (Q) Q.ping(d.x, d.y, d.c, t + V.pingMs); K.toast(`💎 <b>${spot(j && j[5])}</b> 보석이 없어졌어요!`, 2000); sfx('ping', () => PK.tone(700, .16, 'triangle', .07, 0, 460)); }
+      else if (c && !d.again) { const j = (P().jw || [])[d.i]; pings.push({ x: d.x, z: d.y, end: t + 4500, n: spot(j && j[5]) }); if (Q) Q.ping(d.x, d.y, d.c, t + V.pingMs); K.toast(`💎 <b>${spot(j && j[5])}</b> 도난!`, 2000); sfx('ping', () => PK.tone(700, .16, 'triangle', .07, 0, 460)); }
       K.puff(d.x, .9, d.y, CR.TINT[d.c], 12, 2, 700, .6);
     }
     if (d.k === 'drop') { K.puff(d.x, .7, d.y, CR.TINT[d.c], 12, 2.2, 700, .6); if (d.id !== I && !c && Math.hypot(d.x - K.me.x, d.y - K.me.z) < 20) K.toast('💎 떨어진 보석이 있어요. 지나가면 바로 주워요!', 2200); }
@@ -68,7 +68,7 @@ const K = townPlay({
     const got = `💎 ${p.got || 0}/${p.goal || 0}`, safe = (my.safeAt || 0) > t;
     if (my.st === 'j') s = pw > 0 ? `친구가 문을 열어요 <b>${pw}%</b> 두드려요!` : (my.autoAt || 0) > t ? `친구를 기다려요. <b>${secs(my.autoAt - t)}초</b> 뒤엔 저절로 열려요` : '친구가 구하러 올 거예요. 기다려요!';
     else if (my.st === 't') s = '앗! 감옥으로 가요…';
-    else if (c) s = hide ? `<b>${secs(K.goAt - t)}초</b> 뒤 출발! 도둑이 흩어지고 있어요` : pw > 0 ? `<b>감옥 문</b>이 열리려고 해요! ${pw}%` : my.slow ? '<b>한곳을 지키면</b> 느려져요. 멀리 나가요!' : g && g.id ? `가까운 도둑 <b>${PK.esc(g.n)}</b>${ago}${(K.S.map.get(g.id) || {}).f & 256 ? ' 💎' : ''}` : g ? `<b>${g.n}</b> 보석이 없어졌어요!${ago}` : '도둑을 찾아요. <b>호루라기</b>를 불어 봐요';
+    else if (c) s = hide ? `<b>${secs(K.goAt - t)}초</b> 뒤 출발! 도둑이 흩어지고 있어요` : pw > 0 ? `<b>감옥 문</b>이 열리려고 해요! ${pw}%` : my.slow ? '<b>한곳을 지키면</b> 느려져요. 멀리 나가요!' : g && g.id ? `가까운 도둑 <b>${PK.esc(g.n)}</b>${ago}${(K.S.map.get(g.id) || {}).f & 256 ? ' 💎' : ''}` : g ? `<b>${g.n}</b> 도난!${ago}` : '도둑을 찾아요. <b>호루라기</b>를 불어 봐요';
     else if (saving()) s = `문 여는 중 <b>${pw}%</b> 조금만 버텨요!`;
     else if (carry()) s = g ? `⛺ 아지트로! <b>${g.n}</b>${ago}` : '⛺ <b>아지트</b>로 날라요!';
     else if (pick) s = me.v > .3 ? '<b>가만히 서면</b> 보석을 집어요' : `보석 집는 중 <b>${Math.round(pick.p * 100)}%</b>`;
