@@ -71,7 +71,7 @@ def pl_gate(name):   # 막차 뒤 접이문: 세로 살 + 안내
     w, h = 1.9, .8; box(-.1, .3, -.1, w + .2, .1, h + .2, mat('#ffcf86', .8, .9)); [box(i * w / 13 - .012, .1, 0, .024, .03, h, '#6a6f80', .004) for i in range(14)]; [box(0, .07, z, w, .05, .05, '#8a90a2', .01) for z in (.0, h - .05)]
     box(w / 2 - .42, .0, .26, .84, .03, .32, mat('#fff7e4', .5, .4), .02); text('막차 운행 중', w / 2, -.006, .47, .66, .1, '#d8324a', 'Jua-Regular', .004, 0); text('3번 출구 이용', w / 2, -.006, .34, .6, .08, '#4a4038', 'Jua-Regular', .004, 0); shot(name, w, h, 150, [(0, 0, w, h)])
 
-for n, f in (('leaf', pl_leaf), ('pine', pl_pine), ('giwa', pl_giwa), ('lawn', pl_lawn)): job('t_plaza_' + n, f)
+for n, f in (('leaf', pl_leaf), ('pine', pl_pine), ('bush', pl_pine), ('giwa', pl_giwa), ('lawn', pl_lawn)): job('t_plaza_' + n, f)
 for n in (1, 2, 3): job(f'm_plaza_st{n}', pl_station, n)
 job('m_plaza_clock', pl_clock); job('m_plaza_led', pl_led); job('m_plaza_map', pl_map); job('m_plaza_wc', pl_wc); job('m_plaza_banner', pl_banner); job('m_plaza_gate', pl_gate)
 job('m_plaza_work', pl_board, '새 출입구 만드는 중', '#f2b21c', '#3a2a4a', 1.7, .5); job('m_plaza_shop', pl_board, '매점  어묵  솜사탕', '#e8743c', '#fff6e0', 2.2, .42); job('m_plaza_info', pl_board, '안내소', '#2a62c0', '#ffffff', 1.3, .36); job('m_plaza_play', pl_board, '선부 어린이 놀이터', '#38a48c', '#fff6e0', 1.9, .36); job('m_plaza_maze', pl_board, '초록 미로', '#4a7a3a', '#fff3c0', 1.5, .4); job('m_plaza_rose', pl_board, '장미 정원', '#b8446a', '#fff0f4', 1.4, .36)
