@@ -3,8 +3,8 @@
   const V = Object.assign({}, T.V, {
     // 빠르기(걷는 사람의 몇 배): zombie 좀비 [혼자일 때, 모두 좀비일 때](늘어날수록 느려져 끝까지 팽팽하게) · few 사람이 적은 방(5명)의 좀비에게 더해지고 many 많은 방(30명)에서 빠지는 만큼 · rush 마지막 30초와 막차 때 좀비에게 더해지는 만큼(hungry 는 오래 못 잡아 배고플 때, 둘이 겹치지는 않음) · lightK 환한 곳의 좀비 · missK 덮치기가 빗나간 좀비 · lastK 마지막 생존자 · colaK 음료
     zombie: [1.04, .87], few: .05, many: .01, rush: .1, hungry: .08, lightK: .82, missK: .5, lastK: 1.1, colaK: 1.25,
-    // 거리: swR 스위치 켜기 · busR 버스 타기 · lightR 켜진 스위치가 비추는 둘레 · itemR 물건 줍기 · cureR 해독제가 닿는 곳 · nearIn·nearOut 아슬아슬(이 안에 들어갔다가 이 밖으로 벗어나면) · preyR 좀비 폰이 사람을 알아채는 곳
-    swR: 1.7, busR: 2.2, lightR: 13, itemR: 1.3, cureR: 4.5, nearIn: 3, nearOut: 4.6, preyR: 26,
+    // 거리: swR 스위치 켜기 · boxR 전기함에 부딪히는 반지름 · busR 버스 타기 · lightR 켜진 스위치가 비추는 둘레 · itemR 물건 줍기 · cureR 해독제가 닿는 곳 · nearIn·nearOut 아슬아슬(이 안에 들어갔다가 이 밖으로 벗어나면) · preyR 좀비 폰이 사람을 알아채는 곳
+    swR: 1.7, boxR: .95, busR: 2.2, lightR: 13, itemR: 1.3, cureR: 4.5, nearIn: 3, nearOut: 4.6, preyR: 26,
     // 시간(ms): 다시 구르기·덮치기 · 혼자 스위치 켜기 [5명일 때, 24명일 때](사람이 많으면 여럿이 붙어서 금방 켜짐) · 빗나간 뒤 느린 동안 · 음료 힘 · 되살아난 뒤 안 잡히는 동안 · 아슬아슬 다시 받기까지 · 아무도 못 잡으면 배고픈 좀비(빨라지고 화살표가 멀리까지)가 되기까지 [6명까지, 18명부터] · 마지막 몇 초
     rollCd: 6000, lungeCd: 4500, swMs: [9000, 14000], missMs: 1000, colaMs: 5000, safeMs: 3000, nearCd: 5000, hungryMs: [18000, 22000], rushMs: 30000,
     rushSw: 1.6,   // 마지막 30초에는 스위치도 이만큼 빨리 켜짐
@@ -34,5 +34,13 @@
   // 위치 소식의 표시 비트 (1·2·8·16·32·64·128 은 두 게임 공용, docs/town-games.md)
   const F = { CURE: 256, COLA: 512, FAST: 1024, SAFE: 2048, SLOW: 4096 };   // 해독제를 들고 있음 · 음료를 들고 있음 · 음료를 마셔 빠름 · 되살아나 안 잡힘 · 빗나가 비틀거림
 
-  return Object.assign({}, T, { V, F, SPOTS, ITEMS, STOPS, START, zone, swNeed, swOpen, swMs, hungryMs, colaCount, cureCount, bright, zombieK, speed });
+  /** 스위치 전기함(w.boxes = [[x, z] 또는 {x, z}], 판마다 바뀜)에 부딪히는 지도 */
+  const base = T.world;   // 화면이 TOWN.world 를 이것으로 바꿔 끼우므로 원래 것을 잡아 둠
+  function world(meta) {
+    const w = base(meta), slide = w.slide; w.boxes = [];
+    w.slide = (o, dx, dz) => { slide(o, dx, dz); for (const q of w.boxes) { const X = q.x ?? q[0], Z = q.z ?? q[1], x = o.x - X, z = o.z - Z, e = Math.hypot(x, z); if (e < V.boxR && e > .01) { const a = X + x / e * V.boxR, b = Z + z / e * V.boxR; if (!w.wall(a, b)) { o.x = a; o.z = b; } } } return o; };
+    return w;
+  }
+
+  return Object.assign({}, T, { world, V, F, SPOTS, ITEMS, STOPS, START, zone, swNeed, swOpen, swMs, hungryMs, colaCount, cureCount, bright, zombieK, speed });
 });

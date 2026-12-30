@@ -22,13 +22,13 @@ module.exports = function createZT(ctx) {
   const FRESH = () => ({ st: 'h', born: false, turnAt: 0, cd: 0, dashEnd: 0, near: new Map(), rp: 0, rs: '', late: false, ai: null, sw: -1, humAt: 0, lived: 0, rb: 0, rl: 0, rn: 0, rc: 0, it: '', fastEnd: 0, safe: 0, lunge: 0, slowEnd: 0, close: 0, nearAt: 0 });   // 판마다 새로. rb·rl·rn·rc = 이 판의 잡기·스위치·아슬아슬·구조
 
   function startRound(r, now) {
-    const g = r.g, ps = all(r), n = ps.length; g.round++; B.world(r, M.zone(n));
+    const g = r.g, ps = all(r), n = ps.length; g.round++; g.w = g.w || M.world(B.META); B.world(r, M.zone(n)); g.w.boxes = [];
     // 숨은 좀비: 덜 해 본 사람 먼저 (대여섯에 한 명쯤)
     const k = Math.max(1, Math.round(n / V.first)), pool = ps.filter(here).sort((a, b) => a.firsts - b.firsts || Math.random() - 0.5), first = new Set(pool.slice(0, Math.min(k, Math.max(1, n - 1))).map(p => p.id));
     ps.sort(() => Math.random() - 0.5).forEach((p) => { const z = first.has(p.id); Object.assign(p, FRESH(), z ? { st: 'r', born: true } : { humAt: now }); if (z) p.firsts++; });
     B.gather(r, ps, M.START);
     // 켤 수보다 더 정해 둠 → 마지막 하나를 켤 때도 두 곳 넘게 열려 있어 좀비가 한 곳만 지킬 수 없음
-    const need = M.swNeed(n - first.size); g.sw = B.apart(g.w, M.SPOTS, need + M.swOpen(n) - 1); g.need = Math.min(need, g.sw.length); g.open = Math.min(g.sw.length, M.swOpen(n)); g.pos = g.sw.map(i => { const s = M.SPOTS[i], [x, z] = g.w.free(s.x, s.z); return { x, z }; });
+    const need = M.swNeed(n - first.size); g.sw = B.apart(g.w, M.SPOTS, need + M.swOpen(n) - 1); g.need = Math.min(need, g.sw.length); g.open = Math.min(g.sw.length, M.swOpen(n)); g.pos = g.sw.map(i => { const s = M.SPOTS[i], [x, z] = g.w.free(s.x, s.z); return { x, z }; }); g.w.boxes = g.pos.slice(0, g.open);
     Object.assign(g, { sub: 'hide', at: now, revealAt: now + HIDE, endAt: now + r.cfg.time * 1000, pw: g.sw.map(() => 0), lit: g.sw.map(() => 0), bus: null, sum: null, last: '', hungry: false, biteAt: 0, rushed: false, items: [], itN: 0, cures: M.cureCount(n), cureAt: 0, colaAt: 0, n0: n, F: { sw: [], it: {}, bus: null, z: null, h: null, at: 0, hAt: 0, far: false } });
     r.phase = 'play';
     for (const p of ps) me(r, p);
@@ -63,7 +63,7 @@ module.exports = function createZT(ctx) {
   function light(r, i, now) {
     const g = r.g, by = all(r).filter(p => hum(p) && p.sw === i);
     g.lit[i] = 1; g.pw[i] = 1; for (const p of by) { p.lamps++; p.rl++; p.rp += PT.sw; }
-    const n = lits(g), done = n >= g.need, was = g.open; if (!done) g.open = Math.min(g.sw.length, was + 1);
+    const n = lits(g), done = n >= g.need, was = g.open; if (!done) g.open = Math.min(g.sw.length, was + 1); g.w.boxes = g.pos.slice(0, g.open);
     game.emit(r, 'e', { k: 'sw', i, n, left: Math.max(0, g.need - n), by: by.map(p => p.id), next: g.open > was ? g.sw[was] : -1 });
     if (done) callBus(r, now); game.emitPhase(r);
   }
@@ -145,7 +145,7 @@ module.exports = function createZT(ctx) {
       // 숨은 좀비는 사람 곁을 맴돎 (그 봇이 좀비인 것은 자리로만 짐작할 수 있음)
       if (p.st === 'r' && ai.bold < 0.7) { let b = null, bd = 1e9; for (const q of r.players.values()) if (q.st === 'h') { const d = dist(p, q); if (d < bd) { bd = d; b = q; } } if (b && bd > 1.6 && bd < 12 && w.line(p.x, p.z, b.x, b.z)) { B.steer(p, { x: b.x - p.x, z: b.z - p.z }, 0.5); return; } }
       if (!bus && (ai.go < 0 || g.lit[ai.go] || Math.random() < 0.02)) { const L = g.pos.map((q, i) => ({ i, v: (dist(p, q) + 4) * rand(0.5, 1.6) - (hunt ? Math.min(20, w.at(F.z, q.x, q.z)) * 0.5 : 0) })).filter(q => !g.lit[q.i] && q.i < g.open).sort((a, b) => a.v - b.v); ai.go = L.length ? (hunt ? L[0] : pick(L)).i : -1; }
-      let goal = bus ? F.bus : ai.go >= 0 ? swField(g, ai.go) : null, q = bus || g.pos[ai.go], R = bus ? 0.6 : V.swR * (0.35 + 0.5 * (p.seed % 1));
+      let goal = bus ? F.bus : ai.go >= 0 ? swField(g, ai.go) : null, q = bus || g.pos[ai.go], R = bus ? 0.6 : V.boxR + 0.15 + (V.swR - V.boxR - 0.3) * (p.seed % 1);
       // 물건: 가까우면 들렀다 감 (해독제는 조금 멀어도)
       if (hunt && !bus && p.it !== 'cure') for (const o of g.items) { if (o.k === 'cola' && p.it) continue; if (dist(p, o) > (o.k === 'cure' ? 16 + 26 * ai.bold : 12)) continue; goal = F.it[o.id] || (F.it[o.id] = w.field([o])); q = o; R = 0.4; if (o.k === 'cure') break; }
       const gd = goal ? w.at(goal, p.x, p.z) : 99;

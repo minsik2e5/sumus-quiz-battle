@@ -1,6 +1,7 @@
 // zt-play.js — 좀비 동네 학생 폰. 조작·움직임·카메라·지도·불러오기는 공용 틀(town-play.js), 3D 물건은 zt-things.js, 여기는 좀비 규칙에 맞춘 글·소식만
 import { townPlay } from '/town-play.js';
 import { ztThings } from '/zt-things.js';
+TOWN.world = ZT.world;   // 공용 틀이 스위치 전기함에 부딪히는 지도를 쓰게
 const V = ZT.V, F = ZT.F, P = () => PK.phase, now = () => performance.now(), clamp = (v, a, b) => Math.max(a, Math.min(b, v)), esc = PK.esc;
 let hidden = false, moveAt = 0, pw = [], bus = null, darkAt = 0, dk = -1, things = null, tally = { at: 0, z: 0, h: 0 }; const turnT = new Map();   // turnT = 좀비로 바뀌기 시작한 때 · tally = 지금 좀비와 사람 수(좀비 빠르기에 씀)
 const isH = (f) => !(f & 88), litN = (p) => (p.lit || []).filter(Boolean).length, king = () => { for (const [id, q] of PK.roster) if (q.king) return id; return ''; };
@@ -106,6 +107,7 @@ const K = townPlay({
     const L = (p.items || []).map(([, k, x, z]) => (k === 'cure' ? { x, z, t: '+', c: '#ff5fa5', e: '#ffffff', r: 1.1, edge: 1, blink: 1 } : { x, z, t: '»', c: '#2f9df5', e: '#ffffff', r: .85 })), l = p.last && p.last !== K.my() && K.S.map.get(p.last); if (l) L.push({ x: l.x, z: l.z, t: '!', c: '#ffd23f', e: '#7a4a00', edge: 1, blink: 1 });
     return { bus, sw: (p.pos || []).map((q, i) => ({ x: q[0], z: q[1], on: (p.lit || [])[i], p: (pw[i] || 0) / 100 })), items: L };
   },
+  place(p) { if (K.W) K.W.boxes = (p.phase === 'play' || p.phase === 'break') && p.sub !== 'tut' ? p.pos || [] : []; },
   // 정전: 불을 켤수록 동네가 밝아지고, 막차가 오면 온 동네에 불이 돌아옴. 마지막 30초에는 불빛이 숨 쉬듯 흔들림
   dark(p, t) { const q = town(p); dk = dk < 0 ? q : dk + (q - dk) * .02; return clamp(K.blink(darkAt, t) * dk + (rushing(p, t) && !bus ? .035 * Math.sin(t / 260) : 0), 0, .96); },
   draw(X, p, t, T, dt, eye) {
