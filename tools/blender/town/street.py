@@ -69,7 +69,7 @@ rest = AREA.difference(unary_union([rd, side, green, beds, taken])).difference(B
 for q in done: lay(q[0], q[1], q[3], q[2])
 redz = LineString([wp(1276, 948), wp(1210, 980)]).buffer(1.75, cap_style=2).intersection(big)   # 병원 앞 붉은 노인보호구역 길
 lay('g_asph', big.difference(redz), LOW, (.80, .79, .84)); lay('g_asph', redz, LOW, (.78, .36, .36)); lay('g_asph', small, 0, (.94, .93, .97)); lay('g_pave', side.difference(edge), 0, (1.0, .97, .95)); lay('g_brick', edge, 0, (1.15, 1.05, 1.02)); lay('g_conc', inapt, 0, (.92, .92, .95)); lay('g_pave', shopz, 0, (.92, .93, .97)); lay('g_grass', unary_union([green, beds]), 0)
-bl = big.boundary.difference(small.buffer(.04)); strips(bl.intersection(AREA), LOW - .01, .018, .085, '#b9b4b2'); strips(big.boundary.intersection(small.buffer(.06)).intersection(AREA), LOW - .01, .002, .05, '#5c5a66')   # 턱: 작은 길 어귀는 뺌
+big = only_poly(big); bl = big.boundary.difference(small.buffer(.04)); strips(bl.intersection(AREA), LOW - .01, .018, .085, '#b9b4b2'); strips(big.boundary.intersection(small.buffer(.06)).intersection(AREA), LOW - .01, .002, .05, '#5c5a66')   # 턱: 작은 길 어귀는 뺌
 # ── 건널목 그리기 ──
 for p, u, hw, r, c in XS:
     B2 = hw > 1.1; n = (-u[1], u[0]); yl = math.dist(p, H) < 6 or math.dist(p, A) < 4.5 and B2; k = int(hw * 2 / .37); y = Y if B2 else .012; ln2 = 1.5 if B2 else 1.1
