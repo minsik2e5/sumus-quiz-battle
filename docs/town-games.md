@@ -27,34 +27,39 @@
 
 숨은 것은 새지 않게: 숨은 좀비처럼 모두가 알면 안 되는 것은 `me` 로 그 폰에만 보낸다(명단·단계·위치 소식에 넣지 않고, 테스트로 확인한다).
 
-## 폰: `townPlay(G)` (`/town-play.js`)
-공용 틀이 하는 것: 왼쪽 끌기 걷기·오른쪽 끌기 둘러보기·단추 둘·내 움직임과 벽·뒤따라가는 카메라·작은 지도·길 안내 화살표·불러오기와 느린 폰 대비(지도 화면)·글자 칸·심장 소리와 붉은 가장자리·튜토리얼 끼워 넣기.
+## 폰: `const K = townPlay(G)` (`/town-play.js`, 본보기 `public/zt-play.js`)
+공용 틀이 하는 것: 왼쪽 끌기 걷기·오른쪽 끌기 둘러보기·단추 둘·내 움직임과 벽·뒤따라가는 카메라·작은 지도(내가 보는 쪽이 위)·길 안내 화살표·불러오기와 느린 폰 대비(지도 화면)·글자 칸·심장 소리와 붉은 가장자리·튜토리얼과 소리 끼워 넣기. html 은 `zt-play.html` 을 그대로 베껴 스크립트 두 줄만 바꾼다. 모양은 `town.css`(쫓는 쪽 색은 `:root{--side-bg --side-ink --side-btn --side-lip --side-glow --side-cap}` 로 바꿈).
+```
+kind, no, title, emoji, goText, map(ZT·CR), dust, endBig, endLine, endFirst
+lobby() → 대기실 카드 html · rest(p, 이번 판 점수, 지금까지) → 쉬는 시간 카드 html
+onPhase(p, prev, t) · onRound(p, t, 다시들어옴) 새 판 · onMe(d, t, first) · extra(w) 위치 소식의 덧붙인 값 · e(d, t) 소식 · loaded(K)
+state(f) → 'h' 쫓기는 쪽 · 'z' 쫓는 쪽 · 't' 못 움직임 · 'e' 구경       K.me.st 에 담김 (K.me.f = 내 표시 비트)
+speed(p, t) → 빠르기(구르기 배수 빼고) · walls(me, x0, z0) → 벽을 지난 뒤 자리를 더 막을 때(감옥 울타리). me.x/z 를 고침
+dash(t) → {n: '구르기', cd: 6000, side: 0} · {n: '두드리기', tap(t)} · null · skill(t) → {n: '연막', left: 남은 ms, cd, off} 또는 null, onSkill(t)
+look(id, f, t) → 차림 번호: 0 그대로 · 1 좀비 · 2 경찰 · 3 도둑   → 엔진의 w.look 에 담김(1 이면 w.zom 도 1)
+guide(p, t) → [{key, x, z, n: '스위치', c: '#ffd23f', near: 1.7, bias, move, far}, …] 또는 null. 가장 가까운 곳으로 안내. 움직이는 사람은 move: 1. 고른 것이 K.guide (+ d 남은 거리, dir)
+hud(p, t) → {role, side, icons: [1, 1, 0], say: html, left: 남은 ms, count: 초만 크게, warn, danger: 0~1}
+dots(p, eye) → 작은 지도의 사람들. 보통은 K.dots(p, eye, {see: 18, prey: 26, mate: 40, all: (id, e) => 멀어도 보일지}) · dot(e, id) → {k, c 색, e 테두리}(빔과 같은 모양)
+marks(p, t) → {sw, bus, items: [{x, z, t: '💎', c, e, r, p: 고리 0~1, area: 둘레, edge: 1 지도 밖이면 가장자리에, blink}]}
+place(p, X) 단계가 바뀔 때 물건 놓기 · draw(X, p, t, T, dt, eye) 매 장면 · dark(p, t) → 어둠 0~1
+```
+`K`: `me {x, z, yaw, st, f, v, cd, stun}` · `S.map`(모두의 자리 id → {x, z, yaw, v, f}) · `E`(엔진) · `X`(엔진의 게임 물건) · `W`(벽·길) · `M`(town.json) · `toast(html, ms)` · `nm(id)` · `act(k, 값)` · `cool(ms)` 구르기 다시 쓰기까지 · `fx(id, 'turn'|'roll'|'lunge', ms)` · `puff(x, y, z, 색, 개수, 세기, ms, 크기)` · `blink(at, t)` 정전 깜빡임 · `ago(d)` → '25m' · `endAt` · `goAt`(숨는 시간 끝).
+`K.snd(이름, 값)`(소리를 냈으면 참 → `K.snd('catch') || PK.sfx('great')`), `K.card({side, title, lines, cls, sub})` 역할 카드, `K.hint(이름, 글)` 처음 한 번 도움말은 ⑦의 모듈이 채운다(없으면 기본 동작).
 
-게임이 넘기는 것 `G`:
+## 빔: `const K = townHost(G)` (`/town-host.js`, 본보기 `public/zt-host.js`)
+공용 틀이 하는 것: 대기실·설정(「첫 판 연습」 줄은 저절로 붙음)·중계 카메라(추격 고르기, 건물에 안 가리는 각도, 가린 건물 뚫기)·전체 지도·소식 줄·결과·튜토리얼 건너뛰기 단추.
 ```
-kind, no, title, emoji, goText, map(ZT·CR), endBig, endLine, endFirst
-lobby() → 대기실 카드 html · rest(p) → 쉬는 시간 카드 html
-onPhase(p, prev, t) · onMe(d, t) · e(d, t)            소식 처리
-state(f) → 'h' 쫓기는 쪽 · 'z' 쫓는 쪽 · 't' 못 움직임 · 'e' 구경       K.me.st 에 담김
-speed(p, t) → 빠르기(구르기 배수 빼고) · walls(me) → 자리를 더 막을 때(감옥 울타리)
-dash() → {n: '구르기', cd: 6000, side: 0} 또는 null · skill() → {n: '연막', cd, left} 또는 null, onSkill()
-look(id, f, t) → 차림 번호: 0 그대로 · 1 좀비 · 2 경찰 · 3 도둑
-guide(p, t) → [{key, x, z, n: '스위치', c: '#ffd23f', near: 1.7}, …] 갈 만한 곳들(가장 가까운 곳으로 안내) 또는 null
-hud(p, t) → {role, side, icons: [1, 1, 0], say: html, left: 남은 ms, warn, danger: 0~1}
-dots(p, eye) → 작은 지도에 찍을 사람들 · marks(p, t) → 작은 지도에 그릴 물건들
-draw(X, p, t, T, dt, eye) → 매 장면 물건 그리기 · dark(p, t) → 어둠 0~1
+kind, no, title, emoji, cfgKey, defaults, settings, summary, how, startLabel, goText, map · onPhase · onRound · extra · e · place · draw · dark · dot · marks · look 은 폰과 같음
+shots(p, t, A, B, want, b) → 비출 장면 또는 null. A = 쫓기는 쪽, B = 쫓는 쪽 [{id, x, z, yaw, f}], want = 새 장면을 고를 때인지, b = 가장 가까운 추격 {d, h, z}. {…, now: 1} 이면 want 가 아니어도 바꿈
+hideShot(p, t, A, B) → 숨는 10초의 장면(없으면 흩어지는 모습) · work(id) → 일하는 장면의 글
+top(p, t) → {left, count, warn, a: '사람 5', b: '좀비 2', icons: [1, 0]} · sum(p) → 판 끝 카드 html · end(result) → HK.ceremony 값
 ```
-돌려받는 `K`: `me {x, z, yaw, st, v, cd}` · `S`(모두의 자리) · `E`(엔진) · `X`(엔진의 게임 물건) · `W`(벽·길) · `M`(town.json) · `toast(html, ms)` · `nm(id)` · `act(k, 값)` · `cool(ms)`.
+장면 `K.cut({k: 'look' 한 사람 · 'spot' 자리 · 'sky' 높이서 · 'chase' 추격, id, by, x, z, ms, D 거리, el 각, hole, cap})`. `K`: `S · E · X · W · M · cam · view · near(d) · tip(html, ms) · feed(html) · names([id…], n) · nm · esc · shake() · fx · puff · blink · snd`.
 
-## 빔: `townHost(G)` (`/town-host.js`)
-공용 틀이 하는 것: 대기실·설정·중계 카메라(추격 고르기, 건물에 안 가리는 각도, 가린 건물 뚫기)·전체 지도·소식 줄·결과.
-```
-kind, no, title, emoji, cfgKey, defaults, settings, summary, how, startLabel, goText, map
-onPhase(p, prev, t) · e(d, t)
-shots(p, t, A, B) → 먼저 비출 장면 {k, x, z, id, by, ms, D, el, cap} 또는 null     A = 쫓기는 쪽, B = 쫓는 쪽 [{id, x, z, yaw, f}]
-top(p, t) → {left, warn, a: '사람 5', b: '좀비 2', icons: [1, 0]}
-look, draw, dark, marks 는 폰과 같음 · sum(p) → 판 끝 카드 html · end(result) → HK.ceremony 값
-```
+## 끼워 넣는 모듈 (⑦)
+틀이 `/town-tut.js`(`tutPlay(K, G)`·`tutHost(K, G)`)와 `/town-snd.js`(`sndPlay`·`sndHost`)를 스스로 불러온다(없으면 그냥 지나감). 모듈은 `K.use({…})` 로 붙는다: `phase(p, prev, t)` · `round(p, t, again)` · `me(d, t)` · `e(d, t)`(연습 소식 `{k: 'tut', id, i}` 포함) · `frame(p, t, dt, T)` · `draw(X, p, t, T, dt, eye)` · `dash(t)` · `loaded()`.
+- 폰에서 연습 동안에는 게임의 `guide · hud · marks` 대신 모듈의 것을 쓴다. `K.tut {on, try, at 따라 하기 시작, left 끝, p}`, `K.turned`(둘러본 만큼), `K.want`(지금 끄는 쪽), 화면에 덮을 것은 `#over` 안에. `camera(p, t, dt, T)` 가 참이면 카메라를 모듈이 움직임.
+- 빔의 `frame` 은 `{solo: 1 학생 캐릭터 숨김, camera: 1 카메라(K.E.cam)를 내가 움직임, dark: 0~1, tags}` 를 돌려줄 수 있다. 배우는 `K.E.person('~이름', {name, spec})` 처럼 id 가 `~` 로 시작하면 틀이 건드리지 않는다. `shots(…)` 는 게임 것보다 먼저 묻는다. `tut()` 이 참이면 기본 안내 줄을 안 띄운다.
 
 ## 첫 판 튜토리얼 (⑦이 화면, 서버는 다 됨)
 설정 `tut`: `first`(기본, 이 방에서 처음 할 때만) · `on` · `off`. 판이 시작되면 `phase: 'play', sub: 'tut'` 가 되고 단계 소식에 `tut {show, showMs, tryIn, left, steps, n, done, by[], over}` 가 실린다.
