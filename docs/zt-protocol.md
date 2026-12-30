@@ -2,7 +2,7 @@
 
 시험판(`games.js` 의 `beta: true`)이라 홈 타일에는 없고 머리 줄 「맛보기」에서 고른다. 공용 틀은 `docs/minigame-protocol.md`. 둥근 섬에서 하는 좀비 섬(`/zb`)과 규칙은 비슷하지만 따로 도는 게임이다.
 
-파일: 서버 `zt.js` · 지도와 숫자 `public/zt-map.js`(ZT, 서버·폰·빔이 같이 씀) · 3D 엔진 `public/zt-3d.js`(`/walk` 도 씀) · 화면 `public/zt-host.html`+`zt-host.js`, `public/zt-play.html`+`zt-play.js` · 구운 동네 `public/img/town/`(`node tools/sian/zombie/town/bake.js <port>`)
+파일: 서버 `zt.js` · 지도와 숫자 `public/zt-map.js`(ZT, 서버·폰·빔이 같이 씀) · 3D 엔진 `public/zt-3d.js`(`/walk` 도 씀) · 화면 `public/zt-host.html`+`zt-host.js`, `public/zt-play.html`+`zt-play.js`(조작·카메라·지도는 공용 틀 `town-play.js`·`town-host.js`, 약속은 `docs/town-games.md`) · 구운 동네 `public/img/town/`(`node tools/sian/zombie/town/bake.js <port>`)
 
 ## 한 판
 1. 숨는 10초(`sub: 'hide'`): 숨은 좀비(대여섯에 한 명)는 자기 폰에만 뜸. 스위치는 아직 안 켜짐
