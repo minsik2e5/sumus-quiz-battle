@@ -7,7 +7,7 @@ set -eo pipefail; H=$(cd "$(dirname "$0")" && pwd); R=$(cd "$H/../../.." && pwd)
 step() { case $1 in
   cells) node --no-warnings data.mjs "$W"; for g in wall win shop sign misc tile area; do for ((i = 0; i < N; i++)); do TH=1 "$PY" cells.py "$W" $g $i/$N 2>&1 | { grep -E 'Error|Trace|line [0-9]' || true; } & done; wait; done ;;
   build) node --no-warnings data.mjs "$W"; "$PY" town.py "$W" 2>&1 | { grep -vE '^$|Warning' || true; }; "$PY" pack.py "$W" "$W/out" ;;
-  light) (TH=$(((N + 1) / 2)) "$PY" light.py "$W" face ${SP[0]} 2>&1 | { grep -E '빛|Error|line' || true; } & TH=$(((N + 1) / 2)) "$PY" light.py "$W" ground ${SP[1]} ${SP[2]} 2>&1 | { grep -E '빛|Error|line' || true; } & wait) ;;
+  light) (TH=$(((N + 1) / 2)) "$PY" light.py "$W" face ${SP[0]} 2>&1 | { grep -E '빛|Error|line' || true; } & TH=$(((N + 1) / 2)) "$PY" light.py "$W" ground ${SP[1]} ${SP[2]} 2>&1 | { grep -E '빛|Error|line' || true; } & wait); "$PY" denoise.py "$W" 2>&1 | { grep -E '잡음|Error|line [0-9]' || true; } ;;
   out) "$PY" export.py "$W" "$W/out"; node --no-warnings routes.mjs "$W/out/town.json"; D=$R/public/img/town2; [ -n "$FULL" ] || D=$D-${NAME:-${ONLY:-test}}; mkdir -p "$D"; cp "$W"/out/* "$D/"; echo "넣은 곳 $D" ;;
   all) step cells; step build; step light; step out ;;
   esac; echo "[$1] $((SECONDS - T0))초"; }
