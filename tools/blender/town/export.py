@@ -37,7 +37,9 @@ nq = np.round(n * 6).astype(np.int64) + 8; part = join(PKY * 7919 ^ ((nq[..., 0]
 S = np.where(big, size(phi - plo)[part], size(ext)[comp]); mid = np.where(big[:, None], (plo + phi)[part] / 2, (lo + hi)[comp] / 2); S = np.where(big & (~isflat | (E > .5)), 99, S); grp = np.where(big, part, comp + part.max() + 1)
 
 # ── 나무: 둥근 덩어리가 겹친 무리를 멀리서는 낮은 덩어리 하나로 ──
-es = np.sort(ext, 1); isball = (cnt >= 40) & (es[:, 2] > .45) & (es[:, 2] < 5) & (es[:, 0] > es[:, 2] * .5); bi = np.flatnonzero(isball); bc = (lo + hi)[bi] / 2; br = ext[bi] / 2; par = list(range(len(bi)))
+def round_(g, c, h):   # 정말 공처럼 생겼나: 꼭짓점이 타원 껍질에서 고르게 붙어 있는 것만(나무 머리 .13 아래. 아치·계단·상자·고리는 그보다 커서 멀리서도 제 모양대로)
+    r = np.linalg.norm((P - c[g][:, None]) / np.maximum(h, 1e-6)[g][:, None], axis=2); n = np.bincount(g); m = np.bincount(g, r.mean(1)) / n; return (np.sqrt(np.maximum(0, np.bincount(g, (r * r).mean(1)) / n - m * m)) < .138) & (m > .8) & (m < 1.15)
+es = np.sort(ext, 1); isball = (cnt >= 40) & (es[:, 2] > .45) & (es[:, 2] < 5) & (es[:, 0] > es[:, 2] * .5) & round_(comp, (lo + hi) / 2, ext / 2); bi = np.flatnonzero(isball); bc = (lo + hi)[bi] / 2; br = ext[bi] / 2; par = list(range(len(bi)))
 def find(a):
     while par[a] != a: par[a] = par[par[a]]; a = par[a]
     return a
