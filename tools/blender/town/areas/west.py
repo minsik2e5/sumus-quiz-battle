@@ -27,7 +27,9 @@ class Wl:
     def wall(s, x0, x1, y0, y1, o=0, cell=0, tint=None, step=2.5):   # 벽 바탕: 무늬가 있으면 무늬 칸마다, 없으면 매끈한 점토
         cell = s.cell if cell == 0 else cell; tint = s.tint if tint is None else tint
         if x1 - x0 < .004 or y1 - y0 < .004: return
-        if not cell: n = max(1, math.ceil((x1 - x0) / step)); [s.q(x0 + (x1 - x0) * i / n, x0 + (x1 - x0) * (i + 1) / n, y0, y1, o, tint=tint) for i in range(n)]; return
+        if not cell:
+            if y1 - y0 > 1.3: m = math.ceil((y1 - y0) / 1.2); [s.wall(x0, x1, y0 + (y1 - y0) * i / m, y0 + (y1 - y0) * (i + 1) / m, o, None, tint, 1.5) for i in range(m)]; return
+            n = max(1, math.ceil((x1 - x0) / (step if y1 - y0 < .5 else 1.5))); [s.q(x0 + (x1 - x0) * i / n, x0 + (x1 - x0) * (i + 1) / n, y0, y1, o, tint=tint) for i in range(n)]; return
         tw, th = C[cell]['w'], C[cell]['h']; ys = [y0] + [GF + k * th for k in range(math.floor((y0 - GF) / th) + 1, math.ceil((y1 - GF) / th)) if y0 + 1e-6 < GF + k * th < y1 - 1e-6] + [y1]; xs = [x0] + [k * tw for k in range(math.floor(x0 / tw) + 1, math.ceil(x1 / tw)) if x0 + 1e-6 < k * tw < x1 - 1e-6] + [x1]
         for y, Y in zip(ys, ys[1:]):
             v = ((y - GF) / th + 1e-7) % 1
@@ -54,7 +56,7 @@ def hoop(w, x, y, r0, r1, o0, o1, tint, em=0, n=12, n0=0, n1=None):   # 둥근 �
 ROOM = {'gym', 'pc', 'kara', 'bill', 'dance', 'desk', 'clinic', 'office', 'cafe', 'pool', 'piano', 'taek'}
 def pick(kind, W, r, lit):   # → 조각 이름, 밝기
     on = r.random() < lit
-    if kind in ROOM: return ('m_west_w_' + kind, .95) if r.random() < lit + .3 else ('b_%s0%d' % (W.get('fr', 'w'), r.randrange(2)), 0)
+    if kind in ROOM: return ('m_west_w_' + kind, .95) if r.random() < lit + .22 else ('b_%s0%d' % (W.get('fr', 'w'), r.randrange(2)), 0)
     if kind in ('hotel',): return f'm_west_w_h{r.randrange(2) if on else 2}', .95 if on else 0
     if kind == 'bal': return f'p_{int(on)}{r.randrange(4 if on else 3)}', .92 if on else 0
     k = 'b' if kind in ('bay', 'strip') else 'a'; return f'{k}_{W.get("fr", "w")}{int(on)}{r.randrange(3 if on else 2)}', .92 if on else 0
@@ -93,7 +95,7 @@ def floor(w, x0, x1, y, top, kind, W, r, fl, ban, near, tint, frame=None, c2=Non
         ce, em = pick(kind, W, r, lit); uv = (0, 0, 1, 1); jl = i and O[i - 1][1] > a - .01; jr = i + 1 < len(O) and O[i + 1][0] < b + .01
         if kind == 'tall': ce, em = (f'g_{int(em == 0)}{0 if em else 3}', .9); uv = (.03, .5, .5, 1)
         w.q(a, b, yy, yy + hh2, -dp, ce, uv, em=em); w.recess(a, b, yy, yy + hh2, dp, mul(tint, .8), ('l' if jl else '') + ('r' if jr else '') + ('b' if fl > 4 else ''))
-        if em and near: glow(w.p((a + b) / 2, yy + hh2 / 2, .06), (b - a, hh2), w.n, norm(C[ce]['avg']) if kind in ROOM else (1, .74, .44), .55 if fl > 2 else .8)
+        if em and near: glow(w.p((a + b) / 2, yy + hh2 / 2, .06), (b - a, hh2), w.n, norm(C[ce]['avg']) if kind in ROOM else (1, .74, .44), .38 if fl > 2 else .55)
         if kind == 'bal':   # 앞으로 나온 베란다
             cc = c2 or trim; w.bar(a - .06, b + .06, y + .0, y + .08, 0, .4, '#e8e6e0', skip=''); w.bar(a - .06, b + .06, y + .08, y + .4, .35, .4, cc, skip='b'); g.face([w.p(b + .06, y + .08, .35), w.p(a - .06, y + .08, .35), w.p(a - .06, y + .4, .35), w.p(b + .06, y + .4, .35)], tint=mul(cc, .8)); [w.bar(x, x + .05, y + .08, y + .4, 0, .36, cc, skip='bfk') for x in (a - .06, b + .01)]; r.random() < .3 and fl < 7 and w.bar(b - .5, b - .1, y + .1, y + .42, .02, .3, '#d8dad8', skip='bk'); continue
         if frame: t = .09; f = frame; w.bar(a - t, b + t, yy + hh2, yy + hh2 + t, 0, .11, f); w.bar(a - t, b + t, yy - t, yy, 0, .11, f); w.bar(a - t, a, yy, yy + hh2, 0, .11, f, skip='tb'); w.bar(b, b + t, yy, yy + hh2, 0, .11, f, skip='tb')
@@ -130,13 +132,15 @@ def awning(w, a, b, col, kind, lit=1):
         g.face([w.p(a, .92, .48), w.p(a, 1.2, .02), w.p(a, .92, .02)], tint=col); g.face([w.p(b, .92, .02), w.p(b, 1.2, .02), w.p(b, .92, .48)], tint=col); g.face([w.p(b, .92, .48), w.p(a, .92, .48), w.p(a, 1.18, .02), w.p(b, 1.18, .02)], tint=mul(col, .7), em=.5); return
     for i in range(n): u, v = a + (b - a) * i / n, a + (b - a) * (i + 1) / n; c = col if i % 2 else (.9, .87, .8); g.face([w.p(u, y2, o2), w.p(v, y2, o2), w.p(v, y1, .02), w.p(u, y1, .02)], tint=c); w.q(u, v, y2 - .1, y2, o2, tint=c)
     g.face([w.p(b, y2, o2), w.p(a, y2, o2), w.p(a, y1, .02), w.p(b, y1, .02)], tint=mul(col, .75), em=.5)
+LANE = unary_union([(lambda a, b, u: LineString([(a[0] - u[0] * 1.6, a[1] - u[1] * 1.6), (b[0] + u[0] * 1.6, b[1] + u[1] * 1.6)]).buffer(w, cap_style=2))(wp(*a), wp(*b), dirv(wp(*a), wp(*b))) for a, b, w in (   # 늘 비워 두는 길목(골목 한가운데와 양 끝)
+    ((763.7, 277.9), (834.5, 422.1), .85), ((1080, 308.2), (994, 432.2), .85), ((766.2, 885.2), (682.7, 1007.6), .85), ((616.9, 352.3), (692.8, 500.6), .85), ((1216.6, 386.7), (1120.5, 528.4), .85), ((670.1, 820.4), (631.1, 881.6), .85), ((586, 467), (804.2, 359.9), .95), ((1035.5, 371.5), (1234.4, 504.6), .95), ((566.3, 838.1), (832, 1014.2), .95))])
 def pot(x, z, k=1, c='#c8744c', leaf='#5a9a58', seed=0): g.lathe((x, 0, z), [(.09 * k, 0), (.13 * k, .2 * k), (.1 * k, .19 * k)], 7, c); g.ball((x, .34 * k, z), (.19 * k, .2 * k, .19 * k), leaf, 0, 7, 5, bump=.12, seed=seed)
 def round_sign(w, x, y, ic, o=.42, r=.27):   # 벽에서 직각으로 나온 둥근 그림 간판
     n = 14; P = [(math.cos(2 * math.pi * i / n), math.sin(2 * math.pi * i / n)) for i in range(n)]; ce = 'm_west_i_' + ic
-    for s in (-1, 1): X = x + s * .05; V = [w.p(X, y + b * r, o + a * r * s) for a, b in P]; g.face(V if s < 0 else V, ce, [(.5 + a * .47, .5 + b * .47) for a, b in P], (1, 1, 1), 1.0) if 0 else [g.face([w.p(X, y, o), V[i], V[(i + 1) % n]][::1 if s > 0 else 1], ce, [(.5, .5), (.5 + (P[i][0]) * .47, .5 + P[i][1] * .47), (.5 + (P[(i + 1) % n][0]) * .47, .5 + P[(i + 1) % n][1] * .47)], (1, 1, 1), 1.0) for i in range(n)]
-    for i in range(n): a, b = P[i], P[(i + 1) % n]; q = lambda c, X: w.p(X, y + c[1] * r, o + c[0] * r); g.face([q(a, x - .05), q(b, x - .05), q(b, x + .05), q(a, x + .05)], tint='#f4f0e8', em=.5); g.face([q(a, x + .05), q(b, x + .05), q(b, x - .05), q(a, x - .05)], tint='#f4f0e8', em=.5)
+    for s in (-1, 1): X = x + s * .05; V = [w.p(X, y + b * r, o - a * r * s) for a, b in P]; [g.face([w.p(X, y, o), V[i], V[(i + 1) % n]], ce, [(.5, .5), (.5 + P[i][0] * .47, .5 + P[i][1] * .47), (.5 + P[(i + 1) % n][0] * .47, .5 + P[(i + 1) % n][1] * .47)], (1, 1, 1), 1.0) for i in range(n)]
+    for i in range(n): a, b = P[i], P[(i + 1) % n]; q = lambda c, X: w.p(X, y + c[1] * r, o + c[0] * r); g.face([q(a, x - .05), q(a, x + .05), q(b, x + .05), q(b, x - .05)], tint='#f4f0e8', em=.5)
     w.bar(x - .02, x + .02, y - .02, y + .02, 0, .16, '#4a4a56', skip='f'); glow(w.p(x, y - .2, o), (.4, .3), DN, (1, .85, .65), .8)
-def bays(w, a, b, cell, W, near, e=2.4, h=1.08, dp=.16, open_=0):   # 가게 유리 한 칸씩
+def bays(w, a, b, cell, W, near, e=1.45, h=1.08, dp=.16, open_=0):   # 가게 유리 한 칸씩
     k = max(1, round((b - a) / 2.05)); bw = (b - a) / k; bt = lin(W.get('base', W['trim'])); col = norm(C[cell]['avg'])
     for j in range(k):
         x0 = a + j * bw; p, q = x0 + .09, x0 + bw - .09; fw = (q - p) / 1.95; uv = (0, 0, 1, 1) if fw > .7 else ((max(0, 1 - fw * 1.12), 0, 1, 1) if cell[:2] == 'h_' or not open_ else (0, 0, min(1, fw * 1.1), 1)); w.wall(x0, p, 0, h, cell=None, tint=bt); w.wall(q, x0 + bw, 0, h, cell=None, tint=bt); w.q(p, q, 0, h, -dp, cell, uv, em=1.0); w.recess(p, q, 0, h, dp, mul(bt, .9), 'b'); glow(w.p((p + q) / 2, .6, .08), (q - p, .95), w.n, col, e * 1.25)
@@ -146,14 +150,14 @@ def shopfront(w, sd, W, near, r, x0=0, x1=None):
     w.wall(x0, x1, 1.08, GF, cell=None, tint=bt); x = x0
     for i, q in enumerate(Sx):
         t, bg, fg, w0 = q[:4]; o = q[4] if len(q) > 4 else {}; ww = w0 / tot * L; a, b = x + .05, x + ww - .05; m = (a + b) / 2; ce = ckey(o['k']) if o.get('k') else KD.get(t, 'h_eat'); bays(w, x, x + ww, ce, W, near, open_=o.get('st', 0)); sc = SG.get((t, bg, fg, 0)); st = o.get('t') or (['box', 'box', 'plate'][r.randrange(3)]); y0 = 1.16 if not o.get('aw') else 1.22; sh = .46 if not o.get('aw') else .4
-        if o.get('aw'): awning(w, a, b, o['aw'], 'barrel' if (i + int(abs(w.ang))) % 2 else 'stripe'); glow(w.p(m, .95, .3), (ww * .8, .3), DN, WARM, 2.2)
+        if o.get('aw'): awning(w, a, b, o['aw'], 'barrel' if (i + int(abs(w.ang))) % 2 else 'stripe'); glow(w.p(m, .95, .3), (ww * .8, .3), DN, WARM, 1.3)
         if st == 'wood': w.bar(a, b, y0, y0 + sh, 0, .1, '#6a4028', cell='t_west_slat', ct=(.75, .62, .55), cem=0); [(w.bar(e - .025, e + .025, y0 + sh - .06, y0 + sh, .1, .3, '#3a2a24', skip='k'), g.ball(w.p(e, y0 + sh - .13, .28), .07, '#ffe2a0', 1.7, 7, 5)) for e in (a + .2, b - .2)]
         else: w.bar(a, b, y0, y0 + sh, 0, .13 if st == 'box' else .07, bg, .62 if st == 'box' else .5, 'b' if o.get('aw') else '')
         if sc: cw, ch = C[sc]['w'], C[sc]['h']; k = min(1.08, (b - a - .06) / cw, (sh - .03) / ch); w.q(m - cw * k / 2, m + cw * k / 2, y0 + sh / 2 - ch * k / 2, y0 + sh / 2 + ch * k / 2, .137 if st == 'box' else .106 if st == 'wood' else .077, sc, em=1.05)
-        glow(w.p(m, y0 + .2, .2), (ww * .9, .4), w.n, mix(bg, '#ffffff', .3), 1.4); st != 'wood' and not o.get('aw') and (w.bar(a + .05, b - .05, y0 - .05, y0 - .02, .03, .09, '#ffe6b0', 1.5, skip='lrt'), glow(w.p(m, y0 - .07, .22), (ww * .85, .22), DN, WARM, 1.7))
+        glow(w.p(m, y0 + .2, .2), (ww * .9, .4), w.n, mix(bg, '#ffffff', .3), 1.0); st != 'wood' and not o.get('aw') and (w.bar(a + .05, b - .05, y0 - .05, y0 - .02, .03, .09, '#ffe6b0', 1.5, skip='lrt'), glow(w.p(m, y0 - .07, .22), (ww * .85, .22), DN, WARM, 1.1))
         if near:
             if o.get('i'): round_sign(w, b - .1 if i % 2 else a + .1, 1.98 if not o.get('aw') else 2.02, o['i'])
-            if t in ('약국', '카페', '빵집', '미용실', '서점', '스터디카페', '꽃집', '은행') and ww > 1.2: p = w.at(a + .12, .26); pot(*p, .95, r.choice(['#c8744c', '#e8dcc8', '#5a6a7a']), r.choice(['#5a9a58', '#4a8a62', '#78a84a']), i); solid('c', *p, .13)
+            if t in ('약국', '카페', '빵집', '미용실', '서점', '스터디카페', '꽃집', '은행') and ww > 1.2: p = w.at(a + .12, .26); LANE.distance(Point(p)) > .5 and pot(*p, .95, r.choice(['#c8744c', '#e8dcc8', '#5a6a7a']), r.choice(['#5a9a58', '#4a8a62', '#78a84a']), i); solid('c', *p, .13)
             if t in ('편의점', '문구점') and ww > 1.5: p = w.at(b - .36, .25); v = r.randrange(2); w.bar(b - .64, b - .08, 0, 1.0, .06, .44, ['#b8302a', '#2a5ab0'][v], skip='bk', cell=f'm_vend{v}', cem=1.0); sbx(*p, .56, .42, w.ry); glow(w.p(b - .36, .65, .5), (.5, .5), w.n, (.85, .95, 1), 2.2)
             if t in ('카페', '분식', '국수', '치킨', '고깃집', '만화카페', '호프') and ww > 1.3: p = w.at(a + .42, .62); e = {'카페': 1, '만화카페': 1, '분식': 2}.get(t, 0); f2 = w.ry + r.uniform(-.3, .3); g.box((p[0], 0, p[1]), (.38, .58, .1), f2, '#6a4428', cells={'f': (f'm_west_menu{e}', .8), 'k': (f'm_west_menu{e}', .8)}); solid('c', *p, .18)
             if o.get('st') and ww > 1: p = w.at(m, .42); n = max(1, int((ww - .2) / .62)); [(w.bar(m - n * .31 + j * .62 + .03, m - n * .31 + j * .62 + .59, 0, .34, .2, .6, '#a87444', cell='m_crate', skip='bk'), [g.ball(w.p(m - n * .31 + j * .62 + .14 + c * .17, .37, .32 + d * .17), .085, ['#e84030', '#ffb03c', '#8ac84a', '#f2d84a', '#b85ac0', '#ff8a6a'][(j + i) % 6], 0, 6, 4) for c in range(3) for d in range(2)]) for j in range(n)]; sbx(*p, n * .62, .44, w.ry)
@@ -173,9 +177,9 @@ def base1(w, sd, W, near, r, gap):
             if k == 'mart': c = ['h_cvs', 'h_lobby', 'm_west_s_veg', 'h_lobby'][i % 4]
             if k == 'bank' and i % 2: c = 'h_lobby'
             if k == 'show' and i % 2: c = 'm_west_tv'
-            wall(i * L / q, m - ww / 2, 0, 1.1); wall(m + ww / 2, (i + 1) * L / q, 0, 1.1); w.q(m - ww / 2, m + ww / 2, .0, 1.1, -.16, c, em=1.0); w.recess(m - ww / 2, m + ww / 2, 0, 1.1, .16, mul(bt, .9), 'b'); glow(w.p(m, .6, .08), (ww, 1), w.n, norm(C[c]['avg']), 3)
+            wall(i * L / q, m - ww / 2, 0, 1.1); wall(m + ww / 2, (i + 1) * L / q, 0, 1.1); w.q(m - ww / 2, m + ww / 2, .0, 1.1, -.16, c, em=1.0); w.recess(m - ww / 2, m + ww / 2, 0, 1.1, .16, mul(bt, .9), 'b'); glow(w.p(m, .6, .08), (ww, 1), w.n, norm(C[c]['avg']), 1.8)
         if k in ('hall', 'hosp', 'er', 'grand', 'mart', 'kino', 'bank'):   # 앞으로 나온 지붕 + 밑등
-            a, b = (L * .12, L * .88) if L > 4 else (.05, L - .05); d = .95 if k != 'kino' else 1.1; y0 = 1.2 if k != 'kino' else 1.62; c = '#ffffff' if k in ('hall', 'hosp', 'bank') else R_ if (R_ := {'er': '#e02c3c', 'grand': '#2a3a6a', 'mart': '#e23b3b', 'kino': '#8c1c34'}[k]) else 0; w.bar(a, b, y0, y0 + (.14 if k != 'kino' else .5), 0, d, c, skip='k'); w.bar(a + .1, b - .1, y0 - .02, y0, .1, d - .1, '#fff2cc', 1.6, skip='tlrf'); glow(w.p((a + b) / 2, y0 - .05, d * .5), (b - a - .3, d * .7), DN, (1, .86, .6), 3.2)
+            a, b = (L * .12, L * .88) if L > 4 else (.05, L - .05); d = .74 if k != 'kino' else 1.0; y0 = 1.2 if k != 'kino' else 1.62; c = {'hall': W['trim'], 'hosp': '#8ad0cc', 'bank': '#c4ccd8'}[k] if k in ('hall', 'hosp', 'bank') else R_ if (R_ := {'er': '#e02c3c', 'grand': '#2a3a6a', 'mart': '#e23b3b', 'kino': '#8c1c34'}[k]) else 0; w.bar(a, b, y0, y0 + (.14 if k != 'kino' else .5), 0, d, c, skip='k'); n = max(2, round((b - a) / .42)); k != 'kino' and [w.bar(a + (b - a) * i / n - .02, a + (b - a) * i / n + .02, y0 + .14, y0 + .175, .02, d - .03, lt(c, .35), skip='kb') for i in range(1, n)]; k != 'kino' and w.bar(a - .03, b + .03, y0 + .02, y0 + .19, d - .03, d + .02, lt(c, .5), skip='k'); w.bar(a + .1, b - .1, y0 - .02, y0, .1, d - .1, '#fff2cc', 1.6, skip='tlrf'); glow(w.p((a + b) / 2, y0 - .05, d * .5), (b - a - .3, d * .7), DN, (1, .86, .6), 1.9)
             if k in ('grand', 'er', 'hosp'): [(g.tube(w.p(x, 0, d - .12), w.p(x, y0, d - .12), .05, .05, 8, '#e8d8a8' if k == 'grand' else '#e8ecee', cap=False), solid('c', *w.at(x, d - .12), .08)) for x in (a + .15, b - .15)]
             if k == 'kino': w.q(a + .05, b - .05, y0 + .02, y0 + .48, d + .01, 'm_west_now', em=1.1); n = max(2, int(L / 1.15)); [(w.bar(x - .43, x + .43, .06, 1.27, -.02, .06, '#ffc85a', .3), w.cellq(f'm_west_mv{i % 4}', x, .665, .78, 1.12, .066, 1.0)) for i, x in enumerate([L / q * j for j in range(1, q)])]
             if k == 'er': w.bar(L * .3, L * .7, 1.42, 1.86, .3, .4, '#e02c3c', 1, 'k', 'm_west_er', 1.2); glow(w.p(L / 2, 1.5, .8), (1.6, .5), w.n, (1, .2, .2), 4)
@@ -196,7 +200,7 @@ def base1(w, sd, W, near, r, gap):
     elif L > 1.5:   # 가게 없는 옆벽: 뒷문·벽보·실외기·계량기·등
         m = L * (.25 + .3 * r.random()); w.q(m - .28, m + .28, 0, 1.05, .02, 'm_door1' if r.random() < .6 else 'm_door0', em=.4); w.bar(m - .38, m + .38, 1.13, 1.2, 0, .32, trim, skip=''); g.ball(w.p(m + .42, 1.3, .1), .055, '#ffe2a0', 1.8, 6, 5); glow(w.p(m + .2, 1.28, .22), (.3, .3), DN, WARM, 3.2)
         x = m + .7
-        while near and x < L - .75: j = r.randrange(5); (w.q(x, x + .42, .42, 1.0, .012, f'm_post{r.randrange(4)}') if j < 2 else (w.bar(x, x + .6, .05, .52, .02, .28, '#dcdedc', cell='m_ac', skip='k'), sbx(*w.at(x + .3, .15), .6, .28, w.ry)) if j == 2 else w.bar(x, x + .2, .5, .82, 0, .1, '#c9ccd0') if j == 3 else w.bar(x + .1, x + .17, .0, GF, .02, .09, '#c9b46a', skip='tb')); x += .75
+        while near and x < L - .75: j = r.randrange(5); (w.q(x, x + .42, .42, 1.0, .012, f'm_post{r.randrange(4)}') if j < 2 else (w.bar(x, x + .6, .05, .52, .02, .28, '#dcdedc', cell='m_ac', skip='k'), sbx(*w.at(x + .3, .15), .6, .28, w.ry)) if j == 2 and LANE.distance(Point(w.at(x + .3, .15))) > .3 else w.bar(x, x + .2, .5, .82, 0, .1, '#c9ccd0') if j == 3 else w.bar(x + .1, x + .17, .0, GF, .02, .09, '#c9b46a', skip='tb')); x += .75
 def signs(w, sd, W, n, hh, near):
     L = w.L; N2 = (lambda v: v)(w.n)
     for q in sd.get('s') or []:
@@ -293,7 +297,7 @@ def t_chim(p, y, ry, k, W, r):   # 목욕탕 굴뚝
     g.lathe((p[0], y, p[1]), [(.62, 0), (.56, 1.2), (.52, 2.6), (.48, 4.4), (.56, 4.45), (.56, 4.75), (.4, 4.78)], 14, '#e8785c'); [g.lathe((p[0], y + h, p[1]), [(q + .02, 0), (q + .015, .34)], 14, '#fff6ec', .3) for h, q in ((1.5, .555), (3.3, .51))]; f = TX(*p, ry); [g.ball((p[0] + a, y + h, p[1] + b), q, '#f0e8f8', .5, 8, 6) for a, h, b, q in ((.05, 5.1, 0, .26), (.25, 5.5, .1, .34), (.6, 6.0, .1, .42))]
     for s in (0, math.pi): K, S = math.cos(ry + s), math.sin(ry + s); q = lambda a, h: (p[0] + a * K + .56 * S, y + 2.4 + h, p[1] - a * S + .56 * K); g.face([q(-.42, -.42), q(.42, -.42), q(.42, .42), q(-.42, .42)], 'm_west_onsen', em=1.1)
 def t_bill(p, y, ry, k, W, r, nm='m_west_bb0', w2=3.2):   # 옥상 전광판
-    f = TX(*p, ry); h = w2 * 1.8 / 3.2; [g.box(f(a, y, -.16), (.1, .7, .1), ry, '#4a4c5a') for a in (-w2 * .36, w2 * .36)]; [g.tube(f(a, y, -.9), f(a, y + h * .6, -.16), .04, .04, 5, '#4a4c5a', cap=False) for a in (-w2 * .36, w2 * .36)]; g.box(f(0, y + .55, -.08), (w2 + .16, h + .16, .2), ry, '#22222e', skip='', cells={'f': (nm, 1.15)}); glow(f(0, y + .55 + h / 2, .3), (w2, h), (math.sin(ry), math.cos(ry)), norm(C[nm]['avg']), 3.5); [(g.tube(f(a, y + .5, .0), f(a, y + .42, .5), .02, .02, 4, '#4a4c5a', cap=False)) for a in (-w2 * .3, 0, w2 * .3)]
+    f = TX(*p, ry); h = w2 * C[nm]['h'] / C[nm]['w']; [g.box(f(a, y, -.16), (.1, .7, .1), ry, '#4a4c5a') for a in (-w2 * .36, w2 * .36)]; [g.tube(f(a, y, -.9), f(a, y + h * .6, -.16), .04, .04, 5, '#4a4c5a', cap=False) for a in (-w2 * .36, w2 * .36)]; g.box(f(0, y + .55, -.08), (w2 + .16, h + .16, .2), ry, '#22222e', skip='', cells={'f': (nm, 1.15)}); glow(f(0, y + .55 + h / 2, .3), (w2, h), (math.sin(ry), math.cos(ry)), norm(C[nm]['avg']), 3.5); [(g.tube(f(a, y + .5, .0), f(a, y + .42, .5), .02, .02, 4, '#4a4c5a', cap=False)) for a in (-w2 * .3, 0, w2 * .3)]
 def t_heli(p, y, ry, k, W, r):
     n = 20; [g.lathe((p[0], y, p[1]), [(q, 0), (q, .12), (0, .13)], n, c) for q, c in ((2.3, '#7a8a98'),)]; g.lathe((p[0], y + .135, p[1]), [(2.0, 0), (1.85, .001)], n, '#ffffff', .6); f = TX(*p, ry); [g.box(f(a, y + .13, 0), s, ry, '#ffffff', .6) for a, s in ((-.5, (.22, .012, 1.5)), (.5, (.22, .012, 1.5)), (0, (.9, .012, .22)))]; [g.ball((p[0] + math.cos(i * .785) * 2.2, y + .18, p[1] + math.sin(i * .785) * 2.2), .06, '#ffd23c' if i % 2 else '#5affa0', 1.7, 5, 4) for i in range(8)]
 def t_solar(p, y, ry, k, W, r):
@@ -330,7 +334,7 @@ def hip(P, y, over, h, inset, cell, col, em=0, lift=0):   # 우진각 지붕: �
     for A, B in ((a, b), (b, c), (c, d), (d, a)):   # 처마 밑면
         n3 = 4; k = lambda s2: y + lift * abs(2 * s2 - 1) ** 3
         for i in range(n3): p0, p1 = A + (B - A) * i / n3, A + (B - A) * (i + 1) / n3; g.face([Y(p0, k(i / n3) - .1), Y(p1, k((i + 1) / n3) - .1), Y(p1, k((i + 1) / n3)), Y(p0, k(i / n3))][::-1 if Polygon(V).exterior.is_ccw else 1], tint=mul(col, .7) if not cell else '#4a3a34')
-    g.face([Y(a, y - .1), Y(b, y - .1), Y(c, y - .1), Y(d, y - .1)][::1], tint='#8a5a3a'); g.face([Y(a, y - .1), Y(b, y - .1), Y(c, y - .1), Y(d, y - .1)][::-1], tint='#8a5a3a'); g.tube(Y(m0, y + h + .03), Y(m1, y + h + .03), .09, .09, 6, '#3a3c48' if cell else mul(col, .8)); return m0, m1
+    g.face([Y(a, y - .1), Y(b, y - .1), Y(c, y - .1), Y(d, y - .1)][::1], tint='#8a5a3a', em=.12); g.face([Y(a, y - .1), Y(b, y - .1), Y(c, y - .1), Y(d, y - .1)][::-1], tint='#8a5a3a', em=.12); g.tube(Y(m0, y + h + .03), Y(m1, y + h + .03), .09, .09, 6, '#3a3c48' if cell else mul(col, .8)); return m0, m1
 def parapet(ls, W, y):
     c = W['trim']; [(w.bar(0, w.L, y, y + .13, -.14, .07, c, skip='lrk'), g.face([w.p(w.L, y - .22, -.14), w.p(0, y - .22, -.14), w.p(0, y + .13, -.14), w.p(w.L, y + .13, -.14)], tint=mul(c, .75)) if not w.curved else None) for w in ls]
 
@@ -357,9 +361,9 @@ def lines(P, W, near=1):   # 네모꼴 점(town 과 같은 차례) → 벽 줄�
     return out
 def pickside(W, ang, L):
     df = lambda q: abs((q['a'] - ang + 540) % 360 - 180); c = sorted([q for q in W.get('sides') or [] if df(q) < 38], key=df); return c[0] if c else W.get('def') or {}
-def wtint(c, cell): c = lin(c); av = (sum(C[cell]['avg']) / 3) if cell else 1; return tuple(min(1.7, q * min(2.1, .9 / av)) for q in c) if cell else c
+def wtint(c, cell): c = lin(c); av = (sum(C[cell]['avg']) / 3) if cell else 1; return tuple(min(1.7, q * min(2.0, .76 / av)) for q in c) if cell else c
 def raise_(b, fp, W, poly=None, f0=2):
-    P = poly or (mapP(b['at']) if W.get('drum') else b['P']); n = b['n']; hh = b['h']; near = PLAY.intersects(fp); seed = b['i'] * 13 + 5; r = random.Random(seed); cell, col = W['wall']; ls = lines(P, W); tint = wtint(col, cell); hide = W.get('hanok') or W.get('gable') or W.get('saw')
+    P = poly or (mapP(b['at']) if W.get('drum') else b['P']); n = b['n']; hh = b['h']; near = PLAY.intersects(fp); seed = b['i'] * 13 + 5; r = random.Random(seed); cell, col = W['wall']; ls = lines(P, W); tint = wtint(mul(col, .88) if not cell else col, cell); hide = W.get('hanok') or W.get('gable') or W.get('saw')
     for k, w in enumerate(ls):
         w.cell = cell or None; w.tint = tint; bt = lin(W.get('base', col)); m = w.p(w.L / 2, 0, .06); ray = LineString([(m[0], m[2]), (m[0] + w.n[0] * 3, m[2] + w.n[1] * 3)]); gap = min([ray.intersection(FP[i]).distance(Point(m[0], m[2])) for i in NG.query(ray) if FP[i].intersects(ray) and not FP[i].equals(fp)], default=9); y0 = GF + (f0 - 2) * UF
         if w.corner and not w.drum:   # 둥근 모서리
@@ -414,7 +418,7 @@ def bridge(W, A, Bp, b):   # 두 채를 3층부터 잇는 다리 = 아래는 뚫
         for fl in range(3, n + 1): y = GF + (fl - 2) * UF; floor(w, 0, w.L, y, hh if fl == n else y + UF, 'glass', {**W, 'lit': .95}, r, fl, [], 1, w.tint)
         w.bar(-.02, w.L + .02, BP - .1, BP + .1, 0, .12, '#ffd27a', 1.5, skip='lr'); w.bar(-.1, w.L + .1, BP + .12, BP + .5, 0, .16, W['base'], .0); w.text('상가 통로', w.L / 2, BP + .31, w.L * .8, .3, '#ffe9b0', 1.2, .165, .03)
     c = [tuple(v) for v in V]; f = [(p[0], BP - .02, p[1]) for p in c]; nrm = np.cross(np.subtract(f[1], f[0]), np.subtract(f[2], f[0]))[1]; g.face(f if nrm < 0 else f[::-1], tint=lt(W['base'], .4)); q = Polygon(c); L0 = LineString([(V[0] + V[1]) / 2, (V[2] + V[3]) / 2]); L1 = LineString([(V[1] + V[2]) / 2, (V[3] + V[0]) / 2]); L0 = max((L0, L1), key=lambda l: l.length); u = dirv(L0.coords[0], L0.coords[1])
-    for t in np.linspace(.12, .88, 5): p = L0.interpolate(t, True); g.box((p.x, BP - .09, p.y), (.16, .07, 1.6), yaw(u), '#fff2cc', 1.7, skip='t'); glow((p.x, BP - .12, p.y), (.6, 1.2), DN, (1, .84, .56), 5)
+    for t in np.linspace(.12, .88, 5): p = L0.interpolate(t, True); g.box((p.x, BP - .09, p.y), (.16, .07, 1.6), yaw(u), '#fff2cc', 1.7, skip='t'); glow((p.x, BP - .12, p.y), (.6, 1.2), DN, (1, .84, .56), 2.6)
     deck(q, hh - .2, W['roof']); parapet(ends, W, hh); g.solid = [z for z in g.solid if not (z[0] == 'c' and q.buffer(-.75).contains(Point(z[1], z[2])))]
 def lifted(b, fp, W):   # 필로티: 계단실만 땅에 닿고 3층부터 떠 있음
     P = mapP(b['at']); full = Polygon(P); raise_(b, fp, W, P, 4 - 1)
@@ -422,7 +426,7 @@ def lifted(b, fp, W):   # 필로티: 계단실만 땅에 닿고 3층부터 떠 �
     for i, p in enumerate(I):
         g.lathe((p[0], 0, p[1]), [(.2, 0), (.2, .1), (.15, .14), (.15, BP - .3), (.24, BP)], 9, '#f0d8b0'); solid('c', *p, .2); n = I[(i + 1) % len(I)]
         if math.dist(p, n) > 1: u = dirv(p, n); m = (p + n) / 2; g.box((m[0], BP - .07, m[1]), (math.dist(p, n) - .3, .06, .07), yaw(u), '#ffd27a', 1.7, skip='t')
-    c = full.centroid; glow((c.x, BP - .12, c.y), (2.2, 3.6), DN, WARM, 7); [w.bar(0, w.L, 0, .3, 0, .03, W['trim'], skip='lr') or w.wall(0, w.L, 0, BP) or (w.L > 1 and (w.q(w.L / 2 - .3, w.L / 2 + .3, 0, 1.08, .03, 'm_door0', em=.8), w.L > 1.4 and w.q(w.L / 2 + .36, w.L / 2 + .74, .5, 1.05, .03, 'm_west_mv0', em=.9))) for w in [(lambda v: (setattr(v, 'cell', 't_west_slat'), setattr(v, 'tint', wtint(W['wall'][1], 't_west_slat')), v)[2])(Wl([a, z])) for a, z in zip(b['P'][::-1], b['P'][::-1][1:] + b['P'][::-1][:1])]]
+    c = full.centroid; glow((c.x, BP - .12, c.y), (2.2, 3.6), DN, WARM, 5); K, S = math.cos(math.radians(27)), math.sin(math.radians(27)); f = lambda a, b, e=0: (c.x + a * K + e * S, b, c.y - a * S + e * K); [(g.box(f(a, 0, -1.0), (.62, 1.12, .5), math.radians(27), k2, cells={'f': (v, 1.0)}), sbx(*(f(a, 0, -1.0)[i] for i in (0, 2)), .62, .5, math.radians(27)), glow(f(a, .7, -.6), (.6, .8), (S, K), (.8, .95, 1), 2.4)) for a, v, k2 in ((-1.35, 'm_vend0', '#b8302a'), (-.68, 'm_vend1', '#2a5ab0'))]; [(g.lathe(f(a, 0, e), [(.05, 0), (.05, .4), (.3, .42), (.3, .46), (0, .47)], 9, '#e8b04a'), [g.lathe(f(a + b2 * .45, 0, e), [(.13, 0), (.13, .26), (0, .27)], 7, c2) for b2, c2 in ((-1, '#ff7a6a'), (1, '#4ab4f0'))], solid('c', *(f(a, 0, e)[i] for i in (0, 2)), .3)) for a, e in ((.75, 1.55), (.75, -1.5))]; [w.bar(0, w.L, 0, .3, 0, .03, W['trim'], skip='lr') or w.wall(0, w.L, 0, BP) or (w.L > 1 and (w.q(w.L / 2 - .3, w.L / 2 + .3, 0, 1.08, .03, 'm_door0', em=.8), w.L > 1.4 and w.q(w.L / 2 + .36, w.L / 2 + .74, .5, 1.05, .03, 'm_west_mv0', em=.9))) for w in [(lambda v: (setattr(v, 'cell', 't_west_slat'), setattr(v, 'tint', wtint(W['wall'][1], 't_west_slat')), v)[2])(Wl([a, z])) for a, z in zip(b['P'][::-1], b['P'][::-1][1:] + b['P'][::-1][:1])]]
 def mapP(at):   # 지도 원래 네모(1.3배)
     q = min(MP['b'], key=lambda z: math.dist(z['c'], at)); cx, cy = q['c']; P = [wp(cx + (x - cx) * 1.3, cy + (y - cy) * 1.3) for x, y in q['p'][:-1]]; A = sum(p[0] * P[(i + 1) % len(P)][1] - P[(i + 1) % len(P)][0] * p[1] for i, p in enumerate(P)); return P[::-1] if A < 0 else P
 def build_all():
@@ -438,8 +442,8 @@ build_all()
 
 # ══ 거리 소품 ══ 좌표는 지도 점(M) 또는 세계 단위
 M = wp; OUTW = big.buffer(.2); _nb = prep(BLD.buffer(.3)); _bg = prep(big.buffer(.12)); ZW = ZONE['west'].buffer(1.5); _zw = prep(ZW); CARP = []
-fits = lambda P, m=0: _zw.contains(P) and not _nb.intersects(P) and not _bg.intersects(P) and not any(P.intersects(q) for q in CARP)
-def okw(p, r=.3, u=.6): return _zw.contains(Point(p)) and BLD.distance(Point(p)) > r and not _bg.contains(Point(p)) and clear(p, u) and not any(q.distance(Point(p)) < r * .6 for q in CARP)
+fits = lambda P, m=0: _zw.contains(P) and P.distance(LANE) > .15 and not _nb.intersects(P) and not _bg.intersects(P) and not any(P.intersects(q) for q in CARP)
+def okw(p, r=.3, u=.6, m=.32): return _zw.contains(Point(p)) and LANE.distance(Point(p)) > m and BLD.distance(Point(p)) > r and not _bg.contains(Point(p)) and clear(p, u) and not any(q.distance(Point(p)) < r * .6 for q in CARP)
 def rect(x, z, w, d, ry): K, S = math.cos(ry), math.sin(ry); return Polygon([(x + a * K + b * S, z - a * S + b * K) for a, b in ((-w / 2, -d / 2), (w / 2, -d / 2), (w / 2, d / 2), (-w / 2, d / 2))])
 VT = {'sedan': [(-1.0, .2, .44, .44, .38, .30), (-.9, .14, .52, .54, .45, .36), (-.66, .13, .54, .58, .46, .36), (-.36, .13, .55, .84, .46, .34), (.16, .13, .55, .85, .46, .34), (.5, .13, .54, .57, .455, .37), (.88, .14, .48, .49, .44, .34), (1.02, .2, .36, .36, .36, .28)],
       'suv': [(-1., .2, .56, .56, .42, .36), (-.9, .14, .6, .98, .47, .37), (-.4, .13, .61, 1.04, .47, .37), (.3, .13, .6, 1.0, .47, .37), (.6, .13, .58, .62, .465, .38), (.92, .15, .52, .53, .44, .35), (1.02, .2, .38, .38, .37, .3)],
@@ -448,7 +452,7 @@ VT = {'sedan': [(-1.0, .2, .44, .44, .38, .30), (-.9, .14, .52, .54, .45, .36), 
       'bus': [(-2.32, .22, .7, 1.3, .55, .5), (-2.2, .16, .74, 1.56, .62, .56), (-1.1, .16, .74, 1.6, .62, .56), (0, .16, .74, 1.6, .62, .56), (1.1, .16, .74, 1.6, .62, .56), (2.14, .16, .72, 1.54, .62, .55), (2.32, .2, .64, 1.3, .58, .5)]}
 WH = {'sedan': (.6, .17), 'suv': (.62, .19), 'van': (.78, .19), 'truck': (.8, .19), 'bus': (1.5, .24)}; LEN = {'sedan': 2.04, 'suv': 2.04, 'van': 2.5, 'truck': 2.6, 'bus': 4.7}
 def veh(kind, x, z, ry, col='#e8eaf0', sp='', box_='#f4f4f0', ic=None, y=0, force=False):   # 점토 차: 앞은 +x. sp: taxi·police·amb
-    L = LEN[kind]; W2 = 1.26 if kind == 'bus' else .98; P = rect(x, z, L, W2, ry)
+    L = LEN[kind]; W2 = 1.26 if kind == 'bus' else .98; P = rect(x, z, L, W2, ry); ic = ic or ('m_west_i_fish', 'm_west_i_hen', 'm_west_i_bowl', 'm_west_i_pizza')[int(abs(x * 3 + z * 7)) % 4]; box_ = '#f0dcb8' if box_ == '#f4f4f0' else box_
     if not force and not fits(P): return False
     CARP.append(P.buffer(.12)); K, S = math.cos(ry), math.sin(ry); f = lambda a, b, c: (x + a * K + c * S, y + b, z - a * S + c * K); T = VT[kind]; V = []; F = []; t = []; m = 8; gl = '#26304a'
     for X, lo, be, ro, wb, wr in T: V += [f(X, h, w) for h, w in ((lo, wb * .92), ((lo + be) * .5, wb), (be, wb * .97), (ro, wr), (ro, -wr), (be, -wb * .97), ((lo + be) * .5, -wb), (lo, -wb * .92))]
@@ -460,8 +464,8 @@ def veh(kind, x, z, ry, col='#e8eaf0', sp='', box_='#f4f4f0', ic=None, y=0, forc
     for a in (-r0[0], r0[0]):
         for b in (-1, 1): p, q = f(a, r0[1], b * (wd - .12)), f(a, r0[1], b * (wd + .015)); g.tube(p, q, r0[1], r0[1] * .95, 9, '#1b1b22'); q2 = f(a, r0[1], b * (wd + .02)); n = 6; R0 = [f(a + math.cos(i * 1.047) * r0[1] * .5, r0[1] + math.sin(i * 1.047) * r0[1] * .5, b * (wd + .02)) for i in range(n)]; g.face(R0 if b > 0 else R0[::-1], tint='#c0c4ce')
     X1, X0 = T[-1][0], T[0][0]; hy = (T[-1][1] + T[-1][2]) / 2 + .04; [g.box(f(X1 - .04, hy, b * T[-1][4] * .8), (.09, .09, .15), ry, '#fff2cc', .9, skip='bk') for b in (-1, 1)]; ty = T[0][2] - .1 if kind != 'truck' else .34; tx = X0 if kind != 'truck' else -1.28; [g.box(f(tx + .03, ty, b * T[0][4] * .82), (.08, .1, .12), ry, '#ff3a44', .8, skip='bk') for b in (-1, 1)]
-    if kind == 'truck': g.box(f(-.45, .26, 0), (1.66, .12, .84), ry, '#3a3c48'); g.box(f(-.46, .36, 0), (1.68, .98, .98), ry, box_, cells={**({'f': (ic, .55), 'k': (ic, .55)} if ic else {})}); g.box(f(-.46, 1.34, 0), (1.72, .05, 1.02), ry, mul(box_, .85), skip='b')
-    if kind == 'bus': n = 6; [[g.face([f(-2.0 + i * .68 + .04, .8, s * .632), f(-2.0 + (i + 1) * .68 - .02, .8, s * .632), f(-2.0 + (i + 1) * .68 - .02, 1.36, s * .592), f(-2.0 + i * .68 + .04, 1.36, s * .592)][::s], tint='#ffe6b4' if i % 3 else '#9ad0e8', em=.8) for i in range(n)] for s in (1, -1)]; g.box(f(2.2, 1.38, 0), (.16, .16, .8), ry, '#ffb43c', 1.1, skip='bk'); [g.box(f(0, .34, s * .615), (4.2, .1, .03), ry, '#ffffff', skip='') for s in (1, -1)]
+    if kind == 'truck': g.box(f(-.45, .26, 0), (1.66, .12, .84), ry, '#3a3c48'); g.box(f(-.46, .36, 0), (1.68, .98, .98), ry, box_, cells={**({'f': (ic, .55), 'k': (ic, .55)} if ic else {})}); g.box(f(-.46, 1.34, 0), (1.72, .05, 1.02), ry, mul(box_, .8), skip='b'); [g.box(f(-1.2 + i * .3, 1.39, 0), (.05, .03, .92), ry, mul(box_, .62), skip='b') for i in range(6)]
+    if kind == 'bus': n = 6; [[g.face([f(-2.0 + i * .68 + .04, .8, s * .632), f(-2.0 + (i + 1) * .68 - .02, .8, s * .632), f(-2.0 + (i + 1) * .68 - .02, 1.36, s * .592), f(-2.0 + i * .68 + .04, 1.36, s * .592)][::s], tint='#ffe6b4' if i % 3 else '#9ad0e8', em=.8) for i in range(n)] for s in (1, -1)]; g.box(f(2.2, 1.38, 0), (.16, .16, .8), ry, '#ffb43c', 1.1, skip='bk'); [g.box(f(0, .34, s * .615), (4.2, .1, .03), ry, '#ffffff', skip='') for s in (1, -1)]; h2 = T[1][3]; g.box(f(-.5, h2 - .02, 0), (1.3, .14, .7), ry, '#e8ecf0'); [g.box(f(-.5 + e, h2 + .12, 0), (.4, .03, .46), ry, '#8a94a4') for e in (-.34, .34)]; g.box(f(1.2, h2 - .02, 0), (.5, .08, .5), ry, '#dfe4ea'); [g.box(f(0, h2 - .03, s * .44), (4.0, .05, .05), ry, mix(col, '#ffffff', .5)) for s in (1, -1)]
     if sp == 'taxi': g.box(f(-.1, .85, 0), (.16, .12, .34), ry, '#ffe08a', 1.3)
     if sp in ('police', 'amb'): h = T[2][3]; hx = .3 if sp == 'amb' else -.1; g.box(f(hx, h, .16), (.16, .11, .28), ry, '#ff3a4a', 1.5); g.box(f(hx, h, -.16), (.16, .11, .28), ry, '#3a7aff', 1.5); [g.box(f(0, .4, s * .475), (1.9, .12, .03), ry, '#e02c3c' if sp == 'amb' else '#2a5ac8', skip='') for s in (1, -1)]; glow(f(hx, h + .3, 0), (.6, .6), None, (1, .35, .5), 2)
     g.solid.append(('poly', list(P.buffer(-.04, join_style=2).exterior.coords)[:-1])); return True
@@ -479,9 +483,9 @@ def lot(P4, a, fill=.8, seed=1, start=0, tint=(.86, .85, .92), wheel=True):   # 
             else: r.random() < .5 and STOPB.append((w(x, y + (.25 if row_ % 2 == 0 else 2.05)), yaw(u)))
         y += 2.3 + (2.7 if row_ % 2 == 0 else .05); row_ += 1
 BAY = []; LINES2 = []; CARQ = []; STOPB = []
-def ctree(x, z, k=1, kind='leaf', seed=0, base=True):   # 뭉게뭉게 점토 나무(세모 240)
-    r = random.Random(seed); g.tube((x, 0, z), (x, 1.35 * k, z), .11 * k, .07 * k, 6, '#7a5644', cap=False); ce = {'leaf': 't_leaf', 'fall': 't_fall'}.get(kind); a0 = r.random() * 6
-    for i, (d, h, q) in enumerate(((0, 2.0, .72), (.46, 1.7, .5), (.46, 1.76, .52), (.44, 1.66, .48))): a = a0 + i * 2.1; g.ball((x + math.cos(a) * d * k, h * k, z + math.sin(a) * d * k), (q * k, q * k * .9, q * k), (1.1, 1.08, 1.05) if ce else ['#ffb8cc', '#ffc8d8'][i % 2], 0, 7, 5, ce or 'flat', 1.0 if ce else 0, .16, seed * 5 + i)
+def ctree(x, z, k=1, kind='leaf', seed=0, low=False, base=True):   # 뭉게뭉게 점토 나무. 길가 나무는 잎이 따라오는 눈(높이 2.75)보다 위에
+    r = random.Random(seed); th = 1.3 if low else 2.85; g.tube((x, 0, z), (x + .05, th * k + .25, z), .12 * k, .075 * k, 6, '#7a5644', cap=False); ce = {'leaf': 't_leaf', 'fall': 't_fall', 'pink': 't_west_petal'}[kind]; a0 = r.random() * 6
+    for i, (d, h, q) in enumerate(((0, .85, .74), (.5, .42, .5), (.5, .5, .54), (.48, .4, .5))): a = a0 + i * 2.1; g.ball((x + math.cos(a) * d * k, (th + h) * k, z + math.sin(a) * d * k), (q * k, q * k * .88, q * k), (1.15, 1.12, 1.08) if kind != 'pink' else (1.05, .98, 1.02), .06, 8 if i == 0 else 7, 5, ce, 1.0, .12, seed * 5 + i)
     base and g.lathe((x, 0, z), [(.36, 0), (.36, .12), (.3, .13), (.29, .06), (0, .06)], 8, '#b8a090'); solid('c', x, z, .17); USED.append((x, z))
 def planter(x, z, ry, w=1.2, seed=0, c='#c88a5c'):   # 나무 화분 + 동글 꽃
     r = random.Random(seed); K, S = math.cos(ry), math.sin(ry); g.box((x, 0, z), (w, .34, .4), ry, c); n = max(2, int(w / .32)); [g.ball((x + K * (a := (i + .5) * w / n - w / 2), .42, z - S * a), (.2, .16, .19), r.choice(['#5a9a58', '#6aaa5a', '#4a8a62']), 0, 6, 4, bump=.15, seed=i) for i in range(n)]; [g.ball((x + K * (a := r.uniform(-w / 2, w / 2) * .85) + S * (b := r.uniform(-.12, .12)), .56, z - S * a + K * b), .055, r.choice(['#ff8ab0', '#ffd84a', '#ffffff', '#ff7a5a']), .15, 5, 4) for i in range(n + 2)]; sbx(x, z, w, .4, ry); USED.append((x, z))
@@ -513,6 +517,8 @@ def pocha(x, z, ry, col='#f0642c', seed=0):   # 포장마차: 주황 천막 + �
         for (z0, h0), (z1, h1) in zip(A, A[1:]): q = [f(u, h0, z0), f(v, h0, z0), f(v, h1, z1), f(u, h1, z1)]; g.face(q, tint=c, em=.28); g.face(q[::-1], tint=mul(c, .8), em=.75)
         q = [f(u, 1.2, d2 + .24), f(v, 1.2, d2 + .24), f(v, 1.36, d2 + .22), f(u, 1.36, d2 + .22)]; g.face(q, tint=c, em=.35); g.face(q[::-1], tint=c, em=.6)
     q = [f(-w2, .1, -d2), f(w2, .1, -d2), f(w2, 1.4, -d2), f(-w2, 1.4, -d2)]; g.face(q, tint=col, em=.75); g.face(q[::-1], tint=col, em=.28); [(g.face(v, tint=col, em=.3), g.face(v[::-1], tint=col, em=.7)) for v in ([f(s * w2, .1, -d2), f(s * w2, .1, d2 * .35), f(s * w2, 1.4, d2 * .35), f(s * w2, 1.4, -d2)] for s in (1, -1))]
+    bw = Wl([(x + w2 * K - S * d2, z - w2 * S - K * d2), (x - w2 * K - S * d2, z + w2 * S - K * d2)]); bw.text('포장마차', bw.L / 2, 1.2, 1.5, .26, '#fff4d8', 1.3, .02, .03); [(bw.bar(a0, a0 + .7, .5, 1.0, 0, .02, '#ffe2a8', .85, 'k'), bw.bar(a0 + .33, a0 + .37, .5, 1.0, .02, .03, mul(col, .7), .2, 'k')) for a0 in (.1, .85, 1.6)]; bw.bar(0, bw.L, .1, .3, 0, .02, '#fff0d8', .3, 'k')
+    for s in (1, -1): a, c2 = (f(s * w2, 0, d2 * .35), f(s * w2, 0, -d2)) if s > 0 else (f(s * w2, 0, -d2), f(s * w2, 0, d2 * .35)); sw = Wl([(a[0], a[2]), (c2[0], c2[2])]); sw.bar(.12, sw.L - .12, .5, 1.05, 0, .02, '#ffe2a8', .85, 'k'); sw.bar(0, sw.L, .1, .3, 0, .02, '#fff0d8', .3, 'k')
     g.box(f(0, 0, .28), (2.0, .62, .55), ry, '#8a5230', cells={'f': ('m_west_pocha', 1.0)}); g.box(f(0, .62, .28), (2.1, .05, .65), ry, '#d8a868', skip=''); r = random.Random(seed); [g.lathe(f(a, .67, .24 + (i % 2) * .12), [(.09, 0), (.12, .1), (0, .11)], 7, c, .3) for i, (a, c) in enumerate(((-.75, '#ff5a3c'), (-.45, '#ffb84a'), (-.12, '#ff5a3c'), (.2, '#e8d8b0'), (.52, '#ffb84a')))]; g.ball(f(.75, .8, .2), (.13, .12, .13), '#c8ccd4', 0, 7, 5); [g.ball(f(.78 + i * .04, 1.05 + i * .2, .2), .09 + i * .03, '#f8f0ff', .5, 6, 4) for i in range(2)]
     g.tube(f(-.7, 1.42, .1), f(.7, 1.42, .1), .05, .05, 6, '#fff0c0', 1.8); glow(f(0, 1.36, .1), (1.8, .8), DN, (1, .7, .36), 13); glow(f(0, .9, .95), (2, .8), (S, K), (1, .66, .34), 4); [(lambda q: (g.lathe(q, [(.13, 0), (.13, .3), (.0, .31)], 7, '#e84a3c'), solid('c', q[0], q[2], .14)))(f(a, 0, 1.05)) for a in (-.6, .1, .7)]; sbx(*(f(0, 0, -.1)[i] for i in (0, 2)), 2.45, 1.35, ry); USED.append((x, z)); return True
 def aboard(x, z, ry, k=0): g.box((x, 0, z), (.4, .62, .12), ry, ['#6a4428', '#2a4a3c', '#c8442c'][k % 3], cells={'f': (f'm_west_menu{k % 3}', .85), 'k': (f'm_west_menu{k % 3}', .85)}); solid('c', x, z, .19); USED.append((x, z))
@@ -539,21 +545,24 @@ NX_, NEX, SWX, NWP, NEP, WPP = LN((763.7, 277.9), (834.5, 422.1)), LN((1080, 308
 def on(l, t, o=0):   # 줄을 따라 t(0~1 이면 비율, 아니면 거리), 오른쪽으로 o → 자리, 방향
     s = t * l.length if t <= 1 else t; p, q = l.interpolate(s), l.interpolate(min(l.length, s + .3)); u = dirv((p.x, p.y), (q.x, q.y)) if s < l.length - .05 else dirv((l.interpolate(s - .3).x, l.interpolate(s - .3).y), (p.x, p.y)); return PP((p.x, p.y), u, 0, o), u
 def bandp(l, w, a=0, b=None): b = l.length if b is None else b; return LineString([l.interpolate(a), l.interpolate(b)]).buffer(w, cap_style=2)
-WIN = ZW.difference(unary_union([Point(z[0]).buffer(3.4) for z in XS]) if XS else Polygon()); NOROW.append(WIN)
+WIN = ZW.difference(unary_union([Point(z[0]).buffer(2.3) for z in XS]) if XS else Polygon()); NOROW.append(WIN)
 @ground
 def _():
     ns = lambda q: q.difference(side).difference(OUTW)
-    PUT('g_pave', ns(ZW.difference(ZONE['plaza'].buffer(.5) if 'plaza' in ZONE else Polygon())), (1.0, .95, .93))
-    for l, w, c1, c2, kd in ((NWA, 2.35, (1.12, .92, .86), (1.3, 1.12, .92), 'g_brick'), (NEA, 2.3, (.86, 1.0, .96), (1.14, 1.1, .94), 'g_pave'), (SWA, 2.3, (1.06, .98, .86), (.92, .86, .8), 'g_brick')):   # 골목 바닥: 무늬 띠
+    PUT('g_pave', ns(ZW.difference(ZONE['plaza'].buffer(.5) if 'plaza' in ZONE else Polygon())), (.80, .72, .73))
+    for l, w, c1, c2, kd in ((NWA, 2.35, (1.02, .84, .82), (1.22, 1.04, .86), 'g_brick'), (NEA, 2.3, (.52, .60, .60), (.76, .66, .52), 'g_pave'), (SWA, 2.3, (1.0, .9, .8), (.84, .76, .74), 'g_brick')):   # 골목 바닥: 무늬 띠
         PUT(kd, ns(bandp(l, w)), c1, 0, True); t = 1.6
         while t < l.length - 1: PUT(kd, ns(bandp(l, w, t, t + .5)), c2, 0, True); t += 3.2
     for l in (NX_, NEX, SWX): PUT('g_asph', ns(bandp(l, 1.0)), (.92, .9, .98), 0, True)
     for l in (NWP, NEP, WPP): PUT('g_brick', ns(bandp(l, 1.0)), (1.2, 1.0, .88), 0, True)
-    PUT('g_pave', side.intersection(ZW), (.86, .81, .84), 0, True); PUT('g_brick', edge.intersection(ZW), (1.0, .9, .9), 0, True)
+    PUT('g_pave', side.intersection(ZW), (.76, .70, .75), 0, True); PUT('g_brick', edge.intersection(ZW), (1.0, .9, .9), 0, True)
     for l in (NWF, NEF, SWF): PUT('g_asph', ns(bandp(l, .85)), (.95, .93, 1.0), 0, True)
-    lot([(596, 473), (655, 444), (681, 496), (655, 512), (597, 512)], -27, .8, 3); lot([(512, 526), (640, 532), (634, 562), (512, 556)], 3, .75, 7); lot([(578, 566), (634, 566), (628, 622), (572, 620)], 93, .8, 11)
-    lot([(498, 846), (540, 846), (558, 866), (534, 896), (494, 872)], 33, .8, 17); lot([(578, 812), (622, 780), (650, 806), (622, 846)], 33, .85, 21)
-    lot([(1138, 520), (1160, 483), (1212, 512), (1202, 548), (1160, 552)], 31, .8, 23); lot([(872, 256), (900, 240), (928, 296), (912, 316), (896, 312)], 63, .7, 29); lot([(944, 312), (948, 250), (982, 244), (976, 268), (952, 316)], 118, .7, 31); lot([(735, 1010), (766, 985), (800, 1010), (768, 1052)], 33, .8, 37)
+    lot([(596, 473), (655, 444), (681, 496), (655, 512), (597, 512)], -27, .8, 3); lot([(512, 526), (640, 532), (634, 562), (512, 556)], 3, .75, 7)
+    PUT('g_brick', ns(Polygon([M(*p) for p in ((576, 566), (640, 568), (634, 626), (572, 622))])), (1.1, .98, .9), 0, True)
+    lot([(492, 842), (546, 842), (552, 872), (500, 868)], 5, .85, 17); lot([(576, 812), (616, 778), (652, 804), (622, 848)], 33, .9, 21)
+    lot([(1138, 520), (1160, 483), (1212, 512), (1202, 548), (1160, 552)], 31, .8, 23); lot([(864, 252), (890, 238), (920, 296), (896, 312)], 63, .85, 29); lot([(735, 1010), (766, 985), (800, 1010), (768, 1052)], 33, .8, 37)
+    PUT('g_grass', ns(Polygon([M(*p) for p in ((768, 1062), (786, 1040), (782, 1020), (850, 1020), (850, 1118), (842, 1118))]).difference(BLD.buffer(1.1))), (1.05, 1.1, 1.0), 0, True); PUT('g_pave', ns(LN((776, 1052), (800, 1032), (836, 1040), (842, 1100)).buffer(.6)), (.95, .85, .78), .004, True)
+    PUT('g_grass', ns(Polygon([M(*p) for p in ((942, 312), (945, 262), (978, 246), (982, 262), (956, 316))])), (1.05, 1.1, 1.0), 0, True)
 @props
 def _():
     for a, b in LINES2: pline(a, b)
@@ -561,10 +570,10 @@ def _():
     for p, r2 in STOPB: okw(p, .3, .4) and (g.box((p[0], 0, p[1]), (.8, .1, .14), r2, '#f2c84a'))
     r = random.Random(5); cream = ('#ffe2a0',); party = ('#ffd84a', '#ff7a8a', '#5ad8ff', '#8ae06a')
     # 먹자골목: 문 둘, 전구 줄, 골목등, 바람 간판, 전봇대
-    for t, k in ((.035, 1), (.97, 1)): p, u = on(NWA, t); arch(p, u, 4.0, 'm_west_gate0', '#5a2a4c')
+    for t, k in ((.035, 1), (.945, 1)): p, u = on(NWA, t); arch(p, u, 4.0, 'm_west_gate0', '#5a2a4c')
     across(NWA, 2.5, 3.5, 2.2); across(NX_, 3.4, 3.7, 9, cols=party); across(NWP, 3.0, 3.6, 9.5, cols=party)
     for l, L2, sd in ((NWA, (4.5, 10.5, 16.5, 23, 29), 1), (SWA, (3.5, 10, 16.5, 23, 30, 36), -1), (NX_, (4, 10, 16), 1), (SWX, (4, 10), 1), (NEX, (4.5, 12), -1), (NWP, (12.5,), 1), (NEP, (6, 14), 1), (WPP, (4.5,), 1)):
-        for i, t in enumerate(L2): o = 1.62 * (1 if i % 2 else -1) * sd * (1 if l in (NWA, SWA, NX_) else .7); p, u = on(l, t, o); okw(p, .24, .8) and alamp(*p, nU(u, -1 if o > 0 else 1))
+        for i, t in enumerate(L2): o = 1.62 * (1 if i % 2 else -1) * sd * (1 if l in (NWA, SWA, NX_) else .7); p, u = on(l, t, o); okw(p, .24, .8, .1) and alamp(*p, nU(u, -1 if o > 0 else 1))
     for l, ts, o in ((NWA, (2.2, 13.4, 25.6), 1.95), (SWA, (1.2, 13, 26.4), 1.95), (NX_, (1.5, 13.5), 1.7), (NEX, (8,), 1.3)):   # 전봇대 + 전깃줄
         U5 = [utility(*q, 4.9) for q in (on(l, t, o)[0] for t in ts) if okw(q, .2, .7)]; [wires(a, b, 2, .35) for a, b in zip(U5, U5[1:])]
     SGN = [(NWA, 6.2, -1.55, '치킨', O_, W_), (NWA, 12, 1.5, '노래방', K_, PK_), (NWA, 19, -1.5, '호프', K_, Y_), (NWA, 26.5, 1.5, '횟집', B_, W_), (SWA, 21, -1.5, '만두', R_1, '#fbf4e4'), (SWA, 33, 1.5, '고깃집', K_, O_), (NEF, 13, 1.4, '분식', Y_, R_1), (NWF, 9, -1.6, '컴퓨터', B_, W_), (NWF, 24, -1.6, '피아노', K_, W_)]
@@ -572,7 +581,7 @@ def _():
     for l, n, w in ((NWA, 9, 1.7), (SWA, 9, 1.7), (NEA, 5, 1.6), (NWF, 8, 1.8), (NEF, 8, 1.8), (SWF, 7, 1.8)):   # 골목 세간: 입간판·쓰레기 봉투·오토바이·자전거·화분
         for i in range(n):
             t = (i + .3 + r.random() * .5) / n * .96 + .02; s = r.choice((-1, 1)); p, u = on(l, t, s * w); k = (i * 5 + int(l.length)) % 6; ry = yaw(u) + (math.pi if s > 0 else 0)
-            if not okw(p, .3, 1.0): continue
+            if not okw(p, .3, 1.0, .45): continue
             if k == 0: bags(*p, 4, i)
             elif k in (1, 4): moto(*p, yaw(u) + r.uniform(-.4, .4), r.choice(['#e8482c', '#2a6fd6', '#3a3c48', '#1f9a78']))
             elif k == 2: aboard(*p, yaw(nU(u, 1)) + r.uniform(-.3, .3) + math.pi / 2, i)
@@ -580,7 +589,7 @@ def _():
             else: [bike(p[0] + u[0] * j * .34, p[1] + u[1] * j * .34, yaw(u) + 1.2, c) for j, c in enumerate(('#4ab4f0', '#ff7a6a', '#ffd23c'))]; solid('path', [p, (p[0] + u[0] * .7, p[1] + u[1] * .7)], .26); USED.append(p)
     for l in (NWA, SWA, NEA, NWF, NEF, SWF, NX_, SWX, NEX): [manhole(on(l, t, .35 * (1 if i % 2 else -1))[0]) for i, t in enumerate(np.arange(3, l.length - 1, 6.5))]
     # 전통시장: 문 둘 + 둥근 지붕 길
-    p, u = on(NEA, .045); arch(p, u, 3.9, 'm_west_gate1', '#1f6a4a'); arcade(NEA, 3.0, 21.5); p, u = on(NEA, 23.5); arch(p, u, 3.9, 'm_west_gate1', '#1f6a4a'); across(NEA, 2.6, 3.5, 25.5); across(NEX, 3.2, 3.7, 9, cols=party); across(NEP, 3.0, 3.6, 7, cols=party)
+    p, u = on(NEA, .045); arch(p, u, 3.9, 'm_west_gate1', '#1f6a4a'); arcade(NEA, 3.0, 20.3); p, u = on(NEA, 21.6); arch(p, u, 3.9, 'm_west_gate1', '#1f6a4a'); across(NEA, 2.6, 3.5, 25.5); across(NEX, 3.2, 3.7, 9, cols=party); across(NEP, 3.0, 3.6, 7, cols=party)
     across(SWA, 2.7, 3.5, 6); across(SWX, 3, 3.7, 1.5, cols=party); [strand(*q, 6, ('#ff5a48', '#ff7a5a'), .25, 1.5, .13) for q in [(facade(a, d, 2.9, 4), facade(a, (-d[0], -d[1]), 2.9, 4)) for a, d in [(on(l, t)[0], nU(on(l, t)[1], 1)) for l, t in ((WPP, .3), (WPP, .75), (SWA, .93), (NX_, .3), (NX_, .5))]] if q[0] and q[1]]   # 골목 끝 붉은 등
     # 광장 쪽 앞길: 포장마차·택시·서 있는 차
     PO = [(NWF, 5.5, 1.75), (NWF, 8.9, 1.75), (NWF, 12.3, 1.75), (NEF, 6, -1.8), (NEF, 9.4, -1.8), (SWF, 9.5, -1.8), (SWF, 13, -1.8), (NWA, 1.4, 3.2)]
@@ -606,21 +615,62 @@ def _():
     for q in BIGR:
         if ln(q).intersects(wz): row(ln(q), 6.6, hwof(q) + .3, lambda e, u, k, s: okb(e, 3.4) and blamp(*e, u))
     for q in BIGR:
-        if ln(q).intersects(wz): row(ln(q), 4.7, hwof(q) + .36, lambda e, u, k, s: okb(e, 2.1) and ctree(*e, .92 + (k % 3) * .06, ('leaf', 'fall', 'fall', 'leaf', 'pink')[(k + (s > 0)) % 5], k * 3 + (s > 0)), 2.6, False)
+        if ln(q).intersects(wz): row(ln(q), 6.6, hwof(q) + .36, lambda e, u, k, s: okb(e, 2.4) and ctree(*e, .92 + (k % 3) * .06, ('leaf', 'fall', 'fall', 'leaf', 'pink')[(k + (s > 0)) % 5], k * 3 + (s > 0)), 4.8)
     # 주차장 등과 현수막
     for i, P in enumerate(BAY):
         for j, q in enumerate(list(P.convex_hull.exterior.coords)[:-1]):
             c = P.centroid; v = dirv(q, (c.x, c.y)); p = (q[0] + v[0] * .35, q[1] + v[1] * .35)
             if j % 2 == i % 2: okw(p, .3, 1.5) and alamp(*p, v, 3.5)
-            elif okw((p[0] + v[0] * .4, p[1] + v[1] * .4), .5, 1.2): banner(p[0] + v[0] * .4, p[1] + v[1] * .4, math.atan2(v[0], v[1]), f'm_west_bn{(i + j) % 4}')
+            elif j == (i % 2) + 1 and okw((p[0] + v[0] * .4, p[1] + v[1] * .4), .5, 1.2): banner(p[0] + v[0] * .4, p[1] + v[1] * .4, math.atan2(v[0], v[1]), f'm_west_bn{(i + j) % 4}')
+    # 벼룩시장(서쪽 위 마당), 이름 글자(북쪽 나들목), 쉼터(남쪽 끝), 병원 앞 화단
+    for i, (x, y) in enumerate(((584, 577), (605, 578), (626, 579), (583, 608), (604, 610), (624, 612))): stall(*M(x, y), math.radians(-3) + (math.pi if i > 2 else 0), ('#ff7a6a', '#4ab4f0', '#ffc83c', '#8ad070', '#b07ae8', '#ff8ab0')[i], i)
+    c = M(604, 594); g.tube((c[0], 0, c[1]), (c[0], 4.6, c[1]), .09, .06, 7, '#f4e4cc', cap=False); g.ball((c[0], 4.7, c[1]), .2, '#ffe2a0', 1.7, 8, 6); solid('c', *c, .2); USED.append(c); [strand((c[0], 4.5, c[1]), (c[0] + math.cos(a) * 4.4, 2.55, c[1] + math.sin(a) * 4.0), 7, party, .35) for a in np.arange(.2, 6.2, 1.047)]
+    ptower(*M(588, 553), -.05); ptower(*M(690, 512), .5); ptower(*M(1150, 482), -.5)
+    bigtext('선부동', *M(958, 283), math.radians(62), 1.5, ('#ff7a5a', '#ffd23c', '#4ab4f0')); [ctree(*M(x, y), .8, k2, i, True) for i, (x, y, k2) in enumerate(((966, 256, 'pink'), (948, 306, 'fall'), (973, 262, 'leaf')))]
+    pavilion(*M(822, 1086)); slide(*M(800, 1022), .6); [ctree(*M(x, y), .95, k2, i, True) for i, (x, y, k2) in enumerate(((845, 1030, 'fall'), (846, 1062, 'pink'), (838, 1112, 'leaf'), (806, 1078, 'fall'), (846, 1094, 'fall'), (826, 1026, 'leaf'), (788, 1048, 'pink')))]; [bench(*M(x, y), a) for x, y, a in ((818, 1046, -.2), (840, 1070, 1.5))]
+    for i, (x, y, a) in enumerate(((640, 706, 1.45), (644, 730, 1.35), (648, 752, 1.2), (658, 552, 1.2), (662, 576, 1.3), (664, 598, 1.4), (560, 640, -.05), (590, 641, -.05), (690, 790, -.6), (716, 806, -.6))): okw(M(x, y), .4, 1) and (planter(*M(x, y), a, 1.5, i, ('#e8dcc8', '#c88a5c')[i % 2]) if i % 3 else bench(*M(x, y), a))
+    [okw(M(x, y), .4, 1.2) and ctree(*M(x, y), .95, k2, i + 40) for i, (x, y, k2) in enumerate(((650, 540, 'pink'), (652, 610, 'fall'), (634, 748, 'pink'), (650, 716, 'leaf'), (702, 796, 'fall'), (900, 424, 'pink'), (560, 632, 'leaf'), (610, 634, 'fall')))]; [flagp(*M(x, 640), c2) for x, c2 in ((524, '#ffffff'), (531, '#4ab4f0'), (538, '#5aa86a')) if okw(M(x, 640), .3, .5)]
+def stall(x, z, ry, col, seed=0):   # 벼룩시장 천막: 뾰족 지붕 + 물건 놓인 탁자
+    P = rect(x, z, 2.3, 1.9, ry)
+    if not fits(P): return
+    CARP.append(P.buffer(.1)); K, S = math.cos(ry), math.sin(ry); f = lambda a, b, c: (x + a * K + c * S, b, z - a * S + c * K); r = random.Random(seed); [g.tube(f(a, 0, b), f(a, 1.5, b), .03, .03, 5, '#f4f0e8', cap=False) for a in (-1.05, 1.05) for b in (-.85, .85)]; E4 = [f(-1.15, 1.46, .95), f(1.15, 1.46, .95), f(1.15, 1.46, -.95), f(-1.15, 1.46, -.95)]; T = f(0, 2.25, 0)
+    for i in range(4):
+        a, b = np.array(E4[i]), np.array(E4[(i + 1) % 4])
+        for j in range(4): p, q = a + (b - a) * j / 4, a + (b - a) * (j + 1) / 4; c = lin(col) if (i * 4 + j) % 2 else (.95, .9, .82); g.face([p, q, T], tint=c, em=.22); g.face([q, p, T], tint=c, em=.6); dn = np.array((0, -.16, 0)); v = [p + dn, q + dn, q, p]; g.face(v, tint=c, em=.3); g.face(v[::-1], tint=c, em=.5)
+    g.box(f(0, 0, .3), (1.8, .5, .7), ry, mix(col, '#ffffff', .2)); g.box(f(0, .36, .31), (1.84, .13, .74), ry, '#fff0d0'); g.box(f(0, .5, .3), (1.9, .05, .8), ry, '#fff4e0', skip=''); [(g.ball(f(-.75 + i * .3, .64, .18 + (i % 2) * .26), (.1, .11, .1), r.choice(['#ff7a6a', '#ffd23c', '#5ab8f0', '#8ad070', '#b07ae8', '#ffffff']), .1, 6, 5) if i % 3 else g.box(f(-.75 + i * .3, .55, .2 + (i % 2) * .2), (.2, .2, .16), ry + r.random(), r.choice(['#ff8ab0', '#ffb84a', '#6ac8c0']))) for i in range(6)]
+    g.ball(f(0, 1.62, 0), .1, '#ffe6b0', 1.8, 6, 5); glow(f(0, 1.5, .1), (1.4, 1.2), DN, WARM, 9); sbx(*(f(0, 0, .2)[i] for i in (0, 2)), 1.95, 1.0, ry); [solid('c', *(f(a, 0, -.85)[i] for i in (0, 2)), .08) for a in (-1.05, 1.05)]; USED.append((x, z))
+def ptower(x, z, ry, h=3.4):   # 멀리서 보이는 주차장 P 간판
+    if not okw((x, z), .3, .8): return
+    g.box((x, 0, z), (.5, .22, .5), ry, '#c8ccd4'); g.box((x, .2, z), (.2, h - .9, .2), ry, '#3a5ac8'); g.box((x, h - .75, z), (.95, .95, .24), ry, '#2a62d8', .9, skip=''); K, S = math.cos(ry), math.sin(ry)
+    for s in (1, -1): w = Wl([(x - .4 * K * s + S * .125 * s, z + .4 * S * s + K * .125 * s), (x + .4 * K * s + S * .125 * s, z - .4 * S * s + K * .125 * s)]); w.text('P', .4, h - .28, .6, .68, '#ffffff', 1.5, .0, .03); glow((x + S * .4 * s, h - .3, z + K * .4 * s), (.9, .9), (S * s, K * s), (.4, .6, 1), 2.5)
+    solid('c', x, z, .3); USED.append((x, z))
+def bigtext(t, x, z, ry, h, cols, y=.35):   # 길가에 세운 큰 점토 글자
+    n = len(t); K, S = math.cos(ry), math.sin(ry); w = n * h * 1.02; g.box((x, 0, z), (w + .5, y, .9), ry, '#f0e4d0'); g.box((x, y - .05, z), (w + .3, .06, .7), ry, '#ffe2a0', 1.0, skip=''); g.box((x, y, z), (w + .24, h + .3, .14), ry, '#34306a', .12); g.box((x, y + h + .3, z), (w + .34, .1, .24), ry, '#ffd98a', .9, skip=''); [g.box((x + a * K, y, z - a * S), (.1, h + .3, .24), ry, '#ffd98a', .9) for a in (-w / 2 - .12, w / 2 + .12)]
+    for s in (1, -1): w2 = Wl([(x - w / 2 * K * s + S * .07 * s, z + w / 2 * S * s + K * .07 * s), (x + w / 2 * K * s + S * .07 * s, z - w / 2 * S * s + K * .07 * s)]); [w2.text(ch, (i + .5) * h * 1.02, y + .15 + h / 2, h * .96, h * .96, cols[i % len(cols)], .75, .02, .22) for i, ch in enumerate(t)]; glow((x + S * .8 * s, y + h / 2, z + K * .8 * s), (w, h), (S * s, K * s), (1, .8, .6), 1.6)
+    sbx(x, z, w + .5, .95, ry); USED.append((x, z))
+def pavilion(x, z):   # 육각 정자: 기와지붕 + 마루 + 등
+    n = 6; P = [(x + math.cos(i * 1.047) * 1.5, z + math.sin(i * 1.047) * 1.5) for i in range(n)]; g.lathe((x, 0, z), [(1.85, 0), (1.8, .22), (1.7, .24), (0, .25)], 6, '#c89a6a'); [(g.tube((p[0], .2, p[1]), (p[0], 2.3, p[1]), .1, .09, 7, '#a8442c', cap=False), solid('c', *p, .16)) for p in P]
+    prof = [(2.35, 2.3, .15), (1.75, 2.58, .06), (1.05, 3.0, .02), (.45, 3.5, 0), (.12, 3.8, 0)]; gt = wtint('#6a7098', 't_west_giwa')
+    for (r0, h0, l0), (r1, h1, l1) in zip(prof, prof[1:]):
+        for i in range(n):
+            q = lambda j, R0, h, up=0: (x + math.cos(j * 1.047) * R0, h + up, z + math.sin(j * 1.047) * R0)
+            for s in range(2): a, b = i + s / 2, i + (s + 1) / 2; cr = lambda v: math.cos(math.pi / 6) / math.cos((v % 1 - .5) * 1.047); up = lambda v, l: l * abs((v % 1) * 2 - 1) ** 2; f = [q(b, r0 * cr(b), h0, up(b, l0)), q(a, r0 * cr(a), h0, up(a, l0)), q(a, r1 * cr(a), h1, up(a, l1)), q(b, r1 * cr(b), h1, up(b, l1))]; g.face(f, 't_west_giwa', [(1, 0), (0, 0), (0, min(1, math.dist(f[1], f[2]))), (1, min(1, math.dist(f[1], f[2])))], gt); r0 > 2 and g.face(f[::-1], tint='#c86a3c', em=.45)
+    [g.tube((x + math.cos(i * 1.047) * 1.8, 2.62, z + math.sin(i * 1.047) * 1.8), (x + math.cos(i * 1.047) * .4, 3.56, z + math.sin(i * 1.047) * .4), .05, .06, 4, '#3a4060', cap=False) for i in range(n)]; g.ball((x, 3.86, z), .16, '#ffd23c', .4, 7, 5); g.face([(x + math.cos(-i * 1.047) * 1.75, 2.5, z + math.sin(-i * 1.047) * 1.75) for i in range(6)][::-1], tint='#d88a5c', em=.4); g.ball((x, 2.1, z), (.2, .24, .2), '#ffd890', 1.5, 8, 6); glow((x, 1.95, z), (.8, .8), DN, WARM, 14); solid('c', x, z, 1.55); USED.append((x, z))
+def slide(x, z, ry):   # 놀이터: 지붕 있는 탑 + 노란 미끄럼틀 + 그네
+    K, S = math.cos(ry), math.sin(ry); f = lambda a, b, c=0: (x + a * K + c * S, b, z - a * S + c * K); PUT2 = Point(x, z); [g.tube(f(a, 0, c), f(a, 2.0, c), .06, .06, 6, '#4ab4f0', cap=False) for a in (-.5, .5) for c in (-.5, .5)]; g.box(f(0, .95, 0), (1.15, .1, 1.15), ry, '#ff8a6a', skip=''); T = f(0, 2.75, 0); E4 = [f(-.7, 2.0, .7), f(.7, 2.0, .7), f(.7, 2.0, -.7), f(-.7, 2.0, -.7)]; [(g.face([E4[i], E4[(i + 1) % 4], T], tint='#ff5a6a'), g.face([E4[(i + 1) % 4], E4[i], T], tint='#ff8a8a', em=.2)) for i in range(4)]
+    A = [(.55, 1.05), (.95, .95), (1.5, .5), (2.0, .2), (2.35, .16)]
+    for (a, h), (b, h2) in zip(A, A[1:]): v = [f(a, h, .3), f(b, h2, .3), f(b, h2, -.3), f(a, h, -.3)]; g.face(v, tint='#ffd23c'); g.face(v[::-1], tint='#e8b030'); [(g.face(u, tint='#ffb02c'), g.face(u[::-1], tint='#ffb02c')) for u in ([f(a, h - .02, c), f(b, h2 - .02, c), f(b, h2 + .2, c), f(a, h + .2, c)] for c in (-.32, .32))]
+    [g.box(f(-.62 - i * .14, .78 - i * .2, 0), (.16, .06, .7), ry, '#8ad070', skip='') for i in range(4)]; sbx(*(f(.7, 0)[i] for i in (0, 2)), 3.4, 1.1, ry); [g.tube(f(a, 0, 2.2 + c), f(a, 1.9, 2.2), .05, .05, 5, '#ff8ab0', cap=False) for a in (-1.1, 1.1) for c in (-.5, .5)]; g.tube(f(-1.2, 1.9, 2.2), f(1.2, 1.9, 2.2), .05, .05, 6, '#ff8ab0')
+    for a in (-.5, .5): [g.tube(f(a + e, 1.88, 2.2), f(a + e, .5, 2.2 + a * .3), .012, .012, 3, '#c8ccd4', cap=False) for e in (-.18, .18)]; g.box(f(a, .46, 2.2 + a * .3), (.46, .05, .22), ry, '#4ab4f0', skip='')
+    sbx(*(f(0, 0, 2.2)[i] for i in (0, 2)), 2.5, .9, ry); g.lathe(f(-1.6, 0, 1.0), [(.2, 0), (.08, .1), (.08, .35)], 7, '#c8ccd4'); g.ball(f(-1.6, .55, 1.0), (.3, .2, .16), '#ff7a6a', 0, 8, 6); solid('c', *(f(-1.6, 0, 1.0)[i] for i in (0, 2)), .28); glow(f(0, 1.9, 0), (1, 1), DN, WARM, 6); USED.append((x, z)); USED.append(tuple(f(0, 0, 2.2)[i] for i in (0, 2)))
 def banner(x, z, ry, cell):   # 말뚝 사이에 건 현수막
     K, S = math.cos(ry), math.sin(ry); w = C[cell]['w'] * .85; h = C[cell]['h'] * .85; [g.tube((x + a * K, 0, z - a * S), (x + a * K, 1.55, z - a * S), .035, .03, 5, '#c8b498', cap=False) for a in (-w / 2, w / 2)]; g.box((x, 1.05, z), (w - .06, h, .02), ry, '#ffffff', skip='', cells={'f': (cell, .8), 'k': (cell, .8)}); solid('line', (x - w / 2 * K, z + w / 2 * S), (x + w / 2 * K, z - w / 2 * S), .06); USED.append((x, z)); glow((x + S * .3, 1.2, z + K * .3), (w, h), (S, K), (1, .9, .8), .8)
 def arcade(l, a, b, w=1.62, y0=3.3, hh=.85):   # 시장 지붕: 벽에서 뻗은 테 + 물빛·살구빛 천장
     n = round((b - a) / 1.9); q = 6; col = ['#ffe6b8', '#8ad8c0', '#ffe6b8', '#ff9a7a']; X = [(math.cos(math.pi * (1 - j / q)) * w, y0 + math.sin(math.pi * j / q) * hh) for j in range(q + 1)]; R3 = []
-    for i in range(n + 1): p, u = on(l, a + (b - a) * i / n); m = nU(u, 1); V = [(p[0] + m[0] * x, y, p[1] + m[1] * x) for x, y in X]; R3.append((V, p, u, m)); [g.tube(c, d, .05, .05, 4, '#f4f0e4', .1, cap=False) for c, d in zip(V, V[1:])]; g.tube((p[0] - m[0] * 2.35, y0, p[1] - m[1] * 2.35), (p[0] + m[0] * 2.35, y0, p[1] + m[1] * 2.35), .04, .04, 4, '#d8d4c8', cap=False)
+    for i in range(n + 1): p, u = on(l, a + (b - a) * i / n); m = nU(u, 1); V = [(p[0] + m[0] * x, y, p[1] + m[1] * x) for x, y in X]; R3.append((V, p, u, m)); [g.tube(c, d, .05, .05, 4, '#d8c8b0', 0, cap=False) for c, d in zip(V, V[1:])]; g.tube((p[0] - m[0] * 2.35, y0, p[1] - m[1] * 2.35), (p[0] + m[0] * 2.35, y0, p[1] + m[1] * 2.35), .04, .04, 4, '#d8d4c8', cap=False)
     for i in range(n):
         A2, B2 = R3[i][0], R3[i + 1][0]; c = col[i % 4]
-        for j in range(q): f = [A2[j], B2[j], B2[j + 1], A2[j + 1]]; f = f if np.cross(np.subtract(f[1], f[0]), np.subtract(f[3], f[0]))[1] > 0 else f[::-1]; g.face(f, tint=mul(c, .9), em=.25); g.face(f[::-1], tint=c, em=.72)
-        p = np.add(R3[i][1], R3[i + 1][1]) / 2; m = R3[i][3]; u = R3[i][2]; glow((p[0], y0 + .3, p[1]), (1.6, 2.2), DN, (1, .84, .6), 9); [(g.ball((p[0] + m[0] * o, y0 - .34, p[1] + m[1] * o), (.15, .19, .15), ('#ff6a4a', '#ffd84a')[(i + (o > 0)) % 2], 1.3, 7, 5), g.tube((p[0] + m[0] * o, y0 - .16, p[1] + m[1] * o), (p[0] + m[0] * o, y0 + .4, p[1] + m[1] * o), .01, .01, 3, '#3a2a24', cap=False)) for o in (-.8, .8)]
+        for j in range(q): f = [A2[j], B2[j], B2[j + 1], A2[j + 1]]; f = f if np.cross(np.subtract(f[1], f[0]), np.subtract(f[3], f[0]))[1] > 0 else f[::-1]; g.face(f, tint=mul(c, .8), em=.18); g.face(f[::-1], tint=c, em=.42)
+        p = np.add(R3[i][1], R3[i + 1][1]) / 2; m = R3[i][3]; u = R3[i][2]; glow((p[0], y0 + .3, p[1]), (1.6, 2.2), DN, (1, .84, .6), 1.5); [(g.ball((p[0] + m[0] * o, y0 - .34, p[1] + m[1] * o), (.15, .19, .15), ('#ff6a4a', '#ffd84a')[(i + (o > 0)) % 2], 1.3, 7, 5), g.tube((p[0] + m[0] * o, y0 - .16, p[1] + m[1] * o), (p[0] + m[0] * o, y0 + .4, p[1] + m[1] * o), .01, .01, 3, '#3a2a24', cap=False)) for o in (-.8, .8)]
         for s in range(8): o0, o1 = -1.5 + s * .375, -1.5 + (s + 1) * .375 - .04; q2 = R3[i][1]; c2 = ('#ff7a8a', '#ffd84a', '#5ad8ff', '#8ae06a')[(s + i) % 4]; v = [(q2[0] + m[0] * o0, y0 - .02, q2[1] + m[1] * o0), (q2[0] + m[0] * (o0 + o1) / 2, y0 - .32, q2[1] + m[1] * (o0 + o1) / 2), (q2[0] + m[0] * o1, y0 - .02, q2[1] + m[1] * o1)]; i % 2 == 0 and (g.face(v, tint=c2, em=.45), g.face(v[::-1], tint=c2, em=.45))
 O_, W_, K_, PK_, Y_, B_, R_1 = '#f0802c', '#ffffff', '#26242e', '#f0588a', '#ffd23c', '#2a6fd6', '#e23b3b'
