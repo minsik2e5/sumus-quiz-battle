@@ -25,12 +25,14 @@ class G:
         V = np.asarray(V, float); V = V if M is None else V @ M[:3, :3].T + M[:3, 3]; nF = len(F); L = np.array([len(f) for f in F]); I0, I1, I2, IL = [np.array([f[k] for f in F]) for k in (0, 1, 2, -1)]
         FN = _cross(V[I1] - V[I0], V[IL] - V[I0]); z = (FN ** 2).sum(1) <= 1e-24; FN[z] = _cross(V[I2[z]] - V[I1[z]], V[IL[z]] - V[I1[z]]); fl = np.fromiter((i for f in F for i in f), int, int(L.sum())); VN = np.zeros_like(V); np.add.at(VN, fl, np.repeat(FN, L, 0)); VN /= np.maximum(1e-12, np.sqrt((VN ** 2).sum(1)))[:, None]; ln = np.sqrt((FN ** 2).sum(1)); D = np.abs(FN).argmax(1); tl = lin(tint); at = 0
         if cell in LEAFY and em < .5:   # 나뭇잎 무늬 대신 시안 같은 매끈한 점토: 무늬의 평균색을 살려 입히고, 위는 밝고 아래는 짙게
-            q = np.asarray(s.cells[cell]['avg']) / np.maximum(.05, s.cells['w_plain0']['avg']) * 1.12; h = np.clip(FN[:, 1] / np.maximum(ln, 1e-12) * .5 + .5, 0, 1) ** .8; tints = [tuple(np.minimum(.95, np.asarray(lin(tints[k] if tints is not None else tint)) * q * (.8 + .3 * h[k]))) for k in range(nF)]; cell, scale = 'w_plain0', 1.2
+            q = np.asarray(s.cells[cell]['avg']) / np.maximum(.05, s.cells['w_plain0']['avg']) * 1.12; h = np.clip(FN[:, 1] / np.maximum(ln, 1e-12) * .5 + .5, 0, 1) ** .8; tints = [tuple(np.minimum(.95, np.asarray(lin(tints[k] if tints is not None else tint)) * q * (.8 + .3 * h[k]))) for k in range(nF)]; cell, scale = 'w_plain0', 1.2; clay = True   # 벽 조각이라 맨 위에 어두운 이음 줄이 있음: 가장자리는 안 씀
+        else: clay = False
         for k, f in enumerate(F):
             f = fl[at:at + L[k]]; at += L[k]
             if ln[k] < 1e-12: continue
             P = V[f]; uv = UV0[:len(f)]
             if scale: q = P[:, AX[D[k]]] / scale; lo = np.floor(q.min(0)); hi = q.max(0); lo = np.where(hi - lo > 1, hi - 1, lo); uv = np.minimum(np.maximum(q - lo, 0), 1)
+            if clay: uv = uv * (.96, .90) + (.02, .02)
             s.P.append(P); s.N.append(VN[f] if smooth else np.repeat(FN[k:k + 1] / ln[k], len(f), 0)); s.C.append(cell); s.T.append(tl if tints is None else lin(tints[k])); s.E.append(em); s.U.append(uv)
     def box(s, c, sz, ry=0, tint='#ffffff', em=0, cells=None, skip='b', tints=None, M=None):   # c = 바닥 가운데. cells = {'f':('이름',밝기), 'k','l','r','t'}. skip = 안 그릴 면
         w, h, d = sz; K, S = math.cos(ry), math.sin(ry); f = lambda x, y, z: (c[0] + x * K + z * S, c[1] + y, c[2] - x * S + z * K); a, b = w / 2, d / 2

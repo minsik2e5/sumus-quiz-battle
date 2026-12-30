@@ -1,6 +1,6 @@
 # plaza.py — 선부광장(둘레 큰길 안쪽 전부). 산책로·분수·출입구·화장실 자리는 공개 지도 그대로, 나머지는 「한국 동네 큰 공원」답게 설계
 # 차례: ① 도구 ② 점토 나무 ③ 소품 ④ 큰 구조물 ⑤ 땅 ⑥ 배치. 자리는 지도 점(가운데 (900, 668)), 크기는 세계 단위(사람 키 1)
-O = (900, 668); PC = wp(*O); LF, PN, GW, LW = 't_plaza_leaf', 't_plaza_pine', 't_plaza_giwa', 't_plaza_lawn'
+O = (900, 668); PC = wp(*O); LF, PN, GW, LW, MB = 't_plaza_leaf', 't_plaza_pine', 't_plaza_giwa', 't_plaza_lawn', 't_plaza_bush'   # MB = 핑크뮬리 솜털(나무는 geo.py 가 매끈한 점토로 바꾸지만 이것은 솜털 그대로)
 def pol(a, r): t = math.radians(a); return wp(O[0] + math.sin(t) * r, O[1] - math.cos(t) * r)   # 북쪽에서 시계 방향 a도, 가운데에서 r(지도 점)
 def tn(c, cell=LF, k=1.): return tuple(k * v / max(.05, m) for v, m in zip(lin(c), C[cell]['avg']))   # 흰빛 무늬에 이 색을 입힘
 def fr(x, z, ry, y=0): K, S = math.cos(ry), math.sin(ry); return lambda a, b, c: (x + a * K + c * S, y + b, z - a * S + c * K)   # a 오른쪽 · b 위 · c 앞
@@ -37,8 +37,9 @@ def turn(c, prof, n=8, tint='#ffffff', ph=0., smooth=True, em=0, cell='flat', sc
     V = [(c[0] + r * math.cos(i / n * 6.28319 + ph) * sq[0], c[1] + y, c[2] - r * math.sin(i / n * 6.28319 + ph) * sq[1]) for r, y in prof for i in range(n)]; g.mesh(V, [[j * n + i, j * n + (i + 1) % n, (j + 1) * n + (i + 1) % n, (j + 1) * n + i] for j in range(len(prof) - 1) for i in range(n)], tint, em, smooth, cell, scale)
 def sheet(V, tint, cell='flat', em=0, flip=False, smooth=True, scale=0):   # 점 격자 (m, n, 3) 를 한 장으로. 네모 하나에 무늬 한 벌
     V = np.asarray(V, float); m, n = V.shape[:2]; F = [[i * n + j, i * n + j + 1, (i + 1) * n + j + 1, (i + 1) * n + j] for i in range(m - 1) for j in range(n - 1)]; g.mesh(V.reshape(-1, 3), [f[::-1] for f in F] if flip else F, tint, em, smooth, cell, scale)
-def octa(c, r, tint, em=0, sy=1.):   # 아주 싼 구슬(세모 8)
-    x, y, z = c; g.mesh([(x, y + r * sy, z), (x + r, y, z), (x, y, z - r), (x - r, y, z), (x, y, z + r), (x, y - r * sy, z)], [(0, 1, 2), (0, 2, 3), (0, 3, 4), (0, 4, 1), (5, 2, 1), (5, 3, 2), (5, 4, 3), (5, 1, 4)], tint, em)
+def octa(c, r, tint, em=0, sy=1.):   # 싼 구슬(세모 20). 여덟이면 가까이서 마름모로 보임
+    x, y, z = c; k = (1 + 5 ** .5) / 2; q = r / math.hypot(1, k); V = [(-1, k, 0), (1, k, 0), (-1, -k, 0), (1, -k, 0), (0, -1, k), (0, 1, k), (0, -1, -k), (0, 1, -k), (k, 0, -1), (k, 0, 1), (-k, 0, -1), (-k, 0, 1)]
+    g.mesh([(x + a * q, y + b * q * sy, z + d * q) for a, b, d in V], [(0, 11, 5), (0, 5, 1), (0, 1, 7), (0, 7, 10), (0, 10, 11), (1, 5, 9), (5, 11, 4), (11, 10, 2), (10, 7, 6), (7, 1, 8), (3, 9, 4), (3, 4, 2), (3, 2, 6), (3, 6, 8), (3, 8, 9), (4, 9, 5), (2, 4, 11), (6, 2, 10), (8, 6, 7), (9, 8, 1)], tint, em)
 def arcw(c, r0, r1, a0, a1, y0, y1, tint, side=None, step=.42, block=True, skip='', em=0):   # 둥근 턱·벤치: 가운데 c, 반지름 r0~r1, 각도는 라디안(x 에서 z 쪽으로)
     n = max(3, round(abs(a1 - a0) * r1 / step)); q = lambda r, i, y: (c[0] + math.cos(a0 + (a1 - a0) * i / n) * r, y, c[1] + math.sin(a0 + (a1 - a0) * i / n) * r); full = abs(a1 - a0) > 6.28; side = side or mul(tint, .8)
     sheet([[q(r0, i, y1) for i in range(n + 1)], [q(r1, i, y1) for i in range(n + 1)]], tint, flip=False, em=em); 'o' in skip or sheet([[q(r1, i, y1) for i in range(n + 1)], [q(r1, i, y0) for i in range(n + 1)]], side, em=em * .6); 'i' in skip or sheet([[q(r0, i, y0) for i in range(n + 1)], [q(r0, i, y1) for i in range(n + 1)]], side)
@@ -216,7 +217,7 @@ def pergola(x, z, ry, L=4.4, w=2.2):   # 등나무 그늘막 + 긴의자
     USED.append((x, z))
 def mist(x, z, k, seed=0):   # 핑크뮬리 한 포기: 안개처럼 둥근 분홍 구름 + 삐져나온 가는 꽃대 몇 올
     R = random.Random(seed); V, F = ico(1.5); a = [R.uniform(0, 6.28) for _ in range(3)]; q = 1 + .10 * np.sin(V[:, 0] * 5 + a[0]) + .10 * np.sin(V[:, 1] * 5 + a[1]) + .10 * np.sin(V[:, 2] * 5 + a[2]); P = V * q[:, None] * [.37 * k, .36 * k, .37 * k] + [x, .40 * k, z]; c = R.choice([('#8a4a8a', '#ee96c2', '#ffd4e6'), ('#80488c', '#e58abf', '#fcc6e2'), ('#94508a', '#f4a6c8', '#ffe0ec')]); h = [float(np.mean([V[i][1] for i in f])) for f in F]
-    g.mesh(P, F, c[1], .07, cell=PN, scale=.8, tints=[tn(mix(c[0], c[1], min(1, (t + 1) * 1.1)) if t < -.1 else mix(c[1], c[2], min(1, (t + .1) * 1.0)), PN) for t in h])
+    g.mesh(P, F, c[1], .07, cell=MB, scale=.8, tints=[tn(mix(c[0], c[1], min(1, (t + 1) * 1.1)) if t < -.1 else mix(c[1], c[2], min(1, (t + .1) * 1.0)), MB) for t in h])
     for i in range(5): a = i * 2.4 + R.random(); e = R.uniform(.08, .42); o = .05 + .022 * i; plume((x + math.cos(a) * o * k, .52 * k, z + math.sin(a) * o * k), (math.cos(a) * e, 1., math.sin(a) * e), k * R.uniform(.34, .48), .022, (c[1], c[1], c[2], '#fff0f6'), 4, .35, 'flat')
     USED.append((x, z))
 def muhly(P, seed=0, n=26):   # 핑크뮬리 밭: 분홍 솜털 포기가 빽빽하게(막힘)
