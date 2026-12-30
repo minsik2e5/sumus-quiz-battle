@@ -7,7 +7,7 @@
     hideMs: 10000, catchMs: 1200, pickMs: 1500, pickR: 1.35, grabR: 1.15, denR: 2.3, tentR: 1.15,        // 숨는 시간 · 잡히고 감옥까지 · 보석 집기(가만히) · 집는 거리 · 떨어진 보석 줍는 거리 · 아지트에 넣는 거리 · 천막(부딪힘) 반지름
     jailR: 4.5, jailIn: 2.8, resR: 1.5, freeN: 3, breakMs: 3000, more: .4, knock: .5, safeMs: 3000, autoMs: 25000,   // 울타리 반지름 · 시계탑 화단 · 구하는 자리(울타리 바깥 폭) · 한 번에 풀리는 수 · 혼자 여는 시간 · 한 명 더마다 · 두드리기로 더해지는 최대 · 풀린 뒤 안 잡힘 · 저절로 풀림
     guardR: 7, guardMs: 3000, guardOff: 6000, whistleCd: 12000, whistleR: 16, whistleMs: 3000, smokeMs: 2500, smokeR: 3, pingMs: 2000,
-    cops: 3.6, jewels: .5, jewelMax: 10, goal: .54, goalFew: 3.4, near: 3, nearCd: 5000, see: 24,   // 경찰은 이 인원마다 한 명 · 한 번에 열리는 보석(도둑 수의 몇 배) · 목표를 정하는 숫자 둘(아래 goal) · 아슬아슬 거리 · 경찰 봇이 트인 곳에서 도둑을 알아보는 거리
+    cops: 3.6, jewels: .5, jewelMax: 10, goal: .54, goalFew: 3.4, goalN: { 3: 8, 4: 13, 5: 17, 6: 11, 7: 14, 8: 16, 9: 12, 10: 17, 11: 19 }, near: 3, nearCd: 5000, see: 24,   // 경찰은 이 인원마다 한 명 · 한 번에 열리는 보석(도둑 수의 몇 배) · 목표를 정하는 숫자 둘(아래 goal) · 아슬아슬 거리 · 경찰 봇이 트인 곳에서 도둑을 알아보는 거리
   });
   // 감옥 마당: 시계탑 둘레. 남서쪽에 지하철 입구가 바짝 붙어 있어 가운데를 북동쪽으로 조금 비켜 잡음
   const TOWER = T.TOWER, JAIL = { x: +(TOWER.x + .5).toFixed(2), z: +(TOWER.z - 1.2).toFixed(2), r: V.jailR };
@@ -29,7 +29,8 @@
   const cops = (n) => Math.max(1, Math.min(n - 1, Math.round(n / V.cops)));
   const jewels = (robbers) => Math.max(3, Math.min(V.jewelMax, Math.round(robbers * V.jewels)));
   /** 날라야 할 보석 수. 경찰 한 명이 맡을 도둑이 많을수록, 놀이 구역이 좁을수록(사람이 적을수록) 많이. k = 지난 판 결과로 맞춘 배수 */
-  const goal = (robbers, cops, sec = 180, k = 1) => Math.max(3, Math.min(60, Math.round(robbers * robbers / Math.max(1, cops) * (V.goal + V.goalFew / (robbers + cops)) * sec / 180 * k)));
+  const goal = (robbers, cops, sec = 180, k = 1) => { const n = robbers + cops, few = n - robbers === Math.max(1, Math.round(n / V.cops)) && V.goalN[n];   // 작은 반은 경찰이 한 명 늘 때마다 식이 널뛰어서(5명 20개 → 6명 9개) 봇으로 잰 표를 씀
+    return Math.max(3, Math.min(60, Math.round((few || robbers * robbers / Math.max(1, cops) * (V.goal + V.goalFew / n)) * sec / 180 * k))); };
   /** 지금 빠르기. q = {cop, jw 보석 듦, slow 한곳을 지킴, mist 연막 속, rush 막판} */
   const speed = (q) => V.walk * (q.cop ? (V.cop + (q.rush ? V.rush : 0)) * (q.slow ? V.guard : 1) * (q.mist ? V.mist : 1) : q.jw ? V.carry : 1);
 
