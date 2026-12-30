@@ -10,7 +10,25 @@
 <link rel="stylesheet" href="/clay/candy.css">
 <link rel="stylesheet" href="/clay/candy-phone.css">
 <link rel="stylesheet" href="/town.css">
-<!-- 학생 폰: 3D 선부동을 직접 걸음. 조작·카메라·지도는 공용 town-play.js, 좀비 규칙에 맞춘 것은 zt-play.js, 3D 엔진은 zt-3d.js -->
+<style>
+/* 물건 단추: 해독제는 분홍, 음료는 하늘색. 쓸 수 있을 때 두근거림 */
+body[data-item^="cure"] #tw #act2{background:#e8488f;box-shadow:0 6px 0 #9c1f5a}
+body[data-item^="cola"] #tw #act2{background:#1f8fe0;box-shadow:0 6px 0 #0f5b96}
+#tw #act2{width:94px;height:94px;right:calc(23px + env(safe-area-inset-right));bottom:calc(148px + env(safe-area-inset-bottom))}   /* 구르기 바로 위: 엄지가 닿고 앞을 안 가림 */
+@media (orientation:landscape){#tw #act2{right:calc(140px + env(safe-area-inset-right));bottom:calc(24px + env(safe-area-inset-bottom))}}
+body[data-item$=" on"] #tw #act2{animation:ztb .55s ease-in-out infinite alternate;outline:4px solid #fff}
+@keyframes ztb{to{transform:scale(1.1)}}
+/* 작은 한마디 */
+#over .ztp{position:absolute;left:50%;bottom:31%;transform:translateX(-50%);white-space:nowrap;font-weight:900;font-size:21px;color:#1b2433;background:#fff;border-radius:999px;padding:9px 18px;animation:ztp 1.3s ease-out both}
+#over .ztp b{color:#d42c57}#over .ztp.b{background:#d6efff}#over .ztp.g{background:#d9f7bd}
+@keyframes ztp{0%{transform:translate(-50%,26px) scale(.6);opacity:0}14%{transform:translate(-50%,0) scale(1.1);opacity:1}24%{transform:translate(-50%,0) scale(1)}78%{transform:translate(-50%,-10px);opacity:1}100%{transform:translate(-50%,-30px);opacity:0}}
+/* 쉬는 시간: 이번 판의 왕들 */
+#tw #msg .aw{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin-top:10px}
+#tw #msg .aw span{font-weight:800;font-size:15px;line-height:1.3;background:#f3effb;border-radius:12px;padding:6px 10px}
+#tw #msg .aw .mine{background:#ffe98a}
+@media (prefers-reduced-motion:reduce){body[data-item$=" on"] #tw #act2{animation:none}}
+</style>
+<!-- 학생 폰: 3D 선부동을 직접 걸음. 조작·카메라·지도는 공용 town-play.js, 좀비 규칙에 맞춘 것은 zt-play.js, 물건은 zt-things.js, 3D 엔진은 zt-3d.js -->
 </head>
 <body>
 <script src="/socket.io/socket.io.js"></script>

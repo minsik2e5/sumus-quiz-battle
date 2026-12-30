@@ -77,6 +77,8 @@ const RULES = {
     { key: 'bites', icon: 'bolt', award: '좀비왕', v: (e) => min(e.bites, 1), why: (e) => `친구 ${e.bites}명을 잡았어요`, top: (e) => `${e.bites}명, 가장 많이 잡았어요` },
     { key: 'lamps', icon: 'star', award: '전기기사상', v: (e) => min(e.lamps, 1), why: (e) => `스위치를 ${e.lamps}개 켰어요`, top: (e) => `스위치를 ${e.lamps}개, 가장 많이 켰어요` },
     { key: 'life', icon: 'shield', award: '끈기상', v: (e) => min(e.life, 20), why: (e) => `${e.life}초 동안 안 잡혔어요`, top: (e) => `가장 오래! ${e.life}초 동안 안 잡혔어요` },
+    { key: 'cures', icon: 'heart', award: '구조상', v: (e) => min(e.cures, 1), why: (e) => `좀비가 된 친구 ${e.cures}명을 되돌렸어요`, top: (e) => `${e.cures}명, 가장 많이 되돌렸어요` },
+    { key: 'nears', icon: 'bolt', award: '아슬아슬상', v: (e) => min(e.nears, 2), why: (e) => `좀비 코앞에서 ${e.nears}번 벗어났어요`, top: (e) => `코앞에서 ${e.nears}번, 가장 많이 벗어났어요` },
     { key: 'rolls', icon: 'heart', award: '구르기상', v: (e) => min(e.rolls, 2), why: (e) => `${e.rolls}번 굴러서 피했어요`, top: (e) => `${e.rolls}번, 가장 많이 굴렀어요` },
   ],
   cr: [
