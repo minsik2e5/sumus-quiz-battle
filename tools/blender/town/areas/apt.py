@@ -8,7 +8,7 @@ def _strip():
     for k in 'PNUCTE': L = getattr(g, k); L[:] = [v for v, q in zip(L, ok) if q]
     g.light[:] = [q for q in g.light if not Z.contains(Point(q[0][0], q[0][2]))]
 _strip()
-WARM = (1, .80, .50); LEAF = 't_apt_leaf'; OAK, OAK2, IRON = '#c08a56', '#8a5a3a', '#4a4e60'
+WARM = (1, .80, .50); OAK, OAK2, IRON = '#c08a56', '#8a5a3a', '#4a4e60'
 def T(x, z, ry=0, y=0): K, S = math.cos(ry), math.sin(ry); return lambda a, b, c: (x + a * K + c * S, y + b, z - a * S + c * K)   # 소품 자리: a 옆, b 위, c 앞
 def off(f, o): h = Face.__new__(Face); h.__dict__.update(f.__dict__); h.d = (f.d[0] + f.n[0] * o, f.d[1] + f.n[1] * o); return h   # 벽을 o 만큼 앞으로
 def jit(r, *c): return c[int(r.random() * len(c)) % len(c)]
@@ -25,7 +25,7 @@ def slab(t, w, d, y0, y1, r=.08, tint='#ffffff', seg=2, skip='b', tt=None, em=0,
         for i in range(m): p, q = C4[i], C4[(i + 1) % m]; g.face([q3(q, ya, ka), q3(p, ya, ka), q3(p, yb, kb), q3(q, yb, kb)], tint=tint, em=em, n=[nn(q, ua), nn(p, ua), nn(p, ub), nn(q, ub)])
     ye, ke, _ = R3[-1]; 't' in skip or g.face([q3(v, ye, ke) for v in C4[::-1]], tint=tt or tint, em=em); 'b' in skip or g.face([q3(v, y0, 1) for v in C4], tint=tt or tint, em=em)
 def bx(t, ry, a, b, c, w, h, d, tint, **k): g.box(t(a, b, c), (w, h, d), ry, tint, **k)
-def blob(p, r, tint, n=8, m=5, cell=LEAF, sc=.9, bump=.1, seed=0): g.ball(p, r, tint, 0, n, m, cell, sc, bump, seed)
+def blob(p, r, tint, n=8, m=5, seed=0, dark=.84): g.puff(p, ((r[0] + r[2]) / 2, r[1]), tint, seed, n, m, .06, dark)
 def globe(p, r, em=1.5, col='#ffe2a0', n=8, m=5): g.ball(p, r, col, em, n, m)
 def glow(p, w, h, e, col=WARM, n=None): g.light.append((tuple(p), (w, h), n, col, e))
 def barrel(f, x0, x1, o0, o1, y, h, tint, seg=6):   # 둥근 지붕(계단탑·문주 모자)
@@ -35,20 +35,20 @@ def barrel(f, x0, x1, o0, o1, y, h, tint, seg=6):   # 둥근 지붕(계단탑·�
 def flat_no(f, t, x, y, w, h, tint, o=.02, font='Cafe24Ssurround'):   # 벽에 칠한 큰 숫자(얇은 글자)
     V, F, s = glyph(t, font, 0); k = min(w / s[0], h / s[1]); Q = [f.p(x + (v[0] - s[0] / 2) * k, y + (v[1] - s[1] / 2) * k, o) for v in V]; g.mesh(Q, F, tint, .12, smooth=False)
 # ── 나무·덤불: 둥근 덩어리 여럿(점토 느낌). 한 그루 세모 90~380 ──
-GREEN = ['#6fae5e', '#5fa062', '#86b45a', '#4f9468']; FALL = ['#f2b63c', '#ee9440', '#dd6a3e', '#f0c65a']
+GREEN = ['#6fc07c', '#5fb58a', '#86c96a', '#59ad78']; FALL = ['#f8c848', '#f58a45', '#f0733f', '#f7a6c4']
 def trunk(x, z, h, k, col='#8a6048', lean=0): g.mesh([(x + lean * (y / h) ** 2 + r * k * math.cos(i / 6 * TAU), y, z - r * k * math.sin(i / 6 * TAU)) for r, y in ((.17, -.02), (.105, .14 * k), (.075, h * .6), (.06, h)) for i in range(6)], [[j * 6 + i, j * 6 + (i + 1) % 6, (j + 1) * 6 + (i + 1) % 6, (j + 1) * 6 + i] for j in range(3) for i in range(6)], col)
 TAU = math.pi * 2
 def leafy(x, z, k=1, col=None, seed=0, far=False):   # 둥근 활엽수
     r = random.Random(seed * 7 + 3); col = col or jit(r, *GREEN); h = 1.15 * k; a0 = r.random() * TAU; trunk(x, z, h + .25 * k, k, lean=.05); B = [(0, 1.62, 0, .62), (.44, 1.42, 0, .42), (-.24, 1.48, .40, .44), (-.24, 1.40, -.40, .42), (.06, 2.08, .04, .44)]
-    for i, (a, b, c, q) in enumerate(B[:2 if far else 5]): blob((x + (a * math.cos(a0) - c * math.sin(a0)) * k, b * k, z + (a * math.sin(a0) + c * math.cos(a0)) * k), (q * k * 1.04, q * k * .9, q * k * 1.04), mul(col, r.uniform(.88, 1.16)), 6 if far else 8, 4 if far else 5, seed=seed + i)
+    for i, (a, b, c, q) in enumerate(B[:2 if far else 5]): blob((x + (a * math.cos(a0) - c * math.sin(a0)) * k, b * k, z + (a * math.sin(a0) + c * math.cos(a0)) * k), (q * k * 1.06, q * k * .92, q * k * 1.06), mul(col, r.uniform(.92, 1.12)), 6 if far else 9, 4 if far else 6, seed=seed + i)
     solid('c', x, z, .13); USED.append((x, z))
 def rpine(x, z, k=1, seed=0, lean=None):   # 소나무: 붉은 줄기에 구름 같은 잎
     r = random.Random(seed * 5 + 1); L = (lean if lean is not None else r.uniform(-.35, .35)) * k; h = 2.1 * k; a = r.random() * TAU; ca, sa = math.cos(a), math.sin(a); C2 = lambda t: (x + L * t * t * ca, h * t, z + L * t * t * sa); P = [C2(t) for t in (0, .35, .7, 1)]; [g.tube(p, q, (.12 - i * .025) * k, (.095 - i * .025) * k, 6, '#b06a4c', cap=False) for i, (p, q) in enumerate(zip(P, P[1:]))]
     for i, (t, o, q) in enumerate(((1, 0, .50), (.86, .52, .40), (.80, -.50, .42), (.66, .46, .32))): c = C2(t); b = a + 1.2 + i * 1.1; blob((c[0] + math.cos(b) * o * k, c[1] + (.14 if i == 0 else .06) * k, c[2] + math.sin(b) * o * k), (q * k * 1.1, q * k * .46, q * k * 1.1), mul('#4f9468', r.uniform(.85, 1.2)), 8, 4, seed=seed + i)
     solid('c', x, z, .13); USED.append((x, z))
-def juni(x, z, k=1, seed=0, col='#4c9a62'):   # 향나무: 불꽃 모양
+def juni(x, z, k=1, seed=0, col='#4fa27c'):   # 향나무: 불꽃 모양
     r = random.Random(seed + 11); ph = r.random() * TAU; R5 = [(.17, .06), (.34, .32), (.33, .72), (.25, 1.2), (.13, 1.66)]; n = 8; V = [(x + q * k * (1 + .13 * math.sin(3 * i / n * TAU + j * 1.1 + ph)) * math.cos(i / n * TAU + j * .35), y * k, z - q * k * (1 + .13 * math.sin(3 * i / n * TAU + j * 1.1 + ph)) * math.sin(i / n * TAU + j * .35)) for j, (q, y) in enumerate(R5) for i in range(n)] + [(x, 2.02 * k, z)]
-    g.mesh(V, [[j * n + i, j * n + (i + 1) % n, (j + 1) * n + (i + 1) % n, (j + 1) * n + i] for j in range(4) for i in range(n)] + [[4 * n + i, 4 * n + (i + 1) % n, 5 * n] for i in range(n)], mul(col, r.uniform(.85, 1.15)), cell=LEAF, scale=.8); solid('c', x, z, .24 * k); USED.append((x, z))
+    g.mesh(V, [[j * n + i, j * n + (i + 1) % n, (j + 1) * n + (i + 1) % n, (j + 1) * n + i] for j in range(4) for i in range(n)] + [[4 * n + i, 4 * n + (i + 1) % n, 5 * n] for i in range(n)], mul(col, r.uniform(.85, 1.15)), cell='w_plain0', scale=1.2); solid('c', x, z, .24 * k); USED.append((x, z))
 def boxw(x, z, r=.3, seed=0, col='#7ab862', s=True): blob((x, r * .72, z), (r, r * .86, r), mul(col, .88 + (seed * 37 % 10) * .03), 8, 5, seed=seed); s and solid('c', x, z, r * .85)   # 회양목
 def persim(x, z, k=1, seed=0):   # 감나무: 잎은 몇 장, 감이 주렁주렁
     r = random.Random(seed + 5); trunk(x, z, 1.35 * k, k, '#6e5648'); T3 = []
@@ -60,7 +60,7 @@ def hedge(a, b, h=.5, w=.2, col='#5fa866', s=True, seed=0):   # 생울타리: �
     if L < .3: return
     r = random.Random(seed + int(L * 100)); u = ((b[0] - a[0]) / L, (b[1] - a[1]) / L); m = (-u[1], u[0]); n = max(1, round(L / .85)); PR2 = [(-1, 0), (-1.06, .55), (-.62, 1), (.62, 1), (1.06, .55), (1, 0)]; V = []
     for i in range(n + 1): k = r.uniform(.9, 1.1); V += [(a[0] + u[0] * L * i / n + m[0] * o * w * k, y * h * k - .01, a[1] + u[1] * L * i / n + m[1] * o * w * k) for o, y in PR2]
-    F = [[i * 6 + j + 1, i * 6 + j, i * 6 + 6 + j, i * 6 + 7 + j] for i in range(n) for j in range(5)] + [[0, 1, 2, 3, 4, 5], [n * 6 + 5 - j for j in range(6)]]; g.mesh(V, [f[::-1] for f in F], col, cell=LEAF, scale=.9); s and solid('line', a, b, w)
+    F = [[i * 6 + j + 1, i * 6 + j, i * 6 + 6 + j, i * 6 + 7 + j] for i in range(n) for j in range(5)] + [[0, 1, 2, 3, 4, 5], [n * 6 + 5 - j for j in range(6)]]; g.mesh(V, [f[::-1] for f in F], col, cell='w_plain0', scale=1.2, tints=[mul(col, (.72, .98, 1.14, .98, .72)[i % 5]) if i < n * 5 else mul(col, .85) for i in range(len(F))]); s and solid('line', a, b, w)
 def curb(poly, h=.075, w=.1, tint='#cbc4c6', step=2.2):   # 화단 턱(넘어 다닐 수 있음)
     for p in getattr(poly, 'geoms', [poly]):
         if p.geom_type != 'Polygon' or p.is_empty: continue
@@ -225,7 +225,7 @@ for _b, _fp in MY:
 
 # ── 소품 (세울 때마다 막는 모양도 같이) ──
 def quad(P, want, tint, **k): P = [np.asarray(p, float) for p in P]; n = np.cross(P[1] - P[0], P[-1] - P[0]); g.face(P if n @ np.asarray(want, float) >= 0 else P[::-1], tint=tint, **k)
-def lantern(x, z, u=(1, 0), h=3.05, col='#b8743c'):   # 휘어진 나무 기둥 등(목표 그림의 등). u = 등이 뻗는 쪽
+def lantern(x, z, u=(1, 0), h=3.45, col='#b8743c'):   # 휘어진 나무 기둥 등(목표 그림의 등). u = 등이 뻗는 쪽
     n = math.hypot(*u); u = (u[0] / n, u[1] / n); g.lathe((x, 0, z), [(.17, 0), (.17, .07), (.085, .16), (.065, .6)], 8, mul(col, .7)); p = lambda a, y: (x + u[0] * a, y, z + u[1] * a); g.tube(p(0, .5), p(0, h + .1), .062, .05, 7, col, cap=False); Q = [(0, h + .08), (.09, h + .34), (.30, h + .47), (.52, h + .42)]; [g.tube(p(*a), p(*b), .05, .044, 6, col, cap=False) for a, b in zip(Q, Q[1:])]; g.lathe(p(.52, h + .27), [(.13, 0), (.11, .06), (.05, .13), (.0, .17)], 8, mul(col, .6)); g.lathe(p(.52, h - .04), [(.0, 0), (.10, .02), (.155, .12), (.155, .22), (.11, .31), (.0, .32)], 9, '#ffe9b4', 1.5); LAMPS.append(p(.52, h - .08)); solid('c', x, z, .1); USED.append((x, z))
 def stub(x, z, col='#e8e2d6'): g.lathe((x, 0, z), [(.075, 0), (.065, .34), (.075, .36)], 7, col); g.lathe((x, .36, z), [(.07, 0), (.075, .09), (.0, .12)], 7, '#ffe2a0', 1.4); glow((x, .32, z), .5, .5, 1.6)   # 화단 낮은 등
 def bench(x, z, ry, col=OAK, back=True):
@@ -284,7 +284,7 @@ def bay(p, u, n, d=2.05, w=1.18, cars=(), col=None, seed=0, one=False):   # 주�
     for i in range(n + 1): quadp('paint', [P(i * w - .03, 0), P(i * w + .03, 0), P(i * w + .03, d), P(i * w - .03, d)], WHITE)
     quadp('paint', [P(-.03, -.03), P(n * w + .03, -.03), P(n * w + .03, .03), P(-.03, .03)], WHITE)
     for i in range(n):
-        if i in cars: q = P((i + .5) * w, d / 2 + .02); fl = r.random() < .35; g.car(q[0], q[2], ry + (math.pi if fl else 0), jit(r, '#f4f4f6', '#3a3f55', '#c9ccd2', '#d8605a', '#f4f4f6', '#6a9ad8', '#e8c060', '#2f3038', '#8ab89a'), 0, int(r.random() < .4)); sbx(q[0], q[2], 2.0, .92, ry); USED.append((q[0], q[2]))
+        if i in cars: q = P((i + .5) * w, d / 2 + .02); fl = r.random() < .35; g.car(q[0], q[2], ry + (math.pi if fl else 0), jit(r, *CANDY), 0, int(r.random() < .4)); sbx(q[0], q[2], 2.0, .92, ry); USED.append((q[0], q[2]))
         else: q = P((i + .5) * w, .3); quadp('paint', [P((i + .5) * w - .3, .16), P((i + .5) * w + .3, .16), P((i + .5) * w + .3, .26), P((i + .5) * w - .3, .26)], '#c8c4d0')
 
 # ── 놀이터 기구 ──
@@ -407,7 +407,7 @@ def fen(pts, gaps=(), h=1.05, vine=0, seed=0):   # 단지 담장: 벽돌 위 초
         solid('path', [tuple(c) for c in s.coords], .11)
 
 # ── 단지 배치 (지도 점) ──
-RY = -math.radians(3.45); ES, NS_, WS = math.pi / 2 + RY, math.pi + RY, -math.pi / 2 + RY; SS = RY; ZA = ZONE['apt']; ACC = {c: v for c, v in ((q[4]['c'], q[4]['a']) for q in HR.values())}   # 보는 쪽: ES 동, NS_ 북, WS 서, SS 남
+RY = -math.radians(3.45); ES, NS_, WS = math.pi / 2 + RY, math.pi + RY, -math.pi / 2 + RY; SS = RY; ZA = ZONE['apt']; ACC = {11: '#ef7d5c', 12: '#e8a83a', 13: '#4a86d8', 14: '#4aa878', 15: '#9a68c8'}   # 보는 쪽: ES 동, NS_ 북, WS 서, SS 남
 mp = lambda *p: Polygon([wp(*q) for q in p]); box_ = lambda x0, y0, x1, y1: mp((x0, y0), (x1, y0), (x1, y1), (x0, y1))
 def rect(x, y, w, d, ry=RY): c = wp(x, y); t = T(c[0], c[1], ry); return Polygon([t(a, 0, b)[::2] for a, b in ((-w / 2, -d / 2), (w / 2, -d / 2), (w / 2, d / 2), (-w / 2, d / 2))])
 fpoly = lambda f, x0, x1, o0, o1: Polygon([f.at(x0, o0), f.at(x1, o0), f.at(x1, o1), f.at(x0, o1)])
@@ -415,7 +415,7 @@ SD = {'1502': .85, '1205': .85, '1301': .85, '1121': 1.6, '1120': 1.5, '1123': .
 def nspan(nm):   # 뒤쪽 화단: 계단탑 사이
     S, N, EN, m, st = HR[nm]; pw = N.L / m; e = [0] + [v for j in range(m) for v in ((j + .5) * pw - 1.02, (j + .5) * pw + 1.02)] + [N.L]; return [(e[i], e[i + 1]) for i in range(0, len(e), 2)]
 BEDS = {nm: ([fpoly(q[0], 0, q[0].L, 0, SD.get(nm, 1.0))], [fpoly(q[1], a, b, 0, ND.get(nm, .9)) for a, b in nspan(nm)]) for nm, q in HR.items()}
-BASE = {13: (((1296, 712), (1447, 722), (1437, 898), (1290, 896)), 'g_pave', (.90, .97, 1.10)), 15: (((1326, 428), (1494, 428), (1494, 702), (1322, 700)), 'g_pave', (1.04, .93, 1.10)), 14: (((1447, 730), (1494, 734), (1494, 1018), (1440, 988), (1438, 890)), 'g_pave', (1.02, 1.04, .86)), 11: (((1030, 1028), (1327, 1028), (1322, 1170), (1048, 1170), (1048, 1092), (1030, 1096)), 'g_pave', (1.14, 1.0, .84)), 12: (((1327, 1050), (1494, 1050), (1494, 1172), (1319, 1172)), 'g_brick', (1.12, 1.04, .98))}
+BASE = {13: (((1296, 712), (1447, 722), (1437, 898), (1290, 896)), 'g_pave', (.64, .68, .84)), 15: (((1326, 428), (1494, 428), (1494, 702), (1322, 700)), 'g_pave', (.76, .64, .82)), 14: (((1447, 730), (1494, 734), (1494, 1018), (1440, 988), (1438, 890)), 'g_pave', (.74, .74, .62)), 11: (((1030, 1028), (1327, 1028), (1322, 1170), (1048, 1170), (1048, 1092), (1030, 1096)), 'g_pave', (.86, .70, .60)), 12: (((1327, 1050), (1494, 1050), (1494, 1172), (1319, 1172)), 'g_brick', (1.0, .92, .92))}
 WOOD = mp((1044, 1088), (1080, 1064), (1112, 1080), (1104, 1100), (1116, 1132), (1140, 1168), (1048, 1168)); PATH = LineString([wp(*p) for p in ((1078, 1052), (1090, 1076), (1093, 1092), (1106, 1112), (1112, 1130), (1126, 1150), (1132, 1167))]).buffer(.62)
 LAWN = {13: [box_(1428, 806, 1439, 849), box_(1326, 768, 1352, 773)], 15: [box_(1437, 598, 1464, 603), mp((1354, 593.5), (1428, 597.5), (1426.5, 617), (1353, 613)), box_(1482, 470, 1491, 660), box_(1452, 640, 1455, 668)], 14: [box_(1448, 896, 1452, 900)], 11: [box_(1231, 1056, 1256, 1100), box_(1310, 1062, 1326, 1102)], 12: [mp((1338, 1122), (1356, 1096), (1377, 1102), (1370, 1128)), box_(1456, 1084, 1491, 1098), mp((1406, 1142), (1420, 1147), (1428, 1166), (1390, 1166), (1390, 1142))]}
 PG = {13: rect(1342, 806, 3.1, 9.6), 15: rect(1371, 530, 6.6, 3.4), 14: rect(1461.5, 820, 1.95, 5.4), 11: rect(1283, 1081, 8.4, 3.1), 12: rect(1362, 1153.5, 7.0, 2.7)}; PGC = {13: ('#4a78b8', '#7ab4ea', '#ffd060'), 15: ('#8a68b4', '#c8a4e4', '#ffc4dc'), 14: ('#c8a860', '#e4c880', '#8fc870'), 11: ('#3f94b8', '#86d0e0', '#ffe09a'), 12: ('#c86a50', '#f0a070', '#ffd884')}
@@ -423,7 +423,7 @@ PG = {13: rect(1342, 806, 3.1, 9.6), 15: rect(1371, 530, 6.6, 3.4), 14: rect(146
 def _():
     for c, (p, k, t) in BASE.items(): PUT(k, mp(*p).intersection(ZA), t)
     PUT('g_grass', WOOD.intersection(ZA), (.95, 1.0, .85)); PUT('g_fall', WOOD.buffer(-1.0).intersection(ZA).difference(PATH.buffer(.5)), (.95, .85, .8)); PUT('g_pave', PATH, (1.2, 1.02, .82)); [PUT('g_grass', q, (1.0, 1.08, .9)) for L in LAWN.values() for q in L]
-    for p in (rect(1392.5, 807.5, 8.7, 2.8), rect(1113, 1084, 2.2, 2.5), rect(1383, 1125, 3.6, 1.6), rect(1428, 1127.5, 6.4, 1.6), *[fpoly(HR['1503'][1], x - 1.25, x + 1.25, 2.3, 3.6) for x in (HR['1503'][1].L / 3, HR['1503'][1].L * 2 / 3)]): PUT('g_asph', p, (.88, .87, .95))
+    for p in (rect(1392.5, 807.5, 8.7, 2.8), rect(1113, 1084, 2.2, 2.5), rect(1383, 1125, 3.6, 1.6), rect(1428, 1127.5, 6.4, 1.6), *[fpoly(HR['1503'][1], x - 1.25, x + 1.25, 2.3, 3.6) for x in ((HR['1503'][1].L / 3, HR['1503'][1].L * 2 / 3) if '1503' in HR else ())]): PUT('g_asph', p, (.88, .87, .95))
     q = [wp(1462, 492.5), wp(1430, 508)]; PUT('g_asph', LineString([wp(1459, 480), wp(1429, 494.6)]).buffer(1.25, cap_style=2), (.88, .87, .95))
     for c, p in PG.items(): d, l, y = PGC[c]; PUT('paint', p, d); PUT('paint', p.buffer(-.22), l)
     PUT('paint', rect(1449, 622, 3.2, 5.2), '#5aa088'); PUT('paint', rect(1449, 622, 2.8, 4.8), '#7cc0a0'); PUT('g_brick', rect(1449.5, 1138, 2.9, 5.6), (1.25, 1.12, .92))
@@ -457,39 +457,55 @@ def road_text(t, x, y, ry, w=.62, h=1.5): p = wp(x, y); [quadp('paint', q, c) fo
 def _apt_props():
     r = random.Random(5); HC = {11: '#6ab060', 12: '#5fa866', 13: '#4f9c70', 14: '#7ab058', 15: '#5aa07a'}
     for i, nm in enumerate(HR): c = HR[nm][4]['c']; bedS(nm, {'1302': ((.18, 'f'), (.52, 'p'), (.84, 'n')), '1301': ((.3, 'n'), (.72, 'f')), '1501': ((.2, 'n'), (.5, 'f'), (.8, 'p')), '1502': ((.5, 'f'),), '1503': ((.12, 'l'), (.33, 'f'), (.55, 'n'), (.78, 'l'), (.93, 'f')), '1125': ((.5, 'p'),), '1205': ((.35, 'f'), (.7, 'n')), '1121': ((.2, 'l'), (.5, 'f'), (.8, 'l')), '1120': ((.3, 'f'), (.75, 'n')), '1412': ((.08, 'f'),), '1411': ((.06, 'n'),)}.get(nm, ()), HC.get(c, '#5fa866'), i * 9); bedN(nm, HC.get(c, '#5fa866'), i * 5)
-    for c, p in PG.items(): curb(p, .06, .12, PGC[c][2]); dots(p, 12 if c in (13, 15, 11) else 7, (PGC[c][2], mix(PGC[c][1], '#ffffff', .4), PGC[c][0]), c)
-    # ── 13단지: 로켓 놀이터 ──
-    a = ACC[13]; S, N, EN, m, st = HR['1302']; rocket(*wp(1341.5, 789), WS); swing(*wp(1338, 829), ES, 2, '#4a86d8', 1); springy(*wp(1348.5, 813), .4, 0); springy(*wp(1334, 811), -.5, 2); planet(*wp(1332.5, 779), 1.5, .30, '#ffb45a', '#ffe9b0'); planet(*wp(1351, 777), 1.9, .22, '#8fd0ff'); planet(*wp(1350, 838), 1.6, .26, '#ff8a9a', '#fff2d0'); signb(*wp(1345, 841.5), NS_, 'm_apt_pg', 1.5, .36, '#4a86d8'); bench(*wp(1348.5, 824), WS); lantern(*wp(1351.5, 797), (-1, .3)); lantern(*wp(1330, 818), (1, 0))
+    for c, p in PG.items(): q = p.centroid; glow((q.x, 3.4, q.y), *[v * .8 for v in (p.bounds[2] - p.bounds[0], p.bounds[3] - p.bounds[1])], 1.5 * p.area, (1, .82, .66)); curb(p, .06, .12, PGC[c][2]); dots(p, 12 if c in (13, 15, 11) else 7, (PGC[c][2], mix(PGC[c][1], '#ffffff', .4), PGC[c][0]), c)
+@props
+def _p13():   # 13단지: 로켓 놀이터
+    if not {'1301', '1302'} <= HR.keys(): return
+    r = random.Random(13)
+    a = ACC[13]; S, N, EN, m, st = HR['1302']; rocket(*wp(1341.5, 789), WS); swing(*wp(1338, 829), ES, 2, '#4a86d8', 1); springy(*wp(1348.5, 813), .4, 0); springy(*wp(1334, 811), -.5, 2); planet(*wp(1332.5, 779), 2.3, .28, '#ffb45a', '#ffe9b0'); planet(*wp(1351.5, 776), 2.7, .22, '#8fd0ff'); planet(*wp(1331.5, 840), 2.5, .26, '#ff8a9a', '#fff2d0'); signb(*wp(1345, 841.5), NS_, 'm_apt_pg', 1.5, .36, '#4a86d8'); bench(*wp(1348.5, 824), WS); lantern(*wp(1351.5, 797), (-1, .3)); lantern(*wp(1330, 818), (1, 0))
     [bench(*S.at(S.L * k, SD.get('1302', 1) + .22), SS) for k in (.34, .68)]; lantern(*S.at(S.L * .5, 1.22), (0, 1)); lantern(*S.at(S.L * .06, 1.3), (0, 1)); p = wp(1367.5, 799.9); hedge(p, wp(1419, 802.9), .4, .18, '#5aa870'); u = (math.cos(-RY), math.sin(-RY)); bay(wp(1369, 802.2), u, 6, cars=(0, 1, 3, 5), seed=4); [curb(rect(x, y, .75, 2.5)) for x, y in ((1366, 806), (1420.3, 809.3))]; trees([(1366.3, 806.5, 'f', .95), (1420, 809.5, 'l', .95)], 2); lantern(*wp(1394.6, 799.8), (0, 1))
     N = HR['1301'][1]; pw = N.L / HR['1301'][3]; bikeshed(*N.at(pw, 1.62), NS_, 4, a); bench(*N.at(pw * 2, 1.2), NS_); bench(*N.at(pw * 2 + 1.5, 1.2), NS_); lantern(*N.at(pw * 2 - 1.0, 1.25), (0, -1)); lantern(*N.at(.35, 1.2), (0, -1)); vend(*N.at(pw * 1.5 + 1.45, .95), NS_, 1); locker_(*N.at(pw * .5 + 2.0, .95), NS_) if 0 else None
     mun(wp(1438.6, 788), wp(1437.7, 803.6), '13단지', a); boom(*wp(1431.5, 788.6), -math.pi / 2); guard(*wp(1435, 780.3), SS, a); recycle(*wp(1434, 837.5), WS, 4); rock(*wp(1434.6, 812.5), ES, '13단지', '#3a6ab8'); clothbox(*wp(1433, 851.5) if 0 else wp(1430.5, 824.5), WS); signb(*wp(1425, 781.2), SS); trees([(1431.5, 818.5, 'l', .85), (1329.5, 769.5, 'f', .9)], 5)
     fen([(1330.3, 774), (1324.6, 860)], [(1328.9, 795, 1.7), (1326.2, 836, 1.7)], vine=.5, seed=1); fen([(1332, 736.6), (1441, 743.4)], [(*[(q[0] / .15 + 1090, q[1] / .15 + 930) for q in (HR['1302'][1].at(HR['1302'][1].L * (j + .5) / 3, 2.6),)][0], 1.9) for j in range(3)], vine=.35, seed=2)
-    # ── 15단지: 성 놀이터 ──
+@props
+def _p15():   # 15단지: 성 놀이터
+    if not {'1501', '1502', '1503'} <= HR.keys(): return
+    r = random.Random(15)
     a = ACC[15]; castle(*wp(1377, 524.5), RY); swing(*wp(1353, 530), ES, 2, '#9a68c8', 3); seesaw(*wp(1361, 543.5), RY, '#ff8ab0'); springy(*wp(1373, 543), -.6, 1); springy(*wp(1366, 518.5), .3, 0); signb(*wp(1392, 516), SS + .3, 'm_apt_pg', 1.5, .36, a); lantern(*wp(1361.5, 515.5), (.4, 1)); lantern(*wp(1393, 543.5), (-1, 0)); bench(*wp(1350, 545), ES)
     recycle(*wp(1457, 538), WS, 5); locker_(*wp(1459, 512), WS); clothbox(*wp(1457.5, 522), WS); lantern(*wp(1449, 551), (.3, -1)); ue = (-.899, .438); bay(wp(1460.2, 488.5), ue, 4, cars=(0, 2, 3), seed=9); S = HR['1501'][0]; [bench(*S.at(S.L * k, 1.22), S.ry) for k in (.3, .66)]; lantern(*S.at(S.L * .48, 1.25), S.n); lantern(*S.at(.4, 1.3), S.n); N = HR['1502'][1]; pw = N.L / HR['1502'][3]; bench(*N.at(pw, 1.2), NS_); bikeshed(*N.at(pw * 2, 1.58), NS_, 3, a); lantern(*N.at(pw - 1.0, 1.25), (0, -1))
     pergola(*wp(1390, 606), RY); bench(*wp(1376, 611), SS); bench(*wp(1404, 599.8), NS_); lantern(*wp(1369, 601), (.3, 1)); lantern(*wp(1412, 612), (-.3, -1)); trees([(1360, 604, 'n', 1), (1422, 607.5, 'f', 1), (1357, 611, 'b', .3), (1364, 596.5, 'b', .26), (1417, 599.5, 'b', .3), (1416, 615, 'b', .24)], 7); jangdok(*wp(1364.5, 608.5), RY, 1.4, .8) if 0 else rock(*wp(1366, 609.5) if 0 else wp(1455, 652), ES, '15단지', '#7a4ab0')
     N = HR['1503'][1]; [(lambda q: (g.car(q[0], q[1], N.ry - math.pi / 2 + math.pi / 2, c, 0, k), sbx(q[0], q[1], 2.0, .92, N.ry), USED.append(q)))(N.at(N.L * x, 2.95)) for x, c, k in ((1 / 3, '#f4f4f6', 1), (2 / 3, '#d8605a', 0))]; lantern(*N.at(N.L / 3 - 1.4, 1.3), (0, -1)); lantern(*N.at(N.L * .93, 1.4), (0, -1))
     gym(*wp(1449, 609), RY, 0); gym(*wp(1443, 622), .3, 1); gym(*wp(1455.5, 623), RY, 2); gym(*wp(1444, 634), 1.2, 1); bench(*wp(1455, 638), NS_ - .4); lantern(*wp(1439, 613), (1, .2)); mun(wp(1456.3, 667.5), wp(1474.5, 669), '15단지', a, 2.6); bikeshed(*wp(1456.5, 641.5) if 0 else wp(1478.5, 655), WS, 3, a, False) if 0 else None; signb(*wp(1476, 645), WS)
     fen([(1351, 497), (1346.5, 552), (1340.5, 652)], [(1349.8, 511, 1.8), (1345.8, 555.5, 1.8), (1341.7, 634, 1.8)], vine=.45, seed=3); fen([(1335.5, 668.4), (1455, 676.8)], vine=.6, seed=4); fen([(1475.5, 678), (1489, 679)], vine=.5, seed=5); hedge(wp(1341, 654), wp(1337.5, 668), .5, .2); trees([(1484, 486, 'j', .9), (1484.5, 505, 'f', .95), (1484, 524, 'j', .85), (1481.5, 600, 'j', .8), (1479, 618, 'j', .9)], 3)
-    # ── 14단지: 공룡 놀이터와 장독대 ──
+@props
+def _p14():   # 14단지: 공룡 놀이터와 장독대
+    if not {'1412', '1413', '1414', '1415'} <= HR.keys(): return
+    r = random.Random(14)
     a = ACC[14]; dino(*wp(1461.5, 816.5), math.pi / 2 + RY); springy(*wp(1477, 817), -.6, 1); sandbox(*wp(1481, 821.5), .72); bench(*wp(1472.5, 815.6), SS); lantern(*wp(1469.5, 829.5), (-.5, -1)); recycle(*wp(1461.8, 796), WS, 3); lantern(*wp(1458.5, 784), (.2, -1)); signb(*wp(1467.3, 839), WS, 'm_apt_pg', 1.2, .3, a) if 0 else None
     mun(wp(1456, 855.6), wp(1455, 870.8), '14단지', a); guard(*wp(1458, 846), WS, a); boom(*wp(1461, 857.3), -math.pi / 2); rock(*wp(1456.5, 878), WS, '14단지', '#2f8a5a', 1.4); bikeshed(*wp(1457.6, 891), WS, 3, a); pyeong(*wp(1455, 911), ES); persim(*wp(1451.3, 903.5), 1.05, 3); jangdok(*wp(1470.5, 903.4), RY); dryrack(*wp(1484, 906.5), RY, 1.5, 2); lantern(*wp(1461, 905.5), (.2, 1)); cat(*wp(1459.5, 917), 2.4); clothbox(*wp(1454.5, 931.5), WS); lantern(*wp(1456.3, 941.5), (-.3, 1)); trees([(1451.6, 959.5, 'l', .9), (1452, 973, 'f', 1.0), (1463, 787.5, 'b', .3), (1466, 762, 'f', .95), (1462, 750, 'l', .9)], 4); lantern(*wp(1455.5, 979), (.3, 1)); fen([(1456, 745), (1471, 746)], vine=.5); fen([(1447.6, 976), (1446.8, 987)], vine=.5)
-    # ── 11단지: 고래 놀이터 ──
+@props
+def _p11():   # 11단지: 고래 놀이터
+    if not {'1121', '1122', '1123', '1124', '1125'} <= HR.keys(): return
+    r = random.Random(11)
     a = ACC[11]; whale(*wp(1297, 1079), RY); swing(*wp(1264, 1080), ES, 2, '#ff8a5a', 5); seesaw(*wp(1275, 1074.5), RY, '#5ab0e8'); springy(*wp(1274, 1088), .5, 2); sandbox(*wp(1310.5, 1090), .7); signb(*wp(1257, 1068.5), SS + .2, 'm_apt_pg', 1.5, .36, a); lantern(*wp(1281, 1070.4), (.2, 1)); lantern(*wp(1312, 1072), (-.6, 1)); bulbs((*wp(1281.6, 1073)[:1], 3.2, wp(1281.6, 1073)[1]), (wp(1310, 1074.5)[0], 3.2, wp(1310, 1074.5)[1]), 11, .35)
     jeong(*wp(1242, 1083), RY + .26, 1.3); trees([(1235, 1097, 'l', 1), (1252, 1064, 'p', 1.05), (1251, 1099.5, 'b', .3), (1234.5, 1072.5, 'b', .26), (1317, 1096, 'n', 1.0), (1318.5, 1068, 'f', 1)], 8); bikeshed(*wp(1237, 1064), ES, 3, a); lantern(*wp(1252.5, 1093), (-1, -.3)); pyeong(*wp(1250, 1073), RY, 1.4, 1.0)
     mun(wp(1314.4, 1124.8), wp(1313.4, 1141.6), '11단지', a); boom(*wp(1307, 1141.0), math.pi / 2); guard(*wp(1304.5, 1119.6), ES, a); clothbox(*wp(1300.5, 1107), SS); signb(*wp(1309.5, 1106.5), SS, 'm_apt_note', 1.3, .8, '#8a5a38'); signb(*wp(1307, 1148), NS_); recycle(*wp(1232, 1157), NS_, 3); lantern(*wp(1228.3, 1141.5), (.2, -1)); locker_(*wp(1311.5, 1152), WS) if 0 else postbox(*wp(1297.5, 1129.5) if 0 else wp(1311.7, 1147.5), NS_); bay(wp(1106, 1092), (0, -1), 2, cars=(0,), seed=6); N = HR['1121'][1]; bench(*N.at(N.L / 2, 1.18), NS_); lantern(*N.at(N.L / 2 - 1, 1.25), (0, -1)); N = HR['1122'][1]; lantern(*N.at(N.L - .4, 1.0), (0, -1)); S = HR['1123'][0]; S2 = HR['1122'][0]; lantern(*S2.at(S2.L * .55, .95), (0, 1)); lantern(*wp(1231.5, 1124.8) if 0 else HR['1124'][0].at(HR['1124'][0].L * .5, .85), (0, 1)); g.scooter(*wp(1298.5, 1125.5), .3, '#e8b43a'); sbx(*wp(1298.5, 1125.5), .8, .3, .3)
     fen([(1324.5, 1068), (1322.4, 1096), (1315.8, 1117)], [(1323.4, 1083, 1.8)], vine=.5, seed=6); fen([(1315.3, 1149), (1314.2, 1164)], vine=.6, seed=7); cat(*wp(1246.5, 1092.5), -.6, '#f4f0ea')
     TR = [(1056, 1096, 'n', 1.1), (1068, 1082, 'l', 1.1), (1062, 1110, 'f', 1.05), (1080, 1074, 'f', .95), (1077, 1096, 'n', 1.2), (1072, 1124, 'l', 1.15), (1088, 1108, 'f', 1.1), (1058, 1134, 'f', 1.1), (1084, 1138, 'n', 1.25), (1098, 1124, 'l', 1.05), (1070, 1152, 'l', 1.15), (1096, 1152, 'f', 1.1), (1112, 1160, 'n', 1.1), (1056, 1160, 'n', 1.1), (1106, 1144, 'l', 1.0), (1084, 1162, 'f', 1.05), (1101, 1101, 'n', .95), (1124, 1138, 'f', .9), (1104, 1070, 'l', .95), (1134, 1158, 'l', .9)]; trees(TR, 20); [boxw(*wp(x, y), .3, i, jit(r, '#7ab862', '#e0a04a', '#6aa85a')) for i, (x, y) in enumerate(((1064, 1100), (1082, 1118), (1076, 1140), (1100, 1136), (1090, 1096), (1116, 1150), (1066, 1144), (1108, 1106), (1120, 1158)))]; [lantern(*wp(x, y), u) for x, y, u in ((1084, 1082, (1, .2)), (1100, 1118, (1, -.4)), (1118.5, 1152, (1, -.3)))]; bench(*wp(1101.5, 1111) if 0 else wp(1086, 1090), ES); cat(*wp(1099, 1108.5), 1.2, '#5a5468')
     q = LineString([wp(1100.5, 1104), wp(1110, 1126)]); [g.tube((a_.x, .06, a_.y), (b_.x, .06, b_.y), .07, .07, 6, '#8a5a3c') for s in (-1, 1) for o in [q.parallel_offset(.72, 'left' if s > 0 else 'right')] for i in range(3) for a_, b_ in [(o.interpolate(i / 3 + .02, True), o.interpolate((i + 1) / 3 - .02, True))]]
-    # ── 12단지: 버섯 놀이터와 상가 ──
+@props
+def _p12():   # 12단지: 버섯 놀이터와 상가
+    if not {'1205',} <= HR.keys(): return
+    r = random.Random(12)
     a = ACC[12]; mushroom(*wp(1353, 1153.5), RY); swing(*wp(1381, 1154), ES, 2, '#e8a83a', 6); springy(*wp(1369.5, 1147.3), -2.6, 1); signb(*wp(1341.5, 1147.3), WS, 'm_apt_pg', 1.5, .36, a); lantern(*wp(1373.5, 1161), (-.2, -1)); lantern(*wp(1343, 1161.5), (.3, -1)); jeong(*wp(1402, 1154), RY, 1.22, '#c8703a'); pyeong(*wp(1415.5, 1160), ES, 1.3, .9); trees([(1391, 1161, 'p', 1), (1411.5, 1150, 'f', .9), (1389.5, 1146.5, 'b', .28), (1421, 1162.5, 'b', .3)], 6)
     mun(wp(1341.4, 1127), wp(1340.4, 1142.8), '12단지', a); boom(*wp(1348, 1128), -math.pi / 2); guard(*wp(1351.5, 1120.5), WS, a); rock(*wp(1362.5, 1122.8), SS, '12단지', '#b8741c'); trees([(1361, 1103, 'n', 1.05), (1370.5, 1096, 'l', 1), (1353, 1108, 'f', .95), (1370, 1110, 'b', .3)], 9); signb(*wp(1370, 1122) if 0 else wp(1356.5, 1111.5), WS + .5)
-    for x, y, c, k in ((1382, 1125, '#c9ccd2', 0), (1415, 1127, '#2f3038', 1), (1445, 1129, '#f4f4f6', 0)): p = wp(x, y); g.car(*p, RY, c, 0, k); sbx(*p, 2.0, .92, RY); USED.append(p)
+    for x, y, c, k in ((1382, 1125, '#8fc4ee', 0), (1415, 1127, '#f7d066', 1), (1445, 1129, '#f2b8c6', 0)): p = wp(x, y); g.car(*p, RY, c, 0, k); sbx(*p, 2.0, .92, RY); USED.append(p)
     hedge(wp(1424, 1126.8), wp(1433, 1127.4), .42, .2, '#6ab060'); lantern(*wp(1395.8, 1122) if 0 else wp(1428.5, 1124.8) if 0 else wp(1404.8, 1125), (-.2, 1)) if 0 else lantern(*wp(1436, 1127.8), (0, 1)); S = HR['1205'][0]; lantern(*S.at(S.L * .12, 1.05), (0, 1)); lantern(*S.at(S.L * .62, 1.05), (0, 1))
     tent(*wp(1444, 1137), ES + math.pi); USED.append(wp(1444, 1137)); sbx(*wp(1444, 1137), 1.6, 1.0, ES); parasol(*wp(1449, 1148), '#ff8a5a'); parasol(*wp(1453, 1137.5), '#5ab0e8') if 0 else None; vend(*wp(1458.6, 1153), WS, 1); springy(*wp(1457, 1124.5), -1.2, 2); lantern(*wp(1440.5, 1155), (1, -.2)); lantern(*wp(1450, 1127), (.2, 1)); g.scooter(*wp(1455.8, 1129.8) if 0 else wp(1451.5, 1157), 1.4, '#d8342c'); sbx(*wp(1451.5, 1157), .8, .3, 1.4)
     recycle(*wp(1484.5, 1101), WS, 5); bikeshed(*wp(1461.5, 1098), ES, 3, a); bench(*wp(1470, 1090), SS); lantern(*wp(1467, 1108.5), (.4, -1)); trees([(1476, 1088, 'f', 1.0), (1463, 1086.5, 'n', .9), (1480, 1113.5, 'b', .3), (1470.5, 1112.5, 'b', .28)], 11)
     hedge(wp(1346, 1163), wp(1386, 1163), .55, .2, '#5fa866'); hedge(wp(1396, 1163.3), wp(1418, 1163.6), .5, .2, '#6ab060')
-    # 과속 방지턱과 길바닥 글씨
+@props
+def _bumps():   # 과속 방지턱과 길바닥 글씨
     [bump(*wp(x, y), q) for x, y, q in ((1396, 793.2, ES), (1390, 821.2, ES), (1443, 822, SS), (1441.5, 880, SS) if 0 else (1390, 871.6, ES), (1405, 591.4, ES), (1469.5, 545, SS), (1385, 618.6, ES), (1250, 1129.2, ES), (1170, 1081.4, ES), (1385, 1137.5, ES), (1395, 498.8, math.pi / 2 + .45))]
     [road_text('천천히', x, y, q) for x, y, q in ((1441.6, 842, RY), (1467.6, 575, RY), (1280, 1131, ES), (1362, 1136.2, WS))]
 def parasol(x, z, col):   # 파라솔과 둥근 의자
