@@ -79,6 +79,12 @@ const RULES = {
     { key: 'life', icon: 'shield', award: '끈기상', v: (e) => min(e.life, 20), why: (e) => `${e.life}초 동안 안 잡혔어요`, top: (e) => `가장 오래! ${e.life}초 동안 안 잡혔어요` },
     { key: 'rolls', icon: 'heart', award: '구르기상', v: (e) => min(e.rolls, 2), why: (e) => `${e.rolls}번 굴러서 피했어요`, top: (e) => `${e.rolls}번, 가장 많이 굴렀어요` },
   ],
+  cr: [
+    { key: 'jewels', icon: 'star', award: '보석왕', v: (e) => min(e.jewels, 1), why: (e) => `보석을 ${e.jewels}개 날랐어요`, top: (e) => `보석을 ${e.jewels}개, 가장 많이 날랐어요` },
+    { key: 'saves', icon: 'heart', award: '구조대상', v: (e) => min(e.saves, 1), why: (e) => `갇힌 친구 ${e.saves}명을 구했어요`, top: (e) => `${e.saves}명, 가장 많이 구했어요` },
+    { key: 'catches', icon: 'shield', award: '명탐정상', v: (e) => min(e.catches, 1), why: (e) => `도둑을 ${e.catches}번 잡았어요`, top: (e) => `${e.catches}번, 가장 많이 잡았어요` },
+    { key: 'nears', icon: 'bolt', award: '아슬아슬상', v: (e) => min(e.nears, 2), why: (e) => `경찰 코앞에서 ${e.nears}번 벗어났어요`, top: (e) => `코앞에서 ${e.nears}번, 가장 많이 벗어났어요` },
+  ],
   dr: [
     { key: 'fast', icon: 'bolt', award: '번개상', v: (e) => fast(e.fastest), why: (e) => `${(e.fastest / 1000).toFixed(1)}초 만에 맞혔어요`, top: (e) => `가장 빨리! ${(e.fastest / 1000).toFixed(1)}초 만에 정답` },
     { key: 'hits', icon: 'star', award: '탐정상', v: (e) => min(e.hits, 1), why: (e) => `그림을 ${e.hits}번 맞혔어요`, top: (e) => `그림을 ${e.hits}번, 가장 많이 맞혔어요` },
