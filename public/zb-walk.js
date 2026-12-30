@@ -11,7 +11,7 @@ const t0 = performance.now(), bar = $('#bar i'), step = (p, t) => { if (bar) bar
 const fail = (t) => { $('#ov').classList.remove('hide'); $('#card').innerHTML = `<h1>3D 화면이 안 열려요</h1><p>${t}</p>`; };
 let mode = 'load', lv = 0, E;
 $('#gl').addEventListener('webglcontextlost', (e) => { e.preventDefault(); mode = 'dead'; fail('폰이 힘들어서 3D 화면을 껐어요. 이 폰에는 가벼운 화면이 필요해요. 쌤에게 보여 주세요.'); });
-try { E = await openTown($('#gl'), { step, max: 32, all: true }); } catch (e) { fail(/WebGL/i.test(e.message) ? '이 폰은 3D 화면을 열 수 없어요. 쌤에게 알려 주세요.' : '동네 그림을 다 못 받았어요. 와이파이를 확인하고 새로고침해 주세요.'); throw e; }
+try { E = await openTown($('#gl'), { step, max: 32, all: true, dir: Q.get('new') ? '/img/town2/' : null }); } catch (e) { fail(/WebGL/i.test(e.message) ? '이 폰은 3D 화면을 열 수 없어요. 쌤에게 알려 주세요.' : '동네 그림을 다 못 받았어요. 와이파이를 확인하고 새로고침해 주세요.'); throw e; }
 const { M, R, wx, wz } = E, loadMs = performance.now() - t0, W = window.ZT.world(M), hit = W.wall;
 
 // ── 친구들 ──
@@ -71,4 +71,4 @@ reset(); level(0); for (let i = 0; i < 3; i++) { tour(.05, 2); bots(.02); view(1
 const pc = innerWidth > 760 && matchMedia('(pointer:fine)').matches;
 $('#card').innerHTML = `<h1>3D 선부동 폰 시험</h1>${pc ? `<div id="pc"><img alt="이 페이지 주소 QR" src="/api/qr?text=${encodeURIComponent(location.origin + '/walk')}"><p>학생 폰으로 찍으면 이 시험이 열려요. 폰마다 한 번씩 재 보세요.</p></div>` : ''}<p>30초쯤 동네를 저절로 걸으면서 화면이 부드러운지 재요. 다 재면 직접 걸을 수 있어요.</p><button class="btn" id="st" type="button">시험 시작</button><button class="btn b2" id="sk" type="button">안 재고 바로 걷기</button><p class="sm">지도 자료 © OpenStreetMap 기여자</p>`;
 $('#st').onclick = start; $('#sk').onclick = () => { best = 1; free(); }; mode = 'ready'; requestAnimationFrame(frame);
-window.ZW = { get mode() { return mode; }, get res() { return res; }, get best() { return best; }, get lv() { return lv; }, get peak() { return peak; }, info: () => ({ ...E.stat(), avTris: E.tris(), loadMs }), level, free, start, begin, me, who, put(x, y, yaw) { [me.x, me.z] = W.free(wx(x), wz(y)); me.yaw = cy = yaw; E.camReset(); view(1); }, hit: (x, y) => hit(wx(x), wz(y)) };
+window.ZW = { E, get mode() { return mode; }, get res() { return res; }, get best() { return best; }, get lv() { return lv; }, get peak() { return peak; }, info: () => ({ ...E.stat(), avTris: E.tris(), loadMs }), level, free, start, begin, me, who, put(x, y, yaw) { [me.x, me.z] = W.free(wx(x), wz(y)); me.yaw = cy = yaw; E.camReset(); view(1); }, hit: (x, y) => hit(wx(x), wz(y)) };

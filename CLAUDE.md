@@ -76,6 +76,7 @@
 ## 남은 계획 (2026-10 기준)
 - 시안(미리 보기 그림) 그리는 도구: `tools/sian/`
 - 「좀비 섬」: 맛보기까지 만듦. 학생들과 해 본 뒤 그래픽에 더 들일지, 접을지 사용자가 정함. 구성안 `docs/zb-plan.md`, 시안 `tools/blender/ref/zombie/`. 둥근 섬 대신 실제 동네 길로 바꾸는 구성안은 `docs/zb-town-plan.md`
+- 블렌더로 새로 만드는 선부동(샘플): `/walk?new=1`, 파일 `public/img/town2/`, 만드는 법 `tools/blender/town/README.md`. 엔진은 `openTown(canvas, { dir })` 로 고름(`town.json` 의 `v: 2`). 좀비 동네는 아직 옛 동네(`public/img/town/`)를 씀. 사용자가 전후 비교를 보고 넓힐지 정함
 - 3D 선부동 폰 시험 `/walk` (`public/zb-walk.html`·`zb-walk.js`, 홈에는 안 보임): 미리 구운 동네(`public/img/town/`, `node tools/sian/zombie/town/bake.js <port>`)를 폰에서 실시간 3D 로 걷고 초당 장면 수를 잼. 다른 게임의 「폰에서 실시간 3D 는 안 돌림」 규칙은 그대로, `/walk` 와 좀비 동네만 예외
 - 게임 전환 타이틀 카드 연출, 퀴즈쇼·무궁화 연출 강화
 - 사용자가 실제 수업에서 써 보고 줄 피드백 반영

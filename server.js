@@ -55,7 +55,7 @@ for (const [k, , play, host] of MINI) {
 }
 app.get('/host-remote.js', (_, res) => res.type('js').send(fileOr('F_HOSTREMOTE', 'host-remote.js')));
 // 3D 선부동 덩어리(1.9MB)는 줄여서 보냄(0.6MB): 폰이 한꺼번에 받아도 가볍게
-for (const f of ['town.bin', 'town.json']) { let z = null; app.get('/img/town/' + f, (q, res, next) => { if (!/gzip/.test(q.headers['accept-encoding'] || '')) return next(); z = z || new Promise((ok, no) => fs.readFile(path.join(__dirname, 'public/img/town', f), (e, b) => (e ? no(e) : zlib.gzip(b, { level: 9 }, (e2, g) => (e2 ? no(e2) : ok(g)))))); z.then(g => { res.set({ 'Content-Encoding': 'gzip', 'Content-Type': f.endsWith('json') ? 'application/json' : 'application/octet-stream', 'Cache-Control': 'public, max-age=0', Vary: 'Accept-Encoding' }); res.send(g); }).catch(() => { z = null; next(); }); }); }
+for (const d of ['town', 'town2']) for (const f of ['town.bin', 'town.json']) { let z = null; app.get(`/img/${d}/` + f, (q, res, next) => { if (!/gzip/.test(q.headers['accept-encoding'] || '')) return next(); z = z || new Promise((ok, no) => fs.readFile(path.join(__dirname, 'public/img', d, f), (e, b) => (e ? no(e) : zlib.gzip(b, { level: 9 }, (e2, g) => (e2 ? no(e2) : ok(g)))))); z.then(g => { res.set({ 'Content-Encoding': 'gzip', 'Content-Type': f.endsWith('json') ? 'application/json' : 'application/octet-stream', 'Cache-Control': 'public, max-age=0', Vary: 'Accept-Encoding' }); res.send(g); }).catch(() => { z = null; next(); }); }); }
 app.use(express.static(path.join(__dirname, 'public')));
 app.get('/', (_, res) => res.sendFile(path.join(__dirname, 'public', 'index.html')));
 app.get('/walk', (_, res) => res.sendFile(path.join(__dirname, 'public', 'zb-walk.html')));   // 3D 선부동 폰 시험 (홈에는 안 보임)

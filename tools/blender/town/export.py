@@ -1,0 +1,33 @@
+"""합치기: geom.npz + light.npz + ground.npy + pack.json → town.bin·town.json·lm.webp. python export.py <일거리 폴더> <나갈 폴더> [지금 town.json]
+꼭짓점 색 = 물건 색 × 구운 빛 / GAIN (스스로 빛나는 것은 밝기 그대로). 엔진이 GAIN 을 다시 곱함"""
+import sys, json, math, os; import numpy as np; from PIL import Image, ImageDraw
+W, OUT, OLD = sys.argv[1:4]; EX = float(os.environ.get('EX', 1.75)); GAIN = 2.0; CH = 26; Q = 500; CX, CZ = 9, 4.5; Z = np.load(W + '/geom.npz'); PK = json.load(open(W + '/pack.json')); L = np.load(W + '/light.npz')['L']; J = json.load(open(W + '/lights.json')); G = json.load(open(W + '/grid.json')); old = json.load(open(OLD))
+enc = lambda v: (np.clip(v / GAIN, 0, 1) ** (1 / 2.2) * 255 + .5).astype(np.uint8); names = list(Z['names']); P, U, C, T, E, tri = Z['P'], Z['U'], Z['C'], Z['T'], Z['E'], Z['tri']; RC = [PK['rec'].get(n, PK['rec']['flat']) for n in names]; rec = np.array([q[1:] for q in RC]); pg = np.array([q[0] for q in RC]); 
+def tone(v): return v * EX / (1 + .22 * np.maximum(0, v * EX - .8))   # 아주 밝은 데만 눌러 줌
+L = L.copy(); rf = np.flatnonzero(np.isin(np.array(names)[C], ['t_slab', 't_urea'])); q = L[rf].mean(-1); m = q.max(1, keepdims=True); k = q < m * .3; L[rf] = np.where(k[..., None], (L[rf] * ~k[..., None]).sum(1, keepdims=True) / np.maximum(1, (~k).sum(1))[:, None, None] * .6, L[rf])   # 옥상: 모서리가 옥탑 속에 묻혀 까맣게 번지는 것을 막음
+lit = E[:, None, None]; own = np.where(lit > .5, lit, 0); light = np.where(lit > .5, own, tone(L * 1.3) + np.where(lit > 0, lit, 0) * .9); col = enc(np.repeat(T[:, None, :], 4, 1) * light); flat = np.array([n == 'flat' for n in names])[C]; r = rec[C]; uv = np.stack([r[:, None, 0] + U[..., 0] * (r[:, None, 2] - r[:, None, 0]), r[:, None, 1] + U[..., 1] * (r[:, None, 3] - r[:, None, 1])], -1); uv[flat] = r[flat][:, None, :2]; page = pg[C]
+ctr = P.mean(1); chx = np.floor((ctr[:, 0] + 46.5) / CH).astype(int); chz = np.floor((ctr[:, 2] + 51) / CH).astype(int); pos, uvs, cols, idx, chunks = [], [], [], [], []; vb = ib = 0
+def put(code, p, u, c, f):   # 꼭짓점 합치기 → 한 덩어리
+    global vb, ib
+    a = np.zeros((len(p), 10), np.int32); a[:, :3] = np.round((p - [CX, 0, CZ]) * Q); a[:, 3:5] = np.round(np.clip(u, 0, 1) * 65535); a[:, 5:8] = c; q, inv = np.unique(a, axis=0, return_inverse=True); inv = inv.ravel(); assert len(q) < 65536, len(q); assert np.abs(q[:, :3]).max() < 32767; f = inv[f].reshape(-1, 3); f = f[(f[:, 0] != f[:, 1]) & (f[:, 1] != f[:, 2]) & (f[:, 0] != f[:, 2])]; pos.append(np.concatenate([q[:, :3], np.zeros((len(q), 1), int)], 1).astype(np.int16)); uvs.append(q[:, 3:5].astype(np.uint16)); cols.append(np.concatenate([q[:, 5:8], np.full((len(q), 1), 255)], 1).astype(np.uint8)); idx.append(f.astype(np.uint16)); chunks.append([code, vb, len(q), ib, f.size]); vb += len(q); ib += f.size
+for i in range(math.ceil(111 / CH)):
+    for j in range(math.ceil(111 / CH)):
+        for k in (0, 1):
+            s = np.flatnonzero((chx == i) & (chz == j) & (page == k))
+            if not len(s): continue
+            b = np.arange(len(s))[:, None] * 4; f = np.concatenate([b + [0, 1, 2], (b + [0, 2, 3])[~tri[s]]]); put(k, P[s].reshape(-1, 3), uv[s].reshape(-1, 2), col[s].reshape(-1, 3), f)
+gk = []
+for n, w, a in PK['tiles']:
+    if f'G_{n}_v' not in Z.files: continue
+    v, c, f = [Z[f'G_{n}_{k}'] for k in 'vci']; f = f[(np.abs(v[f] - [CX, 0, CZ]).max((1, 2)) < 64)]; v = np.clip(v, [CX - 64, -9, CZ - 64], [CX + 64, 9, CZ + 64]); put(10 + len(gk), v, np.zeros((len(v), 2)), enc(c), f); gk.append([n, w])
+if J['glass']: q = np.array([g[0] for g in J['glass']]); c = np.array([g[1] for g in J['glass']]); n = len(q); b = np.arange(n)[:, None] * 4; put(-1, q.reshape(-1, 3), np.zeros((n * 4, 2)), enc(np.repeat(c, 4, 0) * .8), np.concatenate([b + [0, 1, 2], b + [0, 2, 3]]))
+pos, uvs, cols, idx = map(np.concatenate, (pos, uvs, cols, idx)); open(OUT + '/town.bin', 'wb').write(pos.tobytes() + uvs.tobytes() + cols.tobytes() + idx.tobytes())
+g = np.load(W + '/ground.npy'); S = g.shape[0]
+def blur(a, s):
+    n = max(1, math.ceil(s * 3)); k = np.exp(-np.arange(-n, n + 1) ** 2 / (2 * s * s)); k /= k.sum(); a = np.pad(a, ((n, n), (n, n), (0, 0)), 'edge'); a = sum(w * a[i:len(a) - 2 * n + i] for i, w in enumerate(k)); return sum(w * a[:, i:a.shape[1] - 2 * n + i] for i, w in enumerate(k))
+k = ImageDraw.Draw(m := Image.new('L', (S, S), 255)); q = lambda c: [((x + 46.5) / 111 * S, (60 - z) / 111 * S) for x, z in c]
+for b in json.load(open(W + '/data.json'))['B']: k.polygon(q(b['P']), fill=0)
+m = (np.asarray(m, float) / 255)[..., None]; s = S / 1024 * .7; a, b, c, d = blur(g * m, s), blur(m, s), blur(g * m, s * 5), blur(m, s * 5); g = np.where(m > .5, a / np.maximum(b, 1e-6), np.where(d > 1e-3, c / np.maximum(d, 1e-3), g))   # 건물 안쪽 빛이 벽 밑으로 새지 않게
+im = Image.fromarray(enc(tone(g))[::-1]); im.save(OUT + '/lm.webp', quality=88, method=6); im.resize((S // 2, S // 2), Image.LANCZOS).save(OUT + '/lm-s.webp', quality=86, method=6)
+M = {'v': 2, 'U': .15, 'O': [1090, 930], 'c': [CX, CZ], 'q': Q, 'nv': int(vb), 'ni': int(ib), 'gain': GAIN, 'pages': 2, 'gk': gk, 'lm': [-46.5, -51, 64.5, 60], 'chunks': [[int(v) for v in c] for c in chunks], 'grid': G, 'lamps': [[round(x, 2), round(z, 2), round(y - .02, 2)] for x, y, z in J['lamps']], 'paths': old['paths'], 'tour': old['tour'], 'map': old['map']}
+json.dump(M, open(OUT + '/town.json', 'w'), separators=(',', ':'), ensure_ascii=False); print('꼭짓점', vb, '세모', ib // 3, '덩어리', len(chunks), 'KB', {f: os.path.getsize(f'{OUT}/{f}') // 1024 for f in sorted(os.listdir(OUT))}, '모두', sum(os.path.getsize(f'{OUT}/{f}') for f in os.listdir(OUT)) // 1024)
