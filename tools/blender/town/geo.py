@@ -50,7 +50,7 @@ class G:
         V.append((0, -1, 0)); V = [tuple(q * (1 + (R.random() - .5) * bump) for q in v) if bump else v for v in V]; F = [[0, 1 + i, 1 + (i + 1) % n] for i in range(n)] + [[1 + j * n + i, 1 + (j + 1) * n + i, 1 + (j + 1) * n + (i + 1) % n, 1 + j * n + (i + 1) % n] for j in range(m - 2) for i in range(n)] + [[len(V) - 1, 1 + (m - 2) * n + (i + 1) % n, 1 + (m - 2) * n + i] for i in range(n)]
         s.mesh([(c[0] + v[0] * r[0], c[1] + v[1] * r[1], c[2] + v[2] * r[2]) for v in V], F, tint, em, cell=cell, scale=scale)
     # ── 나무: 말랑한 점토 덩어리(잎 조각 없음). 위는 밝고 아래는 짙게 ──
-    def puff(s, c, r, col, seed=0, n=11, m=7, bump=.07, dark=.55, cell='w_plain0', em=0):   # 울퉁불퉁한 둥근 덩어리 하나. r = (가로, 세로)
+    def puff(s, c, r, col, seed=0, n=11, m=7, bump=.07, dark=.84, cell='w_plain0', em=0):   # 울퉁불퉁한 둥근 덩어리 하나. r = (가로, 세로)
         R = random.Random(seed); a = [R.uniform(0, 6.28) for _ in range(6)]; rx, ry = r if hasattr(r, '__len__') else (r, r); V = [(c[0], c[1] + ry, c[2])]; H = [1.]
         for j in range(1, m):
             t = j / m * math.pi
@@ -58,7 +58,7 @@ class G:
                 p = i / n * 2 * math.pi + j * .5 * 2 * math.pi / n + a[5]; d = np.array([math.sin(t) * math.cos(p), math.cos(t), -math.sin(t) * math.sin(p)]); k = 1 + bump * (math.sin(d[0] * 5 + a[0]) + math.sin(d[1] * 6 + a[1]) + math.sin(d[2] * 5 + a[2]) + .6 * math.sin((d[0] + d[2]) * 9 + a[3])); V.append((c[0] + d[0] * rx * k, c[1] + d[1] * ry * k * (1 if d[1] > 0 else .86), c[2] + d[2] * rx * k)); H.append(d[1])
         V.append((c[0], c[1] - ry * .84, c[2])); H.append(-1.); w = lambda j, i: 1 + (j - 1) * n + i % n
         F = [[0, w(1, i), w(1, i + 1)] for i in range(n)] + [[w(j, i), w(j + 1, i), w(j + 1, i + 1), w(j, i + 1)] for j in range(1, m - 1) for i in range(n)] + [[len(V) - 1, w(m - 1, i + 1), w(m - 1, i)] for i in range(n)]; L = lin(col)
-        T = [tuple(q * (dark + (1.12 - dark) * (sum(H[i] for i in f) / len(f) * .5 + .5) ** .8) for q in L) for f in F]; s.mesh(V, F, col, em, cell=cell, scale=1.2, tints=T)
+        T = [tuple(q * (dark + (1.06 - dark) * (sum(H[i] for i in f) / len(f) * .5 + .5) ** .8) for q in L) for f in F]; s.mesh(V, F, col, em, cell=cell, scale=1.2, tints=T)
     LEAF = {'leaf': ['#6fc07c', '#5fb58a', '#86c96a'], 'fall': ['#f58a45', '#f0733f', '#f7a04a'], 'gold': ['#f8cf52', '#f5bb45', '#f9dc72'], 'pink': ['#f7a6c4', '#f38fb6', '#fbc0d2']}
     def tree(s, x, z, k=1, kind='leaf', seed=0, tint='#ffffff', y=0):
         R = random.Random(seed); bark = '#8a6250'; h = 1.2 * k; bx, bz = R.uniform(-.09, .09) * k, R.uniform(-.09, .09) * k; s.tube((x, y - .03, z), (x + bx, y + h * .55, z + bz), .125 * k, .085 * k, 8, bark, cap=False); s.tube((x + bx, y + h * .55, z + bz), (x + bx * .4, y + h * 1.12, z + bz * .4), .085 * k, .07 * k, 8, bark, cap=False)
@@ -77,7 +77,7 @@ class G:
         for i in range(1, 5): u = i / 4; w = math.sin(u * 3.1) * .26 * k; P.append((x + math.cos(a) * w, y + h * u, z + math.sin(a) * w))
         for i, (p, q) in enumerate(zip(P, P[1:])): s.tube(p, q, (.13 - i * .018) * k, (.112 - i * .018) * k, 8, '#a8654a' if i else '#8a5a48', cap=False)
         c = R.choice(['#4f9a72', '#5aa568', '#478f7c'])
-        for i in range(6 if not s.far else 3): b = a + i * 2.4; r = 0 if i == 0 else (.62 + .12 * (i % 2)) * k; yy = y + h * (1.04 if i == 0 else .98 - i * .075); e = (x + math.cos(b) * r, yy, z + math.sin(b) * r); i and s.tube(P[3], (e[0], yy - .06 * k, e[2]), .05 * k, .03 * k, 5, '#a8654a', cap=False); s.puff(e, ((.66 if i == 0 else .52) * k, .24 * k), c, seed * 5 + i, 10, 5, .06, .45)
+        for i in range(6 if not s.far else 3): b = a + i * 2.4; r = 0 if i == 0 else (.62 + .12 * (i % 2)) * k; yy = y + h * (1.04 if i == 0 else .98 - i * .075); e = (x + math.cos(b) * r, yy, z + math.sin(b) * r); i and s.tube(P[3], (e[0], yy - .06 * k, e[2]), .05 * k, .03 * k, 5, '#a8654a', cap=False); s.puff(e, ((.66 if i == 0 else .52) * k, .24 * k), c, seed * 5 + i, 10, 5, .06, .74)
     def bush(s, x, z, r=.3, h=.35, seed=0, tint='#ffffff', col='#5fae7c', y=0):
         c = tuple(q * w for q, w in zip(lin(col), lin(tint))); s.puff((x, y + h * .5, z), (r, h * .6), c, seed, 10, 6, .06); r > .3 and [s.puff((x + math.cos(seed + a * 2.1) * r * .55, y + h * .42, z + math.sin(seed + a * 2.1) * r * .55), (r * .62, h * .5), mul(c, 1.08), seed + a, 8, 5, .06) for a in range(2)]
     # ── 자동차: 옆모습 단면을 이어 붙임 ──

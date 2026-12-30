@@ -9,7 +9,7 @@ import mapbox_earcut as earcut
 sys.path.insert(0, __file__.rsplit('/', 1)[0]); from geo import *
 HERE = os.path.dirname(os.path.abspath(__file__)); W = sys.argv[1]; D = json.load(open(W + '/data.json')); C = cells(W); PT = D['pt']; GF, UF = D['GF'], D['UF']; g = G(C); SG = {(s['t'], s['bg'], s['fg'], s['v']): s['id'] for s in D['signs']}
 wp = lambda x, y: ((x - 1090) * .15, (y - 930) * .15); A = wp(1403, 1011); H = wp(1294, 939); LOW = -.045
-dirv = lambda a, b: (lambda l: ((b[0] - a[0]) / l, (b[1] - a[1]) / l))(math.hypot(b[0] - a[0], b[1] - a[1])); U1 = dirv(H, A); U2 = dirv(A, wp(1524, 1091)); PATH = LineString([wp(1240, 966), H, A, wp(1500, 1075)]); UP = LineString([wp(1294, 939), wp(1299, 860)])
+dirv = lambda a, b: (lambda l: ((b[0] - a[0]) / l, (b[1] - a[1]) / l))(math.hypot(b[0] - a[0], b[1] - a[1]) or 1); U1 = dirv(H, A); U2 = dirv(A, wp(1524, 1091)); PATH = LineString([wp(1240, 966), H, A, wp(1500, 1075)]); UP = LineString([wp(1294, 939), wp(1299, 860)])
 # 놀이 구역·구역 나누기·세우는 땅(zones.json)
 _z = json.load(open(HERE + '/zones.json')); PLAY = Polygon([wp(*p) for p in _z['play']]); ZONE = {k: Polygon([wp(*q) for q in p]).buffer(0) for k, p in _z['zones']}; FULL = sbox(*_z['area']); ONLY = os.environ.get('ONLY', ''); CROP = os.environ.get('CROP', '')
 def _sq(b, m): cx, cz = (b[0] + b[2]) / 2, (b[1] + b[3]) / 2; h = max(b[2] - b[0], b[3] - b[1]) / 2 + m; return sbox(cx - h, cz - h, cx + h, cz + h)
@@ -46,7 +46,7 @@ class Face:
 def solid(kind, *a): g.solid.append((kind, *a))
 def sbx(x, z, w, d, ry): K, S = math.cos(ry), math.sin(ry); solid('poly', [(x + a * K + b * S, z - a * S + b * K) for a, b in ((-w / 2, -d / 2), (w / 2, -d / 2), (w / 2, d / 2), (-w / 2, d / 2))])
 
-KIND = {'약국': 'drug', '편의점': 'cvs', '마트': 'cvs', '분식': 'snack', '떡볶이': 'snack', '만두': 'snack', '김밥': 'snack', '간식': 'snack', '매점': 'cvs', '카페': 'cafe', '빵집': 'bake', '세탁소': 'wash', '미용실': 'hair', '부동산': 'land', '복권': 'land', '여행사': 'land', '과일': 'fruit', '반찬': 'fruit', '꽃 · 화분': 'fruit', '횟집': 'fish', '노래방': 'neon', 'PC방': 'neon', '당구장': 'neon', '호프': 'neon', '주점': 'neon', '세차용품': 'wash', '세차': 'wash', '타이어': 'wash', '정비': 'wash', '주차장': 'lobby', '요양병원': 'lobby', '볼링장': 'lobby', '문화센터': 'lobby', '은행': 'lobby', '다이어트': 'hair'}
+KIND = {'약국': 'drug', '편의점': 'cvs', '마트': 'cvs', '분식': 'snack', '떡볶이': 'snack', '만두': 'snack', '김밥': 'snack', '간식': 'snack', '매점': 'cvs', '카페': 'cafe', '빵집': 'bake', '세탁소': 'wash', '미용실': 'hair', '부동산': 'land', '복권': 'land', '여행사': 'land', '과일': 'fruit', '반찬': 'fruit', '꽃 · 화분': 'fruit', '횟집': 'fish', '노래방': 'neon', 'PC방': 'neon', '당구장': 'neon', '호프': 'neon', '주점': 'neon', '세차용품': 'wash', '세차': 'wash', '타이어': 'wash', '정비': 'wash', '주차장': 'lobby', '요양병원': 'lobby', '볼링장': 'lobby', '문화센터': 'lobby', '은행': 'lobby', '다이어트': 'hair', '안경': 'land', '동물병원': 'drug', '안과': 'drug', '서점': 'land', '밥솥': 'land', '전자': 'land'}
 R = random.Random(7)
 def pots(x, z, k=1, seed=0): g.lathe((x, 0, z), [(.07 * k, 0), (.1 * k, .16 * k), (.11 * k, .16 * k), (.09 * k, .15 * k)], 8, R.choice(['#b8643c', '#d8d2c6', '#5a6a78'])); g.ball((x, .3 * k, z), (.17 * k, .2 * k, .17 * k), R.choice(['#ffffff', '#ffe8b0']), 0, 8, 6, 't_leaf', .8, .3, seed)
 def ac(f, x, y, o=.02): f.bar(x, x + .62, y, y + .5, o, o + .26, '#d8dad8', cell='m_ac'); f.bar(x + .05, x + .57, y - .04, y, o - .02, o + .28, '#5a5c66', skip='')
@@ -78,6 +78,14 @@ def windows(f, sd, RL, hero, plit, wc, wcell, seed, hh):
         fl, kd, t, bg, fg, a, z = q
         if kd == 'win' and fl > 1: sc = SG.get((t, bg, fg, 2)); cw = C[sc]['w'] if sc else 1; w = (z - a) * L; k = min(1.0, w / cw, 1.08); k = min(k, 1); w2 = cw * k; x = (a + z) / 2 * L; ban.setdefault(fl, []).append((x - w2 / 2, x + w2 / 2, sc, a * L, z * L, bg))
         if kd == 'shut': ban.setdefault(fl, []).append((a * L, z * L, None, a * L, z * L, bg))
+    def busy(a, b, c, d):   # 벽의 이 네모(가로 a~b, 높이 c~d)에 간판이 있나
+        for ce, cx, cy, k in sd.get('b') or []:
+            w, h = C[ce]['w'] * k / 2, C[ce]['h'] * k / 2; m = max(w, min(L - w, cx * L))
+            if a < m + w and b > m - w and c < cy + h and d > cy - h: return True
+        for fl, kd, t, bg, fg, u, z in sd.get('s') or []:
+            y = GF + (fl - 2) * UF
+            if kd in ('over', 'text') and fl > 1 and a < z * L and b > u * L and c < y + UF * .81 + .46 and d > y + UF * .7: return True
+        return False
     x0 = 0
     for p in parts:
         w = p['w'] * L; x1 = x0 + w; kind = p.get('win')
@@ -120,8 +128,8 @@ def windows(f, sd, RL, hero, plit, wc, wcell, seed, hh):
                 lit = r.random() < plit; ce = f'p_{int(lit)}{r.randrange(4 if lit else 3)}' if nm == 'p' else f's_{int(lit)}' if nm == 's' else r.choice(winset(fr, nm, lit)); out = -.09 if hero else .012; f.q(a, b, yy, yy + hh2, out, ce, em=.92 if lit else 0)
                 if hero: joined = kind == 'ribbon'; f.recess(a, b, yy, yy + hh2, .09, mul(wc, .8)); f.bar(a - .04, b + .04, yy - .05, yy, 0, .05, '#e2dfd8', skip='b' if fl > 3 else ''); 
                 if lit: g.light.append((f.p((a + b) / 2, yy + hh2 / 2, .06), (b - a, hh2), f.n, C[ce]['avg'], .55))
-                if RL.get('acs') and hero and nm in ('a', 'b') and fl > 2 and fl < 8: ac(f, a - .02 if b - a < 1 else (a + b) / 2 - .31, yy - .53, .0); continue
-                if hero and nm in ('a', 'b', 's') and r.random() < (.16 if sd.get('shops') else .3) and fl < 5 and b - a < 1.8: ac(f, (a + b) / 2 - .31, yy - .62 if fl > 2 else yy - .6 + .0) if fl > 2 else None
+                if RL.get('acs') and hero and nm in ('a', 'b') and fl > 2 and fl < 8: busy(a, b, yy - .6, yy - .02) or ac(f, a - .02 if b - a < 1 else (a + b) / 2 - .31, yy - .53, .0); continue
+                if hero and nm in ('a', 'b', 's') and r.random() < (.16 if sd.get('shops') else .3) and fl < 5 and b - a < 1.8 and not busy((a + b) / 2 - .31, (a + b) / 2 + .31, yy - .66, yy - .08): ac(f, (a + b) / 2 - .31, yy - .62 if fl > 2 else yy - .6 + .0) if fl > 2 else None
             for bx in [q for q in ban.get(fl, []) if x0 - .01 <= (q[0] + q[1]) / 2 < x1 + .01]:
                 if bx[2]: k = (bx[1] - bx[0]) / C[bx[2]]['w']; h2 = C[bx[2]]['h'] * k; m = y + UF * .52; f.bar(bx[0] - .03, bx[1] + .03, m - h2 / 2 - .03, m + h2 / 2 + .03, 0, .05, '#c9d2ce'); f.q(bx[0], bx[1], m - h2 / 2, m + h2 / 2, .055, bx[2], em=1.0); g.light.append((f.p((bx[0] + bx[1]) / 2, m, .1), (bx[1] - bx[0], h2), f.n, mix(bx[5], '#ffffff', .3), .9))
                 else: q = max(1, round((bx[1] - bx[0]) / 1.6)); [f.q(bx[0] + (bx[1] - bx[0]) * i / q + .04, bx[0] + (bx[1] - bx[0]) * (i + 1) / q - .04, y + .16, y + .98, .02, 'm_shut1') for i in range(q)]

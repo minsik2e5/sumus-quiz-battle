@@ -112,10 +112,10 @@ def window(name, w, h, n, fr, lit, seed):
     for i in range(n): pane(w * i / n + .03, .03, w / n - .06, h - .06, lit, fr, R, st if R.random() < .6 else None)
     shot(name, w, h, 200, [(.03, .03, w - .06, h - .06)] if lit else ())
 def grid(name, blue, lit, seed):   # 유리벽 두 칸 × 두 칸
-    R = random.Random(seed); w, h = 1.1, 1.12; fr = ['#3a4650', '#dfe6ea', '#2a5a78'][blue]; m = mat(fr, .35)
-    for l in range(2): room(0, l * h / 2 + .1, w, h / 2 - .1, lit[l], R, 1.1); box(0, .05, l * h / 2, w, .05, .1, mat(['#4a5868', '#7fb0d0', '#2f9ab4'][blue], .2))
+    R = random.Random(seed); w, h = 1.1, 1.12; fr = ['#3a4650', '#dfe6ea', '#3f7ea8'][blue]; m = mat(fr, .35)
+    for l in range(2): room(0, l * h / 2 + .1, w, h / 2 - .1, lit[l], R, 1.1); box(0, .05, l * h / 2, w, .05, .1, mat(['#4a5868', '#7fb0d0', '#4ab0d8'][blue], .2))
     for l in range(2): [pane(w * i / 2 + .02, l * h / 2 + .1, w / 2 - .04, h / 2 - .12, lit[l], 'w', R, 'plain' if R.random() < .6 else 'blind') for i in range(2)]
-    blue == 2 and [veil(w * i / 2 + .02, l * h / 2 + .1, w / 2 - .04, h / 2 - .12, '#1fc4c8' if not lit[l] else '#7fe8d8', .62 if not lit[l] else .3, .34) for i in range(2) for l in range(2)]
+    blue == 2 and [veil(w * i / 2 + .02, l * h / 2 + .1, w / 2 - .04, h / 2 - .12, '#2fb4e0' if not lit[l] else '#a8f0e8', .72 if not lit[l] else .22, .62) for i in range(2) for l in range(2)]
     for i in range(3): box(i * w / 2 - .018, 0, 0, .036, .1, h, m, .008)
     for l in range(3): box(0, .01, l * h / 2 - .014, w, .08, .028, m, .006); box(0, .01, l * h / 2 + .09, w, .08, .02, m, .006)
     shot(name, w, h, 183, [(.02, l * h / 2 + .11, w - .04, h / 2 - .13) for l in range(2) if lit[l]])
