@@ -121,7 +121,7 @@ module.exports = [
   } },
 
   { name: '3명부터 시작, 봇과 30명 판·이상한 값에도 멀쩡·멈추기·대기실로, 화면과 동네 파일이 열림', timeout: 50000, async fn() {
-    for (const u of ['/zt', '/ztp', '/zt-host.js', '/zt-play.js', '/town-map.js', '/zt-map.js', '/zt-3d.js']) assert.equal((await fetch(URL() + u)).status, 200, u);
+    for (const u of ['/zt', '/ztp', '/zt-host.js', '/zt-play.js', '/town-host.js', '/town-play.js', '/town.css', '/town-map.js', '/zt-map.js', '/zt-3d.js']) assert.equal((await fetch(URL() + u)).status, 200, u);
     const tj = await fetch(URL() + '/img/town2/town.json'), bin = await fetch(URL() + '/img/town2/b0.bin', { headers: { 'accept-encoding': 'gzip' } }); assert.equal(bin.status, 200); assert.equal((await tj.json()).v, 3, '새 동네 표'); assert.ok((await bin.arrayBuffer()).byteLength > 1e5, '새 동네 칸 파일');
     const { h, ps } = await room(1, { rounds: 3 }), no = await ask(h, 'zt:start'); assert.equal(no.ok, false); assert.ok(/3명/.test(no.error));
     const ros = waitFor(h, 'zt:roster', (l) => l.length === 30); h.emit('zt:bots', 29); await ros; const pl = phaseOf(h, 'zt', (p) => p.phase === 'play', 8000); assert.equal((await ask(h, 'zt:start')).ok, true); const p1 = await pl; assert.equal(p1.swN, M.swNeed(25)); assert.ok(p1.zone.r > 50); assert.equal(p1.cfg.time, 150);
