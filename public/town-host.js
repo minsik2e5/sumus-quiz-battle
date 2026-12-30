@@ -16,7 +16,7 @@ export function townHost(G) {
 
   const K = {
     kind: G.kind, S, V, cam, view, tut, nm, esc, mmss, turn, clamp, $, feed, tip, cut, near,
-    get E() { return E; }, get X() { return X; }, get M() { return M; }, get W() { return W; }, get lv() { return lv; }, get ready() { return !!(E && W); }, get round() { return round; }, high, hid, aim,
+    get E() { return E; }, get X() { return X; }, get M() { return M; }, get W() { return W; }, get lv() { return lv; }, get ready() { return !!(E && W); }, get round() { return round; }, high, hid, aim, seat, get front() { return LOB; },
     P: () => HK.phase, shake() { shake = now(); }, fx(id, k, ms) { const w = E && E.who.get(id); if (w) w.fx = { k, t: now(), ms }; }, puff: (...a) => X && X.puff(...a),
     blink(at, t) { if (!at) return 0; const u = (t - at) / 1000; return u < 1 ? (Math.sin(u * 40) > .2 - u ? 1 : 0) : 1; },
     names: (a, n = 6) => a.slice(0, n).map(i => esc(nm(i))).join(', ') + (a.length > n ? ` 외 ${a.length - n}명` : ''),
@@ -131,6 +131,6 @@ export function townHost(G) {
     if (h.count) { if (left !== tick10) { tick10 = left; if (!K.snd('tick', left)) { HK.tone(70, .14, 'sine', .34); HK.tone(58, .16, 'sine', .3, .17); } } } else if (!K.snd('left', left)) BGM.left(left, (p.cfg || {}).time);
   }
   window.TH = K; requestAnimationFrame(frame);
-  for (const [u, f] of [['/town-snd.js', 'sndHost'], ['/town-tut.js', 'tutHost']]) import(u).then(m => m[f] && m[f](K, G)).catch(e => console.warn(u, e.message));
+  for (const [u, f] of [['/town-snd.js', 'sndHost'], ['/town-tut.js', 'tutHost'], ['/town-show.js', 'showHost']]) import(u).then(m => m[f] && m[f](K, G)).catch(e => console.warn(u, e.message));
   return K;
 }
