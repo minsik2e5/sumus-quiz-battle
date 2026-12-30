@@ -259,7 +259,7 @@ export function tutHost(K, G) {
 /* ════════ 폰 ════════ */
 /** 학생 폰 */
 export function tutPlay(K, G) {
-  const kind = G.kind, C = BOOK[kind]; if (!C) return null; const me = K.me, snd = (n, o) => K.snd(n, o), buzz = (v) => PK.buzz(v), LSK = 'sumus-tut:' + kind, tw = K.$('#tw'), over = K.$('#over');
+  const kind = G.kind, C = BOOK[kind]; if (!C) return null; const me = K.me, snd = (n, o) => K.snd(n, o), buzz = (v) => PK.buzz(v), LSK = 'sumus-tut:' + kind, tw = K.$('#tw'), over = $$('<div id="tutO"></div>'); tw.append(over);   // #over 는 다른 게임 꾸밈(candy-phone.css)과 이름이 겹쳐 따로 둠
   let P = null, mode = '', base = 0, tryAt = 0, el = null, i = 0, st = null, Q = null, scn = -1, next = 0, pal = null, dashed = 0, drag0 = 0, fin = '', msg = '', marks = {}, lead = null, late = null;
   let seen = new Set(); try { seen = new Set(/tut=reset/.test(location.search) ? [] : JSON.parse(localStorage.getItem(LSK) || '[]')); } catch (e) { }
   function box() { if (el) return el; el = $$(`<div id="tutP" class="hidden"><div class="card"><div class="pic">${C.show.map((s, k) => `<img alt="" src="/img/tut/${s[0]}.webp" data-i="${k}">`).join('')}<span class="no"></span></div><div class="tx"><h2></h2><p></p><small>선생님 화면을 같이 봐요</small></div></div><div class="bar"><div class="pp">${C.steps.map((k, j) => `<i><b>${j + 1}</b></i>`).join('')}</div><h2></h2><p></p></div><div class="zone"></div><div class="fg">${HAND}</div><div class="spot"></div><div class="yay"></div></div>`); over.append(el); return el; } const q = (s) => box().querySelector(s);
@@ -269,7 +269,7 @@ export function tutPlay(K, G) {
     tryAt = t + u.tryIn; base = tryAt - u.show * u.showMs; if (!mode) { i = 0; st = null; next = 0; scn = -1; tw.classList.add('tut-on'); } const m = u.over ? 'over' : t < tryAt ? 'show' : i >= C.steps.length ? 'wait' : 'try'; if (m !== mode) enter(m); if (mode === 'wait') say('준비 끝! 최고예요', `친구들을 기다려요 <b>${u.done}/${u.n}</b>`);
   }
   function enter(m) { mode = m; box().className = 'm-' + m; finger(''); if (m === 'over') { say('이제 진짜 시작!', ''); snd('fanfare'); buzz([40, 40, 120]); clean(); } if (m === 'wait') clean(); if (m === 'try') { snd('ready'); buzz(60); } }
-  function stop() { mode = ''; box().className = 'hidden'; tw.classList.remove('tut-on'); clean(); if (Q) { Q.clear(); Q.flush(); } }
+  function stop() { mode = ''; box().className = 'hidden'; tw.classList.remove('tut-on'); tw.classList.toggle('tut-done', i >= 2); clean(); if (Q) { Q.clear(); Q.flush(); } }
   function clean() { if (st && st.placed && K.X) K.X.switches([]); st = null; marks = {}; lead = late = null; if (pal && K.E) K.E.drop('~pal'); pal = null; if (K.E) for (const k of [1, 2]) K.E.lights[k].w = 0; }
   const say = (h, s) => { const k = h + '|' + s; if (k === msg) return; msg = k; q('.bar h2').innerHTML = h; q('.bar p').innerHTML = s; q('.bar').classList.toggle('one', !s); };
   /** 손가락: 어디에 대고 어떻게 움직이는지. '' = 숨김 */
@@ -316,7 +316,7 @@ export function tutPlay(K, G) {
   /* ── 처음 겪는 순간의 한 줄 도움말 (한 폰에 한 번씩) ── */
   const once = (n) => { if (seen.has(n)) return false; seen.add(n); try { localStorage.setItem(LSK, JSON.stringify([...seen])); } catch (e) { } return true; }, que = []; let hT = 0, hb = null;
   function hint(name, text) { const h = text || C.hint[name]; if (!h || mode || seen.has('h:' + name)) return false; if (que.some(x => x[0] === name)) return false; que.push([name, h]); if (!hT) pump(); return true; }
-  function pump() { const n = que.shift(); if (!n) { hT = 0; return; } if (document.querySelector('#tutR')) { que.unshift(n); hT = setTimeout(pump, 500); return; } once('h:' + n[0]); if (!hb) hb = $$('<div id="tutT" role="status"></div>'); if (!hb.parentNode) over.append(hb); hb.innerHTML = `<span>${n[1]}</span>`; hb.className = 'on'; snd('hint'); hT = setTimeout(() => { hb.className = ''; hT = setTimeout(pump, 500); }, 3600); }
+  function pump() { const n = que.shift(); if (!n) { hT = 0; return; } if (document.querySelector('#tutR')) { que.unshift(n); hT = setTimeout(pump, 500); return; } once('h:' + n[0]); if (!hb) hb = $$('<div id="tutT" role="status"></div>'); if (hb.parentNode !== over) over.append(hb); hb.innerHTML = `<span>${n[1]}</span>`; hb.className = 'on'; snd('hint'); hT = setTimeout(() => { hb.className = ''; hT = setTimeout(pump, 500); }, 3600); }
 
   K.card = role; K.hint = hint;
   return window.TUT = K.use({
