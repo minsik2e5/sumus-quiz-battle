@@ -5,6 +5,7 @@ const C = require('../public/cr-map.js'), META = require('../public/img/town2/to
 // 폰 흉내: 거리표를 따라 걸음. 벽과 울타리는 폰이 막으므로 여기서도 slide. 갇히면 마당 안만
 function body(p) {
   const b = { x: 0, z: 0, ep: -1, to: null, f: 1, sx: 0, sz: 0, me: null, jail: false };
+  p.on('cr:e', (d) => { if (d.k === 'my') b.me = Object.assign({}, b.me, d); });   // 자리는 그대로, 형편만
   p.on('cr:me', (d) => { b.me = d; b.jail = d.st === 'j'; if (d.ep !== b.ep) { b.x = d.x; b.z = d.y; b.ep = d.ep; } });
   p.on('cr:s', (a, t, q) => { const i = a.indexOf(p.pid); if (i >= 0) { b.sx = a[i + 1] / 100; b.sz = a[i + 2] / 100; b.f = a[i + 3]; } b.all = a; b.q = q; });
   b.goto = (x, z) => { b.to = x == null ? null : { x, z, f: W.field([{ x, z }]) }; };

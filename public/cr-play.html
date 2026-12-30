@@ -1,3 +1,29 @@
 <!doctype html>
-<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>경찰과 도둑 — SUMUS ISLAND</title></head>
-<body><p>경찰과 도둑 학생 화면을 만들고 있어요.</p></body></html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#1c1c56">
+<title>경찰과 도둑 (맛보기) — SUMUS ISLAND</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
+<link rel="stylesheet" href="/g/theme.css">
+<link rel="stylesheet" href="/clay/candy.css">
+<link rel="stylesheet" href="/clay/candy-phone.css">
+<link rel="stylesheet" href="/town.css">
+<style>:root{--side-bg:#2f6bea;--side-ink:#fff;--side-btn:#2f6bea;--side-lip:#1b3f94;--side-glow:rgba(80,140,255,.6);--side-cap:#9fd0ff}</style>
+<!-- 학생 폰: 3D 선부동을 직접 걸음. 조작·카메라·지도는 공용 town-play.js, 경찰·도둑 규칙에 맞춘 것은 cr-play.js, 3D 엔진은 zt-3d.js -->
+</head>
+<body>
+<script src="/socket.io/socket.io.js"></script>
+<script src="/clay/av.js"></script>
+<script src="/common.js"></script>
+<script src="/town-map.js"></script>
+<script src="/cr-map.js"></script>
+<script src="/g/phone-kit.js"></script>
+<script>
+// 옛날 브라우저는 아래 module 을 못 읽으므로 알려 줌
+setTimeout(function () { if (!window.TP) document.body.insertAdjacentHTML('beforeend', '<div style="position:fixed;inset:0;display:grid;place-items:center;background:#3b2f7c;color:#fff;font:800 19px/1.6 sans-serif;text-align:center;padding:24px;z-index:99" id="old">화면을 불러오고 있어요.<br>오래 걸리면 새로고침해 주세요.</div>'); }, 9000);
+</script>
+<script type="module" src="/cr-play.js"></script>
+</body>
+</html>

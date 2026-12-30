@@ -14,9 +14,10 @@ module.exports = function createCR(ctx) {
   const misty = (g, p, now) => g.fog.some(f => now < f.end && dist(f, p) < V.smokeR);
   const hot = (g, now) => g.sub === 'hunt' && g.endAt - now < RUSH;
 
-  /** 그 사람 폰에만: 자리와 내 형편. 바뀔 때마다 보냄 */
+  /** 그 사람 폰에만: 내 형편. 서버가 자리를 옮겼으면 me(폰이 그 자리로 감), 아니면 e 의 k: 'my'(자리·보던 쪽은 그대로) */
   function me(r, p, now = Date.now()) {
-    B.me(p, { st: p.st, jw: p.jw >= 0 && r.g.jw[p.jw] ? r.g.jw[p.jw].c : -1, slow: p.slow ? 1 : 0, safe: Math.max(0, p.safe - now), smoke: p.smokes, wh: Math.max(0, p.wh - now), hold: Math.max(0, p.stun - now), auto: p.st === 'j' && !p.autoed ? Math.max(0, p.jailAt + V.autoMs - now) : 0 });
+    const o = { st: p.st, jw: p.jw >= 0 && r.g.jw[p.jw] ? r.g.jw[p.jw].c : -1, slow: p.slow ? 1 : 0, safe: Math.max(0, p.safe - now), smoke: p.smokes, wh: Math.max(0, p.wh - now), hold: Math.max(0, p.stun - now), auto: p.st === 'j' && !p.autoed ? Math.max(0, p.jailAt + V.autoMs - now) : 0 };
+    if (p.epS !== p.ep) { p.epS = p.ep; B.me(p, o); } else game.toPlayer(p, 'e', Object.assign({ k: 'my' }, o));
   }
   const fresh = (p) => Object.assign(p, { st: 'h', jw: -1, on: -1, pw: 0, turnAt: 0, jailAt: 0, jailT: 0, jail: false, autoed: false, safe: 0, smokes: 1, wh: 0, guardT: 0, offT: 0, slow: false, tapE: 0, close: 0, nearAt: 0, cd: 0, dashEnd: 0, stun: 0, rp: 0, late: false, away: false, goneAt: 0, freeAt: 0, ai: null });
   const map = (r) => r.g.w || (r.g.w = C.world(B.META));
