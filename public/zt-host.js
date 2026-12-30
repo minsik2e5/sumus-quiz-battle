@@ -3,7 +3,7 @@
 import { townHost } from '/town-host.js';
 import { ztThings } from '/zt-things.js';
 const V = ZT.V, F = ZT.F, clamp = (v, a, b) => Math.max(a, Math.min(b, v)), mmss = (s) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
-let pw = [], bus = null, darkAt = 0, dk = -1, things = null, crowned = '', nearAt = 0; const turnT = new Map();
+let pw = [], bus = null, busSeen = 0, darkAt = 0, dk = -1, things = null, crowned = '', nearAt = 0; const turnT = new Map();
 const isH = (f) => !(f & 88), litN = (p) => (p.lit || []).filter(Boolean).length, king = () => { for (const [id, q] of HK.roster) if (q.king) return id; return ''; }, wave = (...a) => things && things.wave(...a);
 const AW = [['bite', '🧟 잡기왕', '명'], ['lamp', '💡 스위치왕', '개'], ['near', '💨 아슬아슬왕', '번'], ['cure', '🧪 구조왕', '명']];
 
@@ -19,7 +19,7 @@ const K = townHost({
 
   loaded() { things = ztThings(K.E, V, { big: 1.3, tag: [.058, .7, 2.4] }); },
   onPhase(p, prev, t) {
-    if (p.pw) pw = p.pw; bus = p.bus ? { d: p.bus.d, x: p.bus.x, z: p.bus.z, in: t + p.bus.in, out: t + p.bus.out, at: null } : null; if (p.phase === 'lobby' || p.phase === 'ready') { turnT.clear(); darkAt = 0; dk = -1; crowned = ''; }
+    if (p.pw) pw = p.pw; bus = p.bus ? { d: p.bus.d, x: p.bus.x, z: p.bus.z, in: t + p.bus.in, out: t + p.bus.out, at: null } : null; if (!bus) busSeen = 0; if (p.phase === 'lobby' || p.phase === 'ready') { turnT.clear(); darkAt = 0; dk = -1; crowned = ''; }
     if (p.phase === 'play' && p.sub === 'hunt' && !bus && !(p.lit || []).some(Boolean) && prev !== 'break') K.tip(`사람은 <b>스위치 앞에 가만히</b> 서서 불 <b>${p.swN}개</b>를 켜요. 좀비는 닿으면 잡아요!`, 9000);
   },
   onRound(p, t, again) { darkAt = again ? 1 : t; dk = -1; crowned = ''; turnT.clear(); if (p.sub !== 'hide') return; K.tip('정전이에요! 이 중에 <b>숨은 좀비</b>가 있어요. 10초 뒤에 드러나요'); if (!K.snd('blackout')) HK.tone(110, .7, 'sawtooth', .13, .2, 36); setTimeout(() => HK.banner(`<small>${p.round}판</small>좀비는 누구?`, { cls: 'mid', ms: 1700 }), 700); },
@@ -31,22 +31,25 @@ const K = townHost({
     if (d.k === 'last') { HK.banner(`<small>마지막 한 명</small>${nm(d.id)}`, { cls: 'mid', ms: 2000, color: '#ffe15a' }); K.snd('last') || HK.sfx('drum'); K.tip(`⭐ <b>${nm(d.id)}</b> 혼자 남았어요! 조금 빨라지고 모두의 지도에 보여요`, 6000); K.cut({ k: 'look', id: d.id, ms: 2600, D: 9, cap: `⭐ <b>${nm(d.id)}</b>` }); }
     if (d.k === 'sw') { const q = (HK.phase.pos || [])[d.i]; if (q) { K.puff(q[0], 1.4, q[1], '#ffe27a', 34, 3, 1200, 1.1); wave(q[0], q[1], '#ffe27a', V.lightR, 1500); if (!K.near(2.6)) K.cut({ k: 'spot', x: q[0], z: q[1], ms: 2600, D: 17 }); } K.feed(`💡 ${d.n}번째 불 · ${K.names(d.by, 2)}`); K.snd('switch') || HK.sfx('ding'); if (d.left > 0) K.tip(`💡 이제 <b>${d.left}개</b>만 더 켜면 막차!${d.next >= 0 ? ` 다음 스위치: <b>${ZT.SPOTS[d.next].n}</b>` : ''}`, 4600); }
     if (d.k === 'need' && d.left > 0) K.feed(`💡 사람이 줄어 이제 <u>${d.left}개</u>만 더`);
-    if (d.k === 'hungry') { K.feed('😋 <b>배고픈 좀비!</b> 조금 빨라졌어요'); K.snd('hungry') || HK.tone(120, .5, 'sawtooth', .1, 0, 60); }
-    if (d.k === 'rush') { HK.banner('<small>마지막</small>30초!', { cls: 'mid', ms: 1700, color: '#ff9db0' }); K.shake(); K.snd('rush') || HK.sfx('drum'); K.tip('좀비도 빨라지고 <b>스위치도 빨리</b> 켜져요!', 6000); }
+    if (d.k === 'hungry') { K.feed('😋 <b>배고픈 좀비!</b> 조금 빨라졌어요'); K.snd('groan') || HK.tone(120, .5, 'sawtooth', .1, 0, 60); }
+    if (d.k === 'rush') { HK.banner('<small>마지막</small>30초!', { cls: 'mid', ms: 1700, color: '#ff9db0' }); K.shake(); K.snd('ready') || HK.sfx('drum'); K.tip('좀비도 빨라지고 <b>스위치도 빨리</b> 켜져요!', 6000); }
     if (d.k === 'bus') { HK.banner('<small>불이 모두 켜졌어요!</small>🚌 막차가 와요', { cls: 'mid', ms: 2400, color: '#ffe15a' }); if (!K.snd('bus')) { HK.tone(330, .3, 'square', .1); HK.tone(330, .6, 'square', .1, .38); } K.tip(`🚌 <b>${ZT.STOPS[d.d].n}</b> 정류장으로! 좀비는 막아요`); }
     if (d.k === 'esc') { K.feed(`🚌 <u>${nm(d.id)}</u> ${d.close ? '아슬아슬하게 ' : ''}탈출!`); K.snd('escape') || HK.sfx('level'); }
-    if (d.k === 'item' && d.it === 'cure') { const s = ZT.PLACES[d.at], q = (HK.phase.items || []).find(o => o[0] === d.i) || (s && [0, 0, s.x, s.z]); K.tip(`🧪 <b>해독제</b>가 나타났어요${s ? `: <b>${s.n}</b>` : ''}! 좀비 친구 한 명을 되돌릴 수 있어요`, 5200); if (q && !K.near(4)) K.cut({ k: 'spot', x: q[2], z: q[3], ms: 2400, D: 9, cap: '🧪 해독제' }); K.snd('item') || HK.sfx('ding'); }
-    if (d.k === 'got' && d.it === 'cure') { K.feed(`🧪 <u>${nm(d.id)}</u> 해독제를 들었어요`); K.snd('got') || HK.sfx('ding'); }
+    if (d.k === 'item' && d.it === 'cure') { const s = ZT.PLACES[d.at], q = (HK.phase.items || []).find(o => o[0] === d.i) || (s && [0, 0, s.x, s.z]); K.tip(`🧪 <b>해독제</b>가 나타났어요${s ? `: <b>${s.n}</b>` : ''}! 좀비 친구 한 명을 되돌릴 수 있어요`, 5200); if (q && !K.near(4)) K.cut({ k: 'spot', x: q[2], z: q[3], ms: 2400, D: 9, cap: '🧪 해독제' }); K.snd('hint') || HK.sfx('ding'); }
+    if (d.k === 'got' && d.it === 'cure') { K.feed(`🧪 <u>${nm(d.id)}</u> 해독제를 들었어요`); K.snd('star') || HK.sfx('ding'); }
     if (d.k === 'cola') { const e = K.S.map.get(d.id); if (e) K.puff(e.x, .6, e.z, '#7fd8ff', 14, 2, 700, .8); K.feed(`🥤 <u>${nm(d.id)}</u> 슝!`); }
     if (d.k === 'drop') K.feed('🧪 해독제가 떨어졌어요!');
-    if (d.k === 'cure') { turnT.delete(d.id); K.fx(d.id, 'turn', 900); K.puff(d.x, .8, d.y, '#ff9ccb', 40, 3, 1100, 1.2); wave(d.x, d.y, '#ff8cc4', 6, 1000); K.cut({ k: 'look', id: d.id, ms: 2600, cap: `🧪 <b>${nm(d.by)}</b> → <b>${nm(d.id)}</b> 다시 사람!` }); HK.banner(`<small>${nm(d.by)} 덕분에</small>${nm(d.id)} 다시 사람!`, { cls: 'mid', ms: 1900, color: '#ffb8da' }); K.snd('cure') || HK.sfx('level'); }
-    if (d.k === 'near') { const on = K.cam.id === d.id; if (on || t > nearAt) { nearAt = t + 2500; K.feed(`💨 <u>${nm(d.id)}</u> 아슬아슬! +3`); } if (on) K.snd('near') || HK.noise(.22, 'bandpass', 700, 2600, .12); }
+    if (d.k === 'cure') { turnT.delete(d.id); K.fx(d.id, 'turn', 900); K.puff(d.x, .8, d.y, '#ff9ccb', 40, 3, 1100, 1.2); wave(d.x, d.y, '#ff8cc4', 6, 1000); K.cut({ k: 'look', id: d.id, ms: 2600, cap: `🧪 <b>${nm(d.by)}</b> → <b>${nm(d.id)}</b> 다시 사람!` }); HK.banner(`<small>${nm(d.by)} 덕분에</small>${nm(d.id)} 다시 사람!`, { cls: 'mid', ms: 1900, color: '#ffb8da' }); K.snd('great') || HK.sfx('level'); }
+    if (d.k === 'near') { const on = K.cam.id === d.id; if (on || t > nearAt) { nearAt = t + 2500; K.feed(`💨 <u>${nm(d.id)}</u> 아슬아슬! +3`); } if (on) K.snd('swish') || HK.noise(.22, 'bandpass', 700, 2600, .12); }
   },
 
   /** 먼저 비출 장면: 막차가 오면 정류장(바로 앞 추격이 없을 때) → 마지막 한 명 → 해독제를 든 사람이 좀비에게 다가갈 때 → 아무도 없으면 안 켜진 스위치. b = 가장 가까운 추격 */
   shots(p, t, A, B, want, b) {
+    if (bus && t > bus.in - 3800) {   // 도착할 때와 떠나기 직전에는 하던 추격을 끊고라도 정류장을 한 번씩 꼭 비춤
+      const part = t > bus.out - 4500 ? 2 : 1, now = busSeen < part; if (now) busSeen = part;
+      if (now || (want && !(b && b.d < 2.2))) return { k: 'spot', id: 'bus' + part, now, x: bus.x, z: bus.z, D: 15, el: .66, hole: 4, ms: 5200, cap: `🚌 <b>${ZT.STOPS[bus.d].n}</b> 정류장` };
+    }
     if (!want) return null; const last = (id, x, z) => { let q = null; for (const o of B) { const d = Math.hypot(o.x - x, o.z - z); if (!q || d < q.d) q = { d, id: o.id }; } return q; };
-    if (bus && t > bus.in - 3800 && !(b && b.d < 2.2)) return { k: 'spot', x: bus.x, z: bus.z, D: 15, el: .66, hole: 4, ms: 5200, cap: `🚌 <b>${ZT.STOPS[bus.d].n}</b> 정류장` };
     for (const h of A) if (h.id === p.last || h.f & F.CURE) { const q = last(h.id, h.x, h.z); if (h.id === p.last || (q && q.d < 11 && !(b && b.d < 2.5))) return { k: 'chase', id: h.id, by: q && q.id, ms: 4200, cap: q && q.d < 9 ? '' : h.id === p.last ? `⭐ 마지막 한 명 <b>${K.esc(K.nm(h.id))}</b>` : `🧪 해독제를 든 <b>${K.esc(K.nm(h.id))}</b>` }; }
     if (A.length) return null; const i = (p.pos || []).findIndex((q, k) => !(p.lit || [])[k]); return i < 0 ? null : { k: 'spot', x: p.pos[i][0], z: p.pos[i][1], ms: 3000 };
   },

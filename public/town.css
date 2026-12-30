@@ -79,3 +79,4 @@ body.beam #skip{position:fixed;right:24px;top:96px;z-index:7;background:#fff;col
 body.beam #osm{position:fixed;right:26px;bottom:2px;z-index:3;font-size:12px;font-weight:700;color:rgba(255,255,255,.75)}
 body.beam #ld{position:fixed;inset:0;z-index:2;display:grid;place-items:center;text-align:center;background:#3b2f7c;color:#fff;font-weight:900;font-size:clamp(20px,2vw,34px)}
 @media (max-width:1700px){body.beam #top{left:calc(50% - 110px)}}   /* 오른쪽 게임 바꾸기 막대와 안 겹치게 */
+@media (max-width:1300px){body.beam #top{left:118px;transform:none;gap:9px;padding:6px 14px}body.beam #top .rd{display:none}body.beam #top .lp{gap:4px}body.beam #top .lp i{width:12px;height:12px}}
