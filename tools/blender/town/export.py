@@ -34,10 +34,13 @@ size = lambda e: (lambda s: np.maximum(np.sqrt(s[:, 2] * s[:, 1]), .4 * s[:, 2])
 q = np.round(P * 200).astype(np.int64) + (1 << 20); PKY = (q[..., 0] << 42) | (q[..., 1] << 21) | q[..., 2]; comp = join(PKY, P); lo, hi = span(comp); ext = hi - lo; cnt = np.bincount(comp, nt)
 # 큰 덩이(건물)는 평평하게(또는 둥글게) 이어진 면끼리 다시 나눔. 무늬가 있는 면(벽·창·가게)은 구멍이 나지 않게 늘 그림
 nq = np.round(n * 6).astype(np.int64) + 8; part = join(PKY * 7919 ^ ((nq[..., 0] << 8 | nq[..., 1] << 4 | nq[..., 2]) * 1000003 + comp[:, None] * 2654435761), P); plo, phi = span(part); big = ext.max(1)[comp] >= 2.6
-S = np.where(big, size(phi - plo)[part], size(ext)[comp]); mid = np.where(big[:, None], (plo + phi)[part] / 2, (lo + hi)[comp] / 2); S = np.where(big & (~isflat | (E > .5)), 99, S); grp = np.where(big, part, comp + part.max() + 1)
+S = np.where(big, size(phi - plo)[part], size(ext)[comp]); mid = np.where(big[:, None], (plo + phi)[part] / 2, (lo + hi)[comp] / 2); S = np.where(big & (~isflat | (E > .5)), 99, S); lamp = (np.bincount(comp, E > .5) > .5 * np.bincount(comp)) & (cnt <= 90); S = np.where(lamp[comp] & (S < .5), np.minimum(S * 2.2, .5), S);   # 켜진 작은 불(신호등·전구)은 두 배 멀리까지
+grp = np.where(big, part, comp + part.max() + 1)
 
 # ── 나무: 둥근 덩어리가 겹친 무리를 멀리서는 낮은 덩어리 하나로 ──
-es = np.sort(ext, 1); isball = (cnt >= 40) & (es[:, 2] > .45) & (es[:, 2] < 5) & (es[:, 0] > es[:, 2] * .5); bi = np.flatnonzero(isball); bc = (lo + hi)[bi] / 2; br = ext[bi] / 2; par = list(range(len(bi)))
+es = np.sort(ext, 1); isball = (cnt >= 40) & (es[:, 2] > .45) & (es[:, 2] < 5) & (es[:, 0] > es[:, 2] * .5)
+leafy = np.array([n == 'w_plain0' or any(k in n for k in ('leaf', 'pine', 'fall', 'hedge', 'needle', 'bush')) for n in names])[C] & (T.max(1) > 2 * np.maximum(.02, T.min(1))); isball &= np.bincount(comp, leafy) > .5 * np.bincount(comp)   # 잎 무늬에 색이 있는 것만. 시계탑 지붕·옥상 모형 같은 둥근 물건은 뭉뚱그리지 않음
+bi = np.flatnonzero(isball); bc = (lo + hi)[bi] / 2; br = ext[bi] / 2; par = list(range(len(bi)))
 def find(a):
     while par[a] != a: par[a] = par[par[a]]; a = par[a]
     return a
@@ -73,7 +76,14 @@ def four(n, F):   # 이웃한 점끼리 무늬 네 귀퉁이 가운데 다른 �
     assert go(0); return np.array([(.06, .06), (.94, .06), (.94, .94), (.06, .94)])[g]
 ICO = [ico(0), ico(1)]; FU = [four(len(d), f) for d, f in ICO]
 def paint(V, D, c, t, q, fs, ik, a, b):   # 멀리용 덩어리의 점마다: 둘레의 진짜 잎 색을 섞고(바깥쪽일수록 많이), 무늬 자리를 정함
-    vs = P[fs].reshape(-1, 3); cv = col[fs].reshape(-1, 4).astype(float); w = np.exp(-((V[:, None] - vs[None]) ** 2).sum(-1) / (.10 * np.square(b - a).mean())) * np.exp(4 * np.minimum(0, ((vs - c) @ D.T).T / t[:, None] - 1)) + 1e-12; w /= w.sum(1, keepdims=True); ce = np.bincount(C[fs]).argmax(); rr = rec[ce]; uu = np.repeat(rr[None, :2], len(V), 0) if names[ce] == 'flat' else rr[:2] + FU[ik] * (rr[2:] - rr[:2]); far.append((V, np.minimum(255, (w @ cv ** 2.2) ** (1 / 2.2) * FARG + .5).astype(np.uint8), uu, ICO[ik][1], int(pg[ce]), *q))
+    vs = P[fs].reshape(-1, 3); cv = col[fs].reshape(-1, 4).astype(float); w = np.exp(-((V[:, None] - vs[None]) ** 2).sum(-1) / (.10 * np.square(b - a).mean())) * np.exp(4 * np.minimum(0, ((vs - c) @ D.T).T / t[:, None] - 1)) + 1e-12; w /= w.sum(1, keepdims=True); ce = np.bincount(C[fs]).argmax(); rr = rec[ce]; uu = np.repeat(rr[None, :2], len(V), 0) if names[ce] == 'flat' else rr[:2] + FU[ik] * (rr[2:] - rr[:2]); cl = w @ cv ** 2.2; y = cl[:, :3].max(1); cl *= np.maximum(1, .6 * np.median(cv[:, :3].max(1) ** 2.2) / np.maximum(1e-3, y))[:, None]   # 덩어리 속에 묻혀 새까만 점이 틈으로 보이지 않게
+    far.append((V, np.minimum(255, cl ** (1 / 2.2) * FARG + .5).astype(np.uint8), uu, ICO[ik][1], int(pg[ce]), *q))
+def unfold(V, R, F, c):   # 덩어리가 접혀 뒤집힌 면(검은 구멍)이 생기면, 다 펴질 때까지 둥근 공 R 쪽으로
+    for s in (0, .15, .3, .45, .6, .8, 1):
+        v = V + (R - V) * s; n = np.cross(v[F[:, 1]] - v[F[:, 0]], v[F[:, 2]] - v[F[:, 0]]); h = (n * (v[F].mean(1) - c)).sum(1) / np.maximum(1e-9, np.linalg.norm(n, axis=1))
+        if h.min() > .12 * np.abs(R - c).max(0).min(): break
+    FOLD.append(s); return v
+FOLD = []
 faces = lambda m: np.concatenate([order[at[c]:at[c + 1]] for c in bi[m]])
 for g in np.unique(root):
     m = np.flatnonzero(root == g); fs = faces(m); tn = int(nt[fs].sum()); a, b = P[fs].min((0, 1)), P[fs].max((0, 1)); c0 = (a + b) / 2; c0[1] = (bc[m][:, 1] * br[m].prod(1)).sum() / br[m].prod(1).sum(); q = (c0, float(np.linalg.norm(b - a) / 2))
@@ -82,11 +92,12 @@ for g in np.unique(root):
         while len(ct) < min(4, len(m)): ct = np.concatenate([ct, X[[((X[:, None] - ct[None]) ** 2).sum(-1).min(1).argmax()]]])
         for _ in range(8): k = ((X[:, None] - ct[None]) ** 2).sum(-1).argmin(1); ct = np.array([X[k == i].mean(0) if (k == i).any() else ct[i] for i in range(len(ct))])
         D = ICO[0][0]
-        for i in np.unique(k): fg = faces(m[k == i]); vs = P[fg].reshape(-1, 3); a, b = vs.min(0), vs.max(0); c = (a + b) / 2; V = c + (vs[(((vs - c) / np.maximum(.05, b - a)) @ D.T).argmax(0)] - c) * 1.06; paint(V, D, c, np.maximum(.05, ((V - c) * D).sum(1)), q, fg, 0, a, b)
+        for i in np.unique(k): fg = faces(m[k == i]); vs = P[fg].reshape(-1, 3); a, b = vs.min(0), vs.max(0); c = (a + b) / 2; V = unfold(c + (vs[(((vs - c) / np.maximum(.05, b - a)) @ D.T).argmax(0)] - c) * 1.06, c + D * (b - a) / 2, ICO[0][1], c); paint(V, D, c, np.maximum(.05, ((V - c) * D).sum(1)), q, fg, 0, a, b)
     else:
         ik = 1 if tn > 240 else 0; D = ICO[ik][0]; o = (c0 - bc[m][:, :])[None] / br[m][None]; d = D[:, None] / br[m][None]; A = (d * d).sum(-1); B = (o * d).sum(-1); s = B * B - A * ((o * o).sum(-1) - 1); t = np.where(s > 0, (-B + np.sqrt(np.maximum(0, s))) / A, 0).max(1); t = np.maximum(t, np.median(t) * .5) * (1.03 if len(m) > 1 else 1.0); paint(c0 + D * t[:, None], D, c0, t, q, fs, ik, a, b)
     kind[fs] = 1; mid[fs] = c0; S[fs] = q[1]; grp[fs] = grp.max() + 1
 
+print('멀리용 덩어리', len(FOLD), '펴 준 것', sum(s > 0 for s in FOLD))
 # ── 타일마다 적기 ──
 NT = math.ceil(HALF * 2 / TS); tx = lambda c: np.clip(np.floor((c[..., 0] - X0) / TS), 0, NT - 1).astype(int) * NT + np.clip(np.floor((c[..., 2] - Z0) / TS), 0, NT - 1).astype(int); ctr = P.mean(1); own2 = np.where((big & (np.linalg.norm((phi - plo)[part], axis=1) > TS))[:, None], ctr, mid); tile = tx(own2)
 SC = lambda s: np.where(s > 9, 127, np.clip(np.round(np.log2(np.maximum(s, .021) / .02) / 8.6 * 126), 1, 126)).astype(int); US = lambda c: .02 * 2 ** (c / 126 * 8.6)   # 크기 → 1~126(로그), 127 = 늘 보임
