@@ -11,7 +11,9 @@ const t0 = performance.now(), bar = $('#bar i'), step = (p, t) => { if (bar) bar
 const fail = (t) => { $('#ov').classList.remove('hide'); $('#card').innerHTML = `<h1>3D 화면이 안 열려요</h1><p>${t}</p>`; };
 let mode = 'load', lv = 0, E;
 $('#gl').addEventListener('webglcontextlost', (e) => { e.preventDefault(); mode = 'dead'; fail('폰이 힘들어서 3D 화면을 껐어요. 이 폰에는 가벼운 화면이 필요해요. 쌤에게 보여 주세요.'); });
-try { E = await openTown($('#gl'), { step, max: 32, all: true, dir: Q.get('new') ? `/img/town2${/^[a-z]\w*$/.test(Q.get('new')) ? '-' + Q.get('new') : ''}/` : null }); } catch (e) { fail(/WebGL/i.test(e.message) ? '이 폰은 3D 화면을 열 수 없어요. 쌤에게 알려 주세요.' : '동네 그림을 다 못 받았어요. 와이파이를 확인하고 새로고침해 주세요.'); throw e; }
+const NEW = Q.get('new');   // ?new=1 = 넓은 새 동네(img/town2), ?new=이름 = 시험으로 구운 동네(img/town2-이름)
+if (NEW) PLACE.push([895, 683, 214, '선부광장'], [1390, 620, 230, '아파트 단지'], [740, 420, 190, '광장 북쪽 상가'], [1130, 430, 170, '광장 북동쪽 상가'], [560, 690, 170, '광장 서쪽 상가'], [720, 940, 210, '광장 남서쪽 상가'], [1150, 910, 160, '광장 남동쪽 상가']);
+try { E = await openTown($('#gl'), NEW ? { step, max: 32, all: !!Q.get('all'), dir: `/img/town2${/^[a-z]\w*$/.test(NEW) ? '-' + NEW : ''}/` } : { step, max: 32, all: true }); } catch (e) { fail(/WebGL/i.test(e.message) ? '이 폰은 3D 화면을 열 수 없어요. 쌤에게 알려 주세요.' : '동네 그림을 다 못 받았어요. 와이파이를 확인하고 새로고침해 주세요.'); throw e; }
 const { M, R, wx, wz } = E, loadMs = performance.now() - t0, W = window.ZT.world(M), hit = W.wall;
 
 // ── 친구들 ──
@@ -43,15 +45,19 @@ addEventListener('resize', () => E.size(innerWidth, innerHeight));
 const WARM = +(Q.get('warm') || 1.2), SEC = +(Q.get('sec') || 9); let run = null, res = [], best = 0, last = 0, acc = [], slow = 0, peak = { calls: 0, tris: 0 };
 const score = (a) => { const s = a.slice().sort((x, y) => x - y), sum = s.reduce((p, q) => p + q, 0); return { fps: s.length / sum, low: 1 / s[Math.min(s.length - 1, Math.floor(s.length * .95))], n: s.length }; };
 const grade = (f) => f >= 48 ? 3 : f >= 36 ? 2 : f >= 25 ? 1 : 0, WORD = ['끊겨요', '조금 끊겨요', '부드러워요', '아주 부드러워요'];
-function begin(i) { reset(); level(i); run = { i, t: -WARM, s: 0, d: [] }; TOUR.at(0, tmp); me.yaw = cy = Math.atan2(tmp.dx, tmp.dz); E.camReset(); mode = 'test'; }
+function begin(i) { reset(); level(i); run = { i, t: -WARM, s: 0, d: [] }; TOUR.at(0, tmp); me.yaw = cy = Math.atan2(tmp.dx, tmp.dz); E.camReset(); if (!E.ready) return mode = 'test'; mode = 'wait'; E.ready(me.x, me.z).then(() => { if (mode === 'wait' && run.i === i) { last = 0; mode = 'test'; } }); }   // 넓은 동네는 둘레를 다 받은 뒤에 재기 시작
 function start() { res = []; best = 0; $('#ov').classList.add('hide'); $('#hud').classList.add('hide'); begin(0); }
 function finish() { const ok = res.filter(Boolean); best = 0; ok.forEach((r) => { if (r.fps >= 45) best = r.i; }); if (!best) ok.forEach((r) => { if (r.fps >= 28) best = r.i; }); const g = grade(res[best].fps), cap = ok.length === 3 && ok.every(r => r.fps > 27 && r.fps < 31.5), gl = R.getContext(), x = gl.getExtension('WEBGL_debug_renderer_info'), gpu = x ? gl.getParameter(x.UNMASKED_RENDERER_WEBGL) : ''; mode = 'result'; level(best); try { localStorage.setItem('sumus-3d', best); } catch (e) { }   // 좀비 동네가 이 단계로 시작
   $('#say').classList.add('hide');
   $('#card').innerHTML = `<h1>시험 결과</h1><div class="big g${g}">${WORD[g]}<small>1초에 ${Math.round(res[best].fps)}장, ‘${LV[best].n}’ 화면</small></div><p>이 화면을 쌤에게 보여 주세요.</p>${cap ? '<p>세 화면이 모두 30장쯤에서 멈췄어요. 폰이 <b>절전 모드</b>이면 끄고 다시 재 보세요.</p>' : ''}<table>${LV.map((l, i) => `<tr class="${i === best ? 'on' : ''}"><td>${l.n}</td><td>${res[i] ? `${Math.round(res[i].fps)}장` : '건너뛰었어요'}</td><td>${res[i] ? `느릴 때 ${Math.round(res[i].low)}장` : ''}</td></tr>`).join('')}</table><button class="btn" id="go" type="button">직접 걸어 보기</button><button class="btn b2" id="re" type="button">다시 재기</button><p class="sm">여는 데 ${(loadMs / 1000).toFixed(1)}초 · 화면 ${innerWidth}×${innerHeight} (${(devicePixelRatio || 1).toFixed(1)}배)${gpu ? '<br>' + gpu.replace(/[<>&]/g, '') : ''}<br>지도 자료 © OpenStreetMap 기여자</p>`; $('#ov').classList.remove('hide'); $('#go').onclick = free; $('#re').onclick = start; }
 const say = (t, ms) => { const e = $('#say'); e.textContent = t; e.classList.remove('hide'); clearTimeout(say.t); if (ms) say.t = setTimeout(() => e.classList.add('hide'), ms); };
 function free() { reset(); level(best); [me.x, me.z] = W.free(wx(1440), wz(1040)); me.yaw = cy = Math.atan2(wx(1330) - me.x, wz(966) - me.z); E.camReset(); acc = []; slow = 0; mode = 'walk'; $('#ov').classList.add('hide'); $('#hud').classList.remove('hide'); $('#hint').classList.remove('hide'); }
+// 새 동네 둘러보기: 누를 때마다 다음 자리로 [선 자리 x, y, 보는 자리 x, y, 이름]. 이 맵 안에 있는 자리만
+const JUMP = [[1440, 1040, 1330, 966, '학원 앞'], [1140, 745, 1170, 845, '볼링장·주차장'], [1128, 672, 1000, 668, '광장 입구'], [884, 742, 893, 667, '광장 가운데'], [792, 800, 850, 850, '광장 미로'], [1185, 470, 1095, 409, '시장 골목'], [716, 937, 630, 880, '먹자골목'], [1250, 1055, 1290, 1080, '아파트 놀이터']].filter(([x, y]) => { const G = M.grid; return wx(x) > G.x + 3 && wz(y) > G.z + 3 && wx(x) < G.x + G.w * G.s - 3 && wz(y) < G.z + G.h * G.s - 3; }); let jn = 0;
+const jlabel = () => { $('#jump').textContent = '다음 자리: ' + JUMP[(jn + 1) % JUMP.length][4]; };
+if (M.v >= 2 && JUMP.length > 1) { $('#jump').classList.remove('hide'); jlabel(); } $('#jump').onclick = () => { jn = (jn + 1) % JUMP.length; const [x, y, a, b, n] = JUMP[jn]; [me.x, me.z] = W.free(wx(x), wz(y)); me.yaw = cy = Math.atan2(wx(a) - me.x, wz(b) - me.z); E.camReset(); jlabel(); say('📍 ' + n, 1400); };
 $('#lvl').onclick = () => { level((lv + 1) % 3); acc = []; slow = 0; };
-document.addEventListener('visibilitychange', () => { last = 0; if (mode === 'test' && !document.hidden) begin(run.i); });
+document.addEventListener('visibilitychange', () => { last = 0; if ((mode === 'test' || mode === 'wait') && !document.hidden) begin(run.i); });
 
 // 작은 지도: 한 번만 그리고 밀기만 함
 const MK = .62, mm = mapPic(M, 2 * MK), mI = $('#mm i'); mm.style.width = mm.width / 2 + 'px'; $('#mm').prepend(mm);
@@ -63,12 +69,14 @@ function hud(dt) { mm.style.transform = `translate(${53 - ((me.x / M.U + M.O[0])
 function frame(now) { requestAnimationFrame(frame); if (mode === 'load' || mode === 'dead') return; const raw = last ? (now - last) / 1000 : 1 / 60, dt = Math.min(.05, raw); last = now;
   if (mode === 'test') { run.t += raw; run.s += raw * 5; if (run.t >= 0) run.d.push(raw); bots(dt); tour(dt, run.s); const all = (WARM + SEC) * 3, p = Math.round(((run.i * (WARM + SEC)) + run.t + WARM) / all * 100); say(`${run.i + 1}단계 ‘${LV[run.i].n}’ 재는 중 ${Math.min(99, p)}%`);
     if (run.t >= SEC) { const r = Object.assign({ i: run.i }, score(run.d), peak); res[run.i] = r; peak = { calls: 0, tris: 0 }; if (run.i < 2 && (r.fps >= 24 || Q.get('all'))) begin(run.i + 1); else finish(); } }
+  else if (mode === 'wait') { tour(dt, 0); say(`${run.i + 1}단계 ‘${LV[run.i].n}’ 준비 중`); }
   else if (mode === 'walk') { bots(dt); walk(dt); acc.push(raw); if (acc.length > 400) acc.splice(0, 200); hud(raw); }
   else { bots(dt); run ? 0 : tour(dt, 2); if (run) E.gait(me, 0, dt); }
   time += dt; view(dt); E.render(); const i = R.info.render; if (i.calls > peak.calls) peak = { calls: i.calls, tris: i.triangles }; }
 
 reset(); level(0); for (let i = 0; i < 3; i++) { tour(.05, 2); bots(.02); view(1); E.render(); step(.97 + i * .01); await nap(); }
 const pc = innerWidth > 760 && matchMedia('(pointer:fine)').matches;
-$('#card').innerHTML = `<h1>3D 선부동 폰 시험</h1>${pc ? `<div id="pc"><img alt="이 페이지 주소 QR" src="/api/qr?text=${encodeURIComponent(location.origin + '/walk')}"><p>학생 폰으로 찍으면 이 시험이 열려요. 폰마다 한 번씩 재 보세요.</p></div>` : ''}<p>30초쯤 동네를 저절로 걸으면서 화면이 부드러운지 재요. 다 재면 직접 걸을 수 있어요.</p><button class="btn" id="st" type="button">시험 시작</button><button class="btn b2" id="sk" type="button">안 재고 바로 걷기</button><p class="sm">지도 자료 © OpenStreetMap 기여자</p>`;
-$('#st').onclick = start; $('#sk').onclick = () => { best = 1; free(); }; mode = 'ready'; requestAnimationFrame(frame);
+$('#card').innerHTML = `<h1>3D 선부동 폰 시험</h1>${pc ? `<div id="pc"><img alt="이 페이지 주소 QR" src="/api/qr?text=${encodeURIComponent(location.origin + '/walk' + (NEW ? '?new=' + NEW : ''))}"><p>학생 폰으로 찍으면 이 시험이 열려요. 폰마다 한 번씩 재 보세요.</p></div>` : ''}<p>30초쯤 동네를 저절로 걸으면서 화면이 부드러운지 재요. 다 재면 직접 걸을 수 있어요.</p><button class="btn" id="st" type="button">시험 시작</button><button class="btn b2" id="sk" type="button">안 재고 바로 걷기</button><p class="sm">지도 자료 © OpenStreetMap 기여자</p>`;
+$('#st').onclick = start; $('#sk').onclick = () => { best = NEW ? 2 : 1; free(); };   // 새 동네는 가장 선명하게 시작(느리면 스스로 낮춤)
+mode = 'ready'; requestAnimationFrame(frame);
 window.ZW = { E, get mode() { return mode; }, get res() { return res; }, get best() { return best; }, get lv() { return lv; }, get peak() { return peak; }, info: () => ({ ...E.stat(), avTris: E.tris(), loadMs }), level, free, start, begin, me, who, put(x, y, yaw) { [me.x, me.z] = W.free(wx(x), wz(y)); me.yaw = cy = yaw; E.camReset(); view(1); }, hit: (x, y) => hit(wx(x), wz(y)) };

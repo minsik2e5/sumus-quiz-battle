@@ -54,8 +54,10 @@ for (const [k, , play, host] of MINI) {
   app.get(play, (_, res) => res.type('html').send(fileOr('', k + '-play.html')));
 }
 app.get('/host-remote.js', (_, res) => res.type('js').send(fileOr('F_HOSTREMOTE', 'host-remote.js')));
-// 3D 선부동 덩어리(1.9MB)는 줄여서 보냄(0.6MB): 폰이 한꺼번에 받아도 가볍게
-for (const d of ['town', 'town2']) for (const f of ['town.bin', 'town.json']) { let z = null; app.get(`/img/${d}/` + f, (q, res, next) => { if (!/gzip/.test(q.headers['accept-encoding'] || '')) return next(); z = z || new Promise((ok, no) => fs.readFile(path.join(__dirname, 'public/img', d, f), (e, b) => (e ? no(e) : zlib.gzip(b, { level: 9 }, (e2, g) => (e2 ? no(e2) : ok(g)))))); z.then(g => { res.set({ 'Content-Encoding': 'gzip', 'Content-Type': f.endsWith('json') ? 'application/json' : 'application/octet-stream', 'Cache-Control': 'public, max-age=0', Vary: 'Accept-Encoding' }); res.send(g); }).catch(() => { z = null; next(); }); }); }
+// 3D 선부동 덩어리는 줄여서 보냄(옛 동네 1.9 → 0.6MB, 새 동네는 칸 파일마다): 한 번 줄인 것은 서버가 들고 있음. 주소에 ?v= (구울 때마다 바뀌는 번호)가 붙은 것은 폰이 그대로 간직
+const zipped = new Map();
+app.get(/^\/img\/(town[\w-]*)\/(\w+\.(?:bin|json))$/, (q, res, next) => { if (!/gzip/.test(q.headers['accept-encoding'] || '')) return next(); const f = path.join(__dirname, 'public/img', q.params[0], q.params[1]); fs.stat(f, (e0, st) => { if (e0) return next(); let c = zipped.get(f); if (!c || c.at !== st.mtimeMs) zipped.set(f, c = { at: st.mtimeMs, z: new Promise((ok, no) => fs.readFile(f, (e, b) => (e ? no(e) : zlib.gzip(b, { level: 9 }, (e2, g) => (e2 ? no(e2) : ok(g)))))) });   // 다시 구우면(파일 시각이 바뀌면) 새로 줄임
+  c.z.then(g => { res.set({ 'Content-Encoding': 'gzip', 'Content-Type': f.endsWith('json') ? 'application/json' : 'application/octet-stream', 'Cache-Control': q.query.v ? 'public, max-age=31536000, immutable' : 'public, max-age=0', Vary: 'Accept-Encoding' }); res.send(g); }).catch(() => { zipped.delete(f); next(); }); }); });
 app.use(express.static(path.join(__dirname, 'public')));
 app.get('/', (_, res) => res.sendFile(path.join(__dirname, 'public', 'index.html')));
 app.get('/walk', (_, res) => res.sendFile(path.join(__dirname, 'public', 'zb-walk.html')));   // 3D 선부동 폰 시험 (홈에는 안 보임)
