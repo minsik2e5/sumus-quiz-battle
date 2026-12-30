@@ -82,16 +82,26 @@ def windows(f, sd, RL, hero, plit, wc, wcell, seed, hh):
     for p in parts:
         w = p['w'] * L; x1 = x0 + w; kind = p.get('win')
         if kind == 'grid':
-            y0, y1 = GF + .06, hh - .42; f.tile(x0, x1, GF, y0, wcell, wc); f.tile(x0, x1, y1, hh, wcell, wc); a, b = x0 + .08, x1 - .08; f.tile(x0, a, y0, y1, wcell, wc); f.tile(b, x1, y0, y1, wcell, wc); q = max(1, round((b - a) / 1.1)); bl = 1 if not p.get('dark') else 0; f.bar(a - .04, b + .04, y0 - .04, y1 + .04, 0, .05, '#e8ecee' if bl else '#3a4650', skip='f')
+            y0, y1 = GF + .06, hh - .42; f.tile(x0, x1, GF, y0, wcell, wc); f.tile(x0, x1, y1, hh, wcell, wc); mg = 0 if p.get('full') else .08; a, b = x0 + mg, x1 - mg; f.tile(x0, a, y0, y1, wcell, wc); f.tile(b, x1, y0, y1, wcell, wc); q = max(1, round((b - a) / 1.1)); bl = 2 if p.get('teal') else 1 if not p.get('dark') else 0; p.get('full') or f.bar(a - .04, b + .04, y0 - .04, y1 + .04, 0, .05, '#e8ecee' if bl else '#3a4650', skip='f')
             for i in range(q):
                 y = y0
                 while y < y1 - .05: Y = min(y1, y + UF); f.q(a + (b - a) * i / q, a + (b - a) * (i + 1) / q, y, Y, .05, f'g_{bl}{r.choice([0, 1, 2, 3, 3] if r.random() < plit + .2 else [3])}', (0, 0, 1, (Y - y) / UF), em=.8); y = Y
+            fz = GF + UF * 3; p.get('glow', 1) and g.light.append((f.p((a + b) / 2, fz, .12), (b - a, 2), f.n, C[f'g_{bl}0']['avg'], .5))
             x0 = x1; continue
         if p.get('win') == 'arch':
             y0 = GF + (n - 2) * UF; f.tile(x0, x1, y0, hh, wcell, wc); m = (x0 + x1) / 2; f.q(m - .62, m + .62, y0 + .02, y0 + 1.1, .03, 'arch', em=.95); g.light.append((f.p(m, y0 + .5, .1), (1.2, 1), f.n, C['arch']['avg'], 1.2))
         for fl in range(2, n + 1):
             y = GF + (fl - 2) * UF; top = hh if fl == n else y + UF; wy, wh = y + UF * .26, UF * .5; O = []
             if kind == 'arch' and fl == n: continue
+            if fl == 2 and sd.get('f2') == 'gal' and w > 2:   # 2층 열린 발코니: 기둥 사이로 안쪽 가게 불빛
+                q = max(1, round(w / 2.6)); bw = w / q; dc = '#3b3e4c'
+                for i in range(q):
+                    a, b = x0 + i * bw + .16, x0 + (i + 1) * bw - .16; f.tile(a - .16, a, y, top, 'w_dark0', wc if not RL.get('base') else lin(RL['base'][0])); f.tile(b, b + .16, y, top, 'w_dark0', wc if not RL.get('base') else lin(RL['base'][0])); f.bar(a, b, y, y + .24, -.06, .02, dc, skip='lr'); f.bar(a, b, y + .92, top, -.06, .02, dc, skip='lr')
+                    D0 = .75; P = f.p; g.face([P(a, y + .24, -.06), P(b, y + .24, -.06), P(b, y + .24, -D0), P(a, y + .24, -D0)], tint='#7a7688'); g.face([P(a, y + .92, -D0), P(b, y + .92, -D0), P(b, y + .92, -.06), P(a, y + .92, -.06)], tint='#e8dcc8', em=.35); g.face([P(a, y + .24, 0), P(a, y + .24, -D0), P(a, y + .92, -D0), P(a, y + .92, 0)], tint='#c9b8a4', em=.2); g.face([P(b, y + .24, -D0), P(b, y + .24, 0), P(b, y + .92, 0), P(b, y + .92, -D0)], tint='#c9b8a4', em=.2)
+                    m2 = max(1, round((b - a) / 1.6)); [f.q(a + (b - a) * j / m2, a + (b - a) * (j + 1) / m2, y + .24, y + .92, -D0, r.choice(winset('g', 'b', True)), (0, .04, 1, .96), em=.95) for j in range(m2)]; g.light.append((P((a + b) / 2, y + .6, -.1), (b - a, .6), f.n, (1, .78, .5), 1.1))
+                    [f.bar(a, b, y + .24 + h9, y + .262 + h9, -.05, -.03, '#e8ecf0', skip='lr') for h9 in (.08, .2)]; [f.bar(a + (b - a) * j / 9 - .01, a + (b - a) * j / 9 + .01, y + .24, y + .46, -.05, -.03, '#e8ecf0', skip='tb') for j in range(1, 9)]
+                    g.box(f.p((a + b) / 2, y + .8, -.38), (.3, .07, .3), f.ry, '#ffe9b8', 1.4, skip='')
+                continue
             if kind == 'ribbon': q = max(1, round((w - .3) / 1.5)); a, b = x0 + .15, x1 - .15; O = [(a + (b - a) * i / q, a + (b - a) * (i + 1) / q, wy, wh, 'b') for i in range(q)]
             if kind in ('bay', 'arch'): q = max(1, round(w / 1.9)); ww = min(1.62, w / q - .3); O = [(x0 + (i + .5) * w / q - ww / 2, x0 + (i + .5) * w / q + ww / 2, wy, wh, 'b' if ww > 1 else 'a') for i in range(q)]
             if kind == 'sq': q = max(1, round(w / 1.15)); O = [(x0 + (i + .5) * w / q - .32, x0 + (i + .5) * w / q + .32, wy, wh, 'a') for i in range(q)]
@@ -110,6 +120,7 @@ def windows(f, sd, RL, hero, plit, wc, wcell, seed, hh):
                 lit = r.random() < plit; ce = f'p_{int(lit)}{r.randrange(4 if lit else 3)}' if nm == 'p' else f's_{int(lit)}' if nm == 's' else r.choice(winset(fr, nm, lit)); out = -.09 if hero else .012; f.q(a, b, yy, yy + hh2, out, ce, em=.92 if lit else 0)
                 if hero: joined = kind == 'ribbon'; f.recess(a, b, yy, yy + hh2, .09, mul(wc, .8)); f.bar(a - .04, b + .04, yy - .05, yy, 0, .05, '#e2dfd8', skip='b' if fl > 3 else ''); 
                 if lit: g.light.append((f.p((a + b) / 2, yy + hh2 / 2, .06), (b - a, hh2), f.n, C[ce]['avg'], .55))
+                if RL.get('acs') and hero and nm in ('a', 'b') and fl > 2 and fl < 8: ac(f, a - .02 if b - a < 1 else (a + b) / 2 - .31, yy - .53, .0); continue
                 if hero and nm in ('a', 'b', 's') and r.random() < (.16 if sd.get('shops') else .3) and fl < 5 and b - a < 1.8: ac(f, (a + b) / 2 - .31, yy - .62 if fl > 2 else yy - .6 + .0) if fl > 2 else None
             for bx in [q for q in ban.get(fl, []) if x0 - .01 <= (q[0] + q[1]) / 2 < x1 + .01]:
                 if bx[2]: k = (bx[1] - bx[0]) / C[bx[2]]['w']; h2 = C[bx[2]]['h'] * k; m = y + UF * .52; f.bar(bx[0] - .03, bx[1] + .03, m - h2 / 2 - .03, m + h2 / 2 + .03, 0, .05, '#c9d2ce'); f.q(bx[0], bx[1], m - h2 / 2, m + h2 / 2, .055, bx[2], em=1.0); g.light.append((f.p((bx[0] + bx[1]) / 2, m, .1), (bx[1] - bx[0], h2), f.n, mix(bx[5], '#ffffff', .3), .9))
@@ -147,7 +158,11 @@ def signs_on(f, sd, hero, hh):
             if sc: cw, ch = C[sc]['w'], C[sc]['h']; q = min(1, (w - .04) / cw, .43 / ch); f.q(m - cw * q / 2, m + cw * q / 2, yy + .22 - ch * q / 2, yy + .22 + ch * q / 2, .126, sc, em=1.0)
             g.light.append((f.p(m, yy + .22, .18), (w, .4), f.n, mix(bg, '#ffffff', .3), .9))
         if kd == 'text': pl = t == '✚'; yy = 1.34 if fl == 1 else y + UF * (.2 if pl else .78); (f.bar(m - .12, m + .12, yy, yy + .8, 0, .1, fg, .9), f.bar(m - .4, m + .4, yy + .28, yy + .52, 0, .1, fg, .9)) if pl else f.text(t, m, yy + .2, w * .92, .42, fg, .85 if lum(fg) > .12 else .5, .15 if t == '사회복지관' else .015)
+        if kd == 'roof':   # 옥상 난간 위에 선 글자
+            f.bar(a * L, z * L, hh + .16, hh + .2, -.1, -.06, '#5a5870', skip=''); [f.bar(u - .02, u + .02, hh, hh + .75, -.12, -.08, '#5a5870', skip='') for u in np.linspace(a * L + .1, z * L - .1, max(2, round(w / 1.2)))]; f.text(t, m, hh + .52, w, .62, fg, 1.0, -.06, .07); g.light.append((f.p(m, hh + .5, .25), (w, .5), f.n, mix(fg, '#ffffff', .2), 1.0))
         if kd == 'big': f.bar(m - .55, m + .55, y - .2, y + .9, 0, .12, bg, .6); f.q(m - .4, m + .4, y - .05, y + .75, .126, 'm_pl9', em=1)
+    for ce, cx, cy, k in sd.get('b') or []:   # 현수막·큰 간판: [조각, 가로 자리 0~1, 가운데 높이, 크기]
+        w, h = C[ce]['w'] * k, C[ce]['h'] * k; m = max(w / 2, min(L - w / 2, cx * L)); f.bar(m - w / 2 - .03, m + w / 2 + .03, cy - h / 2 - .03, cy + h / 2 + .03, 0, .09, '#d8d4e2', skip=''); f.q(m - w / 2, m + w / 2, cy - h / 2, cy + h / 2, .096, ce, em=1.0); g.light.append((f.p(m, cy, .16), (w, h), f.n, C[ce]['avg'], 1.3))
     for k, x, sg in (('v0', .34, 1), ('v1', L - .34, -1)):
         y = hh - .15
         for t, bg, fg in sd.get(k) or []:
@@ -175,7 +190,7 @@ for b, fp in zip(D['B'], FP):
     for i, a in enumerate(P):
         d = P[(i + 1) % len(P)]
         if math.hypot(d[0] - a[0], d[1] - a[1]) < .05: continue
-        f = Face(a, d); ang = math.degrees(math.atan2(f.n[1], f.n[0])); df = lambda q: abs(((q - ang + 540) % 360) - 180); cand = sorted([q for q in RL.get('sides') or [] if df(q['a']) < 36 and f.L > q.get('min', 0)], key=lambda q: df(q['a'])); sd = cand[0] if cand else RL.get('def') or {}; seed = bi * 31 + i; mid = f.p(f.L / 2, 0, 0); hero = near and (HERO(mid[0], mid[2])) and not (fp.distance(Point(mid[0] + f.n[0] * .3, mid[2] + f.n[1] * .3)) < .01)
+        f = Face(a, d); ang = math.degrees(math.atan2(f.n[1], f.n[0])); df = lambda q: abs(((q - ang + 540) % 360) - 180); cand = sorted([q for q in RL.get('sides') or [] if df(q['a']) < 36 and q.get('min', 0) < f.L < q.get('max', 1e9)], key=lambda q: df(q['a'])); sd = cand[0] if cand else RL.get('def') or {}; seed = bi * 31 + i; mid = f.p(f.L / 2, 0, 0); hero = near and (HERO(mid[0], mid[2])) and not (fp.distance(Point(mid[0] + f.n[0] * .3, mid[2] + f.n[1] * .3)) < .01)
         w2 = lin(sd['c']) if sd.get('c') else wc
         if ck == 'box': w2 = lin(RL['wall'][2])
         if sd.get('c'): w2 = mul(w2, .84 / av)

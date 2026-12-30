@@ -39,7 +39,7 @@ MER = [m.simplify(.05) for m in getattr(linemerge([ln(r) for r in BIGR if not ow
 ONE = [(ln(r).simplify(.03), hwof(r), r) for r in BIGR if ow(r) and ln(r).intersection(AREA).length > .3]
 def PR(a, u, t, o):   # 실제 길 가운데선을 따라: 자리와 방향
     q = Point(PP(a, u, t, 0)); m = min(MER, key=lambda v: v.distance(q)); s = m.project(q); p, e = m.interpolate(s), m.interpolate(min(m.length, s + .3)); v = dirv((p.x, p.y), (e.x, e.y)); v = v if v[0] * u[0] + v[1] * u[1] > 0 else (-v[0], -v[1]); return PP((p.x, p.y), v, 0, o), v
-STEEL, DK = '#5b5f70', '#33343f'; USED = []; LAMPS = []; NOROW = []   # NOROW: 저절로 서는 가로등·가로수를 막을 땅
+STEEL, DK = '#6c6a8c', '#4c4870'; USED = []; LAMPS = []; NOROW = []   # NOROW: 저절로 서는 가로등·가로수를 막을 땅
 _rd, _sd, _zc, _sm, _ar = [prep(q) for q in (rd, side.buffer(.05), zc, small.buffer(.35), AREA.buffer(-1))]; _bt = STRtree([p for p in getattr(BLD, 'geoms', [BLD])]); far_b = lambda p, r: len(_bt.query(Point(p), 'dwithin', r)) == 0   # 건물에서 r 넘게 떨어졌나
 free = lambda p, r=.3: not _rd.contains(Point(p)) and far_b(p, r); clear = lambda p, r: all(math.hypot(p[0] - q[0], p[1] - q[1]) > r for q in USED); inside = lambda p, m=0: AREA.buffer(-m).contains(Point(p))
 okp = lambda e, r: _ar.contains(Point(e)) and _sd.contains(Point(e)) and free(e, .28) and clear(e, r) and not _zc.contains(Point(e)) and not _sm.contains(Point(e)) and not any(q.contains(Point(e)) for q in NOROW)
@@ -115,7 +115,7 @@ seenl = [(ln(r), hwof(r)) for r in BIGR if ln(r).intersection(AREA).length > 1]
 for l, hw in seenl: row(l, 6.2, hw + .28, lambda e, u, k, s: okp(e, 3.2) and lamp(*e, u))
 def tr(e, u, k, s):
     if not okp(e, 1.5) or not HERO(*e): return
-    g.tree(e[0], e[1], .98, 'fall' if (k + (s > 0)) % 3 else 'leaf', k * 3 + (s > 0), (1, 1, 1) if k % 2 else (1.1, 1.05, .95)); g.box((e[0], .0, e[1]), (.7, .012, .7), yaw(u), '#4a4650'); solid('c', *e, .13); USED.append(e)
+    g.tree(e[0], e[1], .98, ('gold', 'fall', 'leaf', 'gold', 'fall')[(k * 2 + (s > 0)) % 5], k * 3 + (s > 0)); g.box((e[0], .0, e[1]), (.7, .012, .7), yaw(u), '#4a4650'); solid('c', *e, .13); USED.append(e)
 for p in [wp(x, y) for k, x, y in PT if k == 'bus_stop']:   # 정류장: 공개 지도 자리
     if not HERO(*p) or not inside(p, 3): continue
     L, r = min(LINES, key=lambda m: m[0].distance(Point(p))); s = L.project(Point(p)); c = L.interpolate(s); e = L.interpolate(min(L.length, s + .3)); u = dirv((c.x, c.y), (e.x, e.y)) if s < L.length - .1 else dirv((L.interpolate(s - .3).x, L.interpolate(s - .3).y), (c.x, c.y)); sd2 = 1 if (p[0] - c.x) * -u[1] + (p[1] - c.y) * u[0] > 0 else -1; o = hwof(r) + .95; P0 = (c.x - u[1] * o * sd2, c.y + u[0] * o * sd2)
