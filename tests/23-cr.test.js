@@ -1,5 +1,5 @@
 // 경찰과 도둑: 자리·울타리 · 기다리는 경찰 · 보석 나르기 · 잡기와 감옥 · 탈옥 · 연막·호루라기 · 끊김과 늦게 온 사람 · 튜토리얼 · 이상한 값
-const { assert, ask, waitFor, sleep, createSession, hostFor, phone, phaseOf, connect, lastOf, COLORS } = require('./lib');
+const { assert, ask, waitFor, sleep, createSession, hostFor, phone, phaseOf, connect, lastOf, COLORS, URL } = require('./lib');
 const C = require('../public/cr-map.js'), META = require('../public/img/town2/town.json'), W = C.world(META), V = C.V;
 
 // 폰 흉내: 거리표를 따라 걸음. 벽과 울타리는 폰이 막으므로 여기서도 slide. 갇히면 마당 안만
@@ -34,6 +34,8 @@ module.exports = [
     let s = 7; const r = () => (s = s * 16807 % 2147483647) / 2147483647;
     for (let i = 0; i < 40; i++) { const a = r() * 6.28, o = Object.assign({}, C.out(a, V.jailR + 3)); if (Q.wall(o.x, o.z)) continue; for (let k = 0; k < 80; k++) Q.slide(o, (C.JAIL.x - o.x) * .05, (C.JAIL.z - o.z) * .05); assert.ok(C.fromJail(o.x, o.z) > V.jailR, '울타리를 뚫고 들어감'); }
     for (let k = 0; k < 24; k++) { const o = Object.assign({ jail: true }, C.cell(k)); assert.ok(C.inYard(o.x, o.z)); for (let i = 0; i < 60; i++) { Q.slide(o, (r() - .5) * 2, (r() - .5) * 2); assert.ok(C.inYard(o.x, o.z), '마당 밖으로 나감'); } }
+    // 아지트 천막: 정면으로 걸으면 부딪히고, 어느 쪽에서 와도 보석을 넣을 거리에는 닿음
+    for (const p of C.SPOTS) { const [x, z] = Q.free(p.x, p.z); Q.dens = [{ x, z }]; let hit = 0; for (let k = 0; k < 8; k++) { const a = k * .785, [ox, oz] = Q.free(x + Math.sin(a) * 2.6, z + Math.cos(a) * 2.6), o = { x: ox, z: oz }; for (let i = 0; i < 40; i++) Q.slide(o, (x - o.x) * .12, (z - o.z) * .12); const d = Math.hypot(o.x - x, o.z - z); if (d < V.denR) hit++; if (d < V.tentR - .02) assert.ok(Q.wall(x + (o.x - x) / d * V.tentR, z + (o.z - z) / d * V.tentR), p.n + ': 천막을 뚫고 들어감'); } assert.ok(hit >= 3, `${p.n}: 아지트에 닿는 길이 ${hit}쪽뿐`); } Q.dens = [];
   } },
 
   { name: '한 판: 경찰은 10초 기다림 → 보석을 집어 아지트로 → 잡히면 감옥 → 친구가 문을 열면 풀려남 → 모두 갇히면 경찰 승·점수·리그', timeout: 170000, async fn() {
@@ -80,6 +82,7 @@ module.exports = [
     assert.equal(p1.n.c, 8); assert.equal(p1.n.h, 22); assert.equal(p1.jw.length, C.jewels(22)); assert.equal(p1.goal, C.goal(22, 8, 180)); assert.ok(p1.zone.r > 65); assert.equal(new Set(p1.jw.map(j => j[5]).concat(p1.den)).size, p1.jw.length + 2, '자리가 겹침');
     for (const v of [{ k: 'p', v: ['x', null] }, { k: 'd', x: 'a' }, { k: 'p' }, null, 7, { k: 'p', v: [1e9, -1e9, 1] }, { k: 's' }, { k: 'k' }, { k: 't', i: 99 }, { k: 'constructor' }]) ps[0].emit('cr:a', v);
     await E(h, 'go', 12000); await sleep(9000); const n = lastOf(h, 'cr:s'); assert.equal(n.length, 120); assert.ok(h.log.some(l => l.ev === 'cr:e' && l.args[0].k === 'pick'), '봇이 보석을 안 집음');
-    h.emit('cr:stop'); const end = await phaseOf(h, 'cr', (p) => p.phase === 'end', 4000); assert.equal(end.result.ranking.length, 30); const lob = phaseOf(h, 'cr', (p) => p.phase === 'lobby', 4000); h.emit('cr:reset'); await lob;
+    h.emit('cr:stop'); const end = await phaseOf(h, 'cr', (p) => p.phase === 'end', 4000); assert.equal(end.result.ranking.length, 30);
+    for (const u of ['/cr', '/crp', '/cr-host.js', '/cr-play.js', '/cr-3d.js', '/cr-map.js', '/town-host.js', '/town-play.js', '/town.css', '/zt-3d.js']) assert.equal((await fetch(URL() + u)).status, 200, u); for (const [u, js] of [['/cr', '/cr-host.js'], ['/crp', '/cr-play.js']]) { const t = await (await fetch(URL() + u)).text(); assert.ok(t.includes('/cr-map.js') && t.includes(js) && !t.includes('/zt-play.js') && !t.includes('/zt-host.js'), u + ' 가 부르는 파일'); } const lob = phaseOf(h, 'cr', (p) => p.phase === 'lobby', 4000); h.emit('cr:reset'); await lob;
   } },
 ].filter((_, i) => !process.env.ONE || process.env.ONE.split(',').includes(String(i)));

@@ -16,25 +16,25 @@ function weld(parts) {
 const poly = (L) => { const s = new T.Shape(); L.forEach((q, i) => s[i ? 'lineTo' : 'moveTo'](q[0], q[1])); s.closePath(); return s; };
 const slab = (w, h, r) => { const s = new T.Shape(), x = w / 2, y = h / 2; s.moveTo(-x + r, -y); s.lineTo(x - r, -y); s.quadraticCurveTo(x, -y, x, -y + r); s.lineTo(x, y - r); s.quadraticCurveTo(x, y, x - r, y); s.lineTo(-x + r, y); s.quadraticCurveTo(-x, y, -x, y - r); s.lineTo(-x, -y + r); s.quadraticCurveTo(-x, -y, -x + r, -y); return s; };
 /** 두께 d 로 밀어 올린 모양(가운데가 0). b = 모서리 둥글림 */
-const push = (shape, d, b = 0) => new T.ExtrudeGeometry(shape, { depth: Math.max(.001, d - b * 2), bevelEnabled: b > 0, bevelSize: b, bevelThickness: b, bevelSegments: 2, curveSegments: 4 }).translate(0, 0, -(d - b * 2) / 2);
+const push = (shape, d, b = 0) => new T.ExtrudeGeometry(shape, { depth: Math.max(.001, d - b * 2), bevelEnabled: b > 0, bevelSize: b, bevelThickness: b, bevelSegments: 1, curveSegments: 3 }).translate(0, 0, -(d - b * 2) / 2), face = (shape) => new T.ShapeGeometry(shape, 3);   // face = 앞면만(납작한 판)
 const BOLT = poly([[.10, .34], [-.21, -.05], [-.02, -.05], [-.10, -.36], [.22, .06], [.03, .06]]), CROSS = poly([[-.3, -1], [.3, -1], [.3, -.3], [1, -.3], [1, .3], [.3, .3], [.3, 1], [-.3, 1], [-.3, .3], [-1, .3], [-1, -.3], [-.3, -.3]]);
 
 /** 동네 전기함: 네 면에 번개, 위에 전구, 옆에 손잡이. on = 켜진 모습 */
 function switchGeo(on) {
   const L = [], body = on ? '#58c47a' : '#ffbe2b', door = on ? '#b6f2b4' : '#ffdc76', dark = '#2c2450', bolt = on ? '#ffffff' : '#2c2450', H = .98, W = .84;
   L.push([push(slab(W + .16, W + .16, .1), .16, .03), '#7d74a8', [0, .08, 0], [Math.PI / 2, 0, 0]], [push(slab(W, W, .11), H, .03), body, [0, .16 + H / 2, 0], [Math.PI / 2, 0, 0]], [push(slab(W + .1, W + .1, .13), .12, .04), dark, [0, .16 + H + .05, 0], [Math.PI / 2, 0, 0]]);
-  for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2, s = Math.sin(a), k = Math.cos(a), at = (y, d) => [s * d, y, k * d]; L.push([push(slab(.62, .62, .08), .03), door, at(.76, W / 2 + .036), [0, a, 0]], [push(BOLT, .03), bolt, at(.76, W / 2 + .058), [0, a, 0], .78, 1]);
-    for (let q = -2; q < 3; q++) L.push([push(poly([[-.06, -.08], [.02, -.08], [.08, .08], [0, .08]]), .012), dark, [s * (W / 2 + .036) + k * q * .155, .29, k * (W / 2 + .036) - s * q * .155], [0, a, 0], 1, 1]); }
+  for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2, s = Math.sin(a), k = Math.cos(a), at = (y, d) => [s * d, y, k * d]; L.push([face(slab(.62, .62, .08)), door, at(.76, W / 2 + .042), [0, a, 0]], [face(BOLT), bolt, at(.76, W / 2 + .054), [0, a, 0], .78, 1]);
+    for (let q = -2; q < 3; q++) L.push([face(poly([[-.06, -.08], [.02, -.08], [.08, .08], [0, .08]])), dark, [s * (W / 2 + .042) + k * q * .155, .29, k * (W / 2 + .042) - s * q * .155], [0, a, 0], 1, 1]); }
   // 손잡이(오른쪽): 꺼짐 = 아래, 켜짐 = 위
-  const r = on ? -.5 : -2.5; L.push([new T.CylinderGeometry(.1, .1, .12, 12), dark, [W / 2 + .1, .8, 0], [0, 0, Math.PI / 2]], [new T.CylinderGeometry(.038, .038, .46, 8).translate(0, .23, 0), '#d9d4ee', [W / 2 + .17, .8, 0], [r, 0, -.1]], [new T.SphereGeometry(.11, 12, 8), on ? '#4be07a' : '#ff5a6e', [W / 2 + .21, .8 + Math.cos(r) * .47, Math.sin(r) * .47]]);
+  const r = on ? -.5 : -2.5; L.push([new T.CylinderGeometry(.1, .1, .12, 12), dark, [W / 2 + .1, .8, 0], [0, 0, Math.PI / 2]], [new T.CylinderGeometry(.038, .038, .46, 8).translate(0, .23, 0), '#d9d4ee', [W / 2 + .17, .8, 0], [r, 0, -.1]], [new T.SphereGeometry(.11, 9, 6), on ? '#4be07a' : '#ff5a6e', [W / 2 + .21, .8 + Math.cos(r) * .47, Math.sin(r) * .47]]);
   // 전구
-  L.push([new T.CylinderGeometry(.15, .19, .12, 14), '#8b83b8', [0, 1.3, 0]], [new T.SphereGeometry(.2, 16, 12), on ? '#fff6c8' : '#b98a2e', [0, 1.5, 0], [0, 0, 0], [1, 1.12, 1], on ? 1 : 0]);
+  L.push([new T.CylinderGeometry(.15, .19, .12, 11), '#8b83b8', [0, 1.3, 0]], [new T.SphereGeometry(.2, 13, 9), on ? '#fff6c8' : '#b98a2e', [0, 1.5, 0], [0, 0, 0], [1, 1.12, 1], on ? 1 : 0]);
   return weld(L);
 }
 /** 해독제: 둥근 약병(분홍 물약)에 하얀 더하기 표시 */
 function cureGeo() {
   const V = (l) => l.map(([x, y]) => new T.Vector2(x, y));
-  return weld([[new T.LatheGeometry(V([[0, -.3], [.14, -.29], [.25, -.2], [.29, -.06], [.27, .06], [.2, .15]]), 20), '#ff5fa5'], [new T.LatheGeometry(V([[.2, .15], [.12, .2], [.095, .25], [.095, .36]]), 20), '#ffd3e6'], [new T.TorusGeometry(.1, .028, 6, 18), '#ffffff', [0, .35, 0], [Math.PI / 2, 0, 0], 1, 1], [new T.CylinderGeometry(.085, .075, .14, 12), '#a9713e', [0, .43, 0]],
+  return weld([[new T.LatheGeometry(V([[0, -.3], [.14, -.29], [.25, -.2], [.29, -.06], [.27, .06], [.2, .15]]), 16), '#ff5fa5'], [new T.LatheGeometry(V([[.2, .15], [.12, .2], [.095, .25], [.095, .36]]), 16), '#ffd3e6'], [new T.TorusGeometry(.1, .028, 5, 14), '#ffffff', [0, .35, 0], [Math.PI / 2, 0, 0], 1, 1], [new T.CylinderGeometry(.085, .075, .14, 12), '#a9713e', [0, .43, 0]],
     ...[0, Math.PI].flatMap(a => [[push(CROSS, .5, .12), '#ffffff', [Math.sin(a) * .265, -.05, Math.cos(a) * .265], [0, a, 0], [.115, .115, .1], 1]])]);
 }
 /** 음료: 하늘색 캔에 하얀 띠와 빨대, 번개 하나 */
@@ -57,9 +57,9 @@ function busGeo() {
   const box = (l, h, r, w, c, y, z = 0, b = .06) => L.push([push(slab(l, h, r), w, b), c, [0, y, z], [0, side, 0]]);   // 옆모습을 너비만큼 밀어 냄
   box(4.9, 1.6, .34, W, Y, 1.3); box(4.94, .46, .16, W + .06, R, .66); box(4.3, .16, .07, W - .3, '#fff3d6', 2.17); box(1.2, .2, .08, .9, '#e9dcc0', 2.3, -.7); box(5.02, .16, .06, W + .08, D, .42);
   for (const s of [-1, 1]) {   // 옆창 넷과 문 하나(안쪽 불빛), 바퀴
-    for (let i = 0; i < 4; i++) { const z = -1.75 + i * .86; L.push([push(slab(.76, .66, .12), .03), D, [s * X, 1.52, z], [0, side, 0]], [push(slab(.66, .56, .09), .03), G, [s * (X + .02), 1.52, z], [0, side, 0], 1, 1]); }
-    L.push([push(slab(.82, 1.36, .1), .03), D, [s * X, 1.18, 1.62], [0, side, 0]], ...[-.18, .18].map(q => [push(slab(.32, 1.24, .06), .03), G, [s * (X + .02), 1.18, 1.62 + q], [0, side, 0], 1, 1]));
-    for (const z of [-1.5, .82]) L.push([new T.CylinderGeometry(.44, .44, .1, 22), '#7e3a44', [s * (W / 2 + .03), .46, z], [0, 0, side]], [new T.CylinderGeometry(.38, .38, .26, 22), '#231c3b', [s * (W / 2 - .02), .38, z], [0, 0, side]], [new T.CylinderGeometry(.19, .19, .28, 14), '#cfc8e6', [s * (W / 2 - .01), .38, z], [0, 0, side]]);
+    for (let i = 0; i < 4; i++) { const z = -1.75 + i * .86; L.push([face(slab(.76, .66, .12)), D, [s * (X + .012), 1.52, z], [0, s * side, 0]], [face(slab(.66, .56, .09)), G, [s * (X + .026), 1.52, z], [0, s * side, 0], 1, 1]); }
+    L.push([face(slab(.82, 1.36, .1)), D, [s * (X + .04), 1.18, 1.62], [0, s * side, 0]], ...[-.18, .18].map(q => [face(slab(.32, 1.24, .06)), G, [s * (X + .054), 1.18, 1.62 + q], [0, s * side, 0], 1, 1]));
+    for (const z of [-1.5, .82]) L.push([new T.CylinderGeometry(.44, .44, .1, 18), '#7e3a44', [s * (W / 2 + .03), .46, z], [0, 0, side]], [new T.CylinderGeometry(.38, .38, .26, 18), '#231c3b', [s * (W / 2 - .02), .38, z], [0, 0, side]], [new T.CylinderGeometry(.19, .19, .28, 14), '#cfc8e6', [s * (W / 2 - .01), .38, z], [0, 0, side]]);
     L.push([new T.CylinderGeometry(.17, .17, .08, 16), '#fff7d0', [s * .58, .78, 2.5], [side, 0, 0], 1, 1], [push(slab(.22, .34, .07), .06), '#ff4b4b', [s * .66, .84, -2.5], [0, 0, 0], 1, 1], [push(slab(.14, .3, .05), .1), D, [s * (W / 2 + .24), 1.62, 2.24]], [new T.CylinderGeometry(.025, .025, .24, 6), D, [s * (W / 2 + .13), 1.74, 2.24], [0, 0, side]]);
   }
   L.push([push(slab(1.44, .78, .16), .05), D, [0, 1.36, 2.49]], [push(slab(1.32, .66, .12), .05), '#ffe9a0', [0, 1.36, 2.515], [0, 0, 0], 1, 1], [push(slab(1.2, .56, .14), .05), D, [0, 1.52, -2.49]], [push(slab(1.08, .44, .1), .05), G, [0, 1.52, -2.515], [0, 0, 0], 1, 1]);
@@ -90,7 +90,9 @@ export function ztThings(E, V, { big = 1, tag = [.1, .6, 1.5] } = {}) {
  #endif`); q.fragmentShader = 'uniform vec4 uEye; varying vec3 vW;\n' + q.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
  if (uEye.w > .05) { vec3 a = uEye.xyz - cameraPosition, q = vW - cameraPosition; float l = dot(a, a), u = dot(q, a) / l; if (u < 1. - .3 / sqrt(l)) { float d = length(q - a * u) / uEye.w, n = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715)))); if (d < .75 + n * .4) discard; } }`); };
   const many = (g, n) => { const m = new T.InstancedMesh(g, mat, n); m.count = 0; m.frustumCulled = false; m.instanceMatrix.setUsage(T.DynamicDrawUsage); scene.add(m); return m; }, off = many(switchGeo(0), SW), on = many(switchGeo(1), SW), cureM = many(cureGeo(), NC), colaM = many(colaGeo(), NK);
-  const put = (m, x, y, z, yaw, s, tilt = 0) => { if (m.count >= m.instanceMatrix.count) return; Eu.set(tilt, yaw, 0, 'YXZ'); m.setMatrixAt(m.count++, M4.compose(Ps.set(x, y, z), Q.setFromEuler(Eu), Sc.setScalar(s))); };
+  // 화면 밖·안개 너머는 안 그림 (한 묶음은 통째로 그려지므로 하나씩 고름)
+  const fr = new T.Frustum(), ball = new T.Sphere(), aim = () => { E.cam.updateMatrixWorld(); fr.setFromProjectionMatrix(M4.multiplyMatrices(E.cam.projectionMatrix, E.cam.matrixWorldInverse)); };
+  const put = (m, x, y, z, yaw, s, tilt = 0) => { if (m.count >= m.instanceMatrix.count) return; ball.center.set(x, y + .7, z); ball.radius = 1.5; if (!fr.intersectsSphere(ball) || ball.center.distanceTo(E.cam.position) > scene.fog.far) return; Eu.set(tilt, yaw, 0, 'YXZ'); m.setMatrixAt(m.count++, M4.compose(Ps.set(x, y, z), Q.setFromEuler(Eu), Sc.setScalar(s))); };
   const ray = cnv(32, 128, (c) => { const g = c.createLinearGradient(0, 128, 0, 0); g.addColorStop(0, 'rgba(255,255,255,0)'); g.addColorStop(.08, 'rgba(255,255,255,.9)'); g.addColorStop(.5, 'rgba(255,255,255,.4)'); g.addColorStop(1, 'rgba(255,255,255,0)'); c.fillStyle = g; c.fillRect(0, 0, 32, 128); c.globalCompositeOperation = 'destination-in'; const h = c.createLinearGradient(0, 0, 32, 0); h.addColorStop(0, 'rgba(0,0,0,0)'); h.addColorStop(.5, 'rgba(0,0,0,1)'); h.addColorStop(1, 'rgba(0,0,0,0)'); c.fillStyle = h; c.fillRect(0, 0, 32, 128); });
   // 빛 그림 두 칸: 왼쪽 번지는 빛, 오른쪽 비눗방울(되살아나 안 잡히는 동안)
   const soft = cnv(256, 128, (c) => { let g = c.createRadialGradient(64, 64, 0, 64, 64, 64); g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(.3, 'rgba(255,255,255,.5)'); g.addColorStop(1, 'rgba(255,255,255,0)'); c.fillStyle = g; c.fillRect(0, 0, 128, 128); g = c.createRadialGradient(192, 64, 20, 192, 64, 62); g.addColorStop(0, 'rgba(255,255,255,.06)'); g.addColorStop(.75, 'rgba(255,255,255,.22)'); g.addColorStop(.92, 'rgba(255,255,255,.95)'); g.addColorStop(1, 'rgba(255,255,255,0)'); c.fillStyle = g; c.beginPath(); c.arc(192, 64, 62, 0, TAU); c.fill(); c.strokeStyle = 'rgba(255,255,255,.95)'; c.lineWidth = 6; c.lineCap = 'round'; c.beginPath(); c.arc(192, 64, 44, Math.PI * 1.08, Math.PI * 1.42); c.stroke(); });
@@ -110,7 +112,7 @@ export function ztThings(E, V, { big = 1, tag = [.1, .6, 1.5] } = {}) {
     if (id !== king) { const w = E.who.get(king); if (w) { w.m.scale.setScalar(CK); w.noTag = false; } if (crown.parent) crown.parent.remove(crown); king = id; }
     const w = id && E.who.get(id); if (!w) { if (kingTag) kingTag.mesh.visible = false; return; }
     if (crown.parent !== w.m) w.m.add(crown); w.m.scale.setScalar(CK * 1.3); crown.position.set(0, head(w.m.geometry) - .06, 0); crown.rotation.set(-.08, 0, .06); crown.visible = true; w.noTag = true; kingName(name);
-    const c = E.cam.position, e = Math.hypot(w.x - c.x, w.z - c.z, c.y - .8), s = w.on && tags && !w.me && e < 60 ? clamp(e * tag[0], tag[1], tag[2]) * 1.25 : 0; kingTag.mesh.visible = s > 0; kingTag.P.setXYZ(0, w.x, 1.78 + s * .12 + Math.max(0, w.m.position.y), w.z); kingTag.S.setXY(0, s, s * .3); kingTag.flush();
+    const c = E.cam.position, e = Math.hypot(w.x - c.x, w.z - c.z, c.y - .8), s = w.on && w.m.visible && tags && !w.me && e < 60 ? clamp(e * tag[0], tag[1], tag[2]) * 1.25 : 0; kingTag.mesh.visible = s > 0; kingTag.P.setXYZ(0, w.x, 1.78 + s * .12 + Math.max(0, w.m.position.y), w.z); kingTag.S.setXY(0, s, s * .3); kingTag.flush();
     if (w.on) add('floor', w.x, .05, w.z, 1.7, 1.7, C.gold, 2.85);
   }
 
@@ -126,14 +128,14 @@ export function ztThings(E, V, { big = 1, tag = [.1, .6, 1.5] } = {}) {
   }
 
   /* ── 스위치: 자리마다 트인 쪽을 보고 섬 ── */
-  const yaws = new Map(), lit = new Map(), waves = [], slots = Array(6).fill(''); let bobs = 0;
+  const yaws = new Map(), lit = new Map(), waves = [], slots = Array(6).fill('');
   const yaw = (W, x, z) => { const k = x + ',' + z; let y = yaws.get(k); if (y == null) { y = 0; let b = -1; if (W) for (let i = 0; i < 16; i++) { const a = i / 16 * TAU; let d = .6; while (d < 9 && !W.wall(x + Math.sin(a) * d, z + Math.cos(a) * d)) d += .4; if (d > b) { b = d; y = a; } } if (W) yaws.set(k, y); } return y; };
   /** 바닥에 퍼지는 물결 */
   const wave = (x, z, c, r = 9, ms = 900) => { waves.push({ x, z, c: col(c), r, ms, t: performance.now() }); if (waves.length > 8) waves.shift(); };
 
   /** 매 장면. o = { pos, lit, pw(%), items, W, eye {x, z}, map(자리들), last, king, name(id), my, T, dt, sw 스위치를 보일지, live 판이 도는 중인지, bus [막차, 온 정도, 떠난 정도], tags } */
   function draw(o) {
-    begin(); const { T: t, dt, eye, map } = o; if (big > 1) uEye.value.w = 0; else uEye.value.set(eye.x, .6, eye.z, o.live ? .62 : 0); const open = [], P = o.sw ? o.pos : [];
+    begin(); aim(); const { T: t, dt, eye, map } = o; if (big > 1) uEye.value.w = 0; else uEye.value.set(eye.x, .6, eye.z, o.live ? .62 : 0); const open = [], P = o.sw ? o.pos : [];
     P.forEach(([x, z], i) => {
       const k = x + ',' + z, isOn = !!o.lit[i], y = -E.low(x, z), Y = yaw(o.W, x, z); let u = lit.get(k) ?? (isOn ? 1 : 0); u += ((isOn ? 1 : 0) - u) * Math.min(1, dt * 1.6); lit.set(k, u);
       put(isOn ? on : off, x, y, z, Y, big > 1 ? 1.15 : 1);

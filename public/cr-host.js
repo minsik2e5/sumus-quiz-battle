@@ -4,7 +4,7 @@ import { townHost } from '/town-host.js';
 import { WEAR, props } from '/cr-3d.js';
 TOWN.world = CR.world;   // 공용 틀이 감옥 울타리와 아지트 천막이 있는 지도를 쓰게
 const V = CR.V, J = CR.JAIL, now = () => performance.now(), mmss = (s) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`, spot = (i) => (CR.SPOTS[i] || {}).n || '저쪽';
-let Q = null, pw = 0, kn = 0, lastSpot = '', half = 0; const seen = new Map(), held = new Map();   // held = 보석을 집은 때(오래 들고 있는 도둑을 먼저 비춤)
+let Q = null, pw = 0, kn = 0, lastSpot = '', half = 0, hideAt = 0; const seen = new Map(), held = new Map();   // held = 보석을 집은 때(오래 들고 있는 도둑을 먼저 비춤)
 
 const K = townHost({
   kind: 'cr', no: 13, title: '경찰과 도둑 (맛보기)', emoji: '🚓', cfgKey: 'sumus-cr:cfg', defaults: { time: 180, rounds: 3 }, map: CR,
@@ -15,27 +15,29 @@ const K = townHost({
 
   onPhase(p) { if (p.jw) p.jw.forEach((j, k) => { j.k = k; }); if (p.phase === 'lobby' || p.phase === 'ready') { pw = kn = half = 0; seen.clear(); held.clear(); } },
   onRound(p, t, again) {
-    pw = kn = half = 0; seen.clear(); held.clear(); if (p.sub !== 'hide' || again) return; const c = p.cops || [];
-    K.tip(`도둑은 10초 동안 흩어져요! 보석 <b>${p.goal}개</b>를 아지트로 나르면 도둑 승리`); setTimeout(() => { if (HK.phase.sub === 'hide') HK.banner(`<small>${p.round}판 · 이번 경찰은</small>${K.names(c.length ? c : cops(), 4)}`, { cls: 'mid', ms: 2600, color: '#a9ccff' }); }, 900);
+    pw = kn = half = 0; seen.clear(); held.clear(); if (p.sub !== 'hide' || again) return; hideAt = t;
+    K.tip(`도둑은 10초 동안 흩어져요! 보석 <b>${p.goal}개</b>를 아지트로 나르면 도둑 승리`); setTimeout(() => { if (HK.phase.sub === 'hide') HK.banner(`<small>${p.round}판 · 이번 경찰은</small>${K.names(cops(), 3)}`, { cls: 'mid', ms: 2600, color: '#a9ccff' }); }, 900);
   },
   extra(w) { pw = w[0] || 0; kn = w[1] || 0; },
   e(d, t) {
     const b = (id) => `<b>${K.esc(K.nm(id))}</b>`, u = (id) => `<u>${K.esc(K.nm(id))}</u>`;
-    if (d.k === 'go') { HK.banner('<small>10초가 지났어요</small>🚓 경찰 출동!', { cls: 'mid', ms: 1700, color: '#a9ccff' }); K.shake(); if (!K.snd('whistle')) { HK.tone(1900, .16, 'square', .07); HK.tone(1900, .4, 'square', .07, .22, 2150); } K.tip('도둑은 <b>보석</b>을 ⛺ 아지트로! 경찰은 닿으면 잡아요', 8000); const c = cops()[0]; if (c != null) K.cut({ k: 'look', id: c, ms: 2400, D: 8.6, cap: `🚓 ${u(c)}` }); }
+    if (d.k === 'go') { HK.banner('<small>10초가 지났어요</small>🚓 경찰 출동!', { cls: 'mid', ms: 1700, color: '#a9ccff' }); K.shake(); if (!K.snd('go')) { HK.tone(1900, .16, 'square', .07); HK.tone(1900, .4, 'square', .07, .22, 2150); } K.tip('도둑은 <b>보석</b>을 ⛺ 아지트로! 경찰은 닿으면 잡아요', 8000); const c = cops()[0]; if (c != null) K.cut({ k: 'look', id: c, ms: 2400, D: 8.6, cap: `🚓 ${u(c)}` }); }
     if (d.k === 'pick') { held.set(d.id, t); K.puff(d.x, 1, d.y, CR.TINT[d.c], 16, 2.2, 800, .7); if (Q && !d.again) Q.ping(d.x, d.y, d.c, t + V.pingMs); if (!d.again) { const j = (HK.phase.jw || [])[d.i]; K.feed(`💎 ${b(d.id)} · ${spot(j && j[5])}`); } K.snd('jewel', .5) || HK.tone(1100, .14, 'sine', .06, 0, 1500); }
-    if (d.k === 'drop') { held.delete(d.id); K.puff(d.x, .7, d.y, CR.TINT[d.c], 14, 2.2, 700, .6); }
+    if (d.k === 'drop') { held.delete(d.id); K.puff(d.x, .7, d.y, CR.TINT[d.c], 14, 2.2, 700, .6); K.snd('drop', .7); }
     if (d.k === 'home') { held.delete(d.id); const w = K.E && K.E.who.get(d.id); if (Q && w) Q.home(d.i, d.d, d.c, { x: w.m.position.x, y: 1.6, z: w.m.position.z }, t); K.feed(`⛺ ${b(d.id)} 보석 도착! <i>${d.n} / ${d.goal}</i>`); K.snd('home') || HK.sfx('ding'); const D = (HK.phase.dens || [])[d.d]; if (D && !K.near(2.4)) K.cut({ k: 'spot', x: D[0], z: D[1], ms: 2400, D: 9.5, cap: `⛺ ${b(d.id)} <b>+20점</b>` });
       const left = d.goal - d.n; if (left === 1) { HK.banner('<small>도둑 승리까지</small>보석 1개!', { cls: 'mid', ms: 1900, color: '#ffd9ea' }); K.snd('last') || HK.sfx('drum'); } else if (!half && d.n * 2 >= d.goal && left > 1) { half = 1; K.tip(`벌써 절반! 도둑이 <b>${left}개</b>만 더 나르면 이겨요`, 4200); } }
     if (d.k === 'catch') { held.delete(d.id); if (Q) Q.catch(d.id, d.x, d.y, t); K.feed(`🚓 ${u(d.by)} → ${b(d.id)}`); if (!K.snd('catch')) { HK.tone(620, .12, 'square', .08); HK.tone(930, .2, 'square', .08, .1); } if (K.cam.id === d.id || K.cam.by === d.by || !K.near(3)) K.cut({ k: 'look', id: d.id, ms: 1900, D: 7, cap: `잡혔다! ${b(d.id)}` });
       if (d.left === 1) { const l = [...K.S.map].find(([i, e]) => i !== d.id && !(e.f & (8 | 16 | 64 | 512))); HK.banner(`<small>마지막 도둑</small>${l ? K.esc(K.nm(l[0])) : ''}`, { cls: 'mid', ms: 1900, color: '#ffe27a' }); K.snd('last') || HK.sfx('drum'); K.tip('친구를 구하면 다시 뒤집을 수 있어요!', 4000); } }
-    if (d.k === 'jail') { if (Q) Q.jailed(d.id, t); if (!K.snd('clank', .6)) HK.tone(200, .16, 'square', .06, 0, 90); }
-    if (d.k === 'shake') { if (!K.near(2)) jail(4200, `🔔 ${b(d.by)} 감옥 문을 여는 중!`); K.tip('감옥 문이 흔들려요! 갇힌 친구들은 폰을 <b>빨리 두드려요</b>', 3600); if (!K.snd('shake')) for (let i = 0; i < 4; i++) HK.tone(i % 2 ? 300 : 340, .07, 'square', .06, i * .1); }
-    if (d.k === 'free') { const by = d.by.length > 0; if (Q) Q.open(d.a, d.ids, t, by); if (!by) { K.feed(`🔓 ${K.names(d.ids, 2)} 풀려남`); return; } gate(d.a, 3400, `🔓 탈옥! ${K.names(d.ids, 3)}`); K.shake(); HK.banner(`<small>${K.names(d.by, 2)} 덕분에</small>탈옥! ${d.ids.length}명`, { cls: 'mid', ms: 2000, color: '#a8ffbf' }); K.feed(`🔓 ${K.names(d.by, 2)} → ${d.ids.length}명 구출`); K.snd('free') || HK.sfx('level'); }
+    if (d.k === 'jail') { if (Q) Q.jailed(d.id, t); if (!K.snd('jail', .7)) HK.tone(200, .16, 'square', .06, 0, 90); }
+    if (d.k === 'shake') { if (!K.near(2)) jail(4200, `🔔 <b>${K.names([].concat(d.by), 2)}</b> · 감옥 문 여는 중`); K.tip('감옥 문이 흔들려요! 갇힌 친구들은 폰을 <b>빨리 두드려요</b>', 3600); if (!K.snd('shake')) for (let i = 0; i < 4; i++) HK.tone(i % 2 ? 300 : 340, .07, 'square', .06, i * .1); }
+    if (d.k === 'free') { const by = d.by.length > 0; if (Q) Q.open(d.a, d.ids, t, by); if (!by) { K.feed(`🔓 ${K.names(d.ids, 2)} 풀려남`); return; } gate(d.a, 3400, `🔓 탈옥! ${K.names(d.ids, 3)}`); K.shake(); HK.banner(`<small>${K.names(d.by, 2)} 덕분에</small>탈옥! ${d.ids.length}명`, { cls: 'mid', ms: 2000, color: '#a8ffbf' }); K.feed(`🔓 ${K.names(d.by, 2)} → ${d.ids.length}명 구출`); K.snd('break') || HK.sfx('level'); }
     if (d.k === 'whistle') { if (Q) Q.wave(d.x, d.y, t); for (const i of d.ids) seen.set(i, t + V.whistleMs); if (Q) Q.pin(d.ids, t + V.whistleMs); if (!K.snd('whistle', .6)) { HK.tone(2050, .12, 'square', .04); HK.tone(2050, .34, 'square', .04, .16, 2250); } }
     if (d.k === 'smoke') { if (Q) Q.smoke(d.x, d.y, d.ms, t); K.snd('smoke') || HK.noise(.5, 'lowpass', 900, 200, .12); if (K.near(5) || !K.near(3)) K.cut({ k: 'look', id: d.id, ms: 2200, D: 8.5, cap: `💨 ${b(d.id)} 연막!` }); }
-    if (d.k === 'newcop') { HK.banner(`<small>새 경찰</small>${K.esc(K.nm(d.id))}`, { cls: 'mid', ms: 1600, color: '#a9ccff' }); }
+    if (d.k === 'newcop') { HK.banner(`<small>새 경찰</small>${K.esc(K.nm(d.id))}`, { cls: 'mid', ms: 1600, color: '#a9ccff' }); K.snd('newcop'); }
   },
 
+  /** 숨는 10초: 파출소 앞 경찰 → 시계탑 감옥 → (틀이) 흩어지는 도둑들 */
+  hideShot(p, t) { const u = t - hideAt; if (u < 3600) return { k: 'hideCop', x: CR.COPS.x, z: CR.COPS.z, D: 9 + u / 1500, el: .5, hole: 3.4, ms: 99999, cap: '🚓 경찰은 <b>10초</b> 뒤에 출발' }; if (u < 6400) return { k: 'hideJail', x: J.x, z: J.z, D: 15.5, el: .52, hole: 4.6, ms: 99999, cap: '🔒 잡히면 <b>시계탑 감옥</b>으로!' }; return null; },
   /** 비출 장면 고르기: 바로 앞 추격 → 감옥 문이 열리는 중 → 쫓기는 도둑 → 보석을 나르는 도둑 → 집는 중 → 감옥. 갇힌 사람은 추격에서 뺌 */
   shots(p, t, A, B, want) {
     const T = A.filter(h => !(h.f & (512 | 16))), C = B.filter(c => c.f & 8 && !(c.f & 16)); let b = null;
