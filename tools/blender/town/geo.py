@@ -7,6 +7,7 @@ def lin(h):
 def mix(a, b, t): a, b = lin(a), lin(b); return tuple(x + (y - x) * t for x, y in zip(a, b))
 def mul(a, k): return tuple(q * k for q in lin(a))
 def lum(c): r, g, b = lin(c); return .2126 * r + .7152 * g + .0722 * b
+LEAFY = ('t_leaf', 't_fall', 't_pine', 't_west_petal', 't_plaza_leaf', 't_plaza_pine', 't_apt_leaf')
 UV0 = np.array([(0, 0), (1, 0), (1, 1), (0, 1)], float); AX = ([1, 2], [0, 2], [0, 1])
 def _cross(a, b): return np.stack([a[..., 1] * b[..., 2] - a[..., 2] * b[..., 1], a[..., 2] * b[..., 0] - a[..., 0] * b[..., 2], a[..., 0] * b[..., 1] - a[..., 1] * b[..., 0]], -1)
 class G:
@@ -23,6 +24,8 @@ class G:
     def mesh(s, V, F, tint, em=0, smooth=True, cell='flat', scale=0, M=None, tints=None):   # V 점들, F 면(점 번호). scale>0 이면 무늬를 그 크기로 입힘
         V = np.asarray(V, float); V = V if M is None else V @ M[:3, :3].T + M[:3, 3]; nF = len(F); L = np.array([len(f) for f in F]); I0, I1, I2, IL = [np.array([f[k] for f in F]) for k in (0, 1, 2, -1)]
         FN = _cross(V[I1] - V[I0], V[IL] - V[I0]); z = (FN ** 2).sum(1) <= 1e-24; FN[z] = _cross(V[I2[z]] - V[I1[z]], V[IL[z]] - V[I1[z]]); fl = np.fromiter((i for f in F for i in f), int, int(L.sum())); VN = np.zeros_like(V); np.add.at(VN, fl, np.repeat(FN, L, 0)); VN /= np.maximum(1e-12, np.sqrt((VN ** 2).sum(1)))[:, None]; ln = np.sqrt((FN ** 2).sum(1)); D = np.abs(FN).argmax(1); tl = lin(tint); at = 0
+        if cell in LEAFY and em < .5:   # 나뭇잎 무늬 대신 시안 같은 매끈한 점토: 무늬의 평균색을 살려 입히고, 위는 밝고 아래는 짙게
+            q = np.asarray(s.cells[cell]['avg']) / np.maximum(.05, s.cells['w_plain0']['avg']) * 1.12; h = np.clip(FN[:, 1] / np.maximum(ln, 1e-12) * .5 + .5, 0, 1) ** .8; tints = [tuple(np.minimum(.95, np.asarray(lin(tints[k] if tints is not None else tint)) * q * (.8 + .3 * h[k]))) for k in range(nF)]; cell, scale = 'w_plain0', 1.2
         for k, f in enumerate(F):
             f = fl[at:at + L[k]]; at += L[k]
             if ln[k] < 1e-12: continue
@@ -65,7 +68,7 @@ class G:
         for i in range(2): a = i * 3 + R.random(); s.tube((x + bx, y + h * .7, z + bz), (x + math.cos(a) * .4 * k, y + h * 1.12, z + math.sin(a) * .4 * k), .05 * k, .035 * k, 6, bark, cap=False)
         c = R.choice(s.LEAF.get(kind, s.LEAF['leaf'])); t = lin(tint); c = tuple(q * w * R.uniform(.94, 1.06) for q, w in zip(lin(c), t)); ph = R.random() * 6.28; far = s.far
         B = [(0, 2.0, 0, .74, .66)] + [(math.cos(ph + i * 1.2566) * .52, 1.62 + (i % 2) * .16, math.sin(ph + i * 1.2566) * .52, .47 + .05 * (i % 3), .42) for i in range(5)] + [(math.cos(ph + 1) * .2, 2.52, math.sin(ph + 1) * .2, .48, .42)]
-        for i, (a, b, e, r, q) in enumerate(B if not far else B[:1] + B[1::2]): s.puff((x + a * k, y + b * k, z + e * k), (r * k * (1.12 if far else 1), q * k), mul(c, 1.0 + (.1 if b > 2.2 else -.05 * (i % 2))), seed * 7 + i, 10 if not far else 7, 6 if not far else 4, .055)
+        for i, (a, b, e, r, q) in enumerate(B if not far else B[:1] + B[1::2]): s.puff((x + a * k, y + b * k, z + e * k), (r * k * (1.12 if far else 1), q * k), mul(c, 1.0 + (.1 if b > 2.2 else -.05 * (i % 2))), seed * 7 + i, 14 if not far else 7, 9 if not far else 4, .055)
     def pine(s, x, z, k=1, seed=0, y=0):   # 세모난 바늘잎나무: 둥근 치마를 겹침
         R = random.Random(seed); s.tube((x, y - .05, z), (x, y + .8 * k, z), .1 * k, .075 * k, 7, '#7a5648', cap=False); n = 14 if not s.far else 9; L = 4; c = R.choice(['#4f9e88', '#5aa67c', '#4a9290'])
         for j in range(L):
