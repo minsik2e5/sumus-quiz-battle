@@ -1,10 +1,10 @@
 // 경찰과 도둑 숫자와 자리 — 서버(cr.js)·학생 폰·선생님 화면이 같이 씀. 지도·벽·길 찾기는 두 게임 공용 town-map.js (먼저 불러와야 함)
 (function (root, make) { if (typeof module === 'object' && module.exports) module.exports = make(require('./town-map.js')); else root.CR = make(root.TOWN); })(typeof self !== 'undefined' ? self : this, (T) => {
-  const { wx, wz, TAU } = T;
+  const { wx, wz, TAU } = T, base = T.world;   // base = 울타리 없는 지도(화면에서는 공용 틀이 T.world 를 부르므로 아래 world 로 바꿔 끼움)
   // 빠르기는 모두 걷기(walk)의 몇 배. cop = 경찰, carry = 보석 든 도둑, guard = 감옥·아지트를 지키고 선 경찰, mist = 연막 속 경찰, rush = 막판에 경찰이 더 빨라지는 만큼
   const V = Object.assign({}, T.V, {
     cop: 1.1, carry: .9, guard: .7, mist: .45, rush: .06, rollCd: 6000, lungeCd: 4500,
-    hideMs: 10000, catchMs: 1200, pickMs: 1500, pickR: 1.35, grabR: 1.15, denR: 2.3,        // 숨는 시간 · 잡히고 감옥까지 · 보석 집기(가만히) · 집는 거리 · 떨어진 보석 줍는 거리 · 아지트에 넣는 거리
+    hideMs: 10000, catchMs: 1200, pickMs: 1500, pickR: 1.35, grabR: 1.15, denR: 2.3, tentR: 1.15,        // 숨는 시간 · 잡히고 감옥까지 · 보석 집기(가만히) · 집는 거리 · 떨어진 보석 줍는 거리 · 아지트에 넣는 거리 · 천막(부딪힘) 반지름
     jailR: 4.5, jailIn: 2.8, resR: 1.5, freeN: 3, breakMs: 3000, more: .4, knock: .5, safeMs: 3000, autoMs: 25000,   // 울타리 반지름 · 시계탑 화단 · 구하는 자리(울타리 바깥 폭) · 한 번에 풀리는 수 · 혼자 여는 시간 · 한 명 더마다 · 두드리기로 더해지는 최대 · 풀린 뒤 안 잡힘 · 저절로 풀림
     guardR: 7, guardMs: 3000, guardOff: 6000, whistleCd: 12000, whistleR: 16, whistleMs: 3000, smokeMs: 2500, smokeR: 3, pingMs: 2000,
     cops: 3.6, jewels: .5, jewelMax: 10, goal: .54, goalFew: 3.4, near: 3, nearCd: 5000, see: 24,   // 경찰은 이 인원마다 한 명 · 한 번에 열리는 보석(도둑 수의 몇 배) · 목표를 정하는 숫자 둘(아래 goal) · 아슬아슬 거리 · 경찰 봇이 트인 곳에서 도둑을 알아보는 거리
@@ -57,7 +57,12 @@
     let walk; if (node) walk = Buffer.from(b).toString('base64'); else { let s = ''; for (let i = 0; i < b.length; i += 8192) s += String.fromCharCode.apply(null, b.subarray(i, i + 8192)); walk = btoa(s); }
     q = Object.assign({}, meta, { grid: Object.assign({}, G, { walk }) }); memo.set(meta, q); return q;
   }
-  function world(meta) { const w = T.world(fenced(meta)), slide = w.slide; w.slide = (o, dx, dz) => (o.jail ? yard(o, dx, dz) : slide(o, dx, dz)); return w; }
+  /** 감옥 울타리 + 아지트 천막(w.dens = [{x, z}], 판마다 바뀜)에 부딪히는 지도 */
+  function world(meta) {
+    const w = base(fenced(meta)), slide = w.slide; w.dens = [];
+    w.slide = (o, dx, dz) => { if (o.jail) return yard(o, dx, dz); slide(o, dx, dz); for (const d of w.dens) { const x = o.x - d.x, z = o.z - d.z, e = Math.hypot(x, z); if (e < V.tentR && e > .01) { const X = d.x + x / e * V.tentR, Z = d.z + z / e * V.tentR; if (!w.wall(X, Z)) { o.x = X; o.z = Z; } } } return o; };
+    return w;
+  }
 
   return Object.assign({}, T, { V, JAIL, GATES, SPOTS, COPS, HIDES, TINT, TAU, zone, cops, jewels, goal, speed, inYard, fromJail, yard, cell, out, world });
 });

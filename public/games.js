@@ -32,8 +32,8 @@ window.SUMUS_GAMES = (() => {
       hint: (c) => `한 명이 폰으로 그리면 큰 화면에 실시간으로 나와요. 나머지는 폰으로 정답 입력! 빨리 맞힐수록 점수가 높고, 그린 사람도 점수를 받아요. (${c.turns}번 그리기)` },
     // beta: 시험판. 홈의 그림 타일 대신 아래 작은 「맛보기」 버튼으로 고름
     { id: 'zt', no: 12, beta: true, label: '좀비 동네', emoji: '🚌', host: '/zt', phone: '/ztp', key: 'sumus-zt:host', ev: 'zt:phase', busy: ['ready', 'play', 'break'],
-      cfg: 'sumus-zt:cfg', title: '좀비 동네 (맛보기)', defaults: { rounds: 2, time: 120 },
-      set: [{ k: 'rounds', label: '판 수', opts: [[1, '1판'], [2, '2판'], [3, '3판']] }, { k: 'time', label: '한 판', opts: [[90, '1분 30초'], [120, '2분'], [150, '2분 30초']] }],
+      cfg: 'sumus-zt:cfg', title: '좀비 동네 (맛보기)', defaults: { rounds: 2, time: 180 },
+      set: [{ k: 'rounds', label: '판 수', opts: [[1, '1판'], [2, '2판'], [3, '3판']] }, { k: 'time', label: '한 판', opts: [[150, '2분 30초'], [180, '3분'], [210, '3분 30초']] }],
       hint: () => '폰으로 3D 선부동을 걸어 다녀요. 정전된 동네의 스위치를 모두 켜면 막차가 오고, 타면 탈출! 좀비에게 닿으면 나도 좀비.' },
     { id: 'cr', no: 13, beta: true, label: '경찰과 도둑', emoji: '🚓', host: '/cr', phone: '/crp', key: 'sumus-cr:host', ev: 'cr:phase', busy: ['ready', 'play', 'break'],
       cfg: 'sumus-cr:cfg', title: '경찰과 도둑 (맛보기)', defaults: { rounds: 3, time: 180 },

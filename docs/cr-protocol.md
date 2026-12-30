@@ -26,7 +26,7 @@
 - `cr:s ([id, x·100, z·100, 표시, …], 시각, [탈옥 %, 두드리는 세기 %])` 20Hz. 표시: 1 동네에 있음 · 2 걷는 중 · 8 경찰 · 16 못 움직임(기다리는 경찰·잡힌 순간) · 32 구르기/덮치기 · 64 없음 · 128 보석 집는 중/문 여는 중 · 256 보석 듦 · 512 감옥 안 · 1024 연막 속 · 2048 막 풀려나 안 잡힘 · 4096 지키고 서서 느려진 경찰
 - `cr:d [id, 경찰이면 1]` 구르기/덮치기
 - `cr:e` 한 번짜리: `go` · `pick {id, i, c, x, y, again}`(again = 떨어진 것을 주움) · `drop {id, i, c, x, y}` · `moved {i}` · `home {id, i, c, d, n, goal}`(d = 아지트 0·1) · `catch {id, by, jw, left, x, y}` · `jail {id, n}` · `shake {by, n}`(문 열기 시작) · `free {ids, by, a, left}`(a = 열린 문 각도, by 가 비면 저절로) · `whistle {id, x, y, ids}` · `smoke {id, x, y, ms}` · `near {id}` · `newcop {id}` · `tut {id, i}`
-- `cr:phase` 에 더 실리는 것: `round, rounds, sub, tut, zone, left, goIn, rush, got, goal, jw [[x, z, 색, 상태, 든 사람, 자리 번호], …](상태 0 놓임 · 1 들고 있음 · 2 떨어짐), den [자리 번호 둘], dens [[x, z], …], n {c, h, j}, sum(쉬는 시간) {round, why, win 'r'|'c', got, goal, cops, free, jail, n, top, pts}, nextIn`
+- `cr:phase` 에 더 실리는 것: `round, rounds, sub, tut, zone, left, revealIn, rush, got, goal, jw [[x, z, 색, 상태, 든 사람, 자리 번호], …](상태 0 놓임 · 1 들고 있음 · 2 떨어짐), den [자리 번호 둘], dens [[x, z], …], n {c, h, j}, sum(쉬는 시간) {round, why, win 'r'|'c', got, goal, cops, free, jail, n, top, pts}, nextIn`
 - 명단: `st, score, jewels, saves, catches, away`
 
 아지트와 보석 자리는 빔 지도에 모두 보이므로 비밀이 아니다. 경찰 폰에는 멀리 있는 보석·아지트를 표시하지 않고, 집는 순간(`pick`, again 0)만 2초 깜빡인다.
