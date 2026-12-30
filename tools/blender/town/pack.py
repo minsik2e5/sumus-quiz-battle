@@ -1,5 +1,5 @@
-"""조각 모으기: cells/*.png → p0·p1(2048²) + 땅 무늬 g_*.webp. python pack.py <일거리 폴더> <나갈 폴더> → pack.json(조각 자리 0~1, 아래가 0)"""
-import sys, json, glob, os; import numpy as np; from PIL import Image
+"""조각 모으기: cells/*.png → p0·p1·…(2048², town.py 가 쓴 조각만) + 땅 무늬 g_*.webp. python pack.py <일거리 폴더> <나갈 폴더> → pack.json(조각 자리 0~1, 아래가 0)"""
+import sys, json, glob, os, math; import numpy as np; from PIL import Image
 W, OUT = sys.argv[1:3]; os.makedirs(OUT, exist_ok=True); PG, PAD = 2048, 4; C = {}
 for p in sorted(glob.glob(W + '/cells/*.json')): j = json.load(open(p)); C[j['n']] = j
 def pic(n):
@@ -19,8 +19,12 @@ def pack(names, sc):
         if y + h + PAD * 2 > PG: return None
         R[n] = (x + PAD, y + PAD, w, h); x += w + PAD * 2; sh = max(sh, h + PAD * 2)
     return R
-A = [n for n in C if n[0] in 'abghpsw' and n[1] == '_' and n not in ('g_asph', 'g_pave', 'g_brick', 'g_tact', 'g_grass', 'g_conc', 'g_fall')] + ['arch'] + [n for n in C if n[:2] == 't_' and n not in ('t_mural', 't_wood')]; B = [n for n in C if n[:2] in ('n_', 'm_')]; REC = {}
-for i, names in enumerate((A, B)):
+use = set(C)
+if os.path.exists(W + '/geom.npz'): Z = np.load(W + '/geom.npz'); use = set(Z['names'][np.unique(Z['C'])])   # 쓰는 조각만
+TILES = ('g_asph', 'g_pave', 'g_brick', 'g_tact', 'g_grass', 'g_conc', 'g_fall'); A = [n for n in C if n in use and (n[0] in 'abghpsw' and n[1] == '_' and n not in TILES or n == 'arch' or n[:2] == 't_')]; B = [n for n in C if n in use and n[:2] in ('n_', 'm_')]; REC = {}; PGS = []
+for names in (A, B):   # 한 장에 다 안 들어가면(.9 아래로 줄여야 하면) 두 장으로
+    names = sorted(names); area = lambda n: (lambda s: (s[0] + 8) * (s[1] + 8))(Image.open(f'{W}/cells/{n}.png').size); k = max(1, math.ceil(sum(map(area, names)) / (PG * PG * 1.05))); PGS += [names[q::k] for q in range(k)]
+for i, names in enumerate(PGS):
     sc = 1.0
     while not (R := pack(names, sc)): sc *= .97
     im = np.zeros((PG, PG, 3)); im[:24, :24] = 1
@@ -36,4 +40,4 @@ n = 512; v = .50 + noise(n, [(256, .15), (128, .11), (64, .05), (8, .07), (4, .0
 v = .93 + noise(n, [(128, .12), (32, .10), (8, .05)], 9) - (r.random((n, n)) > .985) * .16; T.append(('paint', 2.6, np.clip(v[..., None] * np.ones(3), 0, 1)))
 for k, w, px in (('g_pave', 1.6, 512), ('g_brick', 1.6, 512), ('g_tact', .4, 128), ('g_grass', 1.6, 512), ('g_conc', 2.4, 256), ('g_fall', 1.2, 512)): T.append((k, w, np.asarray(Image.open(f'{W}/cells/{k}.png').convert('RGB').resize((px, px), Image.LANCZOS), float) / 255))
 for k, w, a in T: Image.fromarray((a * 255 + .5).astype(np.uint8)).save(f'{OUT}/{k}.webp', quality=82, method=6)
-json.dump({'rec': REC, 'tiles': [[k, w, [float(x) for x in (np.asarray(a) ** 2.2).mean((0, 1))]] for k, w, a in T]}, open(W + '/pack.json', 'w')); print('땅', sum(os.path.getsize(f'{OUT}/{k}.webp') for k, _, _ in T) // 1024, 'KB')
+json.dump({'pages': len(PGS), 'rec': REC, 'tiles': [[k, w, [float(x) for x in (np.asarray(a) ** 2.2).mean((0, 1))]] for k, w, a in T]}, open(W + '/pack.json', 'w')); print('땅', sum(os.path.getsize(f'{OUT}/{k}.webp') for k, _, _ in T) // 1024, 'KB')

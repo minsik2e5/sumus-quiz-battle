@@ -2,3 +2,4 @@ node_modules
 .claude/
 tools/blender/stage/.work/
 __pycache__/
+public/img/town2-*/

@@ -1,5 +1,5 @@
 """동네 조각 굽기(블렌더 Cycles): 벽 무늬·창문·가게 안·간판을 진짜 입체로 만들어 앞에서 찍은 그림 조각.
-python cells.py <일거리 폴더> <묶음 wall|win|shop|sign|misc> [몫/나눔]   → 폴더/cells/*.png + *.json(크기·빛나는 곳)
+python cells.py <일거리 폴더> <묶음 wall|win|shop|sign|misc|tile|area> [몫/나눔]   → 폴더/cells/*.png + *.json(크기·빛나는 곳)
 조각 앞면은 y=0, 왼쪽 아래가 (0,0). 보는 쪽은 -y. 여러 건물이 이 조각을 나눠 써서 가까이서도 또렷함"""
 import bpy, sys, os, json, math, random, zlib
 W = sys.argv[1]; GROUP = sys.argv[2]; PART = [int(v) for v in (sys.argv[3] if len(sys.argv) > 3 else '0/1').split('/')]; ONLY = sys.argv[4] if len(sys.argv) > 4 else ''
@@ -206,7 +206,7 @@ def sign(name, t, bg, fg, v):
             text(t, w / 2, -.004, h / 2 + (.02 if H % 3 == 0 else 0), w * .84, h * .62, L, F, .04, .007)
             if H % 3 == 0: box(.06, -.01, .05, w - .12, .02, .025, L)
     shot(name, w, h, 150 if v != 1 else 130, [(0, 0, w, h)], 5, {'t': t, 'bg': bg, 'fg': fg, 'v': v})
-if GROUP == 'sign': [job(f'n_{i:03d}', sign, s['t'], s['bg'], s['fg'], s['v']) for i, s in enumerate(json.load(open(W + '/data.json'))['signs'])]
+if GROUP == 'sign': [job(s['id'], sign, s['t'], s['bg'], s['fg'], s['v']) for s in json.load(open(W + '/data.json'))['signs']]
 
 # ── 그 밖: 실외기·자판기·문·셔터·차고·벽보·현수막·길 이름판 ──
 def ac(name):
@@ -272,6 +272,8 @@ def tile(name, kind, w, h, px, seed):
     shot(name, w, h, px)
 if GROUP == 'tile':
     for n, k, w, h, px in [('t_leaf', 'leaf', 1.2, 1.2, 213.33), ('t_pine', 'pine', 1., 1., 256), ('t_fall', 'fall', 1.2, 1.2, 213.33), ('g_asph', 'asph', 2., 2., 256), ('g_pave', 'pave', 1.6, 1.6, 320), ('g_brick', 'brick2', 1.6, 1.6, 320), ('g_tact', 'tact', .4, .4, 320), ('g_grass', 'grass', 1.6, 1.6, 320), ('g_conc', 'conc', 2.4, 2.4, 213.33), ('g_fall', 'fall', 1.2, 1.2, 426.67), ('t_urea', 'urea', 1.4, 1.4, 128), ('t_slab', 'slab', 1.4, 1.4, 128), ('t_mural', 'mural', 2.4, .6, 128), ('t_wood', 'wood', 1., .5, 128), ('t_net', 'net', 1.2, .8, 160)]: job(n, tile, k, w, h, px, 4)
+if GROUP == 'area':   # 구역이 따로 굽는 조각: areas/<구역>_cells.py 안에서 job('m_이름', 함수, …)
+    for q in sorted(__import__('glob').glob(os.path.dirname(os.path.abspath(__file__)) + '/areas/*_cells.py')): exec(compile(open(q).read(), q, 'exec'))
 for i, (n, f, a) in enumerate(JOBS):
     if i % PART[1] != PART[0] or (ONLY and ONLY not in n) or (not ONLY and os.path.exists(f'{OUT}/{n}.json')): continue
     reset(); f(n, *a)

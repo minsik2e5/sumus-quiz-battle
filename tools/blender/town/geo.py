@@ -7,27 +7,28 @@ def lin(h):
 def mix(a, b, t): a, b = lin(a), lin(b); return tuple(x + (y - x) * t for x, y in zip(a, b))
 def mul(a, k): return tuple(q * k for q in lin(a))
 def lum(c): r, g, b = lin(c); return .2126 * r + .7152 * g + .0722 * b
+UV0 = np.array([(0, 0), (1, 0), (1, 1), (0, 1)], float); AX = ([1, 2], [0, 2], [0, 1])
+def _cross(a, b): return np.stack([a[..., 1] * b[..., 2] - a[..., 2] * b[..., 1], a[..., 2] * b[..., 0] - a[..., 0] * b[..., 2], a[..., 0] * b[..., 1] - a[..., 1] * b[..., 0]], -1)
 class G:
     def __init__(s, cells): s.P = []; s.N = []; s.U = []; s.C = []; s.T = []; s.E = []; s.cells = cells; s.solid = []; s.glass = []; s.light = []; s.far = False
     # 네모 하나: 앞에서 봐서 왼쪽아래→오른쪽아래→오른쪽위→왼쪽위. em>0 = 스스로 빛남
     def face(s, p, cell='flat', uv=None, tint=(1, 1, 1), em=0, n=None):
         p = np.asarray(p, float); 
         if n is None:
-            m = np.cross(p[1] - p[0], p[-1] - p[0]); l = np.linalg.norm(m)
-            if l < 1e-9: m = np.cross(p[2] - p[1], p[-1] - p[1]); l = np.linalg.norm(m)
+            m = _cross(p[1] - p[0], p[-1] - p[0]); l = math.sqrt(m @ m)
+            if l < 1e-9: m = _cross(p[2] - p[1], p[-1] - p[1]); l = math.sqrt(m @ m)
             if l < 1e-9: return
-            n = np.repeat([m / l], len(p), 0)
-        s.P.append(p); s.N.append(np.asarray(n, float)); s.C.append(cell); s.T.append(lin(tint)); s.E.append(em); s.U.append(np.asarray(uv if uv is not None else [(0, 0), (1, 0), (1, 1), (0, 1)][:len(p)], float))
+            n = np.repeat((m / l)[None], len(p), 0)
+        s.P.append(p); s.N.append(np.asarray(n, float)); s.C.append(cell); s.T.append(lin(tint)); s.E.append(em); s.U.append(np.asarray(uv, float) if uv is not None else UV0[:len(p)])
     def mesh(s, V, F, tint, em=0, smooth=True, cell='flat', scale=0, M=None, tints=None):   # V 점들, F 면(점 번호). scale>0 이면 무늬를 그 크기로 입힘
-        V = np.asarray(V, float); V = V if M is None else V @ M[:3, :3].T + M[:3, 3]; VN = np.zeros_like(V); FN = []
-        for f in F: a = V[f]; m = np.cross(a[1] - a[0], a[-1] - a[0]); m = m if np.linalg.norm(m) > 1e-12 else np.cross(a[2] - a[1], a[-1] - a[1]); FN.append(m); [VN.__setitem__(i, VN[i] + m) for i in f]
-        VN /= np.maximum(1e-12, np.linalg.norm(VN, axis=1))[:, None]
-        for k, (f, m) in enumerate(zip(F, FN)):
-            l = np.linalg.norm(m)
-            if l < 1e-12: continue
-            uv = None
-            if scale: d = int(np.argmax(np.abs(m))); ax = [i for i in (0, 1, 2) if i != d]; q = V[f][:, ax] / scale; lo = np.floor(q.min(0)); hi = q.max(0); lo = np.where(hi - lo > 1, hi - 1, lo); uv = np.clip(q - lo, 0, 1)
-            s.face(V[f], cell, uv, tint if tints is None else tints[k], em, VN[f] if smooth else None)
+        V = np.asarray(V, float); V = V if M is None else V @ M[:3, :3].T + M[:3, 3]; nF = len(F); L = np.array([len(f) for f in F]); I0, I1, I2, IL = [np.array([f[k] for f in F]) for k in (0, 1, 2, -1)]
+        FN = _cross(V[I1] - V[I0], V[IL] - V[I0]); z = (FN ** 2).sum(1) <= 1e-24; FN[z] = _cross(V[I2[z]] - V[I1[z]], V[IL[z]] - V[I1[z]]); fl = np.fromiter((i for f in F for i in f), int, int(L.sum())); VN = np.zeros_like(V); np.add.at(VN, fl, np.repeat(FN, L, 0)); VN /= np.maximum(1e-12, np.sqrt((VN ** 2).sum(1)))[:, None]; ln = np.sqrt((FN ** 2).sum(1)); D = np.abs(FN).argmax(1); tl = lin(tint); at = 0
+        for k, f in enumerate(F):
+            f = fl[at:at + L[k]]; at += L[k]
+            if ln[k] < 1e-12: continue
+            P = V[f]; uv = UV0[:len(f)]
+            if scale: q = P[:, AX[D[k]]] / scale; lo = np.floor(q.min(0)); hi = q.max(0); lo = np.where(hi - lo > 1, hi - 1, lo); uv = np.minimum(np.maximum(q - lo, 0), 1)
+            s.P.append(P); s.N.append(VN[f] if smooth else np.repeat(FN[k:k + 1] / ln[k], len(f), 0)); s.C.append(cell); s.T.append(tl if tints is None else lin(tints[k])); s.E.append(em); s.U.append(uv)
     def box(s, c, sz, ry=0, tint='#ffffff', em=0, cells=None, skip='b', tints=None, M=None):   # c = 바닥 가운데. cells = {'f':('이름',밝기), 'k','l','r','t'}. skip = 안 그릴 면
         w, h, d = sz; K, S = math.cos(ry), math.sin(ry); f = lambda x, y, z: (c[0] + x * K + z * S, c[1] + y, c[2] - x * S + z * K); a, b = w / 2, d / 2
         fs = {'f': [(-a, 0, b), (a, 0, b), (a, h, b), (-a, h, b)], 'k': [(a, 0, -b), (-a, 0, -b), (-a, h, -b), (a, h, -b)], 'r': [(a, 0, b), (a, 0, -b), (a, h, -b), (a, h, b)], 'l': [(-a, 0, -b), (-a, 0, b), (-a, h, b), (-a, h, -b)], 't': [(-a, h, b), (a, h, b), (a, h, -b), (-a, h, -b)], 'b': [(-a, 0, -b), (a, 0, -b), (a, 0, b), (-a, 0, b)]}

@@ -1,15 +1,20 @@
 """동네 세우기: data.json(건물 표·길) + 조각 크기 → 네모·세모 더미(geom.npz) + 땅 + 막히는 자리(grid). python town.py <일거리 폴더>
-건물은 표에서 저절로, 학원 앞 사거리 둘레(HERO)는 창이 벽 안으로 들어가고 소품까지 놓음"""
-import sys, json, math, random, zlib
+건물은 표(areas/<구역>.mjs)에서 저절로, 놀이 구역(PLAY) 안은 창이 벽 안으로 들어가고 소품까지 놓음.
+ONLY=<구역 이름> 이면 그 둘레만 세움(빨리 보기용). CROP=x0,y0,x1,y1(지도 점) 이면 그 네모만"""
+import sys, os, json, math, random, zlib
 import numpy as np, bpy
 from shapely.geometry import Polygon, LineString, Point, box as sbox, MultiPolygon
 from shapely.ops import unary_union, nearest_points
 import mapbox_earcut as earcut
 sys.path.insert(0, __file__.rsplit('/', 1)[0]); from geo import *
-W = sys.argv[1]; D = json.load(open(W + '/data.json')); C = cells(W); PT = json.load(open(__file__.rsplit('/', 1)[0] + '/pts.json')); GF, UF = D['GF'], D['UF']; g = G(C); SG = {(s['t'], s['bg'], s['fg'], s['v']): f'n_{i:03d}' for i, s in enumerate(D['signs'])}
+HERE = os.path.dirname(os.path.abspath(__file__)); W = sys.argv[1]; D = json.load(open(W + '/data.json')); C = cells(W); PT = D['pt']; GF, UF = D['GF'], D['UF']; g = G(C); SG = {(s['t'], s['bg'], s['fg'], s['v']): s['id'] for s in D['signs']}
 wp = lambda x, y: ((x - 1090) * .15, (y - 930) * .15); A = wp(1403, 1011); H = wp(1294, 939); LOW = -.045
 dirv = lambda a, b: (lambda l: ((b[0] - a[0]) / l, (b[1] - a[1]) / l))(math.hypot(b[0] - a[0], b[1] - a[1])); U1 = dirv(H, A); U2 = dirv(A, wp(1524, 1091)); PATH = LineString([wp(1240, 966), H, A, wp(1500, 1075)]); UP = LineString([wp(1294, 939), wp(1299, 860)])
-HERO = lambda x, z: min(PATH.distance(Point(x, z)), UP.distance(Point(x, z)) + 1.5) < 11.5
+# 놀이 구역·구역 나누기·세우는 땅(zones.json)
+_z = json.load(open(HERE + '/zones.json')); PLAY = Polygon([wp(*p) for p in _z['play']]); ZONE = {k: Polygon([wp(*q) for q in p]).buffer(0) for k, p in _z['zones']}; FULL = sbox(*_z['area']); ONLY = os.environ.get('ONLY', ''); CROP = os.environ.get('CROP', '')
+def _sq(b, m): cx, cz = (b[0] + b[2]) / 2, (b[1] + b[3]) / 2; h = max(b[2] - b[0], b[3] - b[1]) / 2 + m; return sbox(cx - h, cz - h, cx + h, cz + h)
+AREA = _sq([v for p in (CROP.split(',')[:2], CROP.split(',')[2:]) for v in wp(*map(float, p))], 0) if CROP else _sq(ZONE[ONLY].bounds, 10) if ONLY else FULL; ONLY = ONLY or ('crop' if CROP else '')
+from shapely.prepared import prep; _hp = prep(PLAY.buffer(.6)); HERO = lambda x, z: _hp.contains(Point(x, z)); D['B'] = [b for b in D['B'] if AREA.intersects(Polygon(b['P']).buffer(0))]
 FP = [Polygon(b['P']).buffer(0) for b in D['B']]; BLD = unary_union(FP)
 # ── 글자(벽에 튀어나온 진짜 글자): 블렌더 글꼴 → 면 ──
 _t = {}; _f = {}
@@ -166,7 +171,7 @@ def clip_tiles(P, y, cell, tint, ry=0, up=True):   # 지붕 같은 넓은 면: �
 WC = {'tile': 'w_brick', 'stone': 'w_stone', 'panel': 'w_panel0', 'plain': 'w_plain0', 'box': 'w_rib0', 'rib': 'w_rib0'}
 PLAIN = [{'wall': ['stone', '#d9cfc4'], 'win': 'sq'}, {'wall': ['tile', '#c89a80'], 'win': 'bay'}, {'wall': ['plain', '#e8e0d2'], 'win': 'ribbon'}]
 for b, fp in zip(D['B'], FP):
-    RL = b['RL'] or {**PLAIN[b['i'] % 3], 'frame': '#4c5a62', 'roof': '#a8a49c', 'sides': [], 'def': {'ground': 'win'}}; RL['n'] = b['n']; hh = b['h'] if b['RL'] else GF + (b['n'] - 1) * UF + .3; b['h'] = hh; P = b['P']; bi = b['i']; apt = RL.get('apt'); near = HERO(*b['c']) or min(PATH.distance(fp), UP.distance(fp)) < 3.2; ck = RL['wall'][0]; wcell = WC[ck] + (str(bi % 2) if ck in ('tile', 'stone') else ''); wc = lin(RL['wall'][1]); av = sum(C[wcell]['avg']) / 3; wc = tuple(min(1.9, q * min(2.1, .9 / av)) for q in wc); wn = lin(RL['wall'][1]); g.far = not near
+    RL = b['RL'] or {**PLAIN[b['i'] % 3], 'frame': '#4c5a62', 'roof': '#a8a49c', 'sides': [], 'def': {'ground': 'win'}}; RL['n'] = b['n']; hh = b['h'] if b['RL'] else GF + (b['n'] - 1) * UF + .3; b['h'] = hh; P = b['P']; bi = b['i']; apt = RL.get('apt'); near = PLAY.intersects(fp); ck = RL['wall'][0]; wcell = WC[ck] + (str(bi % 2) if ck in ('tile', 'stone') else ''); wc = lin(RL['wall'][1]); av = sum(C[wcell]['avg']) / 3; wc = tuple(min(1.9, q * min(2.1, .9 / av)) for q in wc); wn = lin(RL['wall'][1]); g.far = not near
     for i, a in enumerate(P):
         d = P[(i + 1) % len(P)]
         if math.hypot(d[0] - a[0], d[1] - a[1]) < .05: continue
@@ -187,7 +192,7 @@ for b, fp in zip(D['B'], FP):
         d = P[(i + 1) % len(P)]
         if math.hypot(d[0] - a[0], d[1] - a[1]) > .05: f = Face(a, d); f.bar(-.05, f.L + .05, hh, hh + .1, -.16, .06, mix(wn, '#ffffff', .35) if not apt else '#eceae4', skip=''); g.face([f.p(f.L, hh - .3, -.16), f.p(0, hh - .3, -.16), f.p(0, hh, -.16), f.p(f.L, hh, -.16)], tint=mul(wn, .9))
     inner = fp.buffer(-.14); L0 = max(((P[(i + 1) % len(P)][0] - a[0], P[(i + 1) % len(P)][1] - a[1]) for i, a in enumerate(P)), key=lambda v: math.hypot(*v)); ry = -math.atan2(L0[1], L0[0]); y = hh - .3; gr = bi % 3 != 1 and not apt; clip_tiles(inner, y, 't_urea' if gr else 't_slab', (1, 1, 1) if gr else (1.1, 1.08, 1.05), ry)
-    if b['at'][1] > 1100 and not apt: continue
+    if not near and not apt: continue
     r = random.Random(bi + 5); c = inner.representative_point() if not inner.contains(inner.centroid) else inner.centroid; f3 = lambda s, t: (c.x + s * math.cos(ry) + t * math.sin(ry), y, c.y - s * math.sin(ry) + t * math.cos(ry)); LX = math.hypot(*L0) * .5; WZ = fp.area / (LX * 2) * .5
     if apt: [g.box(f3(s, 0), (1.5, .95, min(1.5, WZ * 1.5)), ry, '#e6e2d8') for s in ((-LX * .5, LX * .5) if RL['n'] > 9 else (0,))]; near and g.tube(f3(LX * .2, 0), (lambda p: (p[0], p[1] + 1.8, p[2]))(f3(LX * .2, 0)), .02, .015, 5, '#8a8c96'); continue
     if fp.area < 5 or RL['n'] < 2: continue
@@ -204,4 +209,4 @@ for b, fp in zip(D['B'], FP):
         for k in range(4): p = f3(-LX * .1 + k * .3, WZ * .0); ok(-LX * .1 + k * .3, 0, .15) and g.lathe((p[0], y, p[2]), [(.08, 0), (.14, .1), (.15, .2), (.1, .3), (.12, .32), (.04, .37), (0, .38)], 10, '#5a3a2c')
     if near: p = f3(LX * .6, WZ * .1); ok(LX * .6, WZ * .1, .2) and (g.tube(p, (p[0], y + 1.7, p[2]), .02, .015, 5, '#8a8c96'), [g.tube((p[0] - .3 * k, y + 1.3 + .12 * i, p[2]), (p[0] + .3 * k, y + 1.3 + .12 * i, p[2]), .01, .01, 3, '#b8bcc4') for i, k in enumerate((1, .8, .6))])
 g.far = False
-exec(open(__file__.rsplit('/', 1)[0] + '/street.py').read())
+exec(compile(open(HERE + '/street.py').read(), HERE + '/street.py', 'exec'))
