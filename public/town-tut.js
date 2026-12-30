@@ -193,7 +193,7 @@ const V = Object.fromEntries(Object.entries({
 
 /** 빔 화면 */
 export function tutHost(K, G) {
-  const C = BOOK[G.kind], S = K.S, snd = (n, o) => K.snd(n, o); if (!C) return null; let P = null, mode = '', base = 0, tryAt = 0, Q = null, scn = -1, last = 0, cast = [], acts = [], late = [], own = null, el = null, hop = new Map(), done = new Map(), tn = {}, by = [], shown = '';
+  const C = BOOK[G.kind], S = K.S, snd = (n, o) => K.snd(n, o); if (!C) return null; let P = null, mode = '', base = 0, tryAt = 0, Q = null, scn = -1, last = 0, cast = [], acts = [], late = [], own = null, el = null, hop = new Map(), done = new Map(), tn = {}, by = [], shown = '', dingAt = 0;
   const box = () => { if (el) return el; el = $$(`<div id="tutH" class="hidden"><div class="iris"></div><div class="hd"><span class="ey">처음이니까 같이 배워요</span><span class="dt">${C.show.map(() => '<i></i>').join('')}</span><button class="sk" type="button">건너뛰기</button></div><div class="cap"><span class="no"></span><div class="tx"><h2></h2><p></p></div></div><aside class="try"><h2>폰으로 <em>따라 해</em> 봐요</h2><div class="dm"></div><div class="nw"><b></b><p></p></div><ol>${C.steps.map(k => `<li data-k="${k}"><span>${STEP[k].n}</span><u><s></s></u><b></b></li>`).join('')}</ol><div class="hp"></div></aside><div class="gg hidden"><span>준비 끝!</span>이제 진짜 시작!</div></div>`); document.body.append(el); el.querySelector('.sk').onmousedown = (e) => e.preventDefault(); el.querySelector('.sk').onclick = () => { snd('tap'); HK.hostAct('skip'); }; return el; }, q = (s) => box().querySelector(s);
 
   function phase(p) {
@@ -201,8 +201,8 @@ export function tutHost(K, G) {
     tryAt = t + u.tryIn; base = tryAt - u.show * u.showMs; if (!mode) { hop.clear(); done.clear(); tn = {}; shown = ''; scn = -1; last = 0; box().classList.remove('hidden'); document.body.classList.add('tut-on'); }
     const m = u.over ? 'over' : t < tryAt ? 'show' : 'try'; if (m !== mode) enter(m); by = u.by || []; board(u);
   }
-  function enter(m) { const was = mode; mode = m; box().className = 'm-' + m; q('.gg').classList.toggle('hidden', m !== 'over'); if (m === 'try') { leaveShow(); if (was === 'show') iris(); snd('ready'); } if (m === 'over') { leaveShow(); snd('fanfare'); for (const id of S.map.keys()) hop.set(id, now() + Math.random() * 500); } }
-  function stop() { leaveShow(); mode = ''; box().classList.add('hidden'); document.body.classList.remove('tut-on'); if (Q) { Q.clear(); Q.flush(); } }
+  function enter(m) { const was = mode; mode = m; box().className = 'm-' + m; document.body.classList.toggle('tut-show', m === 'show'); q('.gg').classList.toggle('hidden', m !== 'over'); if (m === 'try') { leaveShow(); if (was === 'show') iris(); snd('ready'); } if (m === 'over') { leaveShow(); snd('fanfare'); for (const id of S.map.keys()) hop.set(id, now() + Math.random() * 500); } }
+  function stop() { leaveShow(); mode = ''; box().classList.add('hidden'); document.body.classList.remove('tut-on', 'tut-show'); if (Q) { Q.clear(); Q.flush(); } }
   function leaveShow() { late = []; if (K.E) for (const a of acts.flat()) K.E.drop(a.id); acts = []; cast = []; if (K.X && scn >= 0) K.X.switches([]); if (K.E) for (const l of K.E.lights) l.w = 0; scn = -1; show.sw = ''; }
   const iris = () => { const i = q('.iris'); i.classList.remove('on'); void i.offsetWidth; i.classList.add('on'); };
   /** 배우: 이 방 학생들의 캐릭터가 직접 나옴(장면마다 다른 사람). 모자라면 동네 친구를 부름. 모양을 미리 만들어 두게 한꺼번에 세워 둠 */
@@ -249,7 +249,8 @@ export function tutHost(K, G) {
   }
   return window.TUT = K.use({
     tut: () => true, phase, get mode() { return mode; }, get scene() { return scn; },
-    e(d) { if (d.k !== 'tut') return; done.set(d.id, d.i); if (mode !== 'try') return; const all = d.i >= C.steps.length, e = S.map.get(d.id); hop.set(d.id, now()); if (e) K.puff(e.x, .8, e.z, all ? '#ffe15a' : '#9dffc4', all ? 22 : 10, 1.8, 800, .8); snd(all ? 'star' : 'good', .5); if (P && P.tut) board(P.tut); },
+    e(d) { if (d.k !== 'tut') return; done.set(d.id, d.i); if (mode !== 'try') return; const all = d.i >= C.steps.length, e = S.map.get(d.id); hop.set(d.id, now()); if (e) K.puff(e.x, .8, e.z, all ? '#ffe15a' : '#9dffc4', all ? 22 : 10, 1.8, 800, .8); if (now() > dingAt) { dingAt = now() + 420; snd(all ? 'star' : 'good', all ? .5 : .38); }   // 서른 명이 한꺼번에 해내도 시끄럽지 않게
+      if (P && P.tut) board(P.tut); },
     /** 화면을 다 놓고 어떻게 그릴지 돌려줌 (약속은 docs/town-games.md) */
     frame(p, t, dt, T_) { if (!mode || !K.E || !K.X) return null; if (!Q) Q = toys(K.E); if (mode === 'show' && t >= tryAt) { enter('try'); if (P && P.tut) board(P.tut); } if (mode === 'show') show(dt, t, T_); else practice(dt, t, T_); return own; },
     draw(X, p, t, T_) { if (!mode || !Q) return null; for (const f of late) f(); if (mode !== 'show') cheer(t, T_); Q.flush(); return null; },

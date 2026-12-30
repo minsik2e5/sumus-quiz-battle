@@ -96,5 +96,5 @@
 }
 @media (max-width: 359px) and (orientation: portrait) { #tutP .bar h2 { font-size: 22px } #tutP .card h2 { font-size: 24px } #tutR li { font-size: 17px } }
 /* 튜토리얼 동안 가리는 것 (공용 틀의 칸 이름) */
-#tw.tut-on :is(#hudL, #hudR, #jh, #toast), #tw.tut-done #jh, body.beam.tut-on :is(#skip, #feed, #tip, #cap) { visibility: hidden }
+#tw.tut-on :is(#hudL, #hudR, #jh, #toast), #tw.tut-done #jh, body.beam.tut-show #ctrl, body.beam.tut-on :is(#skip, #feed, #tip, #cap) { visibility: hidden }
 @media (prefers-reduced-motion: reduce) { #tutH .iris.on { animation-duration: .01s } }
