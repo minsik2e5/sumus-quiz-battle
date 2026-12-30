@@ -21,6 +21,7 @@ const MINI = [
   ['ld', require('./ld'), '/lp', '/ld'],
   ['dr', require('./dr'), '/dp', '/dr'],
   ['zt', require('./zt'), '/ztp', '/zt'],   // 좀비 동네: 걷는 맛보기(시험판)
+  ['cr', require('./cr'), '/crp', '/cr'],   // 경찰과 도둑: 같은 동네를 걷는 맛보기(시험판)
   ['zb', require('./zb'), '/zp', '/zb'],   // 좀비 섬: 맛보기(시험판)
 ];
 
