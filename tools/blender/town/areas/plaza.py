@@ -1,6 +1,6 @@
 # plaza.py — 선부광장(둘레 큰길 안쪽 전부). 산책로·분수·출입구·화장실 자리는 공개 지도 그대로, 나머지는 「한국 동네 큰 공원」답게 설계
 # 차례: ① 도구 ② 점토 나무 ③ 소품 ④ 큰 구조물 ⑤ 땅 ⑥ 배치. 자리는 지도 점(가운데 (900, 668)), 크기는 세계 단위(사람 키 1)
-O = (900, 668); PC = wp(*O); LF, PN, GW, LW = 't_plaza_leaf', 't_plaza_pine', 't_plaza_giwa', 't_plaza_lawn'
+O = (900, 668); PC = wp(*O); LF, PN, GW, LW, MB = 't_plaza_leaf', 't_plaza_pine', 't_plaza_giwa', 't_plaza_lawn', 't_plaza_bush'   # MB = 핑크뮬리 솜털(나무는 geo.py 가 매끈한 점토로 바꾸지만 이것은 솜털 그대로)
 def pol(a, r): t = math.radians(a); return wp(O[0] + math.sin(t) * r, O[1] - math.cos(t) * r)   # 북쪽에서 시계 방향 a도, 가운데에서 r(지도 점)
 def tn(c, cell=LF, k=1.): return tuple(k * v / max(.05, m) for v, m in zip(lin(c), C[cell]['avg']))   # 흰빛 무늬에 이 색을 입힘
 def fr(x, z, ry, y=0): K, S = math.cos(ry), math.sin(ry); return lambda a, b, c: (x + a * K + c * S, y + b, z - a * S + c * K)   # a 오른쪽 · b 위 · c 앞
@@ -216,7 +216,7 @@ def pergola(x, z, ry, L=4.4, w=2.2):   # 등나무 그늘막 + 긴의자
     USED.append((x, z))
 def mist(x, z, k, seed=0):   # 핑크뮬리 한 포기: 안개처럼 둥근 분홍 구름 + 삐져나온 가는 꽃대 몇 올
     R = random.Random(seed); V, F = ico(1.5); a = [R.uniform(0, 6.28) for _ in range(3)]; q = 1 + .10 * np.sin(V[:, 0] * 5 + a[0]) + .10 * np.sin(V[:, 1] * 5 + a[1]) + .10 * np.sin(V[:, 2] * 5 + a[2]); P = V * q[:, None] * [.37 * k, .36 * k, .37 * k] + [x, .40 * k, z]; c = R.choice([('#8a4a8a', '#ee96c2', '#ffd4e6'), ('#80488c', '#e58abf', '#fcc6e2'), ('#94508a', '#f4a6c8', '#ffe0ec')]); h = [float(np.mean([V[i][1] for i in f])) for f in F]
-    g.mesh(P, F, c[1], .07, cell=PN, scale=.8, tints=[tn(mix(c[0], c[1], min(1, (t + 1) * 1.1)) if t < -.1 else mix(c[1], c[2], min(1, (t + .1) * 1.0)), PN) for t in h])
+    g.mesh(P, F, c[1], .07, cell=MB, scale=.8, tints=[tn(mix(c[0], c[1], min(1, (t + 1) * 1.1)) if t < -.1 else mix(c[1], c[2], min(1, (t + .1) * 1.0)), MB) for t in h])
     for i in range(5): a = i * 2.4 + R.random(); e = R.uniform(.08, .42); o = .05 + .022 * i; plume((x + math.cos(a) * o * k, .52 * k, z + math.sin(a) * o * k), (math.cos(a) * e, 1., math.sin(a) * e), k * R.uniform(.34, .48), .022, (c[1], c[1], c[2], '#fff0f6'), 4, .35, 'flat')
     USED.append((x, z))
 def muhly(P, seed=0, n=26):   # 핑크뮬리 밭: 분홍 솜털 포기가 빽빽하게(막힘)
