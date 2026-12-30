@@ -12,7 +12,7 @@ only_poly = lambda q: (lambda L: unary_union(L) if L else Polygon())([a for a in
 onez = unary_union([flat(r) for r in BIGR if ow(r)] + [joint([r for r in BIGR if ow(r)])]).buffer(.9).buffer(-.9); big = unary_union([flat(r) for r in BIGR if not ow(r)] + [onez]); small = unary_union([ln(r).buffer(hwof(r), cap_style=1) for r in SMALR]); rd = unary_union([big, small]); rd = rd.buffer(.9).buffer(-.9).intersection(AREA); rd = rd.difference(BLD.buffer(.35)); big = big.buffer(.08).buffer(-.08).intersection(rd); bigR = big.buffer(.01); small = rd.difference(bigR)
 side = big.buffer(1.95).difference(rd).difference(BLD.buffer(.02)).intersection(AREA); edge = big.buffer(.42).difference(rd).difference(BLD.buffer(.02)).intersection(AREA)
 isapt = lambda b: b['RL'] and b['RL'].get('apt'); aptz = unary_union([fp.buffer(4.6) for b, fp in zip(D['B'], FP) if isapt(b)]).buffer(1.5).buffer(-1.5); beds = unary_union([fp.buffer(1.15, join_style=2).difference(fp.buffer(.3)) for b, fp in zip(D['B'], FP) if isapt(b)])
-green = unary_union([Polygon(q).buffer(0) for q in D['green'] if len(q) > 3]).intersection(AREA).difference(rd).difference(BLD).difference(side); beds, aptz, green, side, edge = [only_poly(q) for q in (beds, aptz, green, side, edge)]
+green = unary_union([Polygon(q).buffer(0) for q in D['green'] if len(q) > 3]).intersection(AREA).difference(rd).difference(BLD).difference(only_poly(side)); beds, aptz, green, side, edge = [only_poly(q) for q in (beds, aptz, green, side, edge)]
 exec(open(HERE + '/props.py').read())
 # ── 건널목: 공개 지도 자리. 노란 줄은 노인보호구역(병원 둘레) ──
 CR = [wp(x, y) for k, x, y in PT if k == 'crossing' and AREA.contains(Point(wp(x, y)))]; Y = LOW + .012; LINES = [(ln(r), r) for r in BIGR]; zones = []; WHITE, YEL = '#f6f4f8', '#f0b63a'
