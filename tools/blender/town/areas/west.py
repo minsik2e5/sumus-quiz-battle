@@ -454,7 +454,7 @@ WH = {'sedan': (.6, .17), 'suv': (.62, .19), 'van': (.78, .19), 'truck': (.8, .1
 def veh(kind, x, z, ry, col='#e8eaf0', sp='', box_='#f4f4f0', ic=None, y=0, force=False):   # 점토 차: 앞은 +x. sp: taxi·police·amb
     L = LEN[kind]; W2 = 1.26 if kind == 'bus' else .98; P = rect(x, z, L, W2, ry); ic = ic or ('m_west_i_fish', 'm_west_i_hen', 'm_west_i_bowl', 'm_west_i_pizza')[int(abs(x * 3 + z * 7)) % 4]; box_ = '#f0dcb8' if box_ == '#f4f4f0' else box_
     if not force and not fits(P): return False
-    CARP.append(P.buffer(.12)); K, S = math.cos(ry), math.sin(ry); f = lambda a, b, c: (x + a * K + c * S, y + b, z - a * S + c * K); T = VT[kind]; V = []; F = []; t = []; m = 8; gl = '#26304a'
+    CARP.append(P.buffer(.12)); K, S = math.cos(ry), math.sin(ry); f = lambda a, b, c: (x + a * K + c * S, y + b, z - a * S + c * K); T = VT[kind]; V = []; F = []; t = []; m = 8; gl = '#34406e'
     for X, lo, be, ro, wb, wr in T: V += [f(X, h, w) for h, w in ((lo, wb * .92), ((lo + be) * .5, wb), (be, wb * .97), (ro, wr), (ro, -wr), (be, -wb * .97), ((lo + be) * .5, -wb), (lo, -wb * .92))]
     for i in range(len(T) - 1):
         cab = max(T[i][3] - T[i][2], T[i + 1][3] - T[i + 1][2]) > .1; sl = abs(T[i][3] - T[i + 1][3]) > .15
@@ -469,7 +469,7 @@ def veh(kind, x, z, ry, col='#e8eaf0', sp='', box_='#f4f4f0', ic=None, y=0, forc
     if sp == 'taxi': g.box(f(-.1, .85, 0), (.16, .12, .34), ry, '#ffe08a', 1.3)
     if sp in ('police', 'amb'): h = T[2][3]; hx = .3 if sp == 'amb' else -.1; g.box(f(hx, h, .16), (.16, .11, .28), ry, '#ff3a4a', 1.5); g.box(f(hx, h, -.16), (.16, .11, .28), ry, '#3a7aff', 1.5); [g.box(f(0, .4, s * .475), (1.9, .12, .03), ry, '#e02c3c' if sp == 'amb' else '#2a5ac8', skip='') for s in (1, -1)]; glow(f(hx, h + .3, 0), (.6, .6), None, (1, .35, .5), 2)
     g.solid.append(('poly', list(P.buffer(-.04, join_style=2).exterior.coords)[:-1])); return True
-CCOL = ['#f2f3f7', '#f2f3f7', '#c8ccd6', '#3a4052', '#2c2f3c', '#c8404a', '#4a7ac8', '#f0c04a', '#8ab8a8', '#e8dcc8', '#7a5aa8', '#f08a5a']
+CCOL = CANDY
 def anycar(i, x, z, ry, r): k = ['sedan', 'suv', 'sedan', 'van', 'sedan', 'suv', 'truck'][i % 7]; return veh(k, x, z, ry, r.choice(CCOL if k != 'van' else ['#f4f4f6', '#f6c83c', '#d8dce4']), '', r.choice(['#f4f4f0', '#8ac8e8', '#f6d86a']), r.choice([None, 'm_west_i_fish', 'm_west_i_hen', 'm_west_i_bowl']))
 def lot(P4, a, fill=.8, seed=1, start=0, tint=(.86, .85, .92), wheel=True):   # 주차장: 네모 안에 칸을 그리고 차를 세움. a = 칸이 늘어선 쪽(도)
     P = Polygon([M(*p) for p in P4]).difference(BLD.buffer(.45)).difference(OUTW); PUT('g_asph', P, tint, 0, True); r = random.Random(seed); c = P.centroid; t = math.radians(a); u = (math.cos(t), math.sin(t)); v = (-u[1], u[0]); k = 0; xy = [((p[0] - c.x) * u[0] + (p[1] - c.y) * u[1], (p[0] - c.x) * v[0] + (p[1] - c.y) * v[1]) for p in P.convex_hull.exterior.coords]; x0, x1 = min(q[0] for q in xy), max(q[0] for q in xy); y0, y1 = min(q[1] for q in xy), max(q[1] for q in xy); y = y0 + .15 + start; row_ = 0; BAY.append(P)
@@ -484,15 +484,15 @@ def lot(P4, a, fill=.8, seed=1, start=0, tint=(.86, .85, .92), wheel=True):   # 
         y += 2.3 + (2.7 if row_ % 2 == 0 else .05); row_ += 1
 BAY = []; LINES2 = []; CARQ = []; STOPB = []
 def ctree(x, z, k=1, kind='leaf', seed=0, low=False, base=True):   # 뭉게뭉게 점토 나무. 길가 나무는 잎이 따라오는 눈(높이 2.75)보다 위에
-    r = random.Random(seed); th = 1.3 if low else 2.85; g.tube((x, 0, z), (x + .05, th * k + .25, z), .12 * k, .075 * k, 6, '#7a5644', cap=False); ce = {'leaf': 't_leaf', 'fall': 't_fall', 'pink': 't_west_petal'}[kind]; a0 = r.random() * 6
-    for i, (d, h, q) in enumerate(((0, .85, .74), (.5, .42, .5), (.5, .5, .54), (.48, .4, .5))): a = a0 + i * 2.1; g.ball((x + math.cos(a) * d * k, (th + h) * k, z + math.sin(a) * d * k), (q * k, q * k * .88, q * k), (1.15, 1.12, 1.08) if kind != 'pink' else (1.05, .98, 1.02), .06, 8 if i == 0 else 7, 5, ce, 1.0, .12, seed * 5 + i)
+    r = random.Random(seed); th = 1.3 if low else 2.85; g.tube((x, 0, z), (x + .05, th * k + .25, z), .12 * k, .075 * k, 6, '#7a5644', cap=False); a0 = r.random() * 6; c = lin(r.choice(g.LEAF[kind]))
+    for i, (d, h, q) in enumerate(((0, .85, .74), (.5, .42, .5), (.5, .5, .54), (.48, .4, .5))): a = a0 + i * 2.1; g.puff((x + math.cos(a) * d * k, (th + h) * k, z + math.sin(a) * d * k), (q * k, q * k * .88), mul(c, 1.06 if i == 0 else 1 - .05 * (i % 2)), seed * 5 + i, 10, 6, .055)
     base and g.lathe((x, 0, z), [(.36, 0), (.36, .12), (.3, .13), (.29, .06), (0, .06)], 8, '#b8a090'); solid('c', x, z, .17); USED.append((x, z))
 def planter(x, z, ry, w=1.2, seed=0, c='#c88a5c'):   # 나무 화분 + 동글 꽃
     r = random.Random(seed); K, S = math.cos(ry), math.sin(ry); g.box((x, 0, z), (w, .34, .4), ry, c); n = max(2, int(w / .32)); [g.ball((x + K * (a := (i + .5) * w / n - w / 2), .42, z - S * a), (.2, .16, .19), r.choice(['#5a9a58', '#6aaa5a', '#4a8a62']), 0, 6, 4, bump=.15, seed=i) for i in range(n)]; [g.ball((x + K * (a := r.uniform(-w / 2, w / 2) * .85) + S * (b := r.uniform(-.12, .12)), .56, z - S * a + K * b), .055, r.choice(['#ff8ab0', '#ffd84a', '#ffffff', '#ff7a5a']), .15, 5, 4) for i in range(n + 2)]; sbx(x, z, w, .4, ry); USED.append((x, z))
-def alamp(x, z, u, h=3.1, c='#3a3c4c'):   # 골목등: 둥근 갓
+def alamp(x, z, u, h=3.1, c=DK):   # 골목등: 둥근 갓
     g.lathe((x, 0, z), [(.1, 0), (.1, .12), (.045, .2)], 7, c); g.tube((x, .15, z), (x, h, z), .042, .036, 6, c, cap=False); e = (x + u[0] * .5, h + .12, z + u[1] * .5); g.tube((x, h - .02, z), e, .03, .03, 5, c, cap=False); g.lathe((e[0], h - .06, e[2]), [(.24, 0), (.18, .12), (.05, .2)], 9, c); g.ball((e[0], h - .06, e[2]), .13, '#ffe6b0', 1.7, 7, 5); glow((e[0], h - .16, e[2]), (.5, .5), DN, (1, .74, .42), 17); LAMPS.append((e[0], h - .06, e[2])); solid('c', x, z, .1); USED.append((x, z))
 def blamp(x, z, u):   # 큰길 가로등: 두 갈래 등
-    c = '#33364a'; g.lathe((x, 0, z), [(.13, 0), (.12, .16), (.06, .26)], 7, c); g.tube((x, .2, z), (x, 3.7, z), .05, .038, 6, c, cap=False); e = (x + u[0] * .8, 3.92, z + u[1] * .8); g.tube((x, 3.66, z), e, .034, .03, 5, c, cap=False); g.lathe((e[0], 3.74, e[2]), [(.26, 0), (.2, .14), (.05, .22)], 9, c); g.ball((e[0], 3.74, e[2]), .14, '#ffe6b8', 1.7, 7, 5); glow((e[0], 3.6, e[2]), (.5, .5), DN, (1, .76, .46), 26); LAMPS.append((e[0], 3.72, e[2])); e2 = (x - u[0] * .4, 2.7, z - u[1] * .4); g.tube((x, 2.6, z), e2, .025, .025, 5, c, cap=False); g.ball((e2[0], 2.62, e2[2]), .12, '#ffe6b8', 1.6, 7, 5); glow((e2[0], 2.5, e2[2]), (.4, .4), DN, WARM, 7); solid('c', x, z, .12); USED.append((x, z))
+    c = DK; g.lathe((x, 0, z), [(.13, 0), (.12, .16), (.06, .26)], 7, c); g.tube((x, .2, z), (x, 3.7, z), .05, .038, 6, c, cap=False); e = (x + u[0] * .8, 3.92, z + u[1] * .8); g.tube((x, 3.66, z), e, .034, .03, 5, c, cap=False); g.lathe((e[0], 3.74, e[2]), [(.26, 0), (.2, .14), (.05, .22)], 9, c); g.ball((e[0], 3.74, e[2]), .14, '#ffe6b8', 1.7, 7, 5); glow((e[0], 3.6, e[2]), (.5, .5), DN, (1, .76, .46), 26); LAMPS.append((e[0], 3.72, e[2])); e2 = (x - u[0] * .4, 2.7, z - u[1] * .4); g.tube((x, 2.6, z), e2, .025, .025, 5, c, cap=False); g.ball((e2[0], 2.62, e2[2]), .12, '#ffe6b8', 1.6, 7, 5); glow((e2[0], 2.5, e2[2]), (.4, .4), DN, WARM, 7); solid('c', x, z, .12); USED.append((x, z))
 def strand(a, b, n=7, cols=('#ffe2a0',), sag=.4, em=1.7, r=.07):   # 전구 줄
     P = [(a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t - sag * 4 * t * (1 - t), a[2] + (b[2] - a[2]) * t) for t in np.linspace(0, 1, n + 1)]; [g.tube(p, q, .012, .012, 3, '#2a2438', cap=False) for p, q in zip(P, P[1:])]; [g.ball((p[0], p[1] - .07, p[2]), r, cols[i % len(cols)], em, 5, 4) for i, p in enumerate(P[1:-1])]; m = P[len(P) // 2]; glow((m[0], m[1] - .2, m[2]), (math.dist(a, b) * .7, .3), DN, WARM if len(cols) == 1 else (1, .7, .55), 1.6 * n / 7)
 def facade(a, d, h, mx=8):   # a 에서 d 쪽으로 쏘아 만나는 건물 벽 위 점
@@ -609,7 +609,7 @@ def _():
         L = ln(q)
         if not L.intersects(wz) or L.length < 5: continue
         for t in np.arange(3.2, L.length - 2, 10.5):
-            k += 1; sd2 = 1 if k % 2 else -1; c, u = on(L, max(1.01, t)); e = PP(c, u, 0, sd2 * (hwof(q) - .55)); kd = ('sedan', 'suv', 'van', 'sedan', 'truck', 'sedan')[k % 6]; P = rect(*e, LEN[kd] + .3, 1.0, yaw(u)); _wz.contains(Point(e)) and big.contains(P) and not zc.intersects(P) and not any(P.intersects(v) for v in CARP) and veh(kd, *e, yaw(u) + (0 if ow(q) or sd2 > 0 else math.pi), CCOL[(k * 5) % 12] if kd != 'van' else '#f6c83c', '', ('#f4f4f0', '#8ac8e8')[k % 2], ('m_west_i_hen', None, 'm_west_i_pizza')[k % 3], y=LOW, force=True)
+            k += 1; sd2 = 1 if k % 2 else -1; c, u = on(L, max(1.01, t)); e = PP(c, u, 0, sd2 * (hwof(q) - .55)); kd = ('sedan', 'suv', 'van', 'sedan', 'truck', 'sedan')[k % 6]; P = rect(*e, LEN[kd] + .3, 1.0, yaw(u)); _wz.contains(Point(e)) and big.contains(P) and not zc.intersects(P) and not any(P.intersects(v) for v in CARP) and veh(kd, *e, yaw(u) + (0 if ow(q) or sd2 > 0 else math.pi), CCOL[((k * 5) % 12) % len(CCOL)] if kd != 'van' else '#f6c83c', '', ('#f4f4f0', '#8ac8e8')[k % 2], ('m_west_i_hen', None, 'm_west_i_pizza')[k % 3], y=LOW, force=True)
     # 큰길 가: 가로등과 나무(내 것으로)
     okb = lambda e, q: _wz.contains(Point(e)) and _ar.contains(Point(e)) and _sd.contains(Point(e)) and free(e, .3) and clear(e, q) and not _zc.contains(Point(e)) and not _sm.contains(Point(e))
     for q in BIGR:
