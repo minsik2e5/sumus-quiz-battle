@@ -48,15 +48,15 @@ def trunk(x, z, h, k, col='#8a6048', lean=0): g.mesh([(x + lean * (y / h) ** 2 +
 TAU = math.pi * 2
 def leafy(x, z, k=1, col=None, seed=0, far=False):   # 둥근 활엽수
     r = random.Random(seed * 7 + 3); col = col or jit(r, *GREEN); h = 1.15 * k; a0 = r.random() * TAU; trunk(x, z, h + .25 * k, k, lean=.05); B = [(0, 1.62, 0, .62), (.44, 1.42, 0, .42), (-.24, 1.48, .40, .44), (-.24, 1.40, -.40, .42), (.06, 2.08, .04, .44)]
-    for i, (a, b, c, q) in enumerate(B[:2 if far else 5]): blob((x + (a * math.cos(a0) - c * math.sin(a0)) * k, b * k, z + (a * math.sin(a0) + c * math.cos(a0)) * k), (q * k * 1.06, q * k * .92, q * k * 1.06), mul(col, r.uniform(.92, 1.12)), 6 if far else 8, 4 if far else 5, seed=seed + i)
+    for i, (a, b, c, q) in enumerate(B[:2 if far else 5]): blob((x + (a * math.cos(a0) - c * math.sin(a0)) * k, b * k, z + (a * math.sin(a0) + c * math.cos(a0)) * k), (q * k * 1.06, q * k * .92, q * k * 1.06), mul(col, r.uniform(.92, 1.12)), 6 if far else 7, 4 if far else 5, seed=seed + i)
     solid('c', x, z, .13); USED.append((x, z))
 def rpine(x, z, k=1, seed=0, lean=None):   # 소나무: 붉은 줄기에 구름 같은 잎
     r = random.Random(seed * 5 + 1); L = (lean if lean is not None else r.uniform(-.35, .35)) * k; h = 2.1 * k; a = r.random() * TAU; ca, sa = math.cos(a), math.sin(a); C2 = lambda t: (x + L * t * t * ca, h * t, z + L * t * t * sa); P = [C2(t) for t in (0, .35, .7, 1)]; [g.tube(p, q, (.12 - i * .025) * k, (.095 - i * .025) * k, 6, '#b06a4c', cap=False) for i, (p, q) in enumerate(zip(P, P[1:]))]
     for i, (t, o, q) in enumerate(((1, 0, .50), (.86, .52, .40), (.80, -.50, .42), (.66, .46, .32))): c = C2(t); b = a + 1.2 + i * 1.1; blob((c[0] + math.cos(b) * o * k, c[1] + (.14 if i == 0 else .06) * k, c[2] + math.sin(b) * o * k), (q * k * 1.1, q * k * .46, q * k * 1.1), mul('#4f9468', r.uniform(.85, 1.2)), 8, 4, seed=seed + i)
     solid('c', x, z, .13); USED.append((x, z))
 def juni(x, z, k=1, seed=0, col='#4fa27c'):   # 향나무: 불꽃 모양
-    r = random.Random(seed + 11); ph = r.random() * TAU; R5 = [(.17, .06), (.34, .32), (.33, .72), (.25, 1.2), (.13, 1.66)]; n = 7; V = [(x + q * k * (1 + .13 * math.sin(3 * i / n * TAU + j * 1.1 + ph)) * math.cos(i / n * TAU + j * .35), y * k, z - q * k * (1 + .13 * math.sin(3 * i / n * TAU + j * 1.1 + ph)) * math.sin(i / n * TAU + j * .35)) for j, (q, y) in enumerate(R5) for i in range(n)] + [(x, 2.02 * k, z)]
-    g.mesh(V, [[j * n + i, j * n + (i + 1) % n, (j + 1) * n + (i + 1) % n, (j + 1) * n + i] for j in range(4) for i in range(n)] + [[4 * n + i, 4 * n + (i + 1) % n, 5 * n] for i in range(n)], mul(col, r.uniform(.85, 1.15)), cell='w_plain0', scale=1.2); solid('c', x, z, .24 * k); USED.append((x, z))
+    r = random.Random(seed + 11); ph = r.random() * TAU; R5 = [(.17, .06), (.345, .38), (.30, .98), (.15, 1.62)]; n = 7; V = [(x + q * k * (1 + .13 * math.sin(3 * i / n * TAU + j * 1.1 + ph)) * math.cos(i / n * TAU + j * .35), y * k, z - q * k * (1 + .13 * math.sin(3 * i / n * TAU + j * 1.1 + ph)) * math.sin(i / n * TAU + j * .35)) for j, (q, y) in enumerate(R5) for i in range(n)] + [(x, 2.02 * k, z)]
+    g.mesh(V, [[j * n + i, j * n + (i + 1) % n, (j + 1) * n + (i + 1) % n, (j + 1) * n + i] for j in range(3) for i in range(n)] + [[3 * n + i, 3 * n + (i + 1) % n, 4 * n] for i in range(n)], mul(col, r.uniform(.85, 1.15)), cell='w_plain0', scale=1.2); solid('c', x, z, .24 * k); USED.append((x, z))
 def boxw(x, z, r=.3, seed=0, col='#7ab862', s=True): blob((x, r * .72, z), (r, r * .86, r), mul(col, .88 + (seed * 37 % 10) * .03), 8, 5, seed=seed); s and solid('c', x, z, r * .85)   # 회양목
 def persim(x, z, k=1, seed=0):   # 감나무: 잎은 몇 장, 감이 주렁주렁
     r = random.Random(seed + 5); trunk(x, z, 1.35 * k, k, '#6e5648'); T3 = []
@@ -281,6 +281,7 @@ def mun(a, b, text, acc, h=2.75):   # 문주: 길 위로 넘어가는 둥근 문
     n = 9; Q = [(-.42 + (L + .84) * i / n, h - .02 + .50 * math.sin(math.pi * i / n)) for i in range(n + 1)]; H = .46
     for (x0, y0), (x1, y1) in zip(Q, Q[1:]): [g.face(v, tint=c, em=e) for v, c, e in (([f.p(x0, y0, .30), f.p(x1, y1, .30), f.p(x1, y1 + H, .30), f.p(x0, y0 + H, .30)], acc, .3), ([f.p(x1, y1, -.30), f.p(x0, y0, -.30), f.p(x0, y0 + H, -.30), f.p(x1, y1 + H, -.30)], acc, .3), ([f.p(x0, y0 + H, .30), f.p(x1, y1 + H, .30), f.p(x1, y1 + H, -.30), f.p(x0, y0 + H, -.30)], mix(acc, '#ffffff', .3), 0), ([f.p(x0, y0, -.30), f.p(x1, y1, -.30), f.p(x1, y1, .30), f.p(x0, y0, .30)], '#ffe6b8', .55))]
     [g.face(v, tint=acc) for v in ([f.p(Q[0][0], Q[0][1], -.3), f.p(Q[0][0], Q[0][1], .3), f.p(Q[0][0], Q[0][1] + H, .3), f.p(Q[0][0], Q[0][1] + H, -.3)], [f.p(Q[-1][0], Q[-1][1], .3), f.p(Q[-1][0], Q[-1][1], -.3), f.p(Q[-1][0], Q[-1][1] + H, -.3), f.p(Q[-1][0], Q[-1][1] + H, .3)])]
+    glow(f.p(L / 2, h - .1, 0), L * .7, .5, 7, (1, .86, .66))
     sg = SG.get((text, acc, '#ffffff', 0)); y = h + .40; w = min(1.9, L * .8); k = Face(a, b)
     for q in (f, k): sg and (q.bar(L / 2 - w / 2, L / 2 + w / 2, y, y + .52, .28, .40, acc, .6, '', sg, 1.05), g.light.append((q.p(L / 2, y + .2, .5), (w, .4), q.n, mix(acc, '#ffffff', .4), 1.2)))
     glow(f.p(L / 2, h + .3, 0), L * .7, .4, 4.5)
