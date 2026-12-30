@@ -1,6 +1,6 @@
 // 좀비 동네(3D 걷는 맛보기): 숨은 좀비 비밀 유지 · 공개 · 잡기 · 스위치 차례로 열림과 막차 · 순간이동 막기 · 재접속 · 판 이어짐
 const { assert, ask, waitFor, sleep, createSession, hostFor, phone, phaseOf, connect, COLORS, URL } = require('./lib');
-const M = require('../public/zt-map.js'), META = require('../public/img/town/town.json'), W = M.world(META);
+const M = require('../public/zt-map.js'), META = require('../public/img/town2/town.json'), W = M.world(META);
 
 // 폰 흉내: 거리표를 따라 목표까지 정해진 속도로 걸음 (벽은 폰이 막으므로 여기서도 slide)
 function body(p) {
@@ -15,7 +15,7 @@ function body(p) {
   p.on('disconnect', () => clearInterval(b.timer)); return b;
 }
 async function room(n, cfg) {
-  const s = await createSession({ first: 'zt', zt: Object.assign({ rounds: 1, time: 90 }, cfg) }), h = await hostFor(s, 'zt'), ps = [];
+  const s = await createSession({ first: 'zt', zt: Object.assign({ rounds: 1, time: 90, tut: 'off' }, cfg) }), h = await hostFor(s, 'zt'), ps = [];
   for (let i = 0; i < n; i++) { const p = await phone('zt', s.pin, '친구' + i, COLORS[i]); p.b = body(p); ps.push(p); } return { s, h, ps };
 }
 
@@ -23,7 +23,7 @@ module.exports = [
   { name: '안내 길: 화살표대로만 걸어도 어디서든 스위치·정류장에 닿음(모서리에 안 걸림)', timeout: 20000, async fn() {
     const Q = M.world(META); Q.setZone(M.zone(30)); let s = 11, n = 0, bad = 0, shut = 0; const r = () => (s = s * 16807 % 2147483647) / 2147483647;
     const T = [...M.SPOTS, ...M.STOPS].filter(q => !Q.out(q.x, q.z, 1)).map(q => { const [x, z] = Q.free(q.x, q.z); return { x, z, f: Q.field([{ x, z }]) }; }); assert.ok(T.length > 18);
-    for (let i = 0; i < 1500; i++) { const [x, z] = Q.free(12 + (r() - .5) * 90, -3 + (r() - .5) * 74); if (Q.out(x, z, .5)) continue; const g = T[i % T.length], d0 = Q.at(g.f, x, z); if (d0 > 9e3) { shut++; continue; } const o = { x, z }, sp = [.0875, .14, .175][i % 3]; let ok = false; n++; for (let k = 0; k < d0 / sp * 1.6 + 60 && !ok; k++) { if (Math.hypot(o.x - g.x, o.z - g.z) < 1) ok = true; else { const q = Q.down(g.f, o.x, o.z); if (q) Q.slide(o, q.x * sp, q.z * sp); } } if (!ok) bad++; }
+    for (let i = 0; i < 1500; i++) { const [x, z] = Q.free(-1 + (r() - .5) * 130, -26 + (r() - .5) * 130); if (Q.out(x, z, .5)) continue; const g = T[i % T.length], d0 = Q.at(g.f, x, z); if (d0 > 9e3) { shut++; continue; } const o = { x, z }, sp = [.0875, .14, .175][i % 3]; let ok = false; n++; for (let k = 0; k < d0 / sp * 1.6 + 60 && !ok; k++) { if (Math.hypot(o.x - g.x, o.z - g.z) < 1) ok = true; else { const q = Q.down(g.f, o.x, o.z); if (q) Q.slide(o, q.x * sp, q.z * sp); } } if (!ok) bad++; }
     assert.ok(n > 1200 && bad / n < .01, `걸림 ${bad}/${n}`); assert.ok(shut < 40, '건물로 막힌 안마당 ' + shut);
   } },
   { name: '숨은 좀비는 그 폰에만 알림 → 공개 → 닿으면 좀비, 순간이동 막힘, 끊겼다 와도 이어짐, 점수·리그', timeout: 90000, async fn() {
@@ -60,8 +60,8 @@ module.exports = [
   } },
 
   { name: '3명부터 시작, 봇과 30명 판·이상한 값에도 멀쩡·멈추기·대기실로, 화면과 동네 파일이 열림', timeout: 50000, async fn() {
-    for (const u of ['/zt', '/ztp', '/zt-host.js', '/zt-play.js', '/zt-map.js', '/zt-3d.js']) assert.equal((await fetch(URL() + u)).status, 200, u);
-    const bin = await fetch(URL() + '/img/town/town.bin', { headers: { 'accept-encoding': 'gzip' } }); assert.equal(bin.status, 200); const tj = await (await fetch(URL() + '/img/town/town.json')).json(), buf = await bin.arrayBuffer(); assert.equal(buf.byteLength, tj.nv * 16 + tj.ni * 2, '동네 파일 크기');
+    for (const u of ['/zt', '/ztp', '/zt-host.js', '/zt-play.js', '/town-map.js', '/zt-map.js', '/zt-3d.js']) assert.equal((await fetch(URL() + u)).status, 200, u);
+    const tj = await fetch(URL() + '/img/town2/town.json'), bin = await fetch(URL() + '/img/town2/b0.bin', { headers: { 'accept-encoding': 'gzip' } }); assert.equal(bin.status, 200); assert.equal((await tj.json()).v, 3, '새 동네 표'); assert.ok((await bin.arrayBuffer()).byteLength > 1e5, '새 동네 칸 파일');
     const { h, ps } = await room(1, { rounds: 3 }), no = await ask(h, 'zt:start'); assert.equal(no.ok, false); assert.ok(/3명/.test(no.error));
     const ros = waitFor(h, 'zt:roster', (l) => l.length === 30); h.emit('zt:bots', 29); await ros; const pl = phaseOf(h, 'zt', (p) => p.phase === 'play', 8000); assert.equal((await ask(h, 'zt:start')).ok, true); const p1 = await pl; assert.equal(p1.swN, 5); assert.ok(p1.zone.r > 50);
     for (const v of [{ k: 'p', v: ['x', null] }, { k: 'd', x: 'a' }, { k: 'p' }, null, 7, { k: 'p', v: [1e9, -1e9, 1] }]) ps[0].emit('zt:a', v);

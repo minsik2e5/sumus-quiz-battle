@@ -7,7 +7,7 @@ function run(N, games) {
   const io = { to: () => ({ emit: (n, d) => { if (n === 'zt:e') evs.push(Object.assign({ at: T }, d)); }, volatile: { emit() {} } }) }; let T = 0;
   const g = make({ io, uid: () => Math.random().toString(36).slice(2, 9), rand: (a, b) => a + Math.random() * (b - a), COLORS: ['#fff'], linked: () => false, inactive: () => false, carryFrom: () => null, activeRedirect: () => null, removeFromPeers() {} });
   for (let k = 0; k < games; k++) {
-    const r = g.newRoom('1', { time: 120, rounds: 3 }); g.rooms.clear(); g.rooms.set('1', r);
+    const r = g.newRoom('1', { time: 120, rounds: 3, tut: 'off' }); g.rooms.clear(); g.rooms.set('1', r);
     const sock = Object.assign({ data: { role: 'zthost', pin: '1' }, join() {} }, quiet); g.setup(sock, (e, f) => { on[e] = f; });
     for (let n = N; n > 0; n -= 30) on['zt:bots'](Math.min(30, n)); on['zt:start'](null, () => {});
     let now = Date.now(), t = 0, last = null; evs = [];
