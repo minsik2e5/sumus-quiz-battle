@@ -82,7 +82,7 @@ module.exports = function createCR(ctx) {
       if (side === win && !p.away && !(p.late && now - p.late < 30000)) { p.rp += PT.win; p.wins++; } p.score += p.rp;
     }
     // 다음 판 목표를 이 반에 맞춤: 도둑이 일찍 끝냈으면 조금 많이, 시간이 모자랐으면 조금 적게 (방이 살아 있는 동안 이어짐)
-    if (why !== 'left') r.adj = Math.max(.4, Math.min(1.6, (r.adj || 1) * (why === 'goal' ? 1.03 + Math.min(.3, (g.endAt - now) / (r.cfg.time * 1000) * .6) : why === 'all' ? .94 : Math.max(.7, Math.min(.98, g.got / g.goal)) ** .6)));
+    if (why !== 'left') r.adj = Math.max(.4, Math.min(1.6, (r.adj || 1) * (why === 'goal' ? 1.03 + Math.min(.3, (g.endAt - now) / (r.cfg.time * 1000) * .6) : why === 'all' ? .88 : Math.max(.7, Math.min(.98, g.got / g.goal)) ** .6)));
     g.sum = { round: g.round, why, win, got: g.got, goal: g.goal, cops: ps.filter(p => p.st === 'c').map(p => p.id), free: ps.filter(free).map(p => p.id), jail: ps.filter(p => p.st === 'j' || p.st === 't').map(p => p.id), n: ps.length, top: ps.slice().sort((a, b) => b.rp - a.rp).slice(0, 3).map(p => ({ id: p.id, pt: p.rp })), pts: ps.map(p => [p.id, p.rp]) };
     r.phase = 'break'; g.nextAt = now + BREAK_MS; game.emitPhase(r); game.emitRoster(r);
   }

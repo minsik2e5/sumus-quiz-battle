@@ -18,7 +18,7 @@
   // 보석·아지트 자리: 이름 붙은 자리(town-map.js) + 광장 안 몇 곳. 판마다 놀이 구역 안에서 서로 먼 곳을 고름
   const at = (x, z, n) => ({ x, z, n }), P = T.PLACES;
   const SPOTS = ['hosp', 'bakery', 'bowl', 'carpark', 'carwash', 'post', 'gateS', 'gateN', 'gateE', 'gateW', 'stage', 'maze', 'playP', 'court', 'nonghyup', 'bank', 'market', 'marketN', 'north', 'food', 'foodW', 'nwAlley', 'west', 'restW'].map(k => P[k]).concat([
-    at(-44.3, -33.3, '정자 옆'), at(-44.3, -47.4, '꽃밭 옆'), at(-22.9, -57.6, '덩굴 쉼터'), at(-1.8, -8.4, '물결 마당'), at(-56.6, -64.5, '광장 북서쪽 입구'), at(-3.2, -63.3, '광장 북동쪽 입구'), at(-60.3, -13, '광장 남서쪽 입구'), at(-7.5, -19.8, '매점 앞')]);
+    at(-44.3, -33.3, '정자 옆'), at(-44.3, -47.4, '꽃밭 옆'), at(-22.9, -57.6, '덩굴 쉼터'), at(-1.8, -8.4, '남동쪽 상가'), at(-56.6, -64.5, '포장마차 앞'), at(-3.2, -63.3, '북동쪽 건널목'), at(-60.3, -13, '꽃집 앞'), at(-8.2, -16.2, '물결 마당')]);
   const COPS = P.police;   // 경찰이 10초 기다리는 곳
   // 도둑이 흩어져 시작하는 곳(광장 둘레)
   const HIDES = ['gateN', 'gateE', 'gateW', 'maze', 'playP', 'court', 'stage', 'fountain'].map(k => P[k]).concat(SPOTS.slice(24, 27));
