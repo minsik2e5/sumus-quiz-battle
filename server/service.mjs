@@ -50,6 +50,7 @@ import { settleDungeonRecords, dungeonBoardsView, dungeonLastView } from './dung
 import packageInfo from '../package.json' with { type: 'json' };
 import { grantBait, reelView, reelCast, reelLand, reelSell, reelCoins, reelSpend, reelSeaPet, reelRodUp } from './reel.mjs';
 import { blankStart, blankFinish, blankView } from './blank.mjs';
+import { listenHome, listenList, listenItem, listenAnswer, listenOpen, listenDone, listenSave, listenSwitch, listenTable } from './listen.mjs';
 import { rememberGramBest } from './titles-3.mjs';
 import { rangeCounts, rememberRangeBest, keepTimingLastWeek } from './titles-4.mjs';
 import { grantTimingPlay, timingView, timingPing, timingStart, timingFinish, timingBoard, timingLine, dailyConfig, dailyTeacherView, setDaily, timingDailyBoard } from './timing.mjs';
@@ -1439,7 +1440,7 @@ async function serviceRoutes(state, method, path, body, token, options = {}) {
     } else if (process.env.AUTH_PROVIDER === 'supabase') {
       const result = await supabaseLogin(username, password); p = result.profile; supabaseAccessToken = result.accessToken;
       const old = state.profiles.find(x => x.id === p.id);
-      if (old) { const style = Object.fromEntries(['avatar_key', 'avatar_accessory', 'avatar_frame', 'avatar_title', 'titles_seen', 'pets', 'points_spent', 'purchases', 'attendance', 'gacha', 'lucky', 'chance', 'chance_live', 'bonus', 'streak_guard', 'games', 'claw', 'reel', 'hunt', 'blank', 'timing', 'yabawi'].filter(k => old[k]).map(k => [k, old[k]])); Object.assign(old, p, style); p = old; }
+      if (old) { const style = Object.fromEntries(['avatar_key', 'avatar_accessory', 'avatar_frame', 'avatar_title', 'titles_seen', 'pets', 'points_spent', 'purchases', 'attendance', 'gacha', 'lucky', 'chance', 'chance_live', 'bonus', 'streak_guard', 'listen', 'games', 'claw', 'reel', 'hunt', 'blank', 'timing', 'yabawi'].filter(k => old[k]).map(k => [k, old[k]])); Object.assign(old, p, style); p = old; }
       else state.profiles.push(p);
     } else {
       p = localProfile;
@@ -1577,6 +1578,7 @@ async function serviceRoutes(state, method, path, body, token, options = {}) {
       idle_students: teacher && selectedSchool ? idleStudents(state, competition, selectedSchool, now) : null,
       league: teacher ? null : leagueView(competition, p),
       rewards: teacher ? null : { attendance: attendanceView(p, now), gacha: gachaView(p), lucky: luckyView(p, now), rps: rpsFor(state, p, now), yabawi: yabawiView(p, now), market_open: marketOpen(state), bot: botView(p, now), monster: monsterView(p, now, monsterContext(state, p)), match: matchView(p, now, gameWeekKey(now)), wall: wallView(p, now), sudoku: sudokuView(p, now), arena: arenaView(p, now), reel: reelView(p, now), hunt: huntView(p, now), claw: clawView(p, now), runner: runnerView(p, now, runnerCtx(state, p)), timing: timingView(p, now, dailyConfig(state, now)), blank: p.role === 'student' ? blankView(p, now) : null },
+      listen: teacher ? null : listenHome(state, p), // V13.269 듣기 카드(열린 자료가 있는 고등부만)
       care: teacher ? null : careView(p, lastActiveBefore(state, p, now), now, activePetKey(state, p.id)),
       push: teacher ? null : pushView(state, p),
       notice: teacher ? null : pickNotice(noticeFor(state, p, studentSchool, now), p, now, NOTICE_SHOW_DAYS), // V13.260 여러 명 처리 공지(학생 프로필 칸)도
@@ -2274,6 +2276,27 @@ async function serviceRoutes(state, method, path, body, token, options = {}) {
     if (result.paid) logActivity(p, 'blank', `빈칸영작 ${result.group} Step ${result.step}`);
     return { ...result, points_balance: coinBalance(state, p), stats: stats(state, p) };
   }
+  // V13.269 듣기(고등, server/listen.mjs): 목록 · 문항은 GET, 답 내기 · 정답 보기 · 끝내기는 그 학생 기록 한 칸만 고친다.
+  if (path === '/listen' && method === 'GET') { requireRole(p, 'student'); return listenList(state, p); }
+  if (path === '/listen/item' && method === 'GET') { requireRole(p, 'student'); return listenItem(state, p, body); }
+  if (path === '/listen/answer' && method === 'POST') { requireRole(p, 'student'); return listenAnswer(state, p, body); }
+  if (path === '/listen/open' && method === 'POST') { requireRole(p, 'student'); return listenOpen(state, p, body); }
+  if (path === '/listen/done' && method === 'POST') {
+    requireRole(p, 'student');
+    const { first, ...result } = listenDone(state, p, body);
+    if (first) logActivity(p, 'listen', `듣기 ${result.set.title} ${result.item.label}`);
+    return result;
+  }
+  // 선생님: 결과표(맡은 학교의 고등부 학생만) · 자료 등록과 열기/닫기(관리자만, server/teacher-roles.mjs).
+  if (path === '/teacher/listen' && method === 'GET') {
+    requireRole(p, 'teacher');
+    const schools = teacherAllSchools(state, p), scope = str(body?.school, 80);
+    if (scope && scope !== 'all' && !schools.some(s => s.id === scope)) fail('맡은 학교의 결과만 볼 수 있어요.', 403);
+    const mine = schools.filter(s => s.division === 'high' && (!scope || scope === 'all' || s.id === scope));
+    return listenTable(state, state.profiles.filter(x => x.role === 'student' && x.active && !x.preview_owner_id && x.division === 'high' && mine.some(s => sameSchool(x, s))), { set: str(body?.set, 12) });
+  }
+  if (path === '/teacher/listen/save' && method === 'POST') { requireRole(p, 'teacher'); return listenSave(state, body); }
+  if (path === '/teacher/listen/switch' && method === 'POST') { requireRole(p, 'teacher'); return listenSwitch(state, body, options.listenStored); }
   // V13.149 짝 맞추기(server/games.mjs). 단어는 몬스터전처럼 내 학교 · 학년의 범위에서. (V13.150: 혼자 단어 낚시는 놀이터 손맛 낚시로 바뀌었다)
   if (path === '/games/match/start' && method === 'POST') {
     requireRole(p, 'student');

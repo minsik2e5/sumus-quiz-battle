@@ -15,3 +15,6 @@ cloudflare-v13143/
 
 # V13.243 테스트 앱 빌드 표시(deploy-test가 배포 때만 만듦)
 public/test-build.json
+
+# V13.269 듣기 자료(시험 음원 · 정답)는 공개 저장소에 넣지 않는다
+*.listen

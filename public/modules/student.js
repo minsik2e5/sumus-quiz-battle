@@ -624,6 +624,8 @@ function starPracticeButton(A, cls = '') {
   return `<button type="button" class="star-practice-v1376 ${cls}" data-star-practice="true"><span class="star-practice-mark" aria-hidden="true">${uiArt('star-word')}</span><span><small>어려운 단어 모음</small><strong>★ ${n}개 모아서 연습</strong></span><b>${icon('arrow')}</b></button>`;
 }
 // V13.177 빈칸영작은 중등 학생에게만 보인다(고등은 카드를 숨긴다).
+// V13.269 듣기 카드: 선생님이 자료를 연 고등부 학생만(server/listen.mjs listenHome).
+export const listenVisible = A => A.data?.profile?.role === 'student' && Number(A.data.listen?.total) > 0;
 export const blankVisible = A => A.data?.profile?.role === 'student' && A.data.profile.division === 'middle';
 // V13.196 YBM은 Step 3 빈칸이 더 많지 않고 자리만 달라서 안내가 다르다.
 const blankStepHint = (set, step) => set.key === 'ybm-park' && step === 3 ? '다른 자리 빈칸을 써요' : BLANK_STEP_HINT[step];
@@ -711,7 +713,7 @@ function studyHub(A) {
   const line = studyHubProgress(A);
   return `<div class="page-heading study-simple-heading premium-page-heading"><h1>학습</h1></div>
   ${studyDailyCard(A)}
-  <div class="study-hub-grid study-hub-simple study-hub-tidy-v13251${blankVisible(A) ? ' three' : ''}">
+  <div class="study-hub-grid study-hub-simple study-hub-tidy-v13251${blankVisible(A) || listenVisible(A) ? ' three' : ''}">
     <button class="study-hub-card vocab" data-study="vocab">
       <span class="study-hub-icon">${artOr('study-vocab', icon('practice'), 'hub-art')}</span>
       <div><h2>단어 학습</h2><small class="study-hub-progress">${esc(line.vocab)}</small></div>
@@ -725,6 +727,11 @@ function studyHub(A) {
     ${blankVisible(A) ? `<button class="study-hub-card blank" data-study="blank">
       <span class="study-hub-icon">${artOr('study-blank', icon('exam'), 'hub-art')}</span>
       <div><h2>빈칸영작</h2><small class="study-hub-progress">${esc(line.blank)}</small></div>
+      <span class="study-hub-arrow">${icon('arrow')}</span>
+    </button>` : ''}
+    ${listenVisible(A) ? `<button class="study-hub-card listen" data-study="listen">
+      <span class="study-hub-icon">${icon('sound')}</span>
+      <div><h2>듣기</h2><small class="study-hub-progress">${A.data.listen.done ? `끝낸 문항 ${num(A.data.listen.done)}/${num(A.data.listen.total)}` : '연습지와 함께 들어요'}</small></div>
       <span class="study-hub-arrow">${icon('arrow')}</span>
     </button>` : ''}
   </div>

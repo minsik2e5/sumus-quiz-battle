@@ -124,7 +124,7 @@ export async function runTeacherClassResultsChecks(assert, expectStatus) {
   assert(teacher.includes('<h3>미리보기</h3>') && teacher.includes('previewHtml(A)') && teacher.includes('<h3>진행 중</h3>') && teacher.includes('function nowList(A)') && teacher.includes('반 대항전') && teacher.includes('classLeaguePanel(A.data.class_league)')
     && teacher.includes('<h3>그 밖에</h3>') && ['공지', '코인 선물', '학습 보상 이벤트', '10초 맞추기'].every(t => teacher.includes(`<span>${t}</span>`)), 'V13.261 오른쪽: 문제 예시 미리보기 · 진행 중(시험 · 반 대항전 · 대회) · 그 밖에(공지 · 코인 선물 · 학습 보상 이벤트 · 10초 맞추기)');
   // 결과
-  assert(teacher.includes("[['results', '시험 · 과제별'], ['results-flow', '학생별 흐름']]") && teacher.includes('data-action="export-results"') && teacher.includes('${grammarPage(A)}') && teacher.includes('grammar: resultsFlow'),
+  assert(teacher.includes("[['results', '시험 · 과제별'], ['results-flow', '학생별 흐름'], ['results-listen', '듣기']]") && teacher.includes('data-action="export-results"') && teacher.includes('${grammarPage(A)}') && teacher.includes('grammar: resultsFlow'),
     'V13.261 결과: 시험 · 과제별 / 학생별 흐름 탭, 오른쪽 위 [내보내기](예전 내보내기 그대로), 어법·어휘 분석은 학생별 흐름 탭으로');
   assert(res.includes("'/teacher/results?school='") && res.includes("'/teacher/results/'") && res.includes('이번 주') && res.includes('지난주') && res.includes('반 평균 흐름') && res.includes('많이 틀린 단어') && res.includes('rs-bar') && res.includes('걸린 시간') && res.includes('data-rs-cheer') && res.includes('응원 코인'),
     'V13.261 결과 화면: 왼쪽 시험 목록(이번 주 · 지난주) · 응시 · 평균 · 반 평균 흐름 · 많이 틀린 단어 · 결과표(점수 막대 · 맞힌 수 · 걸린 시간 · 미응시 줄 응원 코인)');

@@ -35,6 +35,7 @@ export const PRUNE_RULES = {
   profiles: { kind: 'keep', label: '학생 계정 · 펫 · 코인 · 칭호', note: '안쪽 목록(출석 · 뽑기 기록)은 tidyProfileLogs가 개수 상한으로 줄인다.' },
   examAttempts: { kind: 'keep', label: '시험 응시', note: '성적. 선생님이 보관 파일을 받은 뒤 하는 수동 정리만(storage-trim.mjs).' },
   examAttemptArchive: { kind: 'keep', label: '다시 보게 한 시험의 옛 응시', note: '성적 기록.' },
+  listenSets: { kind: 'keep', label: '듣기 자료 목록', note: '선생님이 올린 것. 20개 상한(server/listen.mjs).' },
   exams: { kind: 'keep', label: '시험', note: '선생님이 만든 것.' },
   grammarProgress: { kind: 'keep', label: '문법 진도', note: '학생 학습 결과.' },
   meaningAliases: { kind: 'keep', label: '허용 뜻', note: '선생님이 정한 것.' },

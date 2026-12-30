@@ -140,6 +140,8 @@ const server = http.createServer(async (req, res) => {
       delete result._parties;
       // V13.230 펫 아레나 친구 대전 방(입장표 · 펫 목록)도 Cloudflare에만 있다.
       delete result._arenas;
+      // V13.269 듣기 음원 보관함도 Cloudflare에만 있다.
+      delete result._listen;
       res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' }); res.end(JSON.stringify(result)); return;
     }
     if (req.method !== 'GET' && req.method !== 'HEAD') { res.writeHead(405); res.end(); return; }
