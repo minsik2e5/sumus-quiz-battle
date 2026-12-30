@@ -102,6 +102,8 @@ def pane(x, z, w, h, lit, fr, R, sty=None, one=False):   # 유리 한 칸 + 속
     if sty == 'plant': cyl(x + w * .5, .24, z, .05, .08, '#c8683c', .06); [ball(x + w * .5 + R.uniform(-.09, .09), .24, z + .14 + R.uniform(0, .12), .05, '#4a9a50') for _ in range(9)]
     if not lit:   # 유리에 비친 저녁 하늘
         gm = bpy.data.materials.new('gl'); gm.use_nodes = True; t = gm.node_tree; o = t.nodes['Material Output']; t.nodes.remove(t.nodes['Principled BSDF']); a = t.nodes.new('ShaderNodeBsdfTransparent'); e = t.nodes.new('ShaderNodeEmission'); mx = t.nodes.new('ShaderNodeMixShader'); mx.inputs[0].default_value = .62; g = t.nodes.new('ShaderNodeTexGradient'); mp = t.nodes.new('ShaderNodeMapping'); tc = t.nodes.new('ShaderNodeTexCoord'); cr = t.nodes.new('ShaderNodeValToRGB'); mp.inputs['Rotation'].default_value = (0, math.radians(R.uniform(60, 80)), 0); mp.inputs['Scale'].default_value = (1 / max(w, h), 1, 1 / max(w, h)); L = t.links; L.new(tc.outputs['Object'], mp.inputs[0]); L.new(mp.outputs[0], g.inputs[0]); L.new(g.outputs[0], cr.inputs[0]); cr.color_ramp.elements[0].color = (*lin('#38408c'), 1); cr.color_ramp.elements[1].color = (*lin('#8f9ad8'), 1); L.new(cr.outputs[0], e.inputs[0]); L.new(a.outputs[0], mx.inputs[1]); L.new(e.outputs[0], mx.inputs[2]); L.new(mx.outputs[0], o.inputs[0]); me = bpy.data.meshes.new('p'); me.from_pydata([(0, 0, 0), (w, 0, 0), (w, 0, h), (0, 0, h)], [], [(0, 1, 2, 3)]); obj(me, gm, (x, .1, z))
+def veil(x, z, w, h, col, k, e, y=.05):   # 빛깔 있는 얇은 유리
+    q = bpy.data.materials.new('v'); q.use_nodes = True; t = q.node_tree; o = t.nodes['Material Output']; t.nodes.remove(t.nodes['Principled BSDF']); a = t.nodes.new('ShaderNodeBsdfTransparent'); b = t.nodes.new('ShaderNodeEmission'); b.inputs[0].default_value = (*lin(col), 1); b.inputs[1].default_value = e; m = t.nodes.new('ShaderNodeMixShader'); m.inputs[0].default_value = k; t.links.new(a.outputs[0], m.inputs[1]); t.links.new(b.outputs[0], m.inputs[2]); t.links.new(m.outputs[0], o.inputs[0]); box(x, y, z, w, .004, h, q)
 def frame(x, z, w, h, fr, n, t=.035, y=.0, d=.1):   # 바깥 틀 + 세로 살
     m = mat(FR[fr], .4); box(x, y, z, w, d, t, m, .008); box(x, y, z + h - t, w, d, t, m, .008); box(x, y - .003, z, t, d, h, m, .008); box(x + w - t, y - .003, z, t, d, h, m, .008)
     for i in range(1, n): box(x + w * i / n - t * .45, y + .03 + .02 * (i % 2), z, t * .9, .05, h, m, .006)
@@ -110,9 +112,10 @@ def window(name, w, h, n, fr, lit, seed):
     for i in range(n): pane(w * i / n + .03, .03, w / n - .06, h - .06, lit, fr, R, st if R.random() < .6 else None)
     shot(name, w, h, 200, [(.03, .03, w - .06, h - .06)] if lit else ())
 def grid(name, blue, lit, seed):   # 유리벽 두 칸 × 두 칸
-    R = random.Random(seed); w, h = 1.1, 1.12; fr = '#dfe6ea' if blue else '#3a4650'; m = mat(fr, .35)
-    for l in range(2): room(0, l * h / 2 + .1, w, h / 2 - .1, lit[l], R, 1.1); box(0, .05, l * h / 2, w, .05, .1, mat('#7fb0d0' if blue else '#4a5868', .2))
+    R = random.Random(seed); w, h = 1.1, 1.12; fr = ['#3a4650', '#dfe6ea', '#3f7ea8'][blue]; m = mat(fr, .35)
+    for l in range(2): room(0, l * h / 2 + .1, w, h / 2 - .1, lit[l], R, 1.1); box(0, .05, l * h / 2, w, .05, .1, mat(['#4a5868', '#7fb0d0', '#4ab0d8'][blue], .2))
     for l in range(2): [pane(w * i / 2 + .02, l * h / 2 + .1, w / 2 - .04, h / 2 - .12, lit[l], 'w', R, 'plain' if R.random() < .6 else 'blind') for i in range(2)]
+    blue == 2 and [veil(w * i / 2 + .02, l * h / 2 + .1, w / 2 - .04, h / 2 - .12, '#2fb4e0' if not lit[l] else '#a8f0e8', .72 if not lit[l] else .22, .62) for i in range(2) for l in range(2)]
     for i in range(3): box(i * w / 2 - .018, 0, 0, .036, .1, h, m, .008)
     for l in range(3): box(0, .01, l * h / 2 - .014, w, .08, .028, m, .006); box(0, .01, l * h / 2 + .09, w, .08, .02, m, .006)
     shot(name, w, h, 183, [(.02, l * h / 2 + .11, w - .04, h / 2 - .13) for l in range(2) if lit[l]])
@@ -133,7 +136,7 @@ if GROUP == 'win':
     for fr in 'wgt':
         for i in range(3): job(f'a_{fr}1{i}', window, .64, .56, 2, fr, 1, 20 + i + ord(fr)); job(f'b_{fr}1{i}', window, 1.5, .56, 4 if i % 2 else 3, fr, 1, 40 + i + ord(fr))
         for i in range(2): job(f'a_{fr}0{i}', window, .64, .56, 2, fr, 0, 60 + i + ord(fr)); job(f'b_{fr}0{i}', window, 1.5, .56, 4 if i % 2 else 3, fr, 0, 80 + i + ord(fr))
-    for b in (0, 1):
+    for b in (0, 1, 2):   # 0 어두운 틀 · 1 흰 틀 · 2 청록 유리
         for i, l in enumerate([(1, 1), (1, 0), (0, 1), (0, 0)]): job(f'g_{b}{i}', grid, b, l, 7 + i + b * 9)
     for i in range(4): job(f'p_1{i}', aptwin, 1, i + 1)
     for i in range(3): job(f'p_0{i}', aptwin, 0, i + 11)
