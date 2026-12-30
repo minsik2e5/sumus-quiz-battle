@@ -14,9 +14,10 @@ module.exports = function createCR(ctx) {
   const misty = (g, p, now) => g.fog.some(f => now < f.end && dist(f, p) < V.smokeR);
   const hot = (g, now) => g.sub === 'hunt' && g.endAt - now < RUSH;
 
-  /** 그 사람 폰에만: 자리와 내 형편. 바뀔 때마다 보냄 */
+  /** 그 사람 폰에만: 내 형편. 서버가 자리를 옮겼으면 me(폰이 그 자리로 감), 아니면 e 의 k: 'my'(자리·보던 쪽은 그대로) */
   function me(r, p, now = Date.now()) {
-    B.me(p, { st: p.st, jw: p.jw >= 0 && r.g.jw[p.jw] ? r.g.jw[p.jw].c : -1, slow: p.slow ? 1 : 0, safe: Math.max(0, p.safe - now), smoke: p.smokes, wh: Math.max(0, p.wh - now), hold: Math.max(0, p.stun - now), auto: p.st === 'j' && !p.autoed ? Math.max(0, p.jailAt + V.autoMs - now) : 0 });
+    const o = { st: p.st, jw: p.jw >= 0 && r.g.jw[p.jw] ? r.g.jw[p.jw].c : -1, slow: p.slow ? 1 : 0, safe: Math.max(0, p.safe - now), smoke: p.smokes, wh: Math.max(0, p.wh - now), hold: Math.max(0, p.stun - now), auto: p.st === 'j' && !p.autoed ? Math.max(0, p.jailAt + V.autoMs - now) : 0 };
+    if (p.epS !== p.ep) { p.epS = p.ep; B.me(p, o); } else game.toPlayer(p, 'e', Object.assign({ k: 'my' }, o));
   }
   const fresh = (p) => Object.assign(p, { st: 'h', jw: -1, on: -1, pw: 0, turnAt: 0, jailAt: 0, jailT: 0, jail: false, autoed: false, safe: 0, smokes: 1, wh: 0, guardT: 0, offT: 0, slow: false, tapE: 0, close: 0, nearAt: 0, cd: 0, dashEnd: 0, stun: 0, rp: 0, late: false, away: false, goneAt: 0, freeAt: 0, ai: null });
   const map = (r) => r.g.w || (r.g.w = C.world(B.META));
@@ -47,7 +48,7 @@ module.exports = function createCR(ctx) {
     const th = L.filter(p => p.st === 'h');
     // 보석·아지트: 놀이 구역 안에서. 아지트 둘은 파출소·감옥에서 멀고 서로도 멀게
     g.ok = C.SPOTS.map((s, i) => i).filter(i => !g.w.out(C.SPOTS[i].x, C.SPOTS[i].z, 2)); const fp = g.w.field([C.COPS]), far = g.ok.map(i => { const s = C.SPOTS[i]; return { i, s, v: Math.min(50, g.w.at(fp, s.x, s.z)) + Math.min(34, C.fromJail(s.x, s.z)) * 1.2 + rand(0, 22) }; }).sort((a, b) => b.v - a.v);
-    const d1 = far[0], d2 = far.slice(1).map(q => ({ q, v: q.v + Math.min(50, dist(q.s, d1.s)) * 1.3 })).sort((a, b) => b.v - a.v)[0].q; g.den = [d1.i, d2.i]; g.dens = g.den.map(i => { const s = C.SPOTS[i], [x, z] = g.w.free(s.x, s.z); return { x, z, f: null }; });
+    const d1 = far[0], d2 = far.slice(1).map(q => ({ q, v: q.v + Math.min(50, dist(q.s, d1.s)) * 1.3 })).sort((a, b) => b.v - a.v)[0].q; g.den = [d1.i, d2.i]; g.dens = g.den.map(i => { const s = C.SPOTS[i], [x, z] = g.w.free(s.x, s.z); return { x, z, f: null }; }); g.w.dens = g.dens;
     Object.assign(g, { sub: 'hide', at: now, goAt: now + V.hideMs, endAt: now + r.cfg.time * 1000, got: 0, goal: C.goal(th.length, cs.size, r.cfg.time, r.adj || 1), jw: [], tint: Math.floor(rand(0, 6)), last: -1, fog: [], pings: [], seen: new Map(), pwJ: 0, knock: 0, shook: 0, sum: null, F: { at: 0, c: null, tg: new Map(), ass: 0, gate: null } });
     const J = B.apart(g.w, g.ok.filter(i => !g.den.includes(i)).map(i => Object.assign({ i }, C.SPOTS[i])), C.jewels(th.length)), pool = g.ok.filter(i => !g.den.includes(i)); J.forEach((k, a) => lay(r, a, pool[k]));
     B.gather(r, ps.filter(p => p.st === 'c'), C.COPS, 1.0);
@@ -201,7 +202,7 @@ module.exports = function createCR(ctx) {
     pub: (p) => ({ st: p.st, score: p.score, jewels: p.jewels, saves: p.saves, catches: p.catches, away: !!p.away }),
     phaseExtra(r) {
       const g = r.g, now = Date.now(), ps = all(r), live = r.phase === 'play' && g.sub !== 'tut' && !!g.jw;
-      return { round: g.round || 0, rounds: r.cfg.rounds, sub: g.sub || '', tut: B.tut.pub(r, now), zone: g.zone || C.zone(ps.filter(here).length), left: live ? Math.max(0, g.endAt - now) : 0, goIn: g.sub === 'hide' ? Math.max(0, g.goAt - now) : 0, rush: RUSH,
+      return { round: g.round || 0, rounds: r.cfg.rounds, sub: g.sub || '', tut: B.tut.pub(r, now), zone: g.zone || C.zone(ps.filter(here).length), left: live ? Math.max(0, g.endAt - now) : 0, revealIn: g.sub === 'hide' ? Math.max(0, g.goAt - now) : 0, rush: RUSH,
         got: g.got || 0, goal: g.goal || 0, jw: (g.jw || []).map(j => [+j.x.toFixed(2), +j.z.toFixed(2), j.c, j.st, j.by || '', j.i]), den: (g.den || []), dens: (g.dens || []).map(o => [+o.x.toFixed(2), +o.z.toFixed(2)]),
         n: { c: ps.filter(cop).length, h: ps.filter(free).length, j: ps.filter(p => !p.away && (p.st === 'j' || p.st === 't')).length }, sum: r.phase === 'break' ? g.sum : null, nextIn: r.phase === 'break' ? Math.max(0, g.nextAt - now) : 0 };
     },

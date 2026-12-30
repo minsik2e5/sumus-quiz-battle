@@ -40,6 +40,7 @@ node check.mjs <일거리 폴더> <일거리>/out/town.json            # 「뚫�
 | 4 | `pack.py` | 쓴 조각만 `p0`·`p1`…(2048²)로 모으고 되풀이 땅 무늬를 만듦 |
 | 5 | `light.py face·ground` | 면마다 모서리 빛, 땅 빛 지도 |
 | 5½ | `denoise.py` | 땅 빛 지도의 잡음 지우기(블렌더 Denoise). `light` 단계 끝에 저절로 |
+| 5¾ | `relight.py <구운 폴더> <새로 세운 폴더>` | 간판 글자·작은 소품만 바꿨을 때 구운 빛을 옮겨 씀(다시 안 구움). 그다음 `make.sh <새 폴더> out` |
 | 6 | `export.py` | 색 × 빛 → `town.bin` · `town.json` · `lm.webp` |
 | 7 | `routes.mjs` | 저절로 걷는 길·친구들 길을 새 땅 위에서 만듦 |
 
