@@ -51,3 +51,8 @@ export const sudokuTime = ms => { const s = Math.max(0, Math.floor(Number(ms || 
 
 // 숫자마다 다른 음(화면 소리): 도 레 미 솔 라 도 레 미 솔. 어떤 순서로 눌러도 어울린다. sd-note(도)를 몇 배로 낼지.
 export const noteRate = d => 2 ** ([0, 2, 4, 7, 9, 12, 14, 16, 19][d - 1] / 12);
+
+// V13.270 손가락은 누르는 동안 조금 미끄러진다. slipped: 칸 크기의 3/4도 못 민 것은 여러 칸 고르기가 아니다.
+// grazed: 두 칸만 잠깐(0.22초 안) 스친 것도 처음 누른 칸을 누른 것으로 본다.
+export const slipped = (dx, dy, cell) => Math.hypot(dx, dy) < cell * .75;
+export const grazed = (cells, ms) => cells <= 2 && ms < 220;
