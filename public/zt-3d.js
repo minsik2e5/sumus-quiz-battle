@@ -177,7 +177,7 @@ export async function openTown(canvas, o = {}) {
 export const WL = [   // k = 물건이 보이는 거리(크기 × k) · fog = 안개 끝 · bud, dr = 한 장면 세모·그리기 한도(넘으면 k 와 안개를 스스로 줄임) · near, far = 캐릭터를 촘촘하게 / 아주 단순하게 그리는 거리 · glow = 빛 번짐이 보이는 거리
   { k: 44, fog: 48, bud: 76e3, dr: 38, near: 0, far: 6.5, glow: 28 }, { k: 78, fog: 74, bud: 143e3, dr: 58, near: 5, far: 12, glow: 46 }, { k: 120, fog: 100, bud: 238e3, dr: 88, near: 10, far: 20, glow: 70 }];
 const SKYG = `uniform vec3 uS[5]; vec3 skyC(float e){ vec3 c = mix(uS[0], uS[1], smoothstep(-.02, .075, e)); c = mix(c, uS[2], smoothstep(.05, .20, e)); c = mix(c, uS[3], smoothstep(.16, .46, e)); return mix(c, uS[4], smoothstep(.42, 1., e)); }\n`;
-const MOOD = 'c *= mix(vec3(.92, .88, .98), vec3(1.03, 1.01, .98), smoothstep(.02, .50, dot(c, vec3(.3, .55, .15))));';   // 그늘은 보랏빛으로 가라앉고 불빛 닿은 데는 따뜻하게
+const MOOD = 'c *= mix(vec3(.74, .66, .92), vec3(1.06, 1.03, .98), smoothstep(.02, .50, dot(c, vec3(.3, .55, .15))));';   // 그늘은 보랏빛으로 가라앉고 불빛 닿은 데는 따뜻하게
 const OUTC = '\n { vec3 x = max(c - .58, 0.); c = min(c, .58) + x / (1. + x * 1.75); } gl_FragColor = vec4(pow(max(c, 0.), vec3(.4545)), 1.); }';
 /** 앞 값과의 차이로 적힌 파일 B 에서 [꼭짓점 at 부터 nv 개, 색인 it 부터 ni 개]를 풂 (export.py 의 Pack 과 짝). N = 파일 속 꼭짓점 수. 일꾼(Worker)에서 돌므로 바깥 이름을 쓰지 않음 */
 function unpack(B, N, at, nv, it, ni, Q) {

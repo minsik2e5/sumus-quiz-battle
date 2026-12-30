@@ -14,6 +14,7 @@ dirv = lambda a, b: (lambda l: ((b[0] - a[0]) / l, (b[1] - a[1]) / l))(math.hypo
 _z = json.load(open(HERE + '/zones.json')); PLAY = Polygon([wp(*p) for p in _z['play']]); ZONE = {k: Polygon([wp(*q) for q in p]).buffer(0) for k, p in _z['zones']}; FULL = sbox(*_z['area']); ONLY = os.environ.get('ONLY', ''); CROP = os.environ.get('CROP', '')
 def _sq(b, m): cx, cz = (b[0] + b[2]) / 2, (b[1] + b[3]) / 2; h = max(b[2] - b[0], b[3] - b[1]) / 2 + m; return sbox(cx - h, cz - h, cx + h, cz + h)
 AREA = _sq([v for p in (CROP.split(',')[:2], CROP.split(',')[2:]) for v in wp(*map(float, p))], 0) if CROP else _sq(ZONE[ONLY].bounds, 10) if ONLY else FULL; ONLY = ONLY or ('crop' if CROP else '')
+PLAY = PLAY.intersection(AREA.buffer(-1.8)) if os.environ.get('EDGE') else PLAY   # EDGE=1: 잘라 만든 맵도 걸어 다닐 수 있게 가장자리를 울타리로 막음
 from shapely.prepared import prep; _hp = prep(PLAY.buffer(.6)); HERO = lambda x, z: _hp.contains(Point(x, z)); D['B'] = [b for b in D['B'] if AREA.intersects(Polygon(b['P']).buffer(0))]
 FP = [Polygon(b['P']).buffer(0) for b in D['B']]; BLD = unary_union(FP)
 # ── 글자(벽에 튀어나온 진짜 글자): 블렌더 글꼴 → 면 ──
