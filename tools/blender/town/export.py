@@ -12,6 +12,9 @@ enc = lambda v: (np.clip(v / GAIN, 0, 1) ** (1 / 2.2) * 255 + .5).astype(np.uint
 KN, TOP = .75, float(os.environ.get('TOP', 1.35))
 def tone(v):   # 아주 밝은 데는 눌러 줌: 좁은 골목에 등이 몰려도 하얗게 날아가지 않게, 색은 그대로 두고 밝기만 TOP 까지
     v = v * EX; v = v / (1 + .22 * np.maximum(0, v - .8)); m = v.max(-1, keepdims=True); return v * np.where(m > KN, (KN + (TOP - KN) * (1 - np.exp(-(m - KN) / .9))) / np.maximum(m, 1e-6), 1)
+def twin():   # 글자·그림 판과 똑같은 자리에 겹친 민무늬 면(간판 상자 옆면…)은 뺌: 깊이가 같아 글자가 묻힘
+    k = np.sort((np.round(P * 200).astype(np.int64) + (1 << 20)) @ np.array([1 << 42, 1 << 21, 1]), 1); fl = np.array([n == 'flat' for n in names])[C]; h = k @ np.array([1, 1000003, 998244353, 1315423911]); return ~(fl & np.isin(h, h[~fl]))
+ok = twin(); print('겹쳐서 뺀 면', int((~ok).sum())); P, N, U, C, T, E, tri, L = [v[ok] for v in (P, N, U, C, T, E, tri, L)]
 L = L.copy(); rf = np.flatnonzero(np.isin(np.array(names)[C], ['t_slab', 't_urea'])); q = L[rf].mean(-1); m = q.max(1, keepdims=True); k = q < m * .3; L[rf] = np.where(k[..., None], (L[rf] * ~k[..., None]).sum(1, keepdims=True) / np.maximum(1, (~k).sum(1))[:, None, None] * .6, L[rf])   # 옥상: 모서리가 옥탑 속에 묻혀 까맣게 번지는 것을 막음
 lit = E[:, None, None]; own = np.where(lit > .5, lit, 0); light = np.where(lit > .5, own, tone(L * 1.3) + np.where(lit > 0, lit, 0) * .9); col = enc(np.repeat(T[:, None, :], 4, 1) * light); isflat = np.array([n == 'flat' for n in names])[C]; r = rec[C]; uv = np.stack([r[:, None, 0] + U[..., 0] * (r[:, None, 2] - r[:, None, 0]), r[:, None, 1] + U[..., 1] * (r[:, None, 3] - r[:, None, 1])], -1); uv[isflat] = r[isflat][:, None, :2]; page = pg[C]
 # 정전이면 등불 빛을 빼고 달빛만: 그때의 밝기를 색의 넷째 값에 따로 적음

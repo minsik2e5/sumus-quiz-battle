@@ -55,7 +55,7 @@ function free() { reset(); level(best); [me.x, me.z] = W.free(wx(1440), wz(1040)
 // 새 동네 둘러보기: 누를 때마다 다음 자리로 [선 자리 x, y, 보는 자리 x, y, 이름]. 이 맵 안에 있는 자리만
 const JUMP = [[1440, 1040, 1330, 966, '학원 앞'], [1140, 745, 1170, 845, '볼링장·주차장'], [1128, 672, 1000, 668, '광장 입구'], [900, 742, 900, 640, '광장 가운데'], [792, 800, 850, 850, '광장 미로'], [1150, 448, 1060, 388, '시장 골목'], [716, 937, 630, 880, '먹자골목'], [1262, 1070, 1300, 1085, '아파트 놀이터']].filter(([x, y]) => { const G = M.grid; return wx(x) > G.x + 3 && wz(y) > G.z + 3 && wx(x) < G.x + G.w * G.s - 3 && wz(y) < G.z + G.h * G.s - 3; }); let jn = 0;
 const jlabel = () => { $('#jump').textContent = '다음 자리: ' + JUMP[(jn + 1) % JUMP.length][4]; };
-if (M.v === 2 && JUMP.length > 1) { $('#jump').classList.remove('hide'); jlabel(); } $('#jump').onclick = () => { jn = (jn + 1) % JUMP.length; const [x, y, a, b, n] = JUMP[jn]; [me.x, me.z] = W.free(wx(x), wz(y)); me.yaw = cy = Math.atan2(wx(a) - me.x, wz(b) - me.z); E.camReset(); jlabel(); say('📍 ' + n, 1400); };
+if (M.v >= 2 && JUMP.length > 1) { $('#jump').classList.remove('hide'); jlabel(); } $('#jump').onclick = () => { jn = (jn + 1) % JUMP.length; const [x, y, a, b, n] = JUMP[jn]; [me.x, me.z] = W.free(wx(x), wz(y)); me.yaw = cy = Math.atan2(wx(a) - me.x, wz(b) - me.z); E.camReset(); jlabel(); say('📍 ' + n, 1400); };
 $('#lvl').onclick = () => { level((lv + 1) % 3); acc = []; slow = 0; };
 document.addEventListener('visibilitychange', () => { last = 0; if ((mode === 'test' || mode === 'wait') && !document.hidden) begin(run.i); });
 
