@@ -9,7 +9,7 @@
 | `public/town-map.js` (`TOWN`) | 좌표·이름 붙은 자리 `PLACES`·정류장·벽·길 찾기 | 본방 |
 | `town-game.js` | 서버 공용 틀: 자리·움직임·구르기·위치 소식·튜토리얼 시간 재기 | 본방 |
 | `public/town-play.js` · `public/town-host.js` · `public/town.css` | 폰·빔 공용 틀(조작·카메라·지도·불러오기·화면 단계) | 본방이 만들고, 만든 뒤 빔은 ⑦ |
-| `zt.js` · `public/zt-map.js` · `public/zt-play.*` · `public/zt-host.*` · `tests/22-zt` · `tools/sian/zombie/` · `docs/zt-protocol.md` | 좀비 규칙과 화면 | ⑤ |
+| `zt.js` · `public/zt-map.js` · `public/zt-play.*` · `public/zt-host.*` · `public/zt-things.js`(폰·빔이 같이 쓰는 3D 물건) · `tests/22-zt` · `tools/sian/zombie/` · `docs/zt-protocol.md` | 좀비 규칙과 화면 | ⑤ |
 | `cr.js` · `public/cr-map.js` (`CR`) · `public/cr-play.*` · `public/cr-host.*` · `public/cr-3d.js` · `tests/23-cr` · `tools/sian/cr/` · `docs/cr-protocol.md` | 경찰과 도둑 규칙·화면·물건(보석·감옥·모자) | ⑥ |
 | `public/town-tut.js` · `public/town-snd.js` | 첫 판 튜토리얼 · 소리와 배경음악 · 빔 연출 | ⑦ |
 | `public/zt-3d.js` | 3D 엔진. 캐릭터 차림(경찰 모자·도둑 눈가리개) 부분만 ⑥, 나머지는 엔진 방 | 엔진 방 |
@@ -23,7 +23,7 @@
 ## 서버: `const B = require('./town-game')(ctx, () => game)`
 `zt.js` 가 본보기다. `body()` 새 사람 값 · `world(r, zone)` · `place/gather` 자리 정하기 · `me(p, {…})` 그 폰에만 · `apart(w, 자리들, n)` 멀리 떨어진 n 곳 · `dash` · `accept`(폰 자리 `act.p`) · `move(r, now, .025, {speed, still, think})` · `steer(p, 방향, 비틀거림)` · `snap(r, now, flag, extra)`.
 
-위치 소식 `xx:s` 20Hz `[id, x·100, z·100, 표시, …]`. 표시 비트: **1 동네에 있음 · 2 걷는 중 · 8 쫓는 쪽(좀비·경찰) · 16 못 움직임(변하는 중·잡힌 순간) · 32 구르기 · 64 화면에 없음 · 128 일하는 중(스위치·보석 집기·문 열기)** · 256 보석을 들고 있음 · 512 감옥 안 · 1024 연막 속. 빔과 폰 공용 틀은 8 과 64 만 알면 되고 나머지는 게임이 읽는다.
+위치 소식 `xx:s` 20Hz `[id, x·100, z·100, 표시, …]`. 표시 비트: **1 동네에 있음 · 2 걷는 중 · 8 쫓는 쪽(좀비·경찰) · 16 못 움직임(변하는 중·잡힌 순간) · 32 구르기 · 64 화면에 없음 · 128 일하는 중(스위치·보석 집기·문 열기)** · 256 보석을 들고 있음 · 512 감옥 안 · 1024 연막 속. 빔과 폰 공용 틀은 8 과 64 만 알면 되고 256 부터는 게임마다 뜻이 다르고(위는 `cr`, 좀비는 `ZT.F` = 해독제·음료·빠름·안 잡힘·비틀거림) 게임이 읽는다.
 
 숨은 것은 새지 않게: 숨은 좀비처럼 모두가 알면 안 되는 것은 `me` 로 그 폰에만 보낸다(명단·단계·위치 소식에 넣지 않고, 테스트로 확인한다).
 
