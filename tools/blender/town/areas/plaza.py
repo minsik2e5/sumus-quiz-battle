@@ -37,8 +37,9 @@ def turn(c, prof, n=8, tint='#ffffff', ph=0., smooth=True, em=0, cell='flat', sc
     V = [(c[0] + r * math.cos(i / n * 6.28319 + ph) * sq[0], c[1] + y, c[2] - r * math.sin(i / n * 6.28319 + ph) * sq[1]) for r, y in prof for i in range(n)]; g.mesh(V, [[j * n + i, j * n + (i + 1) % n, (j + 1) * n + (i + 1) % n, (j + 1) * n + i] for j in range(len(prof) - 1) for i in range(n)], tint, em, smooth, cell, scale)
 def sheet(V, tint, cell='flat', em=0, flip=False, smooth=True, scale=0):   # 점 격자 (m, n, 3) 를 한 장으로. 네모 하나에 무늬 한 벌
     V = np.asarray(V, float); m, n = V.shape[:2]; F = [[i * n + j, i * n + j + 1, (i + 1) * n + j + 1, (i + 1) * n + j] for i in range(m - 1) for j in range(n - 1)]; g.mesh(V.reshape(-1, 3), [f[::-1] for f in F] if flip else F, tint, em, smooth, cell, scale)
-def octa(c, r, tint, em=0, sy=1.):   # 아주 싼 구슬(세모 8)
-    x, y, z = c; g.mesh([(x, y + r * sy, z), (x + r, y, z), (x, y, z - r), (x - r, y, z), (x, y, z + r), (x, y - r * sy, z)], [(0, 1, 2), (0, 2, 3), (0, 3, 4), (0, 4, 1), (5, 2, 1), (5, 3, 2), (5, 4, 3), (5, 1, 4)], tint, em)
+def octa(c, r, tint, em=0, sy=1.):   # 싼 구슬(세모 20). 여덟이면 가까이서 마름모로 보임
+    x, y, z = c; k = (1 + 5 ** .5) / 2; q = r / math.hypot(1, k); V = [(-1, k, 0), (1, k, 0), (-1, -k, 0), (1, -k, 0), (0, -1, k), (0, 1, k), (0, -1, -k), (0, 1, -k), (k, 0, -1), (k, 0, 1), (-k, 0, -1), (-k, 0, 1)]
+    g.mesh([(x + a * q, y + b * q * sy, z + d * q) for a, b, d in V], [(0, 11, 5), (0, 5, 1), (0, 1, 7), (0, 7, 10), (0, 10, 11), (1, 5, 9), (5, 11, 4), (11, 10, 2), (10, 7, 6), (7, 1, 8), (3, 9, 4), (3, 4, 2), (3, 2, 6), (3, 6, 8), (3, 8, 9), (4, 9, 5), (2, 4, 11), (6, 2, 10), (8, 6, 7), (9, 8, 1)], tint, em)
 def arcw(c, r0, r1, a0, a1, y0, y1, tint, side=None, step=.42, block=True, skip='', em=0):   # 둥근 턱·벤치: 가운데 c, 반지름 r0~r1, 각도는 라디안(x 에서 z 쪽으로)
     n = max(3, round(abs(a1 - a0) * r1 / step)); q = lambda r, i, y: (c[0] + math.cos(a0 + (a1 - a0) * i / n) * r, y, c[1] + math.sin(a0 + (a1 - a0) * i / n) * r); full = abs(a1 - a0) > 6.28; side = side or mul(tint, .8)
     sheet([[q(r0, i, y1) for i in range(n + 1)], [q(r1, i, y1) for i in range(n + 1)]], tint, flip=False, em=em); 'o' in skip or sheet([[q(r1, i, y1) for i in range(n + 1)], [q(r1, i, y0) for i in range(n + 1)]], side, em=em * .6); 'i' in skip or sheet([[q(r0, i, y0) for i in range(n + 1)], [q(r0, i, y1) for i in range(n + 1)]], side)
