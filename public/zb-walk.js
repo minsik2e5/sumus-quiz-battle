@@ -11,7 +11,8 @@ const t0 = performance.now(), bar = $('#bar i'), step = (p, t) => { if (bar) bar
 const fail = (t) => { $('#ov').classList.remove('hide'); $('#card').innerHTML = `<h1>3D 화면이 안 열려요</h1><p>${t}</p>`; };
 let mode = 'load', lv = 0, E;
 $('#gl').addEventListener('webglcontextlost', (e) => { e.preventDefault(); mode = 'dead'; fail('폰이 힘들어서 3D 화면을 껐어요. 이 폰에는 가벼운 화면이 필요해요. 쌤에게 보여 주세요.'); });
-try { E = await openTown($('#gl'), { step, max: 32, all: true, dir: Q.get('new') ? `/img/town2${/^[a-z]\w*$/.test(Q.get('new')) ? '-' + Q.get('new') : ''}/` : null }); } catch (e) { fail(/WebGL/i.test(e.message) ? '이 폰은 3D 화면을 열 수 없어요. 쌤에게 알려 주세요.' : '동네 그림을 다 못 받았어요. 와이파이를 확인하고 새로고침해 주세요.'); throw e; }
+const NEW = Q.get('new');   // ?new=1 = 넓은 새 동네(img/town2), ?new=이름 = 시험으로 구운 동네(img/town2-이름)
+try { E = await openTown($('#gl'), NEW ? { step, max: 32, all: !!Q.get('all'), dir: `/img/town2${/^[a-z]\w*$/.test(NEW) ? '-' + NEW : ''}/` } : { step, max: 32, all: true }); } catch (e) { fail(/WebGL/i.test(e.message) ? '이 폰은 3D 화면을 열 수 없어요. 쌤에게 알려 주세요.' : '동네 그림을 다 못 받았어요. 와이파이를 확인하고 새로고침해 주세요.'); throw e; }
 const { M, R, wx, wz } = E, loadMs = performance.now() - t0, W = window.ZT.world(M), hit = W.wall;
 
 // ── 친구들 ──
