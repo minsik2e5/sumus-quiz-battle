@@ -161,7 +161,7 @@ def shopfront(w, sd, W, near, r, x0=0, x1=None):
             if o.get('i'): round_sign(w, b - .1 if i % 2 else a + .1, 1.98 if not o.get('aw') else 2.02, o['i'])
             if t in ('약국', '카페', '빵집', '미용실', '서점', '스터디카페', '꽃집', '은행') and ww > 1.2: p = w.at(a + .12, .22); LANE.distance(Point(p)) > .5 and (pot(*p, .95, r.choice(['#c8744c', '#e8dcc8', '#5a6a7a']), r.choice(['#5a9a58', '#4a8a62', '#78a84a']), i), solid('c', *p, .13))
             if t in ('편의점', '문구점') and ww > 1.5: p = w.at(b - .36, .25); v = r.randrange(2); w.bar(b - .64, b - .08, 0, 1.0, .06, .44, ['#b8302a', '#2a5ab0'][v], skip='bk', cell=f'm_vend{v}', cem=1.0); sbx(*p, .56, .42, w.ry); glow(w.p(b - .36, .65, .5), (.5, .5), w.n, (.85, .95, 1), 2.2)
-            if t in ('카페', '분식', '국수', '치킨', '고깃집', '만화카페', '호프') and ww > 1.3: p = w.at(a + .42, .4); e = {'카페': 1, '만화카페': 1, '분식': 2}.get(t, 0); f2 = w.ry + r.uniform(-.3, .3); LANE.distance(Point(p)) > .4 and (g.box((p[0], 0, p[1]), (.38, .58, .1), f2, '#6a4428', cells={'f': (f'm_west_menu{e}', .8), 'k': (f'm_west_menu{e}', .8)}), solid('c', *p, .18))
+            if t in ('카페', '분식', '국수', '치킨', '고깃집', '만화카페', '라면') and ww > 1.3: p = w.at(a + .42, .4); e = {'카페': 1, '만화카페': 1, '분식': 2}.get(t, 0); f2 = w.ry + r.uniform(-.3, .3); LANE.distance(Point(p)) > .4 and (g.box((p[0], 0, p[1]), (.38, .58, .1), f2, '#6a4428', cells={'f': (f'm_west_menu{e}', .8), 'k': (f'm_west_menu{e}', .8)}), solid('c', *p, .18))
             if o.get('st') and ww > 1: p = w.at(m, .42); n = max(1, int((ww - .2) / .62)); [(w.bar(m - n * .31 + j * .62 + .03, m - n * .31 + j * .62 + .59, 0, .34, .2, .6, '#a87444', cell='m_crate', skip='bk'), [g.ball(w.p(m - n * .31 + j * .62 + .14 + c * .17, .37, .32 + d * .17), .085, ['#e84030', '#ffb03c', '#8ac84a', '#f2d84a', '#b85ac0', '#ff8a6a'][(j + i) % 6], 0, 6, 4) for c in range(3) for d in range(2)]) for j in range(n)]; sbx(*p, n * .62, .44, w.ry)
         x += ww
 def base1(w, sd, W, near, r, gap):
@@ -607,7 +607,7 @@ def _():
             elif min(D) < 4: q = q if D[0] < 4 else -q; p, u = on(l, t, side_(l, t, q) * q); wlamp(p, nU(u, -q))
     for l, ts, o in ((NWA, (2.2, 13.4, 25.6), 1.95), (SWA, (1.2, 13, 26.4), 1.95), (NX_, (1.5, 13.5), 1.7), (NEX, (8,), 1.3)):   # 전봇대 + 전깃줄
         U5 = [utility(*q[0], 4.9) for q in (nook(l, t, 1, .3, 2.7, u=.7, both=False) for t in ts) if q]; [wires(a, b, 2, .35) for a, b in zip(U5, U5[1:])]
-    SGN = [(NWA, 6.2, -1.55, '치킨', O_, W_), (NWA, 12, 1.5, '노래방', K_, PK_), (NWA, 19, -1.5, '호프', K_, Y_), (NWA, 26.5, 1.5, '횟집', B_, W_), (SWA, 21, -1.5, '만두', R_1, '#fbf4e4'), (SWA, 33, 1.5, '고깃집', K_, O_), (NEF, 13, 1.4, '분식', Y_, R_1), (NWF, 9, -1.6, '컴퓨터', B_, W_), (NWF, 24, -1.6, '피아노', K_, W_)]
+    SGN = [(NWA, 6.2, -1.55, '치킨', O_, W_), (NWA, 12, 1.5, '노래방', K_, PK_), (NWA, 19, -1.5, '라면', K_, Y_), (NWA, 26.5, 1.5, '횟집', B_, W_), (SWA, 21, -1.5, '만두', R_1, '#fbf4e4'), (SWA, 33, 1.5, '고깃집', K_, O_), (NEF, 13, 1.4, '분식', Y_, R_1), (NWF, 9, -1.6, '컴퓨터', B_, W_), (NWF, 24, -1.6, '피아노', K_, W_)]
     for l, t, o, tx, bg, fg in SGN:
         k = nook(l, t, 1 if o > 0 else -1, .5, 2.6, r=.32, u=.8, both=False); k and (tx, bg, fg, 1) in SG and airsign(*k[0], tx, bg, fg)
     for l, n, w in ((NWA, 9, 1.7), (SWA, 9, 1.7), (NEA, 5, 1.6), (NWF, 8, 1.8), (NEF, 8, 1.8), (SWF, 7, 1.8)):   # 골목 세간: 입간판·쓰레기 봉투·오토바이·자전거·화분
