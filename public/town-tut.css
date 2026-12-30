@@ -2,7 +2,7 @@
    글자 강조: <b> 노랑 형광펜 · <i> 초록(좀비) · <u> 파랑(경찰) · <em> 분홍 */
 #tutH, #tutP, #tutR, #tutT { font-family: Ssurround, C, Pretendard, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif; font-weight: 400; color: #3A3046; word-break: keep-all; -webkit-user-select: none; user-select: none; line-height: 1.25 }
 :is(#tutH, #tutP, #tutR, #tutT) :is(b, i, u, em) { font-style: normal; font-weight: 400; text-decoration: none }
-:is(#tutH, #tutP, #tutR, #tutT) :is(h2, p, small, li) b { background: linear-gradient(transparent 56%, #FFE36B 56% 94%, transparent 94%); padding: 0 .06em }
+:is(#tutH, #tutP, #tutR, #tutT) :is(h2, p, small, li, span) b { background: linear-gradient(transparent 56%, #FFE36B 56% 94%, transparent 94%); padding: 0 .06em }
 :is(#tutH, #tutP, #tutR, #tutT) :is(h2, p, li) i { color: #1E9E5E }
 :is(#tutH, #tutP, #tutR, #tutT) :is(h2, p, li) u { color: #2F6BE8 }
 :is(#tutH, #tutP, #tutR, #tutT) :is(h2, p, li) em { color: #EE4B84 }
@@ -54,6 +54,7 @@
 @keyframes tdBars { 0%, 62% { transform: none; opacity: 1 } 74%, 94% { transform: translateY(-46px); opacity: 0 } } @keyframes tdFree { 0%, 66%, 82%, 96% { transform: none } 74%, 90% { transform: translateY(-18px) } }
 
 /* ════════ 폰 ════════ */
+#tutO { position: absolute; inset: 0; z-index: 60; pointer-events: none }
 #tutP { position: absolute; inset: 0; z-index: 60; pointer-events: none; overflow: hidden } #tutP.hidden { display: none }
 #tutP > * { position: absolute; box-sizing: border-box } #tutP:not(.m-show) .card, #tutP.m-show > :not(.card) { display: none }
 /* 보기: 설명 카드 */
@@ -95,5 +96,5 @@
 }
 @media (max-width: 359px) and (orientation: portrait) { #tutP .bar h2 { font-size: 22px } #tutP .card h2 { font-size: 24px } #tutR li { font-size: 17px } }
 /* 튜토리얼 동안 가리는 것 (공용 틀의 칸 이름) */
-.tut-on :is(#hudL, #hudR, #mm, #jh, #toast, #msg, #feed, #sum) { visibility: hidden }
+#tw.tut-on :is(#hudL, #hudR, #jh, #toast), #tw.tut-done #jh, body.beam.tut-on :is(#skip, #feed, #tip, #cap) { visibility: hidden }
 @media (prefers-reduced-motion: reduce) { #tutH .iris.on { animation-duration: .01s } }
