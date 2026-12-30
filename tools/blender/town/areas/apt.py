@@ -239,7 +239,7 @@ def stub(x, z, col='#e8e2d6'): g.lathe((x, 0, z), [(.075, 0), (.065, .34), (.075
 def bench(x, z, ry, col=OAK, back=True):
     t = T(x, z, ry); slab(t, 1.25, .36, .24, .31, .06, col, 1, ''); back and slab(T(*t(0, 0, -.2)[::2], ry), 1.25, .07, .40, .62, .03, col, 1, ''); [bx(t, ry, a, 0, -.04, .07, .26 if not back else .5, .3 if not back else .1, IRON) for a in (-.45, .45)]; back and [bx(t, ry, a, 0, .08, .07, .25, .07, IRON) for a in (-.45, .45)]; sbx(x, z, 1.25, .42, ry); USED.append((x, z))
 def bulbs(a, b, n=9, sag=.4):   # 전구 줄
-    P = [tuple(a[i] + (b[i] - a[i]) * t - (sag * 4 * t * (1 - t) if i == 1 else 0) for i in range(3)) for t in [k / n for k in range(n + 1)]]; [g.tube(p, q, .011, .011, 3, '#2a2438', cap=False) for p, q in zip(P, P[1:])]; [g.ball((p[0], p[1] - .06, p[2]), .058, ('#ffd070', '#ff9a8a', '#9ae0ff', '#ffe9a8')[i % 4], 1.7, 5, 3) for i, p in enumerate(P[1:-1])]; m = P[len(P) // 2]; glow((m[0], m[1] - .15, m[2]), 1.6, .4, 1.5)
+    P = [tuple(a[i] + (b[i] - a[i]) * t - (sag * 4 * t * (1 - t) if i == 1 else 0) for i in range(3)) for t in [k / n for k in range(n + 1)]]; [g.tube(p, q, .011, .011, 3, '#2a2438', cap=False) for p, q in zip(P, P[1:])]; [g.ball((p[0], p[1] - .06, p[2]), .058, ('#ffd070', '#ff9a8a', '#9ae0ff', '#ffe9a8')[i % 4], 1.7, 8, 5) for i, p in enumerate(P[1:-1])]; m = P[len(P) // 2]; glow((m[0], m[1] - .15, m[2]), 1.6, .4, 1.5)
 def jeong(x, z, ry, r=1.35, roof='#4f8a78', half=True):   # 정자: 안을 지나다닐 수 있음(마주 보는 두 쪽이 트임)
     t = T(x, z, ry); P6 = [(r * math.cos(i / 6 * TAU), r * math.sin(i / 6 * TAU)) for i in range(6)]
     for i, (a, c) in enumerate(P6): p = t(a, 0, c); g.lathe(p, [(.13, 0), (.13, .1), (.075, .14), (.07, 1.95)], 7, '#a8623c'); solid('c', p[0], p[2], .09)
