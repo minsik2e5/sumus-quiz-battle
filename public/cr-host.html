@@ -1,3 +1,33 @@
 <!doctype html>
-<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>경찰과 도둑 — SUMUS ISLAND</title></head>
-<body><p>경찰과 도둑 선생님 화면을 만들고 있어요.</p></body></html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<script>try { if (!sessionStorage.getItem('sumus-sess')) location.replace('/?need=1'); } catch (e) { location.replace('/'); }</script>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SUMUS ISLAND 맛보기 — 경찰과 도둑</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
+<link rel="stylesheet" href="/g/theme.css">
+<link rel="stylesheet" href="/clay/candy.css">
+<link rel="stylesheet" href="/town.css">
+<style>:root{--side-ink:#1f56d6;--side-cap:#9fd0ff}</style>
+<!-- 선생님 화면: 3D 선부동 중계 카메라 + 전체 지도. 공용 town-host.js, 경찰·도둑 규칙에 맞춘 것은 cr-host.js, 3D 엔진은 zt-3d.js -->
+</head>
+<body>
+<script src="/socket.io/socket.io.js"></script>
+<script src="/clay/av.js"></script>
+<script src="/clay/backdrop.js"></script>
+<script src="/clay/baked.js"></script>
+<script src="/clay/live3d.js"></script>
+<script src="/common.js"></script>
+<script src="/bgm.js"></script>
+<script src="/ceremony.js"></script>
+<script src="/town-map.js"></script>
+<script src="/cr-map.js"></script>
+<script src="/g/scene.js"></script>
+<script src="/g/host-kit.js"></script>
+<script type="module" src="/cr-host.js"></script>
+<!-- 모듈은 늦게 실행되므로 게임 전환 막대도 그 뒤에(defer): HK 가 만든 자리에 들어가야 버튼이 안 겹침 -->
+<script defer src="/games.js"></script>
+<script defer src="/session-bar.js"></script>
+</body>
+</html>

@@ -5,6 +5,7 @@ const C = require('../public/cr-map.js'), META = require('../public/img/town2/to
 // 폰 흉내: 거리표를 따라 걸음. 벽과 울타리는 폰이 막으므로 여기서도 slide. 갇히면 마당 안만
 function body(p) {
   const b = { x: 0, z: 0, ep: -1, to: null, f: 1, sx: 0, sz: 0, me: null, jail: false };
+  p.on('cr:e', (d) => { if (d.k === 'my') b.me = Object.assign({}, b.me, d); });   // 자리는 그대로, 형편만
   p.on('cr:me', (d) => { b.me = d; b.jail = d.st === 'j'; if (d.ep !== b.ep) { b.x = d.x; b.z = d.y; b.ep = d.ep; } });
   p.on('cr:s', (a, t, q) => { const i = a.indexOf(p.pid); if (i >= 0) { b.sx = a[i + 1] / 100; b.sz = a[i + 2] / 100; b.f = a[i + 3]; } b.all = a; b.q = q; });
   b.goto = (x, z) => { b.to = x == null ? null : { x, z, f: W.field([{ x, z }]) }; };
@@ -36,7 +37,7 @@ module.exports = [
   } },
 
   { name: '한 판: 경찰은 10초 기다림 → 보석을 집어 아지트로 → 잡히면 감옥 → 친구가 문을 열면 풀려남 → 모두 갇히면 경찰 승·점수·리그', timeout: 170000, async fn() {
-    const { h, ps } = await room(4), p1 = await start(h); assert.equal(p1.sub, 'hide'); assert.ok(p1.goIn > 9000); assert.equal(p1.jw.length, 3); assert.equal(p1.dens.length, 2); assert.equal(p1.goal, C.goal(3, 1, 150)); assert.deepEqual(p1.n, { c: 1, h: 3, j: 0 }); await sleep(300);
+    const { h, ps } = await room(4), p1 = await start(h); assert.equal(p1.sub, 'hide'); assert.ok(p1.revealIn > 9000); assert.equal(p1.jw.length, 3); assert.equal(p1.dens.length, 2); assert.equal(p1.goal, C.goal(3, 1, 150)); assert.deepEqual(p1.n, { c: 1, h: 3, j: 0 }); await sleep(300);
     let ph = p1; h.on('cr:phase', (p) => { ph = p; }); const P = ps.filter(p => p.b.me.st === 'c'), [A, B, D] = ps.filter(p => p.b.me.st === 'h'), K = P[0]; assert.equal(P.length, 1);
     // 기다리는 경찰은 폰이 뭐라고 보내도 안 움직임
     const x0 = K.b.sx, z0 = K.b.sz; assert.ok(K.b.f & 8 && K.b.f & 16); K.emit('cr:a', { k: 'p', v: [x0 + 3, z0, K.b.ep] }); await sleep(400); assert.ok(Math.hypot(K.b.sx - x0, K.b.sz - z0) < .1, '기다리는 경찰이 움직임'); K.b.x = x0; K.b.z = z0;
