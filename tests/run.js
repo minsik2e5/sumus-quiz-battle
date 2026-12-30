@@ -56,11 +56,13 @@ const withTimeout = (p, ms, name) => Promise.race([p, new Promise((_, rej) => se
     console.log('server listening on ' + url + '\n');
     const lib = require('./lib');
     const files = fs.readdirSync(__dirname).filter(f => f.endsWith('.test.js')).sort();
+    const part = (process.env.PART || '0/1').split('/').map(Number);   // PART=1/4 npm test -- 23-  → 그 파일의 테스트를 넷으로 나눠 두 번째 몫만(오래 걸리는 파일을 나란히 돌릴 때)
     for (const f of files) {
       const cases = require(path.join(__dirname, f));
       console.log(f);
-      for (const c of cases) {
+      for (const [k, c] of cases.entries()) {
         if (only && !only.test(f + ' ' + c.name)) continue;
+        if (k % part[1] !== part[0]) continue;
         const errBefore = errBuf.length, start = Date.now();
         let err = null;
         try { await withTimeout(Promise.resolve().then(() => c.fn()), c.timeout || 30000, c.name); } catch (e) { err = e; }
