@@ -18,6 +18,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:#2a2458;font-family:P,
 .chip{position:fixed;padding:8px 14px;border-radius:99px;background:rgba(28,22,86,.86);color:#fff;font-size:16px;line-height:1.2;white-space:nowrap}
 #fps{left:12px;top:calc(12px + env(safe-area-inset-top));font-variant-numeric:tabular-nums}
 #lvl{left:12px;top:calc(56px + env(safe-area-inset-top));border:0;font:inherit;font-size:15px;background:#fff;color:#3a3046;min-height:44px;padding:8px 16px}
+#jump{left:12px;top:calc(108px + env(safe-area-inset-top));border:0;font:inherit;font-size:15px;background:#ffe15a;color:#3a3046;min-height:44px;padding:8px 16px}
 #place{left:50%;bottom:calc(22px + env(safe-area-inset-bottom));transform:translateX(-50%)}
 #say{left:50%;top:22%;transform:translateX(-50%);background:#fff;color:#3a3046;font-size:18px;padding:12px 20px;white-space:normal;width:max-content;max-width:86vw;text-align:center;border-radius:20px;word-break:keep-all}
 #mm{position:fixed;right:12px;top:calc(12px + env(safe-area-inset-top));width:112px;height:112px;border-radius:50%;overflow:hidden;border:3px solid #fff;background:#3a3178}
@@ -35,7 +36,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:#2a2458;font-family:P,
 .btn{display:block;width:100%;min-height:56px;border:0;border-radius:18px;font:inherit;font-size:20px;background:#ff5f94;color:#fff;box-shadow:0 5px 0 #c73668;margin:0 0 14px;cursor:pointer}
 .btn.b2{background:#efe9f8;color:#3a3046;box-shadow:0 5px 0 #cfc4e2;margin:0}
 .btn:active{transform:translateY(3px);box-shadow:0 2px 0 #c73668}.btn.b2:active{box-shadow:0 2px 0 #cfc4e2}
-.btn:focus-visible,#lvl:focus-visible{outline:3px solid #1f63d6;outline-offset:3px}
+.btn:focus-visible,#lvl:focus-visible,#jump:focus-visible{outline:3px solid #1f63d6;outline-offset:3px}
 #bar{height:14px;border-radius:9px;background:#e9e2f4;overflow:hidden;margin:4px 0 10px}#bar i{display:block;height:100%;width:0;background:#4bb58f}
 .big{font:400 40px/1.1 C,P;border-radius:20px;padding:20px 10px 16px;margin:0 0 14px;color:#fff}.big small{display:block;font:800 17px/1.4 P;margin-top:8px}
 .g3{background:#0b8560}.g2{background:#1f63d6}.g1{background:#b35a00}.g0{background:#d42c57}
@@ -47,7 +48,7 @@ table{width:100%;border-collapse:collapse;font-size:17px;margin:0 0 14px}td{padd
 <body>
 <canvas id="gl"></canvas>
 <div id="hud" class="hide">
-  <div class="chip" id="fps"></div><button class="chip" id="lvl" type="button"></button>
+  <div class="chip" id="fps"></div><button class="chip" id="lvl" type="button"></button><button class="chip hide" id="jump" type="button"></button>
   <div id="mm" aria-hidden="true"><i></i></div><div class="chip" id="place"></div>
   <div id="hint"><span>왼쪽을 누르고 끌면 걸어요</span><span>오른쪽을 끌면 둘러봐요</span></div>
 </div>
