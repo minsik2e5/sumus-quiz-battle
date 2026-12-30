@@ -165,7 +165,7 @@ module.exports = function createZT(ctx) {
     const g = r.g; let changed = false;
     if (!g.bus && !g.rushed && rushing(g, now)) { g.rushed = true; game.emit(r, 'e', { k: 'rush' }); }
     // 아무도 못 잡은 지 오래면 배고픈 좀비: 조금 빨라지고, 좀비 폰에 가장 가까운 사람 화살표가 멀리까지
-    if (!g.bus && !g.hungry && now - g.biteAt > V.hungryMs) { g.hungry = true; game.emit(r, 'e', { k: 'hungry' }); game.emitPhase(r); }
+    if (!g.bus && !g.hungry && now - g.biteAt > M.hungryMs(g.n0)) { g.hungry = true; game.emit(r, 'e', { k: 'hungry' }); game.emitPhase(r); }
     stock(r, now);
     // 스위치: 가까이 멈춰 서 있으면 올라감
     if (!g.bus) for (let i = 0; i < g.sw.length && !g.bus; i++) {
