@@ -21,6 +21,7 @@ def clay():   # 점토 덩어리(나무·덤불)는 색을 면마다가 아니�
 lit = E[:, None, None]; own = np.where(lit > .5, lit, 0); light = np.where(lit > .5, own, tone(L * 1.3) + np.where(lit > 0, lit, 0) * .9); col = enc(clay() * light); isflat = np.array([n == 'flat' for n in names])[C]; r = rec[C]; uv = np.stack([r[:, None, 0] + U[..., 0] * (r[:, None, 2] - r[:, None, 0]), r[:, None, 1] + U[..., 1] * (r[:, None, 3] - r[:, None, 1])], -1); uv[isflat] = r[isflat][:, None, :2]; page = pg[C]
 # 정전이면 등불 빛을 빼고 달빛만: 그때의 밝기를 색의 넷째 값에 따로 적음
 n = N / np.maximum(1e-6, np.linalg.norm(N, axis=-1, keepdims=True)); mt = .16 * (.6 + .4 * n[..., 1]) + .34 * np.maximum(0, n @ MOON); mt = np.where(E[:, None] > .5, .10, mt) * np.maximum(.05, lum(T))[:, None]; col = np.concatenate([col, (np.sqrt(np.clip(mt * 2, 0, 1)) * 255 + .5).astype(np.uint8)[..., None]], -1)
+col = np.minimum(254, (col.astype(np.int16) + 1) // 2 * 2).astype(np.uint8)   # 빛깔을 두 칸 단위로: 눈에는 안 보이고 겹치는 꼭짓점이 늘어 내려받기가 줄어듦
 
 # ── 덩이 나누기: 붙어 있는 면끼리 한 물건 ──
 def join(keys, f):   # keys (면, 4) 같은 값이면 붙은 것 → 면마다 덩이 번호
