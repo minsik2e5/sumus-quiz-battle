@@ -10,19 +10,23 @@ def _ell(rx, ry, rz, nu=14, nv=8):   # 납작한 알 모양 한 벌
     me = bpy.data.meshes.new('e'); V = [(0, 0, rz)] + [(rx * math.sin(j / nv * math.pi) * math.cos(i / nu * 2 * math.pi), ry * math.sin(j / nv * math.pi) * math.sin(i / nu * 2 * math.pi), rz * math.cos(j / nv * math.pi)) for j in range(1, nv) for i in range(nu)] + [(0, 0, -rz)]
     F = [(0, 1 + i, 1 + (i + 1) % nu) for i in range(nu)] + [(1 + j * nu + i, 1 + (j + 1) * nu + i, 1 + (j + 1) * nu + (i + 1) % nu, 1 + j * nu + (i + 1) % nu) for j in range(nv - 2) for i in range(nu)] + [(len(V) - 1, 1 + (nv - 2) * nu + (i + 1) % nu, 1 + (nv - 2) * nu + i) for i in range(nu)]; me.from_pydata(V, [], F); return me
 def pl_leaf(name):   # 말랑한 잎: 통통한 잎이 비늘처럼 겹침
-    R = random.Random(5); w = h = 1.2; box(-.4, .12, -.4, w + .8, .1, h + .8, mat((.34, .34, .35), .9)); me = _ell(.062, .03, .098)
+    R = random.Random(5); w = h = 1.2; box(-.4, .12, -.4, w + .8, .1, h + .8, mat((.55, .55, .55), .9, .45)); me = _ell(.046, .017, .074)
     def f(x, z):
-        d = R.random(); v = .50 + .30 * (1 - d) + R.uniform(-.05, .07); m = mat(tuple(round(q * v, 2) for q in (1.02, 1.0, .93)), .62); rot = (R.uniform(-.5, .1), R.uniform(-1.0, 1.0) + (math.pi if R.random() < .2 else 0), R.uniform(-.35, .35)); s = R.uniform(.8, 1.25)
-        return lambda a, b: obj(me.copy(), m, (a, .015 + d * .085, b), rot, True).__setattr__('scale', (s, s, s))
-    _wrap(R, w, h, 330, f, .16); shot(name, w, h, 213.33)
+        d = R.random(); v = .66 + .14 * (1 - d) + R.uniform(-.03, .05); m = mat(tuple(round(q * v, 2) for q in (1.02, 1.0, .93)), .62); rot = (R.uniform(-.3, .05), R.uniform(-1.0, 1.0) + (math.pi if R.random() < .2 else 0), R.uniform(-.35, .35)); s = R.uniform(.8, 1.25)
+        return lambda a, b: obj(me.copy(), m, (a, .03 + d * .05, b), rot, True).__setattr__('scale', (s, s, s))
+    _wrap(R, w, h, 620, f, .14); shot(name, w, h, 213.33)
 def pl_pine(name):   # 솔잎 뭉치: 짧고 통통한 바늘이 둥글게 퍼짐
-    R = random.Random(8); w = h = 1.0; box(-.4, .14, -.4, w + .8, .1, h + .8, mat((.26, .27, .28), .9)); ndl = _ell(.0085, .0085, .055, 6, 5)
+    R = random.Random(8); w = h = 1.0; box(-.4, .14, -.4, w + .8, .1, h + .8, mat((.52, .53, .53), .9, .4)); ndl = _ell(.0085, .0085, .055, 6, 5)
     def f(x, z):
-        d = R.random(); v = .44 + .34 * (1 - d) + R.uniform(-.05, .06); m = mat(tuple(round(q * v, 2) for q in (.95, 1.0, .92)), .6); o0 = R.random() * 6
+        d = R.random(); v = .62 + .18 * (1 - d) + R.uniform(-.03, .05); m = mat(tuple(round(q * v, 2) for q in (.95, 1.0, .92)), .6); o0 = R.random() * 6
         def k(a, b):
             for i in range(15): t = o0 + i / 15 * 2 * math.pi; ph = .5 if i % 2 else 1.1; obj(ndl.copy(), m, (a + math.sin(t) * .045 * math.sin(ph), .03 + d * .09 - math.cos(ph) * .03, b + math.cos(t) * .045 * math.sin(ph)), (-(math.pi / 2 - ph) * math.cos(t) * .8, t, 0), True)
         return k
     _wrap(R, w, h, 190, f, .12); shot(name, w, h, 220)
+def pl_lawn(name):   # 마른 잔디: 짧고 통통한 풀잎이 누움
+    R = random.Random(3); w = h = 1.2; box(-.4, .10, -.4, w + .8, .1, h + .8, mat((.55, .55, .54), .9, .35)); me = _ell(.011, .009, .075, 6, 5)
+    def f(x, z): v = R.uniform(.62, .86); m = mat(tuple(round(q * v, 2) for q in (1.02, 1.0, .92)), .8); rot = (R.uniform(-.5, .1), R.uniform(-.9, .9), 0); y = R.uniform(.02, .08); return lambda a, b: obj(me.copy(), m, (a, y, b), rot, True)
+    _wrap(R, w, h, 900, f, .12); shot(name, w, h, 213.33)
 def pl_giwa(name):   # 기와: 수키와·암키와가 번갈아
     w = h = .84; n = 6; k = w / n; box(-.2, .07, -.2, w + .4, .1, h + .4, mat((.34, .34, .37), .8))
     for i in range(-1, n + 1):
@@ -67,7 +71,7 @@ def pl_gate(name):   # 막차 뒤 접이문: 세로 살 + 안내
     w, h = 1.9, .8; box(-.1, .3, -.1, w + .2, .1, h + .2, mat('#ffcf86', .8, .9)); [box(i * w / 13 - .012, .1, 0, .024, .03, h, '#6a6f80', .004) for i in range(14)]; [box(0, .07, z, w, .05, .05, '#8a90a2', .01) for z in (.0, h - .05)]
     box(w / 2 - .42, .0, .26, .84, .03, .32, mat('#fff7e4', .5, .4), .02); text('막차 운행 중', w / 2, -.006, .47, .66, .1, '#d8324a', 'Jua-Regular', .004, 0); text('3번 출구 이용', w / 2, -.006, .34, .6, .08, '#4a4038', 'Jua-Regular', .004, 0); shot(name, w, h, 150, [(0, 0, w, h)])
 
-for n, f in (('leaf', pl_leaf), ('pine', pl_pine), ('giwa', pl_giwa)): job('t_plaza_' + n, f)
+for n, f in (('leaf', pl_leaf), ('pine', pl_pine), ('giwa', pl_giwa), ('lawn', pl_lawn)): job('t_plaza_' + n, f)
 for n in (1, 2, 3): job(f'm_plaza_st{n}', pl_station, n)
 job('m_plaza_clock', pl_clock); job('m_plaza_led', pl_led); job('m_plaza_map', pl_map); job('m_plaza_wc', pl_wc); job('m_plaza_banner', pl_banner); job('m_plaza_gate', pl_gate)
 job('m_plaza_shop', pl_board, '매점  어묵  솜사탕', '#e8743c', '#fff6e0', 2.2, .42); job('m_plaza_info', pl_board, '안내소', '#2a62c0', '#ffffff', 1.3, .36); job('m_plaza_play', pl_board, '선부 어린이 놀이터', '#38a48c', '#fff6e0', 1.9, .36); job('m_plaza_maze', pl_board, '초록 미로', '#4a7a3a', '#fff3c0', 1.5, .4); job('m_plaza_rose', pl_board, '장미 정원', '#b8446a', '#fff0f4', 1.4, .36)
