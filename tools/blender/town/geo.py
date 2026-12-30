@@ -49,33 +49,48 @@ class G:
         for j in range(1, m): a = j / m * math.pi; V += [(math.sin(a) * math.cos(i / n * 2 * math.pi + j * .3), math.cos(a), -math.sin(a) * math.sin(i / n * 2 * math.pi + j * .3)) for i in range(n)]
         V.append((0, -1, 0)); V = [tuple(q * (1 + (R.random() - .5) * bump) for q in v) if bump else v for v in V]; F = [[0, 1 + i, 1 + (i + 1) % n] for i in range(n)] + [[1 + j * n + i, 1 + (j + 1) * n + i, 1 + (j + 1) * n + (i + 1) % n, 1 + j * n + (i + 1) % n] for j in range(m - 2) for i in range(n)] + [[len(V) - 1, 1 + (m - 2) * n + (i + 1) % n, 1 + (m - 2) * n + i] for i in range(n)]
         s.mesh([(c[0] + v[0] * r[0], c[1] + v[1] * r[1], c[2] + v[2] * r[2]) for v in V], F, tint, em, cell=cell, scale=scale)
-    # ── 나무 ──
-    def tree(s, x, z, k=1, kind='leaf', seed=0, tint='#ffffff'):
-        R = random.Random(seed); bark = '#6a4c40'; h = 1.25 * k; s.tube((x, -.02, z), (x + .03 * k, h, z), .105 * k, .07 * k, 7, bark, cap=False); 
-        for i in range(4): a = i * 1.7 + R.random(); s.tube((x + .02, h * .82, z), (x + math.cos(a) * .42 * k, h + .5 * k, z + math.sin(a) * .42 * k), .045 * k, .02 * k, 5, bark, cap=False)
-        B = [(0, 1.95, 0, .66), (.46, 1.72, .12, .46), (-.42, 1.76, -.2, .48), (.05, 1.7, .46, .44), (-.1, 1.8, -.48, .42), (.1, 2.42, .05, .46)]; n = 9 if not s.far else 7; ce = {'leaf': 't_leaf', 'fall': 't_fall'}[kind]; ry = R.random() * 6.28
-        for i, (a, b, c, r) in enumerate(B):
-            q = (x + (a * math.cos(ry) - c * math.sin(ry)) * k, b * k, z + (a * math.sin(ry) + c * math.cos(ry)) * k); t = mul(tint, R.uniform(.9, 1.15)); s.ball(q, (r * k * 1.05, r * k * .92, r * k * 1.05), t, 0, n, 6, ce, 1.0, .22, seed * 7 + i)
-            for _ in range(0 if s.far else 15):   # 삐져나온 잎
-                u = np.array([R.gauss(0, 1), R.gauss(0, 1) * .9, R.gauss(0, 1)]); u /= np.linalg.norm(u); p = np.array(q) + u * r * k * .98; v = np.cross(u, (R.random() - .5, R.random(), R.random() - .5)); v /= np.linalg.norm(v); g = .085 * k * R.uniform(.8, 1.4); o = u * .5 + v * .8; w = np.cross(o, u); uv = (R.random() * .8, R.random() * .8); m = [p - w * g * .55, p + o * g * .9, p + w * g * .55, p - o * g * .5]; nn = np.repeat([u], 4, 0); us = [(uv[0], uv[1]), (uv[0] + .1, uv[1]), (uv[0] + .1, uv[1] + .1), (uv[0], uv[1] + .1)]; s.face(m, ce, us, t, 0, nn); s.face(m[::-1], ce, us, t, 0, nn)
-    def pine(s, x, z, k=1, seed=0, y=0):
-        R = random.Random(seed); s.tube((x, y - .05, z), (x, y + .9 * k, z), .09 * k, .06 * k, 6, '#5e463c', cap=False); n = 18; L = 5
+    # ── 나무: 말랑한 점토 덩어리(잎 조각 없음). 위는 밝고 아래는 짙게 ──
+    def puff(s, c, r, col, seed=0, n=11, m=7, bump=.07, dark=.84, cell='w_plain0', em=0):   # 울퉁불퉁한 둥근 덩어리 하나. r = (가로, 세로)
+        R = random.Random(seed); a = [R.uniform(0, 6.28) for _ in range(6)]; rx, ry = r if hasattr(r, '__len__') else (r, r); V = [(c[0], c[1] + ry, c[2])]; H = [1.]
+        for j in range(1, m):
+            t = j / m * math.pi
+            for i in range(n):
+                p = i / n * 2 * math.pi + j * .5 * 2 * math.pi / n + a[5]; d = np.array([math.sin(t) * math.cos(p), math.cos(t), -math.sin(t) * math.sin(p)]); k = 1 + bump * (math.sin(d[0] * 5 + a[0]) + math.sin(d[1] * 6 + a[1]) + math.sin(d[2] * 5 + a[2]) + .6 * math.sin((d[0] + d[2]) * 9 + a[3])); V.append((c[0] + d[0] * rx * k, c[1] + d[1] * ry * k * (1 if d[1] > 0 else .86), c[2] + d[2] * rx * k)); H.append(d[1])
+        V.append((c[0], c[1] - ry * .84, c[2])); H.append(-1.); w = lambda j, i: 1 + (j - 1) * n + i % n
+        F = [[0, w(1, i), w(1, i + 1)] for i in range(n)] + [[w(j, i), w(j + 1, i), w(j + 1, i + 1), w(j, i + 1)] for j in range(1, m - 1) for i in range(n)] + [[len(V) - 1, w(m - 1, i + 1), w(m - 1, i)] for i in range(n)]; L = lin(col)
+        T = [tuple(q * (dark + (1.06 - dark) * (sum(H[i] for i in f) / len(f) * .5 + .5) ** .8) for q in L) for f in F]; s.mesh(V, F, col, em, cell=cell, scale=1.2, tints=T)
+    LEAF = {'leaf': ['#6fc07c', '#5fb58a', '#86c96a'], 'fall': ['#f58a45', '#f0733f', '#f7a04a'], 'gold': ['#f8cf52', '#f5bb45', '#f9dc72'], 'pink': ['#f7a6c4', '#f38fb6', '#fbc0d2']}
+    def tree(s, x, z, k=1, kind='leaf', seed=0, tint='#ffffff', y=0):
+        R = random.Random(seed); bark = '#8a6250'; h = 1.2 * k; bx, bz = R.uniform(-.09, .09) * k, R.uniform(-.09, .09) * k; s.tube((x, y - .03, z), (x + bx, y + h * .55, z + bz), .125 * k, .085 * k, 8, bark, cap=False); s.tube((x + bx, y + h * .55, z + bz), (x + bx * .4, y + h * 1.12, z + bz * .4), .085 * k, .07 * k, 8, bark, cap=False)
+        for i in range(2): a = i * 3 + R.random(); s.tube((x + bx, y + h * .7, z + bz), (x + math.cos(a) * .4 * k, y + h * 1.12, z + math.sin(a) * .4 * k), .05 * k, .035 * k, 6, bark, cap=False)
+        c = R.choice(s.LEAF.get(kind, s.LEAF['leaf'])); t = lin(tint); c = tuple(q * w * R.uniform(.94, 1.06) for q, w in zip(lin(c), t)); ph = R.random() * 6.28; far = s.far
+        B = [(0, 2.0, 0, .74, .66)] + [(math.cos(ph + i * 1.2566) * .52, 1.62 + (i % 2) * .16, math.sin(ph + i * 1.2566) * .52, .47 + .05 * (i % 3), .42) for i in range(5)] + [(math.cos(ph + 1) * .2, 2.52, math.sin(ph + 1) * .2, .48, .42)]
+        for i, (a, b, e, r, q) in enumerate(B if not far else B[:1] + B[1::2]): s.puff((x + a * k, y + b * k, z + e * k), (r * k * (1.12 if far else 1), q * k), mul(c, 1.0 + (.1 if b > 2.2 else -.05 * (i % 2))), seed * 7 + i, 10 if not far else 7, 6 if not far else 4, .055)
+    def pine(s, x, z, k=1, seed=0, y=0):   # 세모난 바늘잎나무: 둥근 치마를 겹침
+        R = random.Random(seed); s.tube((x, y - .05, z), (x, y + .8 * k, z), .1 * k, .075 * k, 7, '#7a5648', cap=False); n = 14 if not s.far else 9; L = 4; c = R.choice(['#4f9e88', '#5aa67c', '#4a9290'])
         for j in range(L):
-            r = (.86 - j * .155) * k; y0 = y + (.55 + j * .42) * k; t = y0 + .72 * k; V = [(x, t, z)]; ph = R.random() * 6
-            for i in range(n): a = i / n * 2 * math.pi + ph; q = r * (1 if i % 2 else .72) * R.uniform(.92, 1.08); V.append((x + math.cos(a) * q, y0 - (.05 if i % 2 else -.05) * k, z - math.sin(a) * q))
-            s.mesh(V, [[0, 1 + i, 1 + (i + 1) % n] for i in range(n)], mul('#ffffff', .9 + j * .06), cell='t_pine', scale=1.0); s.mesh([(x, y0 + .2 * k, z)] + V[1:], [[0, 1 + (i + 1) % n, 1 + i] for i in range(n)], (.25, .25, .28), cell='t_pine', scale=1.0)
-    def bush(s, x, z, r=.3, h=.35, seed=0, tint='#ffffff'): s.ball((x, h * .55, z), (r, h * .62, r), tint, 0, 9, 6, 't_leaf', .9, .2, seed)
+            r = (.86 - j * .185) * k; y0 = y + (.5 + j * .5) * k; ph = R.random() * 6; V = []; P = [(.42, .02), (.93, -.05), (1.0, .04), (.80, .24), (.42, .60), (.10, .84)]
+            for q, u in P: V += [(x + math.cos(i / n * 6.2832 + ph) * r * q * (1 + (.09 if i % 2 else -.06) * (q > .7)), y0 + u * k * (1 - j * .06) - (.05 * k if i % 2 and q > .7 else 0), z - math.sin(i / n * 6.2832 + ph) * r * q * (1 + (.09 if i % 2 else -.06) * (q > .7))) for i in range(n)]
+            V.append((x, y0 + .9 * k, z)); m = len(P); F = [[a * n + i, a * n + (i + 1) % n, (a + 1) * n + (i + 1) % n, (a + 1) * n + i] for a in range(m - 1) for i in range(n)] + [[(m - 1) * n + i, (m - 1) * n + (i + 1) % n, m * n] for i in range(n)]; l = lin(c); K = [.38, .62, .92, 1.08, 1.16, 1.2]; s.mesh(V, F, c, cell='w_plain0', scale=1.2, tints=[tuple(q * K[min(5, f[0] // n)] * (.86 + j * .07) for q in l) for f in F])
+    def redpine(s, x, z, k=1, seed=0, y=0):   # 소나무: 휜 붉은 줄기 위에 납작한 솔잎 구름
+        R = random.Random(seed); a = R.random() * 6.28; P = [(x, y - .05, z)]; h = 2.9 * k
+        for i in range(1, 5): u = i / 4; w = math.sin(u * 3.1) * .26 * k; P.append((x + math.cos(a) * w, y + h * u, z + math.sin(a) * w))
+        for i, (p, q) in enumerate(zip(P, P[1:])): s.tube(p, q, (.13 - i * .018) * k, (.112 - i * .018) * k, 8, '#a8654a' if i else '#8a5a48', cap=False)
+        c = R.choice(['#4f9a72', '#5aa568', '#478f7c'])
+        for i in range(6 if not s.far else 3): b = a + i * 2.4; r = 0 if i == 0 else (.62 + .12 * (i % 2)) * k; yy = y + h * (1.04 if i == 0 else .98 - i * .075); e = (x + math.cos(b) * r, yy, z + math.sin(b) * r); i and s.tube(P[3], (e[0], yy - .06 * k, e[2]), .05 * k, .03 * k, 5, '#a8654a', cap=False); s.puff(e, ((.66 if i == 0 else .52) * k, .24 * k), c, seed * 5 + i, 10, 5, .06, .74)
+    def bush(s, x, z, r=.3, h=.35, seed=0, tint='#ffffff', col='#5fae7c', y=0):
+        c = tuple(q * w for q, w in zip(lin(col), lin(tint))); s.puff((x, y + h * .5, z), (r, h * .6), c, seed, 10, 6, .06); r > .3 and [s.puff((x + math.cos(seed + a * 2.1) * r * .55, y + h * .42, z + math.sin(seed + a * 2.1) * r * .55), (r * .62, h * .5), mul(c, 1.08), seed + a, 8, 5, .06) for a in range(2)]
     # ── 자동차: 옆모습 단면을 이어 붙임 ──
     def car(s, x, z, ry, col, y=0, kind=0, on=False):
         T = {0: [(-1.02, .20, .40, .40, .36, .30), (-.99, .15, .50, .50, .43, .36), (-.80, .13, .545, .56, .455, .38), (-.62, .13, .555, .74, .46, .36), (-.36, .13, .56, .845, .46, .345), (0, .13, .56, .86, .46, .345), (.20, .13, .555, .83, .46, .345), (.52, .13, .54, .56, .455, .37), (.80, .14, .50, .50, .44, .36), (.97, .16, .42, .42, .40, .32), (1.02, .22, .34, .34, .34, .28)],
              1: [(-1.0, .20, .5, .5, .40, .34), (-.97, .15, .58, .60, .45, .38), (-.88, .13, .62, .96, .47, .37), (-.6, .13, .62, 1.03, .47, .37), (0, .13, .62, 1.04, .47, .37), (.36, .13, .61, .99, .47, .37), (.62, .13, .58, .62, .465, .38), (.86, .14, .53, .53, .44, .36), (.99, .16, .44, .44, .40, .32), (1.02, .22, .36, .36, .34, .28)]}[kind]
-        K, S = math.cos(ry), math.sin(ry); f = lambda a, b, c: (x + a * K + c * S, y + b, z - a * S + c * K); V = []; F = []; t = []; m = 12
+        col = {'#1e1f26': '#6f8fd8', '#2a2c34': '#9adbc4', '#26272e': '#f2b8c6', '#3a4456': '#8fc4ee', '#33353d': '#c9b6f0'}.get(col, col) if lum(col) > .03 else ['#6f8fd8', '#9adbc4', '#f2b8c6', '#c9b6f0', '#f7d066'][int(abs(x * 7 + z * 3)) % 5]; K, S = math.cos(ry), math.sin(ry); f = lambda a, b, c: (x + a * K + c * S, y + b, z - a * S + c * K); V = []; F = []; t = []; m = 12   # 까만 차는 밤에 뭉개져 보여서 밝은 색으로
         for X, lo, be, ro, wb, wr in T: V += [f(X, h, w) for h, w in [(lo, .0), (lo, wb * .93), (lo + .06, wb), ((lo + be) / 2, wb * 1.01), (be, wb * .985), (ro - .03, wr + .02), (ro, wr - .06), (ro, -wr + .06), (ro - .03, -wr - .02), (be, -wb * .985), ((lo + be) / 2, -wb * 1.01), (lo + .06, -wb)]]
-        gl = '#20283c'
+        gl = '#34406e'
         for i in range(len(T) - 1):
             cab = T[i][3] - T[i][2] > .05 or T[i + 1][3] - T[i + 1][2] > .05; slope = abs(T[i][3] - T[i + 1][3]) > .1
             for j in range(m):
-                k = (j + 1) % m; F.append([i * m + j, (i + 1) * m + j, (i + 1) * m + k, i * m + k]); t.append(gl if cab and (j in (4, 8) or (slope and j in (5, 6, 7))) else '#1c1c24' if j in (0, 11) else col)
+                k = (j + 1) % m; F.append([i * m + j, (i + 1) * m + j, (i + 1) * m + k, i * m + k]); t.append(gl if cab and (j in (4, 8) or (slope and j in (5, 6, 7))) else '#3a3850' if j in (0, 11) else col)
         s.mesh(V, F, col, tints=t, smooth=True); 
         for e, sgn in ((0, 1), (len(T) - 1, -1)): c = f(T[e][0], (T[e][1] + T[e][2]) / 2, 0); [s.face([c, V[e * m + (j if sgn > 0 else (j + 1) % m)], V[e * m + ((j + 1) % m if sgn > 0 else j)]], tint=col) for j in range(m)]
         for a in (-.63, .63):

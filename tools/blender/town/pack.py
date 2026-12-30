@@ -36,8 +36,8 @@ def noise(n, oct, seed):   # 이어지는 잡음
     r = np.random.default_rng(seed); o = np.zeros((n, n))
     for f, a in oct: q = r.random((f, f)); q = np.pad(q, 1, 'wrap'); m = np.asarray(Image.fromarray((q * 255).astype(np.uint8)).resize(((f + 2) * n // f,) * 2, Image.BICUBIC), float) / 255; k = n // f; o += a * (m[k:k + n, k:k + n] - .5)
     return o
-n = 512; v = .50 + noise(n, [(256, .15), (128, .11), (64, .05), (8, .07), (4, .06)], 3); r = np.random.default_rng(1); sp = r.random((n, n)); v = v + (sp > .988) * .10 - (sp < .012) * .10; a = np.clip(v[..., None] * np.array([1.0, .99, 1.05]), 0, 1); T.append(('g_asph', 2.6, a))
-v = .93 + noise(n, [(128, .12), (32, .10), (8, .05)], 9) - (r.random((n, n)) > .985) * .16; T.append(('paint', 2.6, np.clip(v[..., None] * np.ones(3), 0, 1)))
+n = 512; v = .56 + noise(n, [(256, .055), (128, .045), (32, .03), (8, .05), (4, .05)], 3); r = np.random.default_rng(1); sp = r.random((n, n)); v = v + (sp > .994) * .05 - (sp < .006) * .05; a = np.clip(v[..., None] * np.array([.90, .86, 1.16]), 0, 1); T.append(('g_asph', 2.6, a))
+v = .95 + noise(n, [(128, .05), (32, .05), (8, .04)], 9); T.append(('paint', 2.6, np.clip(v[..., None] * np.ones(3), 0, 1)))
 for k, w, px in (('g_pave', 1.6, 512), ('g_brick', 1.6, 512), ('g_tact', .4, 128), ('g_grass', 1.6, 512), ('g_conc', 2.4, 256), ('g_fall', 1.2, 512)): T.append((k, w, np.asarray(Image.open(f'{W}/cells/{k}.png').convert('RGB').resize((px, px), Image.LANCZOS), float) / 255))
 for k, w, a in T: Image.fromarray((a * 255 + .5).astype(np.uint8)).save(f'{OUT}/{k}.webp', quality=82, method=6)
 json.dump({'pages': len(PGS), 'rec': REC, 'tiles': [[k, w, [float(x) for x in (np.asarray(a) ** 2.2).mean((0, 1))]] for k, w, a in T]}, open(W + '/pack.json', 'w')); print('땅', sum(os.path.getsize(f'{OUT}/{k}.webp') for k, _, _ in T) // 1024, 'KB')
