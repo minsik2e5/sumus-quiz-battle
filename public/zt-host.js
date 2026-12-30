@@ -31,16 +31,16 @@ const K = townHost({
     if (d.k === 'last') { HK.banner(`<small>마지막 한 명</small>${nm(d.id)}`, { cls: 'mid', ms: 2000, color: '#ffe15a' }); K.snd('last') || HK.sfx('drum'); K.tip(`⭐ <b>${nm(d.id)}</b> 혼자 남았어요! 조금 빨라지고 모두의 지도에 보여요`, 6000); K.cut({ k: 'look', id: d.id, ms: 2600, D: 9, cap: `⭐ <b>${nm(d.id)}</b>` }); }
     if (d.k === 'sw') { const q = (HK.phase.pos || [])[d.i]; if (q) { K.puff(q[0], 1.4, q[1], '#ffe27a', 34, 3, 1200, 1.1); wave(q[0], q[1], '#ffe27a', V.lightR, 1500); if (!K.near(2.6)) K.cut({ k: 'spot', x: q[0], z: q[1], ms: 2600, D: 17 }); } K.feed(`💡 ${d.n}번째 불 · ${K.names(d.by, 2)}`); K.snd('switch') || HK.sfx('ding'); if (d.left > 0) K.tip(`💡 이제 <b>${d.left}개</b>만 더 켜면 막차!${d.next >= 0 ? ` 다음 스위치: <b>${ZT.SPOTS[d.next].n}</b>` : ''}`, 4600); }
     if (d.k === 'need' && d.left > 0) K.feed(`💡 사람이 줄어 이제 <u>${d.left}개</u>만 더`);
-    if (d.k === 'hungry') { K.feed('😋 <b>배고픈 좀비!</b> 조금 빨라졌어요'); K.snd('hungry') || HK.tone(120, .5, 'sawtooth', .1, 0, 60); }
-    if (d.k === 'rush') { HK.banner('<small>마지막</small>30초!', { cls: 'mid', ms: 1700, color: '#ff9db0' }); K.shake(); K.snd('rush') || HK.sfx('drum'); K.tip('좀비도 빨라지고 <b>스위치도 빨리</b> 켜져요!', 6000); }
+    if (d.k === 'hungry') { K.feed('😋 <b>배고픈 좀비!</b> 조금 빨라졌어요'); K.snd('groan') || HK.tone(120, .5, 'sawtooth', .1, 0, 60); }
+    if (d.k === 'rush') { HK.banner('<small>마지막</small>30초!', { cls: 'mid', ms: 1700, color: '#ff9db0' }); K.shake(); K.snd('ready') || HK.sfx('drum'); K.tip('좀비도 빨라지고 <b>스위치도 빨리</b> 켜져요!', 6000); }
     if (d.k === 'bus') { HK.banner('<small>불이 모두 켜졌어요!</small>🚌 막차가 와요', { cls: 'mid', ms: 2400, color: '#ffe15a' }); if (!K.snd('bus')) { HK.tone(330, .3, 'square', .1); HK.tone(330, .6, 'square', .1, .38); } K.tip(`🚌 <b>${ZT.STOPS[d.d].n}</b> 정류장으로! 좀비는 막아요`); }
     if (d.k === 'esc') { K.feed(`🚌 <u>${nm(d.id)}</u> ${d.close ? '아슬아슬하게 ' : ''}탈출!`); K.snd('escape') || HK.sfx('level'); }
-    if (d.k === 'item' && d.it === 'cure') { const s = ZT.PLACES[d.at], q = (HK.phase.items || []).find(o => o[0] === d.i) || (s && [0, 0, s.x, s.z]); K.tip(`🧪 <b>해독제</b>가 나타났어요${s ? `: <b>${s.n}</b>` : ''}! 좀비 친구 한 명을 되돌릴 수 있어요`, 5200); if (q && !K.near(4)) K.cut({ k: 'spot', x: q[2], z: q[3], ms: 2400, D: 9, cap: '🧪 해독제' }); K.snd('item') || HK.sfx('ding'); }
-    if (d.k === 'got' && d.it === 'cure') { K.feed(`🧪 <u>${nm(d.id)}</u> 해독제를 들었어요`); K.snd('got') || HK.sfx('ding'); }
+    if (d.k === 'item' && d.it === 'cure') { const s = ZT.PLACES[d.at], q = (HK.phase.items || []).find(o => o[0] === d.i) || (s && [0, 0, s.x, s.z]); K.tip(`🧪 <b>해독제</b>가 나타났어요${s ? `: <b>${s.n}</b>` : ''}! 좀비 친구 한 명을 되돌릴 수 있어요`, 5200); if (q && !K.near(4)) K.cut({ k: 'spot', x: q[2], z: q[3], ms: 2400, D: 9, cap: '🧪 해독제' }); K.snd('hint') || HK.sfx('ding'); }
+    if (d.k === 'got' && d.it === 'cure') { K.feed(`🧪 <u>${nm(d.id)}</u> 해독제를 들었어요`); K.snd('star') || HK.sfx('ding'); }
     if (d.k === 'cola') { const e = K.S.map.get(d.id); if (e) K.puff(e.x, .6, e.z, '#7fd8ff', 14, 2, 700, .8); K.feed(`🥤 <u>${nm(d.id)}</u> 슝!`); }
     if (d.k === 'drop') K.feed('🧪 해독제가 떨어졌어요!');
-    if (d.k === 'cure') { turnT.delete(d.id); K.fx(d.id, 'turn', 900); K.puff(d.x, .8, d.y, '#ff9ccb', 40, 3, 1100, 1.2); wave(d.x, d.y, '#ff8cc4', 6, 1000); K.cut({ k: 'look', id: d.id, ms: 2600, cap: `🧪 <b>${nm(d.by)}</b> → <b>${nm(d.id)}</b> 다시 사람!` }); HK.banner(`<small>${nm(d.by)} 덕분에</small>${nm(d.id)} 다시 사람!`, { cls: 'mid', ms: 1900, color: '#ffb8da' }); K.snd('cure') || HK.sfx('level'); }
-    if (d.k === 'near') { const on = K.cam.id === d.id; if (on || t > nearAt) { nearAt = t + 2500; K.feed(`💨 <u>${nm(d.id)}</u> 아슬아슬! +3`); } if (on) K.snd('near') || HK.noise(.22, 'bandpass', 700, 2600, .12); }
+    if (d.k === 'cure') { turnT.delete(d.id); K.fx(d.id, 'turn', 900); K.puff(d.x, .8, d.y, '#ff9ccb', 40, 3, 1100, 1.2); wave(d.x, d.y, '#ff8cc4', 6, 1000); K.cut({ k: 'look', id: d.id, ms: 2600, cap: `🧪 <b>${nm(d.by)}</b> → <b>${nm(d.id)}</b> 다시 사람!` }); HK.banner(`<small>${nm(d.by)} 덕분에</small>${nm(d.id)} 다시 사람!`, { cls: 'mid', ms: 1900, color: '#ffb8da' }); K.snd('great') || HK.sfx('level'); }
+    if (d.k === 'near') { const on = K.cam.id === d.id; if (on || t > nearAt) { nearAt = t + 2500; K.feed(`💨 <u>${nm(d.id)}</u> 아슬아슬! +3`); } if (on) K.snd('swish') || HK.noise(.22, 'bandpass', 700, 2600, .12); }
   },
 
   /** 먼저 비출 장면: 막차가 오면 정류장(바로 앞 추격이 없을 때) → 마지막 한 명 → 해독제를 든 사람이 좀비에게 다가갈 때 → 아무도 없으면 안 켜진 스위치. b = 가장 가까운 추격 */

@@ -43,19 +43,19 @@ const K = townPlay({
     }
     if (d.k === 'need' && human && d.left > 0) K.toast(`사람이 줄었어요. 이제 <b>${d.left}개</b>만 더 켜면 막차!`);
     if (d.k === 'last') { if (mine) { PK.fx('마지막 한 명!', 'gold', '조금 빨라졌어요. 모두의 지도에 보여요'); PK.buzz([90, 50, 90, 50, 200]); K.hint('last'); } else if (K.me.st !== 'h') K.toast(`👑 마지막 한 명 ${nm(d.id)}! 지도에 보여요`, 2600); K.snd('last') || PK.tone(220, .5, 'triangle', .1, 0, 440); }
-    if (d.k === 'hungry' && K.me.st === 'z') { K.toast('😋 <b>배고픈 좀비!</b> 조금 빨라지고 멀리 있는 사람도 가리켜요', 2800); K.snd('hungry') || PK.tone(120, .4, 'sawtooth', .07, 0, 70); }
-    if (d.k === 'rush') { PK.fx('마지막 30초!', 'red', human ? '스위치도 좀비도 빨라져요' : '빨라졌어요! 끝까지 잡아요'); PK.buzz([60, 40, 60, 40, 60]); K.snd('rush') || PK.sfx('tick'); }
+    if (d.k === 'hungry' && K.me.st === 'z') { K.toast('😋 <b>배고픈 좀비!</b> 조금 빨라지고 멀리 있는 사람도 가리켜요', 2800); K.snd('groan') || PK.tone(120, .4, 'sawtooth', .07, 0, 70); }
+    if (d.k === 'rush') { PK.fx('마지막 30초!', 'red', human ? '스위치도 좀비도 빨라져요' : '빨라졌어요! 끝까지 잡아요'); PK.buzz([60, 40, 60, 40, 60]); K.snd('ready') || PK.sfx('tick'); }
     if (d.k === 'bus') { const n = ZT.STOPS[d.d].n; PK.fx('막차가 온다!', human ? 'gold' : 'red', human ? `${n} 정류장으로 뛰어요!` : `${n} 정류장을 막아요!`); PK.buzz([80, 40, 80]); if (!K.snd('bus')) { PK.tone(330, .28, 'square', .06); PK.tone(330, .5, 'square', .06, .36); } K.hint(human ? 'bus' : 'block'); }
     if (d.k === 'esc') { if (mine) { PK.fx('탈출 성공!', 'gold', d.close ? '+60점 · 아슬아슬 +3' : '+60점'); K.snd('escape') || PK.sfx('win'); PK.buzz([60, 40, 60, 40, 200]); } else PK.sfx('good'); }
     // 물건
-    if (d.k === 'item' && d.it === 'cure') { const s = (ZT.PLACES[d.at] || {}).n; K.toast(human ? `🧪 <b>해독제</b>가 나타났어요${s ? `: <b>${s}</b>` : ''}` : `🧪 <b>${s || '동네'}</b>에 해독제! 못 줍게 막아요`, 2800); K.snd('item') || PK.sfx('good'); }
-    if (d.k === 'got') { const cure = d.it === 'cure'; if (mine) { PK.buzz([40, 30, 60]); K.snd('got') || PK.sfx('great'); if (cure) { PK.fx('해독제!', 'gold', '좀비 친구 가까이 가서 단추를 눌러요'); K.hint('antidote'); } else { pop('🥤 음료! 위험할 때 눌러요', 'b'); K.hint('drink'); } } else if (cure) K.toast(`🧪 ${nm(d.id)} 해독제를 들었어요`, 1900); }
-    if (d.k === 'cola') { if (mine) { pop('🥤 5초 동안 슝!', 'b'); PK.buzz(40); K.snd('drink') || PK.tone(420, .25, 'sine', .1, 0, 1100); } const e = K.S.map.get(d.id); if (e) K.puff(e.x, .6, e.z, '#7fd8ff', 12, 1.8, 600, .6); }
+    if (d.k === 'item' && d.it === 'cure') { const s = (ZT.PLACES[d.at] || {}).n; K.toast(human ? `🧪 <b>해독제</b>가 나타났어요${s ? `: <b>${s}</b>` : ''}` : `🧪 <b>${s || '동네'}</b>에 해독제! 못 줍게 막아요`, 2800); K.snd('hint') || PK.sfx('good'); }
+    if (d.k === 'got') { const cure = d.it === 'cure'; if (mine) { PK.buzz([40, 30, 60]); K.snd('star') || PK.sfx('great'); if (cure) { PK.fx('해독제!', 'gold', '좀비 친구 가까이 가서 단추를 눌러요'); K.hint('antidote'); } else { pop('🥤 음료! 위험할 때 눌러요', 'b'); K.hint('drink'); } } else if (cure) K.toast(`🧪 ${nm(d.id)} 해독제를 들었어요`, 1900); }
+    if (d.k === 'cola') { if (mine) { pop('🥤 5초 동안 슝!', 'b'); PK.buzz(40); K.snd('pop') || PK.tone(420, .25, 'sine', .1, 0, 1100); } const e = K.S.map.get(d.id); if (e) K.puff(e.x, .6, e.z, '#7fd8ff', 12, 1.8, 600, .6); }
     if (d.k === 'drop') K.toast('🧪 해독제가 떨어졌어요. <b>누구나</b> 주울 수 있어요');
-    if (d.k === 'cure') { turnT.delete(d.id); K.fx(d.id, 'turn', 900); K.puff(d.x, .8, d.y, '#ff9ccb', 30, 2.6, 1000, .95); wave(d.x, d.y, '#ff8cc4', 5, 900); K.snd('cure') || PK.sfx('win');
+    if (d.k === 'cure') { turnT.delete(d.id); K.fx(d.id, 'turn', 900); K.puff(d.x, .8, d.y, '#ff9ccb', 30, 2.6, 1000, .95); wave(d.x, d.y, '#ff8cc4', 5, 900); K.snd('great') || PK.sfx('win');
       if (mine) { K.me.stun = 0; K.cool(0); PK.fx('다시 사람!', 'gold', `${K.nm(d.by)} 덕분에 돌아왔어요. 3초 동안 안 잡혀요`); PK.flash('rgba(255,150,205,.75)'); PK.buzz([60, 40, 60, 40, 200]); } else if (d.by === I) { PK.fx('구했다!', 'gold', `${K.nm(d.id)} 되돌리기 +20점`); PK.buzz([50, 40, 120]); } else K.toast(`🧪 ${nm(d.by)} → ${nm(d.id)} 다시 사람!`, 2400); }
-    if (d.k === 'near' && mine) { pop('💨 아슬아슬! <b>+3</b>'); PK.buzz(30); K.snd('near') || PK.tone(680, .16, 'sine', .1, 0, 1200); K.hint('close'); }
-    if (d.k === 'miss' && mine) { pop('💫 빗나갔어요', 'g'); K.snd('miss') || PK.tone(200, .25, 'triangle', .09, 0, 90); K.hint('miss'); }
+    if (d.k === 'near' && mine) { pop('💨 아슬아슬! <b>+3</b>'); PK.buzz(30); K.snd('swish') || PK.tone(680, .16, 'sine', .1, 0, 1200); K.hint('close'); }
+    if (d.k === 'miss' && mine) { pop('💫 빗나갔어요', 'g'); PK.tone(200, .25, 'triangle', .09, 0, 90); K.hint('miss'); }
   },
 
   state: (f) => (f & 64 ? 'e' : f & 16 ? 't' : f & 8 ? 'z' : 'h'),
