@@ -39,7 +39,7 @@ const K = townPlay({
     if (d.k === 'sw') {
       const q = (P().pos || [])[d.i], by = (d.by || []).includes(I), next = d.next >= 0 ? ` · 다음 <b>${ZT.SPOTS[d.next].n}</b>` : ''; if (q) { K.puff(q[0], 1.3, q[1], '#ffe27a', 26, 2.6, 1100, .9); wave(q[0], q[1], '#ffe27a', V.lightR, 1400); }
       if (by && human) { PK.fx('불 켜졌다!', 'gold', '+15점'); K.snd('switch') || PK.sfx('great'); PK.buzz(60); } else K.snd('switch') || PK.sfx('good');
-      if (d.left > 0) setTimeout(() => K.toast(human ? `💡 이제 <b>${d.left}개</b>만 더 켜요${next}` : `💡 ${spot(d.i)}에 불이 켜졌어요. 그 둘레는 느려져요`), by ? 1000 : 0);
+      if (d.left > 0) setTimeout(() => K.toast(human ? `💡 이제 <b>${d.left}개</b>만 더 켜요${next}` : `💡 <b>${spot(d.i)}</b> 둘레가 환해졌어요. 거기선 느려져요`), by ? 1000 : 0);
     }
     if (d.k === 'need' && human && d.left > 0) K.toast(`사람이 줄었어요. 이제 <b>${d.left}개</b>만 더 켜면 막차!`);
     if (d.k === 'last') { if (mine) { PK.fx('마지막 한 명!', 'gold', '조금 빨라졌어요. 모두의 지도에 보여요'); PK.buzz([90, 50, 90, 50, 200]); K.hint('last'); } else if (K.me.st !== 'h') K.toast(`👑 마지막 한 명 ${nm(d.id)}! 지도에 보여요`, 2600); K.snd('last') || PK.tone(220, .5, 'triangle', .1, 0, 440); }
@@ -85,12 +85,12 @@ const K = townPlay({
     if (hide) s = hidden ? '너는 <b>숨은 좀비</b>! 사람 옆에 붙어요' : '이 중에 <b>숨은 좀비</b>가 있어요. 흩어져요!';
     else if (st === 'e') s = `막차를 탔어요! ${K.watch ? `<b>${esc(K.nm(K.watch))}</b> 응원 중` : ''}`; else if (st === 't') s = '몸이 이상해요…';
     else if (bus && !z) s = here ? `어서 타요! <b>${ZT.STOPS[bus.d].n}</b>${ago}` : `막차가 와요! <b>${ZT.STOPS[bus.d].n}</b>${ago}`;
-    else if (z) { const lead = who || (g ? `<b>${g.n}</b>${ago}` : ''); if (me.f & F.SLOW) s = '휘청! 잠깐 느려졌어요'; else if (ZT.bright(p.pos || [], lit, me.x, me.z)) { s = '<b>환한 곳</b>에서는 느려져요. 어두운 길로!'; K.hint('dark'); }
-      else if (bus) s = who ? `막아요! ${who}` : `<b>${ZT.STOPS[bus.d].n}</b> 정류장을 막아요!${ago}`; else if (p.last) s = `마지막 한 명 ${who || `<b>${esc(K.nm(p.last))}</b>`}`; else if (p.hungry && who) s = `배고파! 가장 가까운 사람 ${who}`; else s = who ? `${who} · 남은 사람 <b>${c.h}명</b>` : lead ? `사람을 찾아요: ${lead} · 남은 사람 <b>${c.h}명</b>` : `남은 사람 <b>${c.h}명</b>`; if (who) K.hint('prey'); }
+    else if (z) { const lead = who || (g ? `<b>${g.n}</b>${ago}` : ''); if (me.f & F.SLOW) s = '휘청! 잠깐 느려졌어요'; else if (ZT.bright(p.pos || [], lit, me.x, me.z)) { s = '<b>환한 곳</b>은 느려요. 어두운 길로!'; K.hint('dark'); }
+      else if (bus) s = who ? `막아요! ${who}` : `<b>${ZT.STOPS[bus.d].n}</b> 정류장을 막아요!${ago}`; else if (p.last) s = `마지막 한 명 ${who || `<b>${esc(K.nm(p.last))}</b>`}`; else if (p.hungry && who) s = `배고파! ${who}`; else s = who ? `${who} · 남은 사람 <b>${c.h}명</b>` : lead ? `사람 찾기 · ${lead}` : `남은 사람 <b>${c.h}명</b>`; if (who) K.hint('prey'); }
     else if (safe) s = '3초 동안 안 잡혀요. <b>어서 달아나요!</b>';
     else if (me.f & F.CURE) { const q = sick(); s = q ? `지금! 단추를 눌러 <b>${esc(K.nm(q))}</b> 구하기` : `해독제로 구할 친구 ${who}`; }
     else if (on >= 0) s = me.v > .3 ? '<b>가만히 서면</b> 스위치가 켜져요' : `스위치 켜는 중 <b>${pw[on] || 0}%</b>`;
-    else if (p.last === K.my()) s = `마지막 한 명! 스위치 <b>${left}개</b>만 더, 아니면 끝까지 버텨요`; else s = g ? `스위치 <b>${g.n}</b>${ago} · ${left}개 더` : `<b>스위치 ${left}개</b>를 더 켜면 막차가 와요`;
+    else if (p.last === K.my()) s = `마지막 한 명! 스위치 <b>${left}개</b>만 더, 아니면 끝까지 버텨요`; else s = g ? `스위치 <b>${g.n}</b>${ago}` : `<b>스위치 ${left}개</b>를 더 켜면 막차가 와요`;
     if (st === 'h' && !hide && near < 7) K.hint('near');
     const rush = rushing(p, t), dg = hide || safe ? 0 : st === 'h' ? Math.max((9.5 - near) / 7.5, rush && !bus ? .16 : 0) : 0;
     return { role: st === 'e' ? '🚌 탈출!' : st === 't' ? '변하는 중' : z ? (king() === K.my() ? '👑 왕좀비' : '🧟 좀비') : hidden ? '🤫 숨은 좀비' : p.last === K.my() ? '⭐ 마지막 한 명' : '🏃 사람', side: z, icons: Array.from({ length: p.swN || 0 }, (_, i) => +(i < n)), say: s, left: (hide ? K.goAt : K.endAt) - t, count: hide || here, warn: hide || rush || !!bus, danger: dg };

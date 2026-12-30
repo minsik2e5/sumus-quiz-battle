@@ -3,7 +3,7 @@
 import { townHost } from '/town-host.js';
 import { ztThings } from '/zt-things.js';
 const V = ZT.V, F = ZT.F, clamp = (v, a, b) => Math.max(a, Math.min(b, v)), mmss = (s) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
-let pw = [], bus = null, darkAt = 0, dk = -1, things = null, crowned = '', nearAt = 0; const turnT = new Map();
+let pw = [], bus = null, busSeen = 0, darkAt = 0, dk = -1, things = null, crowned = '', nearAt = 0; const turnT = new Map();
 const isH = (f) => !(f & 88), litN = (p) => (p.lit || []).filter(Boolean).length, king = () => { for (const [id, q] of HK.roster) if (q.king) return id; return ''; }, wave = (...a) => things && things.wave(...a);
 const AW = [['bite', '🧟 잡기왕', '명'], ['lamp', '💡 스위치왕', '개'], ['near', '💨 아슬아슬왕', '번'], ['cure', '🧪 구조왕', '명']];
 
@@ -19,7 +19,7 @@ const K = townHost({
 
   loaded() { things = ztThings(K.E, V, { big: 1.3, tag: [.058, .7, 2.4] }); },
   onPhase(p, prev, t) {
-    if (p.pw) pw = p.pw; bus = p.bus ? { d: p.bus.d, x: p.bus.x, z: p.bus.z, in: t + p.bus.in, out: t + p.bus.out, at: null } : null; if (p.phase === 'lobby' || p.phase === 'ready') { turnT.clear(); darkAt = 0; dk = -1; crowned = ''; }
+    if (p.pw) pw = p.pw; bus = p.bus ? { d: p.bus.d, x: p.bus.x, z: p.bus.z, in: t + p.bus.in, out: t + p.bus.out, at: null } : null; if (!bus) busSeen = 0; if (p.phase === 'lobby' || p.phase === 'ready') { turnT.clear(); darkAt = 0; dk = -1; crowned = ''; }
     if (p.phase === 'play' && p.sub === 'hunt' && !bus && !(p.lit || []).some(Boolean) && prev !== 'break') K.tip(`사람은 <b>스위치 앞에 가만히</b> 서서 불 <b>${p.swN}개</b>를 켜요. 좀비는 닿으면 잡아요!`, 9000);
   },
   onRound(p, t, again) { darkAt = again ? 1 : t; dk = -1; crowned = ''; turnT.clear(); if (p.sub !== 'hide') return; K.tip('정전이에요! 이 중에 <b>숨은 좀비</b>가 있어요. 10초 뒤에 드러나요'); if (!K.snd('blackout')) HK.tone(110, .7, 'sawtooth', .13, .2, 36); setTimeout(() => HK.banner(`<small>${p.round}판</small>좀비는 누구?`, { cls: 'mid', ms: 1700 }), 700); },
@@ -45,8 +45,11 @@ const K = townHost({
 
   /** 먼저 비출 장면: 막차가 오면 정류장(바로 앞 추격이 없을 때) → 마지막 한 명 → 해독제를 든 사람이 좀비에게 다가갈 때 → 아무도 없으면 안 켜진 스위치. b = 가장 가까운 추격 */
   shots(p, t, A, B, want, b) {
+    if (bus && t > bus.in - 3800) {   // 도착할 때와 떠나기 직전에는 하던 추격을 끊고라도 정류장을 한 번씩 꼭 비춤
+      const part = t > bus.out - 4500 ? 2 : 1, now = busSeen < part; if (now) busSeen = part;
+      if (now || (want && !(b && b.d < 2.2))) return { k: 'spot', id: 'bus' + part, now, x: bus.x, z: bus.z, D: 15, el: .66, hole: 4, ms: 5200, cap: `🚌 <b>${ZT.STOPS[bus.d].n}</b> 정류장` };
+    }
     if (!want) return null; const last = (id, x, z) => { let q = null; for (const o of B) { const d = Math.hypot(o.x - x, o.z - z); if (!q || d < q.d) q = { d, id: o.id }; } return q; };
-    if (bus && t > bus.in - 3800 && !(b && b.d < 2.2)) return { k: 'spot', x: bus.x, z: bus.z, D: 15, el: .66, hole: 4, ms: 5200, cap: `🚌 <b>${ZT.STOPS[bus.d].n}</b> 정류장` };
     for (const h of A) if (h.id === p.last || h.f & F.CURE) { const q = last(h.id, h.x, h.z); if (h.id === p.last || (q && q.d < 11 && !(b && b.d < 2.5))) return { k: 'chase', id: h.id, by: q && q.id, ms: 4200, cap: q && q.d < 9 ? '' : h.id === p.last ? `⭐ 마지막 한 명 <b>${K.esc(K.nm(h.id))}</b>` : `🧪 해독제를 든 <b>${K.esc(K.nm(h.id))}</b>` }; }
     if (A.length) return null; const i = (p.pos || []).findIndex((q, k) => !(p.lit || [])[k]); return i < 0 ? null : { k: 'spot', x: p.pos[i][0], z: p.pos[i][1], ms: 3000 };
   },
