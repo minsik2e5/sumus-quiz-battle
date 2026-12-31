@@ -116,7 +116,7 @@ export function showHost(K, G) {
     /** 이긴 편 발표: 어디에 있었든 학원 앞에 모두 모여 줄 서서 깡충깡충(그리기만). t0 = 앞에 다른 장면이 있으면 그 길이 */
     win(ids, say, look, tone, t0 = 0) {
       const L = ids.filter(i => HK.roster.has(i)), n = L.length, st = K.stage, a = K.front, rows = Math.ceil(n / (n <= 5 ? 5 : 6)), sa = Math.sin(a), ca = Math.cos(a), b = Math.max(0, rows - 1) * .5, ink = ['#ffe15a', '#ff9cc8', '#8fe0ff', '#b9ff8a'], pop = (q, i) => [t0 + q, () => { for (const o of [-2.6, 0, 2.6]) K.puff(st.x + ca * o + sa * .6, 2.4, st.z - sa * o + ca * .6, ink[(i + (o > 0)) % 4], 11, 3, 1300, .7); }];
-      return { pri: 9, ms: t0 + 3300, vg: .35, tone, line: n ? { L, look, t0 } : null, shots: [{ at: t0, on: () => [[st.x - sa * b, st.z - ca * b]], D: [5 + rows * .7, 6.6 + rows * .95], el: [.16, .27], a, keep: 3, turn: .14, hole: 3.6, line: 1 }], say: [Object.assign({ at: t0 + 120 }, say)], cue: [[t0 + 150, () => { K.snd('fanfare'); K.snd('cheer', { at: .5 }); }], ...[250, 850, 1450, 2050].map(pop)] };
+      return { pri: 9, ms: t0 + 3300, vg: .35, tone, line: n ? { L, look, t0 } : null, shots: [{ at: t0, on: () => [[st.x - sa * b, st.z - ca * b]], D: [5 + rows * .7, 6.6 + rows * .95], el: [.16, .27], a: a - .12, keep: 3, turn: .06, hole: 3.6, line: 1 }], say: [Object.assign({ at: t0 + 120 }, say)], cue: [[t0 + 150, () => { K.snd('fanfare'); K.snd('cheer', { at: .5 }); }], ...[250, 850, 1450, 2050].map(pop)] };
     },
   };
   const B = BOOK[G.kind](K, H);
@@ -159,7 +159,7 @@ export function showHost(K, G) {
 
   /** 판 결과 카드가 떠 있는 동안: 이긴 편이 카드 위쪽에서 계속 깡충깡충 */
   function hold(t) {
-    const q = H.line, n = q.L.length, rows = Math.ceil(n / (n <= 5 ? 5 : 6)), st = K.stage, f = K.front, b = Math.max(0, rows - 1) * .5, x = st.x - Math.sin(f) * b, z = st.z - Math.cos(f) * b, a = f + .06 * Math.sin(t / 2600), D = 7.4 + rows * .6, e = .24, ce = Math.cos(e) * D, c = K.E.cam; c.position.set(x + Math.sin(a) * ce, .8 + Math.sin(e) * D, z + Math.cos(a) * ce); c.lookAt(x, .8, z);
+    const q = H.line, n = q.L.length, rows = Math.ceil(n / (n <= 5 ? 5 : 6)), st = K.stage, f = K.front, b = Math.max(0, rows - 1) * .5, x = st.x - Math.sin(f) * b, z = st.z - Math.cos(f) * b, a = f - .1 + .03 * Math.sin(t / 2600), D = 7.4 + rows * .6, e = .24, ce = Math.cos(e) * D, c = K.E.cam; c.position.set(x + Math.sin(a) * ce, .8 + Math.sin(e) * D, z + Math.cos(a) * ce); c.lookAt(x, .8, z);
     V.x = x; V.z = z; V.D = D; V.el = e; V.a = K.cam.want = a; K.E.holes.forEach((h, j) => { if (j) h.w = 0; else h.set(x, .5, z, 3.6); }); K.E.lights[0].set(x, z, 11, .5); return { camera: 1, light: 1, holes: 1, near: 1.6, up: .27, tags: { near: 60, k: .058, min: .7, max: 2, gap: 2 } };
   }
 
