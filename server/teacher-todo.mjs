@@ -4,6 +4,7 @@
 //   signups:  최근 7일 가입 코드로 들어온 학생 중 이 선생님이 그 학교에서 아직 "반 확인"을 안 한 학생.
 //   tests:    어제 · 오늘 끝난 실전시험(학생이 끝낸 실전시험 + 마감이 지난 선생님 시험) 중 아직 "결과 보기"를 안 한 것.
 //   idle:     n일(기본 5일, 관리자가 3 · 5 · 7일로 바꿈) 넘게 안 들어온 활성 학생. 오늘 "응원 코인"이나 "이름 보기"로 처리하면 그 학교는 내일까지 숨긴다.
+//   moves:    V13.275 (관리자만) 책임 선생님이 보낸 예비중1 → 중1 옮기기 요청 중 기다리는 것. 승인하거나 돌려보내면 사라진다(server/move-requests.mjs).
 // "처리함" 표시는 선생님마다 학교마다 따로(profile.todo_marks = { [학교 id]: { s: 가입 확인 때, t: 결과 본 때, i: 쉼 처리한 날 } }).
 //   학교 수만큼만 있어서 끝없이 쌓이지 않는다(맡지 않은 학교 칸은 쓸 때 지운다).
 // 보기 전용 GET이고 아무것도 쓰지 않는다. 학생 마지막 활동은 전체 보기 요약(teacher-overview.mjs, 1분 캐시)의 값을 그대로 쓰고,
@@ -38,7 +39,7 @@ export function teacherTodo(state, teacher, deps, now = Date.now()) {
   return value;
 }
 
-function computeTodo(state, teacher, { schools, sameSchool, dayKey, overview }, now, today) {
+function computeTodo(state, teacher, { schools, sameSchool, dayKey, overview, moves }, now, today) {
   const ov = overview();
   const schoolById = new Map(schools.map(s => [s.id, s]));
   const rows = new Map(ov.students.map(r => [r.id, r]));
@@ -110,6 +111,7 @@ function computeTodo(state, teacher, { schools, sameSchool, dayKey, overview }, 
 
   return {
     idle_days: days, counts, at: now,
+    moves: moves ? moves(now) : [], // 상한은 요청 목록(MOVE_REQUESTS_MAX)
     disputes: disputes.slice(0, TODO_LIST_MAX.disputes),
     signups: signups.slice(0, TODO_LIST_MAX.signups),
     tests: tests.slice(0, TODO_LIST_MAX.tests),
