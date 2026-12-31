@@ -47,6 +47,8 @@ export const STATE_BUDGET_KB = {
   signupCodes: 20,
   teacherLog: 40,           // V13.258 누가 했는지 기록(server/teacher-roles.mjs): 최근 200줄만 { at, by, name, act, target?, school? }(한 줄 약 0.15KB).
                             //   쓸 때마다 200줄 넘으면 앞에서 자르고, 시작할 때도 자른다. 비밀번호 같은 비밀 값은 넣지 않는다.
+  moveRequests: 50,         // V13.275 예비중1 → 중1 옮기기 요청(server/move-requests.mjs): 학생마다 한 줄 · 모두 120줄까지(한 줄 약 0.3KB, 다 차도 약 40KB).
+                            //   승인하면 지움 · 돌려보낸 줄은 14일 뒤(자리가 모자라면 오래된 것부터) 지움 · 옮겨지거나 지워진 학생 줄도 지움. 쓸 때마다 · 시작할 때 정리.
   storageAutoTrim: 10,
   sessionArchive: 2,        // V13.216 옮기기 기록(마지막 차례 · 합계만).
   autoclean: 5,             // V13.244 자동 정리 내역(server/autoclean.mjs): 최근 20줄 { at, d: [{ k, n, kb, t }] } + 합계(한 줄 약 0.1~0.2KB, 20줄 고정).

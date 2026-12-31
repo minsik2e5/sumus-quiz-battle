@@ -6,6 +6,7 @@ import { api, esc, num, icon, recordRangeLabel } from './ui.js';
 import { avatar } from './character.js';
 import { dayKey } from './core.js';
 import { teacherOverview } from './teacher-overview.js';
+import { movesCard } from './move-requests.js';
 
 const FRESH_MS = 60000;
 let entry = { data: null, at: 0, error: null, failedAt: 0, promise: null }, loaded = null;
@@ -32,9 +33,10 @@ export function scopedTodo(A, all, cls) {
   const d = teacherTodoData().data;
   if (!d) return null;
   const keep = inScope(A, all, cls);
-  return { idle_days: d.idle_days, disputes: d.disputes.filter(keep), signups: d.signups.filter(keep), tests: d.tests.filter(keep), idle: d.idle.filter(keep) };
+  // V13.275 옮기기 요청은 승인해 달라고 기다리는 일이라 학교 · 반 칩과 상관없이 늘 보인다(관리자에게만 온다).
+  return { idle_days: d.idle_days, moves: d.moves || [], disputes: d.disputes.filter(keep), signups: d.signups.filter(keep), tests: d.tests.filter(keep), idle: d.idle.filter(keep) };
 }
-const CARD_KEYS = ['disputes', 'signups', 'tests', 'idle'];
+const CARD_KEYS = ['moves', 'disputes', 'signups', 'tests', 'idle'];
 export function todoLeft(A, all, cls) {
   const t = scopedTodo(A, all, cls);
   return t ? CARD_KEYS.filter(k => t[k].length).length : 0;
@@ -63,6 +65,7 @@ const testLine = (t, schoolName) => t.kind === 'exam'
 
 function cards(A, t, all, schoolName) {
   const out = [];
+  if (t.moves.length) out.push(movesCard(t.moves));
   if (t.disputes.length) {
     const g = t.disputes[0], where = [all ? schoolName(g.school_id) : '', g.class_name].filter(Boolean).join(' ');
     out.push(`<article class="t2-todo" data-todo-card="disputes">
