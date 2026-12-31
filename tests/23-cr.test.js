@@ -25,8 +25,11 @@ const E = (h, k, ms, f = () => true) => waitFor(h, 'cr:e', (d) => d.k === k && f
 module.exports = [
   { name: '자리와 숫자: 보석·아지트·숨는 곳은 늘 걸어서 닿고, 울타리는 밖에서 못 들어가고 안에서 못 나감', timeout: 20000, fn() {
     const Q = C.world(META);
-    for (const n of [3, 5, 6, 9, 12, 20, 30, 45]) {
-      const z = C.zone(n); Q.setZone(z); const f = Q.field([C.COPS]), ok = C.SPOTS.filter(s => !Q.out(s.x, s.z, 2)), hs = C.HIDES.filter(s => !Q.out(s.x, s.z, 2)), k = C.cops(n), th = n - k, j = C.jewels(th), g = C.goal(th, k);
+    // 맵 크기 설정: 모르는 값은 자동, 넓은 동그라미는 좁은 것을 품고, 가장 작은 맵도 지름 104
+    assert.deepEqual(C.SIZES, ['auto', 'wide', 'full']); assert.equal(C.zone(3).r, 52); assert.deepEqual(C.zone(12), C.zone(12, 'auto')); let big = null;
+    for (const n of [3, 5, 8, 12, 20, 26, 30, 45]) { const [a, b, c] = C.SIZES.map(s => C.zone(n, s)), holds = (o, i) => Math.hypot(o.x - i.x, o.z - i.z) + i.r <= o.r + .1; assert.ok(a.r < b.r && b.r <= c.r, n + '명 크기 차례'); assert.ok(holds(b, a) && holds(c, b), n + '명: 넓은 맵이 좁은 맵을 못 품음'); if (big) assert.ok(holds(a, big)); big = a; }
+    for (const size of C.SIZES) for (const n of [3, 5, 6, 9, 12, 20, 30, 45]) {
+      const z = C.zone(n, size); Q.setZone(z); const f = Q.field([C.COPS]), ok = C.SPOTS.filter(s => !Q.out(s.x, s.z, 2)), hs = C.HIDES.filter(s => !Q.out(s.x, s.z, 2)), k = C.cops(n), th = n - k, j = C.jewels(th), g = C.goal(th, k, 180, 1, z);
       assert.ok(!Q.out(C.COPS.x, C.COPS.z, 2) && C.GATES.every(q => !Q.out(q.x, q.z, 3)), n + '명: 파출소·감옥이 구역 밖'); assert.ok(ok.length >= j + 5, `${n}명: 자리 ${ok.length}, 보석 ${j}`); assert.ok(hs.length >= 5); assert.ok(k >= 1 && k <= Math.ceil(n / 3)); assert.ok(g >= 3 && g <= 60 && g >= th * .9, `${n}명 목표 ${g}`);
       for (const s of [...ok, ...hs]) { const [x, y] = Q.free(s.x, s.z); assert.ok(Q.at(f, x, y) < 9e3, n + '명: ' + s.n + ' 에 못 감'); }
     }
@@ -51,9 +54,9 @@ module.exports = [
     const c1 = await q; assert.equal(c1.id, A.pid); assert.equal(c1.by, K.pid); assert.equal(c1.left, 2); assert.ok(Date.now() - t0 > V.smokeMs - 300, '연막 속에서 잡힘'); await E(h, 'jail', 3000); await sleep(200); assert.ok(A.b.f & 512); assert.equal(A.b.me.st, 'j'); assert.ok(C.inYard(A.b.sx, A.b.sz));
     // 갇힌 사람은 밖으로 못 나감
     A.emit('cr:a', { k: 'p', v: [C.JAIL.x + 9, C.JAIL.z, A.b.ep] }); A.b.to = { x: C.JAIL.x + 9, z: C.JAIL.z, f: null }; await sleep(900); assert.ok(C.fromJail(A.b.sx, A.b.sz) < V.jailR, '감옥을 걸어서 나감');
-    // B 가 울타리에서 버티고 A 는 두드림 → 3초 안에 열림
+    // B 가 울타리에서 버티고 A 는 두드림 → 도둑 셋이면 혼자 6.9초, 끝까지 두드리면 4.6초
     const G = C.out(C.GATES[0].a, V.jailR + 1), knock = setInterval(() => A.emit('cr:a', { k: 'k' }), 120), fr = E(h, 'free', 40000), sh = E(h, 'shake', 38000).then(() => Date.now()); K.b.goto(C.COPS.x, C.COPS.z); B.b.goto(G.x, G.z); const f = await fr, took = Date.now() - await sh; clearInterval(knock); A.b.to = null;
-    assert.deepEqual(f.ids, [A.pid]); if (f.by.length) { assert.deepEqual(f.by, [B.pid]); assert.ok(took > 1700 && took < 2900, '두드리면 빨라짐 ' + took); } await sleep(150); assert.equal(A.b.me.st, 'h'); assert.ok(A.b.f & 2048, '막 풀려난 표시'); assert.ok(C.fromJail(A.b.sx, A.b.sz) > V.jailR);
+    assert.deepEqual(f.ids, [A.pid]); if (f.by.length) { assert.deepEqual(f.by, [B.pid]); assert.equal(f.pt, 10, '한 명 구하면 10점'); assert.ok(took > C.breakMs(3) / (1 + V.knock) - 400 && took < C.breakMs(3) - 900, '두드리면 빨라짐 ' + took); } await sleep(150); assert.equal(A.b.me.st, 'h'); assert.ok(A.b.f & 2048, '막 풀려난 표시'); assert.ok(C.fromJail(A.b.sx, A.b.sz) > V.jailR);
     // 호루라기: 둘레 도둑이 드러나고 12초 뒤에 다시
     const wh = E(h, 'whistle', 2000); K.emit('cr:a', { k: 's' }); const w1 = await wh; assert.equal(w1.id, K.pid); K.emit('cr:a', { k: 's' }); await sleep(200); assert.equal(h.log.filter(l => l.ev === 'cr:e' && l.args[0].k === 'whistle').length, 1); assert.ok(K.b.me.wh > 10000);
     // 셋 다 가만히: 차례로 잡혀 모두 갇히면 끝
@@ -77,9 +80,10 @@ module.exports = [
   } },
 
   { name: '3명부터, 첫 판 튜토리얼과 건너뛰기, 봇과 30명 판, 이상한 값에도 멀쩡, 화면이 열림', timeout: 60000, async fn() {
-    const { h, ps } = await room(1, { rounds: 3, tut: 'on', time: 180 }), no = await ask(h, 'cr:start'); assert.equal(no.ok, false); assert.ok(/3명/.test(no.error)); assert.equal(h.phase0.cfg.time, 180);
+    const { h, ps } = await room(1, { rounds: 3, tut: 'on', time: 180, size: 'full' }), no = await ask(h, 'cr:start'); assert.equal(no.ok, false); assert.ok(/3명/.test(no.error)); assert.equal(h.phase0.cfg.time, 180);
+    const set = async (size) => { const w = phaseOf(h, 'cr', (p) => p.phase === 'lobby', 3000); h.emit('cr:config', { size }); return w; }; assert.equal(h.phase0.cfg.size, 'full'); assert.deepEqual(h.phase0.zone, C.zone(1, 'full')); let q = await set('엄청 크게'); assert.equal(q.cfg.size, 'auto'); q = await set('wide'); assert.equal(q.cfg.size, 'wide'); assert.deepEqual(q.zone, C.zone(1, 'wide')); q = await set('full'); assert.equal(q.cfg.size, 'full');
     const ros = waitFor(h, 'cr:roster', (l) => l.length === 30); h.emit('cr:bots', 29); await ros; const t = await start(h); assert.equal(t.sub, 'tut'); assert.deepEqual(t.tut.steps, ['walk', 'look', 'dash', 'jewel', 'rescue']); assert.equal(t.jw.length, 0); const hide = phaseOf(h, 'cr', (p) => p.sub === 'hide', 6000); assert.equal((await ask(h, 'cr:h', { k: 'skip' })).ok, true); const p1 = await hide;
-    assert.equal(p1.n.c, 8); assert.equal(p1.n.h, 22); assert.equal(p1.jw.length, C.jewels(22)); assert.equal(p1.goal, C.goal(22, 8, 180)); assert.ok(p1.zone.r > 65); assert.equal(new Set(p1.jw.map(j => j[5]).concat(p1.den)).size, p1.jw.length + 2, '자리가 겹침');
+    assert.equal(p1.n.c, 8); assert.equal(p1.n.h, 22); assert.equal(p1.jw.length, C.jewels(22)); assert.deepEqual(p1.zone, C.zone(30, 'full')); assert.equal(p1.goal, C.goal(22, 8, 180, 1, p1.zone)); assert.equal(new Set(p1.jw.map(j => j[5]).concat(p1.den)).size, p1.jw.length + 2, '자리가 겹침');
     for (const v of [{ k: 'p', v: ['x', null] }, { k: 'd', x: 'a' }, { k: 'p' }, null, 7, { k: 'p', v: [1e9, -1e9, 1] }, { k: 's' }, { k: 'k' }, { k: 't', i: 99 }, { k: 'constructor' }]) ps[0].emit('cr:a', v);
     await E(h, 'go', 12000); await sleep(9000); const n = lastOf(h, 'cr:s'); assert.equal(n.length, 120); assert.ok(h.log.some(l => l.ev === 'cr:e' && l.args[0].k === 'pick'), '봇이 보석을 안 집음');
     h.emit('cr:stop'); const end = await phaseOf(h, 'cr', (p) => p.phase === 'end', 4000); assert.equal(end.result.ranking.length, 30);

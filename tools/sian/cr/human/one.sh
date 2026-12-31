@@ -1,2 +1,0 @@
-IFS="|" read name v hc hr n k <<< "$1"; HC=$hc HR=$hr V="$v" timeout 110 node bal.js $n $k 2>&1 | node -e "
-let s='';process.stdin.on('data',d=>s+=d).on('end',()=>{try{const o=JSON.parse(s.split('\n')[0]),n=o['인원'],c=Math.max(1,Math.round(n/3.6)),t=n-c,j=parseFloat(o['감옥시간'])/100*o['한판초']*t/o['잡기'];console.log(process.argv[1].padEnd(22),n+'명','판'+o['판'],'도둑승',o['도둑승'],'보석',o['보석'],'잡기',o['잡기'],'구출',o['구출'],'한번 갇히면',j.toFixed(1)+'초','감옥',o['감옥시간'],'점수 도둑/경찰',o['도둑점수']+'/'+o['경찰점수'])}catch(e){console.log(process.argv[1],'실패',s.slice(0,200))}})" "$name [경찰$hc 도둑$hr]"
