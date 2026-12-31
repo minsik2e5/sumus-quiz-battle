@@ -27,7 +27,7 @@ export async function runArenaViewChecks(assert) {
     && stage.includes('view.k = z * (1 + pv);') && ui.includes("stage()?.punch(e.who === 'me' ? 0.05 : 0.035, px(e.x, e.y - 6))"),
     'V13.240 흔들림은 충격량² × 최대폭(두 사인파, 무작위 떨림 아님) · 맞을 때 맞은 곳을 중심으로 줌 펀치(평타 · 장판 틱은 안 함)');
   const off = stage.slice(stage.indexOf('function drawOffscreen('), stage.indexOf('/* ---------- 그리기 ---------- */'));
-  assert(off.includes("if (who === 'me' || sc.ally?.(who)) continue;") && off.includes('clamp(sx, m, W - m)') && off.includes('p.spr.body') && stage.includes('if (scene) drawOffscreen(scene, now);'),
+  assert(off.includes("if (who === 'me' || sc.ally?.(who)) continue;") && off.includes('clamp(sx, m, W - m)') && off.includes('p.spr.body') && stage.includes('if (scene && !FX.won) drawOffscreen(scene, now);'),
     'V13.240 화면 밖 상대는 가장자리(HUD 아래 ~ 버튼 위)에 팀 색 동그라미 + 그 펫 얼굴 + 방향 삼각형(글자 없음)');
 
   // 2) 바닥 층: transform만 · 자국 굽기 · 그림 72 자리
@@ -73,7 +73,7 @@ export async function runArenaViewChecks(assert) {
   assert(pops.every(t => /[!)]$/.test(t)) && !pops.some(t => /\p{Extended_Pictographic}/u.test(t)), `V13.240 경기장 글자는 우리 말 + 느낌표, 이모지 없음(${pops.join(' · ')})`);
 
   // 6) 조준 표시는 바닥에 눕혀(무대) · 입력 방향은 기울기를 되돌려 규칙 방향으로
-  assert(!ui.includes('id="ar-aim"') && ui.includes('scene.aim = R.drag?.on ? R.aimView : null;') && stage.includes('if (scene) { drawGround(scene, now); drawAim(scene); }')
+  assert(!ui.includes('id="ar-aim"') && ui.includes('scene.aim = R.drag?.on ? R.aimView : null;') && stage.includes('if (scene && !solo) { drawGround(scene, now); drawAim(scene); }')
     && ui.includes("R.dir = dirCode(dx, dy / (geo().tilt || 1), 0.28);") && ui.includes('const g = geo(), code = aimCode(dx / g.w, dy / g.h);') && ui.includes('R.geo ||= (R.stage?.world?.()'),
     'V13.240 조준 표시(화살표 · 부채꼴 · 원)는 무대가 바닥에 눕혀 그리고, 조이스틱 · 끌기 방향은 화면 기울기를 되돌려 규칙 방향으로 넣는다(규칙은 그대로)');
 }

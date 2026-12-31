@@ -19,7 +19,7 @@ export async function runRewardShowChecks(assert) {
 
   // 렉 방지: 서버 요청 없음 · 조각 상한 · 저사양 자동 줄이기 · 끝나면 정리 · 배치를 억지로 다시 하지 않음 · 큰 빛은 낮은 해상도.
   assert(!/\bfetch\(|\bapi\(|from '\.\/ui\.js';.*api/.test(show + light), 'V13.280 연출은 서버에 아무것도 묻지 않는다');
-  assert(Number(/cap = (\d+)/.exec(light)?.[1]) <= 260 && light.includes('parts.length >= cap') && light.includes('now - last > 26') && light.includes('q *= .7') && light.includes('const weak =') && light.includes('[[back, .34]') && light.includes('[soft, .4]'), 'V13.280 빛 조각 상한 260, 긴 프레임이 이어지면 줄이고, 넓은 빛은 낮은 해상도로 그린다');
+  assert(Number(/cap = (\d+)/.exec(light)?.[1]) <= 260 && light.includes("cap = 260, most = Math.min(cap, o.cap || cap)") && light.includes("parts.length >= most") && light.includes('now - last > 26') && light.includes('q *= .7') && light.includes('const weak =') && light.includes('[[back, .34]') && light.includes('[soft, .4]'), 'V13.280 빛 조각 상한 260, 긴 프레임이 이어지면 줄이고, 넓은 빛은 낮은 해상도로 그린다');
   assert(!/offsetWidth|setInterval/.test(show + light) && light.includes('stop() { dead = true; cancelAnimationFrame(raf)') && show.includes('timers.forEach(clearTimeout)') && show.includes('anims.forEach(a => a.cancel())'), 'V13.280 끝나거나 건너뛰면 타이머 · 움직임 · 그리기를 모두 멈춘다');
   for (const frames of show.matchAll(/\[\{[^\]]*\b(?:left|top|width|height|margin):[^\]]*\], \{ duration/g)) assert(false, `V13.280 움직임은 transform · opacity로만: ${frames[0].slice(0, 80)}`);
   for (const name of ['levelUpShow', 'hatchShow', 'evolveShow', 'perfectShow']) {

@@ -61,17 +61,17 @@ export async function runArenaStageChecks(assert) {
 
   // 4) 품질 자동 4단계 · 칠하기 비용
   const tiers = [...stage.matchAll(/\{ name: '(최저|낮음|중간|높음)', scale: ([\d.]+)/g)].map(m => [m[1], Number(m[2])]);
-  assert(tiers.map(t => t.join()).join(' ') === '최저,0.75 낮음,1 중간,1.5 높음,2' && stage.includes('const TIER_KEY = \'sumus-arena-tier\', TIER_DAYS = 7, TIER_CHECK_MS = 2000, SLOW_MS = 20;')
-    && stage.includes('if (auto && slow > .15 && tier > 0 && stats.frames > 90) setTier(Math.max(0, tier - (slow > .5 ? 2 : 1)));'),
-    'V13.238 품질 4단계(해상도 0.75 · 1 · 1.5 · 2): 2초마다 20ms 넘은 프레임이 15% 넘으면 한 단계(50%면 두 단계) 내리고 올리지 않음, 내려간 단계는 7일 기억');
+  assert(tiers.map(t => t.join()).join(' ') === '최저,0.75 낮음,1 중간,1.5 높음,2' && stage.includes('const TIER_KEY = \'sumus-arena-tier2\', TIER_DAYS = 7, TIER_CHECK_MS = 1000, SLOW_MS = 20;')
+    && stage.includes('const hard = slow > .3 && (tier > 1 || lastHard), mild = tier > 1 && slow > .15 && lastMild;') && stage.includes('setTier(Math.max(0, tier - ((early || slow > .5) && tier > 2 ? 2 : 1)));') && (stage.match(/setTier\(/g) || []).length === 3,
+    'V13.238 품질 4단계(해상도 0.75 · 1 · 1.5 · 2), V13.286 1초마다: 크게 느리면(30%↑) 바로 · 조금 느리면(15%↑) 두 번 이어질 때 한 단계(50%면 두 단계) 내리고 올리지 않음, 내려간 단계는 7일 기억');
   const render = stage.slice(stage.indexOf('function render(now, f)'), stage.indexOf('/* ---------- 품질 자동'));
   assert(!/ctx\.filter\s*=|\.filter\s*=\s*['`"]blur/.test(stage) && !render.includes('getImageData') && !render.includes('new Image(') && !render.includes('querySelector') && stage.includes("if (!cvs.isConnected) return destroy();"),
     'V13.238 그리기 고리: 캔버스 blur 필터 · 픽셀 읽기 · 그림 새로 받기 · DOM 찾기 없음, 경기장 칸이 사라지면 스스로 멈춘다');
 
   // 5) 경기장 DOM: 효과 조각 없음 · 버튼 · HUD는 DOM 그대로 · 무대 모듈은 아레나를 열 때만
   const fieldFn = ui.slice(ui.indexOf('function field() {'), ui.indexOf('// 위 막대: 이름')), fxPart = ui.slice(ui.indexOf('// 다음 프레임에(한 프레임에'), ui.indexOf('// 쓰러짐 배너 글:'));
-  assert(!ui.includes('ar-fx') && (fxPart.match(/createElement\(/g) || []).length === 1 && fxPart.includes('el.className = `ar-banner ${who}`') && fieldFn.includes('<canvas class="ar-cv" id="ar-cv" aria-hidden="true"></canvas>') && ['data-btn="atk"', 'id="ar-hud-${w}"', 'id="ar-clock"', 'id="ar-cut"', 'id="ar-wash"'].every(x => fieldFn.includes(x)),
-    'V13.238 경기장은 캔버스 한 장(효과 DOM 조각 없음, 배너만 DOM), 버튼 · 위 막대 · 컷인 · 물들이기는 DOM 그대로(V13.240 조준 표시는 무대가 바닥에)');
+  assert(!ui.includes('ar-fx') && (fxPart.match(/createElement\(/g) || []).length === 1 && fxPart.includes('el.className = `ar-banner ${who}`') && fieldFn.includes('<canvas class="ar-cv" id="ar-cv" aria-hidden="true"></canvas>') && ['data-btn="atk"', 'id="ar-hud-${w}"', 'id="ar-clock"', '${cut}'].every(x => fieldFn.includes(x)) && fieldFn.includes('id="ar-wash"') && !ui.includes('ar-cut'),
+    'V13.238 경기장은 캔버스 한 장(효과 DOM 조각 없음, 배너만 DOM), 버튼 · 위 막대 · 물들이기는 DOM 그대로, 필살기 색 띠(컷인)는 V13.286부터 없음(V13.240 조준 표시는 무대가 바닥에)');
   assert(!app.includes('arena-stage') && ui.includes("import('./arena-stage.js')") && !/^import .*arena-stage/m.test(ui) && ui.includes('R.stageMod = await mod.catch(() => null);'),
     'V13.238 무대 모듈은 앱 첫 화면에서 읽지 않고 아레나 판을 시작할 때(VS 화면 동안) 불러온다');
   const css = source('../public/v13238.css'), css2 = source('../public/v13240.css'), build = source('./build-assets.mjs');

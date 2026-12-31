@@ -282,8 +282,8 @@ export async function runArenaChecks(assert) {
       'V13.228 타격감: 히트스톱(V13.238부터 연출 시간만) · 피격 섬광 · 큰 숫자(상한) · 치명타 · 콤보 · 마지막 한 방 슬로 · 경기장 흔들림 · 줌 · 소리 겹치기(0.05초) · 진동. 저사양은 조각만 줄이고 느낌은 그대로');
     const drawHud = ui.slice(ui.indexOf('function drawHud()'), ui.indexOf('function drawPad()')), placeFn = ui.slice(ui.indexOf('function place(frac)'), ui.indexOf('function loop(now)'));
     const banned = ["app()?.classList.add('ult')", "classList.add('shake')", 'fxPunch(app()', 'fxSkillCutIn(', 'style.zIndex = String(10 + Math.round(y))', "left: `${x}%`"];
-    assert(banned.every(x => !ui.includes(x)) && !drawHud.includes('innerHTML') && !placeFn.includes('style.width') && !placeFn.includes('style.height') && stage.includes('list.sort((a, b) => a.y - b.y') && ui.includes("nextFrame(() => stage()?.impact(") && ui.includes('id="ar-cut"') && ui.includes("nextFrame(() => banner("),
-      'V13.228 렉 방지: 필살기 컷인은 미리 만든 칸 · 흔들림/멈춤은 경기장만 · 조각은 프레임을 나눠 · 겹침 순서는 바뀔 때만 · 지진 표시는 scale · 글자는 translate · HUD는 클래스만');
+    assert(banned.every(x => !ui.includes(x)) && !drawHud.includes('innerHTML') && !placeFn.includes('style.width') && !placeFn.includes('style.height') && stage.includes('list.sort((a, b) => a.y - b.y') && ui.includes("nextFrame(() => stage()?.impact(") && !ui.includes('ar-cut') && !/innerHTML|insertAdjacent|createElement/.test(ui.slice(ui.indexOf('function cutin('), ui.indexOf('function ultFx('))) && ui.includes("nextFrame(() => banner("),
+      'V13.228 렉 방지: 필살기 순간에 화면 조각(DOM)을 만들지 않음(V13.286부터 큰 장면은 무대가 그림) · 흔들림/멈춤은 경기장만 · 조각은 프레임을 나눠 · 겹침 순서는 바뀔 때만 · 지진 표시는 scale · 글자는 translate · HUD는 클래스만');
     assert(css.includes('.ar-field.yb-arena{contain:layout style}') && css.includes('.ar-warn::after,.ar-mine::after{animation:none}') && css.includes('.ar-warn.on::after{animation:') && css.includes('.ar-fx.pop,.ar-fx.pop.eff{left:0;top:0}'),
       'V13.228 렉 방지(CSS): 경기장 contain · 숨은 경고 · 함정 칸은 애니메이션 멈춤');
   }
@@ -522,15 +522,15 @@ export async function runArenaChecks(assert) {
     assert(c33.includes('.ar-shot.idle,.ar-warn:not(.on),.ar-mine:not(.on),.ar-zone:not(.on),.ar-line:not(.on),.ar-cone:not(.on),.ar-clone:not(.on),.ar-stream{will-change:auto}') && !/class="ar-(shot|warn|zone|line|stream|cone|clone)/.test(ui) && ui.includes('<canvas class="ar-cv"'),
       'V13.235 쉬는 칸은 레이어로 올리지 않는다 → V13.238부터 칸 자체가 없고 캔버스 한 장(레이어 하나)');
     // 3) 자세 그림: 그림 주소를 바꾸지 않고 미리 겹친 칸을 opacity로(바꿀 때마다 디코드 · 그림자 필터를 다시 그렸다).
-    assert(fn('drawMon').includes("poses: { attack: expressionSrc(f.key, form, 'attack'), hurt: expressionSrc(f.key, form, 'hurt') }") && stage.includes('p.poses[k] = sprites(im, Math.round(p.sz * S * SPR_K)') && !ui.includes('function swapPose('),
+    assert(fn('drawMon').includes("poses: { attack: expressionSrc(f.key, form, 'attack'), hurt: expressionSrc(f.key, form, 'hurt'), cheer: ") && stage.includes('p.poseImg[k] = im; if (p.img) poseSoon(p, k);') && stage.includes('if (o) p.poses[k] = o;') && !ui.includes('function swapPose('),
       'V13.235 공격 · 맞는 자세: 미리 받아 둔 그림만 켠다(V13.238 무대가 보일 크기로 한 번 줄여 둔 그림, 주소 바꾸기 · 다시 디코드 없음)');
     // 4) 잔상 · 컷인: 판마다 만든 칸을 다시 쓴다(펫 칸 통째 복제 · 첫 필살기 때 새 그림 디코드 금지).
-    assert(!fn('afterimage').includes('cloneNode') && stage.includes('if (ghosts.length >= LIST_MAX.ghosts) ghosts.shift();') && !/pet\.innerHTML\s*=/.test(fn('cutin')) && c33.includes('.ar-ghost-slot .ar-body{animation:none;will-change:auto}') && c33.includes('.ar-cut .fx2-cut-pet .avatar-art:not(.on){display:none}'),
-      'V13.235 잔상은 상한 있는 목록(복제 · blur 필터 없음, V13.238 캔버스), 컷인 펫 그림은 판 시작 때 만들어 둔다');
+    assert(!fn('afterimage').includes('cloneNode') && stage.includes('if (ghosts.length >= LIST_MAX.ghosts) ghosts.shift();') && !/innerHTML|new Image/.test(fn('cutin')) && c33.includes('.ar-ghost-slot .ar-body{animation:none;will-change:auto}') && stage.includes("if (k === 'attack' && p.who === 'me') heroSoon(p);"),
+      'V13.235 잔상은 상한 있는 목록(복제 · blur 필터 없음, V13.238 캔버스), 필살기 큰 장면의 펫 그림은 펫이 나올 때 뒤에서 만들어 둔다(V13.286)');
     // 5) 처음 쓰는 그림은 카운트다운 동안 나눠서 미리 디코드(img.decode()) · 글자도 미리 배치.
     const warm = fn('warmArt');
-    assert(warm.includes('.decode?.()') && warm.includes('Object.values(ART)') && /later\(job, 250 \+ i \* 120\)/.test(warm) && warm.includes('R.stage?.warm(warmList())') && stage.includes('function warmStep()') && ui.includes('  warmArt();') && c33.includes('.ar-warm{') && c33.includes('contain:strict'),
-      'V13.235 효과 그림(그림 66) · 컷인 펫 그림 · 판 글자를 카운트다운 동안 120ms마다 하나씩 미리 디코드 · 배치');
+    assert(warm.includes('R.stage?.prep(') && warm.includes('Object.values(ART)') && /later\(job, 250 \+ i \* 120\)/.test(warm) && warm.includes('R.stage?.warm(warmList())') && stage.includes('function warmStep()') && ui.includes('  warmArt();') && c33.includes('.ar-warm{') && c33.includes('contain:strict'),
+      'V13.235 효과 그림(그림 66) · 다음 순서 펫 그림 · 판 글자를 카운트다운 동안 120ms마다 하나씩 미리 디코드 · 배치');
     // 6) 효과 조각: 조각마다 경기장 전체를 querySelectorAll로 세지 않고, SVG 글은 한 번 읽어 복사한다.
     const piece = fx.slice(fx.indexOf('function piece('), fx.indexOf('const run ='));
     assert((piece.match(/querySelectorAll/g) || []).length === 1 && piece.includes('if (live(arena) >= capNow) { const n = arena.querySelectorAll') && !/innerHTML\s*=\s*html/.test(piece) && fx.includes('t.content.cloneNode(true)') && fx.includes('counts.set(arena, live(arena) + 1)') && fx.includes('width="${Math.round(size)}"'),

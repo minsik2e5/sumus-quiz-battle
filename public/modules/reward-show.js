@@ -1,3 +1,4 @@
+// V13.285 나머지 순간(칭호 · 카드 등급 업 · 다 모음 · 선생님 선물)은 reward-scenes.js가 이 파일의 도구를 같이 쓴다.
 // V13.280 기쁜 순간 연출: 레벨업(홈) · 부화 · 진화(pet-moments) · 시험 만점(sessions). 필요할 때만 받는다(import()).
 // 흐름은 셋 다 같다: 어두워짐 → 빛이 모임 → 하얀 실루엣 → 아주 짧은 멈춤 → 폭발 → 주인공 → 여운. 빛은 reward-light.js, 몸짓은 Web Animations(transform · opacity).
 // 글자는 앱 글꼴 SUIT 800 그대로: 테두리 없이 크기 · 자간 · 빛으로만 꾸민다.
@@ -8,14 +9,14 @@ import { esc } from './ui.js';
 import { PET_FORM_LEVELS, PET_FORMS, CHARACTERS } from './core.js';
 import { light, warm, silhouette, shards, image } from './reward-light.js';
 
-const OUT = 'cubic-bezier(.16,.84,.3,1)', INOUT = 'cubic-bezier(.6,0,.2,1)', GOLD = '#ffc64d', WARM = '#ff9a3d', MINT = '#4fe3b0', PALE = '#fff1c2';
+export const OUT = 'cubic-bezier(.16,.84,.3,1)', INOUT = 'cubic-bezier(.6,0,.2,1)', GOLD = '#ffc64d', WARM = '#ff9a3d', MINT = '#4fe3b0', PALE = '#fff1c2';
 const SPARK = ['streak', 'star'];
-const buzz = p => { try { navigator.vibrate?.(p); } catch {} };
-const note = (d, gain = .6) => playSound('sd-note', { rate: noteRate(d), gain });
-const wait = ms => new Promise(r => setTimeout(r, ms)), soon = (p, ms = 500) => Promise.race([p, wait(ms)]);
-const petColor = key => { const c = CHARACTERS[key]?.light || CHARACTERS[key]?.color; return /^#[0-9a-f]{6}$/i.test(c || '') ? c : GOLD; };
+export const buzz = p => { try { navigator.vibrate?.(p); } catch {} };
+export const note = (d, gain = .6) => playSound('sd-note', { rate: noteRate(d), gain });
+export const wait = ms => new Promise(r => setTimeout(r, ms)), soon = (p, ms = 500) => Promise.race([p, wait(ms)]);
+export const petColor = key => { const c = CHARACTERS[key]?.light || CHARACTERS[key]?.color; return /^#[0-9a-f]{6}$/i.test(c || '') ? c : GOLD; };
 
-function director() {
+export function director() {
   const timers = new Set(), anims = new Set(); let live = true;
   return {
     at(ms, fn) { const id = setTimeout(() => { timers.delete(id); if (live) fn(); }, ms); timers.add(id); },
@@ -24,13 +25,13 @@ function director() {
   };
 }
 // 카메라 흔들림: 처음이 크고 빨리 잦아든다.
-const shake = (d, el, p = 9, ms = 420, base = '') => d.move(el, Array.from({ length: 10 }, (_, i) => { const k = p * (1 - i / 9) ** 1.8; return { transform: `${base} translate(${(i % 2 ? 1 : -1) * k}px,${Math.cos(i * 2.3) * k}px)` }; }), { duration: ms, easing: 'linear' });
-const tremble = (n, p) => Array.from({ length: n }, (_, i) => ({ transform: `translate(${(i % 2 ? 1 : -1) * p * (i / n) ** 1.4}px,${Math.sin(i * 1.7) * p * .4 * i / n}px) scale(${1 - .05 * (i / n)})` }));
-const hop = (h = 12) => [{ transform: 'none', easing: 'ease-out' }, { transform: 'scale(1.05,.93)', offset: .18, easing: 'cubic-bezier(.2,.7,.4,1)' }, { transform: `translateY(-${h}%) scale(.98,1.04)`, offset: .5, easing: 'cubic-bezier(.6,0,.8,.5)' }, { transform: 'scale(1.045,.95)', offset: .82, easing: 'ease-out' }, { transform: 'none' }];
-const chars = t => [...t].map(c => `<b>${c === ' ' ? '&nbsp;' : esc(c)}</b>`).join('');
+export const shake = (d, el, p = 9, ms = 420, base = '') => d.move(el, Array.from({ length: 10 }, (_, i) => { const k = p * (1 - i / 9) ** 1.8; return { transform: `${base} translate(${(i % 2 ? 1 : -1) * k}px,${Math.cos(i * 2.3) * k}px)` }; }), { duration: ms, easing: 'linear' });
+export const tremble = (n, p) => Array.from({ length: n }, (_, i) => ({ transform: `translate(${(i % 2 ? 1 : -1) * p * (i / n) ** 1.4}px,${Math.sin(i * 1.7) * p * .4 * i / n}px) scale(${1 - .05 * (i / n)})` }));
+export const hop = (h = 12) => [{ transform: 'none', easing: 'ease-out' }, { transform: 'scale(1.05,.93)', offset: .18, easing: 'cubic-bezier(.2,.7,.4,1)' }, { transform: `translateY(-${h}%) scale(.98,1.04)`, offset: .5, easing: 'cubic-bezier(.6,0,.8,.5)' }, { transform: 'scale(1.045,.95)', offset: .82, easing: 'ease-out' }, { transform: 'none' }];
+export const chars = t => [...t].map(c => `<b>${c === ' ' ? '&nbsp;' : esc(c)}</b>`).join('');
 // 글자가 바깥에서 제자리로 모이며 초점이 맞는다.
-const focusIn = (d, el, delay = 0, step = 28, spread = 14) => { const b = [...el.children], m = (b.length - 1) / 2; b.forEach((x, i) => d.move(x, [{ transform: `translateX(${(i - m) * spread}px) scale(1.25)`, opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 560, delay: delay + Math.abs(i - m) * step })); };
-const SHELL = '<canvas class="rw-back"></canvas>', FRONT = '<canvas class="rw-front soft"></canvas><canvas class="rw-front crisp"></canvas>';
+export const focusIn = (d, el, delay = 0, step = 28, spread = 14) => { const b = [...el.children], m = (b.length - 1) / 2; b.forEach((x, i) => d.move(x, [{ transform: `translateX(${(i - m) * spread}px) scale(1.25)`, opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 560, delay: delay + Math.abs(i - m) * step })); };
+export const SHELL = '<canvas class="rw-back"></canvas>', FRONT = '<canvas class="rw-front soft"></canvas><canvas class="rw-front crisp"></canvas>';
 
 /* ---------- ① 레벨업 (2.9초) ---------- */
 export async function levelUpShow({ section, level, from = level - 1, pet, percent = 0 }) {

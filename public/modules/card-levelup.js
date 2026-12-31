@@ -5,6 +5,7 @@
 // 마지막으로 본 레벨은 이 기기에 펫마다 저장해요(처음 보는 기기는 연출 없이 지금 레벨부터).
 import { cardTier, MAX_LEVEL, petForm, PET_FORMS } from './core.js';
 import { esc } from './ui.js';
+import { habitatStyle } from './habitats.js';
 
 const key = (profileId, petKey) => `sumus:card-level:${profileId}:${petKey}`;
 const read = k => { try { return Number(localStorage.getItem(k)) || 0; } catch { return -1; } };
@@ -103,14 +104,16 @@ function upgradeScene(fromLevel, level, from, to, pet) {
   const box = document.createElement('div');
   box.className = 'card-up-v1378';
   box.setAttribute('role', 'dialog'); box.setAttribute('aria-modal', 'true'); box.tabIndex = -1; box.setAttribute('aria-label', `카드 등급 업: ${to.label} ${to.name}`);
-  box.innerHTML = `<div class="up-rays" aria-hidden="true"></div>
+  // V13.285 뒤 배경은 그 펫이 사는 곳(habitats.js). 테두리에 빛이 차오르고 새 카드로 바뀐다(reward-scenes.js cardUpShow).
+  box.style.cssText = habitatStyle(pet.key);
+  box.innerHTML = `<div class="up-home" aria-hidden="true"></div><canvas class="rw-back"></canvas>
     <div class="up-stage">
-      <p class="up-title">✦ 카드 등급 업 ✦</p>
+      <p class="up-title">카드 등급 업</p>
       <div class="up-card"></div>
-      <div class="up-text" hidden><b>${esc(to.label)} ${esc(to.name)} 달성!</b><small>Lv.${level} · ${esc(pet.name || '')}${pet.name ? '의 ' : ''}카드가 한 단계 빛나요</small></div>
-      <div class="up-next" hidden>${next ? `다음 <b>${esc(next.label)} ${esc(next.name)}</b>까지 ${next.min - level}레벨<i style="--p:${Math.round(done / span * 100)}%"></i>` : `Lv.${MAX_LEVEL} MAX · 최고 등급이에요!`}</div>
+      <div class="up-text"><b>${esc(to.label)} ${esc(to.name)} 달성!</b><small>Lv.${level} · ${esc(pet.name || '')}${pet.name ? '의 ' : ''}카드가 한 단계 빛나요</small></div>
+      <div class="up-next">${next ? `다음 <b>${esc(next.label)} ${esc(next.name)}</b>까지 ${next.min - level}레벨<i style="--p:${Math.round(done / span * 100)}%"></i>` : `Lv.${MAX_LEVEL} MAX · 최고 등급이에요!`}</div>
       <button type="button" class="up-ok">좋아요!</button>
-    </div>`;
+    </div><canvas class="rw-front soft"></canvas><canvas class="rw-front crisp"></canvas>`;
   document.querySelector('#modal-root').appendChild(box);
   box.focus({ preventScroll: true });
   const holder = box.querySelector('.up-card');
@@ -118,30 +121,8 @@ function upgradeScene(fromLevel, level, from, to, pet) {
   const close = () => { box.remove(); open = false; };
   box.querySelector('.up-ok').onclick = close;
   box.onkeydown = e => { if (e.key === 'Escape') close(); };
-  const later = (ms, fn) => setTimeout(() => { if (box.isConnected) fn(); }, ms);
-  later(900, () => holder.classList.add('flipping'));
-  later(1350, () => { holder.replaceChildren(newCard); });
-  later(1800, () => {
-    holder.classList.remove('flipping');
-    const stamp = document.createElement('div');
-    stamp.className = 'up-stampbox';
-    stamp.innerHTML = `<span class="up-stamp">${esc(to.label)}</span>`;
-    holder.appendChild(stamp);
-    const colors = ['#ffd76a', '#ff8fc0', '#7fe3c7', '#8cc8ff', '#c9a2ff', '#fff'];
-    for (let i = 0; i < 22; i++) {
-      const dot = document.createElement('i');
-      const a = i / 22 * Math.PI * 2, r = 110 + (i % 5) * 26;
-      dot.className = 'up-burst';
-      dot.style.cssText = `--c:${colors[i % colors.length]};--bx:${Math.round(Math.cos(a) * r)}px;--by:${Math.round(Math.sin(a) * r)}px`;
-      box.appendChild(dot);
-      setTimeout(() => dot.remove(), 1000);
-    }
-    navigator.vibrate?.([20, 40, 60]);
-  });
-  later(2300, () => {
-    box.querySelector('.up-text').hidden = false;
-    box.querySelector('.up-next').hidden = false;
-    const ok = box.querySelector('.up-ok');
-    ok.classList.add('show'); ok.focus({ preventScroll: true });
-  });
+  const stamp = document.createElement('div');
+  stamp.className = 'up-stampbox'; stamp.innerHTML = `<span class="up-stamp">${esc(to.label)}</span>`;
+  const ready = () => { const ok = box.querySelector('.up-ok'); box.classList.add('ready'); ok.classList.add('show'); ok.focus({ preventScroll: true }); };
+  import('./reward-scenes.js').then(m => box.isConnected && m.cardUpShow(box, { oldCard, newCard, tier: to.key, rank: to.index, stamp, ready })).catch(() => { box.classList.remove('is-playing'); holder.replaceChildren(newCard, stamp); ready(); });
 }

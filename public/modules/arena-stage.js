@@ -431,7 +431,7 @@ export function createStage(field, host) {
   const sprAny = (src, color) => { for (const [k, o] of sprCache) if (k.startsWith(src + '|') && k.endsWith('|' + color)) return o; return null; };
   const sprDrop = (src, color, px) => { for (const k of sprCache.keys()) if (k.startsWith(src + '|') && k.endsWith('|' + color) && k !== `${src}|${px}|${color}`) sprCache.delete(k); };
   // 그림 풀기(디코드)를 화면을 막지 않게: 파일을 다른 줄에서 푼 그림(ImageBitmap). 안 되는 브라우저는 null(예전처럼 그 자리에서).
-  const decodeOff = im => self.createImageBitmap && self.fetch ? fetch(im.src).then(r => r.blob()).then(b => createImageBitmap(b)).catch(() => null) : Promise.resolve(null);
+  const decodeOff = im => typeof createImageBitmap === 'function' ? artBitmap(im.src).catch(() => null) : Promise.resolve(null);
   function sprSoon(im, px, color, ref, done, slow = false) {
     const key = `${im.src}|${px}|${color}`, bits = { pic: null }, g = spriteSteps(im, px, color, ref, bits);
     const step = () => { if (dead) return; let o = sprCache.get(key); if (!o) { const v = g.next(); if (!v.done) return void job(step, slow); sprCache.set(key, o = v.value); } bits.pic?.close?.(); bits.pic = null; done?.(o); };
@@ -684,7 +684,7 @@ export function createStage(field, host) {
   const words = new Map();
   function wordOf(text, el) {
     const key = `${text}|${el}`; let w = words.get(key); if (w) return w;
-    const fs = Math.min(50, 300 / text.length) * S, font = `italic 900 ${fs}px ${family}`, m = mk(4, 4).getContext('2d'), P = pal(el), ink = FX.ink(el); m.font = font;
+    const fs = Math.min(50, 300 / text.length) * S, font = `italic 800 ${fs}px ${family}`, m = mk(4, 4).getContext('2d'), P = pal(el), ink = FX.ink(el); m.font = font;
     w = [...text].map(ch => {
       const adv = m.measureText(ch).width, pad = fs * .3, c = mk(adv + pad * 2, fs * 1.5), g = c.getContext('2d'), X = pad, Y = fs * .75;
       if (ch !== ' ') { g.font = font; g.textBaseline = 'middle'; g.lineJoin = 'round'; g.lineWidth = fs * .26; g.strokeStyle = ink; g.strokeText(ch, X, Y + fs * .03); g.lineWidth = fs * .1; g.strokeStyle = P.c1; g.strokeText(ch, X, Y); g.fillStyle = '#fff'; g.fillText(ch, X, Y); }
@@ -959,7 +959,7 @@ export function createStage(field, host) {
   /* ---------- 그리기 ---------- */
   let frameLog = [], lastTierCheck = 0;
   const lens = { a: 1, b: 0, c: 0, d: 1, e: 0, f: 0 }; // 이번 프레임의 카메라 배율 · 자리
-  function render(now, f, resting = false) {
+  function render(now, f) {
     if (dead) return;
     if (!cvs.isConnected) return destroy();
     if (f != null) frac = f;
@@ -1427,15 +1427,15 @@ export function createStage(field, host) {
 
   /* ---------- 고리: 아레나 loop가 그리지 않는 동안(카운트다운 · 멈춤 · 끝)만 스스로 그린다 ---------- */
   //   그동안의 빠르기는 '그린 바로 다음 화면이 늦었나'로 잰다 → 느린 폰은 싸움이 시작되기 전에 단계가 내려간다.
-  let idleAt = 0, idleDrew = false;
+  let idleAt = 0, idleDrew = false, resting = false;
   function idle(now) {
     if (dead) return;
     raf = requestAnimationFrame(idle);
     if (idleDrew && now - idleAt < 400) frameLog.push(now - idleAt);
     idleAt = now; idleDrew = now - drawnAt > 40;
-    if (idleDrew) render(now, null, true); else warmStep(); // 쉬는 화면마다 준비를 하나씩 → 싸움이 시작되기 전에 다 끝난다
+    if (idleDrew) { resting = true; render(now); resting = false; } else warmStep(); // 쉬는 화면마다 준비를 하나씩 → 싸움이 시작되기 전에 다 끝난다
   }
-  function destroy() { if (dead) return; dead = true; clearTimeout(jobT); clearTimeout(floorT); jobs.length = later.length = 0; host.backdrop?.(true); cancelAnimationFrame(raf); removeEventListener('resize', onResize); pets.clear(); for (const e of imgs.values()) e.img?.close?.(); imgs.clear(); }
+  function destroy() { if (dead) return; dead = true; host.backdrop?.(true); clearTimeout(jobT); clearTimeout(floorT); jobs.length = later.length = 0; cancelAnimationFrame(raf); removeEventListener('resize', onResize); pets.clear(); for (const e of imgs.values()) e.img?.close?.(); imgs.clear(); }
   const onResize = () => resize();
   host.backdrop?.(false); // 전투 중에는 뒤 배경 그림(#ar-bg · 꾸미기 장면 애니메이션)을 숨긴다 — 바닥 층이 화면을 덮으니 합성할 층을 하나 줄인다
   addEventListener('resize', onResize);

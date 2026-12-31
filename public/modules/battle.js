@@ -1111,6 +1111,7 @@ function drawMatch() {
   watchGeo();
   // V13.217: the attack · hurt pictures are fetched and decoded now, not on the first hit.
   for (const side of ['me', 'op']) preloadPoses(document.getElementById('yb-pet-' + side));
+  readyLamp();
   refreshHud();
   drawEmotes();
   if (v.phase === 'waiting') say('상대가 들어오기를 기다리는 중…', '둘 다 연결되면 3초 뒤에 시작해요.');
@@ -1482,6 +1483,22 @@ function fxCenter(side, arena) {
 // V13.105: at most FX_MAX effect pieces at once; extra sparks are simply not drawn.
 const FX_MAX = 24;
 function fxAdd(arena, cls, css, ms) { const el = document.createElement('div'); if (cls === 'fx-spark' && arena.querySelectorAll('[data-fx]').length >= FX_MAX) return el; el.dataset.fx = ''; el.className = cls; for (const [key, value] of Object.entries(css)) key.startsWith('--') ? el.style.setProperty(key, value) : (el.style[key] = value); arena.appendChild(el); setTimeout(() => el.remove(), ms); return el; }
+// V13.285 타격 빛(battle-light.js): 대결 화면이 뜰 때 받아 두 펫의 속성만 준비한다. 준비 전 · 크기가 바뀐 동안 · 몬스터 공격은 예전 그대로 그린다.
+// 화면을 그린 바로 뒤에는 바쁘니 0.4초 쉬었다가(3초 세는 동안) 준비한다.
+let lamp = null, lampFor = null, lampTimer = 0;
+function readyLamp() { lamp?.stop(); lamp = null; lampFor = null; clearTimeout(lampTimer); lampTimer = setTimeout(makeLamp, 400); }
+function makeLamp() {
+  if (!B || !document.getElementById('yb-arena')) return;
+  const g = geo();
+  if (!g?.arena || !g.w || reduced()) return;
+  const arena = lampFor = g.arena, els = [me(), foe()].filter(p => p && !p.monster).map(p => elementOf(p.pet?.key));
+  import('./battle-light.js').then(m => m.battleLight(arena, g, els)).then(l => { if (!l) return; if (lampFor === arena && arena.isConnected) lamp = l; else l.stop(); }).catch(() => {});
+}
+function lampOn(arena, el) {
+  if (!lamp || !el || lamp.arena !== arena || !lamp.has(el)) return null;
+  const g = geo(); if (g && (g.w !== lamp.w || g.h !== lamp.h)) { readyLamp(); return null; }
+  return lamp;
+}
 function strike(atk, def, { dmg = 0, crit = false, skill = false, attacker = null } = {}) {
   const arena = document.getElementById('yb-arena'); if (!arena || reduced()) return;
   const from = fxCenter(atk, arena), to = fxCenter(def, arena); if (!from || !to) return;
@@ -1491,11 +1508,14 @@ function strike(atk, def, { dmg = 0, crit = false, skill = false, attacker = nul
   const rank = el ? tierOf(CHARACTERS[petKey(attacker.pet.key)]) : 0;
   fxCap(rank);
   const color = el ? paletteOf(attacker.pet.key).c1 : fxColor(attacker), big = skill || crit || dmg >= 22;
+  const glow = lampOn(arena, el), power = skill || crit ? 4 : big ? 3 : dmgTier(dmg);
   if (el) sfxShot(el, big);
   if (skill) {
     const len = Math.hypot(to.x - from.x, to.y - from.y), ang = Math.atan2(to.y - from.y, to.x - from.x);
     fxAdd(arena, 'fx-beam', { left: from.x + 'px', top: from.y + 'px', width: len + 'px', rotate: `${ang}rad`, '--fx': color }, 520);
-    if (el) fxShot(arena, from, to, el, { big: true, ms: 180, rank });
+    if (glow) glow.shot(from, to, el, { big: true, ms: 180 }); else if (el) fxShot(arena, from, to, el, { big: true, ms: 180, rank });
+  } else if (glow) {
+    glow.shot(from, to, el, { big });
   } else if (el) {
     fxShot(arena, from, to, el, { big, rank });
   } else {
@@ -1503,9 +1523,9 @@ function strike(atk, def, { dmg = 0, crit = false, skill = false, attacker = nul
     shot.animate([{ transform: 'translate(-50%,-50%) scale(.6)', opacity: .4 }, { transform: `translate(calc(-50% + ${to.x - from.x}px), calc(-50% + ${to.y - from.y}px)) scale(${big ? 1.5 : 1.1})`, opacity: 1 }], { duration: 230, easing: 'cubic-bezier(.3,.1,.7,1)', fill: 'forwards' });
   }
   setTimeout(() => {
-    fxAdd(arena, 'fx-ring' + (big ? ' big' : ''), { left: to.x + 'px', top: to.y + 'px', '--fx': color }, 600);
+    if (glow) glow.hit(to, from, el, power); else fxAdd(arena, 'fx-ring' + (big ? ' big' : ''), { left: to.x + 'px', top: to.y + 'px', '--fx': color }, 600);
     if (el) {
-      fxImpact(arena, to, el, big ? 3 : dmgTier(dmg), rank);
+      fxImpact(arena, to, el, big ? 3 : dmgTier(dmg), rank, !!glow);
       if (rank >= 3 && (skill || crit)) fxSignature(arena, from, to, petKey(attacker.pet.key));
       if (big) { fxSpeedLines(arena, to, el); fxPunch(arena, skill ? .06 : .04); }
     } else for (let i = 0; i < (big ? 12 : 7); i++) {
@@ -1514,7 +1534,7 @@ function strike(atk, def, { dmg = 0, crit = false, skill = false, attacker = nul
     }
     if (attacker?.monster) fxAdd(arena, 'fx-claw', { left: to.x + 'px', top: to.y + 'px' }, 620);
     // V13.105 타격감: a white flash on the one hit, a short hit-stop, then a shake by damage.
-    impact(arena, def, to, { dmg, crit, skill });
+    impact(arena, def, to, { dmg, crit, skill, glow });
   }, skill ? 180 : 230);
 }
 // ---------- V13.105 전투 화면 효과 (presentation only; the rules are in battle-engine.js) ----------
@@ -1531,12 +1551,13 @@ function hitStop(arena, ms = 90) {
   arena.classList.add('fx-stop');
   clearTimeout(arena.fxStopTimer); arena.fxStopTimer = setTimeout(() => arena.classList.remove('fx-stop'), ms);
 }
-function impact(arena, def, at, { dmg = 0, crit = false, skill = false } = {}) {
+function impact(arena, def, at, { dmg = 0, crit = false, skill = false, glow = null } = {}) {
   const tier = Math.max(dmgTier(dmg), skill ? 3 : 1);
-  fxAdd(arena, 'fx-impact' + (tier >= 2 ? ' big' : ''), { left: at.x + 'px', top: at.y + 'px' }, 380);
+  if (!glow) fxAdd(arena, 'fx-impact' + (tier >= 2 ? ' big' : ''), { left: at.x + 'px', top: at.y + 'px' }, 380);
   const pet = document.getElementById('yb-pet-' + def);
   if (pet) replay(pet, 'fx-white', 260, ['fx-white']);
-  hitStop(arena, tier >= 3 || crit ? 110 : 70);
+  const stop = tier >= 3 || crit ? 110 : 70;
+  hitStop(arena, stop); glow?.freeze(stop / 1600);
   shake(arena, crit ? 'fx-shake-xl' : SHAKES[tier - 1]);
 }
 // 크리티컬: a fast answer (the engine's `fast` flag) stamps CRITICAL! over the one hit.

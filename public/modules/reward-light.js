@@ -42,6 +42,17 @@ function beam(color) {
   f.addColorStop(0, `rgba(${r},${G},${b},0)`); f.addColorStop(.35, `rgba(${r},${G},${b},.45)`); f.addColorStop(.5, 'rgba(255,255,255,.95)'); f.addColorStop(.65, `rgba(${r},${G},${b},.45)`); f.addColorStop(1, `rgba(${r},${G},${b},0)`); g.fillStyle = f; g.fillRect(0, 0, 128, 256);
   g.globalCompositeOperation = 'destination-in'; const v = g.createLinearGradient(0, 0, 0, 256); v.addColorStop(0, 'rgba(0,0,0,0)'); v.addColorStop(.6, 'rgba(0,0,0,.8)'); v.addColorStop(1, '#000'); g.fillStyle = v; g.fillRect(0, 0, 128, 256); return c;
 }
+// V13.285 제 색 그대로 쓰는 빛 그림: 검은 바탕(또는 흰 바탕의 자국 그림: ink)을 투명하게 바꿔 둔다. 한 번 만들어 두고 다시 쓴다.
+const cuts = new Map();
+export function cutout(name, { size = 128, ink = false } = {}) {
+  if (!cuts.has(name)) cuts.set(name, image(`/assets/arena/mat-${name}.webp`).then(im => {
+    if (!im) return null; const c = cv(size, Math.round(size * im.height / im.width)), g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(im, 0, 0, c.width, c.height);
+    const d = g.getImageData(0, 0, c.width, c.height), p = d.data;
+    for (let i = 0; i < p.length; i += 4) { const a = ink ? 255 - Math.min(p[i], p[i + 1], p[i + 2]) : Math.max(p[i], p[i + 1], p[i + 2]); if (a && !ink) for (let j = 0; j < 3; j++) p[i + j] = p[i + j] * 255 / a; p[i + 3] = p[i + 3] * a / 255; }
+    g.putImageData(d, 0, 0); return c;
+  }));
+  return cuts.get(name);
+}
 // 그림의 하얀 실루엣(filter 대신 한 번 만들어 opacity로만 섞는다).
 export async function silhouette(src, color = '#fff') { const im = await image(src), c = cv(320); if (!im) return c; const g = c.getContext('2d'); g.drawImage(im, 0, 0, 320, 320); g.globalCompositeOperation = 'source-in'; g.fillStyle = color; g.fillRect(0, 0, 320, 320); return c; }
 // 그 알의 무늬가 그대로 있는 껍데기 조각.
@@ -51,17 +62,19 @@ export async function shards(src, { l, r, top, cut }) {
 }
 
 const weak = () => (navigator.deviceMemory || 8) <= 2 || (navigator.hardwareConcurrency || 8) <= 3;
-export function light(back, front, soft) {
-  const W = innerWidth, H = innerHeight, layers = [[back, .34], [front, Math.min(devicePixelRatio || 1, weak() ? .8 : 1)], [soft, .4]].map(([c, k]) => { c.width = Math.round(W * k); c.height = Math.round(H * k); return { g: c.getContext('2d'), k }; });
-  const parts = [], cap = 260; let q = weak() ? .5 : 1, raf = 0, last = 0, slow = 0, dead = false, hold = 0;
+// o.k: 작은 화면(야차전 경기장)용. 캔버스 한 장에 모두 그린다 { w, h, k: 해상도, cap: 조각 상한, q: 조각 비율 }.
+export function light(back, front, soft, o = {}) {
+  const W = o.w || innerWidth, H = o.h || innerHeight, sheet = ([c, k]) => { c.width = Math.round(W * k); c.height = Math.round(H * k); return { g: c.getContext('2d'), k }; };
+  const one = o.k ? sheet([back, o.k]) : null, layers = one ? [one, one, one] : [[back, .34], [front, Math.min(devicePixelRatio || 1, weak() ? .8 : 1)], [soft, .4]].map(sheet), sheets = [...new Set(layers)];
+  const parts = [], cap = 260, most = Math.min(cap, o.cap || cap); let q = (weak() ? .5 : 1) * (o.q || 1), raf = 0, last = 0, slow = 0, dead = false, hold = 0;
   const wake = () => { if (!raf && !dead) { last = 0; raf = requestAnimationFrame(frame); } };
   // s: 크기(px) [처음, 끝], a: 밝기 [올라가는 때, 내려가기 시작하는 때](0~1), z: 0 뒤 · 1 앞(또렷) · 2 앞(큰 빛)
-  const add = p => { if (dead || parts.length >= cap) return; parts.push({ x: 0, y: 0, vx: 0, vy: 0, g: 0, drag: 1, rot: 0, vr: 0, t: 0, delay: 0, max: 1, s: [40, 40], a: [.1, .5], op: 1, z: 1, mix: 'lighter', kind: 'glow', color: '#ffd86b', ...p }); wake(); };
+  const add = p => { if (dead || parts.length >= most) return; parts.push({ x: 0, y: 0, vx: 0, vy: 0, g: 0, drag: 1, rot: 0, vr: 0, t: 0, delay: 0, max: 1, s: [40, 40], a: [.1, .5], op: 1, z: 1, mix: 'lighter', kind: 'glow', color: '#ffd86b', ...p }); wake(); };
   function frame(now) {
     raf = 0; if (dead) return;
     let dt = last ? Math.min(.05, (now - last) / 1000) : .016; if (last && now - last > 26) { if (++slow > 10 && q > .4) { q *= .7; slow = 0; } } else slow = Math.max(0, slow - .5);
     last = now; if (hold > 0) { hold -= dt; raf = requestAnimationFrame(frame); return; }
-    for (const { g, k } of layers) { g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, g.canvas.width, g.canvas.height); }
+    for (const { g } of sheets) { g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, g.canvas.width, g.canvas.height); }
     for (let i = parts.length - 1; i >= 0; i--) {
       const p = parts[i]; if (p.delay > 0) { p.delay -= dt; continue; }
       p.t += dt; const u = p.t / p.max; if (u >= 1) { parts.splice(i, 1); continue; }
