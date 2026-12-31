@@ -35,6 +35,8 @@ import { TITLE_COINS } from './modules/titles.js';
 import { rewardEventModal } from './modules/reward-events-ui.js';
 import { timingDailyModal } from './modules/timing-daily-ui.js';
 import { EGG_PRICE } from './modules/core.js';
+import { startScreenChoice, screenSettings } from './modules/screen-choice.js';
+import { onScreensLoaded, forgetScreens } from './modules/teacher-screens.js';
 import { openGuardSheet, maybeGuardMoment } from './modules/streak-guard-ui.js';
 import { startBackButton } from './modules/back-button.js';
 import { partyCreateModal, openPartyTv } from './modules/party-tv.js';
@@ -324,6 +326,9 @@ onResultsLoaded(() => {
   if (['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName)) return;
   renderKeepScroll();
 });
+// V13.272 화면 고르기: 고른 안이 바뀌면 다시 그린다 · 관리 → 설정의 반응 숫자가 오면 다시 그린다.
+startScreenChoice(A, () => A.redraw());
+onScreensLoaded(() => { if (A.data?.profile?.role === 'teacher' && !A.screen && A.tab === 'admin-settings' && !document.querySelector('#modal-root .modal')) renderKeepScroll(); });
 // V13.269 듣기 결과표(GET /teacher/listen)가 오면 다시 그린다.
 const redrawListen = () => { if (A.data?.profile?.role === 'teacher' && !A.screen && A.tab === 'results-listen' && !document.querySelector('#modal-root .modal')) renderKeepScroll(); };
 onListenLoaded(redrawListen);
@@ -1718,7 +1723,7 @@ function bindPageForms() {
 async function logout() {
   // V13.265 이 폰의 알림 주소를 같이 보내 서버가 지운다(다음에 로그인한 학생에게 앞 학생 알림이 가지 않게). 1.5초 안에 못 읽으면 그냥 나간다.
   const sub = await Promise.race([currentPushSubscription().catch(() => null), new Promise(resolve => setTimeout(resolve, 1500, null))]);
-  await api('/logout', sub?.endpoint ? { push_endpoint: sub.endpoint } : {}); pushChecked = ''; A.pushHere = false; clearInterval(poll); clearTeacherAdmin(); clearMoveRequests(); leaveListen(); A.listenLater = null; leaveSession(); A.data = null; A.ranges = {}; A.style = null; A.examForm = null; A.examFormDirty = false; A.teacherAll = undefined; A.scopeClass = ''; clearTeacherOverview(); clearTeacherTodo(); A.todoDone = null; $('#modal-root').innerHTML = ''; loginView(); }
+  await api('/logout', sub?.endpoint ? { push_endpoint: sub.endpoint } : {}); pushChecked = ''; A.pushHere = false; clearInterval(poll); clearTeacherAdmin(); clearMoveRequests(); forgetScreens(); leaveListen(); A.listenLater = null; leaveSession(); A.data = null; A.ranges = {}; A.style = null; A.examForm = null; A.examFormDirty = false; A.teacherAll = undefined; A.scopeClass = ''; clearTeacherOverview(); clearTeacherTodo(); A.todoDone = null; $('#modal-root').innerHTML = ''; loginView(); }
 // ---------- V13.259 오늘 할 일 카드에서 바로 처리 ----------
 const todoScope = () => scopedTodo(A, teacherAllView(A), teacherAllView(A) ? '' : scopeClass(A));
 const todoSchools = list => [...new Set(list.map(r => r.school_id))];
@@ -1804,6 +1809,7 @@ function accountModal() {
     ${p.role === 'student'
       ? `<div class="sumus-detail-section"><h3>학교 소속</h3><div class="locked-school">${icon('shield')}<div><b>${esc(p.school || '학교 미설정')}</b><small>학교 변경은 선생님이 관리합니다.</small></div></div><p class="sumus-account-note">다른 학교 시험이나 학습 범위가 섞이지 않도록 학교 소속은 학생이 직접 변경할 수 없어요.</p></div>`
       : `<div class="sumus-detail-section"><h3>비밀번호 변경</h3><form id="teacher-password-form"><label class="field"><span>현재 비밀번호</span><input name="current_password" type="password" autocomplete="current-password" required></label><label class="field"><span>새 비밀번호</span><input name="new_password" type="password" autocomplete="new-password" minlength="8" maxlength="128" placeholder="8자 이상" required></label><label class="field"><span>새 비밀번호 확인</span><input name="confirm_password" type="password" autocomplete="new-password" minlength="8" maxlength="128" required></label><div id="teacher-password-error" class="form-error" role="alert"></div><button class="btn primary full" type="submit">비밀번호 변경</button></form><p class="sumus-account-note">변경 후 현재 기기를 제외한 기존 로그인 세션은 종료됩니다.</p></div>`}
+    ${screenSettings(A)}
     <button class="btn full" id="account-logout" style="margin-top:10px">로그아웃</button>`, '내 계정');
   $('#account-logout').onclick = logout;
   $('#teacher-password-form')?.addEventListener('submit', async event => {

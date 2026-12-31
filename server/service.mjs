@@ -54,6 +54,7 @@ import { settleDungeonRecords, dungeonBoardsView, dungeonLastView } from './dung
 import packageInfo from '../package.json' with { type: 'json' };
 import { grantBait, reelView, reelCast, reelLand, reelSell, reelCoins, reelSpend, reelSeaPet, reelRodUp } from './reel.mjs';
 import { blankStart, blankFinish, blankView } from './blank.mjs';
+import { saveScreenChoice, teacherScreens } from './screen-choice.mjs'; // V13.272
 import { listenHome, listenList, listenItem, listenAnswer, listenOpen, listenDone, listenSave, listenSwitch, listenTable } from './listen.mjs';
 import { rememberGramBest } from './titles-3.mjs';
 import { rangeCounts, rememberRangeBest, keepTimingLastWeek } from './titles-4.mjs';
@@ -1520,7 +1521,7 @@ async function serviceRoutes(state, method, path, body, token, options = {}) {
     } else if (process.env.AUTH_PROVIDER === 'supabase') {
       const result = await supabaseLogin(username, password); p = result.profile; supabaseAccessToken = result.accessToken;
       const old = state.profiles.find(x => x.id === p.id);
-      if (old) { const style = Object.fromEntries(['avatar_key', 'avatar_accessory', 'avatar_frame', 'avatar_title', 'titles_seen', 'pets', 'points_spent', 'purchases', 'attendance', 'gacha', 'lucky', 'chance', 'chance_live', 'bonus', 'streak_guard', 'listen', 'games', 'claw', 'reel', 'hunt', 'blank', 'timing', 'yabawi'].filter(k => old[k]).map(k => [k, old[k]])); Object.assign(old, p, style); p = old; }
+      if (old) { const style = Object.fromEntries(['avatar_key', 'avatar_accessory', 'avatar_frame', 'avatar_title', 'titles_seen', 'pets', 'points_spent', 'purchases', 'attendance', 'gacha', 'lucky', 'chance', 'chance_live', 'bonus', 'streak_guard', 'listen', 'screens', 'games', 'claw', 'reel', 'hunt', 'blank', 'timing', 'yabawi'].filter(k => old[k]).map(k => [k, old[k]])); Object.assign(old, p, style); p = old; }
       else state.profiles.push(p);
     } else {
       p = localProfile;
@@ -2382,6 +2383,9 @@ async function serviceRoutes(state, method, path, body, token, options = {}) {
     if (result.paid) logActivity(p, 'blank', `빈칸영작 ${result.group} Step ${result.step}`);
     return { ...result, points_balance: coinBalance(state, p), stats: stats(state, p) };
   }
+  // V13.272 화면 고르기: 학생은 자기 프로필 한 칸만, 반응 숫자는 관리자가 볼 때만 센다(GET, 아무것도 쓰지 않는다).
+  if (path === '/teacher/screens' && method === 'GET') { requireRole(p, 'teacher'); if (!isAdmin(p)) fail('관리자만 할 수 있는 일이에요.', 403); return teacherScreens(state); }
+  if (path === '/screen-choice' && method === 'POST') { requireRole(p, 'student'); return saveScreenChoice(p, body); }
   // V13.269 듣기(고등, server/listen.mjs): 목록 · 문항은 GET, 답 내기 · 정답 보기 · 끝내기는 그 학생 기록 한 칸만 고친다.
   if (path === '/listen' && method === 'GET') { requireRole(p, 'student'); return listenList(state, p); }
   if (path === '/listen/item' && method === 'GET') { requireRole(p, 'student'); return listenItem(state, p, body); }

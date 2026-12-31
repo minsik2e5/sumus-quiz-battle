@@ -13,6 +13,7 @@ export const STATE_BUDGET_KB = {
   mastery: 6000,            // 학생별 숙련도: 학생 묶음째 얼려 같이 쓴다(요청한 학생 것만 복사).
   profiles: 1500,           // 학생 프로필(펫 · 칭호 · 놀이터 기록): V13.260 여러 명 처리 공지(notice { id, text 200자, at, from_name }): 학생마다 최근 1개만(약 0.4KB, 90명 약 36KB), 3일 지나면 안 보임. 활동 기록 · 본 칭호 등은 개수 상한을 둔다. V13.229 아레나 스킬 ② 고르기(games.arena.s2): 내 펫만 · 40개 상한(약 0.6KB). V13.231 스킬트리 가지(games.arena.tr { 펫 키: '011' }): 내 펫만 · 40개 상한(약 0.6KB), 판 기록 · 친구 팀 한 마리에 3글자 더. V13.234 랭크 시즌(games.arena.rank { 시즌 · RP · 최고 · 판 수 · 연승, 지난 시즌 기록 최근 4개 }): 학생마다 약 0.2KB(90명이면 약 18KB). 랭킹은 상태에 저장하지 않고 GET에서 1분 캐시(학년 묶음 200개 상한). V13.236 경기장 꾸미기(games.arena.dc { bg, rg, en, ps } 열린 것 · 기본값은 안 적음, 60바이트 이하) · 코인 판 승리 누적(games.arena.cw 숫자 하나): 학생마다 약 0.07KB(90명 약 6KB). 연습장은 저장 없음.
                             // V13.263 요청 영수증(once.done): 계정마다 최근 5개 · 7일, 결과 칸만(학생 약 1KB 안, 선생님 여러 명 처리는 받은 학생 id까지 약 12KB 안).
+                            // V13.272 화면 고르기 screens { 화면: { v, at, n, f, mood } }: 화면마다 한 칸(약 0.07KB, 두 화면 90명 약 13KB), 쌓이는 목록 없음. 2주 뒤 안을 하나로 정하면 지운다.
   meaningDisputes: 800,     // 이의 신청: 처리 끝난 것은 정리 대상.
   practices: 600,           // 진행 중 연습(끝난 것은 10분 뒤 지움).
   battles: 500,             // 야차전 방 기록(정리: 취소 1주).
@@ -116,6 +117,7 @@ export const RESPONSE_BUDGET_KB = {
   //   GET /api/teacher/results/:id: 고른 시험 한 개(응시 · 평균 · 반 평균 흐름 6점 · 많이 틀린 단어 8개 · 결과표 120줄 상한, 한 줄 약 0.2KB)
   teacher_results: 30,
   teacher_result_item: 40,
+  teacher_screens: 4,           // V13.272 GET /api/teacher/screens: 화면 고르기 반응 숫자만(부 3개 × 화면 2개, 학생 수와 상관없이 크기 고정). 화면이 1분 동안 다시 묻지 않는다.
   teacher_listen: 60            // V13.269 GET /api/teacher/listen: 자료 하나의 결과표(학생 200줄 상한). 기록은 그 자료를 한 학생만, 화면이 1분 동안 다시 묻지 않는다.
 };
 
