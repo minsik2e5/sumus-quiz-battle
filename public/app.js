@@ -2475,6 +2475,8 @@ async function cancelTournament(id, button) {
   catch (err) { toast(err.message); buttonBusy(button, false); }
 }
 // V13.71: a classroom TV opened with a TV link shows only that bracket, with no login.
+// V13.286 펫 아레나 렉 확인 표시: /?arenafps 로 들어오면 이 탭에서만 켠다(?arenafps=0은 끔). 기본은 꺼짐, 서버로 보내지 않는다.
+try { const v = new URLSearchParams(location.search).get('arenafps'); if (v !== null) sessionStorage.setItem('sumus-arenafps', v === '0' ? '0' : '1'); } catch {}
 const tvToken = new URLSearchParams(location.search).get('tv'), classTvToken = new URLSearchParams(location.search).get('tvc');
 if (tvToken) {
   A.screen = 'bracket-tv';

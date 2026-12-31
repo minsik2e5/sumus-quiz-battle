@@ -9,7 +9,7 @@ import { coinShower, countUp } from './celebrate.js';
 import { ELEMENTS, fxLite } from './battle-fx.js';
 import { ARENA, BEATS, INPUT, ROLE, DIR16, SK2, ZONES_MAX, TREE, createArena, fighter, dirCode, aimCode, petTree, cleanTree, EL_SKILLS } from './arena-rules.js';
 import { ARENA_ART } from './arena-art.js';
-import { uiGroup, loadArt, artUrl } from './arena-ui-art.js';
+import { uiGroup, loadArt, artUrl, warmBitmap } from './arena-ui-art.js';
 import { openLive, liveClick, closeLive, keepReplay } from './arena-live.js';
 // V13.236 연습장(arena-practice.js) · 경기장 꾸미기(arena-deco.js). 화면만 붙이는 곳은 decoStage · decoMount · decoWin 세 군데.
 import { practiceClick, closePractice } from './arena-practice.js';
@@ -159,7 +159,7 @@ function setIco(btn, name) {
   });
 }
 // 경기장 바닥 그림(한 장 100~190KB)은 이번 판 것만 VS 화면 동안 미리 받는다.
-const warmFloor = name => { loadArt(`floor-${name}`); uiGroup(app(), 'battle'); };
+const warmFloor = name => { loadArt(`floor-${name}`).then(ok => ok && warmBitmap(artUrl(`floor-${name}`))); uiGroup(app(), 'battle'); };
 function artGuard() { root()?.querySelectorAll('img[data-ar-art]').forEach(img => { img.removeAttribute('data-ar-art'); img.onerror = () => img.remove(); if (img.complete && !img.naturalWidth) img.remove(); }); }
 function closeAll() {
   if (!R) return;
@@ -516,6 +516,7 @@ function play(r) {
   R.slots = null; R.dummy = null;
   // V13.238 캔버스 무대: 경기장 칸이 생긴 뒤 한 번. 판이 끝나 칸이 사라지면 무대도 스스로 멈춘다.
   R.stage = R.stageMod?.createStage($('ar-field'), stageHost()) || null;
+  if (fpsOn()) import('./arena-fps.js').then(m => { if (R?.stage && $('ar-play')) R.fps = m.fpsBadge($('ar-play'), () => R?.stage); }).catch(() => {});
   decoMount(R); // V13.236 링 모양 · 입장 효과
   decoEntry();
   R.geo = null;
@@ -566,13 +567,15 @@ function decoEntry() {
 //   V13.238 효과 그림(그림 66) · 쓰러짐 별 · 허수아비는 무대가 받아 두고, 글자 · 숫자 그림도 무대가 몇 개씩 미리 만든다. 컷인 펫 그림은 DOM 그대로.
 function warmArt() {
   const jobs = [];
+  // V13.286 두 번째 · 세 번째 펫의 모습도 카운트다운 동안 미리(교체하는 순간에 만들지 않게). 한 번에 한 마리.
+  for (const who of SLOTS()) R.teams[who].forEach((f, i) => { if (i === 0) return; const form = R.forms[who][i]; jobs.push(() => R.stage?.prep(who === 'me' ? 'me' : R.multi ? (isAlly(who) ? 'ally' : 'enemy') : 'foe', petSrc(f.key, form), ['attack', 'hurt'].map(k => expressionSrc(f.key, form, k)))); });
   for (const name of new Set([...Object.values(ART), 'fx-faint', 'dummy'])) if (ARENA_ART.has(name)) jobs.push(() => R.stage?.preload([name]));
   const pet = $('ar-cut-pet'), seen = new Set();
   if (pet) for (const who of SLOTS()) R.teams[who].forEach((f, i) => {
     const k = `${f.key}-${R.forms[who][i]}`; if (seen.has(k)) return; seen.add(k);
     jobs.push(() => { if (pet.querySelector(`[data-k="${k}"]`)) return; pet.insertAdjacentHTML('beforeend', petImg(f.key, R.forms[who][i], 'avatar-art').replace('<img ', `<img data-k="${k}" `)); pet.lastElementChild?.decode?.().catch(() => {}); });
   });
-  jobs.push(() => R.stage?.warm(warmList()));
+  R.stage?.warm(warmList());
   // 한 프레임에 몰리지 않게 카운트다운(3초) 동안 120ms마다 하나씩.
   jobs.forEach((job, i) => later(job, 250 + i * 120));
 }
@@ -588,7 +591,14 @@ function warmList() {
     if (who === 'me') list.push(['text', '다음 공격 2배!', `tag2|${t.el}`]);
   }
   for (const st of ['atk', 'me', 'crit', 'ult', 'ultcrit', 'poison']) list.push(['num', st, 'star']);
-  for (const el of els) list.push(['num', 'skill', el], ...['glow', 'burst', 'streak', 'shot', 'beam', 'slash', 'star', 'core'].map(k => ['fx', el, k]));
+  const mine = new Set(), foes = new Set(); for (const who of SLOTS()) for (const t of R.teams[who] || []) (who === 'me' || isAlly(who) ? mine : foes).add(t.el);
+  // 순서: 자주 쓰는 것(투사체 · 맞는 빛) 먼저. 스킬이 나가는 순간에 새로 만드는 그림이 없게 여기 다 적는다.
+  const fx = (el, ...ks) => ks.map(k => ['fx', el, k]);
+  for (const el of els) list.push(...fx(el, 'glow', 'burst', 'streak', 'shot', ...(mine.has(el) ? ['bolt-me'] : []), ...(foes.has(el) ? ['bolt-foe'] : []), 'core', 'beam', 'slash'), ['num', 'skill', el], ['bit', 0, el], ['bit', -1, el]);
+  for (const k of [1, 2, 3, 4, 5, 6, 7, 8]) list.push(['bit', k, '']);
+  for (const k of [0, 1, 2, 3]) list.push(['smoke', k]); for (const el of new Set([...els, 'star', 'flame'])) list.push(['glow', 0, el]);
+  for (const n of ['3', '2', '1']) list.unshift(['text', n, 'count']); list.unshift(['text', 'FIGHT!', 'go']);
+  for (const el of els) { if (el === 'ice') list.push(...fx(el, 'frost')); if (el === 'star') list.push(...fx(el, 'star', 'stardust', 'bolt'), ['bit', 9, el], ['bit', 10, el]); }
   return list;
 }
 // 저사양: 무대 품질이 '낮음' 이하면 가벼운 연출(.ar-lite: 버튼 빛 번짐 끔 · 스킬 조각 4개). 단계는 무대가 프레임을 보고 자동으로 내리고 7일 기억한다
@@ -800,6 +810,7 @@ function onEvent(e, show) {
   if (e.e === 'buff') { if (show) { pop(e.name, R.cur[e.who].x, R.cur[e.who].y - 20, `skill ${e.who} el-${elOf(e.who)}`); sfx('skill'); aura(e.who, e.el); } return; }
   if (e.e === 'heal') { if (show) healFx(e); return; }
   if (!show) return;
+  if (R.fps) R.fps.cast(castName(e));
   if (e.e === 'cutin') return cutin(e);
   if (e.e === 'ult') return e.u2 ? ult2Fx(e) : ultFx(e);
   if (e.e === 'nova') return novaFx(e);
@@ -834,6 +845,15 @@ function onEvent(e, show) {
 function nextFrame(fn, n = 1) { const cur = R; requestAnimationFrame(() => { if (R !== cur || cur.closing) return; n > 1 ? nextFrame(fn, n - 1) : fn(); }); }
 const stage = () => R?.stage || null;
 // 히트스톱: V13.238부터 연출 시간만 ms 동안 멈춘다(펫 흔들림 · 조각 · 숫자). 전투 시계 · 틱은 그대로라 혼자 판 · 친구 대전이 같은 느낌.
+// V13.286 렉 확인 표시(주소에 ?arenafps, 평소 꺼짐): 그 순간 나간 기술 이름을 함께 보여 준다.
+const fpsOn = () => { try { return sessionStorage.getItem('sumus-arenafps') === '1'; } catch { return false; } };
+function castName(e) {
+  const s = e.who && R.cur?.[e.who], f = s?.team[s.idx], by = e.who === 'me' ? '' : '상대 ';
+  if (!f) return '';
+  if (e.e === 'cutin') return `${by}필살기 ${e.name || ''}`; if (e.e === 'ult') return `${by}필살기 터짐`;
+  if (e.e === 'atk') return `${by}평타(${f.el})`; if (e.e === 'skill') return `${by}${f.skill?.name || '스킬 1'}`; if (e.e === 'skill2') return `${by}${f.skill2?.name || '스킬 2'}`;
+  return '';
+}
 function hitStop(ms) {
   if (!ms || reduced() || !R?.playing) return;
   stage()?.hitStop(ms);

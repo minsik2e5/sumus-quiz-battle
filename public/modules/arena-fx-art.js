@@ -7,21 +7,22 @@ const rnd = Math.random, rr = (a, b) => a + rnd() * (b - a);
 // 속성마다 솟는 것 · 날아가는 것: [재료, 위를 보게 돌리는 각, 색 입히기]
 const PROP = { flame: ['flame', 0], ice: ['shard', -Math.PI / 4], water: ['splash', 0], leaf: ['leaf', -Math.PI / 5], earth: ['rock-a', 0], wind: ['swirl', 0], toxic: ['bubble', 0], star: ['star', 0, 1] };
 
-export function createFxArt({ ctx, mat, mk, tint, pal, rgb, scale, lite, addFx, addRing, addSparks, addGlow, addSmoke, addDebris, addBit, stamp, art, tilt, dim }) {
+export function createFxArt({ ctx, mat, mk, tint, pal, rgb, scale, lite, addFx, addRing, addSparks, addGlow, addSmoke, addDebris, addBit, stamp, art, tilt, dim, keep, inked, inkBox }) {
   const cache = new Map();
-  const once = (key, make) => { let c = cache.get(key); if (!c) { c = make(); cache.set(key, c); } return c; };
+  const once = (key, make) => { let c = cache.get(key); if (!c) { c = make(); cache.set(key, c); keep?.(c); } return c; };
   const add = on => { ctx.globalCompositeOperation = on ? 'lighter' : 'source-over'; };
+  const draw = inked || ((im, x, y, w, h) => ctx.drawImage(im, x, y, w, h)); // 투명한 여백은 칠하지 않는다(무대의 inked)
   const put = (im, x, y, w, h = w, rot = 0, a = 1) => {
     if (a <= .01 || w < .5) return; ctx.globalAlpha = Math.min(1, a);
-    if (!rot) { ctx.drawImage(im, x - w / 2, y - h / 2, w, h); return; }
-    ctx.save(); ctx.translate(x, y); ctx.rotate(rot); ctx.drawImage(im, -w / 2, -h / 2, w, h); ctx.restore();
+    if (!rot) { draw(im, x - w / 2, y - h / 2, w, h); return; }
+    ctx.save(); ctx.translate(x, y); ctx.rotate(rot); draw(im, -w / 2, -h / 2, w, h); ctx.restore();
   };
   const hot = (k, el) => tint(k, rgb(pal(el).c1));
-  // 빛 번짐은 보통 합성으로(밝은 바닥에서 더하기로 겹치면 하얗게 타서 펫이 안 보인다), 흰 심지는 작게.
-  const glo = (im, x, y, w, h = w, rot = 0, a = 1) => { const o = ctx.globalCompositeOperation; ctx.globalCompositeOperation = 'source-over'; put(im, x, y, w, h, rot, a * .62); ctx.globalCompositeOperation = o; };
-  const core = (x, y, w, h, rot, a = 1) => put(tint('glow', '255,255,255'), x, y, w * .7, undefined, 0, a * .8);
+  // 빛 번짐은 보통 합성으로(밝은 바닥에서 더하기로 겹치면 하얗게 타서 펫이 안 보인다), 흰 심지는 작게. V13.286 느린 단계(낮음 이하)는 번짐 · 심지를 뺀다.
+  const glo = (im, x, y, w, h = w, rot = 0, a = 1) => { if (lite()) return; const o = ctx.globalCompositeOperation; ctx.globalCompositeOperation = 'source-over'; put(im, x, y, w, h, rot, a * .62); ctx.globalCompositeOperation = o; };
+  const core = (x, y, w, h, rot, a = 1) => lite() ? 0 : put(tint('glow', '255,255,255'), x, y, w * .7, undefined, 0, a * .8);
   // 땅에서 솟는 것 하나: 발밑(x, y)을 기준으로 위로 자란다.
-  const grow = (im, x, y, w, h, k, rot = 0, a = 1) => { if (k <= 0) return; ctx.save(); ctx.globalAlpha = clamp(a, 0, 1); ctx.translate(x, y - h * k * .46); if (rot) ctx.rotate(rot); ctx.drawImage(im, -w / 2, -h * k / 2, w, h * k); ctx.restore(); };
+  const grow = (im, x, y, w, h, k, rot = 0, a = 1) => { if (k <= 0) return; ctx.save(); ctx.globalAlpha = clamp(a, 0, 1); ctx.translate(x, y - h * k * .46); if (rot) ctx.rotate(rot); draw(im, -w / 2, -h * k / 2, w, h * k); ctx.restore(); };
   const prop = (el, x, y, size, k, a, spin = 0) => { const [n, rot, t] = PROP[el] || PROP.star, im = t ? hot(n, el) : mat[n]; if (el === 'flame') { grow(im, x, y, size * .9, size * 1.5, k, 0, a); return; } put(im, x, y - size * .42 * k, size * k, size * k, rot + spin, a); };
 
   // 광선 몸통: 가로로 이어 붙일 수 있는 그림(가장자리 물결 + 속에 흐르는 빛줄기). 속성마다 한 번.
@@ -47,7 +48,7 @@ export function createFxArt({ ctx, mat, mk, tint, pal, rgb, scale, lite, addFx, 
       const N = 26, A0 = -1.45, A1 = 1.15, moon = (r, thick, fill) => { g.beginPath(); for (let i = 0; i <= N; i++) { const a = A0 + (A1 - A0) * i / N; g.lineTo(Math.cos(a) * r, Math.sin(a) * r); } for (let i = N; i >= 0; i--) { const u = i / N, a = A0 + (A1 - A0) * u, k = Math.sin(Math.PI * Math.min(1, u * .82 + .02)) ** 1.2; g.lineTo(Math.cos(a) * (r - thick * k), Math.sin(a) * (r - thick * k)); } g.closePath(); g.fillStyle = fill; g.fill(); };
       const grad = (c0, a0, a1) => { const gr = g.createLinearGradient(0, -56, 0, 52); gr.addColorStop(0, `rgba(${c0},${a0})`); gr.addColorStop(.55, `rgba(${c0},${a1})`); gr.addColorStop(1, `rgba(${c0},${a1})`); return gr; };
       moon(60, 27, grad(rgb(P.c1), 0, .5)); moon(57, 20, grad(rgb(P.c1), .1, 1)); moon(56, 12, grad(rgb(P.c2), .1, 1)); moon(56, 6.5, grad('255,255,255', .2, 1));
-      return c;
+      c.nb = inkBox?.(c); return c;
     });
   }
 
@@ -60,27 +61,29 @@ export function createFxArt({ ctx, mat, mk, tint, pal, rgb, scale, lite, addFx, 
     });
   }
 
-  const shots = new Map();
-  let lastZ = 0, bakeZ = 0, steady = 0;
-  function bakeShot(u, ang, el, foe, s) {
-    const tx = -Math.cos(ang) * u * 2.3, ty = -Math.sin(ang) * u * 2.3, R = u * .92, x = Math.max(R, R * .4 - tx), y = Math.max(R, R * .4 - ty), w = x + Math.max(R, R * .4 + tx), h = y + Math.max(R, R * .4 + ty, 17 + u * .22);
-    const c = mk(w * s, h * s), g = c.getContext('2d'), e = u * 1.28; g.scale(s, s); g.translate(x, y);
-    const at = (im, iw, ih, rot = 0) => { g.save(); g.rotate(rot); g.drawImage(im, -iw / 2, -ih / 2, iw, ih); g.restore(); };
-    g.globalAlpha = .22; g.fillStyle = '#000'; g.beginPath(); g.ellipse(0, 17, u * .5, u * .2, 0, 0, TAU); g.fill();
-    g.globalAlpha = .75; at(hot('glow', el), u * 1.84, u * 1.84); g.globalAlpha = 1;
-    g.save(); g.rotate(ang); g.drawImage(shotSprite(el), -u * 2.3, -u * .31, u * 2.9, u * .62); g.restore();
-    if (el === 'flame' || el === 'water') at(mat[el === 'flame' ? 'flame' : 'drop'], e * 1.1, e * 1.35, ang - Math.PI / 2);
-    else if (el === 'ice') at(mat.shard, e * 1.35, e * 1.35, ang + Math.PI / 4);
-    else if (el === 'toxic') at(mat.bubble, e, e);
-    else if (el === 'star') at(hot('burst', 'star'), e * 1.3, e * 1.3);
-    if (foe) { g.globalAlpha = .75; g.strokeStyle = '#fb7185'; g.lineWidth = 1.6; g.beginPath(); g.arc(0, 0, u * .72, 0, TAU); g.stroke(); }
-    return { c, x, y, w, h };
+  // V13.286 투사체 한 장(오른쪽을 보는 모습): 빛 · 꼬리 · 속성 그림 · 상대 표시를 속성마다 한 번만 만들고, 쏠 때는 돌려서 찍기만 한다.
+  //   전에는 각도(5도)마다 새 캔버스를 만들어, 스킬을 쏠 때마다 아이폰에서 그림을 새로 올리느라 멈칫했다. 칠하는 넓이도 절반 아래로 준다.
+  const SHOT_U = 34;
+  function shotArt(el, foe) {
+    return once((foe ? 'bolt-foe' : 'bolt') + el, () => {
+      const u = SHOT_U, s = scale() * 1.1, x = u * 2.36, y = u * .94, w = x + u * .94, h = y * 2, c = mk(w * s, h * s), g = c.getContext('2d'), e = u * 1.28; g.scale(s, s); g.translate(x, y);
+      const at = (im, iw, ih, rot = 0) => { g.save(); g.rotate(rot); g.drawImage(im, -iw / 2, -ih / 2, iw, ih); g.restore(); };
+      g.globalAlpha = .75; at(hot('glow', el), u * 1.84, u * 1.84); g.globalAlpha = 1;
+      g.drawImage(shotSprite(el), -u * 2.3, -u * .31, u * 2.9, u * .62);
+      if (el === 'flame' || el === 'water') at(mat[el === 'flame' ? 'flame' : 'drop'], e * 1.1, e * 1.35, -Math.PI / 2);
+      else if (el === 'ice') at(mat.shard, e * 1.35, e * 1.35, Math.PI / 4);
+      else if (el === 'toxic') at(mat.bubble, e, e);
+      else if (el === 'star') at(hot('burst', 'star'), e * 1.3, e * 1.3);
+      if (foe) { g.globalAlpha = .75; g.strokeStyle = '#fb7185'; g.lineWidth = 1.6; g.beginPath(); g.arc(0, 0, u * .72, 0, TAU); g.stroke(); }
+      return Object.assign(c, { ox: x, oy: y, w, h, nb: inkBox?.(c) });
+    });
   }
+  const shotShade = () => once('shade', () => { const c = mk(64, 28), g = c.getContext('2d'); g.globalAlpha = .22; g.fillStyle = '#000'; g.beginPath(); g.ellipse(32, 14, 31, 12.4, 0, 0, TAU); g.fill(); return c; });
 
   const F = {
     // 카운트다운 동안 한 프레임에 하나씩: 이 판 펫들의 속성 색 그림을 미리 만든다.
-    warm(el, part) { if (part === 'beam') beamSprite(el); else if (part === 'shot') shotSprite(el); else if (part === 'slash') slashSprite(el); else if (part === 'core') tint('glow', '255,255,255'); else hot(part, el); },
-    clear() { cache.clear(); shots.clear(); },
+    warm(el, part) { if (part === 'beam') beamSprite(el); else if (part === 'shot') { shotSprite(el); shotShade(); } else if (part === 'bolt-me') shotArt(el, false); else if (part === 'bolt-foe') shotArt(el, true); else if (part === 'slash') slashSprite(el); else if (part === 'core') tint('glow', '255,255,255'); else hot(part, el); },
+    clear() { cache.clear(); },
     // 쏘는 순간 앞쪽 빛
     muzzle(at, nx, ny, el, big = 0) {
       const x = at.x + nx * 26, y = at.y - 14 + ny * 20, s = big ? 92 : 54, r0 = rnd() * TAU;
@@ -92,7 +95,7 @@ export function createFxArt({ ctx, mat, mk, tint, pal, rgb, scale, lite, addFx, 
       addFx(.26, (t, q) => {
         const u = out3(Math.min(1, q / .55)), a = q < .5 ? 1 : 1 - (q - .5) / .5;
         ctx.translate(x + nx * 12 * u, y + ny * 8 * u); ctx.rotate(ang); ctx.scale(1, dir * .86);
-        for (let i = lite() ? 0 : 2; i >= 0; i--) { const v = Math.max(0, u - i * .16); ctx.save(); ctx.rotate(-1.25 + 1.55 * v); ctx.globalAlpha = a * [1, .4, .18][i]; ctx.drawImage(im, -s / 2, -s / 2, s, s); ctx.restore(); }
+        for (let i = lite() ? 0 : 2; i >= 0; i--) { const v = Math.max(0, u - i * .16); ctx.save(); ctx.rotate(-1.25 + 1.55 * v); ctx.globalAlpha = a * [1, .4, .18][i]; draw(im, -s / 2, -s / 2, s, s); ctx.restore(); }
       });
       if (!lite()) addSparks(x + nx * 40, y + ny * 30, 4, el, 170, 8);
     },
@@ -232,16 +235,11 @@ export function createFxArt({ ctx, mat, mk, tint, pal, rgb, scale, lite, addFx, 
       ctx.translate(0, -12); ctx.rotate(ang); ctx.drawImage(hot('streak', el), -d * 3.4, -d * .8, d * 4, d * 1.6);
       ctx.beginPath(); ctx.moveTo(d * 1.25, 0); ctx.lineTo(-d * .35, -d * .3); ctx.lineTo(-d * .1, 0); ctx.lineTo(-d * .35, d * .3); ctx.closePath(); ctx.fillStyle = '#f5e9ff'; ctx.fill(); ctx.strokeStyle = pal(el).c3; ctx.lineWidth = 1.4; ctx.stroke();
     },
-    // 투사체: 그림자 · 빛 · 꼬리 · 속성 그림을 각도(5도)마다 한 장으로 구워 화소에 맞춰 한 번에 찍는다(다섯 번 돌려 찍던 것의 1/4 값). 도는 것(잎 · 돌 · 바람 · 별)만 그 위에 한 번 더.
-    shot(x, y, d, ang, el, skill, tt, foe, m) {
-      // 화면 배율이 한동안 멈춰 있으면(1:1은 1 · 난전은 .8) 그 배율로 구워 화소에 딱 맞춘다. 줌이 움직이는 동안은 있는 것을 늘여 찍는다.
-      const z = m ? Math.round(m.a * 1000) / 1000 : 0; if (z !== lastZ) { lastZ = z; steady = 0; } else if (z && ++steady === 40) bakeZ = z;
-      const u = d * (skill ? 1.25 : 1), s = bakeZ || scale(), key = el + '|' + Math.round(u) + '|' + Math.round(ang * 36 / Math.PI) + '|' + s + (foe ? '|f' : '');
-      let c = shots.get(key);
-      if (!c) { if (shots.size >= 40) shots.delete(shots.keys().next().value); c = bakeShot(u, ang, el, foe, s); shots.set(key, c); }
-      ctx.globalAlpha = 1;
-      if (m && Math.abs(m.a - s) < .001) { ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.drawImage(c.c, Math.round(m.a * x + m.e - c.x * s), Math.round(m.d * (y - 12) + m.f - c.y * s)); ctx.restore(); }
-      else ctx.drawImage(c.c, x - c.x, y - 12 - c.y, c.w, c.h);
+    // 투사체: 미리 만든 한 장을 날아가는 쪽으로 돌려 찍는다. 도는 것(잎 · 돌 · 바람 · 별)만 그 위에 한 번 더.
+    shot(x, y, d, ang, el, skill, tt, foe) {
+      const u = d * (skill ? 1.25 : 1), c = shotArt(el, foe), k = u / SHOT_U;
+      ctx.globalAlpha = 1; ctx.drawImage(shotShade(), x - u * .5, y + 5 - u * .2, u, u * .4);
+      ctx.save(); ctx.translate(x, y - 12); ctx.rotate(ang); draw(c, -c.ox * k, -c.oy * k, c.w * k, c.h * k); ctx.restore();
       const e = u * 1.28;
       if (el === 'star') put(hot('star', 'star'), x, y - 12, e * 1.9, undefined, tt * 5);
       else if (el === 'leaf' || el === 'earth' || el === 'wind') put(mat[el === 'leaf' ? 'leaf' : el === 'earth' ? 'rock-a' : 'swirl'], x, y - 12, e * (el === 'wind' ? 1.5 : 1.1), undefined, tt * (el === 'earth' ? 9 : 14));
