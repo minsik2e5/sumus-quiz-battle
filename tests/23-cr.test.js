@@ -41,8 +41,15 @@ module.exports = [
     for (const p of C.SPOTS) { const [x, z] = Q.free(p.x, p.z); Q.dens = [{ x, z }]; let hit = 0; for (let k = 0; k < 8; k++) { const a = k * .785, [ox, oz] = Q.free(x + Math.sin(a) * 2.6, z + Math.cos(a) * 2.6), o = { x: ox, z: oz }; for (let i = 0; i < 40; i++) Q.slide(o, (x - o.x) * .12, (z - o.z) * .12); const d = Math.hypot(o.x - x, o.z - z); if (d < V.denR) hit++; if (d < V.tentR - .02) assert.ok(Q.wall(x + (o.x - x) / d * V.tentR, z + (o.z - z) / d * V.tentR), p.n + ': 천막을 뚫고 들어감'); } assert.ok(hit >= 3, `${p.n}: 아지트에 닿는 길이 ${hit}쪽뿐`); } Q.dens = [];
   } },
 
+  { name: '시작 자리: 보석 곁에서 시작하는 도둑이 없음 (4~45명, 맵 크기마다)', timeout: 40000, fn() {
+    const quiet = { emit() {}, volatile: { emit() {} } }, G = require('../cr')({ io: { to: () => quiet }, uid: () => Math.random().toString(36).slice(2, 9), rand: (a, b) => a + Math.random() * (b - a), COLORS: ['#fff'], linked: () => false, inactive: () => false, carryFrom: () => null, activeRedirect: () => null, removeFromPeers() {} });
+    for (const size of C.SIZES) for (const n of [4, 6, 12, 20, 30, 45]) for (let k = 0; k < 4; k++) {
+      const on = {}, r = G.newRoom('1', { time: 180, rounds: 1, tut: 'off', size }); G.rooms.clear(); G.rooms.set('1', r); G.setup(Object.assign({ data: { role: 'crhost', pin: '1' }, join() {} }, quiet), (e, f) => { on[e] = f; }); for (let m = n; m > 0; m -= 30) on['cr:bots'](Math.min(30, m)); on['cr:start'](null, () => {}); for (let q = Date.now(), t = 0; r.phase !== 'play' && t < 4000; t++) G.tick(q += 25, t);
+      const H = [...r.players.values()].filter(p => p.st === 'h'); assert.equal(r.phase, 'play'); assert.ok(H.length >= 2); for (const p of H) for (const j of r.g.jw) assert.ok(Math.hypot(j.x - p.x, j.z - p.z) > V.pickR + 1, `${size} ${n}명: 보석에서 ${Math.hypot(j.x - p.x, j.z - p.z).toFixed(1)} 떨어져 시작`);
+    }
+  } },
   { name: '한 판: 경찰은 10초 기다림 → 보석을 집어 아지트로 → 잡히면 감옥 → 친구가 문을 열면 풀려남 → 모두 갇히면 경찰 승·점수·리그', timeout: 170000, async fn() {
-    let h, ps, p1; for (let i = 0; i < 10; i++) { ({ h, ps } = await room(4)); p1 = await start(h); await sleep(250); if (!ps.some(p => p.b.me.st === 'h' && p1.jw.some(q => Math.hypot(p.b.sx - q[0], p.b.sz - q[1]) < 3))) break; for (const p of [...ps, h]) p.disconnect(); }   // 숨는 곳과 보석 자리가 같은 데라, 보석 위에서 시작해 바로 집는 도둑이 있는 판은 건너뜀
+    const { h, ps } = await room(4), p1 = await start(h);
     assert.equal(p1.sub, 'hide'); assert.ok(p1.revealIn > 9000); assert.equal(p1.jw.length, 3); assert.equal(p1.dens.length, 2); assert.equal(p1.goal, C.goal(3, 1, 150)); assert.deepEqual(p1.n, { c: 1, h: 3, j: 0 }); await sleep(300);
     let ph = p1; h.on('cr:phase', (p) => { ph = p; }); const P = ps.filter(p => p.b.me.st === 'c'), [A, B, D] = ps.filter(p => p.b.me.st === 'h'), K = P[0]; assert.equal(P.length, 1);
     // 기다리는 경찰은 폰이 뭐라고 보내도 안 움직임

@@ -32,6 +32,8 @@ module.exports = function createCR(ctx) {
     g.ok.forEach((i) => { const s = C.SPOTS[i]; if (g.den.includes(i) || g.jw.some(j => j.i === i && j.st === 0)) return; const v = Math.min(26, ...g.jw.filter(j => j.st === 0).map(j => dist(j, s))) * 1.2 + Math.min(18, ...cs.map(q => dist(q, s))) + (i === g.last ? -20 : 0) + rand(0, 16); if (v > bv) { bv = v; b = i; } });
     return b < 0 ? pick(g.ok) : b;
   }
+  /** 도둑이 시작할 숨는 곳: 보석이 바로 곁에 있는 곳은 뺌(가만히 서서 공짜로 집지 않게). 남는 곳이 셋도 안 되면 다 씀 */
+  function hides(r) { const g = r.g, L = C.HIDES.filter(s => !g.w.out(s.x, s.z, 2)), F = L.filter(s => !g.jw.some(j => j.st === 0 && dist(j, s) < V.hideGap)); return F.length < 3 ? L : F; }
   function lay(r, k, i) { const g = r.g, s = C.SPOTS[i], [x, z] = g.w.free(s.x, s.z); g.last = i; g.jw[k] = { i, c: g.tint++ % C.TINT.length, x, z, st: 0, by: null, at: 0, f: null }; }
   function take(r, p, k, now) {
     const g = r.g, j = g.jw[k], again = j.st === 2; j.st = 1; j.by = p.id; j.f = null; p.jw = k; p.on = -1; p.pw = 0;
@@ -55,7 +57,7 @@ module.exports = function createCR(ctx) {
     Object.assign(g, { sub: 'hide', at: now, goAt: now + V.hideMs, endAt: now + r.cfg.time * 1000, got: 0, goal: C.goal(th.length, cs.size, r.cfg.time, r.adj || 1, g.zone), jw: [], tint: Math.floor(rand(0, 6)), last: -1, fog: [], pings: [], seen: new Map(), pwJ: 0, knock: 0, shook: 0, sum: null, F: { at: 0, c: null, tg: new Map(), ass: 0, gate: null } });
     const J = B.apart(g.w, g.ok.filter(i => !g.den.includes(i)).map(i => Object.assign({ i }, C.SPOTS[i])), C.jewels(th.length)), pool = g.ok.filter(i => !g.den.includes(i)); J.forEach((k, a) => lay(r, a, pool[k]));
     B.gather(r, ps.filter(p => p.st === 'c'), C.COPS, 1.0);
-    const hs = C.HIDES.filter(s => !g.w.out(s.x, s.z, 2)).sort(() => Math.random() - .5); ps.filter(p => p.st === 'h').forEach((p, i) => { const s = hs[i % hs.length]; B.place(r, p, s.x + rand(-1.2, 1.2), s.z + rand(-1.2, 1.2)); });
+    const hs = hides(r).sort(() => Math.random() - .5); ps.filter(p => p.st === 'h').forEach((p, i) => { const s = hs[i % hs.length]; B.place(r, p, s.x + rand(-1.2, 1.2), s.z + rand(-1.2, 1.2)); });
     r.phase = 'play'; for (const p of ps) { if (p.st === 'c') p.stun = g.goAt; me(r, p, now); } game.emitPhase(r); game.emitRoster(r);
   }
   function go(r) { r.g.sub = 'hunt'; for (const p of all(r)) if (p.st === 'c') { p.stun = 0; me(r, p); } game.emit(r, 'e', { k: 'go' }); game.emitPhase(r); }
@@ -201,7 +203,7 @@ module.exports = function createCR(ctx) {
     initPlayer(r, p, late) {
       Object.assign(p, B.body(), { score: 0, jewels: 0, saves: 0, catches: 0, spots: 0, nears: 0, rolls: 0, wins: 0, life: 0, cops: 0 }); fresh(p);
       if (late && ['play', 'ready', 'break'].includes(r.phase)) { // 판 중간에 들어옴: 바로 도둑으로
-        const now = Date.now(), g = r.g; if (r.phase === 'play' && g.sub !== 'tut' && g.w) { p.late = now; p.safe = now + V.safeMs; p.freeAt = now; const L = C.HIDES.filter(s => !g.w.out(s.x, s.z, 2)), cs = all(r).filter(cop), s = L.sort((a, b) => Math.min(...cs.map(c => dist(c, b)), 60) - Math.min(...cs.map(c => dist(c, a)), 60))[0]; B.place(r, p, s.x + rand(-1, 1), s.z + rand(-1, 1)); } else B.place(r, p, C.START.x + rand(-2, 2), C.START.z + rand(-2, 2));
+        const now = Date.now(), g = r.g; if (r.phase === 'play' && g.sub !== 'tut' && g.w) { p.late = now; p.safe = now + V.safeMs; p.freeAt = now; const L = hides(r), cs = all(r).filter(cop), s = L.sort((a, b) => Math.min(...cs.map(c => dist(c, b)), 60) - Math.min(...cs.map(c => dist(c, a)), 60))[0]; B.place(r, p, s.x + rand(-1, 1), s.z + rand(-1, 1)); } else B.place(r, p, C.START.x + rand(-2, 2), C.START.z + rand(-2, 2));
       }
     },
     pub: (p) => ({ st: p.st, score: p.score, jewels: p.jewels, saves: p.saves, catches: p.catches, away: !!p.away }),
