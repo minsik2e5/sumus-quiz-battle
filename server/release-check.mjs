@@ -26,6 +26,7 @@ import { runTeacherHomeChecks } from './teacher-home-check.mjs';
 import { runTeacherTidyChecks } from './teacher-tidy-check.mjs';
 import { runTeacherTodayChecks } from './teacher-today-check.mjs';
 import { runTeacherStudentsChecks } from './teacher-students-check.mjs';
+import { runStudentNotesChecks } from './student-notes-check.mjs';
 import { runTeacherClassResultsChecks } from './teacher-class-results-check.mjs';
 import { runTeacherRolesChecks } from './teacher-roles-check.mjs';
 import { runBattleFxChecks } from './battle-fx-check.mjs';
@@ -179,6 +180,7 @@ export async function runReleaseCheck() {
   const priorAuthProvider = process.env.AUTH_PROVIDER;
   delete process.env.AUTH_PROVIDER;
   // V13.118: a mythic pet is a tiny real chance; the checks never roll it unless they set the source themselves.
+  // 안에서 도는 검사가 끝날 때도 null(진짜 우연)이 아니라 이 값으로 되돌린다. null로 두면 뒤의 선물 알 검사가 아주 가끔 신화를 뽑아 실패한다.
   setMythicRandom(() => .999);
   try {
     runContentValidation();
@@ -1715,6 +1717,7 @@ await runPlaygroundMenuChecks(assert);
     const teacherHome = await runTeacherHomeChecks(assert, expectStatus);
     await runTeacherTidyChecks(assert, expectStatus); // V13.252 선생님 화면 정리(탭 4개 · 보는 범위 칩 · 전체 보기 GET 캐시)
     await runTeacherTodayChecks(assert, expectStatus); // V13.259 선생님 화면 2.0 틀 + 오늘 할 일(GET 1분 캐시 · 처리함 · 응원 코인 · 기준 3·5·7일)
+    await runStudentNotesChecks(assert, expectStatus); // V13.277 학생 메모(학생에게 안 보임 · 맡은 학교만 · 10개 200자) · 인계 카드(보기 GET, 숫자 = 결과 화면)
     await runTeacherStudentsChecks(assert, expectStatus); // V13.260 선생님 화면 2.0 ③ 학생 표 · 상세 창(GET) · 여러 명 처리(한 번에 · 60명 · 맡은 학교만)
     await runTeacherExamsChecks(assert, expectStatus); // V13.264
     await runTeacherClassResultsChecks(assert, expectStatus); // V13.261 선생님 화면 2.0 ④ 수업 마법사 · 결과(GET · 맡은 학교만 · 캐시는 보기에서만)
