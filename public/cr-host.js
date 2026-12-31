@@ -9,7 +9,7 @@ let Q = null, pw = 0, kn = 0, lastSpot = '', half = 0, hideAt = 0, jailO = null,
 
 const K = townHost({
   kind: 'cr', no: 13, title: '경찰과 도둑 (맛보기)', emoji: '🚓', cfgKey: 'sumus-cr:cfg', defaults: { time: 180, rounds: 3 }, map: CR,
-  settings: [{ k: 'rounds', label: '판 수', opts: [[1, '1판'], [2, '2판'], [3, '3판']] }, { k: 'time', label: '한 판', opts: [[150, '2분 30초'], [180, '3분'], [210, '3분 30초']] }],
+  settings: [{ k: 'rounds', label: '판 수', opts: [[1, '1판'], [2, '2판'], [3, '3판']] }, { k: 'time', label: '한 판', opts: [[150, '2분 30초'], [180, '3분'], [210, '3분 30초']] }, { k: 'size', label: '맵 크기', opts: [['auto', '자동'], ['wide', '넓게'], ['full', '전체']] }],
   summary: (c) => `${c.rounds}판 · ${mmss(c.time)}`,
   how: '① 도둑은 <b>보석</b> 곁에 가만히 서서 집고 <b>⛺ 아지트</b>로 날라요. 목표를 채우면 도둑 승리!<br>② 경찰은 도둑에게 <b>닿으면</b> 잡아요. 잡힌 도둑은 <b>시계탑 감옥</b>으로!<br>③ 감옥 문 앞에서 버티면 <b>친구 3명</b>이 풀려나요. 경찰은 판마다 새로 뽑아요',
   startLabel: '경찰과 도둑 시작!', goText: '흩어져라!',
