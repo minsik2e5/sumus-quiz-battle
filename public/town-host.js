@@ -15,6 +15,8 @@ export function townHost(G) {
   $('#skip').onclick = () => HK.hostAct('skip');
 
   const K = {
+    /** 화면을 가릴 만한, 판마다 자리가 바뀌는 물건들 [[x, z, 반지름, 높이]]. 게임이 채우면 카메라가 피함 */
+    block: [],
     kind: G.kind, S, V, cam, view, tut, nm, esc, mmss, turn, clamp, $, feed, tip, cut, near,
     get E() { return E; }, get X() { return X; }, get M() { return M; }, get W() { return W; }, get lv() { return lv; }, get ready() { return !!(E && W); }, get round() { return round; }, high, hid, side, aim, seat, get front() { return LOB; },
     P: () => HK.phase, shake() { shake = now(); }, fx(id, k, ms) { const w = E && E.who.get(id); if (w) w.fx = { k, t: now(), ms }; }, puff: (...a) => X && X.puff(...a),
@@ -62,7 +64,9 @@ export function townHost(G) {
   function hills() { const g = M.grid; HH = new Float32Array(g.w * g.h); M.map.b.forEach((poly, bi) => { const P = poly.map(q => [E.wx(q[0]), E.wz(q[1])]), xs = P.map(q => q[0]), zs = P.map(q => q[1]), h = (M.map.h || [])[bi] || 6; for (let j = Math.max(0, Math.floor((Math.min(...zs) - g.z) / g.s)); j < Math.min(g.h, (Math.max(...zs) - g.z) / g.s + 1); j++) for (let i = Math.max(0, Math.floor((Math.min(...xs) - g.x) / g.s)); i < Math.min(g.w, (Math.max(...xs) - g.x) / g.s + 1); i++) { const x = g.x + (i + .5) * g.s, z = g.z + (j + .5) * g.s; let c = 0; for (let a = 0, b = P.length - 1; a < P.length; b = a++) if ((P[a][1] > z) !== (P[b][1] > z) && x < (P[b][0] - P[a][0]) * (z - P[a][1]) / (P[b][1] - P[a][1]) + P[a][0]) c ^= 1; if (c) HH[j * g.w + i] = Math.max(HH[j * g.w + i], h); } }); }
   function high(x, z) { const g = M.grid, i = Math.floor((x - g.x) / g.s), j = Math.floor((z - g.z) / g.s); return i < 0 || j < 0 || i >= g.w || j >= g.h ? 0 : HH[j * g.w + i]; }
   /** (x, z) 를 볼 때 건물에 가리는 정도 0~1: 가운데와 양옆 세 줄로 봄. 카메라 바로 앞 건물은 화면을 크게 가리므로 더 셈 */
-  function hid(x, z, a, el, D) { const s = Math.sin(a), k = Math.cos(a), cx = s * Math.cos(el) * D, cz = k * Math.cos(el) * D, cy = Math.sin(el) * D; let c = 0; for (const o of [0, -1, 1]) for (let i = 1; i <= 12; i++) { const u = i / 12, w = o * (1.7 + u * .5), h = high(x + cx * u + k * w, z + cz * u - s * w); if (h > .5 + cy * u + .2) c += (o ? .55 : 1) * (i > 9 ? 2.2 : 1); } return c / 12; }
+  function hid(x, z, a, el, D) { const s = Math.sin(a), k = Math.cos(a), cx = s * Math.cos(el) * D, cz = k * Math.cos(el) * D, cy = Math.sin(el) * D; let c = 0; for (const o of [0, -1, 1]) for (let i = 1; i <= 12; i++) { const u = i / 12, w = o * (1.7 + u * .5), h = high(x + cx * u + k * w, z + cz * u - s * w); if (h > .5 + cy * u + .2) c += (o ? .55 : 1) * (i > 9 ? 2.2 : 1); }
+    for (const [bx, bz, r, h] of K.block) { const l = Math.hypot(cx, cz) || 1, f = ((bx - x) * cx + (bz - z) * cz) / l; if (f > .8 && f < l + r && Math.abs((bx - x) * cz - (bz - z) * cx) / l < r && h > .3 + cy * f / l) c += 4; }   // 판마다 놓이는 큰 물건(전기함·천막)
+    return c / 12; }
   /** 카메라와 (x, z) 사이 양옆이 얼마나 막혔는지 0~1: 화면 가장자리에 크게 걸리는 건물. 길 쪽(트인 쪽)을 먼저 고르게 하는 값 */
   function side(x, z, a, el, D) { const s = Math.sin(a), k = Math.cos(a), cx = s * Math.cos(el) * D, cz = k * Math.cos(el) * D, cy = Math.sin(el) * D; let c = 0; for (const o of [-1, 1]) for (const [u, w] of [[.3, 5.2], [.5, 4.2], [.7, 3.2], [.85, 2.6], [1, 2.4]]) if (high(x + cx * u + k * w * o, z + cz * u - s * w * o) > .5 + cy * u) c += u; return c / 6.7; }
   let hole = [];   // 지금 꼭 보여야 하는 자리(한둘) → 가린 건물을 둥글게 뚫음
