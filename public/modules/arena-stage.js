@@ -32,7 +32,7 @@ export const POOL_MAX = { bits: 160, sparks: 320, glows: 300, smoke: 96, debris:
 export const LIST_MAX = { fx: 24, rings: 18, nums: 24, texts: 12, ghosts: 8 };
 export const SCAR_CAP = 36;
 const TIER_KEY = 'sumus-arena-tier2', TIER_DAYS = 7, TIER_CHECK_MS = 1000, SLOW_MS = 20;
-const SLOW_MAT = 4.5;
+const SPEED_N = 1e5, SLOW_SPEED = 4; // 이 컴퓨터 1.5ms · 2배 느리게 3.0 · 3배 4.7 · 4배 6.3
 // V13.240 ②단계: 경기장(#ar-field)이 화면 전체라 캔버스도 경기장과 같은 크기(여백 없음). 위 HUD · 아래 버튼은 그 위에 겹친다.
 const PAD = { l: 0, t: 0, r: 0, b: 0 };
 // V13.240 위에서 비스듬히 내려다보는 시점 · 카메라(구성안 3-1 · 3-2).
@@ -200,11 +200,18 @@ export function createStage(field, host) {
   //   V13.286 그림 풀기는 다른 줄에서(ImageBitmap), 다듬고 나면 바로 버린다. 안 되는 브라우저는 예전처럼.
   const matImg = (src, fn) => typeof createImageBitmap === 'function' ? artBitmap(src).then(b => dead ? b.close() : fn(b)).catch(() => {}) : whenImg(src, fn);
   for (const k of Object.keys(MATS)) if (ARENA_ART.has('mat-' + k)) matImg(`/assets/arena/mat-${k}.webp`, im => matQ.push([k, im]));
-  //   V13.286 재료 한 장을 다듬는 시간(순수 계산)의 가운데 값으로 폰 빠르기를 잰다. 한 번뿐인 멈춤에는 흔들리지 않는다.
-  const matMs = [];
+  //   V13.286 폰 빠르기: 카운트다운의 쉬는 화면마다 똑같은 셈을 한 번씩(이 컴퓨터에서 약 1ms) 해 보고 가운데 값을 쓴다.
+  //   그림이나 그래픽 메모리와 상관없는 순수 계산이라 사파리에서도 같은 뜻이고, 한 번뿐인 멈춤에 흔들리지 않는다.
+  const speedMs = stats.speed = [];
+  function speedStep() {
+    if (speedMs.length >= 9) return;
+    const began = performance.now(); let v = 1; for (let n = 0; n < SPEED_N; n++) v = (v * 1.0000001 + n % 7) % 1000003;
+    speedMs.push(performance.now() - began + (v < 0 ? 1 : 0));
+    // 싸움 전에는 화면이 늦은 것이 아니라 이 빠르기로 정한다(카운트다운이 시작되고 약 0.3초 뒤 한 번): 정말 느린 폰만 미리 '낮음'으로 내리고 그 크기로 준비한다.
+    if (speedMs.length === 9 && auto && tier > 1 && [...speedMs].sort((a, b) => a - b)[4] > SLOW_SPEED) setTier(1);
+  }
   function matStep() {
     if (!matQ.length) return false;
-    const began = performance.now();
     const [k, im] = matQ.shift(), q = Math.min(1, (MAT_MAX[k] || 256) / Math.max(im.width, im.height)), w = Math.round(im.width * q), h = Math.round(im.height * q);
     // 바닥 자국(mul, 흰 배경) 그림은 투명 캔버스에 굽기 위해 한 번만 "어두운 정도 → 투명도"로 바꾼다(그 뒤로는 픽셀 계산 없음).
     //   빛(add, 검은 배경) 그림은 "밝기 → 투명도"로: 캔버스가 투명이라(DOM 경기장 그림 위) 더하기로 그려도 검은 네모가 생기지 않게.
@@ -222,7 +229,7 @@ export function createStage(field, host) {
     c.getContext('2d').drawImage(from, 0, 0, fw, fh, 0, 0, w, h);
     // 그 재료로 만든 색 그림만 버린다(전에는 전부 버려 미리 만든 것이 헛일이었다).
     c.nb = inkBox(c); keep(mat[k] = c); im.close?.(); for (const key of [...tintCache.keys()]) if (key.startsWith(k + '|')) tintCache.delete(key); bitSpr.clear(); fxArt?.clear();
-    matMs.push(performance.now() - began); return true;
+    return true;
   }
   // V13.286 그림이 있는 칸(투명한 여백 빼고, 그림 칸 단위): 여백까지 칠하지 않게 이 칸만 찍는다. 보이는 모습은 같다. 그림마다 한 번 64칸으로 줄여 잰다.
   function inkBox(c) {
@@ -912,7 +919,7 @@ export function createStage(field, host) {
   }
 
   /* ---------- 그리기 ---------- */
-  let frameLog = [], lastTierCheck = 0;
+  let frameLog = [], lastTierCheck = 0, settle = false;
   function render(now, f) {
     if (dead) return;
     if (!cvs.isConnected) return destroy();
@@ -1327,18 +1334,15 @@ export function createStage(field, host) {
   function autoTier() {
     const log = frameLog; frameLog = [];
     if (document.hidden) return;
-    // 싸움 전에는 화면이 늦은 것이 아니라 폰의 계산 빠르기로 정한다: 재료 한 장에 SLOW_MAT ms 넘게 걸리는 폰(이 컴퓨터를 3.5배 느리게 한 정도)만 미리 내린다.
-    //   싸움 도중에 내리면 그 순간이 끊긴다. 빠른 폰이 판을 여는 순간 한 번 멈춘 것으로는 내려가지 않는다.
-    const early = !stats.fightAt && matMs.length >= 12 && [...matMs].sort((a, b) => a - b)[matMs.length >> 1] > SLOW_MAT;
-    if (early && auto && tier > 1) return setTier(1);
     if (!log.length) return;
+    if (settle) { settle = false; return; } // 단계를 바꾸면 그림을 다시 만드느라 1초쯤 늦다. 그것까지 세면 연달아 '최저'까지 떨어진다.
     const slow = log.filter(d => d > SLOW_MS).length / log.length;
     stats.lastSlow = Math.round(slow * 100); stats.lastAvg = Math.round(log.reduce((a, b) => a + b, 0) / log.length * 10) / 10;
     // 1초마다 본다. 한 번 크게 느리면(30%↑) 바로, 조금 느리면(15%↑) 두 번 이어질 때 내린다 — 좋은 폰의 순간 끊김으로는 내려가지 않는다.
     //   '최저'로는 크게 느린 것이 두 번 이어질 때만(한 번의 필살기 · 교체로 그림이 확 나빠지지 않게).
     const hard = slow > .3 && (tier > 1 || lastHard), mild = tier > 1 && slow > .15 && lastMild; lastMild = slow > .15; lastHard = slow > .3;
     if (freezeT > 0) return; // 필살기 장면 도중에는 바꾸지 않는다(그림을 다시 만드느라 더 끊긴다)
-    if (auto && tier > 0 && stats.fightAt && (hard || mild) && stats.frames > 60 && log.length >= 15) { lastMild = false; setTier(Math.max(0, tier - (slow > .5 && tier > 2 ? 2 : 1))); }
+    if (auto && tier > 0 && stats.fightAt && (hard || mild) && stats.frames > 60 && log.length >= 15) { lastMild = lastHard = false; settle = true; setTier(Math.max(0, tier - (slow > .5 && tier > 2 ? 2 : 1))); }
   }
   function setTier(t) {
     tier = t; T = TIERS[t]; stats.tier = t; stats.tierLog.push(`${Math.round(performance.now() / 1000)}s→${t}`);
@@ -1358,7 +1362,7 @@ export function createStage(field, host) {
     if (idleDrew && !busy && now - bornAt > EARLY_SKIP && now - idleAt < 400) frameLog.push(now - idleAt);
     busy = false;
     idleAt = now; idleDrew = now - drawnAt > 40;
-    if (idleDrew) { resting = true; render(now); resting = false; } else { warmStep(); const f = !stats.fightAt && (jobs.shift() || later.shift()); if (f) f(); }
+    if (idleDrew) { resting = true; render(now); resting = false; } else { speedStep(); warmStep(); const f = !stats.fightAt && (jobs.shift() || later.shift()); if (f) f(); }
   }
   function destroy() { if (dead) return; dead = true; host.backdrop?.(true); clearTimeout(jobT); clearTimeout(floorT); jobs.length = later.length = upQ.length = 0; cancelAnimationFrame(raf); removeEventListener('resize', onResize); pets.clear(); for (const e of imgs.values()) e.img?.close?.(); imgs.clear(); }
   const onResize = () => resize();
