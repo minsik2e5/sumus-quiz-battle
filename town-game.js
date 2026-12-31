@@ -32,15 +32,16 @@ module.exports = function townGame(ctx, G) {
   }
   /** 폰이 보낸 자리를 적어 둠 */
   function accept(r, p, d) { const v = d.v, w = r.g.w; if (r.phase !== 'play' || !w || !Array.isArray(v) || v[2] !== p.ep) return; const x = +v[0], z = +v[1]; if (!isFinite(x) || !isFinite(z) || w.wall(x, z) || w.out(x, z, 0)) return; p.cx = x; p.cz = z; p.cAt = Date.now(); }
-  /** 한 번(25ms) 움직임. o.speed(p) = 지금 빠르기(구르기 배수는 여기서 곱함) · o.still(p) = 못 움직이는지 · o.think(p) = 봇이 p.ai.x/z 를 정함 */
+  /** 한 번(25ms) 움직임. o.speed(p) = 지금 빠르기(구르기 배수는 여기서 곱함) · o.still(p) = 못 움직이는지 · o.think(p) = 봇이 p.ai.x/z 를 정함 · o.flag(p) = 위치 소식의 표시 비트(누구와 부딪히는지), o.team = 비트 → 편 번호 */
   function move(r, now, dt, o) {
-    const w = r.g.w;
+    const w = r.g.w, L = o.flag && all(r); if (L && L.some(p => p.bot)) for (const p of L) { p.sees = o.flag(p); p.team = now < p.dashEnd ? -1 : (o.team || T.team)(p.sees); }   // 봇도 같은 편과 부딪힘(폰은 제 화면에서 스스로 밀림)
     for (const p of r.players.values()) {
       if (now < (p.stun || 0) || (o.still && o.still(p))) { p.mv = false; p.vx = p.vz = 0; continue; }
       const dashing = now < p.dashEnd, sp = o.speed(p) * (dashing ? V.dash : 1), ox = p.x, oz = p.z;
       if (p.bot) {
         if (!p.ai) p.ai = { t: 0, x: 0, z: 0 }; o.think(p); const ix = dashing ? p.dx : p.ai.x, iz = dashing ? p.dz : p.ai.z, k = Math.min(1, dt * 11);
         p.vx += (ix * sp - p.vx) * k; p.vz += (iz * sp - p.vz) * k; w.slide(p, p.vx * dt, p.vz * dt);
+        if (L && p.team >= 0) { const go = ix || iz; if (go || !(p.sees & 128)) (p.push || (p.push = T.bodies({ R: V.body })))(p, L.filter(q => q !== p && q.team === p.team && Math.abs(q.x - p.x) < 1.2 && Math.abs(q.z - p.z) < 1.2), dt, go ? { x: ix, z: iz } : null, w.slide); w.ease(p, dt, V.arm); }
       } else if (p.cAt && now - p.cAt < 700) { // 폰이 계산해 보낸 자리를 따라감(벽은 폰이 막음). 순간이동은 막음 (구르기 직후는 넉넉히)
         let dx = p.cx - p.x, dz = p.cz - p.z; const d = Math.hypot(dx, dz), mx = (now < p.dashEnd + 250 ? V.walk * V.dash : sp) * 1.4 * dt + 0.01; if (d > mx) { dx *= mx / d; dz *= mx / d; }
         p.x += dx; p.z += dz; p.vx += (dx / dt - p.vx) * 0.3; p.vz += (dz / dt - p.vz) * 0.3;
@@ -76,7 +77,7 @@ module.exports = function townGame(ctx, G) {
     tick(r, now, tickN, flag) {
       const g = r.g, t = g.tut, L = all(r).filter(here), trying = now >= t.tryAt;
       if (trying) for (const p of L) if (p.bot && now > p.ai.tn) { if (p.ai.tn) { if (p.tut < t.steps.length) { p.tut++; G().emit(r, 'e', { k: 'tut', id: p.id, i: p.tut }); tut.say(r); } } p.ai.tn = now + rand(1800, 5200); }
-      move(r, now, 0.025, { speed: () => V.walk, still: () => !trying, think: (p) => { if (now > p.ai.t) { p.ai.t = now + rand(500, 1600); const home = Math.hypot(p.x - T.START.x, p.z - T.START.z) > 9; steer(p, p.tut >= t.steps.length || Math.random() < 0.35 ? null : home ? { x: T.START.x - p.x, z: T.START.z - p.z } : { x: rand(-1, 1), z: rand(-1, 1) }, 0); } } });
+      move(r, now, 0.025, { speed: () => V.walk, flag: flag || (() => 1), still: () => !trying, think: (p) => { if (now > p.ai.t) { p.ai.t = now + rand(500, 1600); const home = Math.hypot(p.x - T.START.x, p.z - T.START.z) > 9; steer(p, p.tut >= t.steps.length || Math.random() < 0.35 ? null : home ? { x: T.START.x - p.x, z: T.START.z - p.z } : { x: rand(-1, 1), z: rand(-1, 1) }, 0); } } });
       if (!t.out && trying && L.length && L.filter(p => p.tut >= t.steps.length).length >= Math.ceil(L.length * 0.9)) { t.out = now; G().emitPhase(r); }
       if (!t.out && now >= t.endAt) { t.out = now; G().emitPhase(r); }
       if (t.out && now - t.out > OUT_MS) { g.sub = ''; g.tut = null; return t.then(); }

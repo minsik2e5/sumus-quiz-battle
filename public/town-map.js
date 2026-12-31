@@ -3,8 +3,8 @@
 // 게임마다 다른 숫자(속도·인원 비율·놀이 구역)는 여기가 아니라 zt-map.js · cr-map.js 에 둠
 (function (root, make) { if (typeof module === 'object' && module.exports) module.exports = make(); else root.TOWN = make(); })(typeof self !== 'undefined' ? self : this, () => {
   const U = .15, wx = (x) => (x - 1090) * U, wz = (y) => (y - 930) * U, TAU = Math.PI * 2, DIR = '/img/town2/';
-  // 두 게임이 똑같이 쓰는 움직임 숫자: walk = 1초에 가는 거리, dash = 구르기·덮치기 때 몇 배, dashMs = 그 시간, touch = 잡히는 거리
-  const V = { walk: 3.5, dash: 1.95, dashMs: 340, touch: .8 };
+  // 두 게임이 똑같이 쓰는 움직임 숫자: walk = 1초에 가는 거리, dash = 구르기·덮치기 때 몇 배, dashMs = 그 시간, touch = 잡히는 거리, body = 같은 편끼리 닿는 거리(두 몸 가운데 사이), arm = 벽에서 띄우는 만큼
+  const V = { walk: 3.5, dash: 1.95, dashMs: 340, touch: .8, body: .82, arm: .17 };
   /** 이름 붙은 자리: 지도 점과 부르는 이름. 모두 걸어서 갈 수 있는 곳(테스트가 확인함). 줄 끝 숫자 = 학원 앞에서 걸어서 몇 초 */
   const PLACES = Object.fromEntries(Object.entries({
     academy: [1440, 1040, '학원 앞'], hosp: [1290, 946, '병원 앞'], bakery: [1306, 862, '빵집 앞'], bowl: [1140, 765, '볼링장 앞'], carpark: [1211, 894, '공영주차장'], carwash: [1078, 985, '세차장'], post: [978, 1088, '우체국 앞'],   // 0·9·11·21·14·19·23
@@ -23,6 +23,9 @@
   /** 몸끼리 부딪히기: 닿으면 말랑하게 밀리고 옆으로 미끄러짐. push(나 {x, z}, 남들 [{id, x, z}…], dt, 가려는 쪽 {x, z} 또는 null, 옮기기(o, dx, dz)) → 닿은 세기 0~1.
    *  R = 두 몸 가운데 사이 거리(잡히는 거리 V.touch 보다 짧아서 잡기에는 영향이 없음). 한 사람을 PASS 초쯤 밀고 있으면 힘이 빠져 비집고 지나감(길막기로 못 가두게) */
   const BODY = { R: .66, soft: .14, pass: .5, idle: .9 };
+  /** 부딪히는 사이: 위치 소식의 표시 비트 → 편 번호. 같은 번호끼리만 밀리고 -1 은 아무와도 안 부딪힘(못 움직임·구르는 중·없음).
+   *  모두에게 보이는 비트로만 정함: 숨은 좀비처럼 아직 비밀인 편은 부딪혀 봐도 티가 안 나야 함 */
+  const team = (f) => (f & (16 | 32 | 64) ? -1 : f & 8);
   function bodies(o = {}) {
     const B = Object.assign({}, BODY, o), P = new Map();
     return function push(me, others, dt, want, move) {
@@ -114,5 +117,5 @@
     const m = Math.hypot(b.dx, b.dy); let nx = -b.dy / m, ny = b.dx / m; if ((b.qx - X) * nx + (b.qy - Y) * ny < 0) { nx = -nx; ny = -ny; } let ux = b.dx / m, uy = b.dy / m; if (ux * ny - uy * nx > 0) { ux = -ux; uy = -uy; }   // 문이 타는 곳을 보게
     return { x: s.x + nx * 1.75, z: s.z + ny * 1.75, yaw: Math.atan2(ux, uy), dx: ux, dz: uy };
   }
-  return { U, wx, wz, DIR, V, PLACES, TOWER, STOPS, START, LOOK, TAU, BODY, bodies, world, busAt };
+  return { U, wx, wz, DIR, V, PLACES, TOWER, STOPS, START, LOOK, TAU, BODY, bodies, team, world, busAt };
 });

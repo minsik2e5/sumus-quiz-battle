@@ -8,10 +8,16 @@ import { townHit } from '/town-hit.js';
 export function townPlay(G) {
   const Q = new URLSearchParams(location.search), $ = (s) => document.querySelector(s), clamp = (v, a, b) => Math.max(a, Math.min(b, v)), now = () => performance.now();
   const TW = window.TOWN, V = (G.map || TW).V, START = TW.START, P = () => PK.phase, my = () => (PK.me || {}).id, nm = (id) => (PK.roster.get(id) || {}).name || '친구', S = snaps();
-  const me = { x: START.x, z: START.z, yaw: Math.PI, vx: 0, vz: 0, v: 0, ep: -1, f: 1, st: 'h', ready: false, dashEnd: 0, cd: 0, cdAll: 1, dx: 0, dz: -1, stun: 0, sent: 0, rest: false };
+  const me = { x: START.x, z: START.z, yaw: Math.PI, vx: 0, vz: 0, v: 0, ep: -1, f: 1, st: 'h', ready: false, dashEnd: 0, cd: 0, cdAll: 1, dx: 0, dz: -1, stun: 0, sent: 0, sx: 0, sz: 0, rest: false };
   let E = null, X = null, M = null, W = null, pic = null, flat = false, loadP = 0, lv = 1, cy = Math.PI, orbit = 0, watch = null, watchAt = 0, round = -1, guide = null;
   /** 그래픽: 'auto' 면 폰 시험 결과(sumus-3d)로 시작해 느리면 스스로 내림 · 0~2 는 학생이 고른 것(스스로 안 내리고, 많이 느리면 한 번만 물어봄) */
   const GFX = 'sumus-town-gfx'; let gfx = store.load(GFX, 'auto'), asked = false; if (!/^[012]$/.test(gfx)) gfx = 'auto';
+  const GM = G.map || TW, bump = TW.bodies({ R: V.body }), near = [];
+  /** 같은 편끼리 살짝 밀림(town-map.js bodies). 구르는 동안은 빠져나가고, 가만히 서서 일하는 중(스위치·보석)이면 안 밀림 */
+  function shove(dt, q, f) {
+    const s = GM.team(f & ~32); if (s < 0) return; W.ease(me, dt, V.arm); if (!q && f & 128) return; near.length = 0; for (const [id, e] of S.map) if (id !== my() && Math.abs(e.x - me.x) < 1.2 && Math.abs(e.z - me.z) < 1.2 && GM.team(e.f) === s) near.push({ id, x: e.x, z: e.z });
+    const b = bump(me, near, dt, q, W.slide); if (E && b > .25) for (const w of [E.who.get(my()), ...near.filter(e => Math.hypot(e.x - me.x, e.z - me.z) < V.body).map(e => E.who.get(e.id))]) if (w && b > (w.sq || 0)) w.sq = b;
+  }
   const mods = [], tut = { on: false, try: false, at: 0, left: 0 };
   /** 덧붙는 것(튜토리얼·소리)을 차례로 부름. 값을 돌려주는 첫 번째 것을 씀 */
   const ask = (k, ...a) => { for (const m of mods) if (m[k]) { let r; try { r = m[k](...a); } catch (e) { console.error(k, e); PK.report && PK.report(k + ': ' + (e.stack || e)); } if (r != null) return r; } return null; };
@@ -96,9 +102,10 @@ export function townPlay(G) {
     const sv = S.map.get(my()), f = sv ? sv.f : 1; me.f = f; me.st = tut.on ? 'h' : G.state ? G.state(f) : f & 64 ? 'e' : f & 16 ? 't' : f & 8 ? 'z' : 'h'; if (tut.on && !tut.try && t >= tut.at) tut.try = true;
     if (P().phase !== 'play' || !me.ready || !W || me.st === 'e' || me.st === 't' || t < me.stun || (tut.on && !tut.try)) { me.vx = me.vz = me.v = 0; if (P().phase === 'play' && me.ready) spin(dt, null); return; }
     const da = t < me.dashEnd, q = want(), sp = (tut.on ? V.walk : G.speed ? G.speed(P(), t) : V.walk) * (da ? V.dash : q ? q.l : 0), k = 1 - Math.exp(-dt * (da ? 30 : 14)), jx = da ? me.dx : q ? q.x : 0, jz = da ? me.dz : q ? q.z : 0, x0 = me.x, z0 = me.z;
-    me.vx += (jx * sp - me.vx) * k; me.vz += (jz * sp - me.vz) * k; W.slide(me, me.vx * dt, me.vz * dt); if (G.walls && !tut.on) G.walls(me, x0, z0); me.v = Math.hypot(me.x - x0, me.z - z0) / Math.max(dt, .001); const mv = me.v > .3; if (q || da) me.yaw = turn(me.yaw, Math.atan2(jx, jz), Math.min(1, dt * (da ? 20 : 11))); spin(dt, q);
+    me.vx += (jx * sp - me.vx) * k; me.vz += (jz * sp - me.vz) * k; W.slide(me, me.vx * dt, me.vz * dt); if (!da) shove(dt, q, f); if (G.walls && !tut.on) G.walls(me, x0, z0); me.v = Math.hypot(me.x - x0, me.z - z0) / Math.max(dt, .001); const mv = me.v > .3; if (q || da) me.yaw = turn(me.yaw, Math.atan2(jx, jz), Math.min(1, dt * (da ? 20 : 11))); spin(dt, q);
     if (!mv && !q && sv && t - me.sent > 900 && Math.hypot(sv.tx - me.x, sv.tz - me.z) > .3) { me.x += (sv.tx - me.x) * Math.min(1, dt * 4); me.z += (sv.tz - me.z) * Math.min(1, dt * 4); }
-    if ((mv && t - me.sent > 48) || (!mv && !me.rest)) { PK.socket.volatile.emit(G.kind + ':a', { k: 'p', v: [+me.x.toFixed(2), +me.z.toFixed(2), me.ep] }); me.sent = t; me.rest = !mv; } if (mv) me.rest = false;
+    if ((mv && t - me.sent > 48) || (!mv && (!me.rest || (t - me.sent > 150 && Math.hypot(me.x - me.sx, me.z - me.sz) > .05)))) {   // 가만히 서 있다 친구에게 조금 밀린 자리도 알림
+      PK.socket.volatile.emit(G.kind + ':a', { k: 'p', v: [+me.x.toFixed(2), +me.z.toFixed(2), me.ep] }); me.sent = t; me.sx = me.x; me.sz = me.z; me.rest = !mv; } if (mv) me.rest = false;
   }
   function spin(dt, q) { if (orbit > 0) { if (lid === null) orbit -= dt; return; } if (q) { let d = q.a - cy; d = Math.atan2(Math.sin(d), Math.cos(d)); cy += Math.sin(d) * dt * 1.7; } }   // 걷는 쪽으로 화면이 천천히 따라 돔
 

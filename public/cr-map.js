@@ -32,6 +32,8 @@
     return { x: k(a.x, b.x), z: k(a.z, b.z), r: +r.toFixed(2) };
   }
   const cops = (n) => Math.max(1, Math.min(n - 1, Math.round(n / V.cops)));
+  /** 한 명 잡으면 받는 점수. 적은 반은 경찰 한 명이 여럿을 잡으니 조금 적게(8명까지 10점 → 18명부터 15점) */
+  const catchPt = (n) => Math.round(10 + 5 * Math.max(0, Math.min(1, (n - 8) / 10)));
   const jewels = (robbers) => Math.max(3, Math.min(V.jewelMax, Math.round(robbers * V.jewels)));
   /** 감옥 문을 혼자 여는 데 걸리는 시간(ms). 도둑이 많으면 구하러 올 친구도 많으니 문이 더 튼튼함 */
   const breakMs = (robbers) => V.breakMs + V.breakPer * robbers;
@@ -75,5 +77,6 @@
     return w;
   }
 
-  return Object.assign({}, T, { V, JAIL, GATES, SPOTS, COPS, HIDES, TINT, TAU, SIZES, zone, cops, jewels, goal, breakMs, speed, inYard, fromJail, yard, cell, out, world });
+  const team = (f) => (f & 512 ? -1 : T.team(f));   // 감옥 마당은 좁아서 갇힌 사람끼리는 안 밀림
+  return Object.assign({}, T, { team, catchPt, V, JAIL, GATES, SPOTS, COPS, HIDES, TINT, TAU, SIZES, zone, cops, jewels, goal, breakMs, speed, inYard, fromJail, yard, cell, out, world });
 });

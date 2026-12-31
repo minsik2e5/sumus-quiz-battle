@@ -51,7 +51,7 @@ module.exports = [
     const den = ph.dens.slice().sort((a, b) => d(A, a) - d(A, b))[0], hm = E(h, 'home', 45000); A.b.goto(den[0], den[1]); const o = await hm; assert.equal(o.id, A.pid); assert.equal(o.n, 1); await sleep(100); assert.equal(ph.got, 1); assert.equal(ph.jw[pk.i][3], 0, '새 보석이 열림'); assert.equal(A.b.me.jw, -1);
     // 경찰이 A 를 쫓아가 잡음 → 1.2초 뒤 감옥. 연막 속에서는 안 잡힘
     A.b.goto(null); await until(() => ph.sub === 'hunt', 12000, '경찰 출발'); const near = () => Math.hypot(K.b.sx - A.b.sx, K.b.sz - A.b.sz); let q = E(h, 'catch', 60000); K.b.goto(A.b.sx, A.b.sz); await until(() => near() < 3, 45000, '경찰이 다가감'); const sm = E(h, 'smoke', 2000); A.emit('cr:a', { k: 's' }); await sm; const t0 = Date.now(); await sleep(60); assert.equal(A.b.me.smoke, 0);
-    const c1 = await q; assert.equal(c1.id, A.pid); assert.equal(c1.by, K.pid); assert.equal(c1.left, 2); assert.ok(Date.now() - t0 > V.smokeMs - 300, '연막 속에서 잡힘'); await E(h, 'jail', 3000); await sleep(200); assert.ok(A.b.f & 512); assert.equal(A.b.me.st, 'j'); assert.ok(C.inYard(A.b.sx, A.b.sz));
+    const c1 = await q; assert.equal(c1.id, A.pid); assert.equal(c1.by, K.pid); assert.equal(c1.left, 2); assert.equal(c1.pt, 10); assert.ok(Date.now() - t0 > V.smokeMs - 300, '연막 속에서 잡힘'); await E(h, 'jail', 3000); await sleep(200); assert.ok(A.b.f & 512); assert.equal(A.b.me.st, 'j'); assert.ok(C.inYard(A.b.sx, A.b.sz));
     // 갇힌 사람은 밖으로 못 나감
     A.emit('cr:a', { k: 'p', v: [C.JAIL.x + 9, C.JAIL.z, A.b.ep] }); A.b.to = { x: C.JAIL.x + 9, z: C.JAIL.z, f: null }; await sleep(900); assert.ok(C.fromJail(A.b.sx, A.b.sz) < V.jailR, '감옥을 걸어서 나감');
     // B 가 울타리에서 버티고 A 는 두드림 → 도둑 셋이면 혼자 6.9초, 끝까지 두드리면 4.6초
@@ -62,7 +62,7 @@ module.exports = [
     // 셋 다 가만히: 차례로 잡혀 모두 갇히면 끝
     const over = phaseOf(h, 'cr', (p) => p.phase === 'break', 120000), lg = waitFor(h, 'league:update', () => true, 140000), fin = phaseOf(h, 'cr', (p) => p.phase === 'end', 140000), chase = setInterval(() => { const a = K.b.all || []; let b = null; for (let i = 0; i < a.length; i += 4) if (a[i] !== K.pid && !(a[i + 3] & (16 | 64 | 512 | 2048))) { const x = a[i + 1] / 100, y = a[i + 2] / 100, e = Math.hypot(x - K.b.x, y - K.b.z); if (!b || e < b.e) b = { e, x, y }; } if (b) K.b.goto(b.x, b.y); }, 500);
     const g = Object.assign({}, C.out(C.GATES[1].a, V.jailR + 9)); for (const p of [A, B, D]) p.b.goto(g.x, g.z); const br = await over; clearInterval(chase); assert.ok(['all', 'time'].includes(br.sum.why), br.sum.why); assert.equal(br.sum.win, 'c'); assert.deepEqual(br.sum.cops, [K.pid]);
-    const end = await fin, R = end.result.ranking, k = R.find(e => e.id === K.pid), a = R.find(e => e.id === A.pid); await lg; assert.equal(k.wins, 1); assert.ok(k.catches >= 3, '잡은 수 ' + k.catches); assert.equal(k.score, k.catches * 15 + 20); assert.equal(a.jewels, 1); assert.ok(a.score >= 20); assert.equal(R.find(e => e.id === B.pid).saves, f.by.length ? 1 : 0);
+    const end = await fin, R = end.result.ranking, k = R.find(e => e.id === K.pid), a = R.find(e => e.id === A.pid); await lg; assert.equal(k.wins, 1); assert.ok(k.catches >= 3, '잡은 수 ' + k.catches); assert.equal(k.score, k.catches * C.catchPt(4) + 20); assert.equal(a.jewels, 1); assert.ok(a.score >= 20); assert.equal(R.find(e => e.id === B.pid).saves, f.by.length ? 1 : 0);
   } },
 
   { name: '나갔다 들어와도 이어짐: 보석 든 채 끊기면 떨어지고, 경찰이 나가면 새 경찰, 늦게 온 사람은 도둑', timeout: 90000, async fn() {

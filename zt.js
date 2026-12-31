@@ -166,7 +166,7 @@ module.exports = function createZT(ctx) {
   function dash(r, p, dx, dz, now) { const z = zed(p); if (!z && !hum(p)) return false; if (!B.dash(r, p, dx, dz, now, z ? V.lungeCd : V.rollCd, z)) return false; if (z) p.lunge = p.dashEnd; else p.rolls++; return true; }
   function move(r, now, dt) {
     const g = r.g, rush = rushing(g, now), ps = all(r), k = M.zombieK(ps.filter(zed).length, ps.filter(hum).length);
-    B.move(r, now, dt, { still: (p) => p.st === 'e' || p.st === 't', think: (p) => think(r, p, now), speed: (p) => (zed(p) ? M.speed(true, { k, rush, hungry: g.hungry, light: M.bright(g.pos, g.lit, p.x, p.z), slow: now < p.slowEnd }) : M.speed(false, { last: g.last === p.id, cola: now < p.fastEnd })) });
+    B.move(r, now, dt, { flag: flag(g, now), still: (p) => p.st === 'e' || p.st === 't', think: (p) => think(r, p, now), speed: (p) => (zed(p) ? M.speed(true, { k, rush, hungry: g.hungry, light: M.bright(g.pos, g.lit, p.x, p.z), slow: now < p.slowEnd }) : M.speed(false, { last: g.last === p.id, cola: now < p.fastEnd })) });
   }
 
   function hunt(r, now, dt, ps) {

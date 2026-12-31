@@ -7,7 +7,7 @@ const C = require('./public/cr-map.js'), town = require('./town-game');
 module.exports = function createCR(ctx) {
   const { rand } = ctx, V = C.V, B = town(ctx, () => game), { all, here, dist, pick } = B;
   const RUSH = 30000, BREAK_MS = 8000, HOLD = 700, GONE = 8000, DROP_MS = 18000;   // 막판 · 쉬는 시간 · 잡은 경찰이 멈칫하는 시간 · 끊긴 지 이만큼이면 없는 사람 · 떨어진 보석이 새 자리로 옮겨지기까지
-  const PT = { jewel: 20, save: 10, catch: 15, win: 20, near: 3 };
+  const PT = { jewel: 20, save: 10, win: 20, near: 3 };   // 잡기 점수는 인원에 따라 C.catchPt
   // 게임 봇을 사람만큼만 하게 맞춘 숫자. 경찰 봇: see 트인 곳에서 알아보는 거리 · feel 안 보고도 아는 거리 · heed 도난·감옥 문 소식을 듣고 갈 확률 · hint 가장 가까운 도둑이 있는 「동네 자리」로 갈 확률(폰이 사람에게 알려 주는 것) · split 같은 도둑에게 덜 몰리는 정도
   //   도둑 봇: wary 다가오는 경찰을 한 번 생각할 때마다 알아챌 확률 · risk 경찰 가까운 보석을 피하는 정도 · share 친구가 노리는 보석을 피하는 정도
   const BOT = { see: 12, feel: 4, heed: .35, hint: .6, split: 5, wary: .3, risk: .3, share: 3 };
@@ -61,8 +61,8 @@ module.exports = function createCR(ctx) {
   function go(r) { r.g.sub = 'hunt'; for (const p of all(r)) if (p.st === 'c') { p.stun = 0; me(r, p); } game.emit(r, 'e', { k: 'go' }); game.emitPhase(r); }
 
   function caught(r, c, p, now) {
-    const g = r.g, jw = p.jw >= 0; p.st = 't'; p.turnAt = now + V.catchMs; p.dashEnd = 0; p.on = -1; p.pw = 0; c.catches++; c.rp += PT.catch; c.stun = now + HOLD; p.life = Math.max(p.life, Math.round((now - (p.freeAt || g.at)) / 1000));
-    game.emit(r, 'e', { k: 'catch', id: p.id, by: c.id, jw: jw ? 1 : 0, left: all(r).filter(free).length, x: +p.x.toFixed(2), y: +p.z.toFixed(2) }); if (jw) drop(r, p, now); me(r, p, now); me(r, c, now);
+    const g = r.g, jw = p.jw >= 0; p.st = 't'; p.turnAt = now + V.catchMs; p.dashEnd = 0; p.on = -1; p.pw = 0; const pt = C.catchPt(all(r).filter(q => !q.away).length); c.catches++; c.rp += pt; c.stun = now + HOLD; p.life = Math.max(p.life, Math.round((now - (p.freeAt || g.at)) / 1000));
+    game.emit(r, 'e', { k: 'catch', id: p.id, by: c.id, pt, jw: jw ? 1 : 0, left: all(r).filter(free).length, x: +p.x.toFixed(2), y: +p.z.toFixed(2) }); if (jw) drop(r, p, now); me(r, p, now); me(r, c, now);
   }
   function lock(r, p, now) { const J = all(r).filter(q => q.st === 'j'), n = J.length; let k = 0; while (k < 40 && J.some(q => dist(q, C.cell(k)) < .7)) k++; const s = C.cell(k); p.st = 'j'; p.jail = true; p.jailAt = now; p.tapE = 0; B.place(r, p, s.x, s.z); p.x = p.cx = s.x; p.z = p.cz = s.z; game.emit(r, 'e', { k: 'jail', id: p.id, n: n + 1 }); me(r, p, now); }
   /** 감옥 문이 열림. by = 구한 사람들, 없으면 저절로 */
@@ -155,7 +155,7 @@ module.exports = function createCR(ctx) {
     if (g.sub === 'hide' && now >= g.goAt) go(r);
     for (const p of ps) if (p.st === 't' && now >= p.turnAt) { lock(r, p, now); changed = true; } else if (p.st === 'j') { p.tapE = Math.max(0, p.tapE - dt * 1.1); if (!p.autoed && !p.away && now - p.jailAt > V.autoMs) open(r, [p], [], now); }
     const rush = hot(g, now); g.fog = g.fog.filter(f => now < f.end); if (g.pings.length && now - g.pings[0].at > 9000) g.pings.shift();
-    B.move(r, now, dt, { still: (p) => p.away || p.st === 't', speed: (p) => (p.st === 'j' ? V.walk * .6 : C.speed({ cop: p.st === 'c', jw: p.jw >= 0, slow: p.slow, mist: p.st === 'c' && g.fog.length && misty(g, p, now), rush })), think: (p) => (p.st === 'c' ? thinkCop(r, p, now) : thinkThief(r, p, now)) });
+    B.move(r, now, dt, { flag: flag(g, now), team: C.team, still: (p) => p.away || p.st === 't', speed: (p) => (p.st === 'j' ? V.walk * .6 : C.speed({ cop: p.st === 'c', jw: p.jw >= 0, slow: p.slow, mist: p.st === 'c' && g.fog.length && misty(g, p, now), rush })), think: (p) => (p.st === 'c' ? thinkCop(r, p, now) : thinkThief(r, p, now)) });
 
     const cs = ps.filter(cop), fs = ps.filter(free), js = ps.filter(p => p.st === 'j' && !p.away);
     // 보석: 가만히 있으면 집고, 떨어진 것은 지나가며 줍고, 아지트에 닿으면 넣음

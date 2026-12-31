@@ -5,14 +5,14 @@
 //   조건 하나 = 따옴표 묶음 하나. 배열로 준 값(n·size·lv·hc…)은 모두 조합함. 사람 같은 봇의 솜씨·비율(hc·hr·lv·arrow·mix)은 human.js 첫머리. 아무것도 안 주면 모두 사람, 한 반처럼 솜씨가 제각각
 //   GOAL=1 승률이 50% 가 되는 목표를 찾아 줌(real 없이. GOAL=2 는 표도 그 목표로 셈) · SAVE=파일 판 기록을 남김 → node sweep.js @파일 로 표만 다시 · PT='{…}' 점수를 바꿔 셈 · CORES=4
 //   한 조건 60판은 ±13%p, 180판은 ±7%p 쯤 흔들림. 목표 하나 차이는 적은 인원에서 12~15%p, 20명부터 6~8%p
-const { fork } = require('child_process'), fs = require('fs'), os = require('os'), PT = JSON.parse(process.env.PT || '{"jewel":20,"save":10,"catch":15,"win":20,"near":3}');
+const { fork } = require('child_process'), fs = require('fs'), os = require('os'), CR = require('../../../../public/cr-map.js'), PT = JSON.parse(process.env.PT || '{"jewel":20,"save":10,"win":20,"near":3}');
 /** 목표가 g 개였다면 언제·누가 이겼나 */
 const cut = (r, g) => (r.home.length >= g ? { win: 1, t: r.home[g - 1] } : { win: 0, t: r.len });
 const rate = (R, g) => R.reduce((a, r) => a + cut(r, typeof g === 'function' ? g(r) : g).win, 0) / R.length * 100;
 function row(R, g = (r) => r.goal) {
   const m = (f) => R.reduce((a, r) => a + f(r, cut(r, g(r))), 0) / R.length, n = R[0].n, c = R[0].c, th = n - c, st = R.flatMap(r => { const e = cut(r, g(r)).t; return r.stay.filter(s => s[0] < e).map(s => ({ d: (s[1] < 0 || s[1] > e ? e : s[1]) - s[0], done: s[1] >= 0 && s[1] <= e })); }), d = st.filter(s => s.done).map(s => s.d).sort((a, b) => a - b), b = (L, t) => L.filter(x => (Array.isArray(x) ? x[0] : x) <= t);
   return { 판: R.length, 도둑승: Math.round(rate(R, g)), 첫판: Math.round(rate(R.filter(r => r.i === 1), g)), 모두갇힘: Math.round(m((r, q) => (!q.win && r.why === 'all' ? 100 : 0))), 목표: +m(r => g(r)).toFixed(1), 보석: +m((r, q) => b(r.home, q.t).length).toFixed(1), 초: Math.round(m((r, q) => q.t)), 경찰한명잡기: +m((r, q) => b(r.cat, q.t).length / c).toFixed(1), 구출: +m((r, q) => b(r.save, q.t).reduce((a, s) => a + s[1], 0)).toFixed(1), 갇힌초: +(d.reduce((a, x) => a + x, 0) / Math.max(1, d.length)).toFixed(1), '10초안에풀림': Math.round(d.filter(x => x < 10).length / Math.max(1, st.length) * 100), 감옥몫: Math.round(st.reduce((a, s) => a + s.d, 0) / R.length / th / m((r, q) => q.t) * 100),
-    도둑점: Math.round(m((r, q) => (b(r.home, q.t).length * PT.jewel + b(r.save, q.t).reduce((a, s) => a + s[1] * s[2], 0) * PT.save + b(r.near, q.t).length * PT.near) / th + (q.win ? PT.win : 0))), 경찰점: Math.round(m((r, q) => b(r.cat, q.t).length * PT.catch / c + (q.win ? 0 : PT.win))) };
+    도둑점: Math.round(m((r, q) => (b(r.home, q.t).length * PT.jewel + b(r.save, q.t).reduce((a, s) => a + s[1] * s[2], 0) * PT.save + b(r.near, q.t).length * PT.near) / th + (q.win ? PT.win : 0))), 경찰점: Math.round(m((r, q) => b(r.cat, q.t).length * (PT.catch || CR.catchPt(r.n)) / c + (q.win ? 0 : PT.win))) };
 }
 /** 승률이 want % 에 가장 가까운 목표 */
 const fit = (R, want = 50) => { let b = null; for (let g = 2; g <= 70; g++) { const v = rate(R, g); if (!b || Math.abs(v - want) < Math.abs(b.v - want)) b = { g, v }; } return b; };
