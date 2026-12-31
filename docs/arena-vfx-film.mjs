@@ -1,7 +1,7 @@
 // V13.287 펫 아레나 스킬 영상: 진짜 아레나 화면(HUD · 버튼 · 규칙 · 무대)을 가짜 시계로 한 장씩 돌려 끊김 없는 영상 · 연속 사진을 만든다(바꾸기 전 · 뒤 비교용, 서버 없음).
 //   서버 대신 이 도구가 판을 만들고, 상대는 가만히 서 있다. 내 펫의 쿨타임 · 게이지만 도구가 채운다. 앱 파일은 바꾸지 않는다(내보낼 때 R을 볼 수 있는 한 줄만 덧붙임).
 // 사용: npm run build:assets 뒤에
-//   node docs/arena-vfx-film.mjs --el flame|water|star --out 폴더 [--root 다른 작업 폴더] [--fps 30] [--scale 2] [--at 0.3,1.2,...(초, 이 순간만 사진)] [--tier 3] [--acts atk,skill,skill2a,skill2b,ult] [--px (칠한 넓이 · 새 캔버스 세기)]
+//   node docs/arena-vfx-film.mjs --el flame|water|star --out 폴더 [--root 다른 작업 폴더] [--fps 30] [--scale 2] [--at 0.3,1.2,...(초, 이 순간만 사진)] [--tier 3] [--floor volcano(맵 바닥)] [--acts atk,skill,skill2a,skill2b,ult] [--px (칠한 넓이 · 새 캔버스 세기)]
 import http from 'node:http';
 import { readFile, mkdir } from 'node:fs/promises';
 import { createRequire } from 'node:module';
@@ -28,7 +28,7 @@ const server = http.createServer(async (q, r) => {
   const p = decodeURIComponent(new URL(q.url, 'http://x').pathname), json = b => { r.setHeader('content-type', 'application/json'); r.end(JSON.stringify(b)); };
   if (p === '/film') { r.setHeader('content-type', 'text/html'); return r.end(PAGE); }
   if (p === '/api/games/arena/start') return json(MATCH); if (p.startsWith('/api/')) return json({});
-  try { const f = resolve(PUB, '.' + p); if (!f.startsWith(PUB)) throw 0; let b = await readFile(f); if (p === '/modules/arena.js') b = b + '\nwindow.__R = () => R;'; r.setHeader('content-type', MIME[extname(p)] || 'application/octet-stream'); r.end(b); } catch { r.statusCode = 404; r.end(); }
+  try { const f = resolve(PUB, '.' + p); if (!f.startsWith(PUB)) throw 0; let b = await readFile(f); if (p === '/modules/arena.js') b = String(b).replace('floor: () => curBg,', FLOOR ? `floor: () => '${FLOOR}',` : 'floor: () => curBg,') + '\nwindow.__R = () => R;'; r.setHeader('content-type', MIME[extname(p)] || 'application/octet-stream'); r.end(b); } catch { r.statusCode = 404; r.end(); }
 });
 await new Promise(ok => server.listen(0, '127.0.0.1', ok)); await mkdir(OUT, { recursive: true });
 const browser = await chromium.launch(), ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: SCALE, isMobile: true, hasTouch: true }), page = await ctx.newPage();

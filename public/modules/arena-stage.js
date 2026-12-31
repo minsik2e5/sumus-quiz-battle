@@ -134,7 +134,15 @@ export function floorBox(key) {
   return { x: FLOOR_RIM.x0 - a.l * w, y: FLOOR_RIM.y0 - a.t * h, w, h };
 }
 // V13.287 바닥은 차분하고 어둡게(이펙트가 확 살게): 구울 때 한 번 곱하기로 덧칠한다. 밝은 경기장일수록 진하게, 원래 어두운 곳은 조금만.
-export const FLOOR_DIM = { plaza: '#474a78', forest: '#525f86', night: '#98a2d4', sky: '#475786', glacier: '#475a86', volcano: '#948796', galaxy: '#9690c6' };
+export const FLOOR_LOOK = {
+  plaza: { c: '#5f5650', e: '#8a5f80', seam: '#1d1518', size: 11 },
+  forest: { c: '#736b5e', e: '#617c56', seam: '#141a10', size: 13 },
+  night: { c: '#b6aca2', e: '#98a4ea', seam: '#070a16', size: 10 },
+  sky: { c: '#625e54', e: '#5c80a4', seam: '#1a1f16', size: 14 },
+  glacier: { c: '#4c4d50', e: '#4b74a4', seam: '#10202e', size: 15 },
+  volcano: { c: '#ab9a8c', e: '#c07058', seam: '#0c0504', size: 12 },
+  galaxy: { c: '#78707a', e: '#8068b8', seam: '#0a0618', size: 10 }
+};
 const mulHex = (a, b) => '#' + [1, 3, 5].map(i => Math.round(parseInt(a.slice(i, i + 2), 16) * parseInt(b.slice(i, i + 2), 16) / 255).toString(16).padStart(2, '0')).join('');
 // V13.240 경기장 위 글자 5종(구성안 3-5). 배너는 DOM(arena.js banner), 숫자는 num(), 나머지 셋 + 카운트다운이 pop().
 export const TEXT_KINDS = ['tag', 'shout', 'status', 'num', 'count'];
@@ -313,12 +321,39 @@ export function createStage(field, host) {
     if (x1 > x0 && y1 > y0) dirt.push([x0, y0, x1 - x0, y1 - y0]); scar(n);
   }
   // 바닥 그림(크기가 바뀔 때 · 경기장이 바뀔 때 · 그림 72가 온 때만 한 번 그린다). 그림 72가 있으면 그림, 없으면 코드 바닥.
+  //   V13.287 가운데는 채도를 낮춘 어두운 돌바닥, 맵의 색은 가장자리에. 돌판 이음새 · 금 · 부스러기 · 닳은 경기장 선을 한 번만 그려 굽는다(싸우는 동안에는 다시 그리지 않는다).
+  const lookOf = () => FLOOR_LOOK[floorKey] || FLOOR_LOOK.plaza;
   function shadeFloor(g) {
-    const d = FLOOR_DIM[floorKey] || FLOOR_DIM.plaza; g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; g.globalCompositeOperation = 'multiply'; g.fillStyle = d; g.fillRect(0, 0, floor.width, floor.height);
-    // 둘레로 갈수록 한 겹 더 어둡게 → 가운데 싸우는 자리가 도드라진다
-    const cx = (PX + GW / 2) * fs, cy = (PY + GH / 2) * fs, gr = g.createRadialGradient(cx, cy, GW * fs * .28, cx, cy, GW * fs * .82); gr.addColorStop(0, '#ffffff'); gr.addColorStop(1, '#6a6a92'); g.fillStyle = gr; g.fillRect(0, 0, floor.width, floor.height); g.restore();
+    const Q = lookOf(), F = FLOORS[floorKey] || FLOORS.plaza, u = U, ty = VIEW.tilt, cx = 50 * u, cy = 51 * u * ty;
+    let seed = 7; for (const ch of floorKey) seed = seed * 31 + ch.charCodeAt(0) | 0; const R = () => ((seed = seed * 1103515245 + 12345 | 0) >>> 0) / 4294967296;
+    const wash = (op, c0, c1, r0, r1) => { g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; g.globalCompositeOperation = op; const x = (PX + cx) * fs, y = (PY + cy) * fs, gr = g.createRadialGradient(x, y, u * fs * r0, x, y, u * fs * r1); gr.addColorStop(0, c0); gr.addColorStop(1, c1); g.fillStyle = gr; g.fillRect(0, 0, floor.width, floor.height); g.restore(); };
+    wash('saturation', 'rgba(128,122,118,.86)', 'rgba(128,122,118,0)', 26, 62); wash('multiply', Q.c, Q.e, 22, 66); wash('multiply', '#ffffff', '#8c8ca6', 44, 92);
+    // 돌판: 줄마다 폭이 다른 판. 판마다 밝기가 조금 다르고, 이음새는 어두운 선 + 아래쪽 밝은 선.
+    const P = (x, y) => [x * u, y * u * ty], line = (pts, w, c) => { g.beginPath(); pts.forEach(([x, y], i) => i ? g.lineTo(x, y) : g.moveTo(x, y)); g.lineWidth = w * u; g.strokeStyle = c; g.stroke(); };
+    g.save(); g.beginPath(); g.rect(...P(4.5, 12.5), 91 * u, 77 * u * ty); g.clip(); g.lineCap = g.lineJoin = 'round';
+    const seams = []; let y0 = 12;
+    while (y0 < 90) {
+      const h = Q.size * (.75 + R() * .5), y1 = Math.min(91, y0 + h); let x0 = 4 - R() * 9;
+      while (x0 < 96) {
+        const w = Q.size * (.9 + R() * .9), x1 = x0 + w, j = () => (R() - .5) * .7, k = R(), q = [P(x0 + j(), y0 + j()), P(x1 + j(), y0 + j()), P(x1 + j(), y1 + j()), P(x0 + j(), y1 + j())];
+        g.fillStyle = k < .5 ? `rgba(0,0,0,${(.04 + k * .26).toFixed(3)})` : `rgba(255,240,225,${((k - .5) * .13).toFixed(3)})`; g.beginPath(); q.forEach(([x, y], i) => i ? g.lineTo(x, y) : g.moveTo(x, y)); g.fill();
+        seams.push([q[0], q[1]], [q[0], q[3]]); if (R() < .22) { const [a, b] = q[(R() * 4) | 0], z = (.7 + R() * 1.1) * u; g.fillStyle = Q.seam; g.globalAlpha = .55; g.beginPath(); g.moveTo(a - z, b); g.lineTo(a + z * .8, b - z * .3 * ty); g.lineTo(a + z * .1, b + z * ty); g.fill(); g.globalAlpha = 1; } // 깨진 모서리
+        x0 = x1;
+      }
+      y0 = y1;
+    }
+    g.globalAlpha = .62; for (const s of seams) line(s, .34, Q.seam); g.globalAlpha = .13; g.translate(.1 * u, .34 * u); for (const s of seams) line(s, .16, '#fff4e4'); g.translate(-.1 * u, -.34 * u);
+    // 금: 갈라져 뻗는 가는 줄
+    for (let i = 0; i < 15; i++) { let [x, y] = P(8 + R() * 84, 16 + R() * 70), a = R() * TAU; const p = [[x, y]]; for (let k = 0; k < 5 + R() * 5; k++) { a += (R() - .5) * 1.3; const d = (1 + R() * 2.2) * u; x += Math.cos(a) * d; y += Math.sin(a) * d * ty; p.push([x, y]); } g.globalAlpha = .6; line(p, .24, Q.seam); const m = p[(p.length / 2) | 0], b = a + 1.2; line([m, [m[0] + Math.cos(b) * 2.6 * u, m[1] + Math.sin(b) * 2.6 * u * ty]], .16, Q.seam); g.globalAlpha = .1; g.translate(0, .22 * u); line(p, .12, '#ffffff'); g.translate(0, -.22 * u); if (floorKey === 'volcano') { g.globalAlpha = .5; line(p, .12, '#ff7a2a'); } }
+    // 부스러기: 그림자 + 밝은 윗면
+    for (let i = 0; i < 120; i++) { const [x, y] = P(6 + R() * 88, 14 + R() * 74), z = (.16 + R() * R() * .75) * u, a = R() * TAU, poly = (dx, dy, c, o) => { g.globalAlpha = o; g.fillStyle = c; g.beginPath(); for (let k = 0; k < 5; k++) { const t = a + k / 5 * TAU, d = z * (.75 + .25 * Math.sin(k * 3 + a)); g.lineTo(x + dx + Math.cos(t) * d, y + dy + Math.sin(t) * d * .7); } g.fill(); }; poly(z * .25, z * .4, '#000000', .42); poly(0, 0, '#a39a90', .30 + R() * .2); poly(-z * .12, -z * .16, '#d8cfc4', .12); }
+    // 닳은 경기장 선: 가운데 원 · 가로줄 · 바깥 네모
+    g.strokeStyle = F.rim[0]; g.setLineDash([9 * u, .9 * u, 4 * u, .5 * u, 2 * u, 1.3 * u]); g.lineWidth = .62 * u; g.globalAlpha = .34; g.beginPath(); g.ellipse(cx, cy, 17 * u, 17 * u * ty, 0, 0, TAU); g.stroke(); g.globalAlpha = .24; g.beginPath(); g.ellipse(cx, cy, 3 * u, 3 * u * ty, 0, 0, TAU); g.moveTo(6 * u, cy); g.lineTo(33 * u, cy); g.moveTo(67 * u, cy); g.lineTo(94 * u, cy); g.stroke(); g.beginPath(); g.rect(...P(9, 18), 82 * u, 66 * u * ty); g.stroke(); g.setLineDash([]);
+    // 맵의 색: 가장자리로 갈수록 꽃잎 · 잎 · 별 가루가 많아진다
+    for (let i = 0; i < 260; i++) { const [x, y] = P(5 + R() * 90, 13 + R() * 76), d = Math.hypot((x - cx) / (46 * u), (y - cy) / (38 * u * ty)); if (R() > (d - .62) * 1.6) continue; g.globalAlpha = .4 + R() * .4; g.fillStyle = F.speck[i % F.speck.length]; g.beginPath(); g.ellipse(x, y, (.3 + R() * .5) * u, (.18 + R() * .28) * u, R() * TAU, 0, TAU); g.fill(); }
+    g.restore();
   }
-  const edgeOf = hex => mulHex(mulHex(hex, FLOOR_DIM[floorKey] || FLOOR_DIM.plaza), '#6a6a92');
+  const edgeOf = hex => mulHex(mulHex(hex, lookOf().e), '#8c8ca6');
   function paintBase() {
     if (!floor) return;
     const was = baked; baked = null;
@@ -658,11 +693,14 @@ export function createStage(field, host) {
   const stopFx = ms => { if (!reduced() && ms > 0) stopT = Math.max(stopT, ms / 1000); };
 
   /* ---------- 사건 연출(지금 DOM 효과 1:1) ---------- */
-  const dim = () => { if (!still) dimEl?.animate?.([{ opacity: 0 }, { opacity: 1, offset: .12 }, { opacity: 1, offset: .6 }, { opacity: 0 }], { duration: 950 }); };
+  let dimTo = 0;
+  // 바닥만 어둡게(펫 · 이펙트는 그대로 밝다). 필살기 앞 장면부터 터짐까지 한 번에 이어진다.
+  const dim = (ms = 950, peak = 1) => { const now = performance.now(); if (still || now < dimTo - 60) return; dimTo = now + ms; dimEl?.animate?.([{ opacity: 0 }, { opacity: peak, offset: Math.min(.3, 180 / ms) }, { opacity: peak, offset: .72 }, { opacity: 0 }], { duration: ms }); };
   fxArt = createFxArt({ bare: () => tier === 0, keep, inked, inkBox, ctx, mat, mk, tint, pal, rgb: hexRgb, scale: () => S, lite, addFx, addRing, addSparks, addGlow, addSmoke, addDebris, addBit, art: n => artReady(n), tilt: VIEW.tilt, dim, stamp: (k, at, w, h, a) => stamp(k, at.x, at.y, w, h, k === 'leaf' || k === 'petal' ? rnd() * TAU : rr(-.5, .5), a, k === 'crater' ? 2 : 1) });
   // V13.287 움직이는 그림(vfx-<속성>) 스킬 연출. 그림이 있는 속성은 이쪽, 없으면 fxArt.
   const petAt = who => { const p = pets.get(who), d = p?.drawn; return d ? Object.assign(p.spot ||= {}, { x: d.x / 100 * GW, y: d.y / 100 * GH, sz: p.sz, fx: p.lookX ?? null, fy: p.lookY ?? null }) : null; };
   const vfx = createVfx({ ctx, art: n => artReady(n), tint, rgb: hexRgb, pal, lite, tilt: VIEW.tilt, addFx, addSmoke, petAt, top: () => -view.oy / view.k, clock: () => performance.now() / 1000, screen: () => ctx.canvas.width * ctx.canvas.height / (S * view.k) ** 2,
+    near: at => { let best = null, bd = 110; for (const who of pets.keys()) { const s = petAt(who), d = s ? Math.hypot(s.x - at.x, s.y - at.y) : 1e9; if (d < bd) { bd = d; best = s; } } return best; },
     stampCell: (im, sx, sy, sw, sh, at, w, h, rot, a, n) => stamp('', at.x, at.y, w, h, rot, a, n, [im, sx, sy, sw, sh]) });
   const api = {
     stats, get tier() { return tier; },
@@ -694,11 +732,25 @@ export function createStage(field, host) {
     preload(names) { for (const n of names) if (ARENA_ART.has(n)) { const e = floorImage(`/assets/arena/${n}.webp`); if (e.ok) artReady(n); else e.wait.push(() => artReady(n)); } },
     // 공격 · 맞는 자세 그림을 ms 동안(미리 받아 둔 것만)
     pose(who, kind, ms) { const p = pets.get(who); if (p?.poses[kind]) { p.poseK = kind; p.poseT = ms / 1000; } },
+    // V13.287 맞은 직후 하얀 실루엣(터짐은 펫 뒤에 그려 앞이 비어 있다)
+    silhouette(who, sec) { const p = pets.get(who); if (p) p.flashT = Math.max(p.flashT, sec); },
+    hasVfx: el => vfx.has(el),
+    // V13.287 필살기 앞 장면: 바닥 어둡게 · 카메라 · 힘 모으기 · 웅크린 공격 자세
+    cast(who, at, el, ms, mine, nx = 0, ny = 0) {
+      const sec = ms / 1000, p = pets.get(who); dim(ms + (mine ? 420 : 150), mine ? 1 : .6);
+      if (mine) zoom(at, .24, ms + 160, [[0, 0], [.22, 1], [.86, 1.12], [1, 0]]);
+      api.pose(who, 'attack', ms + 140); if (p && !reduced()) p.crouch = { t: 0, dur: sec, nx, ny };
+      if (vfx.has(el)) vfx.charge(who, at, el, sec - .04, mine ? 2 : 1, nx, ny);
+      else { // 아직 전용 그림이 없는 속성: 속성 색 빛 알갱이가 나선으로 모인다(카운트다운 때 만든 빛 그림만 씀)
+        const R = mine ? 110 : 60, n = lite() ? 6 : mine ? 22 : 9, im = tint('glow', RGB[el]), L = Array.from({ length: n }, (_, i) => ({ a: i * 2.4, r: R * (.55 + (i * 37 % 10) / 22), d: i / n * .74, s: (mine ? 20 : 13) * (.7 + (i * 7 % 5) / 8) }));
+        addFx(sec, (t, q) => { const s = petAt(who) || at, y = s.y - 14; for (const m of L) { const u = clamp((q - m.d) / .28, 0, 1); if (u <= 0 || u >= 1) continue; const v = 1 - u * u, g = m.a + u * 1.8; ctx.globalAlpha = Math.min(1, u * 5); ctx.drawImage(im, s.x + Math.cos(g) * m.r * v - m.s / 2, y + Math.sin(g) * m.r * v * .8 - m.s / 2, m.s, m.s); } const b = (mine ? 74 : 40) * (.35 + .65 * q); ctx.globalAlpha = .7; ctx.drawImage(im, s.x - b / 2, y - b / 2, b, b); ctx.globalAlpha = 1; }, 1);
+      }
+    },
     flash(who) { const p = pets.get(who); if (p) p.flashT = .11; },
     // 맞고 움찔(fxRecoil과 같은 박자 0.42초)
-    recoil(who, dir, dy = 0) { const p = pets.get(who); if (p && !reduced()) p.rec = { t: 0, dir, dy }; },
+    recoil(who, dir, dy = 0, k = 1) { const p = pets.get(who); if (p && !reduced()) p.rec = { t: 0, dir, dy, k }; },
     // V13.283 공격 동작(보기만): 근접은 뒤로 당겼다 앞으로 내지르고, 쏘기는 반동으로 뒤로 밀린다. 판정 자리는 그대로.
-    lunge(who, nx, ny, kind = 'melee') { const p = pets.get(who); if (p && !reduced()) p.act = { t: 0, nx, ny: ny * VIEW.tilt, keys: kind === 'melee' ? LUNGE : KICK, dur: kind === 'melee' ? .3 : .26 }; },
+    lunge(who, nx, ny, kind = 'melee') { const p = pets.get(who); if (p && !reduced()) p.act = { t: 0, nx, ny: ny * VIEW.tilt, keys: kind === 'melee' ? LUNGE : KICK, k: kind === 'ult' ? 1.7 : 1, dur: kind === 'melee' ? .3 : kind === 'ult' ? .46 : .34 }; },
     aura(who, el) { const p = pets.get(who); if (p) { p.buffT = .6; p.buffEl = el; if (vfx.has(el)) vfx.buff(who, el); } },
     entry(who) { const p = pets.get(who); if (!p || reduced()) return; p.entryT = 1.2; const f = addFx(.3, () => {}, 0, .29); if (f) f.start = () => { const d = p.drawn; if (d) { const x = d.x / 100 * GW, y = d.y / 100 * GH; addRing(x, y, 8, 5, 62, 36, 4, '#ffffff', .4, 0, 1); for (let i = 0; i < 6; i++) { const a = i / 6 * TAU; addBit(4, 'earth', 26, x, y, x + Math.cos(a) * 26, y + Math.sin(a) * 12, x + Math.cos(a) * 44, y + Math.sin(a) * 20 - 6, .5, .5, 1.1, 1.4, 0, 0, 0, .5); } } }; },
     win(who) { const p = pets.get(who); if (p && !reduced()) p.winT = 1.4; },
@@ -725,10 +777,10 @@ export function createStage(field, host) {
     beam(from, to, el, big, who = '') {
       if (!vfx.has(el)) return fxArt.beam(from, to, el, big);
       if (!big && el === 'star') return vfx.arc(from, to);
-      vfx.jet(who, from, Math.hypot(to.x - from.x, to.y - from.y), Math.atan2(to.y - from.y, to.x - from.x), el, big ? 168 : 90, big ? .8 : .45);
+      vfx.jet(who, from, Math.hypot(to.x - from.x, to.y - from.y), Math.atan2(to.y - from.y, to.x - from.x), el, big ? 176 : 80, big ? .8 : .45, big ? 2 : 1);
     },
     // V13.287 예비 동작: 입으로 빨려 드는 소용돌이(big 1 기술 · 2 필살기)
-    charge(who, at, el, ms, big = 1, nx = 0, ny = 0) { if (vfx.has(el)) vfx.charge(who, at, el, ms / 1000, big, nx, ny); },
+    charge(who, at, el, ms, big = 1, nx = 0, ny = 0) { if (vfx.has(el)) { vfx.charge(who, at, el, ms / 1000, big, nx, ny); const p = pets.get(who); if (p && !reduced()) p.crouch = { t: 0, dur: ms / 1000, nx, ny }; } },
     claw(at, nx, ny, el) { fxArt.slash(at, nx, ny, el); },
     muzzle(at, nx, ny, el, who = '', big = 0) { if (vfx.has(el)) vfx.muzzle(at, nx, ny, el, who, big); else fxArt.muzzle(at, nx, ny, el); },
     // 맞은 자리 섬광(1 평타 · 2 스킬 · 3 필살)
@@ -799,11 +851,11 @@ export function createStage(field, host) {
     ult2ring(at, el, R) { if (vfx.has(el)) { dim(); vfx.round(at, el, R); } else fxArt.ring(at, el, R); },
     ult2line(from, len, w, ang, el, who = '') { if (vfx.has(el)) { dim(); vfx.line(from, len, w, ang, el, who); } else fxArt.line(from, len, w, ang, el); },
     // 굵은 줄기(물대포 · 덩굴 · 번개): 쏜 자리에서 조준 방향으로, 길이가 늘었다 줄며 사라짐
-    stream(from, len, thick, ang, el, id, artName, who = '') { if (vfx.has(el)) return vfx.jet(who, { x: from.x, y: from.y + 12 }, len, ang, el, clamp(thick * 2.6, 84, 150), id === 'chain' ? .5 : .66); fxArt.stream(from, len, thick, ang, el, id, artName ? artReady(artName) : null); },
+    stream(from, len, thick, ang, el, id, artName, who = '') { if (vfx.has(el)) return vfx.jet(who, { x: from.x, y: from.y + 12 }, len, ang, el, clamp(thick * 2, 72, 108), id === 'chain' ? .5 : .62, 1); fxArt.stream(from, len, thick, ang, el, id, artName ? artReady(artName) : null); },
     // 숫자: 미리 그린 아틀라스에서 잘라 찍는다. text가 있으면(막음!) 글자 그림.
     num(at, value, style, el, text = '') {
       if (nums.length >= LIST_MAX.nums) nums.shift();
-      nums.push({ x: at.x, y: at.y, v: String(value), style, el, text, t: 0, dur: style === 'ult' || style === 'ultcrit' ? 1.15 : .9, k: style === 'ult' || style === 'ultcrit' ? 1.7 : style === 'crit' ? 1.6 : style === 'skill' ? 1.45 : 1.3 });
+      nums.push({ x: at.x, y: at.y, v: String(value), style, el, text, t: vfx.has(el) ? .1 : 0, dur: style === 'ult' || style === 'ultcrit' ? 1.15 : .9, k: style === 'ult' || style === 'ultcrit' ? 1.7 : style === 'crit' ? 1.6 : style === 'skill' ? 1.45 : 1.3 });
     },
     // V13.240 경기장 위 글자는 5종만(구성안 3-5): 기술 이름표(펫 발밑, 펫마다 1개 · 새 것이 바꿈) · 큰 외침(급소! · 효과 굉장!, 화면에 1개 · 0.5초 안에 오면 버림)
     //   · 상태 글자(펫 오른쪽 어깨, 펫마다 0.6초에 1개) · 데미지 숫자(num) · 쓰러짐 배너(DOM). 안내 토스트(hint) · 등장/교체 · '효과 별로' 같은 그 밖의 글자는 그리지 않는다.
@@ -1048,8 +1100,8 @@ export function createStage(field, host) {
     const jump = a.idx !== b.idx || Math.abs(b.x - a.x) > 12, x = jump ? b.x : a.x + (b.x - a.x) * frac, y = jump ? b.y : a.y + (b.y - a.y) * frac;
     return { x, y };
   };
-  const REC = [[0, 0, 0, 0, 1, 1], [.2, 16, -4, -9, .92, 1.08], [.5, 9, 0, -5, 1.04, .96], [1, 0, 0, 0, 1, 1]];
-  const LUNGE = [[0, 0], [.16, -8], [.4, 22], [.6, 17], [1, 0]], KICK = [[0, 5], [.3, -11], [1, 0]];
+  const REC = [[0, 0, 0, 0, 1, 1], [.18, 16, -4, -9, .92, 1.08], [.42, 11, 0, 5, 1.05, .95], [.6, 13, 0, -4, .98, 1.02], [.78, 5, 0, 2, 1.01, .99], [1, 0, 0, 0, 1, 1]];
+  const LUNGE = [[0, 0], [.16, -8], [.4, 22], [.6, 17], [1, 0]], KICK = [[0, -6], [.1, -9], [.28, 15], [.46, 12], [.7, -8], [1, 0]];
   const WIN = [[0, 0], [.25, -18], [.5, 0], [.75, -10], [1, 0]];
   // V13.283 움직임(보기만): 앞 프레임과의 거리로 빠르기를 재고, 발걸음 · 기울기를 만든다. 두 걸음마다 먼지 하나, 돌진 중에는 잔상 · 바람 줄.
   function move(p, b, at, dt) {
@@ -1073,6 +1125,8 @@ export function createStage(field, host) {
     for (const who of sc.slots) { const b = v[who]; if (!b) continue; const at = placeOf(sc, who); list.push({ who, b, at, y: at.y }); }
     for (const m of v.minions || []) list.push({ clone: m, y: m.y });
     list.sort((a, b) => a.y - b.y || (a.who === 'me' ? 1 : b.who === 'me' ? -1 : 0));
+    // 불 뿜기(부채꼴 지속)는 펫 아래로 → 맞는 펫이 불 앞에 보인다(V13.287)
+    for (const who of sc.slots) if (v[who]?.chan > 0) drawCone(sc, who, v[who], now / 1000);
     // 잔상 · 쓰러짐 유령(펫 아래)
     for (let i = ghosts.length - 1; i >= 0; i--) {
       const g = ghosts[i]; g.t += fdt; if (g.t >= g.dur) { ghosts.splice(i, 1); continue; }
@@ -1088,7 +1142,7 @@ export function createStage(field, host) {
       const { who, b, at } = it, p = pets.get(who); if (!p) continue;
       const x = at.x / 100 * GW, y = at.y / 100 * GH, sz = p.sz * depthK(at.y);
       p.flashT = Math.max(0, p.flashT - fdt); p.poseT = Math.max(0, p.poseT - fdt); p.buffT = Math.max(0, p.buffT - fdt); p.entryT = Math.max(0, p.entryT - dt); p.winT = Math.max(0, p.winT - dt);
-      if (p.rec) { p.rec.t += fdt / .42; if (p.rec.t >= 1) p.rec = null; }
+      if (p.rec) { p.rec.t += fdt / (.42 * (.7 + .3 * p.rec.k)); if (p.rec.t >= 1) p.rec = null; }
       move(p, b, at, dt);
       const other = sc.cur[who === 'me' ? 'foe' : 'me'];
       const flip = b.fx < -0.1 || (Math.abs(b.fx) <= 0.1 && other && other.x < at.x);
@@ -1110,8 +1164,9 @@ export function createStage(field, host) {
       // V13.283 달리기: 통통 뛰는 발걸음 · 가는 쪽으로 기울기 · 디딜 때 납작. 회피 · 돌진은 길게 늘어난다.
       if (p.run > .02 && !(b.stun > 0) && !p.dummy) { const land = (1 - p.hop / Math.max(.01, p.run)) ** 3 * p.run; oy -= p.hop * sz * .13; rot += p.lean + Math.sin(p.ph) * .05 * p.run; kx *= 1 + .07 * land; ky *= 1 - .08 * land + .04 * p.hop; }
       if (b.dash > 0 && !reduced()) { kx *= 1.2; ky *= .84; rot += clamp(p.vx / 60, -1, 1) * .12; }
-      if (p.act) { p.act.t += fdt / p.act.dur; if (p.act.t >= 1) p.act = null; else { const v = keyAt(p.act.keys, p.act.t) * sz / 66; ox += p.act.nx * v; oy += p.act.ny * v; rot += p.act.nx * v * .008; kx *= 1 + Math.abs(v) * .005; ky *= 1 - Math.abs(v) * .003; } }
-      if (p.rec) { const r = REC, q = p.rec.t; let i = 1; while (i < r.length - 1 && q > r[i][0]) i++; const [q0, ...a] = r[i - 1], [q1, ...c] = r[i], u = (q - q0) / (q1 - q0); ox += lerp(a[0], c[0], u) * p.rec.dir; oy += lerp(a[1], c[1], u) + lerp(a[0], c[0], u) * (p.rec.dy || 0); rot += lerp(a[2], c[2], u) * p.rec.dir * Math.PI / 180; kx *= lerp(a[3], c[3], u); ky *= lerp(a[4], c[4], u); }
+      if (p.act) { p.act.t += fdt / p.act.dur; if (p.act.t >= 1) p.act = null; else { const v = keyAt(p.act.keys, p.act.t) * sz / 66 * (p.act.k || 1); ox += p.act.nx * v; oy += p.act.ny * v; rot += p.act.nx * v * .008; kx *= 1 + Math.abs(v) * .005; ky *= 1 - Math.abs(v) * .003; } }
+      if (p.crouch) { const c = p.crouch; c.t += fdt; const k = Math.min(1, c.t / .16) * Math.min(1, Math.max(0, (c.dur - c.t) / .05)); if (c.t >= c.dur) p.crouch = null; else { ky *= 1 - .13 * k; kx *= 1 + .1 * k; oy += sz * .05 * k; ox += -c.nx * sz * .09 * k + Math.sin(tt * 70) * .9 * k * Math.min(1, c.t / c.dur * 1.4); } }
+      if (p.rec) { const r = REC, q = p.rec.t; let i = 1; while (i < r.length - 1 && q > r[i][0]) i++; const [q0, ...a] = r[i - 1], [q1, ...c] = r[i], u = (q - q0) / (q1 - q0); ox += lerp(a[0], c[0], u) * p.rec.dir * p.rec.k; oy += lerp(a[1], c[1], u) + lerp(a[0], c[0], u) * (p.rec.dy || 0) * p.rec.k; rot += lerp(a[2], c[2], u) * p.rec.dir * Math.PI / 180; kx *= lerp(a[3], c[3], u); ky *= lerp(a[4], c[4], u); }
       // 등장: 위에서 뚝 떨어져 납작해졌다 펴진다(땅에 닿을 때 먼지 · 고리는 entry가 예약).
       if (p.entryT > 0) { const q = 1 - p.entryT / 1.2, f = Math.min(1, q / .24), g = clamp((q - .24) / .4, 0, 1), sq = q < .24 ? -.16 : Math.cos(g * TAU * 1.25) * (1 - g) * .3; oy -= (1 - f * f) * 150; kx *= 1 + sq; ky *= 1 - sq * .8; alpha *= Math.min(1, q / .08); }
       if (p.winT > 0) oy += keyAt(WIN, 1 - p.winT / 1.4);
@@ -1137,8 +1192,6 @@ export function createStage(field, host) {
       if (p.multi) { const s2 = textSprite(p.name || '', who === 'me' ? 'tagme' : sc.ally?.(who) ? 'tagally' : 'tag'); ctx.drawImage(s2.c, x - s2.w / 2, y - sz * .8 - sz * .24 - s2.h / 2, s2.w, s2.h); }
       ctx.globalAlpha = 1;
     }
-    // 불 뿜기(부채꼴 지속)는 펫 위로
-    for (const who of sc.slots) { const s = v[who]; if (s?.chan > 0) drawCone(sc, who, s, tt); }
   }
   function drawAura(p, b, sz, tt) {
     const rx = sz * .46, ry = sz * .48;
@@ -1310,8 +1363,9 @@ export function createStage(field, host) {
         // 2배에서 1배로 쿵(0.12초) → 머묾 → 위로 조금 떠오르며 사라짐
         s = q < .13 ? lerp(2, .94, easeIn(q / .13)) : q < .22 ? lerp(.94, 1, (q - .13) / .09) : 1; a = q < .06 ? q / .06 : q > .75 ? 1 - (q - .75) / .25 : 1; up = q > .75 ? (q - .75) / .25 * 14 : 0;
       } else { s = q < .12 ? lerp(.5, 1.1, q / .12) : q < .25 ? lerp(1.1, 1, (q - .12) / .13) : 1; a = q < .12 ? q / .12 : q > .7 ? 1 - (q - .7) / .3 : 1; up = easeOut(Math.max(0, (q - .12) / .88)) * 18; }
-      const w = sp.w * s, h = sp.h * s, k = view.k || 1, sx = x * k + view.ox, cx = clamp(sx, w * k / 2 + 4, W - w * k / 2 - 4);
+      const w = sp.w * s, h = sp.h * s, k = view.k || 1, sx = x * k + view.ox, cx = clamp(sx, w * k / 2 + 4, W - w * k / 2 - (o.kind === 'shout' ? 100 : 4)); // 외침은 오른쪽 위 콤보와 겹치지 않게
       x += (cx - sx) / k;
+      if (o.kind === 'shout') y = Math.max(y, (inset.top + 4 - view.oy) / k + h / 2 + up); // 위 칸에 잘리지 않게
       ctx.globalAlpha = clamp(a, 0, 1); ctx.drawImage(sp.c, x - w / 2, y - up - h / 2, w, h);
     }
     ctx.globalAlpha = 1;

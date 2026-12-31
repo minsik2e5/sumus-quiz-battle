@@ -525,12 +525,12 @@ export async function runArenaChecks(assert) {
     assert(fn('drawMon').includes("poses: { attack: expressionSrc(f.key, form, 'attack'), hurt: expressionSrc(f.key, form, 'hurt') }") && stage.includes('p.poseImg[k] = im; poseSoon(p, k); });') && stage.includes('if (o) p.poses[k] = o;') && !ui.includes('function swapPose('),
       'V13.235 공격 · 맞는 자세: 미리 받아 둔 그림만 켠다(V13.238 무대가 보일 크기로 한 번 줄여 둔 그림, 주소 바꾸기 · 다시 디코드 없음)');
     // 4) 잔상 · 컷인: 판마다 만든 칸을 다시 쓴다(펫 칸 통째 복제 · 첫 필살기 때 새 그림 디코드 금지).
-    assert(!fn('afterimage').includes('cloneNode') && stage.includes('if (ghosts.length >= LIST_MAX.ghosts) ghosts.shift();') && !/pet\.innerHTML\s*=/.test(fn('cutin')) && c33.includes('.ar-ghost-slot .ar-body{animation:none;will-change:auto}') && c33.includes('.ar-cut .fx2-cut-pet .avatar-art:not(.on){display:none}'),
-      'V13.235 잔상은 상한 있는 목록(복제 · blur 필터 없음, V13.238 캔버스), 컷인 펫 그림은 판 시작 때 만들어 둔다');
+    assert(!fn('afterimage').includes('cloneNode') && stage.includes('if (ghosts.length >= LIST_MAX.ghosts) ghosts.shift();') && !/pet\.innerHTML\s*=/.test(fn('cutin')) && c33.includes('.ar-ghost-slot .ar-body{animation:none;will-change:auto}') && !ui.includes('ar-cut-pet'),
+      'V13.235 잔상은 상한 있는 목록(복제 · blur 필터 없음, V13.238 캔버스), V13.287 컷인은 무대의 펫이 직접 해서 펫 그림을 따로 만들지 않는다');
     // 5) 처음 쓰는 그림은 카운트다운 동안 나눠서 미리 디코드(img.decode()) · 글자도 미리 배치.
     const warm = fn('warmArt');
-    assert(warm.includes('.decode?.()') && warm.includes('Object.values(ART)') && /later\(job, 250 \+ i \* 120\)/.test(warm) && warm.includes('R.stage?.warm(warmList())') && stage.includes('function warmStep()') && ui.includes('  warmArt();') && c33.includes('.ar-warm{') && c33.includes('contain:strict'),
-      'V13.235 효과 그림(그림 66) · 컷인 펫 그림 · 판 글자를 카운트다운 동안 120ms마다 하나씩 미리 디코드 · 배치');
+    assert(stage.includes('.decode') && warm.includes('R.stage?.prep(') && warm.includes('Object.values(ART)') && /later\(job, 250 \+ i \* 120\)/.test(warm) && warm.includes('R.stage?.warm(warmList())') && stage.includes('function warmStep()') && ui.includes('  warmArt();') && c33.includes('.ar-warm{') && c33.includes('contain:strict'),
+      'V13.235 효과 그림(그림 66) · 교체할 펫 모습 · 판 글자를 카운트다운 동안 120ms마다 하나씩 미리 디코드 · 배치');
     // 6) 효과 조각: 조각마다 경기장 전체를 querySelectorAll로 세지 않고, SVG 글은 한 번 읽어 복사한다.
     const piece = fx.slice(fx.indexOf('function piece('), fx.indexOf('const run ='));
     assert((piece.match(/querySelectorAll/g) || []).length === 1 && piece.includes('if (live(arena) >= capNow) { const n = arena.querySelectorAll') && !/innerHTML\s*=\s*html/.test(piece) && fx.includes('t.content.cloneNode(true)') && fx.includes('counts.set(arena, live(arena) + 1)') && fx.includes('width="${Math.round(size)}"'),

@@ -462,7 +462,7 @@ function field() {
   const bar = w => `<div class="ar-bar ${w} ${w === 'me' || isAlly(w) ? 'ally' : 'enemy'}" id="ar-hud-${w}"></div>`;
   const left = ['me', ...SLOTS().filter(w => w !== 'me' && isAlly(w))], right = SLOTS().filter(w => w !== 'me' && !isAlly(w));
   // 필살기 컷인 · 물들이기는 미리 만들어 두고 다시 쓴다(필살기 순간에 조각을 새로 만들지 않는다).
-  const cut = `<div class="fx2 fx2-cut ar-cut" id="ar-cut" aria-hidden="true"><div class="fx2-cut-dim"></div><div class="fx2-cut-band"><div class="fx2-cut-lines"></div><div class="fx2-cut-pet" id="ar-cut-pet"></div><div class="fx2-cut-text"><small id="ar-cut-who"></small><b id="ar-cut-name"></b><em></em></div></div>${Array.from({ length: 7 }, (_, i) => `<i class="ar-cut-star" style="left:${12 + i * 12}%;top:${26 + (i * 37) % 44}%">✦</i>`).join('')}</div><div class="fx2 fx2-wash ar-wash" id="ar-wash" aria-hidden="true"></div>`;
+  const cut = `<div class="fx2 ar-cut" id="ar-cut" aria-hidden="true"><b id="ar-cut-name"></b></div><div class="fx2 fx2-wash ar-wash" id="ar-wash" aria-hidden="true"></div>`;
   return `<section class="ar-play cam${R.multi ? ' multi' : ''}" id="ar-play">
     <div class="ar-field yb-arena cv cam" id="ar-field">
       <div class="ar-world" id="ar-world" aria-hidden="true"><canvas class="ar-ground" id="ar-ground"></canvas><div class="ar-ring" aria-hidden="true"></div></div><div class="ar-dim" aria-hidden="true"></div>
@@ -564,7 +564,7 @@ function decoEntry() {
   SLOTS().forEach((who, i) => { if (en[who]) later(() => R.stage?.entry(who), 260 + i * 380); });
 }
 // V13.235 렉 방지: 처음 쓰는 순간 디코드하느라 멈추지 않게, 카운트다운 동안 그림을 미리 디코드한다(img.decode()).
-//   V13.238 효과 그림(그림 66) · 쓰러짐 별 · 허수아비는 무대가 받아 두고, 글자 · 숫자 그림도 무대가 몇 개씩 미리 만든다. 컷인 펫 그림은 DOM 그대로.
+//   V13.238 효과 그림(그림 66) · 쓰러짐 별 · 허수아비는 무대가 받아 두고, 글자 · 숫자 그림도 무대가 몇 개씩 미리 만든다. V13.287부터 컷인은 무대의 펫이 직접 한다(DOM 그림 없음).
 function warmArt() {
   const jobs = [];
   // V13.286 두 번째 · 세 번째 펫의 모습도 카운트다운 동안 미리(교체하는 순간에 만들지 않게). 한 번에 한 마리.
@@ -572,11 +572,6 @@ function warmArt() {
   // V13.287 이 판 펫들의 속성 그림(vfx-<속성>)을 가장 먼저
   for (const el of new Set(SLOTS().flatMap(who => R.teams[who].map(f => f.el)))) if (ARENA_ART.has(`vfx-${el}`)) R.stage?.preload([`vfx-${el}`]);
   for (const name of new Set([...Object.values(ART), 'fx-faint', 'dummy'])) if (ARENA_ART.has(name)) jobs.push(() => R.stage?.preload([name]));
-  const pet = $('ar-cut-pet'), seen = new Set();
-  if (pet) for (const who of SLOTS()) R.teams[who].forEach((f, i) => {
-    const k = `${f.key}-${R.forms[who][i]}`; if (seen.has(k)) return; seen.add(k);
-    jobs.push(() => { if (pet.querySelector(`[data-k="${k}"]`)) return; pet.insertAdjacentHTML('beforeend', petImg(f.key, R.forms[who][i], 'avatar-art').replace('<img ', `<img data-k="${k}" `)); pet.lastElementChild?.decode?.().catch(() => {}); });
-  });
   R.stage?.warm(warmList());
   // 한 프레임에 몰리지 않게 카운트다운(3초) 동안 120ms마다 하나씩.
   jobs.forEach((job, i) => later(job, 250 + i * 120));
@@ -804,7 +799,7 @@ function onEvent(e, show) {
   if (e.e === 'enter') { if (show) sfx('swoosh'); return; } // V13.240 '등장!' 글자 없음(펫이 튀어나오는 모습으로)
   if (e.e === 'swap') { R.prev = R.cur; drawMon(e.who); drawHud(); if (show && !R.fainted?.[e.who]) { stage()?.entry(e.who); sfx('swoosh'); } if (R.fainted) R.fainted[e.who] = false; return; }
   // 쓰러짐: 유령 · 별은 이번 프레임, 배너는 다음 프레임(한 프레임에 몰리지 않게).
-  if (e.e === 'faint') { const el = $(`ar-${e.who}`); (R.fainted ||= {})[e.who] = true; drawHud(); if (show) { faintFx(e); nextFrame(() => banner(faintText(e), e.who)); sfx('faint'); buzz([40, 30, 40]); } el?.classList.remove('down'); return; }
+  if (e.e === 'faint') { const el = $(`ar-${e.who}`); (R.fainted ||= {})[e.who] = true; drawHud(); if (show) { const w = Math.max(0, (R.reachUntil || 0) - performance.now()); later(() => { faintFx(e); nextFrame(() => banner(faintText(e), e.who)); sfx('faint'); buzz([40, 30, 40]); }, w); } el?.classList.remove('down'); return; }
   // V13.232 여러 명: 한 사람이 펫을 다 잃으면 탈락 · 번개 연쇄가 옆 상대에게 튐.
   if (e.e === 'out') { drawHud(); if (show) nextFrame(() => banner(e.who === 'me' ? '탈락… 친구들을 응원해요!' : `${R.names[e.who] || '친구'} 탈락!${e.by === 'me' ? ' (내 막타)' : ''}`, e.who === 'me' ? 'me' : 'foe'), 2); return; }
   if (e.e === 'chainjump') { if (show) { beam(px(e.x, e.y - 6), px(e.tx, e.ty - 6), 'star', false); bits('star', px(e.tx, e.ty - 8), 3, 22, 360, 'star'); sfx('atk-star', { rate: 1.6 }); } return; }
@@ -831,7 +826,7 @@ function onEvent(e, show) {
   if (e.e === 'burn') return void pop('화상!', R.cur[e.who].x, R.cur[e.who].y - 22, `stun ${e.who}`);
   if (e.e === 'root') return void pop('묶임!', R.cur[e.who].x, R.cur[e.who].y - 22, `stun ${e.who}`);
   if (e.e === 'freeze') return void pop('얼어붙음!', R.cur[e.who].x, R.cur[e.who].y - 22, `stun ${e.who}`);
-  if (e.e === 'zap') { pop('감전!', R.cur[e.who].x, R.cur[e.who].y - 22, `stun ${e.who}`); washFlash('star', .45, 160); return; }
+  if (e.e === 'zap') return void later(() => { pop('감전!', R.cur[e.who].x, R.cur[e.who].y - 22, `stun ${e.who}`); washFlash('star', .3, 160); }, reach('star'));
   if (e.e === 'pop') { if (e.kind === 'atk') spark(px(e.x, e.y), e.el); else R.stage?.impact(px(e.x, e.y), e.el, 2); return; }
   if (e.e === 'blink') { afterimage(e.who); sfx('swoosh', { rate: 1.5 }); return; }
   if (e.e === 'blinked') { R.prev = R.cur; pop('다음 공격 2배!', e.x, e.y - 22, `skill ${e.who} el-${elOf(e.who)}`); return; }
@@ -865,59 +860,39 @@ function hitStop(ms) {
 function shakeField(big) { stage()?.shake(big); }
 // 카메라 줌: 경기장이 맞은 자리 쪽으로 살짝 당겨졌다 돌아온다.
 function zoomAt(at, amount = 0.08, ms = 520) { stage()?.zoom(at, amount, ms); }
+// V13.287 필살기 앞 장면: 색 띠로 가리지 않는다. 바닥이 어두워지고 → 카메라가 내 펫 쪽으로 당겨지고 → 공격 자세의 펫에게 속성 빛이 빨려 들고 → 이름은 위쪽에 글자만.
+//   멈춤 시간(ULT_FREEZE_TICKS)은 규칙 그대로. 상대 필살기는 더 작고 짧게(카메라를 옮기지 않음).
 function cutin(e) {
-  const box = $('ar-cut'), wash = $('ar-wash'); if (!box) return;
-  const P = pal(e.el);
-  for (const [k, v] of [['--c1', P.c1], ['--c2', P.c2], ['--c3', P.c3]]) box.style.setProperty(k, v);
-  box.className = `fx2 fx2-cut ar-cut on ${e.who} t${e.rank || 0}`;
-  const pet = $('ar-cut-pet'), want = `${e.key}-${e.form}`;
-  // V13.235 판 시작 때 만들어 디코드해 둔 그림 중 하나만 켠다(처음 필살기 때 새 그림을 디코드하느라 멈추지 않게).
-  if (pet && pet._k !== want) {
-    pet._k = want;
-    let on = null; for (const img of pet.children) { const hit = img.dataset.k === want; img.classList.toggle('on', hit); if (hit) on = img; }
-    if (!on) { pet.insertAdjacentHTML('beforeend', petImg(e.key, e.form, 'avatar-art on').replace('<img ', `<img data-k="${want}" `)); }
+  const box = $('ar-cut'), name = $('ar-cut-name'), P = pal(e.el), mine = e.who === 'me', ms = ARENA.ULT_FREEZE_TICKS * ARENA.TICK_MS, s = R.cur[e.who];
+  if (box && name) {
+    box.style.setProperty('--c1', P.c1); box.className = `fx2 ar-cut on ${mine ? 'me' : 'foe'}`; name.textContent = e.name;
+    try { name.animate([{ transform: 'translateY(-10px) scale(1.25)', opacity: 0 }, { transform: 'none', opacity: 1, offset: .16 }, { transform: 'none', opacity: 1, offset: .74 }, { transform: 'translateY(-6px)', opacity: 0 }], { duration: mine ? 1050 : 760, easing: 'ease-out', fill: 'forwards' }); } catch {}
+    later(() => box.classList.remove('on'), mine ? 1100 : 800);
   }
-  const who = $('ar-cut-who'), name = $('ar-cut-name');
-  if (who) who.textContent = petName(e.key);
-  if (name) name.textContent = e.name;
-  const run = (el, frames, opts) => { try { el?.animate(frames, { fill: 'forwards', ...opts }); } catch {} };
-  const from = e.who === 'me' ? '-110%' : '110%', to = e.who === 'me' ? '110%' : '-110%';
-  run(box.querySelector('.fx2-cut-band'), [
-    { transform: `translateX(${from}) skewY(-5deg)`, opacity: 0, easing: 'cubic-bezier(.15,.85,.25,1)' },
-    { transform: 'translateX(0) skewY(-5deg)', opacity: 1, offset: .2 },
-    { transform: 'translateX(0) skewY(-5deg) scale(1.03)', opacity: 1, offset: .78, easing: 'cubic-bezier(.6,0,.9,.35)' },
-    { transform: `translateX(${to}) skewY(-5deg)`, opacity: 0 }
-  ], { duration: 950, easing: 'linear' });
-  // V13.283 띠 안의 바람 줄이 빠르게 흐르고(transform만), 이름은 쿵 박힌다.
-  const sgn = e.who === 'me' ? -1 : 1;
-  run(box.querySelector('.fx2-cut-lines'), [{ transform: `translateX(${sgn * 34}%)` }, { transform: `translateX(${-sgn * 34}%)` }], { duration: 950, easing: 'linear' });
-  run(name, [{ transform: 'scale(2.1)', opacity: 0 }, { transform: 'scale(2.1)', opacity: 0, offset: .16 }, { transform: 'scale(.94)', opacity: 1, offset: .3 }, { transform: 'scale(1)', opacity: 1, offset: .38 }, { transform: 'scale(1.04)', opacity: 1 }], { duration: 950 });
-  run(box.querySelector('.fx2-cut-dim'), [{ opacity: 0 }, { opacity: 1, offset: .2 }, { opacity: 1, offset: .78 }, { opacity: 0 }], { duration: 950 });
-  run(pet, [{ transform: 'translateX(-30px) scale(.8)' }, { transform: 'translateX(0) scale(1.08)', offset: .25 }, { transform: 'translateX(8px) scale(1.12)' }], { duration: 950, easing: 'ease-out' });
-  // 영웅 이상: 반짝이(미리 만든 7개 중 저사양은 2개) · 전설 이상: 경기장이 속성 색으로 물든다.
-  const lite = app()?.classList.contains('ar-lite');
-  box.querySelectorAll('.ar-cut-star').forEach((st, i) => { if ((e.rank || 0) >= 1 && i < (lite ? 2 : 3 + e.rank * 2)) run(st, [{ transform: 'scale(.1)', opacity: 0 }, { transform: 'translateY(-8px) scale(1) rotate(60deg)', opacity: 1, offset: .4 }, { transform: 'translateY(-22px) scale(.2) rotate(120deg)', opacity: 0 }], { duration: 760, delay: 120 + i * 70 }); });
-  if ((e.rank || 0) >= 2 && wash) { wash.style.setProperty('--c1', P.c1); wash.style.setProperty('--c2', P.c2); run(wash, [{ opacity: 0 }, { opacity: 1, offset: .25 }, { opacity: .8, offset: .7 }, { opacity: 0 }], { duration: 920 }); }
-  later(() => box.classList.remove('on'), 1000);
   arenaSound('ult-rise'); buzz(60);
   // 필살기 멈춤 동안 펫 숨쉬기도 멈춘다(무대).
-  stage()?.ultFreeze(ARENA.ULT_FREEZE_TICKS * ARENA.TICK_MS);
-  // V13.287 멈춘 동안 펫에게 힘이 모인다(예비 동작)
-  { const s = R.cur[e.who]; if (s) stage()?.charge(e.who, px(s.x, s.y), e.el, ARENA.ULT_FREEZE_TICKS * ARENA.TICK_MS - 40, 2, e.nx || 0, e.ny || 0); }
+  stage()?.ultFreeze(ms);
+  if (s) stage()?.cast(e.who, px(s.x, s.y), e.el, ms, mine, e.nx || 0, e.ny || 0);
 }
+// V13.287 입에서 나온 줄기 끝이 상대에게 닿을 때까지(ms). 터짐 · 번쩍 · 숫자는 닿는 순간에 함께 나온다. 판정 · 체력은 규칙 시각 그대로(보기만 늦춘다).
+const REACH_MS = 100;
+const reach = el => stage()?.hasVfx(el) ? REACH_MS : 0;
+const onReach = (ms, fn) => { if (ms > 0) { R.reachUntil = performance.now() + ms; later(fn, ms); } else fn(); };
 // 필살기가 터질 때: 큰 빔 → (다음 프레임) 터짐 조각 → (그다음) 지진 · 금. 흔들림 · 줌은 경기장만.
 function ultFx(e) {
   const to = px(e.tx, e.ty), from = px(e.x, e.y);
   // V13.232 여러 명 판에서 다른 사람끼리의 필살기: 컷인 · 빔 · 터짐 · 지진은 그대로, 카메라 줌 · 속성 덤 연출(ultExtra)만 뺀다(필살기가 4배 잦다).
   const far = R.multi && e.who !== 'me' && !isAlly(e.who);
   beam(from, to, e.el, true, e.who);
-  shakeField(true);
-  if (e.hit && !far) zoomAt(to, 0.08, 560); else stage()?.punch(.04);
+  { const dx = to.x - from.x, dy = to.y - from.y, l = Math.hypot(dx, dy) || 1; stage()?.pose(e.who, 'attack', 420); stage()?.lunge(e.who, dx / l, dy / l, 'ult'); }
   arenaSound('ult-blast');
   if (e.who === 'me' && e.hit) buzz([30, 20, 60]);
-  nextFrame(() => stage()?.impact(to, e.el, 3));
-  nextFrame(() => quake(to, e.el, true), 2);
-  if (!far) nextFrame(() => ultExtra(e, from, to), 3);
+  onReach(reach(e.el), () => {
+    shakeField(true); if (e.hit && !far) zoomAt(to, 0.08, 560); else stage()?.punch(.04);
+    nextFrame(() => stage()?.impact(to, e.el, 3));
+    nextFrame(() => quake(to, e.el, true), 2);
+    if (!far) nextFrame(() => ultExtra(e, from, to), 3);
+  });
 }
 // V13.231 스킬트리 3층 A 두 번째 필살기: 원(내 둘레로 퍼지는 충격파 두 겹 + 속성 조각) · 일직선(경기장을 가로지르는 굵은 광선 + 끝 폭발).
 function ult2Fx(e) {
@@ -936,9 +911,7 @@ function ult2Fx(e) {
   stage()?.ult2line(from, Math.sqrt(dx * dx + dy * dy), Math.max(18, e.w * 2 / 100 * g.w), Math.atan2(dy, dx), e.el, e.who);
   beam(from, end, e.el, true, e.who); arenaSound('beam');
   const at = e.hit ? px(e.tx, e.ty) : end;
-  nextFrame(() => stage()?.impact(at, e.el, 3));
-  nextFrame(() => bits(ULT2_BIT[e.el] || 'star', at, 8, 60, 760, e.el), 2);
-  if (e.hit) zoomAt(at, 0.07, 520);
+  onReach(reach(e.el), () => { nextFrame(() => stage()?.impact(at, e.el, 3)); nextFrame(() => bits(ULT2_BIT[e.el] || 'star', at, 8, 60, 760, e.el), 2); if (e.hit) zoomAt(at, 0.07, 520); });
 }
 const ULT2_BIT = { flame: 'ember', water: 'drop', leaf: 'petalbit', earth: 'rock', wind: 'leafbit', ice: 'frost', toxic: 'puff', star: 'star' };
 // V13.231 스킬트리 1층 B: 지키기 스킬을 쓰면 둘레로 속성 폭발.
@@ -964,6 +937,11 @@ const atkSfx = el => el === 'leaf' ? 'atk-leaf' : el === 'wind' ? 'atk-wind' : '
 // 맞는 순간: 히트스톱 → 섬광 · 큰 숫자 · 치명타 · 콤보 · 흔들림 · 소리 겹치기 · 진동.
 const HIT_SFX = { leaf: 'hit-leaf', wind: 'hit-wind', star: 'hit-star', ice: 'hit-star', flame: 'hit-star' };
 function hurt(e) {
+  // 줄기로 맞는 것(필살기 · 물대포 · 번개 연쇄)은 줄기 끝이 닿을 때 터진다
+  const el = e.el, wait = e.kind === 'ult' || (e.kind === 'skill2' && !e.tick && (el === 'water' || el === 'star')) ? reach(el) : 0;
+  onReach(wait, () => hurtNow(e));
+}
+function hurtNow(e) {
   // V13.229 화상도 중독처럼 섬광 · 멈춤 없이. 여러 번 맞는 스킬(불 뿜기 · 장판)의 한 번은 멈춤을 아주 짧게, 흔들림 없이.
   // V13.232 여러 명 판: 내가 때렸거나 맞은 것(near)만 히트스톱 · 흔들림 · 글자 · 자세 그림까지 전부. 다른 사람끼리는 섬광 · 움찔 · 숫자 · 소리 하나
   //   (남끼리 칠 때마다 화면이 멈추면 내 조작이 끊긴다. CPU 6× 4마리에서 잰 렉 대책 — 내 판의 연출은 그대로).
@@ -976,14 +954,15 @@ function hurt(e) {
     // V13.283 때린 쪽 반대로 밀리는 움찔(전에는 늘 정해진 쪽) + 맞은 자리 섬광(평타 · 스킬 · 필살 크기 다름)
     const by = R.cur[e.by] || R.cur[e.who === 'me' ? 'foe' : 'me'], ax = e.x - (by?.x ?? e.x), ay = e.y - (by?.y ?? e.y), al = Math.hypot(ax, ay) || 1, dir = al > 1 ? ax / al : e.who === 'me' ? 1 : -1, dirY = al > 1 ? ay / al * .7 : 0;
     if (!e.tick || R.numN % 2) stage()?.hit(px(e.x, e.y - 5), e.el, e.kind === 'ult' ? 3 : e.kind === 'atk' || e.tick ? 1 : 2);
+    if (!e.tick && e.kind !== 'atk') stage()?.silhouette(e.who, .15); // 0.15초 하얀 실루엣
     // 움찔은 멈춤이 끝난 뒤에(멈춤 동안은 섬광만).
-    later(() => stage()?.recoil(e.who, dir, dirY), near ? stop : 0);
+    later(() => stage()?.recoil(e.who, dir, dirY, e.kind === 'ult' ? 2.1 : e.kind === 'atk' || e.tick ? 1 : 1.5), near ? stop : 0);
     if (near) stage()?.pose(e.who, 'hurt', 300);
     if (near && !e.tick && (e.kind === 'skill' || e.kind === 'skill2') && !R.lite) washFlash(e.el, .42, 280); // V13.287 맞는 순간 화면이 속성 색으로
   }
   dmgNum(e);
   if (!near) { if (!poison && !e.tick) arenaHitSound(e, false); if (e.last) finale(e); return; }
-  if (e.m > 1 && e.kind !== 'atk' && !poison) pop('효과 굉장!', e.x, e.y - 27, `eff el-${e.el}`); // V13.240 큰 외침(급소가 먼저면 0.5초 안이라 버림)
+  if (e.m > 1 && e.kind !== 'atk' && !poison) pop('효과 굉장!', e.x, e.y - 41, `eff el-${e.el}`); // V13.240 큰 외침(급소가 먼저면 0.5초 안이라 버림)
   if (!poison) {
     // 소리 겹치기: 등급 소리(타격 · 속성 · 짧은 저음, 강타면 히트스톱 퍽 · 치명타) + 펫 속성 + (내가 맞으면) 아픔.
     arenaHitSound(e);
@@ -1003,11 +982,11 @@ function flash(who) { stage()?.flash(who); }
 // 큰 데미지 숫자: 무대의 숫자 아틀라스(0~9를 모양마다 한 장에)에서 잘라 찍는다. 스킬은 속성 색, 치명타는 노랑.
 function dmgNum(e) {
   R.numN++;
-  const p = px(e.x + (((R.numN * 37) % 9) - 4), e.y - 16);
+  const p = px(e.x + (((R.numN * 37) % 9) - 4), e.y - (e.kind === 'ult' ? 11 : 16));
   const big = e.kind === 'ult' ? 'ult' : e.kind === 'atk' ? 'atk' : e.kind === 'poison' || e.kind === 'burn' ? 'poison' : e.tick ? 'atk' : 'skill';
   const style = big === 'ult' ? (e.crit ? 'ultcrit' : 'ult') : big === 'poison' ? 'poison' : e.crit ? 'crit' : big === 'atk' && e.who === 'me' ? 'me' : big;
   stage()?.num(p, e.dmg, style, e.el, e.blocked && !e.dmg ? '막음!' : '');
-  if (e.crit) pop('급소!', e.x, e.y - 30, 'crit'); // V13.240 큰 외침
+  if (e.crit) pop('급소!', e.x, e.y - 41, 'crit'); // V13.240 큰 외침
 }
 function combo(n) {
   const el = $('ar-combo'), b = $('ar-combo-n'); if (!el || !b) return;
@@ -1067,9 +1046,9 @@ function streamFx(e) {
   const g = geo(), from = px(e.x, e.y);
   stage()?.stream({ x: from.x, y: from.y - 12 }, e.len / 100 * g.w, 20 * Math.max(0.5, e.w * 2 / 100 * g.w / 20), Math.atan2(e.ny * g.h, e.nx * g.w), e.el, e.id, artName(e.id), e.who);
   const end = e.hit ? px(e.tx, e.ty) : px(e.x + e.nx * e.len, e.y + e.ny * e.len);
-  if (e.id === 'jet') { bits('drop', end, 6, 40, 520, 'water'); if (e.hit) stage()?.impact(end, 'water', 2); arenaSound('jet'); }
+  if (e.id === 'jet') { onReach(reach('water'), () => { bits('drop', end, 6, 40, 520, 'water'); if (e.hit) stage()?.impact(end, 'water', 2); }); arenaSound('jet'); }
   else if (e.id === 'vine') { bits('leafbit', end, 5, 26, 600, 'leaf'); arenaSound('vine'); }
-  else { washFlash('star', .35, 140); bits('spark', end, 4, 24, 320, 'star'); arenaSound('thunder'); }
+  else { onReach(reach('star'), () => { bits('spark', end, 4, 24, 320, 'star'); if (e.hit) stage()?.impact(end, 'star', 2); }); arenaSound('thunder'); }
   if (e.hit && e.who === 'foe') buzz(25);
 }
 function meteorBoom(e) {
@@ -1085,14 +1064,14 @@ const ULT_ART = { flame: 'breath', water: 'jet', leaf: 'vine', earth: 'crack', w
 function ultExtra(e, from, to) {
   const el = e.el, big = kind => stage()?.ultfx(to, el, kind, artName(ULT_ART[el]), from);
   washFlash(el, .55, 700);
-  if (el === 'flame') { big('firestorm'); for (const [dx, dy] of [[-40, -10], [36, -18], [4, 26]].slice(0, R.lite ? 1 : 3)) stage()?.meteorfall({ x: to.x + dx, y: to.y + dy }, 420, true); later(() => bits('ember', to, 6, 70, 700, 'flame'), 420); return; }
+  if (el === 'flame') { big('firestorm'); for (const [dx, dy] of [[-62, -22], [60, -28], [4, -44]].slice(0, R.lite ? 1 : 2)) stage()?.meteorfall({ x: to.x + dx, y: to.y + dy }, 420, true); later(() => bits('ember', to, 6, 70, 700, 'flame'), 420); return; }
   if (el === 'water') { big('wave'); bits('drop', to, 8, 80, 760, 'water'); return; }
   if (el === 'leaf') { big('vines'); bits('petalbit', to, 8, 70, 900, 'leaf'); return; }
   if (el === 'earth') { big('cracks'); bits('rock', to, 8, 70, 720, 'earth'); return; }
   if (el === 'wind') { big('twister'); bits('leafbit', to, 8, 60, 800, 'wind'); return; }
   if (el === 'ice') { big('frostburst'); bits('frost', to, 8, 70, 760, 'ice'); return; }
   if (el === 'toxic') { big('miasma'); bits('puff', to, 8, 60, 900, 'toxic'); return; }
-  big('starfall'); bits('star', to, 8, 80, 800, 'star'); washFlash('star', .7, 200);
+  big('starfall'); bits('star', to, 8, 80, 800, 'star'); 
 }
 // 잔상: 지금 자리 · 방향의 펫 그림이 반투명 · 밝게 0.32초 남는다(무대).
 function afterimage(who) { stage()?.afterimage(who); }

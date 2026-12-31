@@ -54,11 +54,11 @@ export async function runArenaFxChecks(assert) {
   assert(!/fetch\(|api\(|\.step\(|ctx\.filter|getImageData|querySelector|new Image\(|arena-rules|Math\.random\(\)\s*\*\s*dmg/.test(art), 'V13.283 연출 파일은 보기만 한다: 서버 · 규칙 · 판정 · 흐림 필터 · 픽셀 읽기 없음');
   assert(!art.includes('shots.set(') && stage.includes('if (matStep()) return;') && stage.includes("if (key.startsWith(k + '|')) tintCache.delete(key)"), 'V13.283 재료는 한 프레임에 하나씩 바꾸고 그 재료로 만든 색 그림만 버린다');
   assert(ui.includes("const fx = (el, ...ks) => ks.map(k => ['fx', el, k]);") && ["'glow', 'burst', 'streak', 'shot'", "['bolt-me']", "['bolt-foe']", "'core', 'beam', 'slash')", "'star', 'stardust', 'bolt')", "fx(el, 'frost')"].every(x => ui.includes(x)), 'V13.283 이 판 펫들의 속성 색 그림은 카운트다운 동안 하나씩 미리 만든다');
-  assert(ui.includes('<div class="ar-dim" aria-hidden="true"></div>') && /\.ar-field \.ar-dim\{[^}]*opacity:0;pointer-events:none\}/.test(css) && stage.includes('if (!still) dimEl?.animate?.([{ opacity: 0 }'), 'V13.283 어두워지는 막은 DOM 한 장의 투명도만 바꾸고 누르기를 막지 않는다');
+  assert(ui.includes('<div class="ar-dim" aria-hidden="true"></div>') && /\.ar-field \.ar-dim\{[^}]*opacity:0;pointer-events:none\}/.test(css) && stage.includes('if (still || now < dimTo - 60) return; dimTo = now + ms; dimEl?.animate?.([{ opacity: 0 }'), 'V13.283 어두워지는 막은 DOM 한 장의 투명도만 바꾸고 누르기를 막지 않는다');
 
   // 움직임: 판정 자리는 그대로, 움직임 줄이기에서는 멈춘다
   const move = stage.slice(stage.indexOf('  function move(p, b, at, dt) {'), stage.indexOf('  function drawPets('));
   assert(!/\bb\.(x|y|hp|dash|stun|slide|cd)\s*[-+*/]?=[^=]/.test(move) && !/\bat\.(x|y)\s*[-+*/]?=[^=]/.test(move), 'V13.283 달리기 · 기울기 · 돌진 모습은 규칙의 자리 · 상태를 바꾸지 않는다');
   assert(move.includes('reduced() || b.slide > 0 || b.stun > 0') && /lunge\([^)]*\) \{ const p = pets\.get\(who\); if \(p && !reduced\(\)\)/.test(stage) && stage.includes('if (!p || reduced()) return; p.entryT'), 'V13.283 움직임 줄이기를 켜면 뛰기 · 내지르기 · 떨어지기를 하지 않는다');
-  assert(ui.includes("const by = R.cur[e.by] || R.cur[e.who === 'me' ? 'foe' : 'me']") && ui.includes('stage()?.recoil(e.who, dir, dirY)'), 'V13.283 맞은 펫은 실제로 때린 펫의 반대쪽으로 움찔한다');
+  assert(ui.includes("const by = R.cur[e.by] || R.cur[e.who === 'me' ? 'foe' : 'me']") && ui.includes('stage()?.recoil(e.who, dir, dirY, '), 'V13.283 맞은 펫은 실제로 때린 펫의 반대쪽으로 움찔한다');
 }

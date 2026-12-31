@@ -2,6 +2,7 @@
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { VFX_ELS, CELLS, INK, SHEET, createVfx } from '../public/modules/arena-vfx.js';
+import { FLOORS, FLOOR_LOOK } from '../public/modules/arena-stage.js';
 import { ARENA_ART } from '../public/modules/arena-art.js';
 
 const file = p => fileURLToPath(new URL(`../${p}`, import.meta.url)), text = p => readFileSync(file(p), 'utf8');
@@ -27,11 +28,18 @@ export function runArenaVfxChecks({ assert }) {
   assert(vfx.includes('if (!main) a *= clamp(') && vfx.includes('cover.R * .85'), 'arena vfx: overlapping floor lights share one large light');
   assert(arena.includes("preload([`vfx-${el}`])"), 'arena vfx: this match\'s sheets are preloaded during the countdown');
   assert(stage.includes("import { createVfx } from './arena-vfx.js'"), 'arena vfx: the stage draws skills with the sheets');
+  // 2차 다듬기(선생님 확인): 줄기가 닿은 뒤에 터진다 · 색 띠 없음 · 터짐과 불길은 펫 뒤 · 보이는 순서만 바꾸고 멈춤 시간 · 판정은 규칙 그대로
+  assert(/REACH = \.1;/.test(vfx) && /const REACH_MS = 100;/.test(arena), 'arena vfx: the stream reaches the target in 0.1s on both sides');
+  assert(/onReach\(wait, \(\) => hurtNow\(e\)\)/.test(arena) && (arena.match(/onReach\(reach\(/g) || []).length >= 4, 'arena vfx: burst, flash and number wait until the stream arrives');
+  assert(!/fx2-cut-band|ar-cut-pet|fx2-cut-lines/.test(arena) && arena.includes('stage()?.cast(e.who') && arena.includes('ms = ARENA.ULT_FREEZE_TICKS * ARENA.TICK_MS'), 'arena vfx: no colour band before an ultimate, and the freeze length is the rule');
+  assert(arena.includes("e.kind !== 'atk') stage()?.silhouette(e.who, .15)"), 'arena vfx: a hit pet shows as a white silhouette for 0.15s');
+  assert(stage.indexOf('drawCone(sc, who, v[who]') > 0 && stage.indexOf('drawCone(sc, who, v[who]') < stage.indexOf('// 잔상 · 쓰러짐 유령'), 'arena vfx: fire breath is drawn behind the pets');
+  assert(Object.keys(FLOORS).every(k => FLOOR_LOOK[k]) && new Set(Object.values(FLOOR_LOOK).map(q => q.e)).size === Object.keys(FLOORS).length, 'arena vfx: every arena keeps its own edge colour');
   // 실제로 불러 본다: 그림이 없으면 예전 연출, 있으면 모든 장면이 오류 없이 그려지고 좌표가 숫자다
   let draws = 0, bad = 0, ready = false; const nums = a => { for (const v of a) if (typeof v === 'number' && !Number.isFinite(v)) bad++; };
   const ctx = new Proxy({}, { get: (_, k) => k === 'drawImage' ? (...a) => { draws++; nums(a); } : (...a) => nums(a), set: () => true });
   const list = []; let t = 0;
-  const V = createVfx({ ctx, art: () => ready ? { width: SHEET.w, height: SHEET.h } : null, tint: () => ({ width: 96, height: 96 }), rgb: () => '1,2,3', pal: () => ({ c1: '#fff' }), lite: () => false, tilt: .7, addFx: (dur, draw, layer = 1, delay = 0) => list.push({ dur, draw, delay }), addSmoke: () => {}, stampCell: () => {}, petAt: () => ({ x: 100, y: 100, sz: 65, fx: 1, fy: 0 }), top: () => -100, clock: () => t, screen: () => 1e9 });
+  const V = createVfx({ near: at => at, ctx, art: () => ready ? { width: SHEET.w, height: SHEET.h } : null, tint: () => ({ width: 96, height: 96 }), rgb: () => '1,2,3', pal: () => ({ c1: '#fff' }), lite: () => false, tilt: .7, addFx: (dur, draw, layer = 1, delay = 0) => list.push({ dur, draw, delay }), addSmoke: () => {}, stampCell: () => {}, petAt: () => ({ x: 100, y: 100, sz: 65, fx: 1, fy: 0 }), top: () => -100, clock: () => t, screen: () => 1e9 });
   assert(!V.has('flame') && !V.has('leaf'), 'arena vfx: without a sheet the earlier effects are used'); ready = true;
   assert(V.has('flame') && !V.has('leaf'), 'arena vfx: elements without a sheet keep the earlier effects');
   const at = { x: 200, y: 150 }, from = { x: 90, y: 220 };

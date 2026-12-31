@@ -73,31 +73,27 @@ def stream(el, f):
     x, y = grid(512, 144); v = (y - .5) * 2; t = f / 8
     if el == 'flame':
         warp = fbm(x * 3 - t * 3, v * .8 + 9, t * 2, 3, 64, 2, 3, 1); v2 = v + warp * (.05 + .26 * x)
-        w = .20 + .52 * smooth(0, .6, x) + .05 * np.sin((x - t) * 2 * np.pi * 2)
+        w = .11 + .64 * smooth(-.1, .85, x) + .04 * np.sin((x - t) * 2 * np.pi * 2)
         core = 1 - np.abs(v2) / w
         n = fbm(x * 4 - t * 4, v2 * 2.1 + 20, t * 2, 4, 64, 2, 4, 2); lick = np.abs(fbm(x * 6 - t * 12, v2 * 3 + 40, t * 1, 6, 64, 1, 3, 3))
         d = core * .98 + n * (.20 + .60 * x) - lick * .25 * x + .04 - smooth(.72, 1.0, x) * (.95 + n * .5); d *= 1.02 - .12 * x
         return fadeEdge(halo(paint(d, el), el, 9 * SS, .42), 4)
     if el == 'water':
         warp = fbm(x * 3 - t * 3, v * .6 + 9, t, 3, 64, 1, 2, 1); v2 = v + warp * (.04 + .16 * x)
-        w = .26 + .40 * smooth(0, .55, x) + (.05 + .05 * x) * np.sin((x - t) * 2 * np.pi * 4) + .10 * x * fbm(x * 8 - t * 8, v * 0 + np.sign(v) * 3 + 6, t, 8, 64, 1, 2, 7)
+        w = .13 + .52 * smooth(-.1, .85, x) + (.02 + .05 * x) * np.sin((x - t) * 2 * np.pi * 4) + .10 * x * fbm(x * 8 - t * 8, v * 0 + np.sign(v) * 3 + 6, t, 8, 64, 1, 2, 7)
         core = 1 - np.abs(v2) / w
         d = np.where(core > 0, .06 + .60 * np.clip(core, 0, 1) ** .6, core)
         tw = np.sin((x - t) * 2 * np.pi * 3 + v2 * 3.4 / (w + .1)); lines = 1 - np.abs(fbm(x * 2 - t * 4, v2 * 5 + 40, t, 2, 64, 1, 3, 3)) * 3.4
-        d = d + smooth(.55, .95, lines) * .50 * (core > .10) + smooth(.72, .98, tw) * .22 * (core > .12) - smooth(-.6, -1, tw) * .12 * (core > .16)
+        d = d + smooth(.42, .86, lines) * .62 * (core > .10) + smooth(.72, .98, tw) * .22 * (core > .12) - smooth(-.6, -1, tw) * .12 * (core > .16)
         foam = fbm(x * 9 - t * 9, v * 4 + 11, t, 9, 64, 1, 3, 5); d = np.maximum(d, np.where((core < .26) & (core > -.05), .60 + foam * 1.1, -1))
         rs = np.random.RandomState(3); pts = []
         for i in range(34):
             u = (rs.rand() + t) % 1; s = 1 if i % 2 else -1; pts.append((u * 1024, (72 + s * (12 + 48 * min(1, u * 1.5)) * (.95 + .32 * rs.rand())) * 2, (2 + 4.6 * rs.rand()) * SS * (.4 + .6 * u)))
         dots(d, pts, .95); d -= smooth(.86, 1.0, x) * (.5 + foam)
         return fadeEdge(halo(paint(d, el), el, 8 * SS, .34), 4)
-    warp = fbm(x * 4 - t * 4, v * .5 + 9, t * 4, 4, 64, 4, 2, 1); v2 = v + warp * .10
-    w = .24 + .26 * smooth(0, .3, x) + .07 * np.abs(np.sin((x - t) * 2 * np.pi * 4)); core = 1 - np.abs(v2) / w
-    n = fbm(x * 7 - t * 14, v2 * 2 + 20, t * 2, 7, 64, 2, 3, 2); d = np.where(core > 0, .03 + core * 1.05 + n * .22 * (1 - core), core) - smooth(.9, 1, x) * .8
-    rs = np.random.RandomState(30 + f); L = [(zig(rs, 0, 144, 1010, 144 + rs.uniform(-60, 60), .11, 6), 3.6), (zig(rs, 60, 144, 1000, 144 + rs.uniform(-90, 90), .16, 6), 2.6)]
-    for p, _ in L[:2]:
-        for j in (18, 34, 48): L.append((zig(rs, *p[j], p[j][0] + rs.uniform(60, 130), 144 + rs.choice([-1, 1]) * rs.uniform(80, 125), .2, 3), 1.8))
-    d = d * .86 + fbm(x * 12 - t * 24, v2 * 3 + 40, t * 4, 12, 64, 4, 3, 8) * .28 * (core > -.1); return fadeEdge(halo(over(paint(d, el), bolts(512, 144, L)), el, 11 * SS, .6, '#6a5cff'), 4)
+    # 번개: 여기서는 줄기를 감싸는 옅은 빛만(또렷한 줄은 arena-vfx.js가 2~3프레임마다 새로 그린다)
+    n = fbm(x * 7 - t * 14, v * 2 + 20, t * 2, 7, 64, 2, 3, 2); w = .16 + .30 * smooth(-.1, .8, x) + n * .16; core = np.clip(1 - np.abs(v) / w, 0, 1) * (1 - smooth(.9, 1, x)); im = np.zeros(v.shape + (4,))
+    im[..., :3] = mix(hexs('#5a48f0'), hexs('#ffe9a0'), smooth(.35, .95, core)[..., None]); im[..., 3] = core ** 1.3 * 190; return fadeEdge(im, 4)
 
 # ---------- 터짐(256×256, 8장 한 번) ----------
 def zig(rs, x0, y0, x1, y1, amp, n=5):  # 지그재그 번개 줄
@@ -110,7 +106,7 @@ def zig(rs, x0, y0, x1, y1, amp, n=5):  # 지그재그 번개 줄
     return p
 def bolts(w, h, lines, el='star'):  # 줄마다 (점들, 굵기). 네 겹: 남색 → 파랑 → 금 → 흰
     im = np.zeros((h * SS, w * SS, 4)); im[..., :3] = hexs('#4030d8')
-    for k, c in ((3.6, '#1d1270'), (2.5, '#5b4bff'), (1.55, '#ffd23f'), (.8, '#ffffff')):
+    for k, c in ((2.3, '#2a1c8f'), (1.8, '#7a6bff'), (1.35, '#ffe27a'), (1, '#ffffff')):
         L = Image.new('L', (w * SS, h * SS)); d = ImageDraw.Draw(L)
         for p, wd in lines:
             n = len(p)
@@ -125,23 +121,26 @@ def flash(a, r, R, n, seed, thin=.5):  # 뾰족한 별 모양 섬광
     return d
 def burst(el, f):
     n = 256; x, y = grid(n, n); X, Y = (x - .5) * 2, (y - .5) * 2; r, a = np.hypot(X, Y), np.arctan2(Y, X); q = f / 7
-    if el == 'star':
-        rs = np.random.RandomState(40 + f); R = .52 + .46 * (1 - (1 - q) ** 2.4); d = flash(a, r, R, 11 - f // 2, 40 + f // 2, .62 - .3 * q) * (1.9 - 1.1 * q) - .02
-        im = paint(np.where(d > 0, np.maximum(d, .03), d), el)
-        L = [(zig(rs, 256 + math.cos(b) * R * 50, 256 + math.sin(b) * R * 50, 256 + math.cos(b) * R * 240, 256 + math.sin(b) * R * 240, .22, 4), (5.2 - 3 * q)) for b in [i / 7 * 2 * math.pi + rs.uniform(-.35, .35) for i in range(7)]]
-        L += [(zig(rs, *p[len(p) // 2], p[len(p) // 2][0] + rs.uniform(-90, 90), p[len(p) // 2][1] + rs.uniform(-90, 90), .2, 3), w * .6) for p, w in L[:5]]
-        im = over(im, bolts(n, n, L))
-        im[..., 3] *= [1, 1, 1, 1, .95, .8, .5, .22][f]; return fadeEdge(halo(im, el, 13 * SS, .8 * (1 - q * .5), '#6a5cff'), 3)
-    if el == 'water':
-        rs = np.random.RandomState(8); g = 1 - (1 - q) ** 2.1; ds = []; nn = fbm(X * 3 + 9, Y * 3 + 9, 0 * a + q * 1.5, 64, 64, 8, 3, 5); ln = 1 - np.abs(fbm(np.cos(a) * 3 + 20, np.sin(a) * 3 + 20, r * 2.4 - q * 4 + 8, 64, 64, 64, 3, 9)) * 3.4
+    if el == 'star':  # 가운데 흰 심지 + 굵은 줄 셋 · 가는 가지 몇 개. 장마다 모양이 아주 달라 깜빡여 보인다
+        rs = np.random.RandomState(140 + f); R = .50 + .44 * (1 - (1 - q) ** 2.4); n = fbm(X * 3 + 9, Y * 3 + 9, 0 * X + q * 4, 64, 64, 64, 3, 5); d = 1 - r / (.34 * (1.15 - .75 * q)) + n * .35; im = paint(d * 1.25, el); b0 = rs.rand() * 6.283; L = []
+        for i in range(3):
+            b = b0 + i * 2.094 + rs.uniform(-.35, .35); m = zig(rs, 256, 256, 256 + math.cos(b) * R * 244, 256 + math.sin(b) * R * 244, .13, 4); L.append((m, 7.2 - 4 * q)); k = m[len(m) // 2]; b2 = b + rs.choice([-1, 1]) * rs.uniform(.6, .9); L.append((zig(rs, *k, k[0] + math.cos(b2) * R * 100, k[1] + math.sin(b2) * R * 100, .16, 3), 2.6 - q))
+        im = over(im, bolts(n.shape[0] // SS, n.shape[0] // SS, L)); im[..., 3] *= [1, 1, .8, 1, .7, .9, .5, .3][f]; return fadeEdge(halo(im, el, 13 * SS, .6 * (1 - q * .5), '#6a5cff'), 3)
+    if el == 'water':  # 왕관 물보라: 납작한 고리에서 물기둥이 위 · 바깥으로 솟았다가 방울로 흩어져 쏟아진다. 바닥은 칸의 아래쪽(.42)
+        rs = np.random.RandomState(8); g = 1 - (1 - q) ** 2.2; up = math.sin(math.pi * min(1, q * .92 + .16)); by, Rx = .42, .20 + .44 * g; nn = fbm(X * 3 + 9, Y * 3 + 9 + q * 3, 0 * X + q * 1.5, 64, 64, 8, 3, 5); ln = 1 - np.abs(fbm(X * 7 + 20, Y * 2.2 + 20 + q * 5, 0 * X + q, 64, 64, 64, 3, 9)) * 3.0
+        ds, tips = [], []; off = smooth(.50, 1.05, q)
         for i in range(15):
-            b = i / 15 * 6.283 + rs.uniform(-.16, .16); L = min(.86, (.24 + .76 * g) * rs.uniform(.62, 1)); c, s = math.cos(b), math.sin(b); fall = .16 * q * q; U = X * c + (Y - fall) * s; V = -X * s + (Y - fall) * c
-            s0 = L * .90 * smooth(.42, 1.15, q); t = np.clip((U - s0) / (L - s0 + 1e-3), 0, 1); dist = np.hypot(U - (s0 + t * (L - s0)), V + .03 * np.sin(t * 5 + i) * t); root, tip = .20 * (1 - smooth(.3, .95, q)) + .05, rs.uniform(.085, .15) * (1.1 - .5 * q); rad = mix(root, tip, t) - .022 * np.sin(t * np.pi) * (q > .2); ds.append(1 - dist / rad)
-        body = 1 - r / (.26 + .30 * g); hole = (r - .60 * smooth(.30, .85, q)) / .18; body = np.minimum(body, hole) if f > 1 else body; ds.append(body)
-        d = smax(ds, 7) + nn * .16; d = np.where(d > 0, .05 + .56 * np.clip(d, 0, 1) ** .7, d); d += smooth(.5, .95, ln) * .40 * (d > .16)
-        if f < 2: d = np.maximum(d, flash(a, r, .62 + .2 * f, 9, 3, .6) * (1.9 - .5 * f))
-        dots(d, [(256 + math.cos(b) * L, 256 + math.sin(b) * L + 60 * q * q, z * (1 - .5 * q) * SS) for b, L, z in [(rs.rand() * 6.283, min(232, 250 * (.2 + .8 * g) * (.75 + .5 * rs.rand())), 2.5 + 6 * rs.rand()) for _ in range(34)]] if f else [], .98)
-        im = paint(d, el); im[..., 3] *= 1 - smooth(.74, 1.12, q); return fadeEdge(halo(im, el, 8 * SS, .34), 3)
+            b = i / 15 * 6.283 + rs.uniform(-.12, .12); h = (.62 + .50 * rs.rand()) * up * (1 - .18 * math.sin(b)); bx, y0 = math.cos(b) * Rx, by + math.sin(b) * Rx * .30; tx, ty = bx * (1.35 + .5 * g) + math.cos(b) * .06, y0 - h; mx, my = bx * 1.08, y0 - h * .62
+            best = None
+            for k in range(19):  # 휜 물줄기 = 원 여러 개를 이은 것(뿌리는 굵고 끝은 가늘다)
+                u = off + (1 - off) * k / 18; px, py = (1 - u) ** 2 * bx + 2 * u * (1 - u) * mx + u * u * tx, (1 - u) ** 2 * y0 + 2 * u * (1 - u) * my + u * u * ty; z = (.135 * (1 - u) + .038) * (1.05 - .45 * q) + (.030 if k == 18 else 0); v = 1 - np.hypot(X - px, Y - py) / z; best = v if best is None else np.maximum(best, v)
+            ds.append(best); tips.append((tx, ty))
+        rim = 1 - np.abs(np.hypot(X / Rx, (Y - by) / (Rx * .30)) - 1) / (.42 * (1 - .8 * q) + .02); ds.append(np.where(rim > 0, rim, rim * 4) - off * 1.6); d = smax(ds, 7) + nn * .14
+        d = np.where(d > 0, .06 + .52 * np.clip(d, 0, 1) ** .7, d); d += smooth(.45, .9, ln) * .45 * (d > .14) + .22 * smooth(by, by - .8, Y) * (d > .1)
+        if f < 2: d = np.maximum(d, (1 - np.hypot(X, (Y - by * .6) / .8) / (.34 + .10 * f) + nn * .5) * (1.7 - .6 * f))
+        P = []
+        for i in range(40): b = rs.rand() * 6.283; sp = .35 + .65 * rs.rand(); vy = 1.0 + 1.0 * rs.rand(); P.append((256 + math.cos(b) * (Rx * .6 + sp * .72 * g) * 256, 256 + (by - vy * 1.25 * q + 1.55 * q * q + math.sin(b) * .12) * 256, (2.5 + 5.5 * rs.rand()) * (1 - .45 * q) * SS))
+        dots(d, P if f else [], .98); im = paint(d, el); im[..., 3] *= 1 - smooth(.80, 1.14, q); return fadeEdge(halo(im, el, 7 * SS, .30), 3)
     rs = np.random.RandomState(21); g = 1 - (1 - q) ** 2.5; ds, hs = [], []; nn = fbm(X * 2.6 + 9, Y * 2.6 + 9 + q * 1.4, 0 * a + q * 1.6, 64, 64, 8, 4, 5)
     for i in range(17):
         b = i * 2.39996; k = math.sqrt((i + .5) / 17); D = (.10 + .62 * g) * k * rs.uniform(.85, 1.1); sz = (.20 + .20 * g) * rs.uniform(.75, 1.15) * (1 - .62 * smooth(.45, 1.05, q + (k - .5) * .25)); up = .20 * q * q
@@ -192,8 +191,13 @@ def ball(el, f):
 # ---------- 한 장짜리: 충격 고리 · 자국 둘 · 조각 넷 · 모이는 소용돌이 ----------
 def ring(el):
     x, y = grid(256, 256); X, Y = (x - .5) * 2, (y - .5) * 2; r, a = np.hypot(X, Y), np.arctan2(Y, X); c, s = np.cos(a), np.sin(a)
-    n = fbm(c * 3 + 9, s * 3 + 9, r * 3 + 3, 64, 64, 64, 4, 11); R = .74 + n * .10; d = np.where(r < R, 1 - (R - r) / (.30 + .16 * n), 1 - (r - R) / .11); d = d * .92 + n * .22
-    if el == 'water': ln = 1 - np.abs(fbm(c * 5 + 9, s * 5 + 9, r * 6, 64, 64, 64, 3, 4)) * 3.4; d = np.where(d > 0, .05 + d * .6 + smooth(.5, .95, ln) * .35, d)
+    n = fbm(c * 3 + 9, s * 3 + 9, r * 3 + 3, 64, 64, 64, 4, 11); R = .74 + n * .10; d = np.where(r < R, 1 - (R - r) / (.20 + .12 * n), 1 - (r - R) / .11); d = d * .92 + n * .22
+    if el == 'water':  # 번지는 물결: 얇은 고리 셋
+        d = np.maximum.reduce([(1 - np.abs(r + n * .035 - R0) / w) * k for R0, w, k in ((.86, .055, .95), (.66, .035, .70), (.48, .022, .5))]); return fadeEdge(halo(paint(d, el), el, 5 * SS, .3), 2)
+    if el == 'star':  # 바닥을 기는 전기: 끊긴 지그재그 고리
+        rs = np.random.RandomState(77); L = []
+        for i in range(7): b = i / 7 * 6.283; e = b + rs.uniform(.45, .75); q0, q1 = rs.uniform(200, 232), rs.uniform(200, 232); L.append((zig(rs, 256 + math.cos(b) * q0, 256 + math.sin(b) * q0, 256 + math.cos(e) * q1, 256 + math.sin(e) * q1, .16, 4), 2.6))
+        return fadeEdge(halo(bolts(256, 256, L), el, 8 * SS, .6, '#6a5cff'), 2)
     return fadeEdge(halo(paint(d, el), el, 9 * SS, .5, '#6a5cff' if el == 'star' else None), 2)
 def cracks(rs, n, R, cx, cy):
     L = []
@@ -204,15 +208,15 @@ def cracks(rs, n, R, cx, cy):
 def scar(el, hot):
     n = 192; x, y = grid(n, n); X, Y = (x - .5) * 2, (y - .5) * 2; r = np.hypot(X, Y); nn = fbm(X * 2.2 + 9, Y * 2.2 + 9, 0 * X + .5, 64, 64, 8, 4, 31); im = np.zeros((n * SS, n * SS, 4))
     if el == 'water':
-        d = .80 - r + nn * .26
-        if not hot: im[..., :3] = mix(hexs('#0a2a4e'), hexs('#1b5f9e'), smooth(.0, .5, d)[..., None]); im[..., 3] = smooth(0, .05, d) * 175; return fadeEdge(im, 2)
+        d = .66 - r + nn * .55  # 젖은 자국: 여러 갈래로 번진 물웅덩이(가장자리는 밝은 선, 위쪽에 하늘빛 반짝임)
+        if not hot: rimw = smooth(.0, .03, d) * (1 - smooth(.05, .09, d)); gl = smooth(.62, .9, fbm(X * 1.6 + 30, Y * 4 + 9, 0 * X + .5, 64, 64, 8, 3, 6) + .35) * smooth(.12, .3, d); im[..., :3] = mix(mix(hexs('#071a2c'), hexs('#123c5e'), smooth(.0, .5, d)[..., None]), hexs('#9fdcff'), np.clip(rimw * .55 + gl * .7, 0, 1)[..., None]); im[..., 3] = smooth(0, .03, d) * 190; return fadeEdge(im, 2)
         rip = smooth(.80, 1, np.sin(r * 26 + nn * 5)) * smooth(0, .12, d) + smooth(.0, .03, d) * (1 - smooth(.04, .09, d)); im[..., :3] = hexs('#c8f2ff'); im[..., 3] = np.clip(rip, 0, 1) * 215; return fadeEdge(im, 2)
-    d = .82 - r + nn * .34; L = cracks(np.random.RandomState(12), 9, 170, 192, 192); m = Image.new('L', (n * SS, n * SS)); dr = ImageDraw.Draw(m)
+    aa = np.arctan2(Y, X); st = fbm(np.cos(aa) * 4.5 + 9, np.sin(aa) * 4.5 + 9, r * .8 + 3, 64, 64, 64, 3, 41); d = (.60 if el == 'flame' else .40) - r + nn * .16 + st * .62; L = cracks(np.random.RandomState(12), 9, 170, 192, 192); m = Image.new('L', (n * SS, n * SS)); dr = ImageDraw.Draw(m)
     for p, w in L:
         for i in range(len(p) - 1): dr.line([p[i], p[i + 1]], fill=255, width=max(1, int(w * SS * 1.5 * (1 - .7 * i / len(p)))))
     ck = np.asarray(m, float) / 255
     if not hot:
-        im[..., :3] = mix(hexs('#120a0c'), hexs('#3a221c') if el == 'flame' else hexs('#241a3e'), smooth(.5, .0, d)[..., None]); im[..., 3] = np.maximum(smooth(0, .38, d) * 225, ck * 235); return fadeEdge(im, 2)
+        im[..., :3] = mix(hexs('#120a0c'), hexs('#3a221c') if el == 'flame' else hexs('#241a3e'), smooth(.5, .0, d)[..., None]); im[..., 3] = np.maximum(smooth(0, .38, d) * 225, ck * 250); im[..., 3] = np.maximum(im[..., 3], (np.random.RandomState(4).rand(n * SS // 4, n * SS // 4).repeat(4, 0).repeat(4, 1) > .985) * smooth(-.35, -.05, d) * 200); return fadeEdge(im, 2)
     pool = smooth(.35, .9, 1 - np.abs(nn) * 2.6) * smooth(.15, .6, d) * (1 if el == 'flame' else .4); v = np.maximum(ck * (1.05 - r * .75), pool * (.85 - r * .5))
     im = paint(v * 1.0 - .02, el); return fadeEdge(halo(im, el, 5 * SS, .9, '#6a5cff' if el == 'star' else '#ff5a10'), 2)
 def bit(el, i):
@@ -226,12 +230,16 @@ def swirl(el):  # 예비 동작: 바깥에서 가운데로 빨려 드는 팔
     arm = np.cos((a + np.log(r + .06) * 2.1 + n * .5) * 5); w = smooth(.96, .30, r); d = (arm - .30 - r * .35) * 1.1 * w - smooth(.80, .98, r) * .6; d = np.maximum(d, (1 - r / .20) * 1.3)
     return fadeEdge(halo(paint(d, el), el, 7 * SS, .45, '#6a5cff' if el == 'star' else None), 2)
 
+def lamp(el):  # 바닥에 비치는 빛: 가운데 밝고 바깥은 옅은 세 겹
+    x, y = grid(128, 128); r = np.hypot(x - .5, y - .5) * 2; R = RAMP[el]; hot = hexs({'flame': '#ffd98a', 'water': '#c4f0ff', 'star': '#fff0b0'}[el]); far = hexs({'flame': '#ff6a1a', 'water': '#2b9bff', 'star': '#8a78ff'}[el]); im = np.zeros(r.shape + (4,))
+    im[..., :3] = mix(hot, far, smooth(.15, .62, r)[..., None]); im[..., 3] = (.40 * (1 - smooth(.04, .42, r)) + .22 * (1 - smooth(.34, .70, r)) + .12 * (1 - smooth(.62, 1.0, r))) * 255; return im
+
 def bake(el):
     A = np.zeros((H, W, 4), np.uint8)
     def put(x, y, im): im = down(im); A[y:y + im.shape[0], x:x + im.shape[1]] = im
     for f in range(8): put(f % 2 * 512, f // 2 * 144, stream(el, f)); put(f % 4 * 256, 576 + f // 4 * 256, burst(el, f))
     for f in range(6): put(f * 170, 1088, pillar(el, f)); put(f * 160, 1408, ball(el, f))
-    put(0, 1520, ring(el)); put(256, 1520, scar(el, False)); put(448, 1520, scar(el, True)); put(768, 1520, swirl(el))
+    put(0, 1520, ring(el)); put(256, 1520, scar(el, False)); put(448, 1520, scar(el, True)); put(768, 1520, swirl(el)); put(640, 1648, lamp(el))
     for i in range(4): put(640 + i % 2 * 64, 1520 + i // 2 * 64, bit(el, i))
     return Image.fromarray(A)
 
