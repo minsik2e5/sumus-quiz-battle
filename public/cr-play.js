@@ -85,7 +85,7 @@ const K = townPlay({
     if (cop()) for (const q of pings) { if (q.end > t) L.push({ x: q.x, z: q.z, t: '!', c: '#f0355f', e: '#fff', r: 1.25, edge: 1, blink: 1 }); }
     else { for (const j of p.jw || []) if (j[3] === 0 || j[3] === 2) L.push({ x: j[0], z: j[1], c: CR.TINT[j[2]], e: '#fff', r: carry() ? .55 : .85 }); (p.dens || []).forEach(([x, z]) => L.push({ x, z, t: '⛺', c: '#ff4f7f', e: '#fff', r: 1.3, edge: 1, blink: carry() })); } return { items: L };
   },
-  loaded(k) { if (!k.E) return; for (const i of [0, 1]) if (!WL[i].cr) { WL[i].cr = 1; WL[i].bud -= 8e3; WL[i].dr -= 10; } ready(); },   // 감옥·보석을 그릴 몫만큼 동네를 조금 덜 그림
+  loaded(k) { if (!k.E) return; for (const i of [0, 1]) if (!WL[i].cr) { WL[i].cr = 1; WL[i].bud -= 8e3; WL[i].dr -= 12; } ready(); },   // 감옥·보석을 그릴 몫만큼 동네를 조금 덜 그림
   place(p) { const on = (p.phase === 'play' || p.phase === 'break') && p.sub !== 'tut'; if (K.W) K.W.dens = on ? (p.dens || []).map(([x, z]) => ({ x, z })) : []; if (!ready() || Q.hold) return; Q.set(p, now(), on); },
   draw(X, p, t, T, dt) {
     if (!ready() || Q.hold) return; const me = K.me; for (const [id, w] of K.E.who) { const e = K.S.map.get(id); w.jailed = !!e && !!(e.f & 512); }
