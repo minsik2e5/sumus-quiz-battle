@@ -14,7 +14,7 @@
 .gift-egg-odds li.epic span{color:#6d28d9}
 .gift-egg-odds li.legend{background:linear-gradient(90deg,#fff6d8,#ffe9a8)}
 .gift-egg-odds li.legend span{color:#a15c00}
-.gift-egg-odds small{grid-column:1/-1;font-size:12px;line-height:1.5;color:#64748b;margin-top:4px}
+.gift-egg-odds small{grid-column:1/-1;font-size:12px;line-height:1.5;color:var(--text-mute-cool);margin-top:4px}
 .gift-coins-only[hidden]{display:none}
 
 /* 학생: 선물 상자에서 나온 알 */

@@ -2,7 +2,7 @@
    과 칩(고른 개수 + 진행 막대) 바로 아래에 그 과의 카드 하나: 머리(큰 개수 · 전체/비우기) · 진행 막대 ·
    20개씩 구간 칸(칸마다 채움 막대, 단어 학습은 ✓외운 수) · 접히는 직접 고르기(미리보기).
    시험은 아래 고정 바에 합계와 시작 버튼. 움직임은 transform/opacity만, 동작 줄이기에서는 끈다. */
-:root{--hp-green:#13a77d;--hp-deep:#087a56;--hp-soft:#effbf6;--hp-line:#e1e6ec;--hp-ink:#20332d;--hp-sub:#8b9994;--hp-warn:#c2410c}
+:root{--hp-green:#13a77d;--hp-deep:#087a56;--hp-soft:#effbf6;--hp-line:#e1e6ec;--hp-ink:#20332d;--hp-sub:var(--text-mute);--hp-warn:#c2410c}
 
 /* 과 칩 */
 .memorize-range-strip.hp-strip-v13127{background:none!important;padding-bottom:4px;margin-bottom:0}
@@ -17,7 +17,7 @@
 /* 카드 */
 .hp-card-v13127{margin-top:8px;padding:16px 14px 14px;border:1px solid #d6efe5;border-radius:24px;background:linear-gradient(180deg,#fff 0,#fbfefd 100%);box-shadow:0 12px 30px rgba(20,52,43,.07)}
 .hp-head-v13127{display:flex;align-items:flex-end;justify-content:space-between;gap:12px}
-.hp-title small{display:block;font-size:11px;font-weight:850;color:#55947e;letter-spacing:-.01em}
+.hp-title small{display:block;font-size:11px;font-weight:850;color:var(--text-green);letter-spacing:-.01em}
 .hp-title strong{display:flex;align-items:baseline;gap:5px;margin-top:3px;color:var(--hp-ink)}
 .hp-title strong b{font-size:30px;line-height:1;font-weight:900;letter-spacing:-.04em;color:var(--hp-deep);font-variant-numeric:tabular-nums}
 .hp-title strong span{font-size:13px;font-weight:750;color:var(--hp-sub)}
@@ -32,7 +32,7 @@
 .hp-tiles-v13127{display:grid;grid-template-columns:repeat(auto-fill,minmax(72px,1fr));gap:7px}
 .hp-tile-v13127{position:relative;overflow:hidden;min-height:58px;padding:8px 6px 11px;border:1px solid var(--hp-line);border-radius:15px;background:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;touch-action:manipulation;transition:transform .12s ease,border-color .15s ease,background .15s ease}
 .hp-tile-range{font-size:13px;font-weight:900;color:#3f4b5a;letter-spacing:-.03em;font-variant-numeric:tabular-nums}
-.hp-tile-count{font-size:10px;font-weight:800;color:#9aa4b2;font-variant-numeric:tabular-nums}
+.hp-tile-count{font-size:10px;font-weight:800;color:var(--text-mute-cool);font-variant-numeric:tabular-nums}
 .hp-tile-known{position:absolute;top:4px;right:5px;font-style:normal;font-size:9px;font-weight:900;color:#7c6ad8;letter-spacing:-.02em}
 .hp-tile-fill{position:absolute;left:8px;right:8px;bottom:5px;height:3px;border-radius:9px;background:#eef1f4;overflow:hidden}
 .hp-tile-fill i{display:block;height:100%;border-radius:inherit;background:var(--hp-green)}
@@ -63,11 +63,11 @@
 /* 시험: 아래 고정 바 */
 .exam-start-inline.hp-dock-v13127{position:sticky;bottom:calc(84px + env(safe-area-inset-bottom));z-index:12;padding:12px 12px 12px!important;border:1px solid #d6efe5;border-radius:22px!important;background:rgba(255,255,255,.95)!important;box-shadow:0 12px 34px rgba(20,52,43,.14)!important;backdrop-filter:blur(14px)}
 .hp-dock-v13127 p{margin:0 2px 9px!important;display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 8px;text-align:left!important;white-space:normal!important}
-.hp-dock-v13127 p span{font-size:10px!important;font-weight:850;color:#55947e}
+.hp-dock-v13127 p span{font-size:10px!important;font-weight:850;color:var(--text-green)}
 .hp-dock-v13127 p b{flex-basis:100%;font-size:15px;font-weight:900;color:var(--hp-deep);letter-spacing:-.03em;word-break:keep-all;font-variant-numeric:tabular-nums}
 .hp-dock-v13127 p em{flex-basis:100%;font-style:normal;font-size:11px;font-weight:800;color:var(--hp-warn)}
 .hp-dock-v13127.empty{border-color:var(--hp-line)}
-.hp-dock-v13127.empty p b{color:#9aa4b2}
+.hp-dock-v13127.empty p b{color:var(--text-mute-cool)}
 .hp-dock-v13127.over{border-color:#fdba8c;background:rgba(255,247,241,.96)!important}
 .hp-dock-v13127.over p b{color:var(--hp-warn)}
 

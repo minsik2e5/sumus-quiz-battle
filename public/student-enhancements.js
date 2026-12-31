@@ -16,21 +16,21 @@ function injectStyles() {
     .sumus-week-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:14px}
     .sumus-week-grid>div{padding:13px 10px;background:#fff;border:1px solid #eef0f3;border-radius:15px;text-align:center}
     .sumus-week-grid strong{display:block;font-size:18px;letter-spacing:-.4px}
-    .sumus-week-grid span{display:block;margin-top:4px;font-size:11px;color:#98a2b3}
+    .sumus-week-grid span{display:block;margin-top:4px;font-size:11px;color:var(--text-mute-cool)}
     .sumus-week-bar{margin-top:14px}
-    .sumus-week-bar .row{font-size:12px;color:#667085;margin-bottom:7px}
+    .sumus-week-bar .row{font-size:12px;color:var(--text-mute-cool);margin-bottom:7px}
     .sumus-week-bar .progress{height:8px}
     .sumus-focus-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px}
     .sumus-focus-card{border:1px solid #e7eaf0;background:#fff;border-radius:18px;padding:15px;text-align:left;min-height:116px;display:flex;flex-direction:column;gap:6px}
-    .sumus-focus-card .icon{width:19px;height:19px;color:#667085}
+    .sumus-focus-card .icon{width:19px;height:19px;color:var(--text-mute-cool)}
     .sumus-focus-card b{font-size:15px;line-height:1.3}
-    .sumus-focus-card p{font-size:12px;line-height:1.45;color:#98a2b3;margin:0}
+    .sumus-focus-card p{font-size:12px;line-height:1.45;color:var(--text-mute-cool);margin:0}
     .sumus-focus-card .tiny-action{margin-top:auto;color:#344054;font-weight:700;font-size:12px}
     .sumus-reward-card{margin-top:10px;padding:15px 16px;border-radius:18px;background:#f7f8fa;display:flex;align-items:center;gap:12px}
     .sumus-reward-orb{width:42px;height:42px;border-radius:14px;background:#fff;border:1px solid #eaecf0;display:grid;place-items:center;flex:none}
     .sumus-reward-card .grow{min-width:0}
     .sumus-reward-card b{display:block;font-size:14px}
-    .sumus-reward-card small{display:block;margin-top:3px;color:#98a2b3;font-size:11px}
+    .sumus-reward-card small{display:block;margin-top:3px;color:var(--text-mute-cool);font-size:11px}
     .sumus-due{color:#b54708!important}
     @media(max-width:360px){.sumus-week-grid{gap:6px}.sumus-week-grid>div{padding:11px 6px}.sumus-focus-grid{grid-template-columns:1fr}}
   `;

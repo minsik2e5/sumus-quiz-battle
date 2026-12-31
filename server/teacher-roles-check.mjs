@@ -12,7 +12,7 @@ import { createMutationCoordinator } from './mutation-coordinator.mjs';
 import { STATE_BUDGET_KB } from './perf-budget.mjs';
 import { PRUNE_RULES } from './autoclean.mjs';
 import {
-  TEACHER_ROUTES, teacherRoute, isAdmin, ADMIN_ONLY_MESSAGE, MUST_CHANGE_MESSAGE, TEACHER_LOG_MAX, TEACHER_LOG_VIEW,
+  TEACHER_ROUTES, teacherRoute, isAdmin, ADMIN_ONLY_MESSAGE, LEAD_ONLY_MESSAGE, MUST_CHANGE_MESSAGE, TEACHER_LOG_MAX, TEACHER_LOG_VIEW,
   recordTeacherAction, updateTeacherAccount, migrateTeacherAccounts
 } from './teacher-roles.mjs';
 
@@ -54,7 +54,7 @@ export async function runTeacherRolesChecks(assert, expectStatus) {
     for (const action of ['roster', 'attempt/x1']) assert(teacherRoute('GET', `/admin/exams/x1/${action}`), `V13.258 시험 운영 GET ${action}도 표에 있다`);
     for (const action of ['regrade', 'retry', 'extend']) assert(teacherRoute('POST', `/admin/exams/x1/${action}`)?.need === 'teacher', `V13.258 시험 운영 ${action}는 선생님 권한`);
     const admin = TEACHER_ROUTES.filter(r => r.need === 'admin').map(r => `${r.method} ${sample(r.match)}`);
-    for (const must of ['POST /teacher/accounts', 'PATCH /teacher/accounts/x1', 'POST /teacher/accounts/x1/password', 'GET /teacher/accounts', 'POST /vocab-import/commit', 'POST /teacher/storage-trim', 'POST /teacher/class-move', 'DELETE /students/x1'])
+    for (const must of ['POST /teacher/accounts', 'PATCH /teacher/accounts/x1', 'POST /teacher/accounts/x1/password', 'GET /teacher/accounts', 'POST /teacher/move-requests/decide', 'POST /teacher/storage-trim', 'DELETE /students/x1'])
       assert(admin.includes(must), `V13.258 관리자만: ${must}`);
     for (const [m, p] of [['PATCH', '/students/x1'], ['POST', '/students'], ['POST', '/exams'], ['POST', '/assignments'], ['POST', '/teacher/gifts'], ['POST', '/teacher/notice'], ['POST', '/teacher/party'], ['GET', '/teacher/records']])
       assert(teacherRoute(m, p)?.need === 'teacher', `V13.258 선생님도: ${m} ${p}`);
@@ -121,13 +121,14 @@ export async function runTeacherRolesChecks(assert, expectStatus) {
   assert(state.profiles.find(p => p.id === 'stu_w1').class_name === '중3', 'V13.258 맡은 학교 안 반 옮기기는 된다');
 
   /* ---------- 5. 권한별 허용 · 거부(표의 모든 요청) ---------- */
-  const adminOnly = TEACHER_ROUTES.filter(r => r.need === 'admin');
+  // V13.275 책임(lead) 줄은 일반 선생님에게는 관리자 줄처럼 막힌다. 책임 권한은 server/lead-check.mjs.
+  const adminOnly = TEACHER_ROUTES.filter(r => ['admin', 'lead'].includes(r.need));
   for (const route of adminOnly) {
     const copy = structuredClone(state);
     const error = await caught(() => call(copy, route.method, sample(route.match), {}, tToken));
-    assert(error?.status === 403 && error.message === ADMIN_ONLY_MESSAGE, `V13.258 선생님 권한은 막힘: ${route.method} ${sample(route.match)}`);
+    assert(error?.status === 403 && error.message === (route.need === 'lead' ? LEAD_ONLY_MESSAGE : ADMIN_ONLY_MESSAGE), `V13.258 선생님 권한은 막힘: ${route.method} ${sample(route.match)}`);
   }
-  for (const route of TEACHER_ROUTES.filter(r => r.need !== 'admin' && !(r.method === 'POST' && r.match === '/logout'))) {
+  for (const route of TEACHER_ROUTES.filter(r => !adminOnly.includes(r) && !(r.method === 'POST' && r.match === '/logout'))) {
     for (const [who, token] of [['선생님', tToken], ['관리자', ownerToken]]) {
       const copy = structuredClone(state);
       const error = await caught(() => call(copy, route.method, sample(route.match), {}, token));
@@ -137,7 +138,7 @@ export async function runTeacherRolesChecks(assert, expectStatus) {
   for (const route of adminOnly) {
     const copy = structuredClone(state);
     const error = await caught(() => call(copy, route.method, sample(route.match), {}, ownerToken));
-    assert(!error || error.message !== ADMIN_ONLY_MESSAGE, `V13.258 관리자는 쓸 수 있음: ${route.method} ${sample(route.match)}`);
+    assert(!error || ![ADMIN_ONLY_MESSAGE, LEAD_ONLY_MESSAGE].includes(error.message), `V13.258 관리자는 쓸 수 있음: ${route.method} ${sample(route.match)}`);
   }
   const unknown = await caught(() => service(structuredClone(state), 'POST', '/teacher/not-in-table', {}, tToken));
   assert(unknown?.status === 403 && unknown.message === ADMIN_ONLY_MESSAGE, 'V13.258 표에 없는 선생님 요청은 선생님 권한이면 막힌다');
@@ -223,7 +224,7 @@ export async function runTeacherRolesChecks(assert, expectStatus) {
   const worker = source('../cloudflare/worker.mjs'), node = source('./index.mjs');
   assert(worker.includes("url.pathname === '/api/login'") && node.includes("url.pathname === '/api/login'"), 'V13.258 선생님 로그인도 같은 /api/login 시도 제한(5분에 10번)을 쓴다');
   const ui = source('../public/modules/teacher.js'), admin = source('../public/modules/teacher-admin.js'), app = source('../public/app.js');
-  assert(ui.includes("['admin', '관리', 'cog']") && ui.includes("NAV.filter(([id]) => id !== 'admin' || isAdminTeacher(A))"), 'V13.258(V13.259 왼쪽 메뉴 5번째) "관리"는 관리자에게만');
+  assert(ui.includes("['admin', '관리', 'cog']") && ui.includes("NAV.filter(([id]) => id !== 'admin' || canManage(A))"), 'V13.258(V13.259 왼쪽 메뉴 5번째) "관리"는 관리자에게만(V13.275 책임은 일부 탭만)');
   assert(admin.includes('선생님 계정') && admin.includes('최근 기록') && admin.includes('/teacher/accounts') && admin.includes('끌 수 없음') && admin.includes('비밀번호 초기화'), 'V13.258 관리 화면: 선생님 계정 목록 · 끌 수 없음 · 비밀번호 초기화 · 최근 기록');
   assert(admin.includes('아이디 (영문 · 숫자)') && admin.includes('맡은 부와 학교') && admin.includes('처음 비밀번호'), 'V13.258 선생님 추가 창: 아이디 · 이름 · 권한 · 맡은 부와 학교 · 처음 비밀번호');
   assert(app.includes('must_change_password') && app.includes('mustChangePassword'), 'V13.258 처음 로그인하면 비밀번호 바꾸기 화면');

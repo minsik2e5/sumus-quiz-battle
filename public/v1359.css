@@ -1,5 +1,5 @@
 /* SUMUS VOCA V13.59 · tidy home, open-word yacha hits */
-.partner-tools .partner-shop b{color:#07815f;font-weight:900}
+.partner-tools .partner-shop b{color:var(--sumus-primary-deep);font-weight:900}
 .home-week-v1358>span b{color:#16241f}
 /* yacha match: my correct pick stays marked while the word is still open */
 .yb-answer.hit{background:#e6f8ef;box-shadow:0 0 0 2px #2fbf71 inset}
