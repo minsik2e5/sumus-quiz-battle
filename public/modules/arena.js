@@ -7,8 +7,9 @@ import { playSound, unlockSound, soundOn, preloadSound } from './sound.js';
 import { arenaSound, arenaHitSound, ARENA_SFX_KEYS, METEOR_HIT } from './arena-sfx.js';
 import { coinShower, countUp } from './celebrate.js';
 import { ELEMENTS, fxLite } from './battle-fx.js';
-import { ARENA, BEATS, INPUT, ROLE, DIR16, SK2, ZONES_MAX, TREE, createArena, fighter, dirCode, aimCode, petTree, cleanTree } from './arena-rules.js';
+import { ARENA, BEATS, INPUT, ROLE, DIR16, SK2, ZONES_MAX, TREE, createArena, fighter, dirCode, aimCode, petTree, cleanTree, EL_SKILLS } from './arena-rules.js';
 import { ARENA_ART } from './arena-art.js';
+import { uiGroup, loadArt, artUrl } from './arena-ui-art.js';
 import { openLive, liveClick, closeLive, keepReplay } from './arena-live.js';
 // V13.236 연습장(arena-practice.js) · 경기장 꾸미기(arena-deco.js). 화면만 붙이는 곳은 decoStage · decoMount · decoWin 세 군데.
 import { practiceClick, closePractice } from './arena-practice.js';
@@ -118,6 +119,8 @@ export function openArena(A, exit, opts = {}) {
     <main class="ar-main" id="ar-main"></main>
   </div>`;
   setBg('plaza');
+  // V13.283 대기실 · 스킬트리 그림 먼저, 다 받은 뒤 전투 버튼 그림(첫 화면이 밀리지 않게).
+  const el = app(); Promise.all([uiGroup(el, 'lobby'), uiGroup(el, 'tree')]).then(() => uiGroup(el, 'battle'));
   root().onclick = onClick;
   R.keys = onKey; R.keysUp = onKeyUp; R.vis = onVisibility;
   document.addEventListener('keydown', R.keys);
@@ -143,30 +146,20 @@ function setBg(name) {
 // V13.235 쿨타임 원형 게이지: 반쪽 원판 두 개(돌리기만) + 준비됨 반짝 링.
 const CD = id => `<i class="cd" id="ar-cd-${id}"><i><b></b></i><i><b></b></i></i><i class="rdy"></i>`;
 const artImg = (name, cls) => `<img class="${cls}" data-ar-art src="/assets/arena/${name}.webp" alt="" draggable="false" decoding="async">`;
-// V13.235 그림 67(버튼 · 조이스틱 · 이모트 · 아이콘): 그림이 있으면 같은 자리를 그림으로(없으면 CSS 버튼 그대로).
-const UI = name => ARENA_ART.has(name) ? `url(/assets/arena/${name}.webp)` : '';
-const UI_BTNS = [['atk', 'ui-btn-atk', 'ui-ico-atk'], ['skill', 'ui-btn-skill', ''], ['skill2', 'ui-btn-skill', ''], ['ult', 'ui-btn-ult', 'ui-ico-ult'], ['dodge', 'ui-btn-dodge', 'ui-ico-dodge'], ['swap', 'ui-btn-swap', 'ui-ico-swap']];
-function setIco(btn, url) {
-  if (!btn) return;
-  let ico = btn.querySelector(':scope > .ico');
-  if (!url) { btn.classList.remove('art-ico'); return; }
-  if (!ico) { ico = document.createElement('i'); ico.className = 'ico'; btn.prepend(ico); }
-  ico.style.setProperty('--ico', url); btn.classList.add('art-ico');
+// V13.283 UI 그림(그림 70 · 73): 바탕 · 조이스틱 · HUD · 판은 v13283.css가 그린다(arena-ui-art.js가 다 받으면 클래스 하나). 여기서는 펫마다 바뀌는 스킬 아이콘만.
+//   스킬 아이콘(ui-s2-<스킬 ②> · ui-ico-<스킬 ① 종류> · ui-el-<속성>)은 있는 그림으로 만든 것(docs/asset-requests/runner/build-skill-icons.mjs).
+function setIco(btn, name) {
+  if (!btn || btn._ico === name) return;
+  btn._ico = name; btn.classList.remove('art-ico');
+  loadArt(name).then(ok => {
+    if (!ok || btn._ico !== name) return;
+    let ico = btn.querySelector(':scope > .ico');
+    if (!ico) { ico = document.createElement('i'); ico.className = 'ico'; btn.prepend(ico); }
+    ico.style.setProperty('--ico', `url(${artUrl(name)})`); btn.classList.add('art-ico');
+  });
 }
-function uiArt() {
-  const pad = $('ar-pad'); if (!pad) return;
-  for (const [id, bg, ico] of UI_BTNS) {
-    const btn = pad.querySelector(`[data-btn="${id}"]`); if (!btn) continue;
-    if (UI(bg)) { btn.style.setProperty('--bg', UI(bg)); btn.classList.add('art-bg'); }
-    if (ico) setIco(btn, UI(ico));
-  }
-  for (const [name, v, cls] of [['ui-btn-press', '--press', 'art-press'], ['ui-btn-cd', '--cdimg', 'art-cd'], ['ui-btn-ready', '--ready', 'art-ready']]) if (UI(name)) { pad.style.setProperty(v, UI(name)); pad.classList.add(cls); }
-  const stick = $('ar-stick');
-  if (stick && UI('ui-stick-base')) { stick.style.setProperty('--bg', UI('ui-stick-base')); stick.classList.add('art-bg'); }
-  if (stick && UI('ui-stick-knob')) { stick.style.setProperty('--knob', UI('ui-stick-knob')); stick.classList.add('art-knob'); }
-  const play = $('ar-play');
-  if (play && UI('ui-btn-emote')) { play.style.setProperty('--emo', UI('ui-btn-emote')); play.classList.add('art-emo'); }
-}
+// 경기장 바닥 그림(한 장 100~190KB)은 이번 판 것만 VS 화면 동안 미리 받는다.
+const warmFloor = name => { loadArt(`floor-${name}`); uiGroup(app(), 'battle'); };
 function artGuard() { root()?.querySelectorAll('img[data-ar-art]').forEach(img => { img.removeAttribute('data-ar-art'); img.onerror = () => img.remove(); if (img.complete && !img.naturalWidth) img.remove(); }); }
 function closeAll() {
   if (!R) return;
@@ -316,6 +309,7 @@ function treePanel(pets) {
   return `<div class="ar-tree" style="--c1:${P.c1};--c2:${P.c2};--c3:${P.c3}">
     <div class="ar-tree-h">${petImg(key, p.form, 'ar-tree-pet')}<div><small>스킬트리 · ${esc(ELEMENTS[now.el]?.name || '')} · ${esc(ROLE[now.role].name)}</small><b>${esc(p.name || petName(key))} <em>Lv.${lv}</em></b></div>
       <span class="ar-tree-tabs" role="group" aria-label="스킬트리 볼 펫">${R.team.map(k => { const q = pets.find(x => x.key === k); return q ? `<button type="button" class="ar-ttab${k === key ? ' on' : ''}" data-ar="focus" data-key="${esc(k)}" aria-pressed="${k === key}">${petImg(k, q.form)}</button>` : ''; }).join('')}</span></div>
+    ${treeBoard(p, t, now)}
     <ol class="ar-floors">${[2, 1, 0].map(i => floor(t[i], i)).join('')}</ol>
     <div class="ar-preview" aria-live="polite"><b>미리보기</b>
       <span><small>체력</small>${num(now.hp)}${pct(now.hp, bare.hp)}</span><span><small>공격</small>${num(now.atk)}${pct(now.atk, bare.atk)}</span>
@@ -323,6 +317,17 @@ function treePanel(pets) {
       <span><small>② ${esc(now.skill2.name)}</small>${sec(now.skill2Cd)}초${pctLow(now.skill2Cd, bare.skill2Cd)}${now.s2pow > 1 ? `<i class="up">위력 +${Math.round((now.s2pow - 1) * 100)}%</i>` : ''}</span>
       <span class="ult"><small>필살기</small>${esc(now.ult)}${now.ult2 ? `<i class="up">${now.ult2 === 'ring' ? '둘레 큰 원' : '긴 일직선'}</i>` : ''}</span></div>
   </div>`;
+}
+// V13.283 스킬트리 그림판(그림 73): 나무 그림의 빈 구멍 6개에 가지 A · B를 놓는다. 꼭대기는 내 펫, 뿌리는 레벨. 누르면 아래 칸과 똑같이 고른다.
+//   그림을 다 받았을 때만 보인다(.u-tree). 설명 · 읽어 주기는 아래 칸이 그대로 맡으므로 그림판은 읽어 주기에서 뺀다.
+function treeBoard(p, t, now) {
+  const key = p.key, s2 = name => (EL_SKILLS[now.el] || []).find(k => name.startsWith(k.name))?.id;
+  const icon = (i, n, x) => i === 0 ? (n ? `ui-el-${now.el}` : `ui-ico-${now.skill.kind}`) : i === 1 ? `ui-s2-${s2((n ? x.b : x.a).name)}` : n ? 'ui-ico-boost' : 'ui2-ico-ult';
+  const node = (x, i, n) => {
+    const name = icon(i, n, x), on = x.open && x.pick === n;
+    return `<button type="button" tabindex="-1" class="ar-node b${n}${on ? ' on' : ''}${x.open ? '' : ' lock'}" style="--i:${i}" data-ar="tree" data-key="${esc(key)}" data-l="${i}" data-b="${n}" ${x.open ? '' : 'disabled'}><i class="nd">${x.open && ARENA_ART.has(name) ? `<i class="ico" style="--ico:url(${artUrl(name)})"></i>` : ''}<em>${n ? 'B' : 'A'}</em></i><b>${x.open ? esc((n ? x.b : x.a).name) : `Lv.${x.lv}`}</b></button>${on ? `<i class="ar-flow b${n}" style="--i:${i}"></i>` : ''}`;
+  };
+  return `<div class="ar-board" aria-hidden="true"><i class="ar-flow up"></i>${t.map((x, i) => node(x, i, 0) + node(x, i, 1)).join('')}<span class="ar-crown">${petImg(key, p.form)}</span><span class="ar-root"><small>Lv.</small>${num(p.level)}</span></div>`;
 }
 function lobby(again = false, keep = false) {
   R.playing = false;
@@ -341,15 +346,15 @@ function lobby(again = false, keep = false) {
     <div class="ar-card ar-entry">
       <h3 class="ar-sub">내 팀 <small>순서대로 나가요 · 눌러서 스킬트리</small></h3>
       <div class="ar-slots">${[0, 1, 2].map(slot).join('')}</div>
-      <button type="button" class="yl-cta ar-go" data-ar="start" ${off}>${!pets.length ? '펫을 먼저 키워 주세요' : paid ? '대전 시작!' : '연습 판 시작'}${pets.length && paid ? `<small>입장권 ${num(tickets)}</small>` : ''}</button>
+      <button type="button" class="yl-cta ar-go" data-ar="start" ${off}>${!pets.length ? '펫을 먼저 키워 주세요' : paid ? '대전 시작!' : '연습 판 시작'}${pets.length && paid ? `<small><i class="u2 ticket"></i>입장권 ${num(tickets)}</small>` : ''}</button>
       <p class="ar-words">${paid ? `코인 판 · 이기면 ${coin()}${ARENA.COINS.win} · 오늘 ${num(left)}판 남음` : left <= 0 ? `오늘 코인 판(${ARENA.DAILY}판)을 다 썼어요. 연습 판은 계속 돼요` : `입장권이 없어서 연습 판이에요. <b>단어 연습을 끝까지 풀면 입장권</b>을 받아요`}</p>
     </div>
     <div class="ar-extra">
-      <button type="button" class="ar-extra-btn live" data-ar="live" ${off}><b>친구 대전</b><small>같은 학년 · 방 코드</small></button>
-      <button type="button" class="ar-extra-btn prac" data-ar="pr-open" ${off}><b>연습장</b><small>허수아비 · 보상 없음</small></button>
-      <button type="button" class="ar-extra-btn deco" data-ar="dc-open"><b>꾸미기</b><small>${num(v.deco?.wins || 0)}승 · 이기면 열려요</small></button>
+      <button type="button" class="ar-extra-btn live" data-ar="live" ${off}><i class="u2 emote"></i><b>친구 대전</b><small>같은 학년 · 방 코드</small></button>
+      <button type="button" class="ar-extra-btn prac" data-ar="pr-open" ${off}><i class="u2 practice"></i><b>연습장</b><small>허수아비 · 보상 없음</small></button>
+      <button type="button" class="ar-extra-btn deco" data-ar="dc-open"><i class="u2 deco"></i><b>꾸미기</b><small>${num(v.deco?.wins || 0)}승 · 이기면 열려요</small></button>
     </div>
-    <div class="ar-recs"><div><small>승리</small><b>${num(v.wins || 0)}</b></div><div><small>연승</small><b>${num(v.streak || 0)}<small> / 최고 ${num(v.best_streak || 0)}</small></b></div><div><small>입장권</small><b>${num(tickets)}<small> / ${num(ARENA.TICKETS_MAX)}</small></b></div></div>
+    <div class="ar-recs"><div><small>승리</small><b>${num(v.wins || 0)}</b></div><div><small>연승</small><b>${num(v.streak || 0)}<small> / 최고 ${num(v.best_streak || 0)}</small></b></div><div><small><i class="u2 ticket"></i>입장권</small><b>${num(tickets)}<small> / ${num(ARENA.TICKETS_MAX)}</small></b></div></div>
     <details class="ar-card ar-help"${R.helpOpen ? ' open' : ''}>
       <summary><i aria-hidden="true">i</i>싸우는 방법 · 조준 방식<small>${esc(AIM_MODES.find(m => m[0] === R.aim)?.[1] || '')}</small></summary>
       <ol class="ar-rules">
@@ -420,7 +425,7 @@ async function rankClaim(button) {
 
 /* ---------- VS ---------- */
 async function vs(r) {
-  setBg(decoBgOf(r)); // V13.236 고른 경기장(무작위면 예전처럼 seed % 3)
+  setBg(decoBgOf(r)); warmFloor(curBg); // V13.236 고른 경기장(무작위면 예전처럼 seed % 3)
   if (r.multi) return vsMulti(r);
   const side = (who, name, team) => `<div class="ar-vs-side ${who}"><b>${esc(name)}</b><div>${team.map((f, n) => `<span style="--i:${n}">${petImg(f.key, f.form)}<small>Lv.${f.level}</small>${elTag(f.el)}</span>`).join('')}</div></div>`;
   main(`<section class="ar-vs" id="ar-vs"><div class="ar-vs-bg"></div><div class="ar-vs-art"></div>
@@ -460,7 +465,7 @@ function field() {
   const cut = `<div class="fx2 fx2-cut ar-cut" id="ar-cut" aria-hidden="true"><div class="fx2-cut-dim"></div><div class="fx2-cut-band"><div class="fx2-cut-lines"></div><div class="fx2-cut-pet" id="ar-cut-pet"></div><div class="fx2-cut-text"><small id="ar-cut-who"></small><b id="ar-cut-name"></b><em></em></div></div>${Array.from({ length: 7 }, (_, i) => `<i class="ar-cut-star" style="left:${12 + i * 12}%;top:${26 + (i * 37) % 44}%">✦</i>`).join('')}</div><div class="fx2 fx2-wash ar-wash" id="ar-wash" aria-hidden="true"></div>`;
   return `<section class="ar-play cam${R.multi ? ' multi' : ''}" id="ar-play">
     <div class="ar-field yb-arena cv cam" id="ar-field">
-      <div class="ar-world" id="ar-world" aria-hidden="true"><canvas class="ar-ground" id="ar-ground"></canvas><div class="ar-ring" aria-hidden="true"></div></div>
+      <div class="ar-world" id="ar-world" aria-hidden="true"><canvas class="ar-ground" id="ar-ground"></canvas><div class="ar-ring" aria-hidden="true"></div></div><div class="ar-dim" aria-hidden="true"></div>
       <canvas class="ar-cv" id="ar-cv" aria-hidden="true"></canvas>
       ${cut}
       ${mons}
@@ -475,12 +480,12 @@ function field() {
     <div class="ar-pad fan" id="ar-pad">
       <div class="ar-stick" id="ar-stick" aria-label="움직이기"><i id="ar-knob"></i></div>
       <div class="ar-btns">
-        <button type="button" class="ar-btn swap" data-btn="swap" aria-label="교체"><b>🔄</b><small>교체</small>${CD('swap')}</button>
-        <button type="button" class="ar-btn dodge" data-btn="dodge" aria-label="회피"><b>💨</b><small>회피</small>${CD('dodge')}</button>
-        <button type="button" class="ar-btn ult" data-btn="ult" id="ar-ult" aria-label="필살기">${artImg('ult-icon', 'ar-ult-ico')}<b class="ar-ult-txt">필살</b><svg viewBox="0 0 36 36" aria-hidden="true"><circle cx="18" cy="18" r="16" pathLength="100" id="ar-ult-ring"/></svg></button>
+        <button type="button" class="ar-btn swap" data-btn="swap" aria-label="교체"><i class="ui"></i><b>🔄</b><small>교체</small>${CD('swap')}</button>
+        <button type="button" class="ar-btn dodge" data-btn="dodge" aria-label="회피"><i class="ui"></i><b>💨</b><small>회피</small>${CD('dodge')}</button>
+        <button type="button" class="ar-btn ult" data-btn="ult" id="ar-ult" aria-label="필살기"><i class="base"></i><i class="ui"></i>${artImg('ult-icon', 'ar-ult-ico')}<b class="ar-ult-txt">필살</b><svg viewBox="0 0 36 36" aria-hidden="true"><circle cx="18" cy="18" r="16" pathLength="100" id="ar-ult-ring"/></svg></button>
         <button type="button" class="ar-btn skill2" data-btn="skill2" id="ar-skill2" aria-label="스킬 2"><b id="ar-skill2-ico">🌀</b><small id="ar-skill2-name">스킬 2</small>${CD('skill2')}</button>
         <button type="button" class="ar-btn skill" data-btn="skill" id="ar-skill" aria-label="스킬 1"><b id="ar-skill-ico">✨</b><small id="ar-skill-name">스킬</small>${CD('skill')}</button>
-        <button type="button" class="ar-btn atk" data-btn="atk" aria-label="공격"><b>👊</b><small>공격</small></button>
+        <button type="button" class="ar-btn atk" data-btn="atk" aria-label="공격"><i class="ui"></i><b>👊</b><small>공격</small></button>
       </div>
     </div>
   </section>`;
@@ -507,7 +512,7 @@ function play(r) {
   R.sim = R.live?.sim || createArena({ seed: r.seed, me: R.teams.me, foe: R.teams.foe, foeLevel: r.foe_level });
   Object.assign(R, { inputs: [], queue: [], dir: 0, sentDir: 0, holdAtk: false, keyDown: new Set(), playing: true, paused: false, pausedMs: 0, started: false });
   app()?.classList.add('playing');
-  main(field()); artGuard(); uiArt();
+  main(field()); artGuard(); uiGroup(app(), 'battle');
   R.slots = null; R.dummy = null;
   // V13.238 캔버스 무대: 경기장 칸이 생긴 뒤 한 번. 판이 끝나 칸이 사라지면 무대도 스스로 멈춘다.
   R.stage = R.stageMod?.createStage($('ar-field'), stageHost()) || null;
@@ -583,7 +588,7 @@ function warmList() {
     if (who === 'me') list.push(['text', '다음 공격 2배!', `tag2|${t.el}`]);
   }
   for (const st of ['atk', 'me', 'crit', 'ult', 'ultcrit', 'poison']) list.push(['num', st, 'star']);
-  for (const el of els) list.push(['num', 'skill', el]);
+  for (const el of els) list.push(['num', 'skill', el], ...['glow', 'burst', 'streak', 'shot', 'beam', 'slash', 'star', 'core'].map(k => ['fx', el, k]));
   return list;
 }
 // 저사양: 무대 품질이 '낮음' 이하면 가벼운 연출(.ar-lite: 버튼 빛 번짐 끔 · 스킬 조각 4개). 단계는 무대가 프레임을 보고 자동으로 내리고 7일 기억한다
@@ -679,12 +684,13 @@ function drawMon(who) {
     const k = R.teams.me[s.idx].skill, n = $('ar-skill-name'), ico = $('ar-skill-ico');
     if (n) n.textContent = k.name;
     if (ico) ico.textContent = { burst: '✨', boost: '💪', poison: '☠️', guard: '🛡️' }[k.kind] || '✨';
-    setIco($('ar-skill'), UI(`ui-ico-${k.kind}`));
+    setIco($('ar-skill'), `ui-ico-${k.kind}`);
+    $('ar-pad')?.style.setProperty('--el', pal(R.teams.me[s.idx].el).c1);
     $('ar-skill')?.style.setProperty('--c1', pal(R.teams.me[s.idx].el).c1);
     const k2 = R.teams.me[s.idx].skill2, n2 = $('ar-skill2-name'), i2 = $('ar-skill2-ico');
     if (n2) n2.textContent = k2.name;
     if (i2) i2.textContent = k2.icon || '🌀';
-    setIco($('ar-skill2'), UI(`ui-s2-${k2.id}`));
+    setIco($('ar-skill2'), `ui-s2-${k2.id}`);
     $('ar-skill2')?.style.setProperty('--c1', pal(R.teams.me[s.idx].el).c2);
   }
 }
@@ -859,6 +865,10 @@ function cutin(e) {
     { transform: 'translateX(0) skewY(-5deg) scale(1.03)', opacity: 1, offset: .78, easing: 'cubic-bezier(.6,0,.9,.35)' },
     { transform: `translateX(${to}) skewY(-5deg)`, opacity: 0 }
   ], { duration: 950, easing: 'linear' });
+  // V13.283 띠 안의 바람 줄이 빠르게 흐르고(transform만), 이름은 쿵 박힌다.
+  const sgn = e.who === 'me' ? -1 : 1;
+  run(box.querySelector('.fx2-cut-lines'), [{ transform: `translateX(${sgn * 34}%)` }, { transform: `translateX(${-sgn * 34}%)` }], { duration: 950, easing: 'linear' });
+  run(name, [{ transform: 'scale(2.1)', opacity: 0 }, { transform: 'scale(2.1)', opacity: 0, offset: .16 }, { transform: 'scale(.94)', opacity: 1, offset: .3 }, { transform: 'scale(1)', opacity: 1, offset: .38 }, { transform: 'scale(1.04)', opacity: 1 }], { duration: 950 });
   run(box.querySelector('.fx2-cut-dim'), [{ opacity: 0 }, { opacity: 1, offset: .2 }, { opacity: 1, offset: .78 }, { opacity: 0 }], { duration: 950 });
   run(pet, [{ transform: 'translateX(-30px) scale(.8)' }, { transform: 'translateX(0) scale(1.08)', offset: .25 }, { transform: 'translateX(8px) scale(1.12)' }], { duration: 950, easing: 'ease-out' });
   // 영웅 이상: 반짝이(미리 만든 7개 중 저사양은 2개) · 전설 이상: 경기장이 속성 색으로 물든다.
@@ -916,11 +926,13 @@ function novaFx(e) {
 function attack(e) {
   const from = px(e.x, e.y);
   stage()?.pose(e.who, 'attack', 300);
+  stage()?.lunge(e.who, e.nx || 0, e.ny || 0, e.shape === 'claw' || e.shape === 'dash' ? 'melee' : 'shoot');
   if (e.shape === 'claw') { slash(from, e.nx, e.ny, e.el); sfx(atkSfx(e.el), { rate: 1.15 }); return; }
   if (e.shape === 'dash') { stage()?.speedLines(from, e.el); sfx('swoosh'); return; }
   if (e.shape === 'quake' || e.shape === 'nova') { sfx('smash', { rate: 1.3 }); return; }
   if (e.shape === 'trap') { sfx('stamp'); return; }
   if (e.shape === 'hook') { sfx('swoosh', { rate: .8 }); return; }
+  if (e.nx || e.ny) stage()?.muzzle(from, e.nx || 0, e.ny || 0, e.el); // 쏘는 순간 앞쪽 빛
   sfx(atkSfx(e.el), { rate: e.e === 'skill' ? .85 : 1.1 });
 }
 const atkSfx = el => el === 'leaf' ? 'atk-leaf' : el === 'wind' ? 'atk-wind' : 'atk-star';
@@ -936,9 +948,11 @@ function hurt(e) {
   if (!poison) {
     if (near) hitStop(stop);
     flash(e.who);
-    const dir = e.who === 'me' ? 1 : -1;
+    // V13.283 때린 쪽 반대로 밀리는 움찔(전에는 늘 정해진 쪽) + 맞은 자리 섬광(평타 · 스킬 · 필살 크기 다름)
+    const by = R.cur[e.by] || R.cur[e.who === 'me' ? 'foe' : 'me'], ax = e.x - (by?.x ?? e.x), ay = e.y - (by?.y ?? e.y), al = Math.hypot(ax, ay) || 1, dir = al > 1 ? ax / al : e.who === 'me' ? 1 : -1, dirY = al > 1 ? ay / al * .7 : 0;
+    if (!e.tick || R.numN % 2) stage()?.hit(px(e.x, e.y - 5), e.el, e.kind === 'ult' ? 3 : e.kind === 'atk' || e.tick ? 1 : 2);
     // 움찔은 멈춤이 끝난 뒤에(멈춤 동안은 섬광만).
-    later(() => stage()?.recoil(e.who, dir), near ? stop : 0);
+    later(() => stage()?.recoil(e.who, dir, dirY), near ? stop : 0);
     if (near) stage()?.pose(e.who, 'hurt', 300);
   }
   dmgNum(e);
@@ -1007,6 +1021,8 @@ function skill2Fx(e) {
   const at = px(e.x, e.y);
   stage()?.pose(e.who, 'attack', 400);
   const id = e.id;
+  stage()?.lunge(e.who, e.nx || 0, e.ny || 0, id === 'gale' ? 'melee' : 'shoot');
+  if (id === 'spear' || id === 'darts' || id === 'boulder') stage()?.muzzle(at, e.nx || 0, e.ny || 0, e.el);
   if (id === 'breath') { arenaSound('breath'); later(() => stage()?.scorch(px(e.x + e.nx * 16, e.y + e.ny * 16)), 300); return; }
   if (id === 'meteor') { stage()?.meteorfall(px(e.tx, e.ty), e.warn * ARENA.TICK_MS + 60); arenaSound('meteor', { at: Math.max(0, e.warn * ARENA.TICK_MS / 1000 - METEOR_HIT) }); return; }
   if (id === 'jet' || id === 'vine' || id === 'chain') { bits('charge', at, 4, 14, 260, e.el); sfx(id === 'chain' ? 'hit-star' : 'swoosh', { rate: id === 'jet' ? .7 : 1.3 }); return; }
@@ -1031,8 +1047,8 @@ function streamFx(e) {
 }
 function meteorBoom(e) {
   const at = px(e.x, e.y);
-  quake(at, 'flame', true);
-  ring(at, 'flame', e.r);
+  stage()?.blast(at, 'flame', e.r / 100 * geo().w);
+  nextFrame(() => { quake(at, 'flame', true); stage()?.impact(at, 'flame', 3); });
   nextFrame(() => bits('ember', at, 8, 60, 640, 'flame'));
   shakeField(true); zoomAt(at, 0.06, 480); sfx('smash'); // 쾅은 떨어지기 시작할 때 낸 ar-meteor 안에 있다(때를 맞춤).
   if (R.cur.me && Math.abs(R.cur.me.x - e.x) < e.r + 5 && Math.abs(R.cur.me.y - e.y) < e.r + 5) buzz([30, 20, 40]);

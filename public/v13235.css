@@ -1,7 +1,7 @@
 /* V13.235 펫 아레나: 오른쪽 버튼 · 조이스틱 · 이모트를 게임다운 버튼으로 + 혼자 판 렉 줄이기.
    버튼: 금속 테두리(padding-box · border-box 두 겹 그라디언트) · 보석 바탕 · 윗면 반짝임(::after) · 아래 두께(그림자, 정적) ·
    누름(transform만) · 쿨타임 원형 게이지(반쪽 원판 두 개를 rotate만) · 준비됨 빛(::before, opacity · scale만).
-   그림 67이 오면(ARENA_ART: ui-btn-* · ui-ico-* · ui-s2-* · ui-stick-*) 같은 자리가 그림으로 바뀐다(.art-bg · .art-ico).
+   그림(주문서 70 · 73)은 v13283.css가 같은 자리에 얹는다(다 받아졌을 때만). 여기는 그림이 없을 때 보이는 완성된 모양이다.
    렉 방지: 움직이는 것은 모두 transform · opacity. 그라디언트 · 그림자는 정적(애니메이션하지 않는다). 글자 · 숫자는 앱이 쓴다. */
 
 /* ---------- 버튼 바탕 ---------- */
@@ -72,23 +72,6 @@
   background:linear-gradient(180deg,#ffffff,#e2e8f0) padding-box,linear-gradient(160deg,#fff7cf,#d6a73a 45%,#8a5a10) border-box;
   box-shadow:0 3px 0 rgba(15,23,42,.55),0 5px 10px rgba(0,0,0,.3);transition:transform .07s}
 .ar-play-emo .yb-emote:active{transform:translateY(2px) scale(.92)}
-
-/* ---------- 그림 67이 오면: 같은 자리를 그림으로(바탕 · 아이콘) ---------- */
-.ar-btn.art-bg{border-color:transparent;background:var(--bg) center/100% 100% no-repeat;box-shadow:0 7px 12px rgba(0,0,0,.4)}
-.ar-btn.art-bg::after{display:none}
-.ar-btn .ico{position:relative;z-index:1;display:block;width:62%;height:62%;background:var(--ico) center/contain no-repeat}
-.ar-btn.art-ico>b{display:none}
-.ar-btn.ult.art-ico .ar-ult-ico,.ar-btn.ult.art-ico .ar-ult-txt{display:none}
-.ar-btn.wait .ico{opacity:.6}
-.ar-stick.art-bg{border-color:transparent;background:var(--bg) center/100% 100% no-repeat;box-shadow:0 8px 14px rgba(0,0,0,.35)}
-.ar-stick.art-bg::before{display:none}
-.ar-stick.art-knob i{border-color:transparent;background:var(--knob) center/100% 100% no-repeat;box-shadow:none}
-.ar-stick.art-knob i::after{display:none}
-.ar-play.art-emo .ar-play-emo .yb-emote{border-color:transparent;background:var(--emo) center/100% 100% no-repeat}
-.ar-pad.art-ready .ar-btn::before{inset:-12px;background:var(--ready) center/100% 100% no-repeat}
-.ar-pad.art-press .ar-btn.art-bg.down::after{display:block;inset:0;left:0;right:0;top:0;height:auto;border-radius:50%;background:var(--press) center/100% 100% no-repeat;opacity:1}
-.ar-pad.art-cd .ar-btn .cd>i>b{background:var(--cdimg) 0 50%/200% 100% no-repeat}
-.ar-pad.art-cd .ar-btn .cd>i:last-child>b{background-position:100% 50%}
 
 /* 저사양(.ar-lite): 바깥 그림자만 줄인다(모양 · 테두리 · 게이지는 그대로) */
 .ar-lite .ar-btn{box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.28),0 4px 0 var(--lip)}
