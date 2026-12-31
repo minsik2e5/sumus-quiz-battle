@@ -31,6 +31,7 @@ export const POOL_MAX = { bits: 160, sparks: 320, glows: 300, smoke: 96, debris:
 export const LIST_MAX = { fx: 24, rings: 18, nums: 24, texts: 12, ghosts: 8 };
 export const SCAR_CAP = 36;
 const TIER_KEY = 'sumus-arena-tier2', TIER_DAYS = 7, TIER_CHECK_MS = 1000, SLOW_MS = 20;
+const SLOW_MAT = 4.5;
 // V13.240 ②단계: 경기장(#ar-field)이 화면 전체라 캔버스도 경기장과 같은 크기(여백 없음). 위 HUD · 아래 버튼은 그 위에 겹친다.
 const PAD = { l: 0, t: 0, r: 0, b: 0 };
 // V13.240 위에서 비스듬히 내려다보는 시점 · 카메라(구성안 3-1 · 3-2).
@@ -176,13 +177,13 @@ export function createStage(field, host) {
     return e;
   }
   // V13.286 그림을 다듬는 일(펫 그림 만들기)은 한 번에 하나씩: 한꺼번에 도착해도 한 프레임에 몰리지 않게. 지금 싸우는 펫(jobs)이 먼저, 다음 순서 펫(later)은 천천히.
-  const jobs = [], later = []; let jobT = 0;
+  const jobs = [], later = []; let jobT = 0, busy = false; // busy: 바로 앞 화면에 준비 작업이 끼었다
   const JOB_GAP = 34, next = () => { clearTimeout(jobT); jobT = jobs.length ? setTimeout(pump, 18) : later.length ? setTimeout(pump, JOB_GAP) : 0; };
-  const pump = () => { const f = jobs.shift() || later.shift(); if (f) f(); next(); };
+  const pump = () => { const f = jobs.shift() || later.shift(); if (f) { busy = true; f(); } next(); };
   const job = (fn, slow = false) => { (slow ? later : jobs).push(fn); if (!jobT || !slow) { clearTimeout(jobT); jobT = setTimeout(pump, slow ? JOB_GAP : 0); } };
   // V13.286 미리 올리기: 사파리는 그림을 캔버스에 처음 찍는 순간 그래픽 메모리로 올리느라 멈칫한다. 만들어 둔 그림을 카운트다운 동안 한 점 크기 · 안 보이게 한 번씩 찍어 둔다.
   const upQ = [], keep = c => { if (!stats.fightAt && c) upQ.push(c); return c; };
-  function upload(n) { ctx.globalAlpha = .004; ctx.imageSmoothingEnabled = false; while (n-- > 0 && upQ.length) { const c = upQ.shift(); if (c.width) ctx.drawImage(c, 0, 0, 1, 1); stats.uploads = (stats.uploads || 0) + 1; } ctx.imageSmoothingEnabled = true; ctx.globalAlpha = 1; }
+  function upload(n) { busy = true; ctx.globalAlpha = .004; ctx.imageSmoothingEnabled = false; while (n-- > 0 && upQ.length) { const c = upQ.shift(); if (c.width) ctx.drawImage(c, 0, 0, 1, 1); stats.uploads = (stats.uploads || 0) + 1; } ctx.imageSmoothingEnabled = true; ctx.globalAlpha = 1; }
   const whenImg = (src, fn) => { const e = image(src); if (!e || e.bad) return; if (e.ok) fn(e.img); else e.wait.push(() => fn(e.img)); };
   // 그림 66 · 71 · 연습장 허수아비: ARENA_ART에 이름이 있을 때만 요청(없는 그림을 묻지 않는다).
   const artReady = name => { if (!ARENA_ART.has(name)) return null; const e = floorImage(`/assets/arena/${name}.webp`); if (!e?.ok) return null; if (!e.kept) { e.kept = true; keep(e.img); } return e.img; };
@@ -195,8 +196,11 @@ export function createStage(field, host) {
   //   V13.286 그림 풀기는 다른 줄에서(ImageBitmap), 다듬고 나면 바로 버린다. 안 되는 브라우저는 예전처럼.
   const matImg = (src, fn) => typeof createImageBitmap === 'function' ? artBitmap(src).then(b => dead ? b.close() : fn(b)).catch(() => {}) : whenImg(src, fn);
   for (const k of Object.keys(MATS)) if (ARENA_ART.has('mat-' + k)) matImg(`/assets/arena/mat-${k}.webp`, im => matQ.push([k, im]));
+  //   V13.286 재료 한 장을 다듬는 시간(순수 계산)의 가운데 값으로 폰 빠르기를 잰다. 한 번뿐인 멈춤에는 흔들리지 않는다.
+  const matMs = [];
   function matStep() {
     if (!matQ.length) return false;
+    const began = performance.now();
     const [k, im] = matQ.shift(), q = Math.min(1, (MAT_MAX[k] || 256) / Math.max(im.width, im.height)), w = Math.round(im.width * q), h = Math.round(im.height * q);
     // 바닥 자국(mul, 흰 배경) 그림은 투명 캔버스에 굽기 위해 한 번만 "어두운 정도 → 투명도"로 바꾼다(그 뒤로는 픽셀 계산 없음).
     //   빛(add, 검은 배경) 그림은 "밝기 → 투명도"로: 캔버스가 투명이라(DOM 경기장 그림 위) 더하기로 그려도 검은 네모가 생기지 않게.
@@ -214,7 +218,7 @@ export function createStage(field, host) {
     c.getContext('2d').drawImage(from, 0, 0, fw, fh, 0, 0, w, h);
     // 그 재료로 만든 색 그림만 버린다(전에는 전부 버려 미리 만든 것이 헛일이었다).
     c.nb = inkBox(c); keep(mat[k] = c); im.close?.(); for (const key of [...tintCache.keys()]) if (key.startsWith(k + '|')) tintCache.delete(key); bitSpr.clear(); fxArt?.clear();
-    return true;
+    matMs.push(performance.now() - began); return true;
   }
   // V13.286 그림이 있는 칸(투명한 여백 빼고, 그림 칸 단위): 여백까지 칠하지 않게 이 칸만 찍는다. 보이는 모습은 같다. 그림마다 한 번 64칸으로 줄여 잰다.
   function inkBox(c) {
@@ -637,7 +641,7 @@ export function createStage(field, host) {
   const stopFx = ms => { if (!reduced() && ms > 0) stopT = Math.max(stopT, ms / 1000); };
 
   /* ---------- 사건 연출(지금 DOM 효과 1:1) ---------- */
-  fxArt = createFxArt({ keep, inked, inkBox, ctx, mat, mk, tint, pal, rgb: hexRgb, scale: () => S, lite, addFx, addRing, addSparks, addGlow, addSmoke, addDebris, addBit, art: n => artReady(n), tilt: VIEW.tilt, dim: () => { if (!still) dimEl?.animate?.([{ opacity: 0 }, { opacity: 1, offset: .12 }, { opacity: 1, offset: .6 }, { opacity: 0 }], { duration: 950 }); }, stamp: (k, at, w, h, a) => stamp(k, at.x, at.y, w, h, k === 'leaf' || k === 'petal' ? rnd() * TAU : rr(-.5, .5), a, k === 'crater' ? 2 : 1) });
+  fxArt = createFxArt({ bare: () => tier === 0, keep, inked, inkBox, ctx, mat, mk, tint, pal, rgb: hexRgb, scale: () => S, lite, addFx, addRing, addSparks, addGlow, addSmoke, addDebris, addBit, art: n => artReady(n), tilt: VIEW.tilt, dim: () => { if (!still) dimEl?.animate?.([{ opacity: 0 }, { opacity: 1, offset: .12 }, { opacity: 1, offset: .6 }, { opacity: 0 }], { duration: 950 }); }, stamp: (k, at, w, h, a) => stamp(k, at.x, at.y, w, h, k === 'leaf' || k === 'petal' ? rnd() * TAU : rr(-.5, .5), a, k === 'crater' ? 2 : 1) });
   const api = {
     stats, get tier() { return tier; },
     px: (x, y) => ({ x: x / 100 * GW, y: y / 100 * GH }),
@@ -1295,16 +1299,19 @@ export function createStage(field, host) {
   let lastMild = false, lastHard = false;
   function autoTier() {
     const log = frameLog; frameLog = [];
-    if (!log.length || document.hidden) return;
+    if (document.hidden) return;
+    // 싸움 전에는 화면이 늦은 것이 아니라 폰의 계산 빠르기로 정한다: 재료 한 장에 SLOW_MAT ms 넘게 걸리는 폰(이 컴퓨터를 3.5배 느리게 한 정도)만 미리 내린다.
+    //   싸움 도중에 내리면 그 순간이 끊긴다. 빠른 폰이 판을 여는 순간 한 번 멈춘 것으로는 내려가지 않는다.
+    const early = !stats.fightAt && matMs.length >= 12 && [...matMs].sort((a, b) => a - b)[matMs.length >> 1] > SLOW_MAT;
+    if (early && auto && tier > 1) return setTier(1);
+    if (!log.length) return;
     const slow = log.filter(d => d > SLOW_MS).length / log.length;
     stats.lastSlow = Math.round(slow * 100); stats.lastAvg = Math.round(log.reduce((a, b) => a + b, 0) / log.length * 10) / 10;
     // 1초마다 본다. 한 번 크게 느리면(30%↑) 바로, 조금 느리면(15%↑) 두 번 이어질 때 내린다 — 좋은 폰의 순간 끊김으로는 내려가지 않는다.
     //   '최저'로는 크게 느린 것이 두 번 이어질 때만(한 번의 필살기 · 교체로 그림이 확 나빠지지 않게).
     const hard = slow > .3 && (tier > 1 || lastHard), mild = tier > 1 && slow > .15 && lastMild; lastMild = slow > .15; lastHard = slow > .3;
     if (freezeT > 0) return; // 필살기 장면 도중에는 바꾸지 않는다(그림을 다시 만드느라 더 끊긴다)
-    // 판이 뜨는 첫 1초에 다섯에 하나 넘게 밀리면(빠른 폰은 5%쯤, 느린 폰은 25% 안팎) 싸움이 시작되기 전에 내려 둔다(싸움 도중에 바꾸면 그 순간이 끊긴다).
-    const early = !stats.fightAt && slow > .22 && log.length >= 10;
-    if (auto && tier > 0 && (early || (stats.fightAt && (hard || mild) && stats.frames > 60 && log.length >= 15))) { lastMild = false; setTier(Math.max(0, tier - ((early || slow > .5) && tier > 2 ? 2 : 1))); }
+    if (auto && tier > 0 && stats.fightAt && (hard || mild) && stats.frames > 60 && log.length >= 15) { lastMild = false; setTier(Math.max(0, tier - (slow > .5 && tier > 2 ? 2 : 1))); }
   }
   function setTier(t) {
     tier = t; T = TIERS[t]; stats.tier = t; stats.tierLog.push(`${Math.round(performance.now() / 1000)}s→${t}`);
@@ -1316,11 +1323,13 @@ export function createStage(field, host) {
 
   /* ---------- 고리: 아레나 loop가 그리지 않는 동안(카운트다운 · 멈춤 · 끝)만 스스로 그린다 ---------- */
   //   V13.286 폰 빠르기는 '그린 다음 화면이 제때 왔나'로 잰다(그리는 간격은 일부러 1초 20장). 쉬는 화면마다 준비를 하나씩 → 싸움이 시작되기 전에 다 끝난다.
-  let idleAt = 0, idleDrew = false, resting = false;
+  const EARLY_SKIP = 900, bornAt = performance.now(); let idleAt = 0, idleDrew = false, resting = false;
   function idle(now) {
     if (dead) return;
     raf = requestAnimationFrame(idle);
-    if (idleDrew && now - idleAt < 400) frameLog.push(now - idleAt);
+    // 판을 여는 순간(EARLY_SKIP)과 준비 작업(그림 다듬기 · 올리기)이 낀 화면은 빼고 센다: 한 번뿐인 멈춤으로 화질이 내려가지 않게.
+    if (idleDrew && !busy && now - bornAt > EARLY_SKIP && now - idleAt < 400) frameLog.push(now - idleAt);
+    busy = false;
     idleAt = now; idleDrew = now - drawnAt > 40;
     if (idleDrew) { resting = true; render(now); resting = false; } else { warmStep(); const f = !stats.fightAt && (jobs.shift() || later.shift()); if (f) f(); }
   }
