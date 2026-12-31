@@ -64,6 +64,10 @@ export const TEACHER_ROUTES = [
   // V13.260 학생 상세 창(보기 GET) · 여러 명 처리(코인 주기 · 반 옮기기 · 공지, 맡은 학교 학생만 · BULK_MAX명까지, server/teacher-students.mjs)
   ['GET', /^\/teacher\/student-card\/[^/]+$/, 'teacher'],
   ['POST', '/teacher/students/bulk', 'teacher', body => body?.action === 'move' ? '여러 명 반 옮기기' : body?.action === 'notice' ? '여러 명 공지' : '여러 명 코인 주기'],
+  // V13.277 학생 메모(선생님끼리만, server/student-notes.mjs) · 인계 카드(보기 GET, server/student-handover.mjs). 맡은 학교 학생만. 기록에는 학생 이름만 남고 메모 글은 남지 않는다.
+  ['GET', /^\/teacher\/handover\/[^/]+$/, 'teacher'],
+  ['POST', /^\/teacher\/student-notes\/[^/]+$/, 'teacher', '학생 메모 쓰기'],
+  ['PATCH', /^\/teacher\/student-notes\/[^/]+\/[^/]+$/, 'teacher', '학생 메모 고치기'], ['DELETE', /^\/teacher\/student-notes\/[^/]+\/[^/]+$/, 'teacher', '학생 메모 지우기'],
   // 시험 · 과제 · 결과
   ['POST', '/exams', 'teacher', '시험 만들기'], ['POST', '/assignments', 'teacher', '과제 만들기'],
   ['PATCH', /^\/exams\/[^/]+$/, 'teacher', '시험 바꾸기'], ['POST', /^\/exams\/[^/]+\/clone$/, 'teacher', '시험 복사'],

@@ -22,6 +22,8 @@ import { passwordHash, verifyPassword, hashToken, publicProfile, supabaseLogin }
 import { homeSessions, recordsPage, sessionDigest, teacherStudentRow } from './teacher-home.mjs';
 import { teacherOverview, clearOverviewCache } from './teacher-overview.mjs';
 import { studentCard, pickTargets, namesLabel, setStudentNotice, pickNotice, BULK_ACTIONS, BULK_COIN_AMOUNTS, BULK_NOTE_MAX, STUDENT_NOTICE_MAX, OTHER_SCHOOL_MESSAGE } from './teacher-students.mjs';
+import { notesView, hasNotes, addNote, editNote, removeNote, dropNotes } from './student-notes.mjs'; // V13.277 학생 메모(선생님끼리만)
+import { handoverCard, bookProgress, sumRanges } from './student-handover.mjs'; // V13.277 인계 카드
 import { signupCodeRows, updateSignupCode } from './signup.mjs';
 import { createVapidKeys } from './push.mjs';
 import { pushState, pushView, addSubscription, removeSubscription, postNotice, noticeFor, postLegend, legendFor, eveningReminders, NOTICE_SHOW_DAYS } from './notify.mjs';
@@ -492,6 +494,53 @@ function wordRangeMastery(state, studentId, school, grade = null) {
     ranges[code] = state;
   }
   return { ranges, mastered, perfect, total_ranges: grouped.size, conquest: grouped.size ? Math.round(conquestTotal / grouped.size) : 0 };
+}
+// V13.277 선생님이 맡은 학교 학생 한 명(상세 창 · 메모 · 인계 카드). 지금 고른 학교 · 부가 아니어도 맡은 학교면 된다. 아니면 404.
+function ownStudent(state, teacher, ref) {
+  const studentId = decodeURIComponent(ref), student = state.profiles.find(x => x.id === studentId && x.role === 'student' && !x.preview_owner_id);
+  const school = student && schoolForProfile(state, student);
+  if (!student || !school || !teacherOwnsSchool(state, teacher, school) || school.division !== student.division) fail('학생을 찾을 수 없어요.', 404);
+  return { student, school };
+}
+const cardOf = (state, student, school) => studentCard(state, student, {
+  school, sameSchool, dayKey, weekStart: rankingWeek, lastActiveAt, coins: x => coinBalance(state, x), activity: activityOf, sessionRow: sessionSummary,
+  wordMastery: x => wordRangeMastery(state, x.id, school, x.class_name)
+});
+// 단어장마다 진도 줄: 학교 책 + 해 본 공용 단어장(능률VOCA). 정복 상태는 학습 화면 범위 칩과 같은 rangeMasteryState.
+function progressRows(state, student, school, grade) {
+  const rows = bookProgress(booksForSchoolGrade(state, school, grade), wordRangeMastery(state, student.id, school, grade).ranges);
+  const mastery = state.mastery?.[student.id] || {};
+  for (const book of visibleSharedBooks(school, grade)) {
+    const units = new Map();
+    for (const w of book.words) { if (!units.has(w.range_code)) units.set(w.range_code, []); units.get(w.range_code).push(w); }
+    const row = sumRanges([...units].map(([code, words]) => rangeMasteryState(code, words, mastery)));
+    if (row.started) rows.push({ title: book.title, ...row });
+  }
+  return rows;
+}
+function handoverOf(state, student, school) {
+  const all = mySessions(state, student.id), own = s => s.division === school.division && sameSchool(s, school);
+  const counted = all.filter(s => s.school_id || own(s)); // 첫 화면 statSessions와 같은 기록(옮기기 전 학교 포함)
+  // 옮기기 전 학교 · 학년: 가장 최근 기록 중 지금과 다른 곳. 그때 책이 지금 책과 같으면(반만 옮김) 다시 보이지 않는다.
+  const schoolOf = record => state.schools.find(s => s.id === record.school_id) || state.schools.find(s => sameSchool(record, s)) || null;
+  const books = progressRows(state, student, school, student.class_name);
+  let before = null, prev = null;
+  for (const s of all) if ((!own(s) || (s.grade && s.grade !== student.class_name)) && Number(s.created_at || 0) > Number(prev?.created_at || 0)) prev = s;
+  const prevSchool = prev && schoolOf(prev);
+  if (prevSchool) {
+    const now = new Set(books.map(b => b.title)), rows = progressRows(state, student, prevSchool, prev.grade || null).filter(b => b.started && !now.has(b.title));
+    if (rows.length) before = { school: prevSchool.name, class_name: prev.grade || '', books: rows.slice(0, 4) };
+  }
+  return handoverCard(state, student, {
+    card: cardOf(state, student, school), books, before, schoolOf, weekStart: rankingWeek, notes: notesView(state, student.id),
+    streak: growthFor([...counted, ...bonusRecords(student)], guardDayKeys(counted, student.streak_guard)).streak,
+    wordsOf: ids => {
+      const found = new Map(), take = list => { for (const w of list) if (ids.has(w.id) && !found.has(w.id)) found.set(w.id, w); };
+      for (const book of [...allBooks(state), ...SHARED_BOOKS]) take(book.words || []);
+      take(ybmKimRetiredWords);
+      return found;
+    }
+  });
 }
 function composeDailyQuest(state, studentId, school, grade, target = 20) {
   const words = wordsForSchoolGrade(state, school, grade);
@@ -1682,14 +1731,25 @@ async function serviceRoutes(state, method, path, body, token, options = {}) {
   if (path.startsWith('/teacher/student-card/')) {
     requireRole(p, 'teacher');
     if (method !== 'GET') fail('요청 방식을 확인해주세요.', 405);
-    const student = state.profiles.find(x => x.id === decodeURIComponent(path.slice('/teacher/student-card/'.length)) && x.role === 'student' && !x.preview_owner_id);
-    const school = student && schoolForProfile(state, student);
-    if (!student || !school || !teacherOwnsSchool(state, p, school) || school.division !== student.division) fail('학생을 찾을 수 없어요.', 404);
-    const card = studentCard(state, student, {
-      school, sameSchool, dayKey, weekStart: rankingWeek, lastActiveAt, coins: x => coinBalance(state, x), activity: activityOf, sessionRow: sessionSummary,
-      wordMastery: x => wordRangeMastery(state, x.id, school, x.class_name)
-    });
-    return { ...card, server_time: Date.now() };
+    const { student, school } = ownStudent(state, p, path.slice('/teacher/student-card/'.length));
+    return { ...cardOf(state, student, school), notes: notesView(state, student.id), server_time: Date.now() };
+  }
+  // V13.277 학생 메모(server/student-notes.mjs): 맡은 학교(학생의 지금 학교) 선생님만 쓰고 고치고 지운다. 보기는 위 상세 창 · 아래 인계 카드 GET.
+  if (path.startsWith('/teacher/student-notes/')) {
+    requireRole(p, 'teacher');
+    const [studentRef, noteRef, extra] = path.slice('/teacher/student-notes/'.length).split('/');
+    if (extra !== undefined || method !== (noteRef === undefined ? 'POST' : method === 'DELETE' ? 'DELETE' : 'PATCH')) fail('요청 방식을 확인해주세요.', 405);
+    const { student } = ownStudent(state, p, studentRef), had = hasNotes(state, student.id);
+    const out = method === 'POST' ? addNote(state, p, student, body) : method === 'PATCH' ? editNote(state, p, student, noteRef, body) : removeNote(state, student, noteRef);
+    if (had !== hasNotes(state, student.id)) clearOverviewCache(); // 학생 표의 "메모" 표시가 바뀔 때만
+    return out;
+  }
+  // V13.277 인계 카드(server/student-handover.mjs). 보기 전용 GET: 그 학생 한 명의 기록만 훑는다.
+  if (path.startsWith('/teacher/handover/')) {
+    requireRole(p, 'teacher');
+    if (method !== 'GET') fail('요청 방식을 확인해주세요.', 405);
+    const { student, school } = ownStudent(state, p, path.slice('/teacher/handover/'.length));
+    return { ...handoverOf(state, student, school), server_time: Date.now() };
   }
   // V13.260 여러 명 처리(띠의 코인 주기 · 반 옮기기 · 공지, 상세 창 코인 주기): 고른 학생(BULK_MAX명까지)만 찾아서 한 번에.
   // 맡지 않은 학교 학생이 하나라도 섞이면 아무것도 바꾸지 않고 403. 전체 학생 · 기록을 훑어 표 숫자를 다시 만들지 않는다.
@@ -3348,6 +3408,7 @@ async function serviceRoutes(state, method, path, body, token, options = {}) {
     state.examAttempts = state.examAttempts.filter(item => item.student_id !== studentId);
     delete state.mastery[studentId];
     if (state.grammarProgress) delete state.grammarProgress[studentId];
+    dropNotes(state, studentId); // V13.277 선생님 메모도 함께
     state.meaningDisputes = state.meaningDisputes.filter(item => item.student_id !== studentId);
     tidyMoveRequests(state); // V13.275 지운 학생의 옮기기 요청도
     if (state.push) { delete state.push.subs?.[studentId]; delete state.push.prefs?.[studentId]; delete state.push.reminded?.[studentId]; }
