@@ -3,6 +3,9 @@ import { icon, esc, num } from './ui.js';
 import { SERIES_EGG_ART } from './pet-art.js';
 import { PET_SKILLS } from './battle-engine.js';
 import { petDisplayName } from './pet-moments.js';
+import { avatar } from './character.js';
+import { habitatName, habitatStyle } from './habitats.js';
+import { openSheet } from './sheet.js';
 import { LEGENDARY_RATE, LEGENDARY_PITY, EPIC_RATE, MYTHIC_RATE } from './rewards.js';
 
 // V13.91 펫 도감: every pet of the game under 나. A pet the student has met shows its forms
@@ -28,11 +31,21 @@ function card(key, no, pet, teacher = null) {
     : `<span class="pb-skill lock">${icon('lock')}만나는 법</span><small>${how}</small>`;
   const name = met ? `<b>${esc(c.ko)}</b>${pet.name ? `<em>${esc(petDisplayName(pet))}</em>` : ''}` : '<b>???</b>';
   return `<article class="pb-card ${mythic ? 'mythic ' : ''}${legend ? 'legend' : ''}${epic ? 'epic' : ''}${season ? 'limited' : ''} ${met ? 'met' : 'unmet'}" style="--pc:${c.color};--pl:${c.light};--ps:${c.soft}" aria-label="${met ? esc(c.ko) : '아직 못 만난 펫'}">
-    <header><span class="pb-no">No.${String(no).padStart(2, '0')}</span>${name}<span class="pb-type">${met || mythic || legend || epic || season ? esc(c.type) : '?'}</span>${season ? `<span class="pb-limited">${season.mark || '★'} ${esc(season.name)} 한정</span>` : mythic ? '<span class="pb-mythic">✦ 신화</span>' : legend ? '<span class="pb-legend">★ 전설</span>' : epic ? '<span class="pb-epic">★ 영웅</span>' : ''}${series ? `<span class="pb-series-tag ${c.group}">${c.group === 'bug' ? '곤충' : '공룡'}</span>` : ''}</header>
+    <header><span class="pb-no">No.${String(no).padStart(2, '0')}</span>${name}${met && !teacher ? `<button type="button" class="pb-open" data-action="petbook-open" data-key="${key}" aria-label="${esc(c.ko)} 자세히 보기">${icon('chevron')}</button>` : ''}<span class="pb-type">${met || mythic || legend || epic || season ? esc(c.type) : '?'}</span>${season ? `<span class="pb-limited">${season.mark || '★'} ${esc(season.name)} 한정</span>` : mythic ? '<span class="pb-mythic">✦ 신화</span>' : legend ? '<span class="pb-legend">★ 전설</span>' : epic ? '<span class="pb-epic">★ 영웅</span>' : ''}${series ? `<span class="pb-series-tag ${c.group}">${c.group === 'bug' ? '곤충' : '공룡'}</span>` : ''}</header>
     <div class="pb-forms">${forms}</div>
     <footer>${foot}${teacher ? `<span class="pb-lv pb-owners${teacher.owners.length ? '' : ' none'}">보유 ${num(teacher.owners.length)}명</span>` : met ? `<span class="pb-lv">Lv.${num(pet.level || 1)}</span>` : ''}</footer>
     ${teacher ? `<div class="pb-teacher"><p><b>얻는 법</b>${how}</p><p class="pb-owner-names"><b>보유 학생</b>${teacher.owners.length ? `${teacher.owners.slice(0, 8).map(n => `<span>${esc(n)}</span>`).join('')}${teacher.owners.length > 8 ? `<em>외 ${num(teacher.owners.length - 8)}명</em>` : ''}${teacher.partners ? `<em class="partner">파트너 ${num(teacher.partners)}명</em>` : ''}` : '<em>아직 없어요</em>'}</p></div>` : ''}
   </article>`;
+}
+
+// V13.281 만난 펫을 누르면 사는 곳에 서 있는 모습을 크게 보여 준다(배경은 이때 한 장만 받는다). 못 만난 펫은 열리지 않고 사는 곳도 알려 주지 않는다.
+export function openPetBookSheet(A, key) {
+  const pet = (A.data.stats?.pets || []).find(x => x.key === key), c = CHARACTERS[key], skill = PET_SKILLS[key];
+  if (!pet || !c) return null;
+  const line = (label, value, note = '') => `<div><dt>${label}</dt><dd>${esc(value)}${note ? `<small>${esc(note)}</small>` : ''}</dd></div>`;
+  return openSheet(`<div class="pb-home-name"><h2>${esc(c.ko)}</h2>${pet.name ? `<em>${esc(petDisplayName(pet))}</em>` : ''}<span>Lv.${num(pet.level || 1)} · ${PET_FORMS[pet.form]}</span></div>
+    <div class="pet-home pb-home" style="--pet-light:${c.light};${habitatStyle(key)}">${avatar(key, { form: pet.form })}</div>
+    <dl class="pb-home-info">${line('사는 곳', habitatName(key))}${line('종류', c.type)}${skill ? line('야차전 특기', skill.name, skill.desc) : ''}</dl>`, `${c.ko} 자세히 보기`, { className: 'pb-home-sheet' });
 }
 
 // V13.168 곧 만나요: 그림을 그리고 있는 새 펫(core.js SOON_PET_KEYS)은 이름 없이 그림자 칸만. 그림이 들어오면 위 칸으로 옮겨 간다.

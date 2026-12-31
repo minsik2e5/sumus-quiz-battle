@@ -1,0 +1,35 @@
+/* V13.281 펫이 사는 곳(modules/habitats.js). 배경은 --home 한 장, 움직임은 원래 펫 움직임만(배경 · 그림자는 가만히 있다). */
+.has-home .partner-art,.pet-home{background:var(--pet-light) var(--home) 50% 34%/cover no-repeat}
+.has-home .partner-art::before{display:none}
+/* 발밑 그림자: 펫이 폴짝 뛰면 그림자는 바닥에 남는다. */
+.has-home .partner-art::after,.pet-home::after{content:"";position:absolute;left:29%;right:29%;bottom:2%;height:10%;border-radius:50%;background:radial-gradient(closest-side,rgba(16,30,36,.46),rgba(16,30,36,.3) 45%,transparent);pointer-events:none}
+.has-home .partner-art .avatar-art,.pet-home .avatar-art{z-index:1}
+
+/* SR 이상(풀아트): 그림 칸이 아니라 카드 위쪽 전체가 사는 곳이 된다. 아래는 펫 색으로 이어지고, 등급 빛(::before)은 그 위에서 그대로 돈다. */
+.has-home:is(.tier-sr,.tier-hr,.tier-ur,.tier-ssr,.tier-lgd) .partner-inner{background:linear-gradient(transparent 52%,color-mix(in srgb,var(--pet-light) 70%,var(--pet)) 67%),var(--pet-light) var(--home) 50% 0/auto 68% no-repeat}
+.has-home:is(.tier-sr,.tier-hr,.tier-ur,.tier-ssr,.tier-lgd) .partner-art{background:none}
+/* 도는 빛줄기는 그대로 돌되, 가운데는 배경이 보이게 옅게 시작해 밖으로 갈수록 풀린다. */
+.has-home:is(.tier-ur,.tier-ssr,.tier-lgd) .partner-inner::before{opacity:.62;-webkit-mask:radial-gradient(closest-side,#000 18%,transparent 62%);mask:radial-gradient(closest-side,#000 18%,transparent 62%)}
+
+/* 내 펫: 위의 큰 펫 */
+.pet-home{position:relative;overflow:hidden;border-radius:16px}
+.studio-preview.has-home{padding:10px 10px 18px}
+.studio-preview .pet-home{height:clamp(190px,30svh,232px);margin-bottom:14px}
+.pet-home .avatar-art{position:absolute;left:50%;bottom:0;translate:-50% 0;width:auto;height:92%;aspect-ratio:1;margin:0;background:none;box-shadow:none;border:0}
+
+/* 펫 도감: 만난 펫 칸은 전체가 눌린다. 자세히 보기에서만 배경을 받는다. */
+.pb-card.met{position:relative}
+.pb-open{order:9;display:grid;place-items:center;width:24px;height:24px;margin:-2px -6px -2px -2px;padding:0;border:0;background:none;color:var(--text-mute);cursor:pointer}
+.pb-open svg{width:16px;height:16px}
+.pb-open::after{content:"";position:absolute;inset:0;border-radius:22px}
+.pb-open:focus-visible{outline:none}.pb-open:focus-visible::after{outline:3px solid #12b886;outline-offset:2px}
+.pb-home{flex:none;height:clamp(210px,36svh,280px)}
+.pb-home-name{display:flex;align-items:baseline;gap:2px 8px;flex-wrap:wrap;min-height:40px;padding:6px 52px 0 0}
+.pb-home-name h2{margin:0;font-size:22px}
+.pb-home-name em{font-style:normal;font-size:14px;font-weight:700;color:var(--text-mute)}
+.pb-home-name span{font-size:14px;font-weight:700;color:var(--text-mute)}
+.pb-home-info{margin:0;border-top:1px solid #e6eeea}
+.pb-home-info>div{display:flex;gap:12px;padding:11px 0;border-bottom:1px solid #e6eeea}
+.pb-home-info dt{flex:none;width:82px;font-size:14px;color:var(--text-mute)}
+.pb-home-info dd{margin:0;font-size:15px;font-weight:700;color:#22302d}
+.pb-home-info small{display:block;margin-top:3px;font-size:13px;font-weight:500;line-height:1.45;color:var(--text-mute)}

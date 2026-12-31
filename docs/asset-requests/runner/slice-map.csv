@@ -3226,3 +3226,5 @@
 "75-pet-runner-2.txt","858","75-6 피버 · 충돌 연출(글자 판 · 빛 띠 · 무리 빛 · 충돌 빛)","오른쪽 위","runner-light-band","빛 띠 (add · 512×128)","public/assets/runner/light-band.webp"
 "75-pet-runner-2.txt","858","75-6 피버 · 충돌 연출(글자 판 · 빛 띠 · 무리 빛 · 충돌 빛)","왼쪽 아래","runner-fever-aura","피버 무리 빛 (add · 256×256)","public/assets/runner/fever-aura.webp"
 "75-pet-runner-2.txt","858","75-6 피버 · 충돌 연출(글자 판 · 빛 띠 · 무리 빛 · 충돌 빛)","오른쪽 아래","runner-clash-burst","충돌 빛 (add · 256×256)","public/assets/runner/clash-burst.webp"
+"80-pet-homes.txt","001","80-1 공부방 책상","전체","habitat-study","사는 곳 공부방 책상","public/assets/habitat/study.webp"
+"80-pet-homes.txt","002","80-2 헌책방","전체","habitat-bookshop","사는 곳 헌책방","public/assets/habitat/bookshop.webp"
