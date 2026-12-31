@@ -54,12 +54,14 @@ module.exports = [
     // 순간이동: 한 번에 섬 반대편을 보내도 서버는 제 속도로만 움직임
     const x0 = Z.b.sx, y0 = Z.b.sy; Z.emit('zb:a', { k: 'p', v: [-Math.sign(x0) * 0.9, 0, 1, Z.b.ep] }); await sleep(250); assert.ok(Math.hypot(Z.b.sx - x0, Z.b.sy - y0) < 0.35, '순간이동이 됨');
     // 끊김 → 같은 pid 로 재입장: 역할(숨은 좀비)·자리 그대로
+    // (먼저 부두에서 가장 먼 위쪽 끝으로 보냄: 끊긴 좀비가 길목에 서 있으면 배 타러 가던 사람이 닿아 줄줄이 옮음)
+    Z.b.x = Z.b.sx; Z.b.y = Z.b.sy; Z.b.to = [0, -.93]; for (let i = 0; i < 60 && Math.hypot(Z.b.sx, Z.b.sy + .93) > .06; i++) await sleep(100);
     Z.b.to = null; Z.emit('zb:a', { k: 'p', v: [Z.b.sx, Z.b.sy, 1, Z.b.ep] }); await sleep(250); const back = { x: Z.b.sx, y: Z.b.sy }; Z.disconnect(); await sleep(300); const Z2 = await require('./lib').connect(); const B = []; Z2.on('zb:me', (d) => B.push(d)); const j = await ask(Z2, 'zb:join', { pin: s.pin, pid: Z.pid }); assert.equal(j.pid, Z.pid); await sleep(150);
     assert.equal(B.length, 1); assert.equal(B[0].z, true); assert.ok(Math.hypot(B[0].x - back.x, B[0].y - back.y) < 0.1); Z2.disconnect();
     const lamps = []; h.on('zb:e', (d) => { if (d.k === 'lamp') lamps.push(d); }); const boatP = waitFor(h, 'zb:e', (d) => d.k === 'boat', 40000);
     await waitFor(h, 'zb:e', (d) => d.k === 'reveal', 12000); assert.equal(lamps.length, 0, '공개 전에 켜짐');
     const boat = await boatP; assert.equal(lamps.length, 5); assert.equal(new Set(lamps.map(l => l.i)).size, 5); const D = M.DOCKS[boat.d]; const br = phaseOf(h, 'zb', (p) => p.phase === 'break', 30000);
-    hs.forEach(p => { p.b.to = [D.x, D.y]; }); const b = await br; assert.ok(b.sum.esc.length >= 4, '탈출 ' + b.sum.esc.length); assert.equal(b.sum.why, 'boat');
+    hs.forEach(p => { p.b.to = [D.x, D.y]; }); const b = await br; assert.ok(b.sum.esc.length >= 4, '탈출 ' + JSON.stringify(b.sum)); assert.equal(b.sum.why, 'boat');
     const end = await phaseOf(h, 'zb', (p) => p.phase === 'end', 12000); assert.ok(end.result.ranking[0].escs === 1 && end.result.ranking[0].score >= 60 + 12);
   } },
 

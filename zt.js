@@ -7,7 +7,7 @@ const M = require('./public/zt-map.js'), town = require('./town-game');
 
 module.exports = function createZT(ctx) {
   const { rand } = ctx, V = M.V, B = town(ctx, () => game), { all, here, dist, pick } = B;
-  const HIDE = 10000, REVEAL = 1500, TURN = 1500, BUS_IN = 5000, BUS_WAIT = 18000, BREAK_MS = 8000;
+  const HIDE = 10000, REVEAL = 1500, TURN = 1500, LOST = 6000, BUS_IN = 5000, BUS_WAIT = 18000, BREAK_MS = 8000;
   const MORE = 0.4;     // 스위치에 한 명 더 붙을 때마다 빨라지는 만큼 (셋까지). 혼자 켜는 시간은 M.swMs(인원)
   const PT = { live: 1, bus: 60, stay: 30, sw: 15, bite: 25, help: 10, near: 3, cure: 20 };   // live = 사람으로 버틴 2초마다
   const hum = (p) => p.st === 'h' || p.st === 'r', zed = (p) => p.st === 'z';   // hum = 동네에 있는 사람 (r = 숨은 좀비)
@@ -29,7 +29,7 @@ module.exports = function createZT(ctx) {
     B.gather(r, ps, M.START);
     // 켤 수보다 더 정해 둠 → 마지막 하나를 켤 때도 두 곳 넘게 열려 있어 좀비가 한 곳만 지킬 수 없음
     const need = M.swNeed(n - first.size); g.sw = B.apart(g.w, M.SPOTS, need + M.swOpen(n) - 1); g.need = Math.min(need, g.sw.length); g.open = Math.min(g.sw.length, M.swOpen(n)); g.pos = g.sw.map(i => { const s = M.SPOTS[i], [x, z] = g.w.free(s.x, s.z); return { x, z }; }); g.w.boxes = g.pos.slice(0, g.open);
-    Object.assign(g, { sub: 'hide', at: now, revealAt: now + HIDE, endAt: now + r.cfg.time * 1000, pw: g.sw.map(() => 0), lit: g.sw.map(() => 0), bus: null, sum: null, last: '', hungry: false, biteAt: 0, rushed: false, items: [], itN: 0, cures: M.cureCount(n), cureAt: 0, colaAt: 0, n0: n, F: { sw: [], it: {}, bus: null, z: null, h: null, at: 0, hAt: 0, far: false } });
+    Object.assign(g, { sub: 'hide', at: now, revealAt: now + HIDE, endAt: now + r.cfg.time * 1000, pw: g.sw.map(() => 0), lit: g.sw.map(() => 0), bus: null, sum: null, last: '', noZ: 0, hungry: false, biteAt: 0, rushed: false, items: [], itN: 0, cures: M.cureCount(n), cureAt: 0, colaAt: 0, n0: n, F: { sw: [], it: {}, bus: null, z: null, h: null, at: 0, hAt: 0, far: false } });
     r.phase = 'play';
     for (const p of ps) me(r, p);
     game.emitPhase(r); game.emitRoster(r);
@@ -39,6 +39,14 @@ module.exports = function createZT(ctx) {
     const g = r.g; Object.assign(g, { sub: 'hunt', biteAt: now, cureAt: now + V.cureAt, colaAt: now });
     const ids = all(r).filter(p => p.st === 'r').map(p => { p.st = 'z'; p.stun = now + REVEAL; p.cd = 0; return p.id; });
     game.emit(r, 'e', { k: 'reveal', ids }); game.emitPhase(r); game.emitRoster(r);
+  }
+
+  /** 쫓을 좀비가 한 명도 없으면(폰이 꺼지거나 나감) 잠시 뒤 남은 사람 가운데 한 명이 새 좀비로 드러남. 덜 해 본 사람 먼저 */
+  function heir(r, now, ps) {
+    const g = r.g; if (ps.some(p => (zed(p) || p.st === 't') && here(p))) { g.noZ = 0; return false; } if (!g.noZ) g.noZ = now; if (now - g.noZ < LOST) return false;
+    const p = ps.filter(q => hum(q) && here(q)).sort((a, b) => a.firsts - b.firsts || Math.random() - 0.5); if (p.length < 2) return false;
+    const z = p[0], fell = z.it === 'cure' && drop(r, 'cure', z); lived(z, now); Object.assign(z, { st: 'z', born: true, stun: now + REVEAL, cd: 0, dashEnd: 0, fastEnd: 0, close: 0, sw: -1, it: '' }); z.firsts++; z.near.clear(); g.noZ = 0; g.biteAt = now; g.hungry = false;
+    game.emit(r, 'e', { k: 'reveal', ids: [z.id] }); if (fell) game.emit(r, 'e', { k: 'drop', id: z.id, i: fell.id }); game.emitPhase(r); return true;
   }
 
   function bite(r, z, p, now) {
@@ -197,7 +205,7 @@ module.exports = function createZT(ctx) {
     if (g.sub === 'hide' && now >= g.revealAt) reveal(r, now);
     for (const p of ps) if (p.st === 't' && now >= p.turnAt) { p.st = 'z'; p.cd = now + 800; p.near.clear(); changed = true; }
     move(r, now, dt);
-    if (g.sub === 'hunt') changed = hunt(r, now, dt, ps) || changed;
+    if (g.sub === 'hunt') { if (heir(r, now, ps)) { tally(r, now); changed = true; } changed = hunt(r, now, dt, ps) || changed; }
     if (changed) game.emitRoster(r);
     if (!ps.some(p => hum(p) || p.st === 't')) return endRound(r, now, ps.some(p => p.st === 'e') ? 'bus' : 'all');
     if (now >= g.endAt) return endRound(r, now, g.bus ? 'bus' : 'time');

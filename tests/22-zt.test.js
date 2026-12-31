@@ -106,6 +106,12 @@ module.exports = [
     S.log.length = 0; S.until(() => S.e('rush').length, 200); assert.ok(g.endAt - S.T <= M.V.rushMs); S.until(() => r.phase === 'break', 40); assert.equal(g.sum.why, 'time'); assert.deepEqual(g.sum.stay, [A.id]); assert.equal(A.stays, 1); assert.equal(A.life, 180);
   } },
 
+  { name: '하나뿐인 좀비의 폰이 꺼지면 6초 뒤 남은 사람 하나가 새 좀비로 드러남. 잠깐 끊긴 것은 그대로, 혼자 남았으면 안 바뀜', timeout: 20000, fn() {
+    const S = sim(5); S.hunt(); const Z = S.Z[0], zs = () => S.ps.filter(p => p.st === 'z'); assert.equal(S.Z.length, 1); assert.equal(S.e('reveal').length, 1);
+    Z.connected = false; S.run(4); Z.connected = true; S.run(1); Z.connected = false; S.run(5); assert.equal(zs().length, 1); assert.equal(S.e('reveal').length, 1);
+    S.run(1.5); assert.equal(zs().length, 2); const N = zs().find(p => p !== Z); assert.deepEqual(S.e('reveal')[1].ids, [N.id]); assert.equal(N.firsts, 1); assert.equal(N.born, true); assert.ok(flagOf(S, N) & 8);
+    N.connected = false; const left = S.ps.filter(p => p.st === 'h'); assert.equal(left.length, 3); left[0].connected = left[1].connected = false; S.run(8); assert.equal(zs().length, 2);
+  } },
   { name: '해독제(좀비 친구를 되돌림, 잡히면 떨어뜨림) · 음료(5초 빠르게) · 왕좀비는 다음 판에 좀비가 된 뒤에만 보임', timeout: 20000, fn() {
     const S = sim(4, { cfg: { rounds: 2 } }), { r } = S, g = r.g; S.hunt(); const Z = S.Z[0], [A, B2, C] = S.H, x0 = M.START.x, z0 = M.START.z, put = (k, p) => { const o = { id: 900 + g.items.length, k, x: p.x, z: p.z, at: '' }; g.items.push(o); return o; };
     [A, B2, C].forEach((p, i) => S.at(p, x0 + i * 2, z0)); S.park(); S.until(() => g.items.some(o => o.k === 'cola'), 5); assert.ok(S.look().phase.items.length); S.until(() => g.items.some(o => o.k === 'cure'), 30); g.items.forEach(o => { assert.ok(!g.w.hit(o.x, o.z)); assert.ok(g.pos.slice(0, 2).every(q => Math.hypot(q.x - o.x, q.z - o.z) > 3), '스위치와 겹침'); });
