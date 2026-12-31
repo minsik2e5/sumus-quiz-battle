@@ -51,6 +51,7 @@ export const TEACHER_ROUTES = [
   ['GET', '/teacher/overview', 'teacher'], ['GET', '/teacher/records', 'teacher'], ['GET', /^\/teacher\/student-detail\/[^/]+$/, 'teacher'],
   // V13.259 오늘 할 일(보기 GET · 처리 표시 · 응원 코인, 맡은 학교만). 처리 표시는 내 프로필만 바꾼다.
   ['GET', '/teacher/todo', 'teacher'], ['POST', '/teacher/todo/done', 'teacher', body => body?.kind === 'tests' ? '끝난 시험 확인' : body?.kind === 'signups' ? '새 가입 반 확인' : '쉰 학생 확인'],
+  ['POST', '/teacher/first-steps', 'teacher'], // V13.276 첫 로그인 안내 체크 · 접기 · 끝내기(내 프로필만)
   ['POST', '/teacher/todo/cheer', 'teacher', '응원 코인'], ['GET', '/teacher/settings', 'teacher'],
   ['GET', '/teacher/activity', 'teacher'], ['GET', /^\/teacher\/activity\/[^/]+$/, 'teacher'],
   ['GET', '/shared-words', 'teacher'], ['GET', /^\/sessions\/[^/]+$/, 'teacher'],

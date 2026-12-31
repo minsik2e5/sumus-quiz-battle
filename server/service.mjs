@@ -79,6 +79,7 @@ import { PARTY } from './party-engine.mjs';
 import { teacherTodo, markTodo, setTeacherSettings, clearTodoCache, idleDays, CHEER_AMOUNTS, CHEER_MAX } from './teacher-todo.mjs';
 import { resultsList, resultItem, clearResultsCache } from './teacher-results.mjs';
 import { teacherGate, checkSentSchool, recordTeacherAction, isAdmin, teacherAccountsView, createTeacherAccount, updateTeacherAccount, resetTeacherPassword } from './teacher-roles.mjs';
+import { beginStart, noteStart, startAction } from './teacher-start.mjs'; // V13.276 첫 로그인 안내
 import { STREAK_GUARD, guardDayKeys, guardView, guardPlan, studyDayNums } from '../public/modules/streak-guard.js';
 export const APP_VERSION = packageInfo.version;
 export const builtinBooks = builtinBooksData;
@@ -1405,6 +1406,7 @@ export async function service(state, method, path, body, token, options = {}) {
   checkSentSchool(state, gate, body); // V13.275
   const out = await serviceRoutes(state, method, path, body, token, options);
   if (gate && !out?.again) recordTeacherAction(state, gate, { method, path, body, out });
+  if (gate) noteStart(gate.p, method, path); // V13.276 첫 로그인 안내: 실제로 한 일은 같은 저장으로 체크
   if (gate && method !== 'GET') clearResultsCache(); // V13.261 결과 화면(1분 캐시)이 선생님이 고친 것(재채점 · 이의제기 · 시험 만들기)을 바로 보이게
   return out;
 }
@@ -1490,6 +1492,7 @@ async function serviceRoutes(state, method, path, body, token, options = {}) {
       const selectedTeacherSchool = activeTeacherSchool(state, p);
       if (!selectedTeacherSchool) fail('이 부서에 등록된 학교가 없습니다.', 409);
       p.active_school_id = selectedTeacherSchool.id;
+      beginStart(p); // V13.276 관리자가 만든 계정의 첫 로그인이면 5단계 안내를 켠다
       p.last_login_at = Date.now();
     }
     if (p.role === 'student') {
@@ -1723,6 +1726,8 @@ async function serviceRoutes(state, method, path, body, token, options = {}) {
     return { action, count: targets.length, display_name: label, ids: targets.map(x => x.id),
       _push: [{ to: targets.map(x => x.id), title: `📢 ${from}`, body: text, url: '/?go=home', tag: 'notice' }] };
   }
+  // V13.276 첫 로그인 안내(server/teacher-start.mjs): 본 단계 체크 · 접기 · 끝내기 · 다시 보기. 내 프로필의 짧은 칸만 바꾼다.
+  if (path === '/teacher/first-steps' && method === 'POST') { requireRole(p, 'teacher'); return startAction(state, p, body); }
   // V13.275 예비중1 → 중1 옮기기 요청(책임) · 승인(관리자). server/move-requests.mjs.
   if (path === '/teacher/move-requests' || path === '/teacher/move-requests/decide') {
     requireRole(p, 'teacher');

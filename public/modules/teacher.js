@@ -10,6 +10,7 @@ import { activityFold } from './teacher-activity.js';
 import { teacherRecords, RECORDS_PAGE } from './teacher-records.js';
 import { teacherAdminPage } from './teacher-admin.js';
 import { moveRequestPanel } from './move-requests.js';
+import { startCard, startCoach } from './teacher-start.js';
 import { importClasses, leadLabel } from './school-classes.js';
 import { teacherOverview } from './teacher-overview.js';
 import { todayPage, todoLeft, teacherTodoData } from './teacher-today.js';
@@ -151,6 +152,7 @@ export function teacherPage(A) {
         <div class="tt-tools">${moreMenu(A, all)}</div>
       </header>
       ${all || group === 'admin' || group === 'students' || A.tab === 'results' || A.tab === 'class' ? '' : classBar(A)}
+      ${startCoach(A)}
       ${content}
       ${A.stOpen && group !== 'students' ? `<div class="st2 st2-open st2-float" data-st2>${studentPanel(A, A.stOpen)}</div>` : ''}
     </main>
@@ -374,7 +376,7 @@ function dashboard(A) {
   const head = `<div class="tt-page-head t2-head"><div><h2>오늘 할 일</h2><small>${today} · ${where}</small></div></div>`;
   const d = A.data;
   const warnings = `${serverWriteWarning(d)}${serverBackupWarning(d)}${serverAutoclean(d)}`;
-  return todayPage(A, { all, cls, where: all ? `${where} 합` : where, schoolName: id => schoolName(A, id), head, warnings, after: all ? schoolTable() : '' });
+  return todayPage(A, { all, cls, where: all ? `${where} 합` : where, schoolName: id => schoolName(A, id), head, warnings: warnings + startCard(A), /* V13.276 첫 로그인 안내 */ after: all ? schoolTable() : '' });
 }
 // 전체 보기의 학교별 한 줄 표(대응표 "빠짐 후보" — 이번에는 지우지 않고 오늘 숫자 아래에 접어 둔다).
 function schoolTable() {
@@ -479,7 +481,7 @@ function signupCodePanel(A) {
   return `<section class="panel signup-codes-v13141" id="signup-codes"><div class="panel-head"><div><h2>반별 가입 코드</h2><span>학생은 이 코드로 가입해요 · 학교와 반이 자동으로 정해져요</span></div></div>
     ${rows.length ? `<div class="table-scroll"><table class="student-ops-table signup-code-table"><thead><tr><th>학교</th><th>반</th><th>가입 코드</th><th>가입</th><th></th></tr></thead><tbody>${rows.map(r => {
       const key = `${esc(r.school_id)}|${esc(r.class_name)}`;
-      return `<tr class="${r.active ? '' : 'off'}"><td>${esc(r.school)}</td><td>${esc(r.class_name)}</td><td><code class="signup-code">${r.code ? esc(r.code) : '—'}</code></td><td>${r.code ? `<button type="button" class="signup-code-switch ${r.active ? 'on' : ''}" role="switch" aria-checked="${r.active}" data-signup-code-toggle="${key}" aria-label="${esc(r.school)} ${esc(r.class_name)} 가입 ${r.active ? '끄기' : '켜기'}"><i></i>${r.active ? '켜짐' : '꺼짐'}</button>` : '<small>코드 없음 · 가입 막힘</small>'}</td><td class="st-act"><button type="button" class="btn small secondary" data-signup-code-new="${key}">새 코드 만들기</button></td></tr>`;
+      return `<tr class="${r.active ? '' : 'off'}"><td>${esc(r.school)}</td><td>${esc(r.class_name)}</td><td><code class="signup-code">${r.code ? esc(r.code) : '—'}</code></td><td>${r.code ? `<button type="button" class="signup-code-switch ${r.active ? 'on' : ''}" role="switch" aria-checked="${r.active}" data-signup-code-toggle="${key}" aria-label="${esc(r.school)} ${esc(r.class_name)} 가입 ${r.active ? '끄기' : '켜기'}"><i></i>${r.active ? '켜짐' : '꺼짐'}</button>` : '<small>코드 없음 · 가입 막힘</small>'}</td><td class="st-act"><button type="button" class="btn small secondary" data-code-copy="${key}" aria-label="${esc(r.school)} ${esc(r.class_name)} 가입 코드 복사" ${r.code && r.active ? '' : 'disabled'}>복사</button> <button type="button" class="btn small secondary" data-signup-code-new="${key}">새 코드 만들기</button></td></tr>`;
     }).join('')}</tbody></table></div>` : '<div class="v136-empty-line">맡은 학교가 없어요.</div>'}
   </section>`;
 }

@@ -9,6 +9,8 @@ import { setKind, isSharedCode, sharedWords, loadedSharedWords, withKind } from 
 import { teacherPage, vocabTable, moreVocab, onTeacherGrammarLoaded, tournamentPanel, careIds, isAdminTeacher, searchMatches, teacherAllView, scopeClass } from './modules/teacher.js';
 import { onTeacherTodoLoaded, clearTeacherTodo, patchTodo, staleTodo, markTodoDone, scopedTodo } from './modules/teacher-today.js';
 import { bindMoveRequests, clearMoveRequests } from './modules/move-requests.js';
+import { stepInfo, startOn, markTarget, tellSeen, sendStart, codeText } from './modules/teacher-start.js';
+import { copyText } from './modules/teacher-invite.js';
 import { importClasses } from './modules/school-classes.js';
 import { bindTeacherAdmin, onTeacherAdminChange, clearTeacherAdmin } from './modules/teacher-admin.js';
 import { onTeacherRecordsLoaded, markTeacherRecordsStale, clearTeacherRecords, forgetStudentDetail } from './modules/teacher-records.js';
@@ -416,6 +418,7 @@ function render() {
   $('#app').innerHTML = A.data.profile.role === 'teacher' ? teacherPage(A) : studentPage(A);
   bindPageForms();
   queueMicrotask(ensureRoleEnhancements);
+  if (startOn(A)) { markTarget(A); tellSeen(A, startRedraw); } // V13.276 첫 로그인 안내
   if (A.data.profile.role === 'student') {
     $$('[data-league-board]').forEach(el => mountLeagueBoard(el, period => { A.leaguePeriod = period; savePreferences(); }));
     $$('[data-arcade]').forEach(el => mountArcade(el, A));
@@ -428,6 +431,38 @@ function render() {
     queueMicrotask(() => maybeCardLevelUp(A));
     queueMicrotask(() => maybeTitleMoment(A, moved => { if (moved) { render(); window.scrollTo(0, 0); } else renderKeepScroll(); }));
   }
+}
+// V13.276 첫 로그인 안내(modules/teacher-start.js): 체크가 바뀌면 다시 그린다(창이 떠 있거나 쓰는 중이면 다음에 그릴 때).
+function startRedraw() {
+  if (A.data?.profile?.role !== 'teacher' || A.screen || document.querySelector('#modal-root .modal') || ['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName)) return;
+  renderKeepScroll();
+}
+// 단계를 누르면: 학교 하나 보기로 바꾸고(전체 보기에서는 코드 · 단어장 · 시험을 못 연다) 그 화면으로, 누를 곳이 보이게.
+function startGo(id) {
+  const { tab } = stepInfo(A, id);
+  if (teacherAllView(A)) setTeacherAll(false);
+  A.startStep = id; A.tab = tab; A.stOpen = ''; A.search = ''; A.scopeClass = '';
+  if (tab === 'students') { A.studentQuick = ''; A.stClass = ''; }
+  if (id === 'book') { A.vocabRange = ''; A.vocabSearch = ''; }
+  if (id === 'exam') { A.wz = null; wizardState(A, 'exam'); }
+  render(); window.scrollTo(0, 0);
+  const el = $('.t1st-target');
+  if (el && el.getBoundingClientRect().bottom > innerHeight - 90) el.scrollIntoView({ block: 'center' });
+}
+async function startAction(d, b) {
+  if (d.startGo) return startGo(d.startGo);
+  const body = d.startFold !== undefined ? { fold: d.startFold === '1' } : d.startEnd !== undefined ? { end: true } : { seen: 'code' };
+  buttonBusy(b);
+  try { await sendStart(A, body); renderKeepScroll(); if (body.end) toast('안내를 끝냈어요. 더보기 → 내 계정에서 다시 볼 수 있어요.'); }
+  catch (err) { toast(err.message); buttonBusy(b, false); }
+}
+// 반별 가입 코드 복사: 학생에게 보낼 글(학교 · 반 · 코드 · 주소). 안내 중이면 "가입 코드" 단계가 체크된다.
+async function copySignupCode(key) {
+  const row = (A.data.signup_codes || []).find(r => `${r.school_id}|${r.class_name}` === key);
+  if (!row?.code) return;
+  if (!await copyText(codeText(row, location.origin))) return toast(`복사하지 못했어요. 가입 코드: ${row.code}`);
+  toast(`${row.class_name} 가입 코드를 복사했어요. 학생에게 붙여 보내 주세요.`);
+  if (startOn(A) && !startOn(A).done.includes('code')) { await sendStart(A, { seen: 'code' }).catch(() => {}); renderKeepScroll(); }
 }
 // V13.107 놀이터 알 상점: the first tap asks, a second tap within 3 s buys.
 async function eggBuy(b, kind) {
@@ -568,6 +603,7 @@ async function openApp() {
   catch (e) {
     if (turn !== startTurn) return;
     clearTimeout(startSlow); startLoading = false;
+    if (new URLSearchParams(location.search).has('teacher')) A.role = 'teacher'; // V13.276 초대 카드 주소(/?teacher)는 바로 선생님 로그인
     if (e.status === 401) { stopStart(); return loginView(); }
     startNote(e.transient || !e.status ? '인터넷 연결을 확인하고 있어요. 연결되면 바로 열려요.' : (e.message || '화면을 불러오지 못했어요.'), true);
     if (startTries < START_RETRY_MS.length) startTimer = setTimeout(openApp, START_RETRY_MS[startTries++]);
@@ -1002,6 +1038,8 @@ $('#app').addEventListener('click', async event => {
       if (d.scopeStudent) { const [school, id] = d.scopeStudent.split('|'); return chooseTeacherScope(school, () => stOpen(id)); }
       if (Object.keys(d).some(k => k.startsWith('st'))) { const done = await studentsAction(b, d); if (done !== false) return; }
       if (Object.keys(d).some(k => k.startsWith('wz') || k.startsWith('rs'))) { const done = await classResultsAction(b, d); if (done !== false) return; }
+      if (d.startGo || d.startFold !== undefined || d.startEnd !== undefined || d.startTold !== undefined) return startAction(d, b); // V13.276
+      if (d.codeCopy) return copySignupCode(d.codeCopy);
       if (d.pickSchool) return pickSchoolModal(d.pickSchool);
       // V13.259 맨 위 검색 목록에서 학생을 고르면 검색 칸을 비운다(기록 창은 아래 data-student · data-scope-student가 연다).
       if (b.closest('#t2-search-list')) { const box = $('#t2-search'); if (box) box.value = ''; $('#t2-search-list').hidden = true; }
@@ -1679,7 +1717,7 @@ function bindPageForms() {
 async function logout() {
   // V13.265 이 폰의 알림 주소를 같이 보내 서버가 지운다(다음에 로그인한 학생에게 앞 학생 알림이 가지 않게). 1.5초 안에 못 읽으면 그냥 나간다.
   const sub = await Promise.race([currentPushSubscription().catch(() => null), new Promise(resolve => setTimeout(resolve, 1500, null))]);
-  await api('/logout', sub?.endpoint ? { push_endpoint: sub.endpoint } : {}); pushChecked = ''; A.pushHere = false; clearInterval(poll); clearTeacherAdmin(); clearMoveRequests(); leaveListen(); A.listenLater = null; leaveSession(); A.data = null; A.ranges = {}; A.style = null; A.examForm = null; A.examFormDirty = false; A.teacherAll = undefined; A.scopeClass = ''; clearTeacherOverview(); clearTeacherTodo(); A.todoDone = null; $('#modal-root').innerHTML = ''; loginView(); }
+  await api('/logout', sub?.endpoint ? { push_endpoint: sub.endpoint } : {}); pushChecked = ''; A.pushHere = false; clearInterval(poll); clearTeacherAdmin(); clearMoveRequests(); leaveListen(); A.listenLater = null; leaveSession(); A.data = null; A.ranges = {}; A.style = null; A.examForm = null; A.examFormDirty = false; A.teacherAll = undefined; A.scopeClass = ''; A.startStep = ''; clearTeacherOverview(); clearTeacherTodo(); A.todoDone = null; $('#modal-root').innerHTML = ''; loginView(); }
 // ---------- V13.259 오늘 할 일 카드에서 바로 처리 ----------
 const todoScope = () => scopedTodo(A, teacherAllView(A), teacherAllView(A) ? '' : scopeClass(A));
 const todoSchools = list => [...new Set(list.map(r => r.school_id))];
@@ -1761,12 +1799,18 @@ async function resolveDispute(id, action, button) {
 }
 function accountModal() {
   const p = A.data.profile;
-  modal(`<h2>${esc(p.display_name)}</h2><p>${esc(p.class_name)} · ${esc(p.role === 'teacher' ? (p.active_school || 'SUMUS') : (p.school || 'SUMUS'))}<br>${esc(p.username)}</p>
+  const close = modal(`<h2>${esc(p.display_name)}</h2><p>${esc(p.class_name)} · ${esc(p.role === 'teacher' ? (p.active_school || 'SUMUS') : (p.school || 'SUMUS'))}<br>${esc(p.username)}</p>
     ${p.role === 'student'
       ? `<div class="sumus-detail-section"><h3>학교 소속</h3><div class="locked-school">${icon('shield')}<div><b>${esc(p.school || '학교 미설정')}</b><small>학교 변경은 선생님이 관리합니다.</small></div></div><p class="sumus-account-note">다른 학교 시험이나 학습 범위가 섞이지 않도록 학교 소속은 학생이 직접 변경할 수 없어요.</p></div>`
-      : `<div class="sumus-detail-section"><h3>비밀번호 변경</h3><form id="teacher-password-form"><label class="field"><span>현재 비밀번호</span><input name="current_password" type="password" autocomplete="current-password" required></label><label class="field"><span>새 비밀번호</span><input name="new_password" type="password" autocomplete="new-password" minlength="8" maxlength="128" placeholder="8자 이상" required></label><label class="field"><span>새 비밀번호 확인</span><input name="confirm_password" type="password" autocomplete="new-password" minlength="8" maxlength="128" required></label><div id="teacher-password-error" class="form-error" role="alert"></div><button class="btn primary full" type="submit">비밀번호 변경</button></form><p class="sumus-account-note">변경 후 현재 기기를 제외한 기존 로그인 세션은 종료됩니다.</p></div>`}
+      : `<div class="sumus-detail-section"><h3>비밀번호 변경</h3><form id="teacher-password-form"><label class="field"><span>현재 비밀번호</span><input name="current_password" type="password" autocomplete="current-password" required></label><label class="field"><span>새 비밀번호</span><input name="new_password" type="password" autocomplete="new-password" minlength="8" maxlength="128" placeholder="8자 이상" required></label><label class="field"><span>새 비밀번호 확인</span><input name="confirm_password" type="password" autocomplete="new-password" minlength="8" maxlength="128" required></label><div id="teacher-password-error" class="form-error" role="alert"></div><button class="btn primary full" type="submit">비밀번호 변경</button></form><p class="sumus-account-note">변경 후 현재 기기를 제외한 기존 로그인 세션은 종료됩니다.</p></div>${startOn(A) ? '' : `<button type="button" class="btn secondary full" id="start-again">${icon('check')} 처음 안내 다시 보기</button>`}`}
     <button class="btn full" id="account-logout" style="margin-top:10px">로그아웃</button>`, '내 계정');
   $('#account-logout').onclick = logout;
+  // V13.276 첫 로그인 안내 다시 보기(이미 쓰던 선생님도 여기서 켤 수 있다).
+  $('#start-again')?.addEventListener('click', async event => {
+    const button = event.currentTarget; buttonBusy(button);
+    try { await sendStart(A, { again: true }); close(); A.startStep = ''; A.tab = 'dashboard'; render(); window.scrollTo(0, 0); }
+    catch (err) { toast(err.message); buttonBusy(button, false); }
+  });
   $('#teacher-password-form')?.addEventListener('submit', async event => {
     event.preventDefault();
     const form = event.currentTarget;
