@@ -1,11 +1,12 @@
 import { $, api, apiOnce, esc, num, toast } from './ui.js';
 import { eggTapHtml, bindEggTap } from './pet-growth.js';
-import { CHARACTERS, PET_FORMS, PET_NAME_MAX, EGG_PRICE, EPIC_EGG_PRICE, EPIC_EGG_LEGENDARY_RATE, STANDARD_PET_KEYS, EPIC_PET_KEYS, LEGENDARY_PET_KEYS, LEGEND_EGG_PRICE, LEGEND_EGG_EPIC_NEED, SERIES_RANKS, seriesEggNew, seasonOnSale, cleanPetName } from './core.js';
+import { CHARACTERS, PET_FORMS, petForm, PET_NAME_MAX, EGG_PRICE, EPIC_EGG_PRICE, EPIC_EGG_LEGENDARY_RATE, STANDARD_PET_KEYS, EPIC_PET_KEYS, LEGENDARY_PET_KEYS, LEGEND_EGG_PRICE, LEGEND_EGG_EPIC_NEED, SERIES_RANKS, seriesEggNew, seasonOnSale, cleanPetName } from './core.js';
 import { epicShow, legendaryShow, mythicShow } from './lucky.js';
 import { uiArt, ART_READY } from './emblems.js';
 import { SERIES_EGG_ART } from './pet-art.js';
 import { avatar, petKey } from './character.js';
 import { playSound, preloadSound } from './sound.js';
+import { coinReward, playReward } from './celebrate.js';
 
 // Pet moments: the hatch (egg -> baby) and evolution scenes shown on the home screen the
 // first time a student's pet reaches a new form, plus the pet-name form.
@@ -356,18 +357,21 @@ export function seriesDoneShow(A, res) {
   return new Promise(resolve => {
     momentOpen = true;
     const body = openOverlay('곤충 · 공룡 탐험대 완성');
-    body.innerHTML = `<div class="series-done">
-      <span class="series-done-kicker">곤충 6 · 공룡 6 다 모았어요!</span>
-      <div class="series-done-stage" aria-hidden="true"><i class="series-done-rays"></i>${avatar(res.key, { form: 1, frame: res.done.frame, expression: 'happy' })}<div class="pet-bits"></div></div>
-      <h2>곤충 · 공룡 탐험대 완성!</h2>
-      <p>특별 테두리 <b>'곤충 · 공룡 탐험대'</b>와 <b>${num(res.done.coins)}코인</b>을 받았어요.<br>내 펫 → 테두리에서 끼울 수 있어요. 다 모은 친구만 쓸 수 있는 테두리예요!</p>
-      <div class="pet-moment-actions"><button type="button" class="btn primary series-egg-btn" data-series-done>좋아요!</button></div>
+    // V13.285 모은 12마리가 모두 나오는 전체 화면(reward-scenes.js gatherShow). 파일을 못 받으면 글과 단추만 보인다.
+    body.closest('.pet-moment').classList.add('rws-full'); body.closest('.modal-backdrop').classList.add('rwh-back');
+    const levels = Object.fromEntries((A?.data?.stats?.pets || []).map(p => [p.key, petForm(Number(p.level || 1)) || 1]));
+    body.innerHTML = `<div class="rws rwg series-done${reducedMotion() ? '' : ' is-waiting'}"><div class="rwg-scene"></div>
+      <div class="rwg-head"><p class="rwg-kick">곤충 6 · 공룡 6 다 모았어요!</p><h2 class="rwg-title" aria-label="곤충 · 공룡 탐험대 완성!">${[...'탐험대 완성!'].map(c => `<b>${c === ' ' ? '&nbsp;' : c}</b>`).join('')}</h2></div>
+      <div class="rwg-foot"><div class="rwg-prize">${avatar(res.key, { form: levels[res.key] || 1, frame: res.done.frame, expression: 'happy' })}<p><b>'곤충 · 공룡 탐험대' 테두리</b>내 펫 → 테두리에서 끼울 수 있어요.<br>다 모은 친구만 쓸 수 있어요!</p></div>
+        ${coinReward(res.done.coins)}<div class="pet-moment-actions"><button type="button" class="btn primary series-egg-btn" data-series-done>좋아요!</button></div></div>
     </div>`;
     const done = () => { closeOverlay(true); resolve(); };
     body.querySelector('[data-series-done]').onclick = done;
     $('[data-pet-close]').onclick = done;
-    if (!reducedMotion()) burst(body.querySelector('.pet-bits'), 28, false);
-    playSound('fanfare-legend');
+    const scene = body.firstElementChild;
+    let paid = false;
+    const reward = ms => { if (!paid) { paid = true; playReward(scene, ms); } };
+    import('./reward-scenes.js').then(m => { if (!scene.isConnected) return; scene.querySelector('.rwg-scene').outerHTML = m.gatherHtml(levels); return m.gatherShow(scene, { reward }); }).catch(() => { scene.classList.remove('is-waiting', 'is-playing'); reward(0); playSound('fanfare-legend'); });
   });
 }
 

@@ -122,10 +122,11 @@ export function fxShot(arena, from, to, el, { big = false, ms = 230, rank = 0 } 
 
 /* ---------- 맞는 순간 ---------- */
 // The hit: a burst that depends on the element. tier 1 small, 2 medium, 3 big (skill, fever, K.O.).
-export function fxImpact(arena, at, el, tier = 1, rank = 0) {
+// V13.285 lit: 속성 조각과 고리는 battle-light.js가 캔버스에 그렸다. 여기서는 등급(영웅 · 전설 · 신화) 연출만 더한다.
+export function fxImpact(arena, at, el, tier = 1, rank = 0, lit = false) {
   const n = Math.ceil((tier >= 3 ? 12 : tier === 2 ? 9 : 6) * (lite ? .5 : 1)), P = ELEMENTS[el], put = (kind, x, y, size, ms, frames, delay = 0) => run(piece(arena, `fx2-bit ${el}`, { left: at.x + 'px', top: at.y + 'px' }, ms + delay + 80, svg(kind, el, size)), frames, { duration: ms, delay, easing: 'cubic-bezier(.1,.8,.3,1)' });
   const ring = (size, ms, c = P.c1, squash = 1, delay = 0) => run(piece(arena, 'fx2-ring', { left: at.x + 'px', top: at.y + 'px', width: size + 'px', height: size * squash + 'px', borderColor: c, boxShadow: `0 0 14px ${c}` }, ms + delay + 80), [{ transform: 'translate(-50%,-50%) scale(.2)', opacity: 1 }, { transform: 'translate(-50%,-50%) scale(1)', opacity: 0 }], { duration: ms, delay, easing: 'cubic-bezier(.1,.9,.3,1)' });
-  for (let i = 0; i < n; i++) {
+  if (!lit) for (let i = 0; i < n; i++) {
     const a = Math.PI * 2 * i / n + rand(-.25, .25), d = rand(46, 66) + tier * 14, s = rand(13, 20) + tier * 3, x = Math.cos(a) * d, y = Math.sin(a) * d;
     if (el === 'flame') put('flame', 0, 0, s + 4, 520, [{ transform: tr(0, 0, 'scale(.4)'), opacity: 1 }, { transform: tr(x * .8, y * .8 - 26, `scale(1.1)`), opacity: .9, offset: .5 }, { transform: tr(x, y - 58, 'scale(.2)'), opacity: 0 }]);
     else if (el === 'ice') put('ice', 0, 0, s + 2, 480, [{ transform: tr(0, 0, 'rotate(0deg) scale(.3)'), opacity: 1 }, { transform: tr(x * 1.15, y * 1.15, `rotate(${rand(-220, 220)}deg) scale(1)`), opacity: 1, offset: .6 }, { transform: tr(x * 1.3, y * 1.3 + 12, `rotate(${rand(-300, 300)}deg) scale(.6)`), opacity: 0 }]);
@@ -137,7 +138,8 @@ export function fxImpact(arena, at, el, tier = 1, rank = 0) {
     else put('star', 0, 0, s, 520, [{ transform: tr(0, 0, 'rotate(0deg) scale(.3)'), opacity: 1 }, { transform: tr(x, y, `rotate(${rand(-180, 180)}deg) scale(1)`), opacity: 1, offset: .6 }, { transform: tr(x * 1.25, y * 1.25, 'scale(.3)'), opacity: 0 }]);
   }
   // The element's signature mark at the hit.
-  if (el === 'ice') { ring(120 + tier * 40, 480, '#ffffff'); put('ice', 0, 0, 54 + tier * 14, 520, [{ transform: tr(0, 0, 'rotate(0deg) scale(.1)'), opacity: 1 }, { transform: tr(0, 0, 'rotate(60deg) scale(1)'), opacity: .95, offset: .4 }, { transform: tr(0, 0, 'rotate(90deg) scale(1.15)'), opacity: 0 }]); }
+  if (lit) { /* battle-light.js */ }
+  else if (el === 'ice') { ring(120 + tier * 40, 480, '#ffffff'); put('ice', 0, 0, 54 + tier * 14, 520, [{ transform: tr(0, 0, 'rotate(0deg) scale(.1)'), opacity: 1 }, { transform: tr(0, 0, 'rotate(60deg) scale(1)'), opacity: .95, offset: .4 }, { transform: tr(0, 0, 'rotate(90deg) scale(1.15)'), opacity: 0 }]); }
   else if (el === 'water') { ring(130 + tier * 36, 560, P.c2, .42); ring(90 + tier * 28, 560, P.c1, .42, 90); }
   else if (el === 'earth') { ring(140 + tier * 44, 520, P.c2, .5); ring(100 + tier * 30, 520, P.c1, .5, 70); }
   else if (el === 'flame') { ring(110 + tier * 40, 460, P.c2); }
