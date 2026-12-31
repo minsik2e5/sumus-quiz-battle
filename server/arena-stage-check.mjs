@@ -62,7 +62,7 @@ export async function runArenaStageChecks(assert) {
   // 4) 품질 자동 4단계 · 칠하기 비용
   const tiers = [...stage.matchAll(/\{ name: '(최저|낮음|중간|높음)', scale: ([\d.]+)/g)].map(m => [m[1], Number(m[2])]);
   assert(tiers.map(t => t.join()).join(' ') === '최저,0.75 낮음,1 중간,1.5 높음,2' && stage.includes('const TIER_KEY = \'sumus-arena-tier2\', TIER_DAYS = 7, TIER_CHECK_MS = 1000, SLOW_MS = 20;')
-    && stage.includes('const hard = slow > .3 && (tier > 1 || lastHard), mild = tier > 1 && slow > .15 && lastMild;') && stage.includes('setTier(Math.max(0, tier - ((early || slow > .5) && tier > 2 ? 2 : 1)));') && (stage.match(/setTier\(/g) || []).length === 3,
+    && stage.includes('const hard = slow > .3 && (tier > 1 || lastHard), mild = tier > 1 && slow > .15 && lastMild;') && stage.includes('setTier(Math.max(0, tier - (slow > .5 && tier > 2 ? 2 : 1)));') && (stage.match(/setTier\(/g) || []).length === 4,
     'V13.238 품질 4단계(해상도 0.75 · 1 · 1.5 · 2), V13.286 1초마다: 크게 느리면(30%↑) 바로 · 조금 느리면(15%↑) 두 번 이어질 때 한 단계(50%면 두 단계) 내리고 올리지 않음, 내려간 단계는 7일 기억');
   const render = stage.slice(stage.indexOf('function render(now, f)'), stage.indexOf('/* ---------- 품질 자동'));
   assert(!/ctx\.filter\s*=|\.filter\s*=\s*['`"]blur/.test(stage) && !render.includes('getImageData') && !render.includes('new Image(') && !render.includes('querySelector') && stage.includes("if (!cvs.isConnected) return destroy();"),
