@@ -87,7 +87,7 @@ export async function runNewPets168Checks(assert) {
     const egg = openEgg({ pets: [{ key: 'dog' }] }, { epic: false, missing: STANDARD_PET_KEYS.filter(k => k !== 'dog'), price: EGG_PRICE, random: () => 0 });
     assert(mythicLeft === null && egg.key && (egg.mythic ? MYTHIC_PET_KEYS : STANDARD_PET_KEYS).includes(egg.key) && waiting.every(key => egg.key !== key),
       'V13.168 신화 확률 · 연출은 그대로이고, 그림을 기다리는 신화 펫은 나오지 않는다');
-  } finally { setMythicRandom(null); }
+  } finally { setMythicRandom(() => .999); }
   assert(giftEggPick(everyone, () => .5) === null && waiting.every(key => ![0, .2, .5, .9, .999].some(r => giftEggPick({ pets: [{ key: 'dog' }] }, () => r)?.key === key)),
     'V13.168 선생님 선물 알도 그림이 있는 펫만(그림을 기다리는 펫이 없으면 모든 펫을 모은 학생은 코인을 받는다)');
 

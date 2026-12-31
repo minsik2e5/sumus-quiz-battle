@@ -17,7 +17,7 @@ export async function runPolish200Checks(assert) {
     assert(!hasMythicPet(none) && hasMythicPet(one) && mythicRoll(none, 'basic') === MYTHIC_PET_KEYS[0] && ['basic', 'epic', 'gift', 'capsule'].every(src => mythicRoll(one, src) === null),
       'V13.200 신화는 학생당 1마리: 신화가 있으면 랜덤 알 · 영웅 알 · 선물 알 · 코인 뽑기 어디서도 신화를 굴리지 않는다');
     assert(giftEggPick(one, () => .5).tier !== 'mythic' && giftEggPick(none, () => .5).tier === 'mythic', 'V13.200 선생님 선물 알도 신화가 있으면 신화가 나오지 않는다');
-  } finally { setMythicRandom(null); }
+  } finally { setMythicRandom(() => .999); }
   const book = source('../public/modules/petbook.js');
   assert(book.includes('신화 펫 <small>전설보다 위 · 모든 알에서 아주 낮은 확률 · 학생마다 1마리</small>') && book.includes('· 뽑기 확정은 없어요 · 학생마다 1마리'), 'V13.200 도감에 "학생마다 1마리" 안내');
 

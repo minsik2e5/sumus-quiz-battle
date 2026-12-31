@@ -51,7 +51,7 @@ export async function runLegendEggChecks(assert) {
     const qa = { pets: [{ key: 'dog' }, ...epics(20), ...LEGENDARY_PET_KEYS.map(key => ({ key, legendary: true }))], legend_egg: { wait: 'epic', e20: 1 } };
     const ra = legendEggOpen(qa, { random: () => 0, now: t0 });
     assert(ra.coins === LEGEND_EGG_COINS && !ra.legendary && qa.pets.filter(x => LEGENDARY_PET_KEYS.includes(x.key)).length === LEGENDARY_PET_KEYS.length && rewardIncome(qa) === LEGEND_EGG_COINS, 'V13.197 전설을 모두 만났으면 알을 열어도 코인');
-  } finally { setMythicRandom(null); }
+  } finally { setMythicRandom(() => .999); }
 
   // ---- V13.197: 전설이 하나 있어도 영웅 20마리 보상은 알. 전설을 모두 만난 학생만 알 대신 코인 + 칭호(한 번)
   const one = { id: 's1b', role: 'student', pets: [{ key: 'dog' }, ...epics(20), { key: 'qilin', legendary: true }] };
@@ -80,7 +80,7 @@ export async function runLegendEggChecks(assert) {
   try {
     const bought = legendEggBuy(buyer, LEGEND_EGG_PRICE, { random: () => .99, now: t0 });
     assert(bought.legendary?.key === LEGENDARY_PET_KEYS.at(-1) && buyer.points_spent === LEGEND_EGG_PRICE && buyer.purchases[0].item === 'legend_egg' && buyer.purchases[0].price === LEGEND_EGG_PRICE && !buyer.pets.some(x => x.mythic), 'V13.182 상점 전설 알은 15,000코인, 사면 바로 전설 펫(신화 없음)');
-  } finally { setMythicRandom(null); }
+  } finally { setMythicRandom(() => .999); }
   {
     const keys = [buyer.pets.find(x => x.legendary).key];
     for (let i = 1; i < LEGENDARY_PET_KEYS.length; i++) keys.push(legendEggBuy(buyer, 99999, { random: () => 0, now: t0 + i }).legendary?.key);
