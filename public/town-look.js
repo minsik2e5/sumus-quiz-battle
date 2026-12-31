@@ -33,11 +33,12 @@ export const ENV = `vec3 env(vec3 r, float s){ float a = atan(r.x, r.z), h = .16
 export const WALL = `
   vec3 N = cross(dFdx(vP), dFdy(vP)); N = N / max(length(N), 1e-9); vec3 E = cameraPosition - vP; float dc = length(E); E /= dc; if (dot(N, E) < 0.) N = -N; float NE = max(dot(N, E), 0.); bool fl = max(vT.x, vT.y) < .0115 && vT.z < .5; vec3 L = vC.rgb; float hot = smoothstep(1.1, 1.9, max(L.r, max(L.g, L.b)));
   float gl = fl ? step(m, .57) : smoothstep(.64, .54, m), car = fl ? step(abs(m - .66), .06) : 0., leaf = fl ? step(abs(m - .92), .035) : 0.;
-  vec3 an = abs(N); vec2 w = an.y > .62 ? vP.xz : an.x > an.z ? vP.zy : vP.xy; vec4 z1 = texture2D(uNz, w * .83), z2 = texture2D(uNz, w * .127 + .31);
+  vec3 an = abs(N); vec2 w = an.y > .62 ? vP.xz : an.x > an.z ? vP.zy : vP.xy; vec4 z1 = vec4(.5), z2 = z1; if (uLo < .5) { z1 = texture2D(uNz, w * .83); z2 = texture2D(uNz, w * .127 + .31); }
   if (leaf > .5) { float q = texture2D(uNz, (an.x > an.z ? vP.zy : vP.xy) * .62 + vP.zx * .21).a; t *= mix(.42, 1.30, q) * mix(.40, 1., smoothstep(uLr * .62, uLr * .95, dc)); }
+  else if (uLo > .5) t *= 1. - (1. - smoothstep(.5, .7, an.y)) * (1. - smoothstep(0., .55, vP.y)) * .26 * (1. - hot * .92);   // 「가볍게」: 얼룩 없이 아래쪽 때만
   else if (gl + car < .5) { float side = 1. - smoothstep(.5, .7, an.y), g = (z1.r - .5) * .34 + (z2.g - .5) * .46; if (side > .01) { float s = texture2D(uNz, vec2(w.x * .31, w.y * .043 + .2)).b, lo = smoothstep(.0, .55, vP.y + (z2.g - .5) * .5); g += side * ((s - .5) * .42 - (1. - lo) * .30); } t *= 1. + g * (1. - hot * .92);
 #ifdef RELIEF
-    if (dc < 16. && !fl) { float h = textureLod(uPg, vec3(vT.x, vT.y - 1.6 / 2048., vT.z), 0.).g; t *= 1. + clamp((tg - h) * 1.5, -.34, .34) * side * (1. - hot) * smoothstep(16., 6., dc); }
+    if (dc < 16. && !fl && uLo < .5) { float h = textureLod(uPg, vec3(vT.x, vT.y - 1.6 / 2048., vT.z), 0.).g; t *= 1. + clamp((tg - h) * 1.5, -.34, .34) * side * (1. - hot) * smoothstep(16., 6., dc); }
 #endif
   }
   vec3 c = t * L; { float hi = max(c.r, max(c.g, c.b)), sa = (hi - min(c.r, min(c.g, c.b))) / max(hi, .001); c *= 1. - .48 * hot * sa * sa; }   // 켜진 간판의 진한 색이 하얗게 뜨지 않게
@@ -50,16 +51,16 @@ export const groundVS = (gk, lmx, gain) => `attribute vec4 aP; attribute vec4 aC
   void main(){ vec4 w = modelMatrix * vec4(aP.xyz, 1.); vW = w.xyz; vU = vec3(w.xz / wOf(aP.w), aP.w); vK = kOf(aP.w); vM = ${lmx}; vC = pow(aC.rgb, vec3(2.2)) * ${gain.toFixed(1)}; vR = uMm * w; gl_Position = projectionMatrix * viewMatrix * w; }`;
 export const groundFS = (lit, gain, paint) => `precision highp sampler2DArray; uniform sampler2DArray uGd; uniform sampler2D uLm, uNz, uMr; uniform float uMk; varying vec3 vU; varying vec2 vM; varying vec3 vC; varying vec3 vW; varying vec2 vK; varying vec4 vR; ${lit}${SKYG}uniform vec2 uFg;
   void main(){ vec3 V = cameraPosition - vW; float dc = length(V); V /= dc; float f = clamp((length(vW.xz - cameraPosition.xz) - uFg.x) / (uFg.y - uFg.x), 0., 1.); vec4 vF = vec4(mix(${HAZE}, uS[0], smoothstep(.35, 1., f)), max(f * f * (2. - f), (1. - exp(-max(0., dc - 7.) / 95.)) * .55));
-    vec3 t = texture(uGd, vU).rgb, l = texture2D(uLm, vM).rgb * ${gain.toFixed(1)}; vec4 n1 = texture2D(uNz, vW.xz * .29), n2 = texture2D(uNz, vW.xz * .047 + .13), n3 = texture2D(uNz, vW.xz * 1.9); float pud = smoothstep(.555, .625, n2.g * .74 + n1.g * .26) * vK.y * (abs(vU.z - PAINT) < .5 ? .62 : 1.), damp = vK.x * (.55 + .45 * smoothstep(.35, .6, n2.g)), dry = 1. - pud;
+    vec3 t = texture(uGd, vU).rgb, l = texture2D(uLm, vM).rgb * ${gain.toFixed(1)}; vec4 n1 = texture2D(uNz, vW.xz * .29), n2 = texture2D(uNz, vW.xz * .047 + .13), n3 = n1; if (uLo < .5) n3 = texture2D(uNz, vW.xz * 1.9); float pud = smoothstep(.555, .625, n2.g * .74 + n1.g * .26) * vK.y * (abs(vU.z - PAINT) < .5 ? .62 : 1.), damp = vK.x * (.55 + .45 * smoothstep(.35, .6, n2.g)), dry = 1. - pud;
     vec3 a = t * vC * (1. + (n1.g - .5) * .55 + (n2.r - .5) * .16 + (n3.r - .5) * .22 * dry); if (abs(vU.z - ${paint.toFixed(1)}) < .5) a = mix(a, vec3(.075, .075, .082), smoothstep(.62, .84, n1.r * .55 + n1.a * .45 + (n2.g - .5) * .4) * .72);
-    a *= mix(1., .80, damp) * mix(1., .72, pud); vec3 c = a * (l + vec3(.030, .024, .022)) * 1.22;
+    a *= mix(1., .80, damp) * mix(1., .72, pud); vec3 c = a * (l + vec3(.046, .039, .044)) * 1.22;
     vec2 b = (n3.rg - .5) * mix(.11, .010, pud) + (n1.ra - .5) * mix(.06, .006, pud); vec3 N = normalize(vec3(b.x, 1., b.y)), R = reflect(-V, N); float nv = max(dot(N, V), .02), F = .035 + .965 * pow(1. - nv, 5.), k = mix(damp * .34, .95, pud);
     vec3 r; if (uMk > .5) { vec2 q = vR.xy / vR.w + b * vec2(.55, 1.5) * clamp(6. / dc, .25, 1.6); float s = mix(3.1, 1.2, pud); r = unfilm(textureLod(uMr, q, s).rgb); r = mix(r, unfilm(textureLod(uMr, q + vec2(0., .035) * dry, s + 1.).rgb), .45 * dry); }
-    else { vec2 o = -V.xz / max(length(V.xz), .05); vec3 g = texture2D(uLm, vM + vec2(o.x, -o.y) * uLs * 3.2).rgb * ${gain.toFixed(1)}; r = mix(vec3(.075, .066, .100), skyC(R.y), smoothstep(.22, .62, R.y + (n2.g - .5) * .3)) + g * g * vec3(.22, .18, .15); }
+    else { vec2 o = -V.xz / max(length(V.xz), .05); vec3 g = l; if (uLo < .5) g = texture2D(uLm, vM + vec2(o.x, -o.y) * uLs * 3.2).rgb * ${gain.toFixed(1)}; r = mix(vec3(.075, .066, .100), skyC(R.y), smoothstep(.22, .62, R.y + (n2.g - .5) * .3)) + g * g * vec3(.22, .18, .15); }
     r = min(mix(vec3(dot(r, vec3(.34, .52, .14))), r, .62) * vec3(1.04, 1., .92), 1.6);   // 비친 색은 물 아래 아스팔트에 눌려 조금 탁하게
     c = c * (1. - F * k) + r * F * k * mix(.85, 1.1, pud);
-    if (uD > .001) { float q = litAt(vW.xz), hi = max(l.r, max(l.g, l.b)); vec3 nl = mix(vec3(.030, .042, .095) + l * .03, l * .9 + vec3(.30, .19, .07) * max(0., 1. - hi * .7), q); c = mix(c, a * nl + r * F * k * mix(.10, .8, q), uD); }
-    c = mix(c, vF.rgb, vF.a);${OUT}`.replace('PAINT', paint.toFixed(1)).replace('uniform float uMk;', 'uniform float uMk; uniform vec2 uLs;');
+    if (uD > .001) { float q = litAt(vW.xz), hi = max(l.r, max(l.g, l.b)); vec3 nl = mix(vec3(.056, .078, .165) + l * .05, l * .9 + vec3(.30, .19, .07) * max(0., 1. - hi * .7), q); c = mix(c, a * nl + r * F * k * mix(.10, .8, q), uD); }
+    c = mix(c, vF.rgb, vF.a);${OUT}`.replace('PAINT', paint.toFixed(1)).replace('uniform float uMk;', 'uniform float uMk, uLo; uniform vec2 uLs;');
 
 // ── 하늘 ── 남색 하늘에 옅은 노을 구름, 가는 달, 멀리 불 켜진 아파트
 export const domeFS = (moon) => `varying vec3 vD; uniform sampler2D uSky, uNz; uniform float uD, uT; ${SKYG}
@@ -78,6 +79,10 @@ export const BODY = `${SKYG} void main(){ vec3 n = normalize(vN), v = normalize(
   vec3 h = normalize(v + f), h2 = normalize(v + k); float s = max(dot(n, h), 0.), s2 = max(dot(n, h2), 0.); c += (vec3(1., .96, .92) * (pow(s, 46.) * .20 + pow(s, 9.) * .035) + g * min(uP, vec3(1.6)) * pow(s2, 60.) * .42) * mix(1., .30, dk) * mix(1., 1.6, z);
   c += vec3(.20, .85, .10) * uG; c = mix(c, vF.rgb, vF.a);${OUT}`;
 
+// ── 게임 물건 ── 감옥·천막·스위치·막차: 하늘빛 + 둘레 등불의 주황빛. vC = 색(rgb)·스스로 빛나는 정도(a), 뒤에 안개와 OUT 이 붙음
+export const PROP = `float up = n.y * .5 + .5, k = clamp(dot(n, normalize(vec3(.42, .62, .56))) * .60 + .40, 0., 1.), r = 1. - max(dot(n, v), 0.), s = pow(max(dot(n, normalize(v + vec3(.42, .62, .56))), 0.), 34.), hi = max(vC.r, max(vC.g, vC.b)), dim = mix(1., .36, uD * (1. - vC.a));
+  vec3 l = mix(vec3(.150, .120, .140), vec3(.24, .27, .43), up) * mix(.62, 1., smoothstep(-.05, .5, vW.y)) + vec3(1.02, .66, .37) * k * k * .80, c = vC.rgb * l * dim + skyC(clamp(reflect(-v, n).y, .05, 1.)) * (.02 + r * r * r * .30) * dim + vec3(1., .80, .56) * s * .30 * dim; c = mix(c, vC.rgb * vC.rgb / max(hi, .1) * (1.9 + .5 * (1. - r)), vC.a);`;
+
 // ════════ 나뭇잎 ════════ 받은 나무 덩어리의 겉면에 잎 뭉치 그림을 뿌림. 내려받기는 그대로, 멀수록 성기고 크게
 /** 잎 뭉치 그림 넷(넓은 잎 둘 · 바늘잎 · 단풍)을 그려서 만듦. 밝기만 있고 색은 뿌릴 때 */
 export function leafT(size = 1024) {
@@ -94,18 +99,19 @@ export function leafT(size = 1024) {
 export function strew({ p, u, c, f }, U, Q, dens, seed, kinds) {
   let s = seed * 7919 % 2147483646 + 1; const r = () => (s = s * 16807 % 2147483647) / 2147483647, P = [], V = [], C = [], U16 = U.map(q => q.map(v => Math.round(v * 65535))), near = (i, q) => Math.abs(u[i * 2] - q[0]) < 14 && Math.abs(u[i * 2 + 1] - q[1]) < 14;
   for (let t = 0; t < f.length; t += 3) { const a = f[t], b = f[t + 1], d = f[t + 2], k = near(a, U16[0]) ? 0 : near(a, U16[1]) ? 1 : -1; if (k < 0 || !(kinds >> ((p[a * 4 + 3] & 63) >> 4) & 1)) continue; const ax = p[a * 4], ay = p[a * 4 + 1], az = p[a * 4 + 2], x1 = p[b * 4] - ax, y1 = p[b * 4 + 1] - ay, z1 = p[b * 4 + 2] - az, x2 = p[d * 4] - ax, y2 = p[d * 4 + 1] - ay, z2 = p[d * 4 + 2] - az, nx = y1 * z2 - z1 * y2, ny = z1 * x2 - x1 * z2, nz = x1 * y2 - y1 * x2, w = Math.hypot(nx, ny, nz); if (w < 1) continue;
-    const lit = Math.max(c[a * 4] + c[a * 4 + 1], c[b * 4] + c[b * 4 + 1], c[d * 4] + c[d * 4 + 1]); let n = w / 2 / (Q * Q) * dens * (k ? 1.35 : 1) * (lit < 34 ? .25 : 1); n = Math.floor(n + r());
-    for (; n > 0; n--) { let i = r(), j = r(); if (i + j > 1) { i = 1 - i; j = 1 - j; } const o = 1 - i - j, h = (r() - .35) * .16 * Q; P.push(Math.round(ax + x1 * i + x2 * j + nx / w * h), Math.round(ay + y1 * i + y2 * j + ny / w * h), Math.round(az + z1 * i + z2 * j + nz / w * h), Math.round(1000 * (.78 + r() * .5))); V.push(Math.round(nx / w * 127), Math.round(ny / w * 127), Math.round(nz / w * 127), Math.floor(r() * 254) - 127); const q = .80 + r() * .42, e = (m) => c[a * 4 + m] * o + c[b * 4 + m] * i + c[d * 4 + m] * j, R0 = e(0), G0 = e(1); C.push(Math.min(255, R0 * q * (.92 + r() * .2)), Math.min(255, G0 * q), Math.min(255, e(2) * q * .94), k ? 2 : R0 > G0 * 1.12 ? 3 : r() < .5 ? 0 : 1); } }
+    const lit = Math.max(c[a * 4] + c[a * 4 + 1], c[b * 4] + c[b * 4 + 1], c[d * 4] + c[d * 4 + 1]); const up = k && Math.abs(ny) < w * .45;   // 바늘잎인데 옆면이 가파름 = 향나무처럼 뾰족한 나무: 잎을 작고 촘촘하게 해서 뿔 모양이 살게
+    let n = w / 2 / (Q * Q) * dens * (up ? 2.4 : k ? 1.35 : 1) * (lit < 34 ? .25 : 1); n = Math.floor(n + r());
+    for (; n > 0; n--) { let i = r(), j = r(); if (i + j > 1) { i = 1 - i; j = 1 - j; } const o = 1 - i - j, h = (r() - .35) * .16 * Q; P.push(Math.round(ax + x1 * i + x2 * j + nx / w * h), Math.round(ay + y1 * i + y2 * j + ny / w * h), Math.round(az + z1 * i + z2 * j + nz / w * h), Math.round((up ? 560 : 1000) * (.78 + r() * .5))); V.push(Math.round(nx / w * 127), Math.round(ny / w * 127), Math.round(nz / w * 127), Math.floor(r() * 254) - 127); const q = .80 + r() * .42, e = (m) => c[a * 4 + m] * o + c[b * 4 + m] * i + c[d * 4 + m] * j, R0 = e(0), G0 = e(1); C.push(Math.min(255, R0 * q * (.92 + r() * .2)), Math.min(255, G0 * q), Math.min(255, e(2) * q * .94), k ? 2 : R0 > G0 * 1.12 ? 3 : r() < .5 ? 0 : 1); } }
   const n = P.length / 4, A = new Int16Array(n * 4), B = new Int8Array(n * 4), D = new Uint8Array(n * 4), id = Array.from({ length: n }, (_, i) => i); for (let i = n - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [id[i], id[j]] = [id[j], id[i]]; } for (let i = 0; i < n; i++) for (let k = 0; k < 4; k++) { A[i * 4 + k] = P[id[i] * 4 + k]; B[i * 4 + k] = V[id[i] * 4 + k]; D[i * 4 + k] = C[id[i] * 4 + k]; } return { n, p: A, v: B, c: D };
 }
 export const leafM = (u, gain, lit, veil) => new T.ShaderMaterial({ side: T.DoubleSide, alphaToCoverage: true, uniforms: u,
   vertexShader: `attribute vec4 iP; attribute vec4 iV; attribute vec4 iC; uniform float uT, uLk, uLr; uniform vec4 uH[2]; varying vec2 vU; varying vec3 vC; varying float vL; ${veil || ''}${lit}${SKYG}${FOG}
-    void main(){ vec3 o = (modelMatrix * vec4(iP.xyz, 1.)).xyz, n = normalize(iV.xyz); float a = iV.w * 3.14159, d = distance(o, cameraPosition), s = iP.w / 1000. * uLk * mix(1., 1.9, smoothstep(6., 34., d)) * smoothstep(uLr, uLr * .86, d) * smoothstep(.55, 1.7, d);
+    void main(){ vec3 o = (modelMatrix * vec4(iP.xyz, 1.)).xyz, n = normalize(iV.xyz); float a = iV.w * 3.14159, d = distance(o, cameraPosition), s = iP.w / 1000. * uLk * mix(1., 1.9, smoothstep(6., 34., d)) * smoothstep(uLr, uLr * .86, d) * smoothstep(.55, 1.7, d); if (dot(n, o - cameraPosition) > d * .30) { gl_Position = vec4(2., 2., 2., 1.); return; }   // 나무 뒤쪽 잎은 어차피 안 보여서 안 그림
       { vec4 h = uH[0]; if (h.w > .05) { vec3 e = h.xyz - cameraPosition, q = o - cameraPosition; float l = dot(e, e), k = dot(q, e) / l; if (k > 0. && k < 1.) s *= smoothstep(.55, 1.15, length(q - e * k) / (h.w * (.35 + .75 * k) + .25)); } }
       ${veil ? 's *= smoothstep(.15, .95, veil(o));' : ''}
       vec3 r = normalize(vec3(sin(a * 5.), cos(a * 3.) - .35, sin(a * 7. + 1.))); n = normalize(n + r * .85); vec3 x = normalize(cross(n, vec3(sin(a), .3, cos(a)))), y = cross(n, x); vec2 q = position.xy; float w = sin(uT * 1.5 + o.x * .7 + o.z * .5) * .5 + sin(uT * 3.1 + a * 4. + o.y) * .3; vec3 p = o + (x * q.x + y * q.y) * s * .5 + vec3(.035, .012, .025) * w;
       float k = floor(iC.a * 255. + .5); vU = (vec2(mod(k, 2.), floor(k / 2.)) + q * .5 + .5) * .5; vC = pow(iC.rgb, vec3(2.2)) * ${gain.toFixed(1)}; vL = uD < .001 ? 1. : litAt(o.xz); fogAt(p); gl_Position = s < .01 ? vec4(2., 2., 2., 1.) : projectionMatrix * viewMatrix * vec4(p, 1.); }`,
-  fragmentShader: `uniform sampler2D uLf; uniform float uD; varying vec2 vU; varying vec3 vC; varying vec4 vF; varying float vL; ${TONE} void main(){ vec4 t = texture2D(uLf, vU); float a = clamp((t.a - .40) / max(fwidth(t.a), .02) + .5, 0., 1.); if (a < .20) discard; vec3 c = vC * (t.rgb * t.rgb * 2.1 + .07); if (uD > .001) c = mix(c, mix(c * vec3(.05, .07, .16), c, vL), uD); c = mix(c, vF.rgb, vF.a); gl_FragColor = vec4(film(c), a); }` });
+  fragmentShader: `uniform sampler2D uLf; uniform float uD; varying vec2 vU; varying vec3 vC; varying vec4 vF; varying float vL; ${TONE} void main(){ vec4 t = texture2D(uLf, vU); float a = clamp((t.a - .40) / max(fwidth(t.a), .02) + .5, 0., 1.); if (a < .20) discard; vec3 c = vC * (t.rgb * t.rgb * 2.1 + .07); if (uD > .001) c = mix(c, mix(c * vec3(.10, .14, .30), c, vL), uD); c = mix(c, vF.rgb, vF.a); gl_FragColor = vec4(film(c), a); }` });
 
 // ════════ 젖은 길에 비친 장면 ════════ 카메라를 땅 밑으로 뒤집어 한 번 더 그림(작게, 큰 것만)
 export function mirror(R, scene, cam) {

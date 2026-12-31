@@ -76,7 +76,7 @@
 ## 남은 계획 (2026-10 기준)
 - 시안(미리 보기 그림) 그리는 도구: `tools/sian/`
 - 「좀비 섬」: 맛보기까지 만듦. 학생들과 해 본 뒤 그래픽에 더 들일지, 접을지 사용자가 정함. 구성안 `docs/zb-plan.md`, 시안 `tools/blender/ref/zombie/`. 둥근 섬 대신 실제 동네 길로 바꾸는 구성안은 `docs/zb-town-plan.md`
-- 블렌더로 만든 넓은 선부동: `/walk?new=1`(「다음 자리」 단추로 학원·광장·시장·먹자골목·아파트를 건너뜀)와 선부동 게임들이 씀. 파일 `public/img/town2/`(`town.json` 의 `v: 3`, 칸마다 나눠 받음), 만드는 법 `tools/blender/town/README.md`, 간판·작은 소품만 고쳤으면 `relight.py` 로 구운 빛을 옮겨 씀. 다시 굽기는 `Q=fine FULL=1 bash tools/blender/town/make.sh <폴더> all`(약 40분, 마지막 판은 본방에서만)
+- 블렌더로 만든 넓은 선부동: `/walk?new=3`(「다음 자리」 단추로 학원·광장·시장·먹자골목·아파트를 건너뜀)와 선부동 게임들이 씀. 파일 `public/img/town3/`(해 질 녘, 게임이 씀) · `public/img/town2/`(예전 보랏빛, 느린 폰만. 둘의 벽은 똑같아야 함) (`town.json` 의 `v: 3`, 칸마다 나눠 받음), 만드는 법 `tools/blender/town/README.md`, 간판·작은 소품만 고쳤으면 `relight.py` 로 구운 빛을 옮겨 씀. 다시 굽기는 `LOOK=dusk Q=fine FULL=1 bash tools/blender/town/make.sh <폴더> all` → town3, `LOOK` 없이 하면 town2(하나에 약 40분, 마지막 판은 본방에서만)
 - 3D 선부동 폰 시험 `/walk` (`public/zb-walk.html`·`zb-walk.js`, 홈에는 안 보임): 미리 구운 동네(`public/img/town/`, `node tools/sian/zombie/town/bake.js <port>`)를 폰에서 실시간 3D 로 걷고 초당 장면 수를 잼. 다른 게임의 「폰에서 실시간 3D 는 안 돌림」 규칙은 그대로, `/walk` 와 좀비 동네만 예외
 - 게임 전환 타이틀 카드 연출, 퀴즈쇼·무궁화 연출 강화
 - 사용자가 실제 수업에서 써 보고 줄 피드백 반영

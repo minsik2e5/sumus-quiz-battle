@@ -1,6 +1,6 @@
 // 선부동 게임의 부딪히기: 같은 편끼리만 말랑하게 밀리고(쫓는 쪽과 쫓기는 쪽은 그대로 잡힘), 일하는 자리에서는 안 밀려나고, 숨은 좀비가 티 나지 않아야 함
 // 몸이 밀리는 셈 자체는 21-walk 가 확인함. 여기서는 게임에 넣은 것(town-game.js 의 봇 · 편 나누기 · 몰리는 자리)
-const { assert } = require('./lib'), T = require('../public/town-map.js'), Z = require('../public/zt-map.js'), C = require('../public/cr-map.js'), META = require('../public/img/town2/town.json'), V = T.V;
+const { assert } = require('./lib'), T = require('../public/town-map.js'), Z = require('../public/zt-map.js'), C = require('../public/cr-map.js'), META = require('../public' + T.DIR + 'town.json'), V = T.V;
 const B = require('../town-game')({ rand: (a, b) => (a + b) / 2, io: { to: () => ({ volatile: { emit() { } } }) } }, () => ({ kind: 'zt', emit() { }, toPlayer() { } }));
 const gap = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 /** 봇 두셋을 세우고 sec 초 움직임. each = [{x, z(학원 앞에서), f 표시, go 가는 쪽, dash}] */
@@ -27,6 +27,10 @@ module.exports = [
       for (let t = 0; t < 5; t += 1 / 40) for (const p of L) { const d = gap(p, at); if (t > 2.5 && d < R) p.done = 1; const w = !p.done && d > stop ? W.down(f, p.x, p.z) || { x: at.x - p.x, z: at.z - p.z } : null, l = w ? Math.hypot(w.x, w.z) || 1 : 1, q = w && { x: w.x / l, z: w.z / l }, x = p.x, z = p.z; if (q) W.slide(p, q.x * V.walk / 40, q.z * V.walk / 40); W.ease(p, 1 / 40, V.arm); if (q || !p.busy) p.push(p, L.filter(o => o !== p), 1 / 40, q, W.slide); p.mv = Math.hypot(p.x - x, p.z - z) * 40 > .45; p.busy = !p.mv && gap(p, at) < R; }
       return [L.filter(p => p.busy).length, L.length]; };
     const z = Z.world(META), c = C.world(META); for (const s of Z.SPOTS) { z.boxes = [s]; const [a, b] = crowd(z, s, Z.V.swR, 3, Z.V.boxR + .4); assert.equal(a, b, `${s.n}: 스위치에 ${b}명 가운데 ${a}명만 섬`); } for (const s of C.SPOTS) { const [a, b] = crowd(c, s, C.V.pickR, 2, .9); assert.equal(a, b, `${s.n}: 보석 곁에 ${b}명 가운데 ${a}명만 섬`); }
+  } },
+  { name: '두 동네 그림(해 질 녘 · 예전 보랏빛)은 벽·걷는 칸이 한 칸도 안 다름: 폰마다 다른 그림으로 봐도 같은 판', async fn() {
+    const N = require('../public' + T.DIR + 'town.json'), O = require('../public' + T.OLD + 'town.json'); assert.notEqual(T.DIR, T.OLD); assert.equal(N.look, 'dusk'); assert.ok(!O.look);
+    for (const k of Object.keys(O.grid)) assert.deepEqual(N.grid[k], O.grid[k], '벽 지도가 다름: ' + k); for (const k of ['U', 'O', 'tour', 'paths']) assert.deepEqual(N[k], O[k], k + ' 가 다름');
   } },
   { name: '잡기 점수: 적은 반은 10점, 많은 반은 15점, 줄어드는 곳 없음', async fn() { let last = 0; for (let n = 3; n <= 40; n++) { const p = C.catchPt(n); assert.ok(p >= last && Number.isInteger(p)); last = p; } assert.equal(C.catchPt(4), 10); assert.equal(C.catchPt(8), 10); assert.equal(C.catchPt(18), 15); assert.equal(C.catchPt(40), 15); } },
 ];

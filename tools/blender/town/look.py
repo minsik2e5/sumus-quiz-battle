@@ -22,12 +22,11 @@ def tag(G, LEAFY, lin):
         return r
     def puff2(s, *a, **k): i = len(s.C); r = puff(s, *a, **k); paint(s, i, 'x_leaf'); return r
     def pine2(s, *a, **k): i = len(s.C); r = pine(s, *a, **k); paint(s, i, 'x_pine'); return r
-    def car2(s, *a, **k):
-        i = len(s.C); r = car(s, *a, **k)
+    def car2(s, *a, **k): i = len(s.C); r = car(s, *a, **k); shine(s, i); return r
+    def shine(s, i):   # i 번째부터 쌓은 면을 자동차 몸과 유리로
         for j in range(i, len(s.C)):
             if s.C[j] != 'flat' or s.E[j] > .05: continue
             t = s.T[j]
             if max(abs(p - q) for p, q in zip(t, glass)) < .01: s.C[j] = 'x_glass'; s.T[j] = (.012, .015, .022)
             elif sum(t) > .09: s.C[j] = 'x_car'
-        return r
-    G.mesh, G.puff, G.pine, G.car = mesh2, puff2, pine2, car2
+    G.mesh, G.puff, G.pine, G.car, G.shine, G.leafy = mesh2, puff2, pine2, car2, shine, paint

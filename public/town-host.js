@@ -64,7 +64,7 @@ export function townHost(G) {
   function place() { if (!M) return; const p = HK.phase, on = (p.phase === 'play' || p.phase === 'break') && !tut.on, k = on && p.zone ? JSON.stringify(p.zone) : ''; if (k !== place.k) { place.k = k; X.zone(on ? p.zone : null); } if (G.place) G.place(p, X); }
 
   /* ── 불러오기 ── */
-  (async () => { try { E = await openTown($('#gl'), { dir: TW.DIR, at: [START.x, START.z], all: true, tag: 2, max: 72, holes: true, step: (v) => { const l = $('#ld'); if (l) l.textContent = `선부동을 불러오고 있어요 ${Math.min(99, Math.round(v * 100))}%`; } }); } catch (e) { console.warn(e); $('#ld').innerHTML = '이 PC 에서는 3D 화면이 안 열려요.<br>크롬을 새로 고치거나 다른 PC 로 열어 주세요.'; return; }
+  (async () => { try { E = await openTown($('#gl'), { dir: Q.get('town') === 'old' ? TW.OLD : TW.DIR, at: [START.x, START.z], all: true, tag: 2, max: 72, holes: true, step: (v) => { const l = $('#ld'); if (l) l.textContent = `선부동을 불러오고 있어요 ${Math.min(99, Math.round(v * 100))}%`; } }); } catch (e) { console.warn(e); $('#ld').innerHTML = '이 PC 에서는 3D 화면이 안 열려요.<br>크롬을 새로 고치거나 다른 PC 로 열어 주세요.'; return; }
     M = E.M; X = E.game(); W = TW.world(M); pic = mapPic(M, 2); E.fov = () => 40; X.sees(90); grade(); size(); hills(); people(); place(); $('#ld').remove(); G.loaded && G.loaded(K); ask('loaded'); })();
   $('#gl').addEventListener('webglcontextlost', (e) => { e.preventDefault(); location.reload(); });
   function size() { if (E) { E.size(innerWidth, innerHeight); crisp(); } const c = $('#map'), w = Math.round((Math.min(innerWidth * .24, innerHeight * .4)) * Math.min(2, devicePixelRatio || 1)); c.width = c.height = w; view.off = null; } addEventListener('resize', size);

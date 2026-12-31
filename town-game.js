@@ -1,7 +1,7 @@
 // 선부동 새 맵 게임의 공용 서버 틀 — 자리 정하기·폰 자리 따라가기·구르기·위치 소식·봇 길 찾기·첫 판 튜토리얼
 // 규칙·점수·판정은 게임마다(zt.js · cr.js). 화면과 주고받는 말은 docs/town-games.md
 //   const B = require('./town-game')(ctx, () => game);
-const T = require('./public/town-map.js'), META = require('./public/img/town2/town.json');
+const T = require('./public/town-map.js'), META = require('./public' + T.DIR + 'town.json');
 const SHOW_MS = 6500, TRY_MS = 50000, OUT_MS = 2200;   // 튜토리얼: 설명 한 장면 · 따라 하기 최대 · 끝나고 넘어가기까지
 
 module.exports = function townGame(ctx, G) {

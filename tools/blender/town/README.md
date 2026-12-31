@@ -81,24 +81,27 @@ def _():  # 마지막. 남은 자리에 나무 등
 ## 덜 끝난 맵을 먼저 보여 줄 때
 `EDGE=1 CROP=x0,y0,x1,y1 Q=mid FULL=1 bash make.sh <일거리> build light out` — 잘라 만든 맵의 가장자리를 울타리로 막아 걸어 다닐 수 있게 하고, 빛은 중간 품질(약 12분). 내보낼 때 글자 판과 똑같은 자리에 겹친 민무늬 면은 저절로 뺌(깊이가 같아 글자가 묻힘). 아주 밝은 데는 `TOP`(1.35)까지만.
 
-## 새 분위기 「해 질 녘」 (`LOOK=dusk`) — 지금은 학원 앞 사거리 샘플만
+## 새 분위기 「해 질 녘」 (`LOOK=dusk`) — 두 게임이 쓰는 동네 `public/img/town3/`
 
 보랏빛 밤 대신 남색 저녁 하늘 + 주황 가로등 + 젖은 길. `LOOK=dusk` 없이 구우면 예전 그대로이고, 엔진도 `town.json` 에 `look:'dusk'` 가 있을 때만 새 그리기를 쓴다(없으면 예전 그림과 같음).
 
 ```bash
-LOOK=dusk CROP=1150,760,1570,1180 NAME=real1 bash make.sh <일거리 폴더> build light out     # 학원 앞만 → /walk?new=real1 (학생 폰) · /walk?new=real1&beam=1 (선생님 화면과 같은 단계)
-BEAM=1 node pose.js <port> beam.png real1 2 1920x1080 1 pose-a.json                         # 캐릭터 다섯을 세우고 시안과 같은 카메라로 찍기
-node pose.js <port> phone.png real1 1 844x390 2 pose-g.json follow                          # 뒤따라가는 실제 카메라 (DARK=1 이면 정전)
+LOOK=dusk Q=fine FULL=1 bash make.sh <일거리 폴더> build light out                          # 동네 전체 마지막 품질 → public/img/town3/ → /walk?new=3
+LOOK=dusk Q=mid NAME=dusk bash make.sh <일거리 폴더> build light out                        # 전체를 빨리 보기(약 15분) → /walk?new=dusk
+LOOK=dusk CROP=1150,760,1570,1180 NAME=cut1 bash make.sh <일거리 폴더> build light out     # 학원 앞만 → /walk?new=cut1 (학생 폰) · /walk?new=cut1&beam=1 (선생님 화면과 같은 단계)
+BEAM=1 node pose.js <port> beam.png cut1 2 1920x1080 1 pose-a.json                         # 캐릭터 다섯을 세우고 시안과 같은 카메라로 찍기
+node pose.js <port> phone.png cut1 1 844x390 2 pose-g.json follow                          # 뒤따라가는 실제 카메라 (DARK=1 이면 정전)
 ```
 
 - **굽기** `look.py` 가 하늘·등불 밝기와 나뭇잎 진짜 색을 정하고 잎·차·유리 면에 이름을 붙임(`x_leaf` `x_pine` `x_car` `x_glass`). `pack.py` 는 그림의 넷째 값(alpha)에 재질을 적음: 1 벽, .92 잎, .8 간판, .66 차, .5 유리. `export.py` 는 색을 맞추지 않고 밝기만 눌러 담음(색은 엔진이).
 - **늘 그리는 벽 판** 아파트 베란다처럼 조각난 벽은 하나씩 보면 작아서 폰에서 먼저 사라졌음(하늘이 비쳐 줄무늬로 보임). `export.py` 가 같은 벽면끼리 묶어 넓으면 늘 그림. 예전 분위기로 구운 지금 동네에는 이 고침이 없음.
-- **엔진** `public/town-look.js`(하늘·안개·젖은 길·유리·잎·빛 번짐)와 `zt-3d.js` 의 `DK` 갈래. 잎은 내려받지 않고 폰이 나무 덩어리 겉에 스스로 뿌림. 단계표 `LQ`: r 잎 거리, n 촘촘함, s 크기, mi 길에 비친 그림의 해상도(0 = 흉내만), bl 화면 전체 빛 번짐.
+- **엔진** `public/town-look.js`(하늘·안개·젖은 길·유리·잎·빛 번짐)와 `zt-3d.js` 의 `DK` 갈래. 잎은 내려받지 않고 폰이 나무 덩어리 겉에 스스로 뿌림. 단계표 `LQ`: r 잎 거리, n 촘촘함, s 크기, mi 길에 비친 그림의 해상도(0 = 흉내만), bl 화면 전체 빛 번짐. 「가볍게」는 벽 얼룩·간판 도드라짐·젖은 길 되비침을 빼고(`uLo`), 「보통」은 길에 비친 장면을 두 장면에 한 번만 그림(`W.half`).
+- **재질 이름**: 차는 `G.car`(이름이 저절로 붙음) 말고 직접 만들면 `g.shine(시작 번호)`, 나무·울타리를 민무늬 벽으로 만들었으면 `g.leafy(시작 번호, 'x_leaf' 또는 'x_pine')` 를 불러야 윤기와 잎이 생김. 바늘잎(`x_pine`)은 옆면이 가파르면(향나무) 엔진이 잎을 작고 촘촘하게 뿌려 뿔 모양을 살림(`town-look.js` 의 `strew`).
 - **카메라 앞 물건** 점무늬로 비치지 않고 통째로 작아지며 비킴(`export.py` 가 정류장·포장마차를 한 물건으로 묶음). 큰 건물 벽만 예전처럼 잘라 냄.
 - 캐릭터 0.8배(`E.cs`), 뒤따라가는 카메라는 그만큼 가까이.
 - 폰 부담(학원 앞, 보통 단계, 가로): 그리는 세모 14.3만 → 22.9만, 그리기 부름 42 → 91. 가볍게 단계는 10.1만 · 41. 진짜 폰에서는 아직 안 재 봄.
 
-### 겹친 판 · 카메라 · 부딪히기 (샘플에서 먼저 씀, 게임 동네는 다음에 구울 때)
+### 겹친 판 · 카메라 · 부딪히기 (해 질 녘 동네만. 예전 `town2` 에는 없음)
 
 - **겹친 판**: 같은 자리에 두 판이 겹치면 걸을 때 까맣게 반짝인다. `street.py` 가 마지막에 `coplanar.split` 으로 작은 판(그림 있는 판)을 .0055 앞으로 떼고 똑같은 민판은 버린다. 로그의 「겹친 판 N 쌍 → 뗀 뒤 0」을 꼭 확인. 따로 세기: `python coplanar.py <일거리 폴더>/geom.npz`.
 - **카메라를 막는 것**: `export.py` 의 `hard`(건물·담·자동차처럼 땅에 닿은 큰 것)가 꼭짓점 종류 `k = 3` 이 되고, 높이 지도 `grid.cam`(.25 칸마다 한 바이트: 아래 4비트 = 땅에서 이어진 높이, 위 4비트 = 떠 있는 것의 밑, 15 = 없음 → 빈 칸은 240)이 `town.json` 에 들어간다. `grid.cam` 이 있는 동네에서만 엔진(`zt-3d.js`)의 `NC` 길이 켜진다.

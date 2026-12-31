@@ -1,6 +1,6 @@
 // 경찰과 도둑: 자리·울타리 · 기다리는 경찰 · 보석 나르기 · 잡기와 감옥 · 탈옥 · 연막·호루라기 · 끊김과 늦게 온 사람 · 튜토리얼 · 이상한 값
 const { assert, ask, waitFor, sleep, createSession, hostFor, phone, phaseOf, connect, lastOf, COLORS, URL } = require('./lib');
-const C = require('../public/cr-map.js'), META = require('../public/img/town2/town.json'), W = C.world(META), V = C.V;
+const C = require('../public/cr-map.js'), META = require('../public' + require('../public/town-map.js').DIR + 'town.json'), W = C.world(META), V = C.V;
 
 // 폰 흉내: 거리표를 따라 걸음. 벽과 울타리는 폰이 막으므로 여기서도 slide. 갇히면 마당 안만
 function body(p) {
@@ -42,7 +42,8 @@ module.exports = [
   } },
 
   { name: '한 판: 경찰은 10초 기다림 → 보석을 집어 아지트로 → 잡히면 감옥 → 친구가 문을 열면 풀려남 → 모두 갇히면 경찰 승·점수·리그', timeout: 170000, async fn() {
-    const { h, ps } = await room(4), p1 = await start(h); assert.equal(p1.sub, 'hide'); assert.ok(p1.revealIn > 9000); assert.equal(p1.jw.length, 3); assert.equal(p1.dens.length, 2); assert.equal(p1.goal, C.goal(3, 1, 150)); assert.deepEqual(p1.n, { c: 1, h: 3, j: 0 }); await sleep(300);
+    let h, ps, p1; for (let i = 0; i < 10; i++) { ({ h, ps } = await room(4)); p1 = await start(h); await sleep(250); if (!ps.some(p => p.b.me.st === 'h' && p1.jw.some(q => Math.hypot(p.b.sx - q[0], p.b.sz - q[1]) < 3))) break; for (const p of [...ps, h]) p.disconnect(); }   // 숨는 곳과 보석 자리가 같은 데라, 보석 위에서 시작해 바로 집는 도둑이 있는 판은 건너뜀
+    assert.equal(p1.sub, 'hide'); assert.ok(p1.revealIn > 9000); assert.equal(p1.jw.length, 3); assert.equal(p1.dens.length, 2); assert.equal(p1.goal, C.goal(3, 1, 150)); assert.deepEqual(p1.n, { c: 1, h: 3, j: 0 }); await sleep(300);
     let ph = p1; h.on('cr:phase', (p) => { ph = p; }); const P = ps.filter(p => p.b.me.st === 'c'), [A, B, D] = ps.filter(p => p.b.me.st === 'h'), K = P[0]; assert.equal(P.length, 1);
     // 기다리는 경찰은 폰이 뭐라고 보내도 안 움직임
     const x0 = K.b.sx, z0 = K.b.sz; assert.ok(K.b.f & 8 && K.b.f & 16); K.emit('cr:a', { k: 'p', v: [x0 + 3, z0, K.b.ep] }); await sleep(400); assert.ok(Math.hypot(K.b.sx - x0, K.b.sz - z0) < .1, '기다리는 경찰이 움직임'); K.b.x = x0; K.b.z = z0;

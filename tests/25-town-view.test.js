@@ -30,11 +30,11 @@ module.exports = [
     for (const [w, h] of [[360, 740], [390, 844], [430, 932], [740, 360], [844, 390], [568, 320], [320, 568], [1024, 768]]) { const k = scale(w, h); assert.ok(k >= .9 && k <= 1.5, `${w}x${h} ${k}`); assert.ok((w > h ? 102 : 88) * k >= 88, '단추가 작음'); }
   } },
   { name: '화면 가운데는 한 번에 하나: 큰 글자가 뜨면 알림이 비켰다가 다시 나오고, 설정 카드를 열면 「느려요」 질문이 닫힘', async fn() {
-    const P = read('town-play.js'), a = P.indexOf('  const big = ()'), b = P.indexOf('\n  }\n', P.indexOf('function toast(')) + 4; assert.ok(a > 0 && b > a, 'toast 를 못 찾음'); const wait = (ms) => new Promise(ok => setTimeout(ok, ms));
+    const P = read('town-play.js'), a = P.indexOf('  const big = ()'), b = P.indexOf('\n  }\n', P.indexOf('function toast(')) + 4, ph = { phase: 'play' }; assert.ok(a > 0 && b > a, 'toast 를 못 찾음'); const wait = (ms) => new Promise(ok => setTimeout(ok, ms));
     const el = (...c) => { const s = new Set(c); return { innerHTML: '', play: 'finished', classList: { add: (k) => s.add(k), remove: (k) => s.delete(k), contains: (k) => s.has(k) }, getAnimations() { return [{ playState: this.play }]; } }; }, fx = el('pop'), t = el('hidden'), on = () => !t.classList.contains('hidden'), card = { open: false };
-    const toast = new Function('$', 'SET', P.slice(a, b) + '; return toast;')((q) => (q === '#pkFx' ? fx : t), card); toast('해독제', 300); await wait(60); assert.ok(on(), '알림이 안 뜸'); assert.equal(t.innerHTML, '해독제');
+    const toast = new Function('$', 'SET', 'tut', 'P', P.slice(a, b) + '; return toast;')((q) => (q === '#pkFx' ? fx : t), card, { on: false }, () => ph); toast('해독제', 300); await wait(60); assert.ok(on(), '알림이 안 뜸'); assert.equal(t.innerHTML, '해독제');
     fx.play = 'running'; await wait(130); assert.ok(!on(), '큰 글자가 떴는데 알림이 안 비킴'); fx.play = 'finished'; await wait(130); assert.ok(on(), '알림이 다시 안 나옴'); await wait(1500); assert.ok(!on(), '알림이 안 없어짐');
-    toast('같은 때', 300); fx.play = 'running'; await wait(60); assert.ok(!on(), '뒤이어 뜬 큰 글자와 겹침'); fx.play = 'finished'; await wait(130); card.open = true; await wait(130); assert.ok(!on(), '설정 카드 뒤에 알림이 남음'); card.open = false; await wait(130); assert.ok(on(), '카드를 닫아도 알림이 안 나옴');
+    toast('같은 때', 300); fx.play = 'running'; await wait(60); assert.ok(!on(), '뒤이어 뜬 큰 글자와 겹침'); fx.play = 'finished'; await wait(130); card.open = true; await wait(130); assert.ok(!on(), '설정 카드 뒤에 알림이 남음'); card.open = false; await wait(130); assert.ok(on(), '카드를 닫아도 알림이 안 나옴'); ph.phase = 'break'; await wait(130); assert.ok(!on(), '판 결과 카드와 알림이 겹침'); ph.phase = 'play';
     assert.match(P, /opened: \(\) => \$\('#slow'\)\.classList\.add\('hidden'\)/); assert.match(P, /!asked && !\(SET && SET\.open\)/); assert.match(read('town-tut.js'), /const busy = .*K\.busy/);
   } },
   { name: '폰 화면: 좌표를 town-view.js 밖에서 바로 안 쓰고, 그래픽 고른 값이 폰 시험 결과(sumus-3d)를 안 덮어쓰고, 지도 자료 줄이 있음', async fn() {

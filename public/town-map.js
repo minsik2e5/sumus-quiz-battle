@@ -1,8 +1,9 @@
 // 선부동 새 맵에서 노는 게임들(좀비 동네 zt · 경찰과 도둑 cr)이 같이 쓰는 지도와 움직임 — 서버·폰·빔이 같은 파일을 읽음
-// 좌표: 세계 단위(1 = 약 4.5m). x 동쪽 +, z 남쪽 +. 지도 점(X, Y) → ((X-1090)*.15, (Y-930)*.15). 벽·걷는 칸은 구운 동네 public/img/town2/town.json 의 grid
+// 좌표: 세계 단위(1 = 약 4.5m). x 동쪽 +, z 남쪽 +. 지도 점(X, Y) → ((X-1090)*.15, (Y-930)*.15). 벽·걷는 칸은 구운 동네 town.json 의 grid
+// 동네 그림은 둘: DIR(해 질 녘, 게임이 씀)과 OLD(예전 보랏빛). 벽·걷는 칸이 한 칸도 안 다르므로(tests/26) 폰마다 다른 그림을 써도 같은 판을 함 → 해 질 녘이 버거운 폰만 OLD
 // 게임마다 다른 숫자(속도·인원 비율·놀이 구역)는 여기가 아니라 zt-map.js · cr-map.js 에 둠
 (function (root, make) { if (typeof module === 'object' && module.exports) module.exports = make(); else root.TOWN = make(); })(typeof self !== 'undefined' ? self : this, () => {
-  const U = .15, wx = (x) => (x - 1090) * U, wz = (y) => (y - 930) * U, TAU = Math.PI * 2, DIR = '/img/town2/';
+  const U = .15, wx = (x) => (x - 1090) * U, wz = (y) => (y - 930) * U, TAU = Math.PI * 2, DIR = '/img/town3/', OLD = '/img/town2/';
   // 두 게임이 똑같이 쓰는 움직임 숫자: walk = 1초에 가는 거리, dash = 구르기·덮치기 때 몇 배, dashMs = 그 시간, touch = 잡히는 거리, body = 같은 편끼리 닿는 거리(두 몸 가운데 사이), arm = 벽에서 띄우는 만큼
   const V = { walk: 3.5, dash: 1.95, dashMs: 340, touch: .8, body: .82, arm: .17 };
   /** 이름 붙은 자리: 지도 점과 부르는 이름. 모두 걸어서 갈 수 있는 곳(테스트가 확인함). 줄 끝 숫자 = 학원 앞에서 걸어서 몇 초 */
@@ -117,5 +118,5 @@
     const m = Math.hypot(b.dx, b.dy); let nx = -b.dy / m, ny = b.dx / m; if ((b.qx - X) * nx + (b.qy - Y) * ny < 0) { nx = -nx; ny = -ny; } let ux = b.dx / m, uy = b.dy / m; if (ux * ny - uy * nx > 0) { ux = -ux; uy = -uy; }   // 문이 타는 곳을 보게
     return { x: s.x + nx * 1.75, z: s.z + ny * 1.75, yaw: Math.atan2(ux, uy), dx: ux, dz: uy };
   }
-  return { U, wx, wz, DIR, V, PLACES, TOWER, STOPS, START, LOOK, TAU, BODY, bodies, team, world, busAt };
+  return { U, wx, wz, DIR, OLD, V, PLACES, TOWER, STOPS, START, LOOK, TAU, BODY, bodies, team, world, busAt };
 });

@@ -456,7 +456,7 @@ WH = {'sedan': (.6, .17), 'suv': (.62, .19), 'van': (.78, .19), 'truck': (.8, .1
 def veh(kind, x, z, ry, col='#e8eaf0', sp='', box_='#f4f4f0', ic=None, y=0, force=False):   # 점토 차: 앞은 +x. sp: taxi·police·amb
     L = LEN[kind]; W2 = 1.26 if kind == 'bus' else .98; P = rect(x, z, L, W2, ry); ic = ic or ('m_west_i_fish', 'm_west_i_hen', 'm_west_i_bowl', 'm_west_i_pizza')[int(abs(x * 3 + z * 7)) % 4]; box_ = '#f0dcb8' if box_ == '#f4f4f0' else box_
     if not force and not fits(P): return False
-    CARP.append(P.buffer(.12)); K, S = math.cos(ry), math.sin(ry); f = lambda a, b, c: (x + a * K + c * S, y + b, z - a * S + c * K); T = VT[kind]; V = []; F = []; t = []; m = 8; gl = '#34406e'
+    CARP.append(P.buffer(.12)); K, S = math.cos(ry), math.sin(ry); f = lambda a, b, c: (x + a * K + c * S, y + b, z - a * S + c * K); T = VT[kind]; V = []; F = []; t = []; m = 8; gl = '#34406e'; at = len(g.C)
     for X, lo, be, ro, wb, wr in T: V += [f(X, h, w) for h, w in ((lo, wb * .92), ((lo + be) * .5, wb), (be, wb * .97), (ro, wr), (ro, -wr), (be, -wb * .97), ((lo + be) * .5, -wb), (lo, -wb * .92))]
     for i in range(len(T) - 1):
         cab = max(T[i][3] - T[i][2], T[i + 1][3] - T[i + 1][2]) > .1; sl = abs(T[i][3] - T[i + 1][3]) > .15
@@ -470,7 +470,7 @@ def veh(kind, x, z, ry, col='#e8eaf0', sp='', box_='#f4f4f0', ic=None, y=0, forc
     if kind == 'bus': n = 6; [[g.face([f(-2.0 + i * .68 + .04, .8, s * .632), f(-2.0 + (i + 1) * .68 - .02, .8, s * .632), f(-2.0 + (i + 1) * .68 - .02, 1.36, s * .592), f(-2.0 + i * .68 + .04, 1.36, s * .592)][::s], tint='#ffe6b4' if i % 3 else '#9ad0e8', em=.8) for i in range(n)] for s in (1, -1)]; g.box(f(2.2, 1.38, 0), (.16, .16, .8), ry, '#ffb43c', 1.1, skip='bk'); [g.box(f(0, .34, s * .615), (4.2, .1, .03), ry, '#ffffff', skip='') for s in (1, -1)]; h2 = T[1][3]; g.box(f(-.5, h2 - .02, 0), (1.3, .14, .7), ry, '#e8ecf0'); [g.box(f(-.5 + e, h2 + .12, 0), (.4, .03, .46), ry, '#8a94a4') for e in (-.34, .34)]; g.box(f(1.2, h2 - .02, 0), (.5, .08, .5), ry, '#dfe4ea'); [g.box(f(0, h2 - .03, s * .44), (4.0, .05, .05), ry, mix(col, '#ffffff', .5)) for s in (1, -1)]
     if sp == 'taxi': g.box(f(-.1, .85, 0), (.16, .12, .34), ry, '#ffe08a', 1.3)
     if sp in ('police', 'amb'): h = T[2][3]; hx = .3 if sp == 'amb' else -.1; g.box(f(hx, h, .16), (.16, .11, .28), ry, '#ff3a4a', 1.5); g.box(f(hx, h, -.16), (.16, .11, .28), ry, '#3a7aff', 1.5); [g.box(f(0, .4, s * .475), (1.9, .12, .03), ry, '#e02c3c' if sp == 'amb' else '#2a5ac8', skip='') for s in (1, -1)]; glow(f(hx, h + .3, 0), (.6, .6), None, (1, .35, .5), 2)
-    g.solid.append(('poly', list(P.buffer(-.04, join_style=2).exterior.coords)[:-1])); return True
+    g.shine(at); g.solid.append(('poly', list(P.buffer(-.04, join_style=2).exterior.coords)[:-1])); return True
 CCOL = CANDY
 def anycar(i, x, z, ry, r): k = ['sedan', 'suv', 'sedan', 'van', 'sedan', 'suv', 'truck'][i % 7]; return veh(k, x, z, ry, r.choice(CCOL if k != 'van' else ['#f4f4f6', '#f6c83c', '#d8dce4']), '', r.choice(['#f4f4f0', '#8ac8e8', '#f6d86a']), r.choice([None, 'm_west_i_fish', 'm_west_i_hen', 'm_west_i_bowl']))
 def lot(P4, a, fill=.8, seed=1, start=0, tint=(.86, .85, .92), wheel=True):   # 주차장: 네모 안에 칸을 그리고 차를 세움. a = 칸이 늘어선 쪽(도)

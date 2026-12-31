@@ -115,3 +115,4 @@ def cells(path):
     for n in FLATS: C[n] = {'n': n, 'w': 1, 'h': 1, 'px': (16, 16), 'avg': (1, 1, 1)}
     return C
 if DUSK: tag(G, LEAFY, lin)
+else: G.shine = G.leafy = lambda *a: None

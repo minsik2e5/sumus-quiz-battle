@@ -12,6 +12,9 @@ export function townPlay(G) {
   let E = null, X = null, M = null, W = null, pic = null, flat = false, loadP = 0, lv = 1, cy = Math.PI, orbit = 0, watch = null, watchAt = 0, round = -1, guide = null;
   /** 그래픽: 'auto' 면 폰 시험 결과(sumus-3d)로 시작해 느리면 스스로 내림 · 0~2 는 학생이 고른 것(스스로 안 내리고, 많이 느리면 한 번만 물어봄) */
   const GFX = 'sumus-town-gfx'; let gfx = store.load(GFX, 'auto'), asked = false; if (!/^[012]$/.test(gfx)) gfx = 'auto';
+  /** 느려서 스스로 내린 폰은 사흘 동안 기억해 처음부터 그 단계로 엶(판마다 다시 버벅이지 않게). old = 「가볍게」도 버거워서 다음부터 예전 그림(TW.OLD)으로 여는 폰. ⚙ 에서 「자동」을 다시 누르면 잊음 */
+  const SLOW = 'sumus-town-slow', weak = (() => { try { const w = JSON.parse(store.load(SLOW, '') || '{}'); return Date.now() - w.t < 2592e5 ? w : {}; } catch (e) { return {}; } })(), tired = (o) => store.save(SLOW, JSON.stringify(Object.assign(weak, o, { t: Date.now() })));
+  const DIR = Q.get('town') === 'old' || (Q.get('town') !== 'new' && gfx === 'auto' && weak.old) ? TW.OLD : TW.DIR;
   const GM = G.map || TW, bump = TW.bodies({ R: V.body }), near = [];
   /** 같은 편끼리 살짝 밀림(town-map.js bodies). 구르는 동안은 빠져나가고, 가만히 서서 일하는 중(스위치·보석)이면 안 밀림 */
   function shove(dt, q, f) {
@@ -66,7 +69,7 @@ export function townPlay(G) {
   <div id="hudL"><div class="rw"><div id="role"></div><div id="ics"></div></div><div id="say"><span></span></div></div><div id="hudR"><canvas id="mm"></canvas><div id="tm"></div></div>
   <div id="jh"><span><b>왼쪽</b>을 누르고 끌면 걸어요</span><span><b>오른쪽</b>을 끌면 둘러봐요</span></div><div id="joy" class="hidden rest"><div id="knob"></div></div><button id="act" type="button"><i></i><span></span></button><button id="act2" type="button" class="hidden"><i></i><span></span></button><div id="toast" class="hidden" role="status"></div><div id="over"></div><div id="cutT" class="hidden"></div><div id="msg"></div><div id="slow" class="hidden" role="alertdialog"><p>느려요. <b>자동</b>으로 바꿀까요?</p><button type="button" data-v="1">바꿀게요</button><button type="button">괜찮아요</button></div></div>`);
   /** 화면 가운데에는 한 번에 하나만: 큰 글자(PK.fx) → 알림(toast) → 도움말(town-tut.js). 큰 글자가 뜨거나 ⚙ 카드가 열리면 알림은 비켰다가 다시 나와 남은 시간만큼(적어도 1.2초) 보임. 4초 넘게 못 나오면 지난 소식이라 버림 */
-  const big = () => { const f = $('#pkFx'); if (!f || !f.classList.contains('pop')) return false; const a = f.getAnimations && f.getAnimations()[0]; return a ? a.playState === 'running' : +getComputedStyle(f).opacity > .05; }, held = () => big() || !!(SET && SET.open);
+  const big = () => { const f = $('#pkFx'); if (!f || !f.classList.contains('pop')) return false; const a = f.getAnimations && f.getAnimations()[0]; return a ? a.playState === 'running' : +getComputedStyle(f).opacity > .05; }, held = () => big() || !!(SET && SET.open) || (!tut.on && /^(break|end)$/.test(P().phase));   // 큰 글씨·⚙ 카드·판 결과 카드가 떠 있는 동안 알림은 기다림
   let toT = 0, toOn = false; function toast(h, ms = 2200) {
     const e = $('#toast'); let put = false, late = 0; const go = (left) => { if (held()) { e.classList.add('hidden'); late += 80; if (late > 4000) toOn = false; else toT = setTimeout(go, 80, Math.max(left, 1200)); return; } if (left <= 0) { toOn = false; return e.classList.add('hidden'); } toOn = true; if (!put) { put = true; e.innerHTML = h; } e.classList.remove('hidden'); toT = setTimeout(go, 80, left - 80); };
     clearTimeout(toT); toT = setTimeout(go, 0, ms);   // 같은 때 큰 글자를 뒤이어 부르는 곳이 있어서 한 박자 늦게
@@ -100,8 +103,8 @@ export function townPlay(G) {
   /** 서 있는 자리에서 가장 멀리 트인 쪽(조금은 놀이 구역 가운데 쪽을 좋아함) */
   function face() { if (!W) return Math.PI; const z = P().zone, c = z ? Math.atan2(z.x - me.x, z.z - me.z) : 0; let b = Math.PI, bv = -1; for (let i = 0; i < 24; i++) { const a = i / 24 * TAU, s = Math.sin(a), k = Math.cos(a); let d = .5; while (d < 16 && !W.wall(me.x + s * d, me.z + k * d)) d += .5; const v = d + (z ? 3 * Math.cos(a - c) : 0); if (v > bv) { bv = v; b = a; } } return b; }
   /** 그래픽 고르기. 자동으로 돌아오면 폰 시험 결과부터 다시 */
-  const best = () => clamp(+store.load('sumus-3d', 1) || 0, 0, 2) | 0;
-  function setGfx(v, from) { gfx = v; asked = false; slow = 0; fps = []; store.save(GFX, v); lv = v === 'auto' ? Math.min(best(), from ?? 2) : +v; if (E) { E.level(lv); size(); } $('#slow').classList.add('hidden'); }
+  const best = () => Math.min(clamp(+store.load('sumus-3d', 1) || 0, 0, 2) | 0, weak.lv ?? 2);
+  function setGfx(v, from) { if (v === 'auto' && from === undefined) { delete weak.lv; delete weak.old; tired(); } else if (v === 'auto') tired({ lv: from }); gfx = v; asked = false; slow = 0; fps = []; store.save(GFX, v); lv = v === 'auto' ? Math.min(best(), from ?? 2) : +v; if (E) { E.level(lv); size(); } $('#slow').classList.add('hidden'); }
   function askSlow() { asked = true; const e = $('#slow'); e.classList.remove('hidden'); setTimeout(() => e.classList.add('hidden'), 9000); }
   function step(dt, t) {
     const sv = S.map.get(my()), f = sv ? sv.f : 1; me.f = f; me.st = tut.on ? 'h' : G.state ? G.state(f) : f & 64 ? 'e' : f & 16 ? 't' : f & 8 ? 'z' : 'h'; if (tut.on && !tut.try && t >= tut.at) tut.try = true;
@@ -135,9 +138,9 @@ export function townPlay(G) {
   function people() { if (!E) return; const ids = new Set(PK.roster.keys()); ids.add(my()); for (const [id, q] of PK.roster) { const w = E.person(id, { name: q.name, spec: id === my() ? PK.av : AV.of(q), me: id === my() }); if (w) w.noTag = false; } if (PK.me && !E.who.has(my())) E.person(my(), { name: PK.me.name, spec: PK.av, me: true }); for (const id of [...E.who.keys()]) if (!ids.has(id) && String(id)[0] !== '~') E.drop(id); }
   async function boot() {
     lv = Q.has('lv') ? clamp(+Q.get('lv'), 0, 2) | 0 : gfx === 'auto' ? best() : +gfx;
-    try { if (Q.get('flat')) throw new Error('flat'); E = await openTown($('#gl'), { dir: TW.DIR, at: [START.x, START.z], max: 64, step: (p) => { if (loadP < 1) { loadP = Math.min(.97, p); bar(); } } }); M = E.M; X = E.game(); E.level(lv); E.R.domElement.addEventListener('webglcontextlost', (e) => { e.preventDefault(); toFlat('폰이 힘들어해서 지도 화면으로 바꿨어요'); }); size(); }
-    catch (e) { console.warn('3D', e.message); if (e.message !== 'flat' && PK.report) PK.report('3d: ' + e.message); try { M = M || await (await fetch(TW.DIR + 'town.json')).json(); } catch (_) { loadP = -1; render(); return; } E = X = null; flat = true; }
-    W = TW.world(M); pic = mapPic(M, 1); if (flat) toFlat(); loadP = 1; if (me.ready) me.yaw = cy = face(); people(); lobbyCam(); place(); G.loaded && G.loaded(K); ask('loaded'); render();
+    try { if (Q.get('flat')) throw new Error('flat'); E = await openTown($('#gl'), { dir: DIR, at: [START.x, START.z], max: 64, step: (p) => { if (loadP < 1) { loadP = Math.min(.97, p); bar(); } } }); M = E.M; X = E.game(); E.level(lv); E.R.domElement.addEventListener('webglcontextlost', (e) => { e.preventDefault(); toFlat('폰이 힘들어해서 지도 화면으로 바꿨어요'); }); size(); }
+    catch (e) { console.warn('3D', e.message); if (e.message !== 'flat' && PK.report) PK.report('3d: ' + e.message); try { M = M || await (await fetch(DIR + 'town.json')).json(); } catch (_) { loadP = -1; render(); return; } E = X = null; flat = true; }
+    W = TW.world(M); pic = mapPic(M, 1); if (flat) toFlat(); loadP = 1; loadedAt = now(); if (me.ready) me.yaw = cy = face(); people(); lobbyCam(); place(); G.loaded && G.loaded(K); ask('loaded'); render();
   }
   function toFlat(msg) { flat = true; const jh = $('#jh'); if (jh && jh.children[1]) jh.children[1].remove(); E = X = null; HIT.end(); $('#slow').classList.add('hidden'); if (SET) SET.paint(); $('#gl').classList.add('hidden'); $('#fl').classList.remove('hidden'); size(); if (msg) toast(msg, 3200); }
   let cw = 0, ch = 0; function size() { const w = box.clientWidth, h = box.clientHeight; if (!w) return; cw = w; ch = h; if (E) E.size(cw, ch); const c = $('#fl'), d = Math.min(2, devicePixelRatio || 1); c.width = cw * d; c.height = ch * d; const m = $('#mm'), mw = (m.clientWidth || 100) * 2; if (m.width !== mw) m.width = m.height = mw; } if (window.ResizeObserver) new ResizeObserver(() => { if (box.clientWidth !== cw || box.clientHeight !== ch) size(); }).observe(box); else addEventListener('resize', size);
@@ -146,7 +149,7 @@ export function townPlay(G) {
   const LOB = Math.atan2(START.x - TW.LOOK.x, START.z - TW.LOOK.z);
   function lobbyCam() { if (!E || me.ready) return; me.x = START.x; me.z = START.z; if (E.camReset) E.camReset(); }
   const look = (id, f, t) => (tut.on ? 0 : G.look ? G.look(id, f, t) : f & 8 ? 1 : 0);
-  let last = now(), fps = [], slow = 0, mmT = 0;
+  let last = now(), fps = [], slow = 0, mmT = 0, loadedAt = 1e15;
   function frame(n) {
     requestAnimationFrame(frame); const raw = (n - last) / 1000, dt = Math.min(.05, Math.max(.001, raw)), t = now(), T = t / 1000; last = n; if (!PK.joined || document.hidden) return; if (!cw) { size(); if (!cw) return; }
     const p = P(), play = p.phase === 'play', on = play || p.phase === 'break'; step(dt, t); S.step(dt); lead(t); if (toOn && held()) $('#toast').classList.add('hidden'); ask('frame', p, t, dt, T);
@@ -155,7 +158,8 @@ export function townPlay(G) {
     if (HIT.frozen(t)) ; else if (E) scene(p, play, on, eye, dt, t, T); else if (flat && M) flatView(p, on, eye, t, T); hud(p, play, t, T);
     if (t > mmT && M && play) { mmT = t + 90; const c = $('#mm'); mini(c, eye, c.width / 2 / 22, 9, p, t, T); }
     // 느려지면 스스로 한 단계씩 가볍게, 그래도 느리면 지도 화면
-    if (E && play && !Q.has('lv')) { fps.push(raw); if (fps.length >= 60) { const f = fps.length / fps.reduce((a, b) => a + b, 0); fps = []; slow = f < 23 ? slow + 1 : 0; if (gfx !== 'auto') { if (slow >= 3 && !asked && !(SET && SET.open)) askSlow(); } else if (slow >= 2 && lv > 0) { E.level(--lv); slow = 0; size(); toast(`느려져서 화면을 ‘${LV[lv].n}’로 바꿨어요`); } else if (slow >= 4 && f < 13) toFlat('폰이 힘들어해서 지도 화면으로 바꿨어요'); } } else fps = [];
+    if (E && !Q.has('lv') && raw < 1 && (play || (p.phase === 'lobby' && gfx === 'auto' && t - loadedAt > 6000))) { fps.push(raw);   // 대기실에서부터 재어, 판이 시작되기 전에 알맞은 단계를 찾음
+      if (fps.length >= 60) { const f = fps.length / fps.reduce((a, b) => a + b, 0); fps = []; slow = f < 23 ? slow + 1 : 0; if (gfx !== 'auto') { if (slow >= 3 && !asked && !(SET && SET.open)) askSlow(); } else if (slow >= 2 && lv > 0) { E.level(--lv); tired({ lv }); slow = 0; size(); toast(`느려져서 화면을 ‘${LV[lv].n}’로 바꿨어요`); } else if (play && slow >= 4) { if (!weak.old) tired({ lv: 0, old: 1 }); if (f < 13) toFlat('폰이 힘들어해서 지도 화면으로 바꿨어요'); } } } else fps = [];
   }
   function scene(p, play, on, eye, dt, t, T) {
     E.work(play ? 3 : 9); const cut = on && HIT.cut;

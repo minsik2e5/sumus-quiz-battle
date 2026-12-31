@@ -56,7 +56,7 @@ def rpine(x, z, k=1, seed=0, lean=None):   # 소나무: 붉은 줄기에 구름 
     solid('c', x, z, .13); USED.append((x, z))
 def juni(x, z, k=1, seed=0, col='#4fa27c'):   # 향나무: 불꽃 모양
     r = random.Random(seed + 11); ph = r.random() * TAU; R5 = [(.17, .06), (.345, .38), (.30, .98), (.15, 1.62)]; n = 7; V = [(x + q * k * (1 + .13 * math.sin(3 * i / n * TAU + j * 1.1 + ph)) * math.cos(i / n * TAU + j * .35), y * k, z - q * k * (1 + .13 * math.sin(3 * i / n * TAU + j * 1.1 + ph)) * math.sin(i / n * TAU + j * .35)) for j, (q, y) in enumerate(R5) for i in range(n)] + [(x, 2.02 * k, z)]
-    g.mesh(V, [[j * n + i, j * n + (i + 1) % n, (j + 1) * n + (i + 1) % n, (j + 1) * n + i] for j in range(3) for i in range(n)] + [[3 * n + i, 3 * n + (i + 1) % n, 4 * n] for i in range(n)], mul(col, r.uniform(.85, 1.15)), cell='w_plain0', scale=1.2); solid('c', x, z, .24 * k); USED.append((x, z))
+    at = len(g.C); g.mesh(V, [[j * n + i, j * n + (i + 1) % n, (j + 1) * n + (i + 1) % n, (j + 1) * n + i] for j in range(3) for i in range(n)] + [[3 * n + i, 3 * n + (i + 1) % n, 4 * n] for i in range(n)], mul(col, r.uniform(.85, 1.15)), cell='w_plain0', scale=1.2); g.leafy(at, 'x_pine'); solid('c', x, z, .24 * k); USED.append((x, z))
 def boxw(x, z, r=.3, seed=0, col='#7ab862', s=True): blob((x, r * .72, z), (r, r * .86, r), mul(col, .88 + (seed * 37 % 10) * .03), 8, 5, seed=seed); s and solid('c', x, z, r * .85)   # 회양목
 def persim(x, z, k=1, seed=0):   # 감나무: 잎은 몇 장, 감이 주렁주렁
     r = random.Random(seed + 5); trunk(x, z, 1.35 * k, k, '#6e5648'); T3 = []
@@ -68,7 +68,7 @@ def hedge(a, b, h=.5, w=.2, col='#5fa866', s=True, seed=0):   # 생울타리: �
     if L < .3: return
     r = random.Random(seed + int(L * 100)); u = ((b[0] - a[0]) / L, (b[1] - a[1]) / L); m = (-u[1], u[0]); n = max(1, round(L / .85)); PR2 = [(-1, 0), (-1.06, .55), (-.62, 1), (.62, 1), (1.06, .55), (1, 0)]; V = []
     for i in range(n + 1): k = r.uniform(.9, 1.1); V += [(a[0] + u[0] * L * i / n + m[0] * o * w * k, y * h * k - .01, a[1] + u[1] * L * i / n + m[1] * o * w * k) for o, y in PR2]
-    F = [[i * 6 + j + 1, i * 6 + j, i * 6 + 6 + j, i * 6 + 7 + j] for i in range(n) for j in range(5)] + [[0, 1, 2, 3, 4, 5], [n * 6 + 5 - j for j in range(6)]]; g.mesh(V, [f[::-1] for f in F], col, cell='w_plain0', scale=1.2, tints=[mul(col, (.72, .98, 1.14, .98, .72)[i % 5]) if i < n * 5 else mul(col, .85) for i in range(len(F))]); s and solid('line', a, b, w)
+    F = [[i * 6 + j + 1, i * 6 + j, i * 6 + 6 + j, i * 6 + 7 + j] for i in range(n) for j in range(5)] + [[0, 1, 2, 3, 4, 5], [n * 6 + 5 - j for j in range(6)]]; at = len(g.C); g.mesh(V, [f[::-1] for f in F], col, cell='w_plain0', scale=1.2, tints=[mul(col, (.72, .98, 1.14, .98, .72)[i % 5]) if i < n * 5 else mul(col, .85) for i in range(len(F))]); g.leafy(at, 'x_leaf'); s and solid('line', a, b, w)
 def curb(poly, h=.075, w=.1, tint='#cbc4c6', step=2.2):   # 화단 턱(넘어 다닐 수 있음)
     for p in getattr(poly, 'geoms', [poly]):
         if p.geom_type != 'Polygon' or p.is_empty: continue

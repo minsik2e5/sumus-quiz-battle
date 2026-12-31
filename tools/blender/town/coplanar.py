@@ -25,7 +25,7 @@ def pairs(P, tri, C, T, amin=.004):
 def split(P, tri, C, T, flat):
     """작은 판(그림 있는 판 먼저)을 보는 쪽으로 GAP 씩 내밂. 똑같은 자리의 민무늬 판은 뺌. flat = 민무늬 조각 표시(면마다)"""
     P = P.copy(); keep = np.ones(len(P), bool); first = None
-    for turn in range(6):
+    for turn in range(14):
         L, n, ar = pairs(P, tri, C, T); L = [q for q in L if keep[q[0]] and keep[q[1]]]
         if first is None: first = len(L)
         if not L: break

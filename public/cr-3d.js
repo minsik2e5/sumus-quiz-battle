@@ -2,6 +2,8 @@
 //   WEAR  경찰 모자·조끼, 도둑 눈가리개 (엔진의 E.dress 에 넣으면 캐릭터 모양에 함께 구워짐 → 그리기가 안 늘어남)
 //   props(E, CR, {beam})  보석·아지트·시계탑 감옥(울타리·문·불빛)·잡기 새장·연막·호루라기 물결. 모두 새로 지은 모양이고 그림 파일이 없음
 import * as T from '/clay/three.module.min.js';
+import { PROP, OUT as FILM } from '/town-look.js';
+import { Clay } from '/town-prop.js';
 const TAU = Math.PI * 2, clamp = (v, a, b) => Math.max(a, Math.min(b, v)), lerp = (a, b, u) => a + (b - a) * u, smooth = (a, b, x) => { const u = clamp((x - a) / (b - a), 0, 1); return u * u * (3 - 2 * u); };
 /** 톡 튀어나오는 움직임(0 → 1, 살짝 넘었다가 제자리) */
 const pop = (u) => { u = clamp(u, 0, 1); const c = 1.9, k = u - 1; return 1 + (c + 1) * k * k * k + c * k * k; }, bounce = (u) => { u = clamp(u, 0, 1); return u < .5 ? 1 - 4 * u * u : u < .8 ? .16 * (1 - ((u - .65) / .15) ** 2) : .05 * (1 - ((u - .9) / .1) ** 2); };   // bounce: 떨어져 두 번 튐(1 → 0)
@@ -51,15 +53,6 @@ export const WEAR = {
 };
 
 /* ════ 물건 ════ */
-/** 색이 다른 조각들을 한 덩어리로. 색의 네 번째 값 = 스스로 빛나는 정도 */
-class Clay {
-  constructor() { this.p = []; this.n = []; this.c = []; this.ix = []; }
-  add(g, col, o = {}) {
-    const m = new T.Matrix4().compose(new T.Vector3(...(o.p || [0, 0, 0])), new T.Quaternion().setFromEuler(new T.Euler(...(o.r || [0, 0, 0]), 'YXZ')), new T.Vector3(...(Array.isArray(o.s) ? o.s : Array(3).fill(o.s ?? 1)))); if (o.m) m.premultiply(o.m); const nm = new T.Matrix3().getNormalMatrix(m), v = new T.Vector3(), c = new T.Color(col), P = g.attributes.position, N = g.attributes.normal, s = this.p.length / 3;
-    for (let i = 0; i < P.count; i++) { v.fromBufferAttribute(P, i).applyMatrix4(m); this.p.push(v.x, v.y, v.z); v.fromBufferAttribute(N, i).applyMatrix3(nm).normalize(); this.n.push(v.x, v.y, v.z); this.c.push(c.r, c.g, c.b, o.glow || 0); } const I = g.index, l = I ? I.count : P.count; for (let i = 0; i < l; i++) this.ix.push(s + (I ? I.getX(i) : i)); return this;
-  }
-  geo() { const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(this.p, 3)); g.setAttribute('normal', new T.Float32BufferAttribute(this.n, 3)); g.setAttribute('color', new T.Float32BufferAttribute(this.c, 4)); g.setIndex(this.ix); g.computeBoundingSphere(); return g; }
-}
 /** 보석: 위가 넓은 팔각 다이아. 면마다 각지게 */
 function gemGeo() {
   const N = 8, ring = (r, y, o) => Array.from({ length: N }, (_, i) => [Math.sin((i + o) / N * TAU) * r, y, Math.cos((i + o) / N * TAU) * r]), a = ring(.52, .56, .5), b = ring(.86, .36, 0), c = ring(1, .12, .5), d = ring(.97, .02, .5), e = ring(.52, -.46, 0), t = [0, .60, 0], u = [0, -.98, 0], F = [], tri = (x, y, z) => F.push(...x, ...y, ...z);
@@ -70,15 +63,15 @@ const pic = (w, h, f) => { const c = document.createElement('canvas'); c.width =
 const OUT = '{ vec3 x = max(c - .58, 0.); c = min(c, .58) + x / (1. + x * 1.75); } gl_FragColor = vec4(pow(max(c, 0.), vec3(.4545)), 1.);';   // 엔진의 새 동네와 같은 마무리
 
 export function props(E, CR, o = {}) {
-  const { V, JAIL, GATES, TOWER, TINT } = CR, scene = E.scene, cam = E.cam, beam = !!o.beam, lite = !beam, uF = { value: new T.Vector2(20, 60) }, uFc = { value: new T.Color() }, uT = { value: 0 }, uK = { value: 0 };
-  const VERT = (gem) => `attribute vec4 color; varying vec4 vC; varying vec3 vN; varying vec3 vW; ${gem ? 'varying vec3 vP;' : ''} void main(){ mat4 m = modelMatrix;\n#ifdef USE_INSTANCING\n m = m * instanceMatrix;\n#endif\n vec4 w = m * vec4(position, 1.); vW = w.xyz; vN = mat3(m) * normal; ${gem ? 'vP = position; vC = vec4(instanceColor, 1.);' : 'vC = color;'} gl_Position = projectionMatrix * viewMatrix * w; }`, FOG = 'float d = clamp((distance(vW, cameraPosition) - uF.x) / (uF.y - uF.x), 0., 1.); c = mix(c, uFc, d * d);', UNI = 'uniform vec2 uF; uniform vec3 uFc; uniform float uT, uK;';
+  const { V, JAIL, GATES, TOWER, TINT } = CR, DK = E.env, scene = E.scene, cam = E.cam, beam = !!o.beam, lite = !beam, uF = { value: new T.Vector2(20, 60) }, uFc = { value: new T.Color() }, uT = { value: 0 }, uK = { value: 0 };
+  const VERT = (gem) => `attribute vec4 color; varying vec4 vC; varying vec3 vN; varying vec3 vW; ${gem ? 'varying vec3 vP;' : ''} ${DK ? DK.vs : ''} void main(){ mat4 m = modelMatrix;\n#ifdef USE_INSTANCING\n m = m * instanceMatrix;\n#endif\n vec4 w = m * vec4(position, 1.); vW = w.xyz; vN = mat3(m) * normal; ${gem ? 'vP = position; vC = vec4(instanceColor, 1.);' : 'vC = color;'} ${DK ? 'fogAt(vW);' : ''} gl_Position = projectionMatrix * viewMatrix * w; }`, FOG = DK ? 'c = mix(c, vF.rgb, vF.a);' : 'float d = clamp((distance(vW, cameraPosition) - uF.x) / (uF.y - uF.x), 0., 1.); c = mix(c, uFc, d * d);', UNI = 'uniform vec2 uF; uniform vec3 uFc; uniform float uT, uK;' + (DK ? 'uniform float uD; varying vec4 vF;' + DK.fs : ''), UU = DK ? DK.u : {}, END = DK ? FILM.replace(/}\s*$/, '') : OUT;
   /** 매끈한 점토: 하늘 쪽은 푸른 보라, 한쪽에서 따뜻한 빛, 달 쪽 테두리가 은은하게 */
   const HOLE = beam || !E.holes ? '' : 'float dn = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715)))); vec3 hq = vW - cameraPosition, ha = uH[0].xyz - cameraPosition; float hl = dot(ha, ha), hu = dot(hq, ha) / hl; if (uH[0].w > .05 && hu > 0. && hu < 1. - .5 / sqrt(hl) && dn > smoothstep(.7, 1.2, length(hq - ha * hu) / (.95 * (.35 + .65 * hu))) * .9) discard; if (dn > length(hq) * .9 - .7) discard;';   // 폰: 카메라와 나 사이의 울타리는 비치게
-  const clayM = new T.ShaderMaterial({ uniforms: { uF, uFc, uT, uK, uH: { value: E.holes || [] } }, side: T.DoubleSide, vertexShader: VERT(0), fragmentShader: `${UNI} ${HOLE ? 'uniform vec4 uH[2];' : ''} varying vec4 vC; varying vec3 vN; varying vec3 vW; void main(){ ${HOLE} vec3 v = normalize(cameraPosition - vW), n = normalize(vN); if (!gl_FrontFacing) n = -n; float up = n.y * .5 + .5, k = clamp(dot(n, normalize(vec3(.42, .60, .58))) * .62 + .38, 0., 1.), r = 1. - max(dot(n, v), 0.), s = pow(max(dot(n, normalize(v + vec3(.42, .60, .58))), 0.), 26.);
-    vec3 l = mix(vec3(.24, .17, .34), vec3(.50, .45, .84), up) + vec3(1.02, .84, .68) * k * k, c = vC.rgb * l * mix(1., .45, uK * (1. - vC.a)) + vec3(.34, .34, .72) * r * r * r * .5 + vec3(1., .97, .92) * s * .22; c = mix(c, vC.rgb * (1.15 + .35 * (1. - r)), vC.a); ${FOG} ${OUT} }` });
+  const clayM = new T.ShaderMaterial({ uniforms: { ...UU, uF, uFc, uT, uK, uH: { value: E.holes || [] } }, side: T.DoubleSide, vertexShader: VERT(0), fragmentShader: `${UNI} ${HOLE ? 'uniform vec4 uH[2];' : ''} varying vec4 vC; varying vec3 vN; varying vec3 vW; void main(){ ${HOLE} vec3 v = normalize(cameraPosition - vW), n = normalize(vN); if (!gl_FrontFacing) n = -n; ${DK ? PROP : `float up = n.y * .5 + .5, k = clamp(dot(n, normalize(vec3(.42, .60, .58))) * .62 + .38, 0., 1.), r = 1. - max(dot(n, v), 0.), s = pow(max(dot(n, normalize(v + vec3(.42, .60, .58))), 0.), 26.);
+    vec3 l = mix(vec3(.24, .17, .34), vec3(.50, .45, .84), up) + vec3(1.02, .84, .68) * k * k, c = vC.rgb * l * mix(1., .45, uK * (1. - vC.a)) + vec3(.34, .34, .72) * r * r * r * .5 + vec3(1., .97, .92) * s * .22; c = mix(c, vC.rgb * (1.15 + .35 * (1. - r)), vC.a);`} ${FOG} ${END} }` });
   /** 보석: 면마다 다른 밝기 + 속에서 되비치는 빛 + 돌면서 반짝 */
-  const gemM = new T.ShaderMaterial({ uniforms: { uF, uFc, uT, uK }, vertexShader: VERT(1), fragmentShader: `${UNI} varying vec4 vC; varying vec3 vN; varying vec3 vW; varying vec3 vP; void main(){ vec3 v = normalize(cameraPosition - vW), n = normalize(vN), e = reflect(-v, n), q = refract(-v, n, .62); float r = 1. - max(dot(n, v), 0.), k = clamp(dot(n, normalize(vec3(.42, .60, .58))) * .55 + .45, 0., 1.), g = pow(.5 + .5 * sin(dot(q, vec3(9., 7., 11.)) + vP.y * 3.), 3.), s = pow(max(dot(e, normalize(vec3(.42, .60, .58))), 0.), 18.), w = smoothstep(.55, .9, e.y) * .5, tw = pow(max(sin(dot(n, vec3(12., 7., 9.)) + uT * 3.2), 0.), 22.);
-    vec3 b = vC.rgb, c = b * (.42 + .75 * k) + b * b * .35 + (b * .7 + .3) * g * .55 + vec3(1.) * (s * .9 + w * .5 + tw * .75) + mix(b, vec3(1.), .5) * r * r * .55; ${FOG} ${OUT} }` });
+  const gemM = new T.ShaderMaterial({ uniforms: { ...UU, uF, uFc, uT, uK }, vertexShader: VERT(1), fragmentShader: `${UNI} varying vec4 vC; varying vec3 vN; varying vec3 vW; varying vec3 vP; void main(){ vec3 v = normalize(cameraPosition - vW), n = normalize(vN), e = reflect(-v, n), q = refract(-v, n, .62); float r = 1. - max(dot(n, v), 0.), k = clamp(dot(n, normalize(vec3(.42, .60, .58))) * .55 + .45, 0., 1.), g = pow(.5 + .5 * sin(dot(q, vec3(9., 7., 11.)) + vP.y * 3.), 3.), s = pow(max(dot(e, normalize(vec3(.42, .60, .58))), 0.), 18.), w = smoothstep(.55, .9, e.y) * .5, tw = pow(max(sin(dot(n, vec3(12., 7., 9.)) + uT * 3.2), 0.), 22.);
+    vec3 b = vC.rgb, c = b * (.42 + .75 * k) + b * b * .35 + (b * .7 + .3) * g * .55 + vec3(1.) * (s * .9 + w * .5 + tw * .75) + mix(b, vec3(1.), .5) * r * r * .55; ${DK ? 'c *= .82;' : ''} ${FOG} ${END} }` });
 
   /* ── 모양 ── */
   const cyl = (a, b, h, n, cap) => new T.CylinderGeometry(a, b, h, n, 1, !cap), sph = (n, m) => new T.SphereGeometry(1, n, m), arc = (R, r, a0, a1, side, seg) => new T.TorusGeometry(R, r, side, seg, a1 - a0).rotateZ(Math.PI / 2 - a1).rotateX(Math.PI / 2);   // arc: 가운데 둘레 a0~a1 의 가로 막대

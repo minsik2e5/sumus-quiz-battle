@@ -1,7 +1,7 @@
 // 좀비 동네: 숨은 좀비 비밀 유지 · 공개 · 잡기 · 스위치와 막차 · 해독제와 음료 · 마지막 생존자 · 왕좀비 · 빗나간 덮치기 · 아슬아슬 · 순간이동 막기 · 재접속 · 판 이어짐
 // 규칙은 진짜 zt.js 를 이 안에서 빨리감기(sim)로 돌려 확인하고, 소켓이 오가는 것은 진짜 서버로 확인함
 const { assert, ask, waitFor, sleep, createSession, hostFor, phone, phaseOf, connect, COLORS, URL } = require('./lib');
-const M = require('../public/zt-map.js'), META = require('../public/img/town2/town.json'), W = M.world(META);
+const M = require('../public/zt-map.js'), META = require('../public' + require('../public/town-map.js').DIR + 'town.json'), W = M.world(META);
 
 // 폰 흉내: 거리표를 따라 목표까지 정해진 속도로 걸음 (벽은 폰이 막으므로 여기서도 slide)
 function body(p) {
@@ -128,7 +128,7 @@ module.exports = [
 
   { name: '3명부터 시작, 봇과 30명 판·이상한 값에도 멀쩡·멈추기·대기실로, 화면과 동네 파일이 열림', timeout: 50000, async fn() {
     for (const u of ['/zt', '/ztp', '/zt-host.js', '/zt-play.js', '/town-host.js', '/town-play.js', '/town.css', '/town-map.js', '/zt-map.js', '/zt-3d.js']) assert.equal((await fetch(URL() + u)).status, 200, u);
-    const tj = await fetch(URL() + '/img/town2/town.json'), bin = await fetch(URL() + '/img/town2/b0.bin', { headers: { 'accept-encoding': 'gzip' } }); assert.equal(bin.status, 200); assert.equal((await tj.json()).v, 3, '새 동네 표'); assert.ok((await bin.arrayBuffer()).byteLength > 1e5, '새 동네 칸 파일');
+    const tj = await fetch(URL() + '/img/town3/town.json'), bin = await fetch(URL() + '/img/town3/b0.bin', { headers: { 'accept-encoding': 'gzip' } }); assert.equal(bin.status, 200); assert.equal((await tj.json()).v, 3, '새 동네 표'); assert.ok((await bin.arrayBuffer()).byteLength > 1e5, '새 동네 칸 파일');
     const { h, ps } = await room(1, { rounds: 3 }), no = await ask(h, 'zt:start'); assert.equal(no.ok, false); assert.ok(/3명/.test(no.error));
     const ros = waitFor(h, 'zt:roster', (l) => l.length === 30); h.emit('zt:bots', 29); await ros; const pl = phaseOf(h, 'zt', (p) => p.phase === 'play', 8000); assert.equal((await ask(h, 'zt:start')).ok, true); const p1 = await pl; assert.equal(p1.swN, M.swNeed(25)); assert.ok(p1.zone.r > 50); assert.equal(p1.cfg.time, 150);
     for (const v of [{ k: 'p', v: ['x', null] }, { k: 'd', x: 'a' }, { k: 'p' }, null, 7, { k: 'i' }, { k: 'i', x: {} }, { k: 'p', v: [1e9, -1e9, 1] }]) ps[0].emit('zt:a', v);
