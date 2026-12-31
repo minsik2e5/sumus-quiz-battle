@@ -20,7 +20,7 @@
 .pg-hub .pg-market .pill{background:#d1e9ff;color:#175cd3}
 .pg-hub .pg-market{grid-column:1/-1;min-height:110px!important}
 .pg-hub .study-hub-card>div{position:relative;z-index:1;min-width:0}
-.pg-card-sub{display:block;margin-top:4px;color:#667085;font-size:13px;line-height:1.5;word-break:keep-all}
+.pg-card-sub{display:block;margin-top:4px;color:var(--text-mute-cool);font-size:13px;line-height:1.5;word-break:keep-all}
 .pg-card-left{display:inline-block;margin-top:6px;padding:2px 9px;border-radius:999px;background:#ecfdf3;color:#067647;font-style:normal;font-size:12px;font-weight:900}
 .pg-tajja .pg-card-left{background:#fee4e2;color:#b42318}
 .pg-shop .pg-card-left{background:#ffead5;color:#b93815}

@@ -103,7 +103,7 @@
       어두운 카드 위 숫자 칸까지 덮어써서 라벨 · 숫자가 안 보이던 것. 카드 안에서는 원래 모양(어두운 유리 칸 + 밝은 글자)으로 되돌린다. */
 .ms-hero .mh-stats{display:flex;gap:6px}
 .ms-hero .mh-stats b{font-size:19px;color:#fff}
-.ms-hero .mh-stats .hard b{color:var(--mh-ember)}
+.ms-hero .mh-stats .hard b{color:color-mix(in srgb,var(--mh-ember) 26%,#fff)}
 .ms-hero .mh-stats span{display:block;padding:0;border-radius:0;background:none;font-size:11px;font-weight:700;color:#efe8fa;text-align:center}
 /* ③ 선생님 화면(폰): 머리줄에 버튼이 많으면(대시보드: 새로고침 · 공지 · 코인 선물 · 계정 · 나가기) 학교 이름이 한 글자씩 세로로 꺾이던 것.
       제목은 줄이지 않고, 버튼 줄이 안 들어가면 아래 줄로 내려간다. 학교 · 반 고르는 띠는 숨은 가로 스크롤 대신 줄을 바꿔서 '미리보기'가 보인다.
@@ -120,7 +120,7 @@
 /* ④ 펫 도감: 번호 · 종류 · 레벨 글자가 펫 색 그대로라 연한 바탕 위에서 흐리던 것(대비 2:1 안팎). 같은 색에 먹색을 섞어 진하게.
       아직 못 만난 모습 아래 "알 · Lv.3"도 한 단계 진하게. */
 .pb-no,.pb-type,.pb-lv{color:color-mix(in srgb,var(--pc) 42%,#16221e)}
-.pb-form figcaption{color:#66756f}
+.pb-form figcaption{color:var(--text-mute)}
 /* ⑤ 홈 랭킹 메달: 금 · 은 · 동 위 흰 숫자가 흐리던 것. 메달 색에 맞는 진한 글자로. */
 .hr-medal.m1{color:#4d3300}
 .hr-medal.m2{color:#27323d}

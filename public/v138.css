@@ -1,6 +1,6 @@
 /* SUMUS VOCA V13.8 · middle/high divisions + meaning disputes */
 .division-segment{display:grid;grid-template-columns:1fr 1fr;gap:6px;padding:5px;margin-bottom:10px;border:1px solid #e4e7ec;border-radius:14px;background:#f7f8fa}
-.division-segment button{min-height:42px;border:0;border-radius:10px;background:transparent;color:#667085;font-size:13px;font-weight:850}
+.division-segment button{min-height:42px;border:0;border-radius:10px;background:transparent;color:var(--text-mute-cool);font-size:13px;font-weight:850}
 .division-segment button.selected{background:#173f35;color:#fff;box-shadow:0 4px 12px rgba(23,63,53,.15)}
 .auth-division-badge{display:inline-flex;align-items:center;padding:6px 9px;margin-bottom:10px;border-radius:999px;background:rgba(255,255,255,.14);color:#fff;font-size:11px;font-weight:900;letter-spacing:.04em}
 .teacher-division select{min-width:102px!important}
