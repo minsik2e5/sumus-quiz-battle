@@ -14,6 +14,7 @@
 //     내려간 단계는 이 폰에 7일 기억해 다음 판은 그 단계로 시작한다.
 //   - 연출 시간: 히트스톱은 연출 시간만 멈추고(틱 · 규칙은 그대로), 마지막 한 방 느린 동작은 연출만 0.35배.
 import { ELEMENTS } from './battle-fx.js';
+import { artBitmap } from './arena-ui-art.js';
 import { ARENA_ART } from './arena-art.js';
 
 /* ---------- 품질 단계 · 상한 ---------- */
@@ -37,7 +38,7 @@ const PAD = { l: 0, t: 0, r: 0, b: 0 };
 //   상대와 멀면 0.9까지 빼고 가까우면 1.18까지 당긴다. 2:2 · 난투는 0.8배. 지수 감쇠 0.3초로 부드럽게.
 export const VIEW = { units: 60, tilt: .85, zMin: .9, zMax: 1.18, zMulti: .8, follow: .3, lead: .3, leadMax: 12, petUnits: 10 };
 // 바닥 캔버스는 경기장(규칙 0~100)보다 이만큼(규칙 단위) 넓게: 테두리 돌 · 앞면 · 뒤 벽이 들어간다.
-export const FLOOR_PAD = { l: 14, r: 14, t: 22, b: 40 };
+export const FLOOR_PAD = { l: 14, r: 14, t: 22, b: 68 };
 const BODY_U = 4.5; // 규칙의 펫 몸 반지름(ARENA.BODY) — 조준 화살표가 몸 밖에서 시작
 const depthK = y => .92 + .14 * clamp((y - 14) / 72, 0, 1); // 먼 쪽(위) 펫은 조금 작게, 가까운 쪽은 조금 크게(원근)
 
@@ -106,8 +107,24 @@ export const FLOORS = {
   volcano: { out: ['#120806', '#2b1510'], top: ['#3a2d2a', '#4d3c37'], line: 'rgba(251,146,60,.28)', rim: ['#fb923c', '#dc2626'], face: '#241917', speck: ['#f97316', '#fbbf24', '#ef4444'], kind: 'basalt' },
   galaxy: { out: ['#0a0620', '#1d1244'], top: ['#221a52', '#33267a'], line: 'rgba(196,181,253,.16)', rim: ['#c4b5fd', '#f0abfc'], face: '#1a1340', speck: ['#ffffff', '#c4b5fd', '#f0abfc'], kind: 'crystal' }
 };
-// 그림 72 자리: 싸우는 판(규칙 8~92 × 14~86)이 그림의 가로 6~94% · 세로 25~75%(주문서 72). 그림 전체 = 규칙 x 2.3~97.7 · y -22~122.
-export const FLOOR_ART = { x: 8 - .06 * 84 / .88, y: 14 - .25 * 72 / .5, w: 84 / .88, h: 72 / .5 };
+// 그림 72 자리(V13.283): 그림마다 경기장 테두리 선 가운데가 그림의 몇 %인지 잰 값(l · r · t · b) → 규칙 좌표 FLOOR_RIM에 맞춰 놓는다.
+//   펫은 규칙 8~92 × 14~86(ARENA.FIELD)까지 간다. 펫 몸 반폭(약 4) · 발 그림자(아래로 약 2~3)를 더한 자리가 FLOOR_RIM이라, 벽에 막히는 곳에서 몸이 선에 닿는다.
+//   edge: 그림 가장자리 색(바닥 캔버스 밖이 보일 때 경기장 칸 바탕색).
+export const FLOOR_RIM = { x0: 4, x1: 96, y0: 12, y1: 90 };
+export const FLOOR_ART = {
+  plaza: { l: .0725, r: .9265, t: .259, b: .745, edge: '#a5758a' },
+  forest: { l: .073, r: .926, t: .259, b: .745, edge: '#58663b' },
+  night: { l: .072, r: .9275, t: .259, b: .745, edge: '#122278' },
+  sky: { l: .0735, r: .926, t: .2605, b: .7425, edge: '#97b3cd' },
+  glacier: { l: .071, r: .93, t: .259, b: .744, edge: '#669be1' },
+  volcano: { l: .0665, r: .933, t: .2545, b: .7465, edge: '#7e3120' },
+  galaxy: { l: .0735, r: .927, t: .259, b: .7435, edge: '#3b1b85' }
+};
+export function floorBox(key) {
+  const a = FLOOR_ART[key]; if (!a) return null;
+  const w = (FLOOR_RIM.x1 - FLOOR_RIM.x0) / (a.r - a.l), h = (FLOOR_RIM.y1 - FLOOR_RIM.y0) / (a.b - a.t);
+  return { x: FLOOR_RIM.x0 - a.l * w, y: FLOOR_RIM.y0 - a.t * h, w, h };
+}
 // V13.240 경기장 위 글자 5종(구성안 3-5). 배너는 DOM(arena.js banner), 숫자는 num(), 나머지 셋 + 카운트다운이 pop().
 export const TEXT_KINDS = ['tag', 'shout', 'status', 'num', 'count'];
 const STAR5 = [[50, 0], [61, 35], [98, 35], [68, 57], [79, 91], [50, 70], [21, 91], [32, 57], [2, 35], [39, 35]];
@@ -136,6 +153,18 @@ export function createStage(field, host) {
       e.img.onload = () => { const done = () => { e.ok = true; for (const f of e.wait.splice(0)) f(); }; (e.img.decode ? e.img.decode().catch(() => {}) : Promise.resolve()).then(done); };
       e.img.onerror = () => { e.bad = true; e.wait.length = 0; };
       e.img.src = src;
+    }
+    return e;
+  }
+  // V13.283 큰 바닥 그림은 다른 스레드에서 풀어 받는다(createImageBitmap) — 굽는 순간 화면이 멈추지 않게. 안 되는 브라우저는 image()로.
+  function floorImage(src) {
+    if (typeof createImageBitmap !== 'function') return image(src);
+    let e = imgs.get(src);
+    if (!e) {
+      e = { img: null, ok: false, wait: [] }; imgs.set(src, e);
+      artBitmap(src)
+        .then(b => { if (dead) { b.close(); return; } e.img = b; e.ok = true; for (const f of e.wait.splice(0)) f(); })
+        .catch(() => { e.bad = true; e.wait.length = 0; });
     }
     return e;
   }
@@ -177,7 +206,7 @@ export function createStage(field, host) {
   //   자국(금 · 그을음)은 자국 캔버스(floor)에 굽고, 바뀐 때만(0.1초에 한 번까지) 바닥 그림 + 자국을 다시 합친다.
   // 측정 도구만(docs/arena-perf.mjs --init 'window.__arenaFloorCanvas = 1'): 바닥을 캔버스에 매 프레임 그리는 방식과 비교(V13.240에서 재 보니 더 느려 DOM 층을 씀).
   const world = window.__arenaFloorCanvas ? null : field.querySelector('.ar-world'), ground = world?.querySelector('canvas.ar-ground'), gctx = ground?.getContext('2d');
-  let floor = null, fctx = null, scars = 0, baseC = null, fs = 1, U = 6, GW = 600, GH = 468, PX = 0, PY = 0, groundDirty = 0, floorKey = '';
+  let floor = null, fctx = null, scars = 0, baseC = null, baked = null, fs = 1, U = 6, GW = 600, GH = 468, PX = 0, PY = 0, groundDirty = 0, floorKey = '';
   const inset = { top: 0, bot: 0 };
   function resize() {
     W = Math.max(1, field.clientWidth || 360); H = Math.max(1, field.clientHeight || 400);
@@ -217,12 +246,34 @@ export function createStage(field, host) {
   // 바닥 그림(크기가 바뀔 때 · 경기장이 바뀔 때 · 그림 72가 온 때만 한 번 그린다). 그림 72가 있으면 그림, 없으면 코드 바닥.
   function paintBase() {
     if (!floor) return;
+    const was = baked; baked = null;
     floorKey = host.floor?.() || 'plaza';
+    // 품질 단계만 내려간 때(같은 경기장 · 같은 크기)는 구워 둔 바닥을 줄여 쓴다(큰 그림을 다시 풀지 않음).
+    if (was && was.key === floorKey && was.u === U && was.c.width >= floor.width) {
+      baseC = mk(floor.width, floor.height); baseC.getContext('2d').drawImage(was.c, 0, 0, floor.width, floor.height); baked = { key: was.key, u: U, c: baseC }; groundDirty = 1; return;
+    }
     baseC = mk(floor.width, floor.height); const g = baseC.getContext('2d'), u = U, ty = VIEW.tilt, F = FLOORS[floorKey] || FLOORS.plaza;
     g.setTransform(fs, 0, 0, fs, PX * fs, PY * fs);
-    const art = ARENA_ART.has(`floor-${floorKey}`) ? image(`/assets/arena/floor-${floorKey}.webp`) : null;
-    if (art?.ok) { g.drawImage(art.img, FLOOR_ART.x * u, FLOOR_ART.y * u * ty, FLOOR_ART.w * u, FLOOR_ART.h * u * ty); groundDirty = 1; return; }
-    if (art && !art.bad) whenImg(art.img.src, () => { paintBase(); composeGround(performance.now()); });
+    const art = ARENA_ART.has(`floor-${floorKey}`) ? floorImage(`/assets/arena/floor-${floorKey}.webp`) : null;
+    const box = floorBox(floorKey);
+    if (art?.ok && box) {
+      // 그림 한 장이 바닥 캔버스(여백 포함)를 다 덮지 못하는 가장자리는 같은 그림을 뒤집어 이어 붙인다. 구울 때 한 번만 그리고, 전투 중에는 다시 그리지 않는다.
+      const bw = box.w * u, bh = box.h * u * ty;
+      for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) {
+        const x = box.x * u + i * bw, y = box.y * u * ty + j * bh;
+        if (x > (100 + FLOOR_PAD.r) * u || x + bw < -FLOOR_PAD.l * u || y > (100 + FLOOR_PAD.b) * u * ty || y + bh < -FLOOR_PAD.t * u * ty) continue;
+        g.save(); g.translate(x + bw / 2, y + bh / 2); g.scale(i ? -1 : 1, j ? -1 : 1); g.drawImage(art.img, -bw / 2 - .5, -bh / 2 - .5, bw + 1, bh + 1); g.restore();
+      }
+      field.style.backgroundColor = FLOOR_ART[floorKey].edge; groundDirty = 1; baked = { key: floorKey, u: U, c: baseC }; return;
+    }
+    if (art && box && !art.ok && !art.bad && !art.late) {
+      // 그림은 VS 화면에서 받아 두어 곧 온다: 코드 바닥을 그렸다 버리지 않게 바탕색만 칠하고 0.3초 기다린다. 그래도 안 오면 코드 바닥, 나중에 오면 그때 그림.
+      if (!art.asked) {
+        art.asked = true; const again = () => { if (!dead) { paintBase(); composeGround(performance.now()); } };
+        art.wait.push(again); setTimeout(() => { art.late = true; if (!art.ok) again(); }, 300);
+      }
+      g.fillStyle = FLOOR_ART[floorKey].edge; g.fillRect(-FLOOR_PAD.l * u, -FLOOR_PAD.t * u * ty, (100 + FLOOR_PAD.l + FLOOR_PAD.r) * u, (100 + FLOOR_PAD.t + FLOOR_PAD.b) * u * ty); groundDirty = 1; return;
+    }
     let seed = 0; for (const ch of floorKey) seed = seed * 31 + ch.charCodeAt(0) | 0;
     const R = () => ((seed = seed * 1103515245 + 12345 | 0) >>> 0) / 4294967296;
     const X0 = -FLOOR_PAD.l * u, Y0 = -FLOOR_PAD.t * u * ty, X1 = (100 + FLOOR_PAD.r) * u, Y1 = (100 + FLOOR_PAD.b) * u * ty;
@@ -275,13 +326,17 @@ export function createStage(field, host) {
     groundDirty = 1;
   }
   // 바닥 그림 + 자국을 바닥 층 캔버스에 합친다(자국이 바뀐 때 · 그림이 온 때만).
-  let groundAt = 0;
+  // V13.283 바닥 그림이 그대로면 자국이 생기는 경기장(규칙 -8 ~ 108)만 다시 칠한다. 둘레 여백은 처음 한 번만.
+  let groundAt = 0, composed = null;
   function composeGround(now) {
     if (!gctx || !baseC) return;
     groundAt = now; groundDirty = 0;
     gctx.setTransform(1, 0, 0, 1, 0, 0); gctx.globalAlpha = 1; gctx.globalCompositeOperation = 'source-over';
+    const part = composed === baseC; composed = baseC;
+    if (part) { const px = v => Math.round(v * fs), ty = U * VIEW.tilt; gctx.save(); gctx.beginPath(); gctx.rect(px(PX - 8 * U), px(PY - 8 * ty), px(116 * U), px(116 * ty)); gctx.clip(); }
     gctx.clearRect(0, 0, ground.width, ground.height); gctx.drawImage(baseC, 0, 0);
     if (scars) gctx.drawImage(floor, 0, 0);
+    if (part) gctx.restore();
   }
   /* ---------- 펫 그림(보일 크기로 한 번 줄이기 + 흰 실루엣 · 팀 색 테두리) ---------- */
   const pets = new Map();
@@ -1209,7 +1264,7 @@ export function createStage(field, host) {
     raf = requestAnimationFrame(idle);
     if (now - drawnAt > 40) render(now);
   }
-  function destroy() { if (dead) return; dead = true; host.backdrop?.(true); cancelAnimationFrame(raf); removeEventListener('resize', onResize); pets.clear(); imgs.clear(); }
+  function destroy() { if (dead) return; dead = true; host.backdrop?.(true); cancelAnimationFrame(raf); removeEventListener('resize', onResize); pets.clear(); for (const e of imgs.values()) e.img?.close?.(); imgs.clear(); }
   const onResize = () => resize();
   host.backdrop?.(false); // 전투 중에는 뒤 배경 그림(#ar-bg · 꾸미기 장면 애니메이션)을 숨긴다 — 바닥 층이 화면을 덮으니 합성할 층을 하나 줄인다
   addEventListener('resize', onResize);

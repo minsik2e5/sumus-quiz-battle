@@ -2,6 +2,7 @@
 // 진짜 화면 코드(public/modules/arena*.js) + 가짜 서버(/api/games/arena/* 흉내, 운영 · 테스트 서버에 연결하지 않음).
 // 친구 방은 WebSocket을 페이지 안에서 흉내 내서 대기실 메시지(lobby) 한 번만 보낸다. 소리는 끈다(--mute-audio).
 // 사용: npm run build:assets 다음에 node docs/arena-screens-shot.mjs [--out 폴더] [--only lobby,result-win]
+//   V13.283 --only floor-plaza,floor-sky …: 전투 바닥 7장(경기장 네 귀퉁이 벽에 펫을 세워 그림의 선과 못 나가는 자리가 맞는지 본다). 이름을 적을 때만 찍는다.
 //   playwright가 필요하다(이 저장소 의존성이 아니다): PLAYWRIGHT=/경로/node_modules/playwright
 import http from 'node:http';
 import { readFile, mkdir } from 'node:fs/promises';
@@ -30,6 +31,8 @@ const FINISH = {
 };
 const LIVE_HOME = { invite: { id: 'i1', host: '서연', mode: '2v2', code: '7310' }, room: null, friends: [{ id: 'f1', name: '민준', class_name: '1-3', pair_left: 2 }, { id: 'f2', name: '서연', class_name: '1-1', pair_left: 0 }] };
 
+const FLOOR_KEYS = ['plaza', 'forest', 'night', 'sky', 'glacier', 'volcano', 'galaxy'];
+const viewOf = scene => (scene?.startsWith('floor-') ? { ...VIEW, deco: { wins: 999, dc: { ...VIEW.deco.dc, bg: scene.slice(6), rg: 'basic' } } } : VIEW);
 const PAGE = scene => `<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><link rel="stylesheet" href="/app.bundle.css"></head>
 <body><div id="app"></div><script type="module">
 window.speechSynthesis && (speechSynthesis.speak = u => { try { u.onend?.(); } catch {} });
@@ -41,7 +44,7 @@ window.WebSocket = class { constructor() { this.readyState = 1; setTimeout(() =>
   pets: PETS.map(p => ({ ...p, s2: 0, tr: '000' }))
 })}, { closes_at: Date.now() + 245000, now: Date.now() })) }); }, 60); } send() {} close() {} };` : ''}
 const { openArena } = await import('/modules/arena.js');
-const A = { data: { profile: { id: 'me', display_name: '나', role: 'student' }, stats: { pets: ${JSON.stringify(PETS)}, points_balance: 100 }, rewards: { arena: ${JSON.stringify(VIEW)} } }, screen: 'arena' };
+const A = { data: { profile: { id: 'me', display_name: '나', role: 'student' }, stats: { pets: ${JSON.stringify(PETS)}, points_balance: 100 }, rewards: { arena: ${JSON.stringify(viewOf(scene))} } }, screen: 'arena' };
 openArena(A, () => {});
 window.__ready = true;
 </script></body></html>`;
@@ -118,6 +121,24 @@ for (const kind of ['win', 'lose']) {
   await p.waitForSelector('.ar-result', { timeout: 15000 });
   await p.waitForTimeout(2600);
   if (want(`result-${kind}`)) await shot(p, `result-${kind}`, '.ar-result');
+  await p.close();
+}
+// 바닥: 내 펫은 왼쪽 아래 벽 구석, 상대는 오른쪽 위 벽 구석(규칙 8~92 × 14~86)에 세우고 멈춘 뒤, 반대 구석도 한 장.
+for (const k of FLOOR_KEYS) {
+  if (!ONLY.includes(`floor-${k}`)) continue;
+  const p = await open(`floor-${k}`);
+  await p.click('[data-ar="start"]');
+  await p.waitForSelector('#ar-field');
+  await p.waitForFunction(async () => { const { arenaUi } = await import('/modules/arena.js'); return arenaUi.R()?.started; }, null, { timeout: 15000 });
+  for (const [n, me, foe] of [['a', [8, 86], [8, 14]], ['b', [92, 14], [92, 86]]]) {
+    await p.evaluate(async ([me, foe]) => {
+      const { arenaUi } = await import('/modules/arena.js'); const R = arenaUi.R(); R.paused = true;
+      const v = JSON.parse(JSON.stringify(R.cur)); Object.assign(v.me, { x: me[0], y: me[1] }); Object.assign(v.foe, { x: foe[0], y: foe[1] }); v.zones = []; v.shots = [];
+      R.prev = R.cur = v; let i = 0; const go = t => { R.stage?.render(t, 1); if (i++ < 200) requestAnimationFrame(go); }; requestAnimationFrame(go);
+    }, [me, foe]);
+    await p.waitForTimeout(1900);
+    await shot(p, `floor-${k}-${n}`);
+  }
   await p.close();
 }
 await browser.close();
