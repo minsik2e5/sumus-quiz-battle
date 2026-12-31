@@ -51,5 +51,9 @@ export const nextClassOf = (school, className, division = school?.division) => {
 };
 // V13.262 부를 넘는 옮기기: 중등 ↔ 고등은 막는다. 초등 예비중1 → 중등 중1만 예외(관리자만, 서버가 isAdmin으로 한 번 더 본다).
 export const PREM1_CLASS = '예비중1';
+// V13.275 책임 이름: 한 부만 맡으면 "초등 책임"(여러 부면 "책임"). 서버(teacher-roles.mjs)와 화면이 같이 쓴다.
+export const leadLabel = divisions => divisions?.length === 1 ? `${divisionShort(divisions[0])} 책임` : '책임';
+// V13.275 단어 파일을 올릴 수 있는 반: 중등 · 초등의 학교 반. 예비중1은 중등과 함께 보는 1800 단어장(also_for)을 써서 따로 올리지 않는다.
+export const importClasses = school => gradeBooks(school?.division) ? schoolClasses(school).filter(c => c !== PREM1_CLASS) : [];
 export const crossDivisionMove = (fromDivision, fromClass, toDivision, toClass) =>
   fromDivision === 'elementary' && fromClass === PREM1_CLASS && toDivision === 'middle' && toClass === '중1';

@@ -2,7 +2,7 @@
 :root{--epic:#8b5cf6;--epic-deep:#6d28d9;--epic-soft:#f3edff}
 /* 펫 도감 */
 .pb-section.epic:before{background:linear-gradient(#c4b5fd,#7c3aed)}
-.pb-section small{font-size:12px;font-weight:800;color:#7c6aa6}
+.pb-section small{font-size:12px;font-weight:800;color:#6a5894}
 .pb-epic{font-size:11px;font-weight:950;color:#fff;background:linear-gradient(#a78bfa,#7c3aed);padding:3px 8px;border-radius:99px;white-space:nowrap}
 .pb-card.epic{border:3px solid transparent;background:linear-gradient(#fff,#fff) padding-box,linear-gradient(135deg,#ddd0ff,#8b5cf6,#efe9ff,#6d28d9) border-box}
 .pb-card.epic.met{box-shadow:0 8px 22px rgba(124,58,237,.18);background:linear-gradient(160deg,#faf7ff,#fff 55%) padding-box,linear-gradient(135deg,#ddd0ff,#8b5cf6,#efe9ff,#6d28d9) border-box}
@@ -10,7 +10,7 @@
 /* 알 상점 */
 .egg-shop-tabs{display:grid;grid-template-columns:1fr 1fr;gap:6px;width:100%;margin-top:30px;padding:4px;border-radius:16px;background:#f1f4f3}
 .egg-shop-tabs button{appearance:none;border:0;border-radius:12px;padding:9px 6px;font:inherit;font-size:14px;font-weight:900;color:#51625e;background:none;display:flex;flex-direction:column;align-items:center;gap:1px;cursor:pointer}
-.egg-shop-tabs button small{font-size:11px;font-weight:800;color:#8a9894}
+.egg-shop-tabs button small{font-size:11px;font-weight:800;color:var(--text-mute)}
 .egg-shop-tabs button.selected{background:#fff;color:#1f2a2e;box-shadow:0 2px 8px rgba(0,0,0,.08)}
 .egg-shop-tabs button.epic i{font-style:normal;color:var(--epic);margin-right:2px}
 .egg-shop-tabs button.epic.selected{color:var(--epic-deep);box-shadow:0 2px 10px rgba(124,58,237,.22),inset 0 0 0 1.5px #c4b5fd}

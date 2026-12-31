@@ -347,7 +347,7 @@
 .hn-book-cell.on{background:#fff;box-shadow:inset 0 0 0 2px var(--tc)}
 .hn-book-cell img{width:54px;height:54px;object-fit:contain}
 .hn-book-cell img.shadow{filter:brightness(0) opacity(.28)}
-.hn-book-cell b{font-size:10.5px;line-height:1.2;word-break:keep-all}.hn-book-cell small{font-size:10px;color:#64748b}
+.hn-book-cell b{font-size:10.5px;line-height:1.2;word-break:keep-all}.hn-book-cell small{font-size:10px;color:var(--text-mute-cool)}
 .hn-booksheet,.hn-bagsheet,.hn-shopsheet{max-height:88%}
 .hn-shop-top{display:flex;align-items:center;gap:6px;flex-wrap:wrap;padding:10px 12px;border-radius:16px;background:linear-gradient(135deg,#fffbeb,#fef3c7);margin-bottom:8px}
 .hn-shop-top .hn-star-ico{font-size:24px}.hn-shop-top>b{font-size:24px;color:#92400e}.hn-shop-top>small{color:#92400e;font-weight:800}

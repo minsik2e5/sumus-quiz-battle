@@ -3,9 +3,9 @@
 // 권한 검사는 서버(server/teacher-roles.mjs)가 한다. 이 화면은 관리자에게만 메뉴가 보일 뿐이다.
 // 처음 비밀번호는 보내기만 하고 화면 · 응답 · 기록 어디에도 남기지 않는다(보내면 칸을 비운다).
 import { api, esc, icon, num, toast, modal, buttonBusy, $ } from './ui.js';
-import { DIVISIONS, divisionShort } from './school-classes.js';
+import { DIVISIONS, divisionShort, leadLabel } from './school-classes.js';
 
-const ROLE = { admin: '관리자', teacher: '선생님' };
+const ROLE = { admin: '관리자', lead: '책임', teacher: '선생님' };
 const DIV = DIVISIONS.map(d => [d, divisionShort(d)]); // V13.262 초등 · 중등 · 고등
 const blankForm = () => ({ username: '', display_name: '', role: 'teacher', school_ids: [], password: '' });
 const adm = { data: null, loading: false, error: '', drawer: null, form: blankForm(), busy: false };
@@ -35,7 +35,7 @@ function row(a, me) {
   const reset = a.owner || a.id === me ? '' : `<button type="button" class="btn secondary adm-reset" data-adm="reset" data-id="${esc(a.id)}">${icon('lock')}<span>비밀번호 초기화</span></button>`;
   return `<div class="adm-row ${a.active ? '' : 'off'}" role="row">
     <button type="button" class="adm-name" role="cell" data-adm="edit" data-id="${esc(a.id)}" aria-label="${esc(a.display_name)} 계정 바꾸기"><b>${esc(a.display_name)}</b><small>${esc(a.username)}${a.must_change_password ? ' · 첫 로그인 전' : ''}</small></button>
-    <span role="cell"><em class="adm-role ${a.role}">${a.owner ? '원래 관리자' : ROLE[a.role]}</em></span>
+    <span role="cell"><em class="adm-role ${a.role}">${a.owner ? '원래 관리자' : esc(a.role_name || ROLE[a.role])}</em></span>
     <span role="cell" class="adm-schools">${esc(a.schools)}<small>${esc(ago(a.last_login_at))}</small></span>
     <span role="cell" class="adm-on">${sw}${lockNote}</span>
     <span role="cell" class="adm-act">${reset}</span>
@@ -45,6 +45,7 @@ function logList(log) {
   if (!log.length) return '<p class="tt-empty">아직 기록이 없어요. 시험 만들기 · 학생 옮기기 · 코인 선물 · 계정 바꾸기를 하면 여기에 남아요.</p>';
   return `<ol class="adm-log">${log.map(e => `<li><time>${esc(when(e.at))}</time><b>${esc(e.name)}</b><span>${esc(e.act)}${e.target ? ` · ${esc(e.target)}` : ''}</span>${e.school ? `<small>${esc(e.school)}</small>` : ''}</li>`).join('')}</ol>`;
 }
+const pickedDivisions = (schools, ids) => DIVISIONS.filter(d => schools.some(s => s.division === d && ids.includes(s.id)));
 function schoolChecks(schools, picked, disabled) {
   return DIV.map(([division, label]) => {
     const list = schools.filter(s => s.division === division);
@@ -58,8 +59,10 @@ function drawer(data) {
   if (adm.drawer.mode === 'edit' && !edit) return '';
   const f = adm.form, admin = f.role === 'admin', name = f.display_name.trim();
   const roleLocked = edit && (edit.owner || edit.id === data.me);
-  const roleSeg = `<div class="adm-seg" role="radiogroup" aria-label="권한">${['admin', 'teacher'].map(r => `<label class="${f.role === r ? 'on' : ''}"><input type="radio" name="role" value="${r}" ${f.role === r ? 'checked' : ''} ${roleLocked ? 'disabled' : ''}>${ROLE[r]}</label>`).join('')}</div>`;
-  const roleHelp = admin ? '관리자: 모든 학교 · 단어장 · 데이터 정리 · 학년 올리기 · 선생님 계정까지.' : '선생님: 맡은 학교의 학생 · 시험 · 결과 · 교실 게임 · 공지 · 코인 선물만. 관리 메뉴는 안 보여요.';
+  const roleSeg = `<div class="adm-seg" role="radiogroup" aria-label="권한">${['admin', 'lead', 'teacher'].map(r => `<label class="${f.role === r ? 'on' : ''}"><input type="radio" name="role" value="${r}" ${f.role === r ? 'checked' : ''} ${roleLocked ? 'disabled' : ''}>${ROLE[r]}</label>`).join('')}</div>`;
+  const roleHelp = admin ? '관리자: 모든 학교 · 단어장 · 데이터 정리 · 학년 올리기 · 선생님 계정까지.'
+    : f.role === 'lead' ? `${leadLabel(pickedDivisions(data.schools, f.school_ids))}: 선생님이 하는 일 + 맡은 학교의 단어장 등록 · 학년 올리기 · 가입 코드. 예비중1 → 중1은 요청하면 관리자가 승인해요. 학생 계정 삭제 · 데이터 정리 · 선생님 계정은 못 해요.`
+    : '선생님: 맡은 학교의 학생 · 시험 · 결과 · 교실 게임 · 공지 · 코인 선물만. 관리 메뉴는 안 보여요.';
   return `<div class="adm-backdrop" data-adm="close"></div>
   <aside class="adm-drawer" role="dialog" aria-modal="true" aria-labelledby="adm-drawer-title">
     <header><div><h2 id="adm-drawer-title">${edit ? `${esc(edit.display_name)} 선생님` : '선생님 추가'}</h2><p>${edit ? `${esc(edit.username)} · 이름 · 권한 · 맡은 학교를 바꿔요` : '추가하면 처음 비밀번호로 로그인하고, 바로 새 비밀번호로 바꾸게 해요'}</p></div><button type="button" class="icon-button" data-adm="close" aria-label="닫기">${icon('close')}</button></header>
@@ -122,11 +125,11 @@ async function onSubmit(event) {
   const form = event.target, error = $('#adm-error'), button = form.querySelector('[type="submit"]');
   const password = form.elements.password?.value || '';
   const f = adm.form, edit = adm.drawer?.mode === 'edit';
-  if (f.role === 'teacher' && !f.school_ids.length) { error.textContent = '맡은 학교를 한 곳 이상 골라 주세요.'; return; }
+  if (f.role !== 'admin' && !f.school_ids.length) { error.textContent = '맡은 학교를 한 곳 이상 골라 주세요.'; return; }
   buttonBusy(button); adm.busy = true;
   try {
-    if (edit) await refreshFrom(api('/teacher/accounts/' + encodeURIComponent(adm.drawer.id), { display_name: f.display_name, role: f.role, ...(f.role === 'teacher' ? { school_ids: f.school_ids } : {}) }, 'PATCH'), '선생님 계정을 저장했어요.');
-    else await refreshFrom(api('/teacher/accounts', { username: f.username.trim().toLowerCase(), display_name: f.display_name, role: f.role, school_ids: f.role === 'teacher' ? f.school_ids : [], password }), `${f.display_name.trim()} 선생님 계정을 만들었어요. 처음 비밀번호를 따로 알려 주세요.`);
+    if (edit) await refreshFrom(api('/teacher/accounts/' + encodeURIComponent(adm.drawer.id), { display_name: f.display_name, role: f.role, ...(f.role !== 'admin' ? { school_ids: f.school_ids } : {}) }, 'PATCH'), '선생님 계정을 저장했어요.');
+    else await refreshFrom(api('/teacher/accounts', { username: f.username.trim().toLowerCase(), display_name: f.display_name, role: f.role, school_ids: f.role !== 'admin' ? f.school_ids : [], password }), `${f.display_name.trim()} 선생님 계정을 만들었어요. 처음 비밀번호를 따로 알려 주세요.`);
     if (form.elements.password) form.elements.password.value = '';
     adm.busy = false;
     closeDrawer();

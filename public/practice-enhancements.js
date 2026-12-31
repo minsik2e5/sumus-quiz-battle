@@ -9,11 +9,11 @@ function injectStyles() {
     .session-app.sumus-practice-live .session-header::after{content:"";position:absolute;left:0;right:0;bottom:0;height:2px;background:linear-gradient(90deg,transparent,rgba(18,184,134,.28),transparent);transform:translateX(-100%);animation:sumusSweep 2.6s ease-in-out infinite}
     .sumus-practice-live .question-area{padding-bottom:max(28px,env(safe-area-inset-bottom))}
     .mode-option:first-child{flex-wrap:wrap}
-    .mode-option .mode-help{flex-basis:100%;padding-left:25px;margin-top:-4px;font-size:10px;font-weight:500;color:#7b89aa}
+    .mode-option .mode-help{flex-basis:100%;padding-left:25px;margin-top:-4px;font-size:10px;font-weight:500;color:var(--text-mute-cool)}
     .practice-amount{margin-top:22px}
     .practice-target-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:9px;margin-top:10px}
     .practice-target-grid button{min-height:54px;border:1px solid #dfe4ec;border-radius:14px;background:#fff;color:#344054;font-size:17px;font-weight:800;display:flex;align-items:center;justify-content:center;gap:4px;transition:.16s ease}
-    .practice-target-grid button small{font-size:10px;font-weight:550;color:#98a2b3}
+    .practice-target-grid button small{font-size:10px;font-weight:550;color:var(--text-mute-cool)}
     .practice-target-grid button.all{grid-column:1/-1;min-height:62px;flex-direction:column;gap:3px}
     .practice-target-grid button.all b{font-size:14px}
     .practice-target-grid button.selected{border:2px solid #7fd6b8;background:#eaf8f2;color:#07815f;box-shadow:0 7px 18px rgba(18,184,134,.10)}
@@ -24,7 +24,7 @@ function injectStyles() {
     .sumus-practice-live .answer-input{transition:border-color .16s ease,box-shadow .16s ease,background .16s ease}
     .sumus-practice-live .answer-input:focus{box-shadow:0 0 0 4px rgba(18,184,134,.09)}
     .sumus-practice-live .practice-score{display:flex;align-items:center}
-    .sumus-practice-live .practice-score span{padding:0;background:transparent;color:#98a2b3;font-size:11px;font-weight:700}
+    .sumus-practice-live .practice-score span{padding:0;background:transparent;color:var(--text-mute-cool);font-size:11px;font-weight:700}
     .sumus-practice-live .practice-score b{display:none}
     .sumus-practice-live #practice-feedback{margin-top:18px}
     .sumus-practice-live .feedback{position:relative;border-radius:0;padding:14px 0;box-shadow:none;animation:none;background:transparent;border-left:0;border-right:0;border-top:1px solid #eaecf0;border-bottom:1px solid #eaecf0}

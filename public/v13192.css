@@ -65,7 +65,7 @@
 .tmd-day{display:grid;grid-template-columns:62px 1fr auto;align-items:center;gap:8px;padding:8px 10px;border:1px solid #ece6e4;border-radius:12px;background:#fff;cursor:pointer;text-align:left;font:inherit;width:100%;color:inherit}
 .tmd-day.on{border-color:#e0605a;box-shadow:0 0 0 2px rgba(224,96,90,.18)}
 .tmd-day .tmd-date{font-size:12px;font-weight:900;color:#555}.tmd-day .tmd-date em{display:block;font-style:normal;font-size:10.5px;color:#c2302a}
-.tmd-day .tmd-val{min-width:0}.tmd-day .tmd-val b{font:900 17px var(--font);color:#1b1b1b}.tmd-day .tmd-val small{display:block;font-size:11.5px;color:#777;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tmd-day .tmd-val{min-width:0}.tmd-day .tmd-val b{font:900 17px var(--font);color:#1b1b1b}.tmd-day .tmd-val small{display:block;font-size:11.5px;color:var(--text-mute);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .tmd-tag{white-space:nowrap;padding:2px 8px;border-radius:99px;font-size:11px;font-weight:900;background:#eef1f6;color:#5b6475}
 .tmd-tag.set{background:#ffe8e5;color:#b3261e}
 .tmd-today{font-size:12.5px;font-weight:800;color:#7a1d17}

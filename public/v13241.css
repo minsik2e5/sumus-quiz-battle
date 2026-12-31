@@ -171,7 +171,7 @@
 .rn-res-face{display:block;width:84px;height:84px;margin:-58px auto 0;filter:drop-shadow(0 6px 8px rgb(0 0 0 / .25))}
 /* v13.242 펫 대행진 ②: 테마 지도(26~100) · 정령 강화 · 피버 연속 점 · 피버 화면 가장자리 */
 .rn-map-h{grid-column:1/-1;margin:10px 2px -2px;font-family:var(--font);font-weight:800;font-size:18px;display:flex;align-items:baseline;gap:6px;color:var(--rn-ink)}
-.rn-map-h small{font-family:var(--font);font-size:12px;font-weight:400;opacity:.6}
+.rn-map-h small{font-family:var(--font);font-size:12px;font-weight:400}
 .rn-map-h::before{content:'';width:10px;height:10px;border-radius:3px;background:#7fc4ff;transform:rotate(45deg)}
 .rn-map-h.th-desert::before{background:#f0b05a}.rn-map-h.th-ice::before{background:#bfe8ff}.rn-map-h.th-volcano::before{background:#ff6a3a}
 .rn-hero.th-desert{background:linear-gradient(160deg,#c06a26,#e9a456)}.rn-hero.th-ice{background:linear-gradient(160deg,#25588f,#6fb0e0)}.rn-hero.th-volcano{background:linear-gradient(160deg,#2a0e18,#8a2a1a)}

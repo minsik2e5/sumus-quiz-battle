@@ -46,6 +46,8 @@ export const STATE_BUDGET_KB = {
   signupCodes: 20,
   teacherLog: 40,           // V13.258 누가 했는지 기록(server/teacher-roles.mjs): 최근 200줄만 { at, by, name, act, target?, school? }(한 줄 약 0.15KB).
                             //   쓸 때마다 200줄 넘으면 앞에서 자르고, 시작할 때도 자른다. 비밀번호 같은 비밀 값은 넣지 않는다.
+  moveRequests: 50,         // V13.275 예비중1 → 중1 옮기기 요청(server/move-requests.mjs): 학생마다 한 줄 · 모두 120줄까지(한 줄 약 0.3KB, 다 차도 약 40KB).
+                            //   승인하면 지움 · 돌려보낸 줄은 14일 뒤(자리가 모자라면 오래된 것부터) 지움 · 옮겨지거나 지워진 학생 줄도 지움. 쓸 때마다 · 시작할 때 정리.
   studentNotes: 500,        // V13.277 학생 메모(선생님끼리만, server/student-notes.mjs) { 학생 id: [{ id, at, by, name, text, eat?, ename? }] }: 한 학생에 최근 10개 · 하나에 200자
                             //   (하나 많아야 약 0.35KB, 90명이 다 차도 약 320KB). 쓸 때 10개 넘으면 오래된 것부터 빠지고, 학생 계정을 지우면 같이 지운다. 글은 자동으로 지우지 않는다.
   storageAutoTrim: 10,

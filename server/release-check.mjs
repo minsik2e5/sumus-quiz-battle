@@ -76,6 +76,7 @@ import { runYabawiChecks } from './yabawi-check.mjs';
 import { runWallChecks } from './wall-check.mjs';
 import { runSudokuChecks } from './sudoku-check.mjs';
 import { runListenChecks } from './listen-check.mjs';
+import { runContrastChecks } from './contrast-check.mjs';
 import { runArenaChecks } from './arena-check.mjs';
 import { runMockBookCleanChecks } from './mock-book-clean-check.mjs';
 import { runArenaDecoChecks } from './arena-deco-check.mjs';
@@ -119,6 +120,7 @@ import { runDanwonMiddleChecks } from './danwon-middle-check.mjs';
 import { runNeEtymChecks } from './ne-etym-check.mjs';
 import { runTeacherExamsChecks } from './teacher-exams-check.mjs'; // V13.264 선생님이 낸 시험 · 과제(학생 화면) · 선생님 화면 버그
 import { runNetworkControlChecks } from './network-controls-check.mjs'; // V13.265 연결 · 조작 고침
+import { runLeadChecks } from './lead-check.mjs'; // V13.275 초등 책임 · 초등 단어장 · 옮기기 요청
 import { runElementaryChecks } from './elementary-check.mjs'; // V13.262 초등부 · 예비중1 · 중1
 import { runCoinsRecordsChecks } from './coins-records-check.mjs'; // V13.263 코인 · 기록 지키기
 import { runStudentTidyChecks } from './student-tidy-check.mjs';
@@ -1651,6 +1653,7 @@ await runYabawiChecks(assert);
 await runWallChecks(assert);
 await runSudokuChecks(assert); // V13.268 놀이터 스도쿠
 await runListenChecks(assert); // V13.269 듣기
+await runContrastChecks(assert); // V13.271 흐린 글씨
 await runArenaChecks(assert);
 runMockBookCleanChecks(assert);
 await runArenaDecoChecks(assert);
@@ -1693,6 +1696,7 @@ await runPlaygroundMenuChecks(assert);
     await runWonilPromoteChecks(assert, expectStatus);
     await runDanwonMiddleChecks(assert, expectStatus); // V13.250 단원중 · 중2 동아(윤정미) 7 · 8과
     await runNeEtymChecks(assert, expectStatus); // V13.253 공용 단어장 능률VOCA 어원편 3,001단어(고등부 · 예비고1)
+    await runLeadChecks(assert, expectStatus); // V13.275 초등 책임 권한 · 초등 단어장 등록 · 예비중1 → 중1 요청 · 승인
     await runElementaryChecks(assert, expectStatus); // V13.262 초등부(SUMUS 초등: 초5 · 초6 · 예비중1) · 예비중1 1800 · 예비중1 → 중1
     await runCoinsRecordsChecks(assert, expectStatus); // V13.263 요청 번호 · 미니게임 다시 보내기 · 객관식 정답 하나 · 500문제 넘는 연습 · 숨길 답 · 업데이트 미루기
     await runStudentTidyChecks(assert); // V13.251 학생 화면 정리(영어 꼬리표 · 단어 학습 고르기 두 겹 · 반복 카드)

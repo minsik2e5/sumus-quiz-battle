@@ -62,6 +62,7 @@ export const PRUNE_RULES = {
   sessionArchive: { kind: 'fixed', label: '옮기기 기록', note: '한 줄.' },
   autoclean: { kind: 'fixed', label: '자동 정리 내역', note: '최근 20줄.' },
   teacherLog: { kind: 'fixed', label: '선생님 작업 기록', note: '최근 200줄(teacher-roles.mjs가 쓸 때마다 자름).' },
+  moveRequests: { kind: 'fixed', label: '예비중1 → 중1 옮기기 요청', note: '120줄 상한. 승인하면 지우고 돌려보낸 것은 14일 뒤(move-requests.mjs가 쓸 때마다). 기다리는 요청은 지우지 않는다.' },
   schema_version: { kind: 'fixed', label: '버전 숫자', note: '숫자 하나.' },
   test_seed: { kind: 'fixed', label: '테스트 앱', note: '테스트 앱에서만.' },
   test_gifts: { kind: 'fixed', label: '테스트 앱', note: '테스트 앱에서만.' },

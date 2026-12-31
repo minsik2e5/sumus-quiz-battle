@@ -1,5 +1,6 @@
 import { seedSignupCodes } from './signup.mjs';
 import { migrateTeacherAccounts, normalizeTeacherScope } from './teacher-roles.mjs';
+import { tidyMoveRequests } from './move-requests.mjs';
 import { tidyStudentNotes } from './student-notes.mjs';
 
 export const DEFAULT_SCHOOLS = [
@@ -51,7 +52,7 @@ export function stateSizeReport(state) {
 }
 
 export function emptyState() {
-  const state = { schema_version: 18, schools: structuredClone(DEFAULT_SCHOOLS), profiles: [], tokens: [], sessions: [], mastery: {}, grammarProgress: {}, meaningAliases: {}, meaningAliasMeta: {}, meaningDisputes: [], assignments: [], exams: [], examAttempts: [], practices: [], extraBooks: [], battles: [], tournaments: [], rewardEvents: [], battleSettings: { cross_school: true }, teacherLog: [] };
+  const state = { schema_version: 18, schools: structuredClone(DEFAULT_SCHOOLS), profiles: [], tokens: [], sessions: [], mastery: {}, grammarProgress: {}, meaningAliases: {}, meaningAliasMeta: {}, meaningDisputes: [], assignments: [], exams: [], examAttempts: [], practices: [], extraBooks: [], battles: [], tournaments: [], rewardEvents: [], battleSettings: { cross_school: true }, teacherLog: [], moveRequests: [] };
   seedSignupCodes(state);
   return state;
 }
@@ -123,6 +124,7 @@ export function migrateState(state) {
     // V13.258 선생님 계정 · 권한(server/teacher-roles.mjs): 관리자는 지금처럼 모든 학교 · 두 부, 선생님은 맡은 학교와 그 부만.
     if (profile.role === 'teacher' && normalizeTeacherScope(state, profile)) changed = true;
   }
+  if (tidyMoveRequests(state)) changed = true; // V13.275 예비중1 → 중1 옮기기 요청
   for (const key of ['assignments', 'exams', 'sessions', 'practices']) {
     for (const record of state[key]) {
       const school = byRef(record.school_id) || byRef(record.school);
