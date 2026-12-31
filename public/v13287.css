@@ -1,0 +1,9 @@
+/* V13.287 펫 아레나 필살기 이름: 색 띠 없이 위쪽에 글자만. 바닥만 어두워진다(.ar-dim) */
+.ar-cut{position:absolute;inset:0;z-index:12;pointer-events:none;visibility:hidden}
+.ar-cut.on{visibility:visible}
+.ar-cut b{position:absolute;left:0;right:0;top:15%;text-align:center;font-family:var(--font);font-size:clamp(26px,8.4vw,36px);font-weight:900;font-style:italic;line-height:1.1;color:#fff;-webkit-text-stroke:5px rgba(12,10,24,.82);paint-order:stroke fill;text-shadow:0 0 16px var(--c1);opacity:0}
+.ar-cut.foe b{top:12%;font-size:20px;-webkit-text-stroke-width:4px}
+.ar-field .ar-dim{background:rgba(6,7,18,.6)}
+/* 승리 · 쓰러짐 글자: 색 띠 없이 필살기 이름처럼 글자만. 펫을 가리지 않는 위쪽 */
+.ar-banner,.ar-banner.me,.ar-banner.win{top:10%;padding:0 12px;background:none;color:#fff;font-family:var(--font);font-size:clamp(22px,7vw,30px);font-weight:900;font-style:italic;line-height:1.15;-webkit-text-stroke:5px rgba(12,10,24,.82);paint-order:stroke fill;text-shadow:none}
+.ar-banner.win{top:13%;font-size:clamp(44px,14vw,60px);-webkit-text-stroke-width:8px}

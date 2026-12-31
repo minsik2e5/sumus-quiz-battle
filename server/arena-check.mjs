@@ -386,10 +386,10 @@ export async function runArenaChecks(assert) {
     // 화면: 스킬 ② 고르기 칸 · 새 칸(장판 4 · 줄기 · 부채꼴 · 분신) · 조각 상한 · 그림 게이트.
     const ui = source('../public/modules/arena.js'), css = source('../public/v13229.css'), build = source('./build-assets.mjs'), stage = source('../public/modules/arena-stage.js');
     assert(["api('/games/arena/start', { team: R.team, picks, tree, deco: decoWant() })", 'R.view?.s2', 's2: f.s2', 'function streamFx(', 'function ultExtra(', 'function meteorBoom(', "import { ARENA_ART } from './arena-art.js'"].every(x => ui.includes(x))
-      && ['for (const z of v.zones || [])', 'for (const L of v.lines || [])', 'function drawCone(', 'function drawClone(', 'stream(from, len, thick, ang, el, id, artName)', "import { ARENA_ART } from './arena-art.js'"].every(x => stage.includes(x)) && build.includes('"v13229.css"') && build.includes("public/modules/arena-art.js") && source('../public/modules/arena-art.js').includes('export const ARENA_ART'),
+      && ['for (const z of v.zones || [])', 'for (const L of v.lines || [])', 'function drawCone(', 'function drawClone(', 'stream(from, len, thick, ang, el, id, artName, who', "import { ARENA_ART } from './arena-art.js'"].every(x => stage.includes(x)) && build.includes('"v13229.css"') && build.includes("public/modules/arena-art.js") && source('../public/modules/arena-art.js').includes('export const ARENA_ART'),
       'V13.229 화면: 대기실에서 펫마다 스킬 ② 고르기(무료) · 장판 · 줄기 · 부채꼴 · 분신(V13.238부터 캔버스) · 속성 필살기 연출 · 그림 66이 오면 그림으로(ARENA_ART)');
-    assert(/export const LIST_MAX = \{ fx: 24,/.test(stage) && stage.includes('const kind = BIT[cls] ?? 0, k = Math.min(n, T.per)') && /\{ name: '낮음'[^}]*per: 4,/.test(stage) && /\{ name: '높음'[^}]*per: 8,/.test(stage) && stage.includes('if (B.n >= T.bits) return;'),
-      'V13.229 렉 예산(V13.238 캔버스): 큰 효과 24개 · 스킬 하나 조각 8개(저사양 4) · 조각은 정해진 크기의 풀');
+    assert(/export const LIST_MAX = \{ fx: 40,/.test(stage) && stage.includes('const kind = BIT[cls] ?? 0, k = Math.min(n, T.per)') && /\{ name: '낮음'[^}]*per: 4,/.test(stage) && /\{ name: '높음'[^}]*per: 8,/.test(stage) && stage.includes('if (B.n >= T.bits) return;'),
+      'V13.229 렉 예산(V13.238 캔버스): 큰 효과 40개(V13.287: 난투에서 새 효과가 빠지지 않게, 칠하는 넓이는 ALL_CAP이 막는다) · 스킬 하나 조각 8개(저사양 4) · 조각은 정해진 크기의 풀');
     const drawFn = ui.slice(ui.indexOf('function place(frac)'), ui.indexOf('function loop(now)')), fxFns = ui.slice(ui.indexOf('/* ---------- V13.229 새 스킬 연출'), ui.indexOf('function afterimage('));
     const keyframes = [...css.matchAll(/@keyframes [\w-]+\{([^{}]*\{[^}]*\})+\}/g)].map(m => m[0]);
     assert(!/style\.(width|height|left|top)\b/.test(drawFn) && !ui.includes('offsetWidth') && !/style\.(width|height)\b/.test(fxFns) && keyframes.length > 10 && keyframes.every(k => !/(width|height|left|top|filter|margin)\s*:/.test(k.replace(/^@keyframes [\w-]+\{/, ''))),
@@ -525,12 +525,12 @@ export async function runArenaChecks(assert) {
     assert(fn('drawMon').includes("poses: { attack: expressionSrc(f.key, form, 'attack'), hurt: expressionSrc(f.key, form, 'hurt') }") && stage.includes('p.poseImg[k] = im; poseSoon(p, k); });') && stage.includes('if (o) p.poses[k] = o;') && !ui.includes('function swapPose('),
       'V13.235 공격 · 맞는 자세: 미리 받아 둔 그림만 켠다(V13.238 무대가 보일 크기로 한 번 줄여 둔 그림, 주소 바꾸기 · 다시 디코드 없음)');
     // 4) 잔상 · 컷인: 판마다 만든 칸을 다시 쓴다(펫 칸 통째 복제 · 첫 필살기 때 새 그림 디코드 금지).
-    assert(!fn('afterimage').includes('cloneNode') && stage.includes('if (ghosts.length >= LIST_MAX.ghosts) ghosts.shift();') && !/pet\.innerHTML\s*=/.test(fn('cutin')) && c33.includes('.ar-ghost-slot .ar-body{animation:none;will-change:auto}') && c33.includes('.ar-cut .fx2-cut-pet .avatar-art:not(.on){display:none}'),
-      'V13.235 잔상은 상한 있는 목록(복제 · blur 필터 없음, V13.238 캔버스), 컷인 펫 그림은 판 시작 때 만들어 둔다');
+    assert(!fn('afterimage').includes('cloneNode') && stage.includes('if (ghosts.length >= LIST_MAX.ghosts) ghosts.shift();') && !/pet\.innerHTML\s*=/.test(fn('cutin')) && c33.includes('.ar-ghost-slot .ar-body{animation:none;will-change:auto}') && !ui.includes('ar-cut-pet'),
+      'V13.235 잔상은 상한 있는 목록(복제 · blur 필터 없음, V13.238 캔버스), V13.287 컷인은 무대의 펫이 직접 해서 펫 그림을 따로 만들지 않는다');
     // 5) 처음 쓰는 그림은 카운트다운 동안 나눠서 미리 디코드(img.decode()) · 글자도 미리 배치.
     const warm = fn('warmArt');
-    assert(warm.includes('.decode?.()') && warm.includes('Object.values(ART)') && /later\(job, 250 \+ i \* 120\)/.test(warm) && warm.includes('R.stage?.warm(warmList())') && stage.includes('function warmStep()') && ui.includes('  warmArt();') && c33.includes('.ar-warm{') && c33.includes('contain:strict'),
-      'V13.235 효과 그림(그림 66) · 컷인 펫 그림 · 판 글자를 카운트다운 동안 120ms마다 하나씩 미리 디코드 · 배치');
+    assert(stage.includes('.decode') && warm.includes('R.stage?.prep(') && warm.includes('Object.values(ART)') && /later\(job, 250 \+ i \* 120\)/.test(warm) && warm.includes('R.stage?.warm(warmList())') && stage.includes('function warmStep()') && ui.includes('  warmArt();') && c33.includes('.ar-warm{') && c33.includes('contain:strict'),
+      'V13.235 효과 그림(그림 66) · 교체할 펫 모습 · 판 글자를 카운트다운 동안 120ms마다 하나씩 미리 디코드 · 배치');
     // 6) 효과 조각: 조각마다 경기장 전체를 querySelectorAll로 세지 않고, SVG 글은 한 번 읽어 복사한다.
     const piece = fx.slice(fx.indexOf('function piece('), fx.indexOf('const run ='));
     assert((piece.match(/querySelectorAll/g) || []).length === 1 && piece.includes('if (live(arena) >= capNow) { const n = arena.querySelectorAll') && !/innerHTML\s*=\s*html/.test(piece) && fx.includes('t.content.cloneNode(true)') && fx.includes('counts.set(arena, live(arena) + 1)') && fx.includes('width="${Math.round(size)}"'),

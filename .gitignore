@@ -18,3 +18,6 @@ public/test-build.json
 
 # V13.269 듣기 자료(시험 음원 · 정답)는 공개 저장소에 넣지 않는다
 *.listen
+
+# 파이썬이 만드는 임시 파일
+__pycache__/

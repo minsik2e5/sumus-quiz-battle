@@ -35,7 +35,7 @@ export async function runArenaSoundChecks(assert) {
 
   // 전투에 이어짐: 사건 이름으로 부른다(캔버스 쪽도 같은 이름으로 부를 수 있게)
   const arena = source('../public/modules/arena.js'), live = source('../public/modules/arena-live.js');
-  assert(arena.includes("import { arenaSound, arenaHitSound, ARENA_SFX_KEYS, METEOR_HIT } from './arena-sfx.js';") && arena.includes("arenaSound('ult-rise'); buzz(60);") && (arena.match(/arenaSound\('ult-blast'\)/g) || []).length === 2 && arena.includes("beam(from, end, e.el, true); arenaSound('beam');"),
+  assert(arena.includes("import { arenaSound, arenaHitSound, ARENA_SFX_KEYS, METEOR_HIT } from './arena-sfx.js';") && arena.includes("arenaSound('ult-rise'); buzz(60);") && (arena.match(/arenaSound\('ult-blast'\)/g) || []).length === 2 && arena.includes("beam(from, end, e.el, true, e.who); arenaSound('beam');"),
     'V13.237 필살기: 컷인 때 올라감, 터질 때 폭발(두 번째 필살기도), 일직선은 광선 웅');
   assert(arena.includes('arenaHitSound(e);') && arena.includes('arenaHitSound(e, false)') && !arena.includes("sfx(e.kind === 'ult' ? 'crit' : 'hit'") && !arena.includes("if (e.crit) sfx('crit'"), 'V13.237 맞는 순간: 등급 소리(+ 치명타 · 히트스톱 퍽), 남끼리는 1등급 하나');
   for (const [ev, why] of [['breath', '불 뿜기'], ['meteor', '운석'], ['quake', '지진'], ['tornado', '회오리'], ['boulder', '바위'], ['jet', '물대포'], ['vine', '덩굴'], ['thunder', '번개'], ['bubblepop', '방울 깨짐']]) assert(arena.includes(`arenaSound('${ev}'`), `V13.237 ${why}에 새 소리가 난다`);
