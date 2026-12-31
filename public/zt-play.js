@@ -21,6 +21,7 @@ const K = townPlay({
   kind: 'zt', no: 12, title: '좀비 동네 (맛보기)', emoji: '🚌', goText: '흩어져라!', map: ZT, dust: '#9dff5a',
   endBig: (e) => `${e.score}점`, endLine: (e) => [e.escs && `탈출 ${e.escs}번`, e.bites && `잡기 ${e.bites}명`, e.lamps && `스위치 ${e.lamps}개`, e.cures && `구조 ${e.cures}명`, e.nears && `아슬아슬 ${e.nears}번`], endFirst: '동네의 주인공!',
   lobby: () => '<h3>🚌 막차를 타라!</h3><ol><li>처음 10초는 <b class="hy">누가 좀비인지</b> 그 사람 폰에만 보여요</li><li>사람: <b class="hy">스위치 앞에 가만히</b> 서서 불을 켜면 막차가 와요</li><li>좀비에게 닿으면 <b class="hr">나도 좀비</b>! 환한 곳에서는 좀비가 느려요</li><li><b class="hg">해독제</b>를 주우면 좀비 친구를 되돌려요</li></ol>',
+  won(p) { const s = p.sum || {}, me = K.my(), out = [...(s.esc || []), ...(s.stay || [])]; return out.length ? out.includes(me) : K.me.st === 'z'; },   // 사람: 탈출하거나 버틴 사람 · 좀비: 아무도 못 빠져나가면 이김
   rest(p, pt, all) {
     const s = p.sum || {}, b = s.best || {}, me = K.my(), n = (s.esc || []).length, m = (s.stay || []).length, L = AW.filter(([k]) => b[k]).map(([k, n, u]) => `<span class="${b[k][0] === me ? 'mine' : ''}">${n} <b>${esc(K.nm(b[k][0]))}</b> ${b[k][1]}${u}</span>`);
     return `<h3>${p.round}판 끝!</h3><div class="big">+${pt}점</div><p>${n ? `막차를 탄 사람 ${n}명` : m ? `끝까지 버틴 사람 ${m}명` : '모두 좀비가 됐어요'} · 지금까지 ${all}점</p>${L.length ? `<div class="aw">${L.join('')}</div>` : ''}<p>${p.round < p.rounds ? s.king ? s.king === me ? '다음 판에 좀비가 되면 <b class="hr">왕좀비</b>!' : `다음 판에 좀비가 되면 왕좀비: <b>${esc(K.nm(s.king))}</b>` : '좀비를 새로 뽑아요. 곧 다음 판!' : '이제 결과를 볼게요!'}</p>`;

@@ -12,17 +12,15 @@
 <link rel="stylesheet" href="/town.css">
 <style>
 /* 물건 단추: 해독제는 분홍, 음료는 하늘색. 쓸 수 있을 때 두근거림 */
-body[data-item^="cure"] #tw #act2{background:#e8488f;box-shadow:0 6px 0 #9c1f5a}
-body[data-item^="cola"] #tw #act2{background:#1f8fe0;box-shadow:0 6px 0 #0f5b96}
-#tw #act2{width:94px;height:94px;right:calc(23px + env(safe-area-inset-right));bottom:calc(148px + env(safe-area-inset-bottom))}   /* 구르기 바로 위: 엄지가 닿고 앞을 안 가림 */
-@media (orientation:landscape){#tw #act2{right:calc(140px + env(safe-area-inset-right));bottom:calc(24px + env(safe-area-inset-bottom))}}
+body[data-item^="cure"] #tw #act2{background:#e8488fd9}
+body[data-item^="cola"] #tw #act2{background:#1f8fe0d9}
 body[data-item$=" on"] #tw #act2{animation:ztb .55s ease-in-out infinite alternate;outline:4px solid #fff}
 @keyframes ztb{to{transform:scale(1.1)}}
 /* 알림: 시계와 할 일 줄 아래로, 되도록 한 줄로 */
 #tw #toast{width:max-content;max-width:90%;top:max(33%,212px)}
 @media (orientation:landscape){#tw #toast{top:38%}}
 /* 작은 한마디 */
-#over .ztp{position:absolute;left:50%;bottom:31%;transform:translateX(-50%);white-space:nowrap;font-weight:900;font-size:21px;color:#1b2433;background:#fff;border-radius:999px;padding:9px 18px;animation:ztp 1.3s ease-out both}
+#over .ztp{position:absolute;left:50%;bottom:31%;transform:translateX(-50%);width:max-content;text-align:center;white-space:nowrap;font-weight:900;font-size:21px;color:#1b2433;background:#fff;border-radius:999px;padding:9px 18px;animation:ztp 1.3s ease-out both}
 #over .ztp b{color:#d42c57}#over .ztp.b{background:#d6efff}#over .ztp.g{background:#d9f7bd}
 @keyframes ztp{0%{transform:translate(-50%,26px) scale(.6);opacity:0}14%{transform:translate(-50%,0) scale(1.1);opacity:1}24%{transform:translate(-50%,0) scale(1)}78%{transform:translate(-50%,-10px);opacity:1}100%{transform:translate(-50%,-30px);opacity:0}}
 /* 쉬는 시간: 이번 판의 왕들 */
