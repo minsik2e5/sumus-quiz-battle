@@ -5,7 +5,7 @@ from PIL import Image
 import numpy as np
 C={'burst':(0,576,256,256,4,8),'pillar':(0,1088,170,320,6,6),'ball':(0,1408,160,112,6,6),'ring':(0,1520,256,256,1,1),'scar':(256,1520,192,192,1,1),'hot':(448,1520,192,192,1,1),'bit':(640,1520,64,64,2,4),'swirl':(768,1520,256,256,1,1),'lamp':(640,1648,128,128,1,1)}
 D='0123456789abcdefghijklmnopqrstuvw'; out=[];save=[0,0]
-for el in ['flame','water','star']:
+for el in ['flame','water','star','leaf','ice','toxic','earth','wind']:
     a=np.array(Image.open(f'public/assets/arena/vfx-{el}.webp').convert('RGBA'))[...,3]; row=[]
     for k,(x,y,w,h,c,n) in C.items():
         s=''

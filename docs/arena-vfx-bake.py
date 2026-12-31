@@ -114,11 +114,6 @@ def bolts(w, h, lines, el='star'):  # 줄마다 (점들, 굵기). 네 겹: 남�
         s = np.zeros_like(im); s[..., :3] = hexs(c); s[..., 3] = np.asarray(L, float); im = over(im, s)
     return im
 def smax(ds, k=9): m = np.max(ds, 0); return m + np.log(sum(np.exp(np.clip((d - m) * k, -30, 0)) for d in ds)) / k
-def flash(a, r, R, n, seed, thin=.5):  # 뾰족한 별 모양 섬광
-    rs = np.random.RandomState(seed); d = 1 - r / (R * .52)
-    for i in range(n):
-        b = i / n * 6.283 + rs.uniform(-.25, .25); L = R * rs.uniform(.7, 1); da = np.abs((a - b + np.pi) % (2 * np.pi) - np.pi); w = thin * np.clip(1 - r / L, 0, 1); d = np.maximum(d, np.where(da < w + 1e-3, (1 - da / (w + 1e-3)) * (1 - r / L) * 1.5, -1))
-    return d
 def burst(el, f):
     n = 256; x, y = grid(n, n); X, Y = (x - .5) * 2, (y - .5) * 2; r, a = np.hypot(X, Y), np.arctan2(Y, X); q = f / 7
     if el == 'star':  # 가운데 흰 심지 + 굵은 줄 셋 · 가는 가지 몇 개. 장마다 모양이 아주 달라 깜빡여 보인다
@@ -148,7 +143,7 @@ def burst(el, f):
     d = smax(ds, 8) + nn * .42 - .04; heat = (np.max(hs, 0) + nn * .30 + .18) * (1.42 - 1.27 * smooth(.08, .80, q))
     im = paint(np.where(d > 0, np.clip(np.minimum(heat, .06 + d * 5), .03, 2), d), el)
     sm = np.zeros_like(im); sm[..., :3] = mix(hexs('#180d10'), hexs('#6b463e'), smooth(.15, .85, d + nn * .3)[..., None]); k = smooth(.40, .85, q) * (1 - smooth(.10, .34, heat)); im[..., :3] = mix(im[..., :3], sm[..., :3], k[..., None])
-    if f < 2: im = over(im, paint(flash(a, r, [.80, .96][f], 10, 6 + f, .55) * [2.1, 1.7][f], el))
+    if f < 2: im = over(im, paint((1 - np.hypot(X * 1.05, Y + .05) / [.50, .62][f] + nn * [.62, .60][f] + .30 * np.clip(-Y, 0, 1)) * [1.9, 1.45][f], el))  # 첫 번쩍: 뾰족한 별이 아니라 확 부푸는 불덩이
     e = np.full(r.shape, -1.); dots(e, [(256 + math.cos(b) * L, 256 + math.sin(b) * L - 40 * q, z * (1 - .5 * q) * SS) for b, L, z in [(rs.rand() * 6.283, min(238, 250 * (.25 + .75 * g) * (.8 + .5 * rs.rand())), 2 + 4.6 * rs.rand()) for _ in range(34)]] if f else [], .9); im = over(im, paint(e, el))
     im[..., 3] *= [1, 1, 1, 1, 1, .92, .66, .30][f]; return fadeEdge(halo(im, el, 11 * SS, .66 * (1 - q)), 3)
 

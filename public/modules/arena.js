@@ -832,7 +832,7 @@ function onEvent(e, show) {
   if (e.e === 'blinked') { R.prev = R.cur; pop('다음 공격 2배!', e.x, e.y - 22, `skill ${e.who} el-${elOf(e.who)}`); return; }
   if (e.e === 'pull') return void pop('끌려옴!', R.cur[e.who].x, R.cur[e.who].y - 22, `stun ${e.who}`);
   if (e.e === 'boom' && e.id === 'meteor') { meteorBoom(e); return; }
-  if (e.e === 'boom') { quake(px(e.x, e.y), e.el, e.kind !== 'atk'); sfx('smash'); if (R.cur.me && Math.abs(R.cur.me.x - e.x) < e.r + 5 && Math.abs(R.cur.me.y - e.y) < e.r + 5) buzz(25); return; }
+  if (e.e === 'boom') { stage()?.boom(px(e.x, e.y), e.el, e.kind !== 'atk'); sfx('smash'); if (R.cur.me && Math.abs(R.cur.me.x - e.x) < e.r + 5 && Math.abs(R.cur.me.y - e.y) < e.r + 5) buzz(25); return; }
   if (e.e === 'dodge') { afterimage(e.who); sfx('swoosh', { rate: 1.3 }); return; }
   if (e.e === 'stun') return void pop('기절!', R.cur[e.who].x, R.cur[e.who].y - 22, `stun ${e.who}`);
   if (e.e === 'slow') return void pop('느려짐!', R.cur[e.who].x, R.cur[e.who].y - 22, `stun ${e.who}`);
@@ -926,7 +926,7 @@ function attack(e) {
   stage()?.pose(e.who, 'attack', 300);
   stage()?.lunge(e.who, e.nx || 0, e.ny || 0, e.shape === 'claw' || e.shape === 'dash' ? 'melee' : 'shoot');
   if (e.shape === 'claw') { slash(from, e.nx, e.ny, e.el); sfx(atkSfx(e.el), { rate: 1.15 }); return; }
-  if (e.shape === 'dash') { stage()?.speedLines(from, e.el); sfx('swoosh'); return; }
+  if (e.shape === 'dash') { stage()?.rush(e.who, from, e.el); sfx('swoosh'); return; }
   if (e.shape === 'quake' || e.shape === 'nova') { sfx('smash', { rate: 1.3 }); return; }
   if (e.shape === 'trap') { sfx('stamp'); return; }
   if (e.shape === 'hook') { sfx('swoosh', { rate: .8 }); return; }
@@ -937,8 +937,8 @@ const atkSfx = el => el === 'leaf' ? 'atk-leaf' : el === 'wind' ? 'atk-wind' : '
 // 맞는 순간: 히트스톱 → 섬광 · 큰 숫자 · 치명타 · 콤보 · 흔들림 · 소리 겹치기 · 진동.
 const HIT_SFX = { leaf: 'hit-leaf', wind: 'hit-wind', star: 'hit-star', ice: 'hit-star', flame: 'hit-star' };
 function hurt(e) {
-  // 줄기로 맞는 것(필살기 · 물대포 · 번개 연쇄)은 줄기 끝이 닿을 때 터진다
-  const el = e.el, wait = e.kind === 'ult' || (e.kind === 'skill2' && !e.tick && (el === 'water' || el === 'star')) ? reach(el) : 0;
+  // 줄기로 맞는 것(필살기 · 물대포 · 덩굴 · 번개 연쇄: 같은 틱에 stream 사건이 먼저 온다)은 줄기 끝이 닿을 때 터진다
+  const el = e.el, wait = e.kind === 'ult' || (e.kind === 'skill2' && !e.tick && R.streamAt > performance.now() - 40) ? reach(el) : 0;
   onReach(wait, () => hurtNow(e));
 }
 function hurtNow(e) {
@@ -1017,9 +1017,9 @@ function healFx(e) {
   pop('회복!', e.x, e.y - 24, 'heal');
 }
 // 경기장을 잠깐 속성 색으로(미리 만든 물들이기 칸을 다시 쓴다, DOM 막 · 투명도만).
-function washFlash(el, peak = .5, ms = 220) {
+function washFlash(el, peak = .5, ms = 220, white = false) {
   const wash = $('ar-wash'); if (!wash || reduced()) return;
-  const P = pal(el); wash.style.setProperty('--c1', P.c1); wash.style.setProperty('--c2', P.c2);
+  const P = pal(el); wash.style.setProperty('--c1', white ? '#ffffff' : P.c1); wash.style.setProperty('--c2', white ? '#dfe6ff' : P.c2);
   try { wash.animate([{ opacity: 0 }, { opacity: peak, offset: .2 }, { opacity: 0 }], { duration: ms }); } catch {}
 }
 function skill2Fx(e) {
@@ -1043,11 +1043,12 @@ function skill2Fx(e) {
 }
 // 굵은 줄기(물대포 · 덩굴 · 번개): 쏜 자리에서 조준 방향으로 늘었다 줄며 사라진다(무대).
 function streamFx(e) {
+  R.streamAt = performance.now();
   const g = geo(), from = px(e.x, e.y);
   stage()?.stream({ x: from.x, y: from.y - 12 }, e.len / 100 * g.w, 20 * Math.max(0.5, e.w * 2 / 100 * g.w / 20), Math.atan2(e.ny * g.h, e.nx * g.w), e.el, e.id, artName(e.id), e.who);
   const end = e.hit ? px(e.tx, e.ty) : px(e.x + e.nx * e.len, e.y + e.ny * e.len);
   if (e.id === 'jet') { onReach(reach('water'), () => { bits('drop', end, 6, 40, 520, 'water'); if (e.hit) stage()?.impact(end, 'water', 2); }); arenaSound('jet'); }
-  else if (e.id === 'vine') { bits('leafbit', end, 5, 26, 600, 'leaf'); arenaSound('vine'); }
+  else if (e.id === 'vine') { onReach(reach('leaf'), () => { bits('leafbit', end, 5, 26, 600, 'leaf'); if (e.hit) stage()?.impact(end, 'leaf', 2); }); arenaSound('vine'); }
   else { onReach(reach('star'), () => { bits('spark', end, 4, 24, 320, 'star'); if (e.hit) stage()?.impact(end, 'star', 2); }); arenaSound('thunder'); }
   if (e.hit && e.who === 'foe') buzz(25);
 }
@@ -1063,7 +1064,7 @@ function meteorBoom(e) {
 const ULT_ART = { flame: 'breath', water: 'jet', leaf: 'vine', earth: 'crack', wind: 'tornado', ice: 'icefield', toxic: 'cloud', star: 'chain' };
 function ultExtra(e, from, to) {
   const el = e.el, big = kind => stage()?.ultfx(to, el, kind, artName(ULT_ART[el]), from);
-  washFlash(el, .55, 700);
+  if (el === 'star') washFlash(el, .6, 190, true); else washFlash(el, .55, 700); // 번개는 하얗게 짧게 한 번만(눈이 아프지 않게)
   if (el === 'flame') { big('firestorm'); for (const [dx, dy] of [[-62, -22], [60, -28], [4, -44]].slice(0, R.lite ? 1 : 2)) stage()?.meteorfall({ x: to.x + dx, y: to.y + dy }, 420, true); later(() => bits('ember', to, 6, 70, 700, 'flame'), 420); return; }
   if (el === 'water') { big('wave'); bits('drop', to, 8, 80, 760, 'water'); return; }
   if (el === 'leaf') { big('vines'); bits('petalbit', to, 8, 70, 900, 'leaf'); return; }
@@ -1111,7 +1112,8 @@ async function end() {
   // 마지막 한 방이면 0.6초 느리게 보여 준 뒤 배너.
   if (R.finale && !reduced()) { await wait(650); if (!R) return; }
   if (local === 'me') decoWin(R); // V13.236 승리 포즈
-  if (local === 'me') R.stage?.win('me'); // V13.238 펫이 뛰는 모습은 무대가
+  if (local === 'me') { R.stage?.win('me', false, elOf('me')); arenaSound('ult-blast', { gain: .5 }); for (const s of SLOTS()) if (s !== 'me' && isAlly(s)) R.stage?.win(s, true); } // V13.238 펫이 뛰는 모습은 무대가. V13.287 승리 장면
+  document.querySelectorAll('#ar-play .ar-banner').forEach(n => n.remove()); // 쓰러짐 배너와 겹치지 않게
   banner(local === 'me' ? (R.multi ? (R.r.mode === '2v2' ? '팀 승리!' : '1등!') : '승리!') : local === 'draw' ? '무승부' : '패배…', local === 'me' ? 'me win' : 'foe');
   sfx(local === 'me' ? 'fanfare-epic' : 'fail');
   await wait(1400);

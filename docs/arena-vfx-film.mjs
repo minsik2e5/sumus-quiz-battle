@@ -1,7 +1,7 @@
 // V13.287 펫 아레나 스킬 영상: 진짜 아레나 화면(HUD · 버튼 · 규칙 · 무대)을 가짜 시계로 한 장씩 돌려 끊김 없는 영상 · 연속 사진을 만든다(바꾸기 전 · 뒤 비교용, 서버 없음).
 //   서버 대신 이 도구가 판을 만들고, 상대는 가만히 서 있다. 내 펫의 쿨타임 · 게이지만 도구가 채운다. 앱 파일은 바꾸지 않는다(내보낼 때 R을 볼 수 있는 한 줄만 덧붙임).
 // 사용: npm run build:assets 뒤에
-//   node docs/arena-vfx-film.mjs --el flame|water|star --out 폴더 [--root 다른 작업 폴더] [--fps 30] [--scale 2] [--at 0.3,1.2,...(초, 이 순간만 사진)] [--tier 3] [--floor volcano(맵 바닥)] [--acts atk,skill,skill2a,skill2b,ult] [--px (칠한 넓이 · 새 캔버스 세기)]
+//   node docs/arena-vfx-film.mjs --el flame|water|star|leaf|ice|toxic|earth|wind --out 폴더 [--root 다른 작업 폴더] [--fps 30] [--scale 2] [--at 0.3,1.2,...(초, 이 순간만 사진)] [--tier 3] [--floor volcano(맵 바닥)] [--acts atk,skill,skill2a,skill2b,ult,win(이기는 장면)] [--px (칠한 넓이 · 새 캔버스 세기)]
 import http from 'node:http';
 import { readFile, mkdir } from 'node:fs/promises';
 import { createRequire } from 'node:module';
@@ -12,13 +12,13 @@ const arg = (k, d) => { const i = process.argv.indexOf('--' + k); return i < 0 ?
 const ROOT = resolve(arg('root', here)), PUB = resolve(ROOT, 'public'), OUT = resolve(arg('out', '.')), EL = arg('el', 'flame'), FPS = Number(arg('fps', 30)), SCALE = Number(arg('scale', 2)), AT = arg('at', '').split(',').filter(Boolean).map(Number), PXON = process.argv.includes('--px'), FLOOR = arg('floor', '');
 const { chromium } = require('playwright');
 const { fighter } = await import(pathToFileURL(resolve(PUB, 'modules/arena-rules.js')).href);
-const MINE = { flame: 'dragon', water: 'cheongryong', star: 'robot' }, FOE = { flame: 'bear', water: 'hamster', star: 'bear' };
-const S2 = { flame: [0, 1], water: [0], star: [0] }[EL];
-const ACTS = arg('acts', EL === 'flame' ? 'atk,skill,skill2a,skill2b,ult' : 'atk,skill,skill2a,ult').split(',');
-const LEN = { atk: 1.5, skill: 1.7, skill2a: 1.9, skill2b: 2.2, ult: 3.3 };
+const MINE = { flame: 'dragon', water: 'cheongryong', star: 'robot', leaf: 'monkey', ice: 'polarbear', toxic: 'stego', earth: 'hippo', wind: 'pony' }, FOE = { flame: 'bear', water: 'hamster' };
+const S2 = [0, 1], BOTH = !['water', 'star'].includes(EL); // 두 번째 스킬이 둘 다 보여 줄 만한 속성
+const ACTS = arg('acts', BOTH ? 'atk,skill,skill2a,skill2b,ult' : 'atk,skill,skill2a,ult').split(',');
+const LEN = { atk: 1.5, skill: 1.7, skill2a: 1.9, skill2b: 2.2, ult: 3.3, win: 3.6 };
 const brief = (key, s2) => { const f = fighter({ key, form: 3, level: 20, s2 }); return { key, form: 3, level: 20, s2, hp: f.hp, atk: f.atk, el: f.el, shape: f.shape, rank: f.rank, skill: f.skill, ult: f.ult }; };
 const second = ACTS.includes('skill2b') && !ACTS.includes('skill2a') ? 1 : 0;
-const MATCH = { id: 'film', seed: 12345, foe_level: 1, me: [brief(MINE[EL], S2[second] ?? 0), brief(MINE[EL], 1)], foe: { name: '친구', bot: false, team: [brief(FOE[EL], 0)] }, team: [MINE[EL]], left: 5, tickets: 3, coin_play: true, wins: 0, streak: 0, best_streak: 0 };
+const MATCH = { id: 'film', seed: 12345, foe_level: 1, me: [brief(MINE[EL], S2[second] ?? 0), brief(MINE[EL], 1)], foe: { name: '친구', bot: false, team: [brief((FOE[EL] || 'bear'), 0)] }, team: [MINE[EL]], left: 5, tickets: 3, coin_play: true, wins: 0, streak: 0, best_streak: 0 };
 const PAGE = `<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/app.bundle.css"></head><body><div id="app"></div><script type="module">
 const { openArena } = await import('/modules/arena.js');
 openArena({ data: { profile: { id: 'me', display_name: '나', role: 'student' }, stats: { pets: ${JSON.stringify([{ key: MINE[EL], form: 3, level: 20, active: true }])}, points_balance: 100 }, rewards: {} }, screen: 'arena' }, () => {});
@@ -58,16 +58,17 @@ for (let i = 0; i < 90 && !(await page.evaluate(() => !!document.getElementById(
 for (let i = 0; i < 40 && !(await page.evaluate(() => !!window.__R?.()?.started)); i++) { await run(12); await new Promise(r => setTimeout(r, 25)); }
 await run(75); // FIGHT! 글자가 지나간 뒤부터
 // 판 다루기: 상대는 가만히(공격 · 걷기 없음), 두 쪽 체력은 줄지 않게, 정해진 자리에서 시작
-await page.evaluate(() => { const R = window.__R(), S = R.sim.S, step = R.sim.step; const hold = window.__hold = { on: true }; R.sim.step = () => { const f = S.foe; if (hold.on) { Object.assign(f, { cd: 99, skill: 99, skill2: 99, dodgeCd: 99, gauge: 0 }); } for (const p of [S.me, S.foe]) for (const t of p.team) t.cur = Math.max(t.cur, t.hp * .55); const ev = step(); if (hold.on && hold.at && !(f.kb > 0)) { f.x += (hold.at[0] - f.x) * .25; f.y += (hold.at[1] - f.y) * .25; } return ev; }; window.__px.fight = true; });
+await page.evaluate(() => { const R = window.__R(), S = R.sim.S, step = R.sim.step; const hold = window.__hold = { on: true }; R.sim.step = () => { const f = S.foe; if (hold.on) { Object.assign(f, { cd: 99, skill: 99, skill2: 99, dodgeCd: 99, gauge: 0 }); } for (const p of [S.me, S.foe]) if (!hold.win) for (const t of p.team) t.cur = Math.max(t.cur, t.hp * .55); const ev = step(); if (hold.on && hold.at && !(f.kb > 0)) { f.x += (hold.at[0] - f.x) * .25; f.y += (hold.at[1] - f.y) * .25; } return ev; }; window.__px.fight = true; });
 const place = (mx, my, fx, fy) => page.evaluate(([mx, my, fx, fy]) => { const R = window.__R(), S = R.sim.S; Object.assign(S.me, { x: mx, y: my, skill: 0, skill2: 0, cd: 0, gauge: 100 }); Object.assign(S.foe, { x: fx, y: fy }); window.__hold.at = [fx, fy]; const l = Math.hypot(fx - mx, fy - my); S.me.fx = (fx - mx) / l; S.me.fy = (fy - my) / l; }, [mx, my, fx, fy]);
 const key = (type, code) => page.evaluate(([t, c]) => document.dispatchEvent(new KeyboardEvent(t, { code: c, bubbles: true })), [type, code]);
 let T = 0, n = 0; const step = 1000 / FPS, shots = AT.length ? [...AT] : null, times = [];
 async function frame() { T += step; for (let k = 0, m = Math.round(60 / FPS); k < m; k++) await run(1, step / m); const due = shots ? shots.length && T / 1000 >= shots[0] : true; if (!due) return; if (shots) shots.shift(); n++; times.push(+(T / 1000).toFixed(2)); await page.screenshot({ path: `${OUT}/${EL}-${String(n).padStart(4, '0')}.jpg`, type: 'jpeg', quality: 93 }); }
-const SPOT = { atk: [34, 62, 62, 44], skill: [30, 64, 66, 42], skill2a: [32, 62, 58, 42], skill2b: [34, 66, 60, 44], ult: [34, 64, 60, 44] };
+const SPOT = { atk: [34, 62, 62, 44], skill: [30, 64, 66, 42], skill2a: [32, 62, 58, 42], skill2b: [34, 66, 60, 44], ult: [34, 64, 60, 44], win: [40, 58, 58, 46] };
 const log = {}, marks = {};
 for (const act of ACTS) {
   await place(...SPOT[act]); await page.evaluate(b => { const R = window.__R(), m = R.sim.S.me; if (b && m.team[1]) { m.idx = 1; R.prev = R.cur = R.sim.view(); } }, act === 'skill2b' && !second); const t0 = T, l0 = await page.evaluate(() => window.__px.log.length); marks[act] = +(t0 / 1000).toFixed(2);
-  const N = Math.round(LEN[act] * FPS), press = { atk: 'KeyJ', skill: 'KeyK', skill2a: 'KeyI', skill2b: 'KeyI', ult: 'KeyL' }[act];
+  const N = Math.round(LEN[act] * FPS), press = { atk: 'KeyJ', skill: 'KeyK', skill2a: 'KeyI', skill2b: 'KeyI', ult: 'KeyL', win: 'KeyJ' }[act];
+  if (act === 'win') await page.evaluate(() => { const S = window.__R().sim.S; window.__hold.win = true; S.foe.team.forEach(t => { t.cur = 1; }); });
   for (let i = 0; i < N; i++) {
     if (i === Math.round(.12 * FPS)) await key('keydown', press); if (i === Math.round(.9 * FPS) && act === 'atk') await key('keyup', press); if (i === Math.round(.2 * FPS) && act !== 'atk') await key('keyup', press);
     if (act === 'skill' || act.startsWith('skill2')) { if (i === Math.round(.42 * FPS)) await key('keydown', 'KeyD'); if (i === Math.round(.95 * FPS)) await key('keyup', 'KeyD'); }
