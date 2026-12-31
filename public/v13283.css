@@ -1,0 +1,146 @@
+/* V13.283 펫 아레나 그림(주문서 68 · 70 · 72 · 73) 붙이기.
+   그림 묶음을 다 받으면 #ar-app에 .u-lobby · .u-battle · .u-tree가 붙고(arena-ui-art.js) 그때만 아래 모양이 켜진다. 못 받으면 예전 CSS 모양 그대로.
+   누르는 자리 · 크기는 바꾸지 않는다(그림은 배경 · 가짜 요소로 겹친다). 9조각 판은 border-image-width만 써서 칸 크기가 그대로다.
+   렉 방지: 전투 쪽은 정적 그림뿐이고 움직임은 예전 것(누름 · 쿨타임 · 준비됨)의 transform · opacity만. blur · filter 없음. */
+
+/* ---------- 새 칸: 그림이 켜지기 전에는 없는 것과 같다 ---------- */
+.ar-btn>.ui,.ar-btn>.base,.u2,.ar-board{display:none}
+.ar-btn>.ico{position:absolute;left:18%;top:18%;z-index:1;display:block;width:64%;height:64%;background:var(--ico) center/contain no-repeat}
+.ar-btn.art-ico>b{display:none}
+.ar-btn.wait>:is(.ico,.ui){opacity:.6}
+
+/* ---------- 전투 버튼(그림 70-4 · 70-5) ---------- */
+/* 그림은 256칸 가운데 지름 222의 원이라 115%로 키워 예전 버튼 지름에 맞춘다. */
+.u-battle .ar-btn{--art:url(/assets/arena/ui2-btn-skill.webp);border-color:transparent;background:var(--art) center/115% 115% no-repeat border-box;box-shadow:0 6px 10px rgba(0,0,0,.4)}
+.u-battle .ar-btn.atk{--art:url(/assets/arena/ui2-btn-attack.webp);background:var(--art) center/115% 115% no-repeat border-box}
+.u-battle .ar-btn:is(.skill,.skill2){background:var(--art) center/115% 115% no-repeat border-box}
+.u-battle .ar-btn.dodge{--art:url(/assets/arena/ui2-btn-dodge.webp);background:var(--art) center/115% 115% no-repeat border-box}
+.u-battle .ar-btn.swap{--art:url(/assets/arena/ui2-btn-swap.webp);background:var(--art) center/115% 115% no-repeat border-box}
+.u-battle .ar-btn.ult{background:none;box-shadow:none}
+.u-battle .ar-btn.ult>.base{display:block;position:absolute;left:50%;top:50%;width:134%;height:134%;transform:translate(-50%,-50%);background:url(/assets/arena/ui2-btn-ult.webp) center/100% 100% no-repeat;pointer-events:none}
+/* 가운데 보석: 공격 · 스킬은 내 펫 속성 색(값은 판 시작 · 교체 때만 바뀐다) */
+.u-battle .ar-btn::after{left:13%;right:13%;top:13%;height:74%;background:none}
+.u-battle .ar-btn.atk::after{background:radial-gradient(circle at 50% 78%,color-mix(in srgb,var(--el,#ef4444) 95%,#fff) 0%,color-mix(in srgb,var(--el,#ef4444) 72%,transparent) 42%,color-mix(in srgb,var(--el,#ef4444) 20%,transparent) 78%,transparent 100%)}
+.u-battle .ar-btn:is(.skill,.skill2)::after{background:radial-gradient(circle at 50% 88%,color-mix(in srgb,var(--c1,#a855f7) 62%,transparent) 0%,color-mix(in srgb,var(--c1,#a855f7) 26%,transparent) 48%,transparent 82%)}
+.u-battle .ar-btn>.ui{position:absolute;left:19%;top:19%;z-index:1;display:block;width:62%;height:62%;background:center/contain no-repeat;pointer-events:none}
+.u-battle .ar-btn:is(.atk,.dodge,.swap)>b,.u-battle .ar-btn.ult>:is(.ar-ult-ico,.ar-ult-txt){display:none}
+.u-battle .ar-btn.atk>.ui{background-image:url(/assets/arena/ui2-ico-attack.webp)}
+.u-battle .ar-btn.swap>.ui{background-image:url(/assets/arena/ui2-ico-swap.webp)}
+.u-battle .ar-btn.ult>.ui{left:22%;top:22%;width:56%;height:56%;background-image:url(/assets/arena/ui2-ico-ult.webp)}
+/* 회피 그림은 교체와 똑같이 화살표 두 개라 헷갈린다 → 위쪽 화살표 하나만 보여 "휙 피하기"로 쓴다. */
+.u-battle .ar-btn.dodge>.ui{left:13%;top:28%;width:74%;height:74%;background-image:url(/assets/arena/ui2-ico-dodge.webp);clip-path:polygon(0 0,100% 0,100% 46%,72% 46%,50% 40%,36% 46%,28% 57%,0 57%)}
+/* 필살 게이지: 그림의 빈 홈(반지름 74/256)에 링을 맞춘다. 덜 찼으면 조금 어둡게, 차면 준비됨 고리. */
+.u-battle .ar-btn.ult svg{inset:auto;left:50%;top:50%;width:87%;height:87%;margin:-43.5% 0 0 -43.5%}
+.u-battle .ar-btn.ult circle{stroke-width:3}
+.u-battle .ar-btn.ult:not(.full)>.ui{opacity:.6}
+.u-battle .ar-btn::before{inset:-14%;background:url(/assets/arena/ui2-ready-ring.webp) center/100% 100% no-repeat}
+.u-battle .ar-btn .rdy{inset:-14%;border:0;box-shadow:none;background:url(/assets/arena/ui2-ready-ring.webp) center/100% 100% no-repeat}
+.u-battle .ar-btn small{padding:1px 7px 2px;background:none;box-shadow:none;border:0 solid transparent;border-image:url(/assets/arena/ui2-chip.webp) 52 fill/8px/1px;text-shadow:0 1px 2px #000}
+
+/* ---------- 조이스틱(그림 70-5) ---------- */
+.u-battle .ar-stick{border-color:transparent;background:url(/assets/arena/ui2-joy-base.webp) center/115% 115% no-repeat border-box;box-shadow:0 8px 14px rgba(0,0,0,.3)}
+.u-battle .ar-stick::before{display:none}
+.u-battle .ar-stick i{border-color:transparent;background:url(/assets/arena/ui2-joy-knob.webp) center/115% 115% no-repeat border-box;box-shadow:0 6px 10px rgba(0,0,0,.4)}
+.u-battle .ar-stick i::after{display:none}
+
+/* ---------- 위쪽 한 줄 HUD(그림 70-3): 띠는 무늬가 고른 부분만 넓게, 시간은 가운데 판 ---------- */
+.u-battle .ar-play.cam .ar-hud.row{background:url(/assets/arena/ui2-hudbar.webp) 13% 100%/455% 138% no-repeat}
+.u-battle .ar-hud.row .ar-bar{background:none;border-image:url(/assets/arena/ui2-chip.webp) 52 fill/20px}
+.u-battle .ar-hud.row.multi .ar-bar{border-image-width:14px}
+.u-battle .ar-hud.row .ar-clock{border-radius:0;background:none;border-image:url(/assets/arena/ui2-chip.webp) 52 fill/15px}
+.u-battle .ar-hud.row .ah-hp{height:8px;box-shadow:0 0 0 1px #c98612,inset 0 0 0 1px rgba(255,255,255,.18)}
+.u-battle .ar-hud.row.multi .ah-hp{height:5px}
+.u-battle .ar-hud.row .ah-gauge{box-shadow:0 0 0 1px rgba(201,134,18,.75)}
+
+/* ---------- 필살기 순간 바닥만 어둡게(펫 · 효과는 그 위 캔버스라 그대로 밝다). 투명도만 바뀐다 ---------- */
+.ar-field .ar-dim{position:absolute;inset:0;z-index:2;background:rgba(11,16,38,.42);opacity:0;pointer-events:none}
+
+/* ---------- 필살기 띠: 단색 빗금 대신 깊은 색 + 흐르는 바람 줄(그림) + 금 테 두 줄, 펫은 더 크게 ---------- */
+.u-battle .ar-cut .fx2-cut-dim{background:radial-gradient(circle at 50% 46%,rgba(8,10,26,.45),rgba(8,10,26,.8))}
+.u-battle .ar-cut .fx2-cut-band{border-block:0 solid transparent;border-image:none;background:linear-gradient(180deg,#ffe9a8 0 2px,#a8690f 2px 5px,transparent 5px calc(100% - 5px),#a8690f calc(100% - 5px) calc(100% - 2px),#ffe9a8 calc(100% - 2px)),radial-gradient(60% 120% at 26% 50%,var(--c1),transparent 72%),linear-gradient(100deg,color-mix(in srgb,var(--c3,#334) 55%,#0b1026),color-mix(in srgb,var(--c1) 62%,#0b1026) 60%,#0b1026)}
+.u-battle .ar-cut.foe .fx2-cut-band{flex-direction:row-reverse;text-align:right}
+.u-battle .ar-cut .fx2-cut-lines{inset:5px -40%;background:url(/assets/arena/mat-speed.webp) 0 0/300px 58% repeat-x,url(/assets/arena/mat-speed.webp) 140px 100%/420px 78% repeat-x;opacity:.85}
+.u-battle .ar-cut .fx2-cut-pet{width:44%;max-width:172px;margin-top:-20%}
+.u-battle .ar-cut .fx2-cut-text b{font-size:clamp(28px,9.4vw,40px);-webkit-text-stroke:0;text-shadow:0 2px 0 rgba(0,0,0,.55),0 0 2px #000,0 0 18px var(--c1)}
+
+/* ---------- 나가기 버튼 ---------- */
+:is(.u-lobby,.u-battle) .ar-top .yb-back{background:url(/assets/arena/ui2-ico-exit.webp) center/30px 30px no-repeat!important}
+:is(.u-lobby,.u-battle) .ar-top .yb-back :is(svg,.icon){display:none}
+
+/* ---------- 대기실 · 친구 대전 · 랭킹 · 꾸미기 · 결과(그림 70-2 · 70-3) ---------- */
+/* 유리 판 */
+.u-lobby :is(.ar-card,.ar-recs,.dc-wins,.ar-extra-btn,.dc-item){border-color:transparent;background:none;border-image:url(/assets/arena/ui2-panel.webp) 48 fill/22px;box-shadow:none}
+/* 금 테: 가장 중요한 판 하나씩(랭크 · 초대 · 결과 · 시즌 보상)과 고른 칸 */
+.u-lobby :is(.ark-card,.ar-res-card,.ar-lv-invite,.ark-claim-card){position:relative;border-color:transparent;background:none;border-image:url(/assets/arena/ui2-panel.webp) 48 fill/22px;box-shadow:none}
+.u-lobby :is(.ark-card,.ar-res-card,.ar-lv-invite,.ark-claim-card)::after{content:"";position:absolute;inset:-3px;pointer-events:none;border:0 solid transparent;border-image:url(/assets/arena/ui2-frame.webp) 60/28px}
+.u-lobby :is(.ar-slot.on.focus,.dc-item.on,.ar-lv-seat.mine){border-color:transparent;border-image:url(/assets/arena/ui2-frame.webp) 60/24px/2px}
+.u-lobby .dc-item.on{border-image:none;position:relative}
+.u-lobby .dc-item.on{background:url(/assets/arena/ui2-panel.webp) center/100% 100% no-repeat}
+.u-lobby .dc-item.on::after{content:"";position:absolute;inset:-3px;pointer-events:none;border:0 solid transparent;border-image:url(/assets/arena/ui2-frame.webp) 60/26px}
+/* 칩 */
+.u-lobby :is(.ar-lobby,.ar-live,.ark-board,.ar-deco,.ar-result) .ar-title small,.u-lobby .ar-wallet,.u-lobby .ark-go,.u-lobby .dc-pv-tags span{border-color:transparent;background:none;border-image:url(/assets/arena/ui2-chip.webp) 52 fill/13px}
+.u-lobby .ar-wallet{padding:5px 12px 5px 8px}
+.u-lobby :is(.ar-lobby,.ar-live,.ar-result,.ar-deco,.ark-board) .btn:not(.primary){border-color:transparent;background:none;border-image:url(/assets/arena/ui2-chip.webp) 52 fill/22px}
+/* 아이콘 */
+.u-lobby .u2{display:inline-block;width:18px;height:18px;vertical-align:-4px;margin-right:3px;background:center/contain no-repeat}
+.u-lobby .u2.ticket{background-image:url(/assets/arena/ui2-ico-ticket.webp)}
+.u-lobby .u2.emote{background-image:url(/assets/arena/ui2-ico-emote.webp)}
+.u-lobby .u2.practice{background-image:url(/assets/arena/ui2-ico-practice.webp)}
+.u-lobby .u2.deco{background-image:url(/assets/arena/ui2-ico-deco.webp)}
+.u-lobby .ar-extra-btn .u2{width:38px;height:38px;margin:0}
+.u-lobby .coin-ico{background-image:url(/assets/arena/ui2-ico-coin.webp)}
+.u-lobby .ar-lock{width:14px;height:14px;margin:0 3px 0 0;border-radius:0;vertical-align:-2px;background:url(/assets/arena/ui2-ico-lock.webp) center/contain no-repeat}
+.u-lobby .ar-lock::before{content:none}
+.u-lobby .ar-tdot .ar-lock{width:13px;height:13px;margin:0}
+.u-lobby .ar-help summary>i{width:24px;height:24px;border:0;color:transparent;background:url(/assets/arena/ui2-ico-info.webp) center/contain no-repeat}
+.u-lobby .ark-go::before{content:"";display:inline-block;width:18px;height:18px;margin-right:3px;vertical-align:-4px;background:url(/assets/arena/ui2-ico-rank.webp) center/contain no-repeat}
+.u-lobby .ark-list li:is(.top1,.top2,.top3) .ark-place{height:34px;width:34px;margin:-4px 0;color:transparent;background:url(/assets/arena/ui2-ico-medal1.webp) center/contain no-repeat}
+.u-lobby .ark-list li.top2 .ark-place{background-image:url(/assets/arena/ui2-ico-medal2.webp)}
+.u-lobby .ark-list li.top3 .ark-place{background-image:url(/assets/arena/ui2-ico-medal3.webp)}
+
+/* 경기장 그림에 이미 있는 것(무지개 · 가운데 구름 · 행성 · 고리)은 CSS 장면에서 겹쳐 그리지 않는다. 떠가는 구름 · 별똥별 · 눈 · 불티 · 오로라는 그대로. */
+:is(.ar-stage.art,.dc-pv.has-img) :is(.sc-sky .sc-fx.a,.sc-sky .sc-fx.c,.sc-galaxy .sc-fx.b,.sc-galaxy .sc-fx.c){display:none}
+/* 입장 효과 그림(그림 68): 예전 규칙(.en-<이름>.core)이 뒤에 있어 그림을 덮었다 → 한 단계 더 좁게 적어 그림이 이긴다. 고리 · 조각은 그대로 같이 나온다. */
+.dc-en.core.art:is(.en-smoke,.en-thunder,.en-flame,.en-rainbow){width:190px;height:190px;margin:-34px 0 0;border-radius:0;background:var(--art) center/contain no-repeat;-webkit-mask:none;mask:none;clip-path:none;filter:none;transform-origin:50% 50%;animation:dc-en-art 1.2s ease-out forwards}
+/* 꾸미기 칸: 입장 효과 · 왕관 그림(그림 68) */
+.ar-deco .dc-thumb:is(.en,.ps).art{background:var(--art) center/contain no-repeat,var(--a-bg)}
+.ar-deco .dc-thumb:is(.en,.ps).art b{display:none}
+
+/* ---------- 스킬트리(그림 73) ---------- */
+/* 나무 그림판: 구멍 자리는 그림에서 잰 %. 노드 지름은 구멍(폭 17%)에 맞춘다. */
+.u-tree .ar-board{position:relative;display:block;aspect-ratio:2/3;border-radius:var(--a-r-2);overflow:hidden;background:url(/assets/arena/tree-bg.webp) center/100% 100% no-repeat}
+.ar-board .ar-node{position:absolute;left:22.4%;top:calc(66.4% - var(--i)*17.5%);width:42%;margin-left:-21%;padding:0;border:0;background:none;color:var(--a-ink);font:inherit;text-align:center;cursor:pointer;transform:translateY(-29px)}
+.ar-board .ar-node.b1{left:77.2%}
+.ar-board .nd{position:relative;display:grid;place-items:center;width:58px;height:58px;margin:0 auto;background:url(/assets/arena/tree-node.webp) center/115% 115% no-repeat;transition:transform .12s}
+.ar-board .ar-node:active:not(:disabled) .nd{transform:scale(.93)}
+.ar-board .nd .ico{width:36px;height:36px;background:var(--ico) center/contain no-repeat;opacity:.7}
+.ar-board .on .nd .ico{opacity:1}
+.ar-board .on .nd::after{content:"";position:absolute;inset:-12px;background:url(/assets/arena/tree-node-on.webp) center/100% 100% no-repeat;animation:ar-node-on 1.6s ease-in-out infinite alternate}
+.ar-board .lock .nd{background-image:url(/assets/arena/tree-lock.webp)}
+.ar-board .nd em{position:absolute;right:-3px;top:-3px;display:grid;place-items:center;width:18px;height:18px;border-radius:var(--a-r-3);background:var(--a-bg);border:1px solid var(--a-line);font:800 var(--a-fs-1)/1 var(--font);color:var(--a-ink)}
+.ar-board .on .nd em{z-index:1;background:var(--a-gold);border-color:var(--a-gold);color:var(--a-gold-ink)}
+.ar-board .lock .nd em{display:none}
+.ar-board .ar-node b{display:block;margin-top:2px;font-size:var(--a-fs-1);line-height:1.15;font-weight:800;word-break:keep-all;text-shadow:0 0 4px var(--a-bg),0 0 4px var(--a-bg),0 1px 2px var(--a-bg)}
+.ar-board .ar-node:not(.on) b{color:var(--a-dim)}
+.ar-board .ar-node.on b{color:var(--a-gold)}
+.ar-board .ar-crown{position:absolute;left:49.6%;top:17.5%;width:70px;height:70px;margin:-35px 0 0 -35px;display:grid;place-items:center}
+.ar-board .ar-crown img{width:64px;height:64px;object-fit:contain}
+.ar-board .ar-root{position:absolute;left:49.6%;top:85.6%;transform:translate(-50%,-50%);font:800 var(--a-fs-4)/1 var(--font);color:var(--a-gold);white-space:nowrap}
+.ar-board .ar-root small{font-size:var(--a-fs-1);color:var(--a-ink)}
+/* 빛 줄기: 줄기에서 고른 노드로(층마다 하나) · 뿌리에서 꼭대기로 하나. transform · opacity만. */
+.ar-board .ar-flow{position:absolute;left:50%;top:calc(69.5% - var(--i)*17.5%);width:22%;aspect-ratio:1;margin:-11% 0 0 -11%;pointer-events:none;background:url(/assets/arena/tree-flow.webp) center/contain no-repeat;opacity:0;--r:-28deg;--dx:78%;--dy:-34%;animation:ar-flow 2.2s ease-in-out infinite;animation-delay:calc(var(--i)*.35s)}
+.ar-board .ar-flow.b0{--r:208deg;--dx:-78%}
+.ar-board .ar-flow.up{--i:0;top:72%;--r:-90deg;--dx:0%;--dy:-190%;animation-duration:3s}
+@keyframes ar-flow{0%{opacity:0;transform:translate(0,0) rotate(var(--r)) scale(.6)}25%{opacity:.95}80%{opacity:.8}100%{opacity:0;transform:translate(var(--dx),var(--dy)) rotate(var(--r)) scale(1)}}
+@keyframes ar-node-on{from{opacity:.75;transform:scale(.97)}to{opacity:1;transform:scale(1.04)}}
+/* 층 칸의 A · B 표시(대기실 · 연습장) */
+.u-tree .ar-branch>i{width:34px;height:34px;border:0;border-radius:var(--a-r-3);background:url(/assets/arena/tree-node.webp) center/115% 115% no-repeat;color:var(--a-ink)}
+.u-tree .ar-branch.on>i{position:relative;background:url(/assets/arena/tree-node.webp) center/115% 115% no-repeat;color:var(--a-gold)}
+.u-tree .ar-branch.on>i::after{content:"";position:absolute;inset:-7px;background:url(/assets/arena/tree-node-on.webp) center/100% 100% no-repeat}
+.u-tree .ar-floor.lock .ar-branch>i{color:transparent;background-image:url(/assets/arena/tree-lock.webp)}
+
+/* 저사양 · 움직임 줄이기 */
+.ar-lite :is(.ar-board .ar-flow){animation:none}
+.ar-lite .ar-board .on .nd::after{animation:none}
+.ar-lite.u-battle .ar-btn,.ar-lite.u-battle .ar-stick,.ar-lite.u-battle .ar-stick i{box-shadow:none}
+@media (prefers-reduced-motion:reduce){.ar-board .ar-flow,.ar-board .on .nd::after{animation:none}}

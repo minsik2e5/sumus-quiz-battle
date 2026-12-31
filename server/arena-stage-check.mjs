@@ -57,7 +57,7 @@ export async function runArenaStageChecks(assert) {
     'V13.238 효과 저장소는 미리 만든 Float32Array 풀 · 상한 목록(지우기는 맨 끝과 바꾸기) → 판이 길어져도 메모리가 늘지 않는다');
   assert(/export const SCAR_CAP = 36;/.test(stage) && stage.includes('if (scars > SCAR_CAP) heal();') && stage.includes("fctx.globalCompositeOperation = 'destination-out'") && stage.includes('if (scars) gctx.drawImage(floor, 0, 0);'),
     'V13.238 바닥 자국은 바닥 캔버스 한 장에 굽고(V13.240부터 바닥 층에 합쳐 매 프레임 비용 0), 36이 넘으면 오래된 자국부터 아문다(끝없이 쌓이는 목록 없음)');
-  assert(stage.includes('if (texts.size > 160) texts.clear();') && stage.includes('if (tintCache.size > 60) tintCache.clear();'), 'V13.238 글자 그림 · 색 입힌 재료 캐시도 상한(160 · 60)이 있다');
+  assert(stage.includes('if (texts.size > 160) texts.clear();') && stage.includes('if (tintCache.size > 60) tintCache.delete('), 'V13.238 글자 그림 · 색 입힌 재료 캐시도 상한(160 · 60)이 있다');
 
   // 4) 품질 자동 4단계 · 칠하기 비용
   const tiers = [...stage.matchAll(/\{ name: '(최저|낮음|중간|높음)', scale: ([\d.]+)/g)].map(m => [m[1], Number(m[2])]);

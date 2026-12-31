@@ -539,14 +539,7 @@ export async function runArenaChecks(assert) {
     const pl = fn('place');
     assert(!/style|classList/.test(pl) && !/el\.style\.transform = `translate\(\$\{p\.x/.test(ui) && fn('drawPad').includes('rotate(${Math.min(180, deg)') && !fn('drawPad').includes('scaleY'),
       'V13.235 펫 · 칸 자리를 매 프레임 DOM에 쓰지 않고(V13.238 캔버스), 쿨타임 게이지는 반쪽 원판 rotate만');
-    // 8) 버튼 그림(그림 67): 그림이 있으면 같은 자리를 그림으로, 없으면 CSS 버튼. 이름은 주문서(build-67.mjs)와 같다.
-    const b67 = source('../docs/asset-requests/runner/build-67.mjs');
-    const names = [...b67.matchAll(/'(ui-[a-z0-9-]+)'/g)].map(m => m[1]);
-    const used = ['ui-btn-atk', 'ui-btn-skill', 'ui-btn-ult', 'ui-btn-dodge', 'ui-btn-swap', 'ui-btn-press', 'ui-btn-cd', 'ui-btn-ready', 'ui-btn-emote', 'ui-stick-base', 'ui-stick-knob', 'ui-ico-atk', 'ui-ico-ult', 'ui-ico-dodge', 'ui-ico-swap'];
-    const s2 = Object.values(EL_SKILLS).flat().map(k => `ui-s2-${k.id}`), s1 = ['burst', 'boost', 'poison', 'guard'].map(k => `ui-ico-${k}`);
-    assert([...used, ...s2, ...s1].every(n => names.includes(n)) && s2.length === 16 && used.slice(0, 11).every(n => ui.includes(`'${n}'`)) && ui.includes('UI(`ui-ico-${k.kind}`)') && ui.includes('UI(`ui-s2-${k2.id}`)') && ui.includes('  main(field()); artGuard(); uiArt();')
-      && ['.ar-btn.art-bg{', '.ar-btn.art-ico>b{display:none}', '.ar-stick.art-bg{', '.ar-stick.art-knob i{', '.ar-pad.art-ready', '.ar-pad.art-press', '.ar-pad.art-cd'].every(x => c33.includes(x)),
-      `V13.235 버튼 · 조이스틱 · 이모트 · 아이콘 그림 자리(그림 67, ${names.length}장): 그림이 들어오면 같은 자리가 그림으로(ARENA_ART), 없으면 CSS 버튼`);
+    // 8) 버튼 그림: V13.283부터 그림 70(ui2-*)이 arena-ui-art.js · v13283.css로 붙는다(arena-art-check.mjs). 그림이 없을 때의 CSS 버튼은 아래처럼 그대로 있다.
     assert(/\.ar-btn\{[^}]*border:3px solid transparent;[^}]*padding-box,var\(--rim\) border-box/.test(c33) && c33.includes('.ar-btn.down{transform:translateY(3px) scale(.93)}') && ui.includes('<i class="rdy"></i>') && ui.includes("querySelector('.rdy')?.animate("),
       'V13.235 버튼: 금속 테두리 · 보석 바탕 · 누름(transform) · 쿨타임 원형 게이지 · 준비됨 반짝(opacity · scale)');
     assert(c33.includes('.ar-field.yb-arena::before{content:none;display:none}') && ui.includes('class="ar-field yb-arena'),

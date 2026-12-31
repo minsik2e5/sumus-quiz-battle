@@ -122,6 +122,8 @@ import { runNeEtymChecks } from './ne-etym-check.mjs';
 import { runTeacherExamsChecks } from './teacher-exams-check.mjs'; // V13.264 선생님이 낸 시험 · 과제(학생 화면) · 선생님 화면 버그
 import { runNetworkControlChecks } from './network-controls-check.mjs'; // V13.265 연결 · 조작 고침
 import { runTeacherStartChecks } from './teacher-start-check.mjs'; // V13.276 초대 카드 · 첫 로그인 안내
+import { runArenaArtChecks } from './arena-art-check.mjs'; // V13.283 펫 아레나 그림 54장
+import { runArenaFxChecks } from './arena-fx-check.mjs'; // V13.283 공격 · 움직임 · 필살기 연출
 import { runRewardShowChecks } from './reward-show-check.mjs'; // V13.280 레벨업 · 부화 · 진화 · 만점 연출
 import { runEffectsFiveChecks } from './effects-five-check.mjs'; // V13.285 칭호 · 카드 · 야차전 타격 · 다 모음 · 선물 연출
 import { runHabitatChecks } from './habitat-check.mjs'; // V13.281 펫이 사는 곳(홈 카드 · 내 펫 · 도감 배경)
@@ -1663,6 +1665,8 @@ await runSudokuChecks(assert); // V13.268 놀이터 스도쿠
 await runListenChecks(assert); // V13.269 듣기
 await runContrastChecks(assert); // V13.271 흐린 글씨
 await runScreenChoiceChecks(assert, expectStatus); // V13.272 화면 고르기
+await runArenaArtChecks(assert); // V13.283 펫 아레나 그림 54장
+await runArenaFxChecks(assert);
 await runRewardShowChecks(assert); await runEffectsFiveChecks(assert); // V13.280 레벨업 · 부화 · 진화 · 만점 연출
 runHabitatChecks(assert); // V13.281 펫이 사는 곳(홈 카드 · 내 펫 · 도감 배경)
 await runScreenScenesChecks(assert); // V13.282 화면 배경 그림

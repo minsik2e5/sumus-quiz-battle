@@ -36,10 +36,9 @@ export async function runArenaViewChecks(assert) {
     'V13.240 바닥 층은 카메라 값이 바뀐 때만(1px 단위 · 데드존) transform 한 번(다시 칠하지 않음), 자국이 바뀐 때만 0.1초에 한 번까지 바닥 그림 + 자국을 합친다(매 프레임 바닥 그리기 없음)');
   assert(ui.includes('<div class="ar-world" id="ar-world" aria-hidden="true"><canvas class="ar-ground" id="ar-ground"></canvas><div class="ar-ring" aria-hidden="true"></div></div>') && css.includes('.ar-field.cam .ar-world{position:absolute;left:0;top:0;z-index:1;transform-origin:0 0;pointer-events:none;will-change:transform}'),
     'V13.240 바닥 층(.ar-world)에 바닥 캔버스 · 꾸미기 링이 함께 있어 카메라와 같이 움직인다(링 해금 그대로)');
-  const F = mod.FLOORS, A = mod.FLOOR_ART;
-  assert(['plaza', 'forest', 'night', 'sky', 'glacier', 'volcano', 'galaxy'].every(k => F[k]?.top?.length === 2 && F[k].rim?.length === 2) && stage.includes("ARENA_ART.has(`floor-${floorKey}`) ? image(`/assets/arena/floor-${floorKey}.webp`)")
-    && Math.abs(A.x + .06 * A.w - 8) < 1e-9 && Math.abs(A.x + .94 * A.w - 92) < 1e-9 && Math.abs(A.y + .25 * A.h - 14) < 1e-9 && Math.abs(A.y + .75 * A.h - 86) < 1e-9 && ui.includes('floor: () => curBg'),
-    'V13.240 바닥: 꾸미기 경기장 7곳마다 코드 바닥, 그림 72(floor-<이름>.webp)가 ARENA_ART에 들어오면 그림만 바뀐다(판 = 그림 가로 6~94% · 세로 25~75%, 주문서 72)');
+  const F = mod.FLOORS;
+  assert(['plaza', 'forest', 'night', 'sky', 'glacier', 'volcano', 'galaxy'].every(k => F[k]?.top?.length === 2 && F[k].rim?.length === 2) && stage.includes("ARENA_ART.has(`floor-${floorKey}`) ? floorImage(`/assets/arena/floor-${floorKey}.webp`)") && ui.includes('floor: () => curBg'),
+    'V13.240 바닥: 꾸미기 경기장 7곳마다 코드 바닥이 있고, 그림 72(floor-<이름>.webp)가 있으면 그림만 바뀐다(선 맞춤은 V13.283 검사)');
   assert(stage.includes('host.backdrop?.(false);') && stage.includes('dead = true; host.backdrop?.(true);') && ui.includes("backdrop: on => $('ar-stage')?.classList.toggle('ar-hidebg', !on),") && css.includes('.ar-stage.ar-hidebg>*{display:none}') && stage.includes('field.style.backgroundColor = F.out[0];'),
     'V13.240 렉 방지: 판 동안 뒤 배경 그림 층(꾸미기 장면 애니메이션 포함)을 숨기고 바닥 층이 덮는다(합성할 화면 넓이가 ①과 같다), 판이 끝나면 되돌린다');
   assert(stage.includes("fs = clamp(S, .75, 1.25);") && /export const FLOOR_PAD = \{ l: (\d+), r: (\d+), t: (\d+), b: (\d+) \};/.test(stage),
