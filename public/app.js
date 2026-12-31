@@ -11,7 +11,8 @@ import { onTeacherTodoLoaded, clearTeacherTodo, patchTodo, staleTodo, markTodoDo
 import { bindTeacherAdmin, onTeacherAdminChange, clearTeacherAdmin } from './modules/teacher-admin.js';
 import { onTeacherRecordsLoaded, markTeacherRecordsStale, clearTeacherRecords, forgetStudentDetail } from './modules/teacher-records.js';
 import { onTeacherOverviewLoaded, clearTeacherOverview, staleTeacherOverview } from './modules/teacher-overview.js';
-import { onStudentCardLoaded, forgetStudentCard, COIN_AMOUNTS as ST_COINS } from './modules/teacher-students.js';
+import { onStudentCardLoaded, forgetStudentCard, cardNotes, setCardNotes, memoListHtml, NOTE_MAX, COIN_AMOUNTS as ST_COINS } from './modules/teacher-students.js';
+import { openHandover, HANDOVER_MAX } from './modules/handover.js'; // V13.277 인계 카드
 import { onResultsLoaded, forgetResults, CHEER_COINS } from './modules/teacher-results.js';
 import { onListenLoaded, leaveListen, listenClick, uploadPack } from './modules/teacher-listen.js';
 import { parseListenGo } from './modules/listen-rules.js';
@@ -310,6 +311,8 @@ onTeacherOverviewLoaded(() => {
 // V13.260 학생 상세 창 기록(GET /teacher/student-card/:id)이 오면 다시 그린다. 창 안 칸에 쓰는 중이면 기다린다.
 onStudentCardLoaded(id => {
   if (A.data?.profile?.role !== 'teacher' || A.screen || A.stOpen !== id || document.querySelector('#modal-root .modal')) return;
+  // V13.277 메모를 쓰는 중에 기록이 오면 글칸은 두고 메모 목록만 바꾼다.
+  if (document.activeElement?.id === 'st2-memo') { const box = $('#st2-memo-list'); if (box) box.innerHTML = memoListHtml(id, cardNotes(id)); return; }
   if (document.activeElement?.id !== 'student-search' && ['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName)) return;
   rerenderKeepFocus();
 });
@@ -1441,7 +1444,17 @@ function chooseTeacherScope(value, after = null) {
 const stSel = () => (A.stSel instanceof Set ? A.stSel : (A.stSel = new Set()));
 // V13.261 학생 이름 누르기 통일: 결과 · 순위 · 어법 분석 등 어느 메뉴에서 눌러도 그 자리에 ③의 상세 창(PC 오른쪽 · 폰 아래 시트)이 열린다.
 // 맨 위 검색에서 고르면(go) 예전처럼 학생 메뉴로 가서 연다.
+// V13.277 쓰던 메모가 있으면 다른 학생으로 넘어가거나 창을 닫기 전에 묻는다. id가 지금 학생이면 그대로 둔다. 버리면 true.
+function keepMemoDraft(id = '') {
+  if (id && id === A.stOpen) return true;
+  const draft = A.stNoteEdit ? A.stNoteEditText !== undefined && A.stNoteEditText !== cardNotes(A.stOpen)?.find(n => n.id === A.stNoteEdit)?.text : !!A.stNote?.trim();
+  if (A.stOpen && draft && !confirm('저장하지 않은 메모가 있어요. 버리고 넘어갈까요?')) return false;
+  A.stNote = ''; A.stNoteEdit = ''; A.stNoteEditText = undefined;
+  return true;
+}
+function stShut() { if (!keepMemoDraft()) return; A.stOpen = ''; renderKeepScroll(); }
 function stOpen(id, { go = false } = {}) {
+  if (!keepMemoDraft(id)) return;
   A.stOpen = id; A.stMvSchool = ''; A.stMvClass = ''; A.stRename = ''; A.stFold = false;
   if (go && A.tab !== 'students') { A.tab = 'students'; render(); window.scrollTo(0, 0); } else renderKeepScroll();
 }
@@ -1453,7 +1466,32 @@ async function stChanged(ids, { boot = false } = {}) {
 }
 async function studentsAction(b, d) {
   if (d.stOpen) { if (d.stGo) { const box = $('#t2-search'); if (box) box.value = ''; const l = $('#t2-search-list'); if (l) l.hidden = true; } stOpen(d.stOpen, { go: !!d.stGo }); return; }
-  if (d.stClose !== undefined) { A.stOpen = ''; renderKeepScroll(); return; }
+  if (d.stClose !== undefined) return stShut();
+  // V13.277 인계 카드 · 선생님 메모
+  if (d.stHandover) {
+    const ids = d.stHandover === '__sel' ? [...stSel()] : [d.stHandover];
+    if (ids.length > HANDOVER_MAX) return toast(`인계 카드는 한 번에 ${HANDOVER_MAX}명까지 뽑을 수 있어요.`);
+    openHandover(ids, { by: A.data.profile.display_name || '', title: A.stClass || '' });
+    return;
+  }
+  if (d.stNoteEdit !== undefined) { A.stNoteEdit = d.stNoteEdit; A.stNoteEditText = undefined; renderKeepScroll(); if (d.stNoteEdit) { const box = $('#st2-memo'); box?.focus(); box?.setSelectionRange(box.value.length, box.value.length); } return; }
+  if (d.stNoteSave || d.stNoteDel) {
+    const id = d.stNoteSave || d.id, noteId = d.stNoteDel || A.stNoteEdit, path = '/teacher/student-notes/' + encodeURIComponent(id) + (noteId ? '/' + encodeURIComponent(noteId) : '');
+    const text = d.stNoteDel ? '' : ($('#st2-memo')?.value || '').trim();
+    if (d.stNoteSave && !text) return toast('메모 내용을 적어 주세요.');
+    if (d.stNoteDel && !confirm('이 메모를 지울까요?')) return;
+    buttonBusy(b);
+    try {
+      const had = !!cardNotes(id)?.length;
+      const out = d.stNoteDel ? await api(path, {}, 'DELETE') : await api(path, { text }, noteId ? 'PATCH' : 'POST');
+      setCardNotes(id, out.notes);
+      if (d.stNoteSave) { if (noteId) { A.stNoteEdit = ''; A.stNoteEditText = undefined; } else A.stNote = ''; } else if (A.stNoteEdit === noteId) { A.stNoteEdit = ''; A.stNoteEditText = undefined; }
+      if (had !== out.notes.length > 0) staleTeacherOverview(); // 학생 표의 "메모" 표시가 바뀔 때만 다시 받는다
+      toast(d.stNoteDel ? '메모를 지웠어요.' : noteId ? '메모를 고쳤어요.' : '메모를 남겼어요.');
+      renderKeepScroll();
+    } catch (err) { toast(err.message); buttonBusy(b, false); if (err.status === 404) { forgetStudentCard(id); renderKeepScroll(); } }
+    return;
+  }
   if (d.stClass !== undefined) { A.stClass = d.stClass; A.stLimit = 0; renderKeepScroll(); return; }
   if (d.stMore !== undefined) { A.stLimit = (Number(A.stLimit) || 50) + 50; renderKeepScroll(); return; }
   if (d.stCheck) {
@@ -1589,12 +1627,12 @@ function bindWizardFields() {
 $('#app').addEventListener('click', event => {
   if (A.data?.profile?.role !== 'teacher' || event.target.closest('button, a, input, select, textarea, summary, label')) return;
   const dim = event.target.closest('.st2-dim[data-st-close]');
-  if (dim) { A.stOpen = ''; renderKeepScroll(); return; }
+  if (dim) return stShut();
   const row = event.target.closest('tr[data-st-row]');
   if (row) stOpen(row.dataset.stRow);
 });
 $('#app').addEventListener('toggle', event => { if (event.target.matches?.('[data-st-fold]')) A.stFold = event.target.open; }, true);
-document.addEventListener('keydown', event => { if (event.key === 'Escape' && A.stOpen && A.data?.profile?.role === 'teacher' && !document.querySelector('#modal-root .modal')) { A.stOpen = ''; renderKeepScroll(); } });
+document.addEventListener('keydown', event => { if (event.key === 'Escape' && A.stOpen && A.data?.profile?.role === 'teacher' && !document.querySelector('#modal-root .modal')) stShut(); });
 const partyNew = () => partyCreateModal(A, party => { window.scrollTo(0, 0); openPartyTv(A, party, () => leaveTo()); });
 const SCHOOL_ACTIONS = { 'add-student': ['학생 등록', () => addStudent()], notice: ['공지 보내기', () => noticeModal()], gift: ['코인 선물', () => giftModal([])], 'party-new': ['교실 게임', () => partyNew()] };
 // 전체 보기에서 학교가 필요한 기능(학생 등록 · 공지 · 코인 선물 · 교실 게임): 학교를 고르면 그 학교 화면으로 가서 바로 연다.
@@ -1651,6 +1689,7 @@ $('#app').addEventListener('change', event => {
 function bindPageForms() {
   $('#student-search')?.addEventListener('input', e => { A.search = e.target.value; A.stLimit = 0; rerenderKeepFocus(); });
   // V13.260 학생 상세 창 · 띠: 쓰는 글자는 기억만 한다(다시 그려도 남게).
+  $('#st2-memo')?.addEventListener('input', e => { A[A.stNoteEdit ? 'stNoteEditText' : 'stNote'] = e.target.value; const n = $('#st2-memo-count'); if (n) n.textContent = `${e.target.value.length} / ${NOTE_MAX}`; }); // V13.277 선생님 메모
   for (const [sel, key] of [['#st2-coin-note', 'stCoinNote'], ['#st2-bulk-note', 'stBulkNote'], ['#st2-bulk-text', 'stBulkText']]) $(sel)?.addEventListener('input', e => { A[key] = e.target.value; });
   $('#vocab-search')?.addEventListener('input', e => { A.vocabSearch = e.target.value; A.vocabLimit = 0; $('#vocab-table').innerHTML = vocabTable(A); });
   $('#results-search')?.addEventListener('input', e => {

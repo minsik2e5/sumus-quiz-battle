@@ -42,6 +42,7 @@ export const PRUNE_RULES = {
   meaningAliasMeta: { kind: 'keep', label: '허용 뜻 기록', note: '선생님이 정한 것.' },
   extraBooks: { kind: 'keep', label: '선생님 단어장', note: '선생님이 올린 것.' },
   assignments: { kind: 'keep', label: '과제', note: '선생님이 만든 것.' },
+  studentNotes: { kind: 'keep', label: '학생 메모', note: 'V13.277 선생님이 쓴 글. 한 학생에 최근 10개(student-notes.mjs가 쓸 때마다 자름), 학생 계정을 지우면 같이 지운다.' },
   signupCodes: { kind: 'keep', label: '가입 코드', note: '반마다 하나.' },
   schools: { kind: 'keep', label: '학교', note: '설정.' },
   battleSettings: { kind: 'keep', label: '야차전 설정', note: '설정.' },

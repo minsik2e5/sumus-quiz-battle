@@ -9,6 +9,7 @@
 //   평균 정답률 = 연습한 활성 학생 stats.accuracy(최근 20판) 평균,
 //   처리할 일 = 검토 대기 이의제기 + 최근 7일 새 가입 + 오늘 끝난 실전시험.
 // 보기 전용 GET이고 아무것도 쓰지 않는다. 전체 기록을 훑으므로 선생님마다 1분 캐시를 둔다(docs/performance-rules.md 1 · 4번).
+import { hasNotes } from './student-notes.mjs';
 const DAY = 86400000;
 export const OVERVIEW_CACHE_MS = 60000, OVERVIEW_CACHE_MAX = 50;
 const cache = new Map();
@@ -119,7 +120,8 @@ function computeOverview(state, { schools, sameSchool, dayKey, weekStart, lastAc
     week_total: r.week_total, week_count: r.week_count, accuracy: r.accuracy, practice_count: r.practice_count,
     // V13.259 오늘 화면 숫자: 이번 주 맞힌 단어(합 · 요일별) · 이번 주 실전시험 수 · 점수 합(학교 · 반 칩으로 화면이 더한다).
     week_correct: r.week_correct, ...(r.week_correct ? { wd: r.wd } : {}), ...(r.coins !== null ? { coins: r.coins } : {}), ...(r.wt ? { wt: r.wt, ws: r.ws } : {}),
-    ...(r.p.self_signup && Number(r.p.created_at || 0) >= signupFrom ? { new: true } : {})
+    ...(r.p.self_signup && Number(r.p.created_at || 0) >= signupFrom ? { new: true } : {}),
+    ...(hasNotes(state, r.p.id) ? { memo: true } : {}) // V13.277 메모 있음 표시만(글은 상세 창을 열 때)
   }));
   return { schools: schoolRows, totals, students, week_start: week.start, at: now };
 }

@@ -1,5 +1,6 @@
 import { seedSignupCodes } from './signup.mjs';
 import { migrateTeacherAccounts, normalizeTeacherScope } from './teacher-roles.mjs';
+import { tidyStudentNotes } from './student-notes.mjs';
 
 export const DEFAULT_SCHOOLS = [
   // V13.262 초등부: 학원 반 방식의 학교 하나(반은 초5 · 초6 · 예비중1, public/modules/school-classes.js).
@@ -107,6 +108,7 @@ export function migrateState(state) {
   };
   // V13.258 원래 관리자(처음 만든 교사 계정)에 owner · 관리자 표시를 붙인다(한 번). 학생 · 기록은 바꾸지 않는다.
   if (migrateTeacherAccounts(state)) changed = true;
+  if (tidyStudentNotes(state)) changed = true; // V13.277 없는 학생의 메모 · 상한
   for (const profile of state.profiles) {
     if (profile.role === 'student') {
       const school = byRef(profile.school_id) || byRef(profile.school);
