@@ -7,19 +7,21 @@ const rnd = Math.random, rr = (a, b) => a + rnd() * (b - a);
 // 속성마다 솟는 것 · 날아가는 것: [재료, 위를 보게 돌리는 각, 색 입히기]
 const PROP = { flame: ['flame', 0], ice: ['shard', -Math.PI / 4], water: ['splash', 0], leaf: ['leaf', -Math.PI / 5], earth: ['rock-a', 0], wind: ['swirl', 0], toxic: ['bubble', 0], star: ['star', 0, 1] };
 
-export function createFxArt({ ctx, mat, mk, tint, pal, rgb, scale, lite, addFx, addRing, addSparks, addGlow, addSmoke, addDebris, addBit, stamp, art, tilt, dim }) {
+export function createFxArt({ ctx, mat, mk, tint, pal, rgb, scale, lite, addFx, addRing, addSparks, addGlow, addSmoke, addDebris, addBit, stamp, art, tilt, dim, blit }) {
   const cache = new Map();
   const once = (key, make) => { let c = cache.get(key); if (!c) { c = make(); cache.set(key, c); } return c; };
   const add = on => { ctx.globalCompositeOperation = on ? 'lighter' : 'source-over'; };
   const put = (im, x, y, w, h = w, rot = 0, a = 1) => {
-    if (a <= .01 || w < .5) return; ctx.globalAlpha = Math.min(1, a);
+    if (a <= .01 || w < .5) return;
+    if (blit && lite() && w * h < 2e4) return blit(im, x, y, w, h, rot, Math.min(1, a)); // 느린 단계: 구워 둔 크기 · 각도로 화소에 맞춰 찍는다
+    ctx.globalAlpha = Math.min(1, a);
     if (!rot) { ctx.drawImage(im, x - w / 2, y - h / 2, w, h); return; }
     ctx.save(); ctx.translate(x, y); ctx.rotate(rot); ctx.drawImage(im, -w / 2, -h / 2, w, h); ctx.restore();
   };
   const hot = (k, el) => tint(k, rgb(pal(el).c1));
-  // 빛 번짐은 보통 합성으로(밝은 바닥에서 더하기로 겹치면 하얗게 타서 펫이 안 보인다), 흰 심지는 작게.
-  const glo = (im, x, y, w, h = w, rot = 0, a = 1) => { const o = ctx.globalCompositeOperation; ctx.globalCompositeOperation = 'source-over'; put(im, x, y, w, h, rot, a * .62); ctx.globalCompositeOperation = o; };
-  const core = (x, y, w, h, rot, a = 1) => put(tint('glow', '255,255,255'), x, y, w * .7, undefined, 0, a * .8);
+  // 빛 번짐은 보통 합성으로(밝은 바닥에서 더하기로 겹치면 하얗게 타서 펫이 안 보인다), 흰 심지는 작게. 느린 단계(TIERS glow: false)는 번짐 · 심지를 뺀다.
+  const glo = (im, x, y, w, h = w, rot = 0, a = 1) => { if (lite()) return; const o = ctx.globalCompositeOperation; ctx.globalCompositeOperation = 'source-over'; put(im, x, y, w, h, rot, a * .62); ctx.globalCompositeOperation = o; };
+  const core = (x, y, w, h, rot, a = 1) => lite() ? 0 : put(tint('glow', '255,255,255'), x, y, w * .7, undefined, 0, a * .8);
   // 땅에서 솟는 것 하나: 발밑(x, y)을 기준으로 위로 자란다.
   const grow = (im, x, y, w, h, k, rot = 0, a = 1) => { if (k <= 0) return; ctx.save(); ctx.globalAlpha = clamp(a, 0, 1); ctx.translate(x, y - h * k * .46); if (rot) ctx.rotate(rot); ctx.drawImage(im, -w / 2, -h * k / 2, w, h * k); ctx.restore(); };
   const prop = (el, x, y, size, k, a, spin = 0) => { const [n, rot, t] = PROP[el] || PROP.star, im = t ? hot(n, el) : mat[n]; if (el === 'flame') { grow(im, x, y, size * .9, size * 1.5, k, 0, a); return; } put(im, x, y - size * .42 * k, size * k, size * k, rot + spin, a); };

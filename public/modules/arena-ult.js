@@ -26,25 +26,35 @@ export function createFx(K) {
   /* ---------- 굽기(렉 방지): 품질이 '높음'보다 낮을 때 ---------- */
   // 늘리고 돌려 그리는 일이 느린 폰에서 가장 무겁다. 같은 모양(크기 · 각도 · 움직임 칸을 조금씩 끊어 묶음)은 화면 크기로 한 번만 구워 두고 그대로 찍는다.
   //   '높음'(좋은 폰)은 예전처럼 매번 그린다(끊김 없는 움직임). BAKE_MAX: 구워 둔 그림의 칸 수 상한 — 넘으면 오래 안 쓴 것부터 버린다.
-  const bakes = new Map(); let bakePx = 0;
+  const bakes = new Map(), once = new Set(); let bakePx = 0, uses = 0;
   const qz = (v, st = .09) => v > 0 ? Math.exp(Math.round(Math.log(v) / st) * st) : 0;
+  let lastA = 0, lastK = 1, lastS = '';
   // draw(a, g): (x, y)를 원점으로 그린다. w · h는 원점이 가운데인 칸.
-  function bake(key, x, y, w, h, a, draw, op = 'source-over') {
+  function bake(key, x, y, w, h, a, draw, op = 'source-over', M = null) { // M: 지금 화면 배율을 부르는 쪽이 알면 넘긴다(물어보는 값을 아낀다)
     if (!(a > .003)) return;
-    const m = low() && !baking ? ctx.getTransform() : null;
-    if (!m || Math.abs(m.b) + Math.abs(m.c) > 1e-4 || m.a <= 0 || Math.abs(m.d - m.a) > 1e-3) { ctx.save(); ctx.translate(x, y); if (op !== 'source-over') ctx.globalCompositeOperation = op; draw(Math.min(1, a), ctx); ctx.restore(); return; }
-    const k = qz(m.a, lite() ? .07 : .045), id = `${key}|${k.toFixed(3)}`; let c = bakes.get(id);
-    if (c) { bakes.delete(id); bakes.set(id, c); }
-    else {
+    const plain = () => { ctx.save(); ctx.translate(x, y); if (op !== 'source-over') ctx.globalCompositeOperation = op; draw(Math.min(1, a), ctx); ctx.restore(); };
+    const m = low() && !baking ? M || ctx.getTransform() : null;
+    if (!m || Math.abs(m.b) + Math.abs(m.c) > 1e-4 || m.a <= 0 || Math.abs(m.d - m.a) > 1e-3) return plain();
+    if (m.a !== lastA) { lastA = m.a; lastK = qz(m.a, lite() ? .07 : .045); lastS = lastK.toFixed(3); } const k = lastK, id = `${key}|${lastS}`; let c = bakes.get(id);
+    if (!c) {
+      // 새로 굽는 값이 그냥 찍는 값의 수십 배다: 처음 나온 모양은 그 자리에 그리고, 두 번째부터 굽는다.
+      if (!once.has(id)) { if (once.size > 600) once.clear(); once.add(id); return plain(); }
       c = document.createElement('canvas'); c.width = Math.max(1, Math.ceil(w * k)); c.height = Math.max(1, Math.ceil(h * k));
       const g = c.getContext('2d'), old = ctx; g.setTransform(k, 0, 0, k, c.width / 2, c.height / 2);
       ctx = g; baking = true; try { draw(1, g); } finally { ctx = old; baking = false; }
       bakes.set(id, c); bakePx += c.width * c.height;
-      if (bakePx > BAKE_MAX) for (const [o, d] of bakes) { if (bakePx < BAKE_MAX * .75) break; bakes.delete(o); bakePx -= d.width * d.height; }
+      if (bakePx > BAKE_MAX) for (const [o, d] of [...bakes].sort((p, q) => p[1].used - q[1].used)) { if (bakePx < BAKE_MAX * .75) break; bakes.delete(o); bakePx -= d.width * d.height; }
     }
-    ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = Math.min(1, a); ctx.globalCompositeOperation = op;
+    c.used = ++uses; ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = Math.min(1, a); if (op !== 'source-over') ctx.globalCompositeOperation = op;
     ctx.drawImage(c, Math.round(m.a * x + m.e - c.width / 2), Math.round(m.d * y + m.f - c.height / 2));
-    ctx.globalCompositeOperation = 'source-over'; ctx.setTransform(m);
+    if (op !== 'source-over') ctx.globalCompositeOperation = 'source-over'; ctx.setTransform(m.a, 0, 0, m.d, m.e, m.f);
+  }
+  // 이펙트 그림 한 장(arena-fx-art.js put): 크기는 12% · 각도는 15도 단위로 묶는다. 지금 합성 방식(더하기 · 보통)은 그대로 둔다.
+  let picN = 0;
+  function blit(im, x, y, w, h, rot, a) {
+    const W = qz(w, .12), H = qz(h, .12), n = Math.round(rot / (Math.PI / 12)) % 24, R = n * Math.PI / 12, co = Math.abs(Math.cos(R)), si = Math.abs(Math.sin(R)), op = ctx.globalCompositeOperation;
+    bake(`a|${im.n ||= ++picN}|${W | 0}|${H | 0}|${n}`, x, y, W * co + H * si + 2, W * si + H * co + 2, a, (al, g) => { g.globalAlpha = al; if (n) g.rotate(R); g.drawImage(im, -W / 2, -H / 2, W, H); }, op);
+    ctx.globalCompositeOperation = op;
   }
   const flush = () => { bakes.clear(); bakePx = 0; };
   const FULL = { x: 0, y: 0, w: 1, h: 1 };
@@ -245,5 +255,5 @@ export function createFx(K) {
   // 펫 칸이 물어본다: 큰 장면 동안 작은 펫은 숨긴다 · 상대는 부푼다
   const hidden = who => !!U && U.mine && who === U.who && U.out < 0 && U.t > .04 && U.t < 1.06;
   const swell = who => U && !U.mine && who === U.who && U.out < 0 ? 1 + .28 * Math.sin(clamp(U.t / 1.2, 0, 1) * Math.PI * .85) : 1;
-  return { pace, bake, qz, flush, get bakePx() { return bakePx; }, ultIn, ultOut, update, dim, under, over, hero, hidden, swell, word: () => LOOK, get on() { return !!U; }, get solo() { return solo(); }, ink: el => (LOOK[el] || LOOK.star).ink, foeAura: who => U && !U.mine && who === U.who && U.out < 0 ? { el: U.el, t: U.t } : null, flame, bubbles, winIn, winUnder, winOver, get won() { return !!V; } };
+  return { pace, bake, blit, qz, flush, get bakePx() { return bakePx; }, ultIn, ultOut, update, dim, under, over, hero, hidden, swell, word: () => LOOK, get on() { return !!U; }, get solo() { return solo(); }, ink: el => (LOOK[el] || LOOK.star).ink, foeAura: who => U && !U.mine && who === U.who && U.out < 0 ? { el: U.el, t: U.t } : null, flame, bubbles, winIn, winUnder, winOver, get won() { return !!V; } };
 }

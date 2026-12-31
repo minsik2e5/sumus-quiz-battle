@@ -9,7 +9,7 @@ import { coinShower, countUp } from './celebrate.js';
 import { ELEMENTS, fxLite } from './battle-fx.js';
 import { ARENA, BEATS, INPUT, ROLE, DIR16, SK2, ZONES_MAX, TREE, createArena, fighter, dirCode, aimCode, petTree, cleanTree, EL_SKILLS } from './arena-rules.js';
 import { ARENA_ART } from './arena-art.js';
-import { uiGroup, loadArt, artUrl } from './arena-ui-art.js';
+import { uiGroup, loadArt, artUrl, warmBitmap } from './arena-ui-art.js';
 import { openLive, liveClick, closeLive, keepReplay } from './arena-live.js';
 // V13.236 연습장(arena-practice.js) · 경기장 꾸미기(arena-deco.js). 화면만 붙이는 곳은 decoStage · decoMount · decoWin 세 군데.
 import { practiceClick, closePractice } from './arena-practice.js';
@@ -159,7 +159,7 @@ function setIco(btn, name) {
   });
 }
 // 경기장 바닥 그림(한 장 100~190KB)은 이번 판 것만 VS 화면 동안 미리 받는다.
-const warmFloor = name => { loadArt(`floor-${name}`); uiGroup(app(), 'battle'); };
+const warmFloor = name => { loadArt(`floor-${name}`).then(ok => ok && warmBitmap(artUrl(`floor-${name}`))); uiGroup(app(), 'battle'); };
 function artGuard() { root()?.querySelectorAll('img[data-ar-art]').forEach(img => { img.removeAttribute('data-ar-art'); img.onerror = () => img.remove(); if (img.complete && !img.naturalWidth) img.remove(); }); }
 function closeAll() {
   if (!R) return;

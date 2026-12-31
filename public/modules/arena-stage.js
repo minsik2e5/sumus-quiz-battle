@@ -14,7 +14,7 @@
 //     내려간 단계는 이 폰에 7일 기억해 다음 판은 그 단계로 시작한다.
 //   - 연출 시간: 히트스톱은 연출 시간만 멈추고(틱 · 규칙은 그대로), 마지막 한 방 느린 동작은 연출만 0.35배.
 import { ELEMENTS } from './battle-fx.js';
-import { artBitmap } from './arena-ui-art.js';
+import { artBitmap, takeBitmap } from './arena-ui-art.js';
 import { createFxArt } from './arena-fx-art.js';
 import { createFx } from './arena-ult.js';
 import { ARENA_ART } from './arena-art.js';
@@ -31,7 +31,7 @@ export const POOL_MAX = { bits: 160, sparks: 320, glows: 300, smoke: 96, debris:
 // 큰 효과 24(저사양 20) · 고리 18 · 숫자 24 · 글자 12 · 잔상 8 — 구성안 7-1 렉 예산 안(넘으면 가장 오래된 것부터 버림).
 export const LIST_MAX = { fx: 24, rings: 18, nums: 24, texts: 12, ghosts: 8 };
 export const SCAR_CAP = 36;
-const TIER_KEY = 'sumus-arena-tier', TIER_DAYS = 7, TIER_CHECK_MS = 1000, SLOW_MS = 20;
+const TIER_KEY = 'sumus-arena-tier2', TIER_DAYS = 7, TIER_CHECK_MS = 1000, SLOW_MS = 20;
 // V13.240 ②단계: 경기장(#ar-field)이 화면 전체라 캔버스도 경기장과 같은 크기(여백 없음). 위 HUD · 아래 버튼은 그 위에 겹친다.
 const PAD = { l: 0, t: 0, r: 0, b: 0 };
 // V13.240 위에서 비스듬히 내려다보는 시점 · 카메라(구성안 3-1 · 3-2).
@@ -176,7 +176,7 @@ export function createStage(field, host) {
     let e = imgs.get(src);
     if (!e) {
       e = { img: null, ok: false, wait: [] }; imgs.set(src, e);
-      artBitmap(src)
+      (takeBitmap(src) || artBitmap(src))
         .then(b => { if (dead) { b.close(); return; } e.img = b; e.ok = true; for (const f of e.wait.splice(0)) f(); })
         .catch(() => { e.bad = true; e.wait.length = 0; });
     }
@@ -196,8 +196,10 @@ export function createStage(field, host) {
   const mat = {}, tintCache = new Map(); let fxArt = null;
   for (const [k, [, size, draw]] of Object.entries(MATS)) { const c = mk(size, size); draw(c.getContext('2d')); mat[k] = c; }
   // V13.283 재료 그림은 한 프레임에 하나씩만 바꾸고(matStep), 찍는 크기에 맞춰 줄여 둔다 — 512px 원본을 매번 줄여 찍지 않는다.
+  //   V13.286 그림 풀기는 다른 줄에서(ImageBitmap), 다듬고 나면 바로 버린다. 안 되는 브라우저는 예전처럼.
+  const matImg = (src, fn) => typeof createImageBitmap === 'function' ? artBitmap(src).then(b => dead ? b.close() : fn(b)).catch(() => {}) : whenImg(src, fn);
   const MAT_MAX = { glow: 96, smoke: 128, dust: 160 }, matQ = [];
-  for (const k of Object.keys(MATS)) if (ARENA_ART.has('mat-' + k)) whenImg(`/assets/arena/mat-${k}.webp`, im => matQ.push([k, im]));
+  for (const k of Object.keys(MATS)) if (ARENA_ART.has('mat-' + k)) matImg(`/assets/arena/mat-${k}.webp`, im => matQ.push([k, im]));
   function matStep() {
     if (!matQ.length) return false;
     const [k, im] = matQ.shift(), q = Math.min(1, (MAT_MAX[k] || 256) / Math.max(im.width, im.height)), w = Math.round(im.width * q), h = Math.round(im.height * q);
@@ -217,7 +219,7 @@ export function createStage(field, host) {
     c.getContext('2d').drawImage(from, 0, 0, fw, fh, 0, 0, w, h);
     // 그 재료로 만든 색 그림만 버린다(전에는 전부 버려 미리 만든 것이 헛일이었다).
     { const B = inkBox(c); if (B) c.nb = { x: B.x / w, y: B.y / h, w: B.w / w, h: B.h / h }; }
-    mat[k] = c; FX.flush(); for (const key of [...tintCache.keys()]) if (key.startsWith(k + '|')) tintCache.delete(key); bitSpr.clear(); fxArt?.clear();
+    mat[k] = c; FX.flush(); for (const key of [...tintCache.keys()]) if (key.startsWith(k + '|')) tintCache.delete(key); bitSpr.clear(); fxArt?.clear(); im.close?.();
     return true;
   }
   // V13.286 필살기 큰 장면에 크게 찍는 재료(내 펫 속성 것만, 품질 '중간' 이상): 512px 그대로 한 벌. 내 펫이 나올 때 뒤에서 만든다.
@@ -412,7 +414,6 @@ export function createStage(field, host) {
   }
   // 펫 그림 한 장: 보일 크기로 줄이고 얇은 팀 색 빛을 둘레에 한 겹(굵은 테두리 대신). ref: 기본 그림 — 자세 그림은 몸 크기 · 발 자리를 여기에 맞춘다.
   // 두 걸음(줄이기 → 테두리 · 합치기)으로 나뉜다: 한 프레임에 한 걸음만 하면 느린 폰에서도 끊기지 않는다.
-  function sprites(im, px, color, ref = null) { const g = spriteSteps(im, px, color, ref); let o; do o = g.next(); while (!o.done); return o.value; }
   function* spriteSteps(im, px, color, ref = null, bits = null) {
     const pic = bits?.pic || im; if (bits) bodyBox(im, pic); // 몸 칸은 풀린 김에 재 둔다(자세 그림이 기준으로 쓴다)
     const n = Math.round(px * SPR_PAD), body = mk(n, n), g = body.getContext('2d'); let k = 1, dx = 0, dy = 0;
@@ -427,7 +428,6 @@ export function createStage(field, host) {
   const rimOf = team => `rgb(${TEAM_RGB[team] || TEAM_RGB.foe})`;
   // 같은 판에서 같은 펫 · 자세는 한 번만 만든다(교체 때 다시 만들지 않는다).
   const sprCache = new Map();
-  function sprOf(im, px, color, ref) { const key = `${im.src}|${px}|${color}`; let o = sprCache.get(key); if (!o) sprCache.set(key, o = sprites(im, px, color, ref)); return o; }
   const sprAny = (src, color) => { for (const [k, o] of sprCache) if (k.startsWith(src + '|') && k.endsWith('|' + color)) return o; return null; };
   const sprDrop = (src, color, px) => { for (const k of sprCache.keys()) if (k.startsWith(src + '|') && k.endsWith('|' + color) && k !== `${src}|${px}|${color}`) sprCache.delete(k); };
   // 그림 풀기(디코드)를 화면을 막지 않게: 파일을 다른 줄에서 푼 그림(ImageBitmap). 안 되는 브라우저는 null(예전처럼 그 자리에서).
@@ -441,8 +441,9 @@ export function createStage(field, host) {
     const px = Math.round(p.sz * S * SPR_K), color = rimOf(p.team);
     // 품질 단계가 바뀌면 다른 크기로 만들어 둔 그림을 먼저 쓰고, 알맞은 크기는 뒤에서 만들어 바꿔 끼운다(교체 · 단계 변경 순간에 멈추지 않게).
     const img = p.img, old = img && !sprCache.has(`${img.src}|${px}|${color}`) && sprAny(img.src, color);
-    p.spr = img ? old || sprOf(img, px, color) : null;
-    if (old) sprSoon(img, px, color, null, o => { sprDrop(img.src, color, px); if (p.img === img) p.spr = o; });
+    const ready = img && sprCache.get(`${img.src}|${px}|${color}`);
+    p.spr = ready || old || (img && p.spr) || null;
+    if (img && !ready) sprSoon(img, px, color, null, o => { sprDrop(img.src, color, px); if (p.img === img) p.spr = o; });
     if (p.dummy && !p.img) p.dummySpr = dummySprite(px);
     // 자세 그림은 한 장씩 뒤이어(품질 단계가 바뀔 때 한 프레임에 몰리지 않게). 그동안은 예전 크기 그림을 그대로 쓴다.
     if (p.img) for (const k of Object.keys(p.poseImg)) poseSoon(p, k);
@@ -462,7 +463,7 @@ export function createStage(field, host) {
     const sz = Math.round(FX.qz(sz0, .035)), foot = foot0 * sz / sz0;
     const q = (v, n) => Math.round(v * n) / n, L = lite(), R = q(rot, L ? 9 : 14), X = q(kx, L ? 14 : 24), Y = q(ky, L ? 14 : 24), w = sz * SPR_PAD, B = c.box, k = w / c.width, f = flip ? -1 : 1;
     const bx = B ? (B.x + B.w / 2) * k - w / 2 : 0, by = (B ? (B.y + B.h / 2) * k - w / 2 : 0) - foot, bw = B ? B.w * k : w, bh = B ? B.h * k : w, co = Math.cos(R), si = Math.sin(R), dx = bx * f * X, dy = by * Y, ox = dx * co - dy * si, oy = dx * si + dy * co;
-    FX.bake(`p|${c.n ||= ++sprN}|${sz}|${R}|${X}|${Y}|${f}`, x + ox, y + oy, Math.abs(bw * X * co) + Math.abs(bh * Y * si) + 4, Math.abs(bh * Y * co) + Math.abs(bw * X * si) + 4, a, (al, g) => { g.translate(-ox, -oy); g.rotate(R); g.scale(X * f, Y); g.translate(0, -foot); g.globalAlpha = al; drawSpr(c, sz, g); });
+    FX.bake(`p|${c.n ||= ++sprN}|${sz}|${R}|${X}|${Y}|${f}`, x + ox, y + oy, Math.abs(bw * X * co) + Math.abs(bh * Y * si) + 4, Math.abs(bh * Y * co) + Math.abs(bw * X * si) + 4, a, (al, g) => { g.translate(-ox, -oy); g.rotate(R); g.scale(X * f, Y); g.translate(0, -foot); g.globalAlpha = al; drawSpr(c, sz, g); }, 'source-over', lens);
   }
   function inkBox(c) {
     const n = 64, t = mk(n, n), g = t.getContext('2d', { willReadFrequently: true }); g.drawImage(c, 0, 0, n, n);
@@ -694,7 +695,7 @@ export function createStage(field, host) {
   const FX = createFx({ low: () => T.scale < 2, still: () => reduced(), ctx, mat, big: k => bigMat.get(k) || null, tint, view, pets, lite, artReady, glowAt, mult: () => T.mult,
     spark2: (x, y, vx, vy, life, s, el) => { if (sp2.length < 40) sp2.push({ x, y, vx, vy, life, s, el, t: 0 }); }, size: () => ({ W, H, S, U, inset, tilt: VIEW.tilt }) });
   /* ---------- 사건 연출(지금 DOM 효과 1:1) ---------- */
-  fxArt = createFxArt({ ctx, mat, mk, tint, pal, rgb: hexRgb, scale: () => S, lite, addFx, addRing, addSparks, addGlow, addSmoke, addDebris, addBit, art: n => artReady(n), tilt: VIEW.tilt, dim: () => { if (!still) dimEl?.animate?.([{ opacity: 0 }, { opacity: 1, offset: .12 }, { opacity: 1, offset: .6 }, { opacity: 0 }], { duration: 950 }); }, stamp: (k, at, w, h, a) => stamp(k, at.x, at.y, w, h, k === 'leaf' || k === 'petal' ? rnd() * TAU : rr(-.5, .5), a, k === 'crater' ? 2 : 1) });
+  fxArt = createFxArt({ blit: FX.blit, ctx, mat, mk, tint, pal, rgb: hexRgb, scale: () => S, lite, addFx, addRing, addSparks, addGlow, addSmoke, addDebris, addBit, art: n => artReady(n), tilt: VIEW.tilt, dim: () => { if (!still) dimEl?.animate?.([{ opacity: 0 }, { opacity: 1, offset: .12 }, { opacity: 1, offset: .6 }, { opacity: 0 }], { duration: 950 }); }, stamp: (k, at, w, h, a) => stamp(k, at.x, at.y, w, h, k === 'leaf' || k === 'petal' ? rnd() * TAU : rr(-.5, .5), a, k === 'crater' ? 2 : 1) });
   const api = {
     stats, get tier() { return tier; },
     px: (x, y) => ({ x: x / 100 * GW, y: y / 100 * GH }),
@@ -957,13 +958,14 @@ export function createStage(field, host) {
 
   /* ---------- 그리기 ---------- */
   let frameLog = [], lastTierCheck = 0;
-  function render(now, f) {
+  const lens = { a: 1, b: 0, c: 0, d: 1, e: 0, f: 0 }; // 이번 프레임의 카메라 배율 · 자리
+  function render(now, f, resting = false) {
     if (dead) return;
     if (!cvs.isConnected) return destroy();
     if (f != null) frac = f;
     drawnAt = now;
     const dt = last ? clamp((now - last) / 1000, 0, .1) : 0; last = now;
-    if (dt) { frameLog.push(dt * 1000); FX.pace(dt * 1000); }
+    if (dt && !resting) { frameLog.push(dt * 1000); FX.pace(dt * 1000); } // 카운트다운 · 끝(1초 20장)의 간격은 세지 않는다: 빠른 폰도 느리다고 잘못 보게 된다
     if (now - lastTierCheck > TIER_CHECK_MS) { lastTierCheck = now; autoTier(); }
     const fdt = stopT > 0 ? 0 : slowT > 0 ? dt * .35 : dt;
     stopT = Math.max(0, stopT - dt); slowT = Math.max(0, slowT - dt); freezeT = Math.max(0, freezeT - dt);
@@ -982,7 +984,8 @@ export function createStage(field, host) {
     const amp = cam.trauma * cam.trauma * SHAKE_MAX;
     view.sx = amp ? amp * (Math.sin(view.t * 47) + .55 * Math.sin(view.t * 83 + 1.3)) / 1.55 : 0;
     view.sy = amp ? amp * (Math.sin(view.t * 59 + .7) + .55 * Math.sin(view.t * 71 + 2.1)) / 1.55 : 0;
-    const base = () => ctx.setTransform(S * view.k, 0, 0, S * view.k, S * (PAD.l + view.ox + view.sx), S * (PAD.t + view.oy + view.sy));
+    Object.assign(lens, { a: S * view.k, d: S * view.k, e: S * (PAD.l + view.ox + view.sx), f: S * (PAD.t + view.oy + view.sy) });
+    const base = () => ctx.setTransform(lens.a, 0, 0, lens.d, lens.e, lens.f);
     // 바닥 층: transform만(값이 바뀐 때만 쓴다) · 자국이 바뀌었으면 0.1초에 한 번까지 다시 합친다.
     if (world) {
       // 렉 방지: 1px · 0.004배 단위로 반올림해 같은 값이면 쓰지 않는다(쓸 때마다 스타일 계산 · 합성). 캔버스와 어긋남은 0.5px 안.
@@ -1156,7 +1159,7 @@ export function createStage(field, host) {
         // 원은 규칙 자리(x, y)에 그대로 둔다: 찌르기 · 밀려남은 그림만 움직이는 것이라 맞는 자리가 헷갈리지 않게.
         const F = footSpr(rgb), R = BODY_U * U, sh = 1 - hop / sz * 1.6;
         const plain = lite() && !(b.slide > 0); // 가벼운 단계: 그림자까지 한 장으로
-        FX.bake(`foot|${rgb}|${+plain}`, x, y, F.w, F.h, alpha, (al, g) => { g.globalAlpha = al; g.drawImage(F, -F.w / 2, -F.h / 2, F.w, F.h); if (plain) { g.globalAlpha = .36 * al; g.fillStyle = '#0b1020'; g.beginPath(); g.ellipse(0, 0, R * .8, R * .8 * VIEW.tilt, 0, 0, TAU); g.fill(); } });
+        FX.bake(`foot|${rgb}|${+plain}`, x, y, F.w, F.h, alpha, (al, g) => { g.globalAlpha = al; g.drawImage(F, -F.w / 2, -F.h / 2, F.w, F.h); if (plain) { g.globalAlpha = .36 * al; g.fillStyle = '#0b1020'; g.beginPath(); g.ellipse(0, 0, R * .8, R * .8 * VIEW.tilt, 0, 0, TAU); g.fill(); } }, 'source-over', lens);
         if (!plain) { ctx.globalAlpha = alpha * .36; ctx.fillStyle = b.slide > 0 ? '#bae6fd' : '#0b1020'; ctx.beginPath(); ctx.ellipse(x, y, R * .8 * sh, R * .8 * sh * VIEW.tilt, 0, 0, TAU); ctx.fill(); }
         const au = FX.foeAura(who); if (au) { ctx.save(); ctx.translate(x, fy); const k = Math.min(1, au.t / .3); if (au.el === 'flame') for (let i = 0; i < 7; i++) { const g = Math.PI + i / 6 * Math.PI; FX.flame(Math.cos(g) * sz * .5, Math.sin(g) * sz * .16, sz * .36, sz * (.75 + .3 * Math.sin(i * 3)) * k, tt, i, .95); } else if (au.el === 'toxic') FX.bubbles(sz * .6, tt, 8, sz * .9, 3); else if (T.glow) { ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = .7 * k; ctx.drawImage(tint('glow', RGB[au.el] || RGB.star), -sz, -sz * 1.3, sz * 2, sz * 2); } ctx.restore(); }
       }
@@ -1237,7 +1240,7 @@ export function createStage(field, host) {
     // 방금 깎인 만큼은 희게 남았다가 뒤늦게 줄어든다(얼마나 맞았는지 보이게).
     if (p.hpLag == null || p.hpLag < p.hpShow || p.lagIdx !== b.idx) { p.hpLag = p.hpShow; p.lagIdx = b.idx; p.lagT = 0; } else if (p.hpLag - r > .004) { p.lagT += 1 / 60; if (p.lagT > .35) p.hpLag = Math.max(r, p.hpLag - .012); } else p.lagT = 0;
     if (p.hpLag > p.hpShow + .004) { ctx.fillStyle = '#fff7ed'; roundRect(X, Y, w * clamp(p.hpLag, 0, 1), h, 4.5); ctx.fill(); }
-    if (p.hpShow > 0) { const gr = ctx.createLinearGradient(X, 0, X + w, 0); gr.addColorStop(0, col[0]); gr.addColorStop(1, col[1]); ctx.fillStyle = gr; roundRect(X, Y, w * clamp(p.hpShow, 0, 1), h, 4.5); ctx.fill(); }
+    if (p.hpShow > 0) { let gr = col[0]; if (!lite()) { gr = ctx.createLinearGradient(X, 0, X + w, 0); gr.addColorStop(0, col[0]); gr.addColorStop(1, col[1]); } ctx.fillStyle = gr; roundRect(X, Y, w * clamp(p.hpShow, 0, 1), h, 4.5); ctx.fill(); }
     if (sh > 0) { ctx.fillStyle = 'rgba(214,240,255,.85)'; roundRect(X, Y, w * sh, h, 4.5); ctx.fill(); }
   }
   // 내 펫이 바라보는 쪽 화살표(발밑에서 50px)
@@ -1270,9 +1273,9 @@ export function createStage(field, host) {
   }
   const SHOT_ART = { boulder: 'fx-boulder', spear: 'fx-ice-spear', clone: 'fx-clone' };
   function drawShots(sc, now) {
-    const tt = now / 1000, m = ctx.getTransform();
+    const tt = now / 1000, m = ctx.getTransform(), st = lite() ? 10 : 5; // 느린 단계는 각도를 10도씩 묶어 구워 둔 투사체를 더 자주 다시 쓴다
     for (const s of sc.cur.shots || []) {
-      const x = s.x / 100 * GW, y = s.y / 100 * GH, d = s.r * 2 / 100 * GW + 6, ang = Math.round(Math.atan2(s.vy * GH, s.vx * GW) * 180 / Math.PI / 5) * 5 * Math.PI / 180 || 0;
+      const x = s.x / 100 * GW, y = s.y / 100 * GH, d = s.r * 2 / 100 * GW + 6, ang = Math.round(Math.atan2(s.vy * GH, s.vx * GW) * 180 / Math.PI / st) * st * Math.PI / 180 || 0;
       const art = s.id ? artReady(SHOT_ART[s.id]) : null;
       if (!s.id) { fxArt.shot(x, y, d, ang, s.el, s.kind === 'skill', tt, s.from === 'foe', m); continue; }
       ctx.save(); ctx.translate(x, y);
@@ -1409,7 +1412,9 @@ export function createStage(field, host) {
     const hard = slow > .3 && (tier > 1 || lastHard), mild = tier > 1 && slow > .15 && lastMild; lastMild = slow > .15; lastHard = slow > .3;
     // 필살기 장면 도중에는 바꾸지 않는다(그림을 다시 만드느라 더 끊긴다). 그동안은 FX가 스스로 가벼운 그리기로 바꾼다(FX.pace).
     if (FX.on) return;
-    if (auto && (hard || mild) && tier > 0 && stats.frames > 60 && log.length >= 15) { lastMild = false; setTier(Math.max(0, tier - (slow > .5 && tier > 2 ? 2 : 1))); }
+    // 판이 뜨는 첫 1초에 다섯에 하나 넘게 밀리면(빠른 폰은 5%쯤, 느린 폰은 25% 안팎) 싸움이 시작되기 전에 내려 둔다(싸움 도중에 바꾸면 그 순간이 끊긴다).
+    const early = !stats.fightAt && slow > .22 && log.length >= 10;
+    if (auto && tier > 0 && (early || ((hard || mild) && stats.frames > 60 && log.length >= 15))) { lastMild = false; setTier(Math.max(0, tier - ((early || slow > .5) && tier > 2 ? 2 : 1))); }
   }
   function setTier(t) {
     tier = t; T = TIERS[t]; stats.tier = t; stats.tierLog.push(`${Math.round(performance.now() / 1000)}s→${t}`);
@@ -1420,10 +1425,14 @@ export function createStage(field, host) {
   api.setTier = t => { auto = false; setTier(clamp(t | 0, 0, 3)); };
 
   /* ---------- 고리: 아레나 loop가 그리지 않는 동안(카운트다운 · 멈춤 · 끝)만 스스로 그린다 ---------- */
+  //   그동안의 빠르기는 '그린 바로 다음 화면이 늦었나'로 잰다 → 느린 폰은 싸움이 시작되기 전에 단계가 내려간다.
+  let idleAt = 0, idleDrew = false;
   function idle(now) {
     if (dead) return;
     raf = requestAnimationFrame(idle);
-    if (now - drawnAt > 40) render(now);
+    if (idleDrew && now - idleAt < 400) frameLog.push(now - idleAt);
+    idleAt = now; idleDrew = now - drawnAt > 40;
+    if (idleDrew) render(now, null, true);
   }
   function destroy() { if (dead) return; dead = true; clearTimeout(jobT); clearTimeout(floorT); jobs.length = later.length = 0; host.backdrop?.(true); cancelAnimationFrame(raf); removeEventListener('resize', onResize); pets.clear(); for (const e of imgs.values()) e.img?.close?.(); imgs.clear(); }
   const onResize = () => resize();
