@@ -123,6 +123,7 @@ import { runTeacherExamsChecks } from './teacher-exams-check.mjs'; // V13.264 �
 import { runNetworkControlChecks } from './network-controls-check.mjs'; // V13.265 연결 · 조작 고침
 import { runTeacherStartChecks } from './teacher-start-check.mjs'; // V13.276 초대 카드 · 첫 로그인 안내
 import { runRewardShowChecks } from './reward-show-check.mjs'; // V13.280 레벨업 · 부화 · 진화 · 만점 연출
+import { runHabitatChecks } from './habitat-check.mjs'; // V13.281 펫이 사는 곳(홈 카드 · 내 펫 · 도감 배경)
 import { runScreenScenesChecks } from './screen-scenes-check.mjs'; // V13.282 화면 배경 그림
 import { runLeadChecks } from './lead-check.mjs'; // V13.275 초등 책임 · 초등 단어장 · 옮기기 요청
 import { runElementaryChecks } from './elementary-check.mjs'; // V13.262 초등부 · 예비중1 · 중1
@@ -1662,6 +1663,7 @@ await runListenChecks(assert); // V13.269 듣기
 await runContrastChecks(assert); // V13.271 흐린 글씨
 await runScreenChoiceChecks(assert, expectStatus); // V13.272 화면 고르기
 await runRewardShowChecks(assert); // V13.280 레벨업 · 부화 · 진화 · 만점 연출
+runHabitatChecks(assert); // V13.281 펫이 사는 곳(홈 카드 · 내 펫 · 도감 배경)
 await runScreenScenesChecks(assert); // V13.282 화면 배경 그림
 await runArenaChecks(assert);
 runMockBookCleanChecks(assert);
