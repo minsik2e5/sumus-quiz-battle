@@ -4,7 +4,7 @@ import { playSound, unlockSound, preloadSound } from './sound.js';
 import { coinShower } from './celebrate.js';
 import { petDisplayName, petJosa } from './pet-moments.js';
 import { gradeOfClass } from './school-classes.js';
-import { SUDOKU, LEVELS, boxShape, peersOf, conflicts, remaining, isDone, dailyLevel, sudokuTime } from './sudoku-rules.js';
+import { SUDOKU, LEVELS, boxShape, peersOf, conflicts, remaining, isDone, dailyLevel, sudokuTime, slipped, grazed } from './sudoku-rules.js';
 import { nextCell, walk, explain, unitsOf, unitName, josa } from './sudoku-logic.js';
 import { LESSON } from './sudoku-lesson.js';
 import { SUDOKU_SFX, sound, pop, wipe, shake, hop, reveal, fly, rise, stampIn, petSrc, reduced } from './sudoku-show.js';
@@ -19,7 +19,7 @@ import { draw, homeView, startLabel, recordsView, boardView, resultView } from '
 const PREFIX = 'sumus-sudoku:';
 const SET_KEY = 'sumus-sudoku-set';
 const UNDO_MAX = 200;
-const HOLD_MS = 380;                // 길게 누르면 메모
+const HOLD_MS = 600;                // 길게 누르면 메모(V13.270: 380이면 천천히 누른 숫자가 메모가 됐다)
 const IDLE_MS = 45000;              // 이만큼 가만히 있으면 펫이 힌트를 권한다(한 판에 두 번까지)
 let W = null;                       // 화면: { A, exit, view, level, codes, … }
 let G = null;                       // 하고 있는 판
@@ -288,7 +288,7 @@ function note(d, cells = G.multi.size > 1 ? [...G.multi] : [G.sel]) {
 function put(d, c = G?.sel) {
   if (!active()) return;
   if (c < 0) return toast('칸을 먼저 골라 주세요.');
-  if (G.memo || G.multi.size > 1) return note(d);
+  if (G.memo || G.multi.size > 1) { if (!G.memo) say('여러 칸이라 메모로 적었어요. 숫자를 넣으려면 한 칸만 눌러 주세요.'); return note(d); }
   if (locked(c)) return shake(G.cells[c]);
   if (G.mode === 'lesson' && !lessonPut(d, c)) return;
   if (G.values[c] === d) return erase(c);
@@ -609,41 +609,59 @@ async function board(back = 0) {
 
 /* ---------- 입력 ---------- */
 // 손가락: 칸은 누르는 순간 고른다(기다림 없음). 칸 먼저일 때 밀면 여러 칸, 숫자(또는 숫자 먼저일 때 칸)를 길게 누르면 메모.
-function hold(kind, value) { const p = press; p.timer = setTimeout(() => { if (press !== p || !active()) return; p.long = true; if (kind === 'key') { if (G.sel >= 0) note(value); } else note(G.held, [value]); }, HOLD_MS); }
+function hold(kind, value) { const p = press; p.timer = setTimeout(() => { if (press !== p || !active()) return; p.long = true; const was = G.undo.at(-1); if (kind === 'key') { if (G.sel >= 0) note(value); } else note(G.held, [value]); if (G.mode !== 'lesson' && G.undo.at(-1) !== was) say('길게 눌러서 메모로 적었어요.'); }, HOLD_MS); }
 function onDown(e) {
+  if (W) W.last = null;
   if (!active() || e.button) return;
   const b = e.target.closest('[data-c],[data-d]'); if (!b) return;
   clearTimeout(press?.timer);
   const byDigit = W.set.first === 'digit' && G.mode !== 'lesson';
-  if (b.dataset.d) { press = { key: Number(b.dataset.d) }; if (!byDigit) hold('key', press.key); return; }
-  const c = Number(b.dataset.c); press = { cell: c };
-  if (byDigit && G.held) { if (G.held > 0) hold('cell', c); return; }
+  if (b.dataset.d) { press = W.last = { key: Number(b.dataset.d), x: e.clientX, y: e.clientY }; if (!byDigit) hold('key', press.key); return; }
+  const c = Number(b.dataset.c); press = W.last = { cell: c };
+  if (byDigit && G.held) { Object.assign(press, { fill: true, x: e.clientX, y: e.clientY, w: b.getBoundingClientRect().width }); if (G.held > 0) hold('cell', c); return; }
   if (b.hasPointerCapture?.(e.pointerId)) b.releasePointerCapture(e.pointerId);
-  select(c); press.drag = G.mode !== 'lesson';
+  select(c); Object.assign(press, { drag: G.mode !== 'lesson', x: e.clientX, y: e.clientY, at: Date.now(), w: G.cells[c].getBoundingClientRect().width });
 }
 function onMove(e) {
   if (!press?.drag || !active()) return;
+  // 손가락은 누르는 동안 조금 미끄러진다. 칸 경계 가까이에서 옆 칸을 스친 것은 여러 칸 고르기가 아니다.
+  if (!press.moved && slipped(e.clientX - press.x, e.clientY - press.y, press.w)) return;
   const el = document.elementFromPoint(e.clientX, e.clientY)?.closest?.('#sd-board [data-c]'); if (!el) return;
   const c = Number(el.dataset.c);
   if (c === press.cell && !press.moved) return;
   if (G.multi.has(c)) return;
   press.moved = true; G.multi.add(c); G.sel = c; paint();
 }
-function onUp() { if (!press) return; clearTimeout(press.timer); if (press.moved && G) say(`${G.multi.size}칸을 골랐어요. 숫자를 누르면 함께 메모해요.`); const p = press; setTimeout(() => { if (press === p) press = null; }, 60); }
+function onUp(e) {
+  if (!press) return;
+  clearTimeout(press.timer);
+  // 숫자는 손을 떼는 순간 넣는다: 판을 빠르게 민 바로 다음에는 브라우저가 첫 click을 삼킨다. 뒤따라 오는 click은 onClick이 건너뛴다.
+  if (e?.type === 'pointerup' && press.key && (press.long || Math.hypot(e.clientX - press.x, e.clientY - press.y) < 30)) { press.done = true; if (!press.long) { unlockSound(); keyTap(press.key); } }
+  // 숫자 먼저: 손가락이 조금 미끄러지면 브라우저가 click을 안 보낸다. 칸도 손을 떼는 순간 채운다.
+  if (e?.type === 'pointerup' && press.fill && !press.long && slipped(e.clientX - press.x, e.clientY - press.y, press.w)) { press.done = true; unlockSound(); fillHeld(press.cell); }
+  if (press.moved && G && grazed(G.multi.size, Date.now() - press.at)) { press.moved = false; if (active()) select(press.cell); } if (press.moved && G) say(`${G.multi.size}칸을 골랐어요. 숫자를 누르면 함께 메모해요.`); const p = press; setTimeout(() => { if (press === p) press = null; }, 60);
+}
+function keyTap(d) {
+  if (!active()) return;
+  if (W.set.first === 'digit' && G.mode !== 'lesson') { G.held = G.held === d ? 0 : d; G.multi = new Set(); sound.put(d); return paint(); }
+  put(d);
+}
+function fillHeld(c) { if (!active() || !G.held) return; G.sel = c; G.multi = new Set([c]); return G.held < 0 ? erase(c) : put(G.held, c); }
 function onClick(event) {
   const b = event.target.closest('[data-sd]');
   if (!b || b.disabled || !W) return;
   unlockSound();
-  const d = b.dataset, p = press;
+  const d = b.dataset, p = event.detail ? W.last : null;   // 이 클릭을 만든 누르기(키보드 · 화면 낭독기는 detail 0)
   if (d.sd === 'cell') {
-    if (p?.long || p?.moved) return;
-    if (G?.held && W.set.first === 'digit' && active()) { const c = Number(d.c); G.sel = c; G.multi = new Set([c]); return G.held < 0 ? erase(c) : put(G.held, c); }
-    return select(Number(d.c));
+    if (p?.long || p?.moved || p?.done) return;
+    // 누르다 살짝 미끄러지면 click은 옆 칸에서 난다. 늘 처음 누른 칸을 쓴다.
+    const c = p?.cell ?? Number(d.c);
+    if (G?.held && W.set.first === 'digit' && active()) return fillHeld(c);
+    return p ? undefined : select(c);
   }
   if (d.sd === 'key') {
-    if (p?.long || !active()) return;
-    if (W.set.first === 'digit' && G.mode !== 'lesson') { G.held = G.held === Number(d.d) ? 0 : Number(d.d); G.multi = new Set(); sound.put(Number(d.d)); return paint(); }
-    return put(Number(d.d));
+    if (p?.long || p?.done) return;   // 손가락 · 마우스는 onUp에서 이미 넣었다
+    return keyTap(Number(d.d));
   }
   if (d.sd === 'erase') { if (W.set.first === 'digit' && active() && G.mode !== 'lesson') { G.held = G.held < 0 ? 0 : -1; return paint(); } return erase(); }
   if (d.sd === 'undo') return undo();

@@ -3,7 +3,7 @@
 import { readFileSync, statSync } from 'node:fs';
 import { SOUND_KEYS } from '../public/modules/sound.js';
 import { fileURLToPath } from 'node:url';
-import { SUDOKU, LEVELS, LEVEL_KEYS, conflicts, remaining, isDone, isElementary, dailyLevel, sudokuTime, peersOf, noteRate } from '../public/modules/sudoku-rules.js';
+import { SUDOKU, LEVELS, LEVEL_KEYS, conflicts, remaining, isDone, isElementary, dailyLevel, sudokuTime, peersOf, noteRate, slipped, grazed } from '../public/modules/sudoku-rules.js';
 import { SUDOKU_BANK } from './sudoku-bank.mjs';
 import { solutions, humanSolve, gradePuzzle, openness, isSymmetric, parse, CLUES } from './sudoku-solve.mjs';
 import { walk, nextCell, explain, unitsOf, josa } from '../public/modules/sudoku-logic.js';
@@ -224,6 +224,9 @@ export async function runSudokuChecks(assert) {
     const frames = [...show.matchAll(/animate\([^;]*?\[(\{.*?\})\]/g)].map(m => m[1]).join(' ');
     assert(frames.length > 300 && [...frames.matchAll(/([a-zA-Z]+):/g)].every(m => ['transform', 'opacity', 'offset'].includes(m[1])) && show.includes('if (reduced()) return;') && show.includes('!reduced()') && show.includes('lowEnd()'), 'V13.268 움직임은 transform · opacity만, 움직임 줄이기면 안 하고, 저사양 폰은 상자 9장으로 줄인다');
     assert(ui.includes('aria-label="나가기"') && source('../public/modules/ui.js').includes('data-close aria-label="닫기"') && ui.includes('role="grid"') && ui.includes('event.shiftKey') && views.includes("startLabel") && css.includes('.goal:empty::after{content:"?"'), 'V13.268 나가기 · 닫기 이름, 판은 grid 역할, 키보드로 메모 · 여러 칸, 물음표로도 볼 칸을 알림');
+    // V13.270 미끄러진 손가락 · 천천히 누르기가 숫자 대신 메모가 되지 않는다.
+    assert(slipped(10, 0, 38) && slipped(-12, 20, 38) && !slipped(38, 0, 38) && !slipped(0, 45, 56) && grazed(2, 120) && !grazed(2, 400) && !grazed(3, 120), 'V13.270 손가락이 칸 크기의 3/4 안에서 미끄러지거나 두 칸을 잠깐 스치면 한 칸 누르기다');
+    assert(ui.includes('slipped(e.clientX - press.x, e.clientY - press.y, press.w)') && ui.includes('grazed(G.multi.size, Date.now() - press.at)') && Number(/HOLD_MS = (\d+)/.exec(ui)[1]) >= 550 && ui.includes('여러 칸이라 메모로 적었어요') && ui.includes('길게 눌러서 메모로 적었어요') && ui.includes("e?.type === 'pointerup' && press.key") && ui.includes('event.detail ? W.last : null') && ui.includes('p?.long || p?.done') && ui.includes('p?.cell ?? Number(d.c)') && ui.includes("e?.type === 'pointerup' && press.fill && !press.long && slipped("), 'V13.270 숫자는 손을 뗄 때 한 번만 넣고, 길게 누르기는 0.55초 이상, 메모가 되면 까닭을 알려 준다');
     assert(ui.includes("G.mode === 'lesson') return;") && !source('../public/modules/sudoku-lesson.js').includes('api('), 'V13.268 연습판은 저장 · 서버 요청 없음');
   }
 }
