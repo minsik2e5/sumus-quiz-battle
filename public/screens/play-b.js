@@ -1,13 +1,13 @@
 // V13.272 놀이터 B "표지 간판": 지금 큰 카드 4장 그대로, 위에 게임 표지를 비스듬히. 안쪽 목록은 표지 + 한 줄. 이 안을 고른 학생만 불러온다.
 import { esc, num, icon } from '../modules/ui.js';
 import { arcadeWords, wordsLabel } from '../modules/arcade-games.js';
-import { playgroundHtml as original, todayLeft, pgHeading, pgWallet, pgBack, pgSummary } from '../modules/playground-menu.js';
+import { playgroundHtml as original, todayLeft, pgHeading, pgWallet, pgBack } from '../modules/playground-menu.js';
 import { sum, img, games, duels, leftText } from './play-common.js';
 
 const sign = (view, title, line, left, keys) => `<button type="button" class="pb-card pb-${view}" data-pg="${view}"><span class="pb-sign n${keys.length}">${keys.map(k => `<i>${img(k)}</i>`).join('')}</span><span class="pb-foot"><span><h2>${title}</h2><small>${line}</small></span>${left == null ? '' : `<em>${leftText(left)}</em>`}<span class="study-hub-arrow">${icon('arrow')}</span></span></button>`;
 function hubB(A, o) {
   const r = A.data.rewards || {}, n = tab => sum(todayLeft(r, o.yabawi, tab));
-  return `${pgHeading('놀이터')}${pgWallet(o.balance)}${pgSummary('all', r, o)}<div class="pb-hub">
+  return `<div class="pb-top">${pgHeading('놀이터')}<span>${leftText(n('all'))}</span></div>${pgWallet(o.balance)}<div class="pb-hub">
     ${sign('arcade', '미니게임', '게임 9가지', n('arcade'), ['wall', 'reel', 'claw'])}
     ${sign('tajja', '코인 승부', o.yabawi ? '가위바위보 · 야바위' : '가위바위보', n('tajja'), o.yabawi ? ['rps', 'yabawi'] : ['rps'])}
     ${sign('shop', '상점', '코인 뽑기 · 알 상점', n('shop'), ['lucky', 'egg'])}

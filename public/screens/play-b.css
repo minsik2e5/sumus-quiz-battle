@@ -1,4 +1,5 @@
 /* V13.272 놀이터 B 표지 간판(이 안을 고른 학생만 받는다) */
+.pb-top{position:relative}.pb-top>span{position:absolute;right:0;top:50%;transform:translateY(-50%);padding:7px 14px;border-radius:99px;background:#087f5b;color:#fff;font-size:14px;font-weight:900}
 .pb-hub{display:grid;gap:16px;margin-top:18px}
 .pb-card{display:block;width:100%;padding:0;border:1px solid #e3e8ef;border-radius:28px;overflow:hidden;background:#fff;box-shadow:0 10px 26px rgba(16,24,40,.08);text-align:left;font:inherit;cursor:pointer;transition:transform .16s}
 .pb-sign{position:relative;display:flex;height:132px;gap:5px;overflow:hidden;margin:0 -22px;background:#fff}

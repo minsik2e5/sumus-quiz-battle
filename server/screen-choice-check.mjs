@@ -81,6 +81,7 @@ export async function runScreenChoiceChecks(assert, expectStatus) {
   {
     const sw = source('../public/sw.js'), menu = source('../public/modules/playground-menu.js'), arcade = source('../public/modules/arcade.js'), common = source('../public/modules/screen-choice.js');
     assert(!sw.includes('"/screens/') && !/from '[^']*screens\//.test(menu + arcade + common + source('../public/app.js')) && arcade.includes("a: '/screens/play-a.js', b: '/screens/play-b.js'"), 'V13.272 A · B 파일은 미리 받지 않고 고른 학생만 받는다');
+    assert([source('../public/screens/play-a.js'), source('../public/screens/play-b.js')].every(x => !x.includes('pgSummary') && !x.includes('pg-today') && x.includes("leftText(n('all'))")), 'V13.272 A · B에는 초록 요약 카드 대신 제목 옆 작은 남은 판 표시만 있다');
     assert(!/play-b/.test(source('../public/screens/play-a.js')) && !/play-a/.test(source('../public/screens/play-b.js')) && !/transition:(?!transform|none)|@keyframes/.test(source('../public/screens/play-a.css') + source('../public/screens/play-b.css')), 'V13.272 안끼리 서로 쓰지 않는다(하나씩 지울 수 있다) · 움직임은 transform만');
     const A = { data: { server_time: T + 4 * DAY, profile: { role: 'student', screens: { play: { v: 'o', at: T, n: 0 } } } } };
     registerScreen('play', { title: '놀이터', names: { o: '원래', a: 'A', b: 'B' }, shots: {}, views: {} });

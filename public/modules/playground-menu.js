@@ -62,7 +62,7 @@ export const pgWallet = balance => `<button type="button" class="arcade-wallet" 
 
 // 탭 요약 카드: 학습의 '오늘의 추천 학습' 자리. 왼쪽에 탭 아이콘, 그 탭 게임만 센 남은 판.
 const SUMMARY = { all: ['menu-arcade', '🎮', '오늘의 놀이터'], arcade: ['menu-arcade', '🎮', '오늘의 미니게임'], tajja: ['menu-tajja', '🃏', '오늘의 코인 승부'], shop: ['menu-shop', '🛍️', '오늘의 상점'] };
-export function pgSummary(tab, r, o) {
+function pgSummary(tab, r, o) {
   const rows = todayLeft(r, o.yabawi, tab), n = total(rows), [art, emoji, label] = SUMMARY[tab];
   const extra = tab === 'tajja' ? [r.market_open ? '증권거래소 열림' : '증권거래소 닫힘'] : [];
   const line = [...rows.map(([name, left]) => `${name} ${num(left)}`), ...extra].join(' · ');
