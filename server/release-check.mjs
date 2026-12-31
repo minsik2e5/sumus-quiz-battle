@@ -77,6 +77,7 @@ import { runWallChecks } from './wall-check.mjs';
 import { runSudokuChecks } from './sudoku-check.mjs';
 import { runListenChecks } from './listen-check.mjs';
 import { runContrastChecks } from './contrast-check.mjs';
+import { runScreenChoiceChecks } from './screen-choice-check.mjs';
 import { runArenaChecks } from './arena-check.mjs';
 import { runMockBookCleanChecks } from './mock-book-clean-check.mjs';
 import { runArenaDecoChecks } from './arena-deco-check.mjs';
@@ -180,6 +181,7 @@ export async function runReleaseCheck() {
   const priorAuthProvider = process.env.AUTH_PROVIDER;
   delete process.env.AUTH_PROVIDER;
   // V13.118: a mythic pet is a tiny real chance; the checks never roll it unless they set the source themselves.
+  // 안에서 도는 검사가 끝날 때도 null(진짜 우연)이 아니라 이 값으로 되돌린다. null로 두면 뒤의 선물 알 검사가 아주 가끔 신화를 뽑아 실패한다.
   setMythicRandom(() => .999);
   try {
     runContentValidation();
@@ -1655,6 +1657,7 @@ await runWallChecks(assert);
 await runSudokuChecks(assert); // V13.268 놀이터 스도쿠
 await runListenChecks(assert); // V13.269 듣기
 await runContrastChecks(assert); // V13.271 흐린 글씨
+await runScreenChoiceChecks(assert, expectStatus); // V13.272 화면 고르기
 await runArenaChecks(assert);
 runMockBookCleanChecks(assert);
 await runArenaDecoChecks(assert);
