@@ -9,6 +9,8 @@ import { teacherPetDex } from './petbook.js';
 import { activityFold } from './teacher-activity.js';
 import { teacherRecords, RECORDS_PAGE } from './teacher-records.js';
 import { teacherAdminPage } from './teacher-admin.js';
+import { moveRequestPanel } from './move-requests.js';
+import { importClasses, leadLabel } from './school-classes.js';
 import { teacherOverview } from './teacher-overview.js';
 import { todayPage, todoLeft, teacherTodoData } from './teacher-today.js';
 import { studentsPage, studentPanel } from './teacher-students.js';
@@ -51,13 +53,17 @@ export function onTeacherGrammarLoaded(callback) { grammarLoaded = callback; }
 //   단어장(단어 데이터 · 뜻 이의제기) · 가입 코드는 선생님 권한도 쓰므로, 관리 메뉴가 없는 선생님 권한은 단어장을 수업 안에, 가입 코드를 학생 안에 둔다.
 // 예전 탭 이름(books · disputes · tournaments · petdex)은 그대로 열려서 다른 화면의 data-go가 계속 동작한다.
 const NAV = [['dashboard', '오늘', 'check'], ['students', '학생', 'users'], ['class', '수업', 'book'], ['results', '결과', 'ranking'], ['admin', '관리', 'cog']];
-const navFor = A => NAV.filter(([id]) => id !== 'admin' || isAdminTeacher(A));
+// V13.275 책임(lead)은 관리 메뉴에서 맡은 학교에 쓰는 탭(단어장 · 학년 올리기 · 가입 코드)만 본다.
+const navFor = A => NAV.filter(([id]) => id !== 'admin' || canManage(A));
 export const TEACHER_TABS = NAV.map(t => t[0]);
 const ADMIN_TABS = [['admin', '선생님 계정'], ['admin-codes', '가입 코드'], ['admin-move', '학년 올리기'], ['books', '단어장'], ['admin-trim', '데이터 정리'], ['admin-settings', '설정']];
+const LEAD_TABS = ['books', 'admin-move', 'admin-codes'];
 const TAB_GROUP = { dashboard: 'dashboard', students: 'students', class: 'class', tournaments: 'class', results: 'results', 'results-flow': 'results', 'results-listen': 'results', grammar: 'results', petdex: 'petdex', admin: 'admin', 'admin-codes': 'admin', 'admin-move': 'admin', 'admin-trim': 'admin', 'admin-settings': 'admin' };
-const tabGroup = A => ['books', 'disputes'].includes(A.tab) ? (isAdminTeacher(A) ? 'admin' : 'class') : TAB_GROUP[A.tab] || 'dashboard';
+const tabGroup = A => ['books', 'disputes'].includes(A.tab) ? (canManage(A) ? 'admin' : 'class') : TAB_GROUP[A.tab] || 'dashboard';
 // V13.258 권한: 관리자(원래 관리자 포함 · 옛 교사 계정) / 선생님(맡은 학교만). 서버가 모든 요청에서 다시 확인한다(server/teacher-roles.mjs).
 export const isAdminTeacher = A => { const p = A.data?.profile; return p?.role === 'teacher' && (p.owner === true || p.teacher_role !== 'teacher'); };
+export const isLeadTeacher = A => !isAdminTeacher(A) && A.data?.profile?.role === 'teacher' && A.data.profile.lead === true;
+export const canManage = A => isAdminTeacher(A) || isLeadTeacher(A);
 const ALL_CLASSES = '__ALL__';
 const targetLabel = value => value === ALL_CLASSES ? '학교 전체' : value;
 const targetMatches = (target, profile) => target === ALL_CLASSES || profile.class_name === target;
@@ -122,19 +128,20 @@ export function searchMatches(A, q) {
 // 왼쪽 아래 이름 밑 한 줄: 관리자 · 6개 학교 / 선생님 · 원일중 · 단원중.
 function teacherRoleLine(A) {
   const list = allSchools(A);
-  return isAdminTeacher(A) ? `${A.data.profile.owner ? '원래 관리자' : '관리자'} · ${num(list.length)}개 학교` : `선생님 · ${list.map(s => esc(s.name)).join(' · ')}`;
+  return isAdminTeacher(A) ? `${A.data.profile.owner ? '원래 관리자' : '관리자'} · ${num(list.length)}개 학교` : `${isLeadTeacher(A) ? leadLabel(A.data.profile.division_ids) : '선생님'} · ${list.map(s => esc(s.name)).join(' · ')}`;
 }
 const pendingCount = A => teacherAllView(A) ? Number(teacherOverview().data?.totals?.disputes || 0) : (A.data.meaning_disputes || []).filter(item => item.status === 'pending').length;
 export function teacherPage(A) {
-  const all = teacherAllView(A), admin = isAdminTeacher(A);
+  const all = teacherAllView(A), admin = isAdminTeacher(A), lead = isLeadTeacher(A);
+  if (lead && TAB_GROUP[A.tab] === 'admin' && !LEAD_TABS.includes(A.tab)) A.tab = LEAD_TABS[0]; // V13.275 [관리]를 누르면 단어장부터
   A.isAdmin = admin; // V13.261 학생 상세 창은 어느 메뉴에서나 열린다(결과 · 순위의 학생 이름) — 삭제 칸은 관리자만
   const group = tabGroup(A);
   // V13.259 "오늘" 옆 빨간 숫자 = 남은 할 일 카드 수(GET /teacher/todo, 1분 캐시). 지금 고른 학교 · 반 기준.
   const left = todoLeft(A, all, all ? '' : scopeClass(A));
   const pages = { dashboard, students, class: classPage, books, disputes, results: resultsItems, 'results-flow': resultsFlow, 'results-listen': resultsListen, grammar: resultsFlow, tournaments, petdex: teacherPetDex,
-    ...(admin ? { admin: adminAccounts, 'admin-codes': adminCodes, 'admin-move': adminMove, 'admin-trim': adminTrim, 'admin-settings': adminSettings } : {}) };
+    ...(admin ? { admin: adminAccounts, 'admin-codes': adminCodes, 'admin-move': adminMove, 'admin-trim': adminTrim, 'admin-settings': adminSettings } : lead ? { 'admin-codes': adminCodes, 'admin-move': adminMove } : {}) };
   const content = (pages[A.tab] || dashboard)(A);
-  const navButtons = cls => navFor(A).map(([id, label, i]) => `<button data-go="${id}" class="${cls} ${group === id ? 'active' : ''}" ${group === id ? 'aria-current="page"' : ''}>${icon(i)}<span>${label}</span>${id === 'dashboard' && left ? `<em class="nav-count" aria-label="남은 할 일 ${left}개">${left}</em>` : ''}${id === 'admin' && cls === '' ? '<small class="t2-tag">관리자</small>' : ''}</button>`).join('');
+  const navButtons = cls => navFor(A).map(([id, label, i]) => `<button data-go="${id}" class="${cls} ${group === id ? 'active' : ''}" ${group === id ? 'aria-current="page"' : ''}>${icon(i)}<span>${label}</span>${id === 'dashboard' && left ? `<em class="nav-count" aria-label="남은 할 일 ${left}개">${left}</em>` : ''}${id === 'admin' && cls === '' ? `<small class="t2-tag">${admin ? '관리자' : '책임'}</small>` : ''}</button>`).join('');
   // V13.259 틀: 왼쪽 메뉴 5개(폰은 아래 탭) · 맨 위 학생 검색 + 학교 칩 한 줄 · 왼쪽 아래 이름 + 더보기. 새로고침 버튼은 없앰(화면을 열 때 · 1분 캐시 뒤 자동).
   return `<div class="teacher-app tv2 tt t2"><aside class="sidebar"><div class="brand"><img src="/sumus-logo-green.svg" alt=""><div>SUMUS <span>VOCA</span></div></div><nav aria-label="교사 메뉴">${navButtons('')}</nav><footer><div class="t2-me"><b>${esc(A.data.profile.display_name)}</b><small class="tt-role">${teacherRoleLine(A)}</small></div><button type="button" class="t2-more-open" data-t2-more aria-label="더보기 열기">더보기</button></footer></aside>
     <main class="teacher-main">
@@ -426,22 +433,24 @@ function students(A) {
   const all = teacherAllView(A), admin = isAdminTeacher(A);
   A.isAdmin = admin;
   // 반별 가입 코드: 관리자는 관리 → 가입 코드, 관리 메뉴가 없는 선생님 권한은 여기(학교를 고른 화면) 맨 아래.
-  const signupPanel = admin ? '' : all ? '<p class="tt-note">반별 가입 코드는 학교를 고르면 이 화면 아래에 나와요.</p>' : signupCodePanel(A);
+  const signupPanel = canManage(A) ? '' : all ? '<p class="tt-note">반별 가입 코드는 학교를 고르면 이 화면 아래에 나와요.</p>' : signupCodePanel(A);
   return studentsPage(A, { signupPanel });
 }
 // V13.249 반 전체 학년 올리기: 지금 고른 학교의 한 반 학생을 모두 다른 반으로(예: 원일중 중3 → 예비고1, 기말 뒤 중2 → 중3).
 // 미리보기(GET /teacher/class-move)로 "중3 12명 → 예비고1"을 먼저 보고, 옮기기 버튼 → 한 번 더 확인 → POST.
 function classMovePanel(A) {
-  if (!isAdminTeacher(A)) return ''; // V13.258 반 전체 학년 올리기는 관리자만(서버도 막는다)
-  const classes = divisionClasses(A);
+  if (!canManage(A)) return ''; // V13.258 반 전체 학년 올리기는 관리자(V13.275 책임은 맡은 학교에서 바로 다음 반으로만). 서버도 막는다.
+  const classes = divisionClasses(A), lead = isLeadTeacher(A);
   if (classes.length < 2) return '';
   // V13.262 새 반은 학년 순서의 다음 반(초5 → 초6 → 예비중1, 중1 → 중2 → 중3 → 예비고1). 처음에는 맨 끝 바로 앞 반 → 맨 끝 반.
   const ref = { id: A.data.profile.active_school_id, division: A.data.profile.active_division };
   const form = A.classMove ||= { from: classes[classes.length - 2], to: nextClassOf(ref, classes[classes.length - 2]) || classes[classes.length - 1] };
   if (!classes.includes(form.from)) form.from = classes[classes.length - 2];
   if (!classes.includes(form.to)) form.to = nextClassOf(ref, form.from) || classes[classes.length - 1];
+  const froms = lead ? classes.filter(c => nextClassOf(ref, c)) : classes;
+  if (lead) { if (!froms.length) return ''; if (!froms.includes(form.from)) form.from = froms[froms.length - 1]; form.to = nextClassOf(ref, form.from); }
   const counts = c => A.data.profiles.filter(p => p.class_name === c && !p.preview_owner_id).length;
-  const opt = sel => classes.map(c => `<option value="${esc(c)}" ${c === sel ? 'selected' : ''}>${esc(c)} (${num(counts(c))}명)</option>`).join('');
+  const opt = (sel, list = classes) => list.map(c => `<option value="${esc(c)}" ${c === sel ? 'selected' : ''}>${esc(c)} (${num(counts(c))}명)</option>`).join('');
   const v = A.classMovePreview && A.classMovePreview.from === form.from && A.classMovePreview.to === form.to && A.classMovePreview.school_id === A.data.profile.active_school_id ? A.classMovePreview : null;
   const blocked = v && (!v.count || v.already || v.testing);
   const box = !v ? '<p class="tiny muted">반을 고르고 <b>미리보기</b>를 누르면 옮길 학생 수와 이름이 먼저 나와요. 아직 아무것도 바뀌지 않아요.</p>'
@@ -458,7 +467,7 @@ function classMovePanel(A) {
       <button type="button" class="btn primary" data-class-move-go ${blocked ? 'disabled' : ''}>${esc(v.from)} ${num(v.count)}명을 ${esc(v.to)}(으)로 옮기기</button>
     </div>`;
   return `<section class="panel class-move-v13249" id="class-move"><div class="panel-head"><div><h2>반 전체 학년 올리기</h2><span>${esc(A.school || '')} 한 반 학생을 한꺼번에 다른 반으로 옮겨요 · 같은 학교 안에서만 · 높은 반부터(예비중1 → 초6 → 초5, 예비고1 → 중3 → 중2 → 중1)</span></div></div>
-    <div class="class-move-pick"><label class="field"><span>옮길 반</span><select id="class-move-from" aria-label="옮길 반">${opt(form.from)}</select></label><span class="class-move-arrow" aria-hidden="true">→</span><label class="field"><span>새 반</span><select id="class-move-to" aria-label="새 반">${opt(form.to)}</select></label><button type="button" class="btn secondary" data-class-move-preview-btn>미리보기</button></div>
+    <div class="class-move-pick"><label class="field"><span>옮길 반</span><select id="class-move-from" aria-label="옮길 반">${opt(form.from, froms)}</select></label><span class="class-move-arrow" aria-hidden="true">→</span><label class="field"><span>새 반</span><select id="class-move-to" aria-label="새 반">${opt(form.to, lead ? [form.to] : classes)}</select></label><button type="button" class="btn secondary" data-class-move-preview-btn>미리보기</button></div>
     ${box}
   </section>`;
 }
@@ -519,7 +528,7 @@ function books(A) {
   const middle = A.data.profile.active_division !== 'high'; // V13.262 초등도 반(학년)마다 책이 갈린다
   // 중등 학년(중2 · 중3 …)은 위쪽 반 칩으로 고른다.
   A.vocabGrade = middle ? scopeClass(A) : '';
-  const importButton = A.data.profile.active_division === 'middle' && isAdminTeacher(A) ? `<button class="btn primary" data-action="vocab-import">${icon('plus')} 단어 파일 등록</button>` : '';
+  const importButton = canManage(A) && importClasses(activeSchoolRef(A)).length ? `<button class="btn primary" data-action="vocab-import">${icon('plus')} 단어 파일 등록</button>` : '';
   return `${booksTabs(A)}<div class="toolbar books-toolbar-v1375"><div class="search">${icon('search')}<input id="vocab-search" aria-label="단어 검색" placeholder="영어 또는 뜻 검색" value="${esc(A.vocabSearch || '')}"></div>${importButton}</div><section class="panel" id="vocab-table">${vocabTable(A)}</section>`;
 }
 function disputes(A) {
@@ -561,12 +570,12 @@ function resultsItems(A) {
 }
 // V13.259 수업 메뉴 안 작은 탭: 진행 중 · 만들기 / 야차 대회 / (관리 메뉴가 없는 선생님 권한만) 단어장.
 const pendingDisputes = A => (A.data.meaning_disputes || []).filter(item => item.status === 'pending').length;
-const classTabs = A => subTabs(A, [['class', '진행 중 · 만들기'], ['tournaments', '야차 대회'], ...(isAdminTeacher(A) ? [] : [['books', '단어장', pendingDisputes(A)]])]);
+const classTabs = A => subTabs(A, [['class', '진행 중 · 만들기'], ['tournaments', '야차 대회'], ...(canManage(A) ? [] : [['books', '단어장', pendingDisputes(A)]])]);
 // V13.259 관리(관리자만) 안 작은 탭.
-const adminTabs = A => subTabs(A, ADMIN_TABS.map(([id, label]) => [id, label, id === 'books' ? pendingDisputes(A) : 0]));
+const adminTabs = A => subTabs(A, (isLeadTeacher(A) ? LEAD_TABS.map(id => ADMIN_TABS.find(t => t[0] === id)) : ADMIN_TABS).map(([id, label]) => [id, label, id === 'books' ? pendingDisputes(A) : 0]));
 const adminHead = (A, sub, button = '') => `<div class="tt-page-head"><div><h2>관리</h2><small>${sub}</small></div>${button}</div>${adminTabs(A)}`;
 // 단어장(단어 데이터 · 뜻 이의제기)은 관리자면 관리 안, 선생님 권한이면 수업 안.
-const wordsHome = A => isAdminTeacher(A) ? adminHead(A, '단어장 · 뜻 이의제기') : `${classHead(A)}${classTabs(A)}`;
+const wordsHome = A => canManage(A) ? adminHead(A, '단어장 · 뜻 이의제기') : `${classHead(A)}${classTabs(A)}`;
 const classHead = A => `<div class="tt-page-head"><div><h2>수업</h2><small>${teacherAllView(A) ? `맡은 학교 전체 · 학교가 필요한 것은 학교를 먼저 골라요` : esc(A.data.profile.active_school || '')}</small></div></div>`;
 // V13.261 선생님 화면 2.0 ④ 수업(시안 "③ 수업"): 위 카드 4개(시험 만들기 · 과제 내기 · 교실 게임(TV) · 야차 대회),
 // 시험 · 과제는 그 아래 3단계 마법사(modules/teacher-class.js), 오른쪽에 문제 예시 미리보기 · 진행 중(시험 · 과제 · 반 대항전 · 대회) · 그 밖에(공지 · 코인 선물 · 학습 보상 이벤트 · 10초 맞추기).
@@ -609,7 +618,7 @@ function adminAccounts(A) { return teacherAdminPage(A, adminHead(A, '관리자�
 function adminCodes(A) { return `${adminHead(A, '반별 가입 코드')}${signupCodePanel(A)}`; }
 function adminMove(A) {
   if (teacherAllView(A)) return `${adminHead(A, '반 전체 학년 올리기')}${pickSchoolPage(A, { why: '반 목록이 학교마다 달라서, 학교를 하나 골라서 옮겨요.', what: '같은 학교 안에서만 옮겨요.' })}`;
-  return `${adminHead(A, '반 전체 학년 올리기')}${classMovePanel(A) || emptyLine('이 학교는 반이 하나라 옮길 반이 없어요.')}`;
+  return `${adminHead(A, '반 전체 학년 올리기')}${classMovePanel(A) || emptyLine('이 학교는 반이 하나라 옮길 반이 없어요.')}${isLeadTeacher(A) ? moveRequestPanel(A) : ''}`;
 }
 function adminTrim(A) { return `${adminHead(A, '오래된 기록 정리')}${trimPanel(A)}`; }
 export const IDLE_DAY_CHOICES = [3, 5, 7];
