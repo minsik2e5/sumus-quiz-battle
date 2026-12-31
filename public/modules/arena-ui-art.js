@@ -5,7 +5,7 @@ import { ARENA_ART } from './arena-art.js';
 
 export const UI_GROUPS = {
   lobby: ['ui2-panel', 'ui2-frame', 'ui2-chip', 'ui2-ico-coin', 'ui2-ico-ticket', 'ui2-ico-lock', 'ui2-ico-info', 'ui2-ico-exit', 'ui2-ico-practice', 'ui2-ico-deco', 'ui2-ico-rank', 'ui2-ico-emote', 'ui2-ico-medal1', 'ui2-ico-medal2', 'ui2-ico-medal3'],
-  battle: ['ui2-btn-attack', 'ui2-btn-ult', 'ui2-btn-skill', 'ui2-btn-dodge', 'ui2-btn-swap', 'ui2-joy-base', 'ui2-joy-knob', 'ui2-ready-ring', 'ui2-hudbar', 'ui2-chip', 'ui2-ico-attack', 'ui2-ico-ult', 'ui2-ico-dodge', 'ui2-ico-swap', 'ui2-ico-exit'],
+  battle: ['ui2-btn-attack', 'ui2-btn-ult', 'ui2-btn-skill', 'ui2-btn-dodge', 'ui2-btn-swap', 'ui2-joy-base', 'ui2-joy-knob', 'ui2-ready-ring', 'ui2-hudbar', 'ui2-chip', 'ui2-ico-attack', 'ui2-ico-ult', 'ui2-ico-dodge', 'ui2-ico-swap', 'ui2-ico-exit', 'mat-speed'],
   tree: ['tree-bg', 'tree-node', 'tree-node-on', 'tree-lock', 'tree-flow']
 };
 export const artUrl = name => `/assets/arena/${name}.webp`;

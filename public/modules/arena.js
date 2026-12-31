@@ -465,7 +465,7 @@ function field() {
   const cut = `<div class="fx2 fx2-cut ar-cut" id="ar-cut" aria-hidden="true"><div class="fx2-cut-dim"></div><div class="fx2-cut-band"><div class="fx2-cut-lines"></div><div class="fx2-cut-pet" id="ar-cut-pet"></div><div class="fx2-cut-text"><small id="ar-cut-who"></small><b id="ar-cut-name"></b><em></em></div></div>${Array.from({ length: 7 }, (_, i) => `<i class="ar-cut-star" style="left:${12 + i * 12}%;top:${26 + (i * 37) % 44}%">✦</i>`).join('')}</div><div class="fx2 fx2-wash ar-wash" id="ar-wash" aria-hidden="true"></div>`;
   return `<section class="ar-play cam${R.multi ? ' multi' : ''}" id="ar-play">
     <div class="ar-field yb-arena cv cam" id="ar-field">
-      <div class="ar-world" id="ar-world" aria-hidden="true"><canvas class="ar-ground" id="ar-ground"></canvas><div class="ar-ring" aria-hidden="true"></div></div>
+      <div class="ar-world" id="ar-world" aria-hidden="true"><canvas class="ar-ground" id="ar-ground"></canvas><div class="ar-ring" aria-hidden="true"></div></div><div class="ar-dim" aria-hidden="true"></div>
       <canvas class="ar-cv" id="ar-cv" aria-hidden="true"></canvas>
       ${cut}
       ${mons}
@@ -588,7 +588,7 @@ function warmList() {
     if (who === 'me') list.push(['text', '다음 공격 2배!', `tag2|${t.el}`]);
   }
   for (const st of ['atk', 'me', 'crit', 'ult', 'ultcrit', 'poison']) list.push(['num', st, 'star']);
-  for (const el of els) list.push(['num', 'skill', el]);
+  for (const el of els) list.push(['num', 'skill', el], ...['glow', 'burst', 'streak', 'shot', 'beam', 'slash', 'star', 'core'].map(k => ['fx', el, k]));
   return list;
 }
 // 저사양: 무대 품질이 '낮음' 이하면 가벼운 연출(.ar-lite: 버튼 빛 번짐 끔 · 스킬 조각 4개). 단계는 무대가 프레임을 보고 자동으로 내리고 7일 기억한다
@@ -865,6 +865,10 @@ function cutin(e) {
     { transform: 'translateX(0) skewY(-5deg) scale(1.03)', opacity: 1, offset: .78, easing: 'cubic-bezier(.6,0,.9,.35)' },
     { transform: `translateX(${to}) skewY(-5deg)`, opacity: 0 }
   ], { duration: 950, easing: 'linear' });
+  // V13.283 띠 안의 바람 줄이 빠르게 흐르고(transform만), 이름은 쿵 박힌다.
+  const sgn = e.who === 'me' ? -1 : 1;
+  run(box.querySelector('.fx2-cut-lines'), [{ transform: `translateX(${sgn * 34}%)` }, { transform: `translateX(${-sgn * 34}%)` }], { duration: 950, easing: 'linear' });
+  run(name, [{ transform: 'scale(2.1)', opacity: 0 }, { transform: 'scale(2.1)', opacity: 0, offset: .16 }, { transform: 'scale(.94)', opacity: 1, offset: .3 }, { transform: 'scale(1)', opacity: 1, offset: .38 }, { transform: 'scale(1.04)', opacity: 1 }], { duration: 950 });
   run(box.querySelector('.fx2-cut-dim'), [{ opacity: 0 }, { opacity: 1, offset: .2 }, { opacity: 1, offset: .78 }, { opacity: 0 }], { duration: 950 });
   run(pet, [{ transform: 'translateX(-30px) scale(.8)' }, { transform: 'translateX(0) scale(1.08)', offset: .25 }, { transform: 'translateX(8px) scale(1.12)' }], { duration: 950, easing: 'ease-out' });
   // 영웅 이상: 반짝이(미리 만든 7개 중 저사양은 2개) · 전설 이상: 경기장이 속성 색으로 물든다.
@@ -922,11 +926,13 @@ function novaFx(e) {
 function attack(e) {
   const from = px(e.x, e.y);
   stage()?.pose(e.who, 'attack', 300);
+  stage()?.lunge(e.who, e.nx || 0, e.ny || 0, e.shape === 'claw' || e.shape === 'dash' ? 'melee' : 'shoot');
   if (e.shape === 'claw') { slash(from, e.nx, e.ny, e.el); sfx(atkSfx(e.el), { rate: 1.15 }); return; }
   if (e.shape === 'dash') { stage()?.speedLines(from, e.el); sfx('swoosh'); return; }
   if (e.shape === 'quake' || e.shape === 'nova') { sfx('smash', { rate: 1.3 }); return; }
   if (e.shape === 'trap') { sfx('stamp'); return; }
   if (e.shape === 'hook') { sfx('swoosh', { rate: .8 }); return; }
+  if (e.nx || e.ny) stage()?.muzzle(from, e.nx || 0, e.ny || 0, e.el); // 쏘는 순간 앞쪽 빛
   sfx(atkSfx(e.el), { rate: e.e === 'skill' ? .85 : 1.1 });
 }
 const atkSfx = el => el === 'leaf' ? 'atk-leaf' : el === 'wind' ? 'atk-wind' : 'atk-star';
@@ -942,9 +948,11 @@ function hurt(e) {
   if (!poison) {
     if (near) hitStop(stop);
     flash(e.who);
-    const dir = e.who === 'me' ? 1 : -1;
+    // V13.283 때린 쪽 반대로 밀리는 움찔(전에는 늘 정해진 쪽) + 맞은 자리 섬광(평타 · 스킬 · 필살 크기 다름)
+    const by = R.cur[e.by] || R.cur[e.who === 'me' ? 'foe' : 'me'], ax = e.x - (by?.x ?? e.x), ay = e.y - (by?.y ?? e.y), al = Math.hypot(ax, ay) || 1, dir = al > 1 ? ax / al : e.who === 'me' ? 1 : -1, dirY = al > 1 ? ay / al * .7 : 0;
+    if (!e.tick || R.numN % 2) stage()?.hit(px(e.x, e.y - 5), e.el, e.kind === 'ult' ? 3 : e.kind === 'atk' || e.tick ? 1 : 2);
     // 움찔은 멈춤이 끝난 뒤에(멈춤 동안은 섬광만).
-    later(() => stage()?.recoil(e.who, dir), near ? stop : 0);
+    later(() => stage()?.recoil(e.who, dir, dirY), near ? stop : 0);
     if (near) stage()?.pose(e.who, 'hurt', 300);
   }
   dmgNum(e);
@@ -1013,6 +1021,8 @@ function skill2Fx(e) {
   const at = px(e.x, e.y);
   stage()?.pose(e.who, 'attack', 400);
   const id = e.id;
+  stage()?.lunge(e.who, e.nx || 0, e.ny || 0, id === 'gale' ? 'melee' : 'shoot');
+  if (id === 'spear' || id === 'darts' || id === 'boulder') stage()?.muzzle(at, e.nx || 0, e.ny || 0, e.el);
   if (id === 'breath') { arenaSound('breath'); later(() => stage()?.scorch(px(e.x + e.nx * 16, e.y + e.ny * 16)), 300); return; }
   if (id === 'meteor') { stage()?.meteorfall(px(e.tx, e.ty), e.warn * ARENA.TICK_MS + 60); arenaSound('meteor', { at: Math.max(0, e.warn * ARENA.TICK_MS / 1000 - METEOR_HIT) }); return; }
   if (id === 'jet' || id === 'vine' || id === 'chain') { bits('charge', at, 4, 14, 260, e.el); sfx(id === 'chain' ? 'hit-star' : 'swoosh', { rate: id === 'jet' ? .7 : 1.3 }); return; }
@@ -1037,8 +1047,8 @@ function streamFx(e) {
 }
 function meteorBoom(e) {
   const at = px(e.x, e.y);
-  quake(at, 'flame', true);
-  ring(at, 'flame', e.r);
+  stage()?.blast(at, 'flame', e.r / 100 * geo().w);
+  nextFrame(() => { quake(at, 'flame', true); stage()?.impact(at, 'flame', 3); });
   nextFrame(() => bits('ember', at, 8, 60, 640, 'flame'));
   shakeField(true); zoomAt(at, 0.06, 480); sfx('smash'); // 쾅은 떨어지기 시작할 때 낸 ar-meteor 안에 있다(때를 맞춤).
   if (R.cur.me && Math.abs(R.cur.me.x - e.x) < e.r + 5 && Math.abs(R.cur.me.y - e.y) < e.r + 5) buzz([30, 20, 40]);

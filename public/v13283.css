@@ -52,6 +52,17 @@
 .u-battle .ar-hud.row.multi .ah-hp{height:5px}
 .u-battle .ar-hud.row .ah-gauge{box-shadow:0 0 0 1px rgba(201,134,18,.75)}
 
+/* ---------- 필살기 순간 바닥만 어둡게(펫 · 효과는 그 위 캔버스라 그대로 밝다). 투명도만 바뀐다 ---------- */
+.ar-field .ar-dim{position:absolute;inset:0;z-index:2;background:rgba(11,16,38,.42);opacity:0;pointer-events:none}
+
+/* ---------- 필살기 띠: 단색 빗금 대신 깊은 색 + 흐르는 바람 줄(그림) + 금 테 두 줄, 펫은 더 크게 ---------- */
+.u-battle .ar-cut .fx2-cut-dim{background:radial-gradient(circle at 50% 46%,rgba(8,10,26,.45),rgba(8,10,26,.8))}
+.u-battle .ar-cut .fx2-cut-band{border-block:0 solid transparent;border-image:none;background:linear-gradient(180deg,#ffe9a8 0 2px,#a8690f 2px 5px,transparent 5px calc(100% - 5px),#a8690f calc(100% - 5px) calc(100% - 2px),#ffe9a8 calc(100% - 2px)),radial-gradient(60% 120% at 26% 50%,var(--c1),transparent 72%),linear-gradient(100deg,color-mix(in srgb,var(--c3,#334) 55%,#0b1026),color-mix(in srgb,var(--c1) 62%,#0b1026) 60%,#0b1026)}
+.u-battle .ar-cut.foe .fx2-cut-band{flex-direction:row-reverse;text-align:right}
+.u-battle .ar-cut .fx2-cut-lines{inset:5px -40%;background:url(/assets/arena/mat-speed.webp) 0 0/300px 58% repeat-x,url(/assets/arena/mat-speed.webp) 140px 100%/420px 78% repeat-x;opacity:.85}
+.u-battle .ar-cut .fx2-cut-pet{width:44%;max-width:172px;margin-top:-20%}
+.u-battle .ar-cut .fx2-cut-text b{font-size:clamp(28px,9.4vw,40px);-webkit-text-stroke:0;text-shadow:0 2px 0 rgba(0,0,0,.55),0 0 2px #000,0 0 18px var(--c1)}
+
 /* ---------- 나가기 버튼 ---------- */
 :is(.u-lobby,.u-battle) .ar-top .yb-back{background:url(/assets/arena/ui2-ico-exit.webp) center/30px 30px no-repeat!important}
 :is(.u-lobby,.u-battle) .ar-top .yb-back :is(svg,.icon){display:none}
