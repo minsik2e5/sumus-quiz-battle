@@ -1,8 +1,8 @@
-# 놀이터 시안 표지 만들기: public/assets에 이미 있는 그림만 오려 붙인다(새 그림 없음). 한 장 480×360 webp, 40KB 안팎.
+# 놀이터 표지(public/assets/playground) 만들기: public/assets에 이미 있는 그림만 오려 붙인다(새 그림 없음). 한 장 480×360 webp, 40KB 안팎.
 # 사용: python3 docs/design/01-playground/make-covers.py
 import os
 from PIL import Image, ImageDraw, ImageFont, ImageFilter
-R = os.path.abspath(os.path.join(os.path.dirname(__file__), '../../..')); A = R + '/public/assets/'; OUT = os.path.dirname(os.path.abspath(__file__)) + '/covers/'
+R = os.path.abspath(os.path.join(os.path.dirname(__file__), '../../..')); A = R + '/public/assets/'; OUT = A + 'playground/'
 W, H = 480, 360
 im = lambda n: Image.open(A + n + '.webp').convert('RGBA')
 def crop(n, x, y, w):                       # 원본에서 4:3으로 오림(x, y, 너비)
