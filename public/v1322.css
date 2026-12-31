@@ -19,7 +19,7 @@
 .memorize-row.revealed .memorize-word strong{color:#216a47}
 .memorize-word{grid-template-columns:34px minmax(0,1fr);min-height:64px;padding:9px 4px 9px 0}
 .memorize-word strong{font-size:15px;line-height:1.42;word-break:keep-all}
-.memorize-word small{grid-column:2;color:#98a2b3}
+.memorize-word small{grid-column:2;color:var(--text-mute-cool)}
 .memorize-sound{width:40px;height:40px;border:0;border-radius:13px;background:#f2f4f7;color:#475467;display:grid;place-items:center}
 .memorize-sound:active{transform:scale(.94);background:#e8eefb;color:#2457c7}
 .memorize-meaning,.memorize-actions{display:none!important}
@@ -33,7 +33,7 @@
 .exam-kind-card:hover{border-color:#c7d7fe;box-shadow:0 10px 24px rgba(16,24,40,.07)}
 .exam-kind-card .square-icon{width:52px;height:52px;border-radius:16px}
 .exam-kind-card h2{margin:7px 0 4px;color:#101828;font-size:20px;letter-spacing:-.03em}
-.exam-kind-card p{margin:0;color:#667085;font-size:11.5px;line-height:1.48}
+.exam-kind-card p{margin:0;color:var(--text-mute-cool);font-size:11.5px;line-height:1.48}
 .exam-kind-card.test .square-icon{background:#f4f3ff;color:#6941c6}
 .exam-kind-card.practice .square-icon{background:#eef4ff;color:#2457c7}
 .exam-mode-switch{margin:0 0 18px}
@@ -48,7 +48,7 @@
 .exam-run-header{border-bottom:0}
 .exam-run-header h1{font-size:15px}
 .exam-question-area{max-width:600px;margin:0 auto;padding-top:16px}
-.exam-question-meta{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0 0 12px;color:#98a2b3;font-size:10.5px}
+.exam-question-meta{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0 0 12px;color:var(--text-mute-cool);font-size:10.5px}
 .exam-question-meta .question-type{color:#475467;font-weight:850}
 .exam-run .question-prompt{margin:18px 0 22px}
 .exam-run .answer-input{min-height:58px;font-size:18px}
@@ -58,7 +58,7 @@
 /* Per-question tension timer. */
 .question-timer{width:148px;height:102px;margin:2px auto 18px;border:1px solid #d0d5dd;border-radius:24px;background:#fff;display:flex;align-items:baseline;justify-content:center;gap:5px;box-shadow:0 10px 28px rgba(16,24,40,.06);transition:border-color .16s ease,box-shadow .16s ease,transform .16s ease,background .16s ease}
 .question-timer strong{font-variant-numeric:tabular-nums;letter-spacing:-.055em;color:#101828;font-size:52px;line-height:1;font-weight:900}
-.question-timer small{color:#98a2b3;font-size:13px;font-weight:800}
+.question-timer small{color:var(--text-mute-cool);font-size:13px;font-weight:800}
 .question-timer.warning{border-color:#fec84b;background:#fffcf5;box-shadow:0 12px 30px rgba(247,144,9,.12)}
 .question-timer.warning strong{color:#b54708}
 .question-timer.danger{border-color:#f97066;background:#fff5f4;box-shadow:0 14px 34px rgba(217,45,32,.16);animation:sumusQuestionTimerPulse .55s ease-in-out infinite alternate}

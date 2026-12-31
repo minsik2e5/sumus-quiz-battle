@@ -42,7 +42,7 @@
 .memorize-range-strip button small{
   font-size:10px;
   font-weight:750;
-  color:#9aa4b2
+  color:var(--text-mute-cool)
 }
 .memorize-range-strip button.selected{
   border-color:#85d4b8;
@@ -50,7 +50,7 @@
   color:#087a56;
   box-shadow:0 8px 20px rgba(18,185,129,.10)
 }
-.memorize-range-strip button.selected small{color:#55947e}
+.memorize-range-strip button.selected small{color:var(--text-green)}
 .memorize-range-strip button:active{transform:scale(.97)}
 
 .memorize-shell{padding-bottom:42px!important}
@@ -72,7 +72,7 @@
   display:flex!important;
   justify-content:center!important;
   margin-top:8px!important;
-  color:#758195!important;
+  color:var(--text-mute-cool)!important;
   font-size:12px!important;
   font-variant-numeric:tabular-nums
 }
@@ -93,7 +93,7 @@
   padding:0 11px;
   border-radius:999px;
   background:#f2f4f7;
-  color:#667085!important;
+  color:var(--text-mute-cool)!important;
   font-size:10.5px!important;
   font-weight:900!important
 }

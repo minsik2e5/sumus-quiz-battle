@@ -12,13 +12,13 @@
 .memorize-row.starred .memorize-star{color:#e6a700}
 .memorize-star{border:0;background:transparent;font-size:22px;color:#c8ced8;display:grid;place-items:center;min-height:58px}
 .memorize-word{border:0;background:transparent;text-align:left;display:grid;grid-template-columns:34px 1fr auto;align-items:center;gap:8px;min-height:58px;padding:10px 4px 10px 0}
-.memorize-no{font-size:10px;color:#a0a8b5;text-align:right}
+.memorize-no{font-size:10px;color:var(--text-mute-cool);text-align:right}
 .memorize-word strong{font-size:14px;color:#1d2939;letter-spacing:-.01em}
-.memorize-word small{font-size:9.5px;color:#98a2b3}
+.memorize-word small{font-size:9.5px;color:var(--text-mute-cool)}
 .memorize-meaning{grid-column:1/-1;display:grid;grid-template-columns:42px 1fr;gap:0;min-height:46px;background:linear-gradient(90deg,#e9f8ee,#f6fcf8);border-top:1px solid #d8f0e1}
 .memorize-meaning span{display:grid;place-items:center;font-size:9px;font-weight:900;color:#478064;background:rgba(63,150,103,.06)}
 .memorize-meaning b{display:flex;align-items:center;padding:9px 12px;color:#256244;font-size:13px;line-height:1.45}
-.memorize-empty{padding:38px 18px;text-align:center;color:#98a2b3;font-size:12px}
+.memorize-empty{padding:38px 18px;text-align:center;color:var(--text-mute-cool);font-size:12px}
 .memorize-actions{position:sticky;bottom:72px;display:grid;gap:8px;margin-top:18px;padding:12px;border:1px solid #e4e7ec;border-radius:18px;background:rgba(255,255,255,.97);box-shadow:0 -8px 26px rgba(16,24,40,.06);backdrop-filter:blur(12px)}
 
 .self-test-heading .eyebrow{color:#7a5af8}
@@ -28,7 +28,7 @@
 .self-test-share{margin-top:9px;border-color:#bdb4fe!important;background:#f7f5ff!important;color:#5925dc!important;font-weight:850}
 .self-test-share-done{margin-top:9px;border-color:#d1fadf!important;background:#ecfdf3!important;color:#027a48!important;font-weight:850;opacity:1!important}
 .legacy-results{margin-top:18px;padding:12px 0;border-top:1px solid #eaecf0}
-.legacy-results summary{cursor:pointer;color:#667085;font-size:12px;font-weight:800}
+.legacy-results summary{cursor:pointer;color:var(--text-mute-cool);font-size:12px;font-weight:800}
 
 /* Correct-answer impact: strong for under a second, then out of the way. */
 .answer-impact{position:fixed;inset:0;z-index:120;pointer-events:none;display:grid;place-items:center;opacity:0;transition:opacity .12s ease;background:radial-gradient(circle at center,rgba(30,190,105,.12),rgba(30,190,105,0) 48%)}

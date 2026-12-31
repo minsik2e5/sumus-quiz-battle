@@ -11,7 +11,7 @@
 .cel-reward.on{transform:scale(1);opacity:1}
 .cel-reward .coin-ico{width:26px;height:26px}
 .cel-reward b{font-size:26px;font-weight:900;letter-spacing:-.02em}
-.cel-reward small{font-size:12.5px;font-weight:800;opacity:.8}
+.cel-reward small{font-size:12.5px;font-weight:800}
 .tt-moment.tier-limited .cel-reward{background:linear-gradient(135deg,#fff3c4,#ffd36b)}
 @media (prefers-reduced-motion:reduce){.cel-reward{transform:none;opacity:1;transition:none}}
 
@@ -56,12 +56,12 @@
 
 /* study result + wallet */
 .result-reward-note-v1373{margin:8px 0 0;padding:9px 12px;border-radius:12px;background:#fff6e6;color:#8a5a00;font-size:13px;font-weight:700;text-align:center}
-.wallet-rule-v1373{display:block;margin-top:6px;font-size:11.5px;color:#7b8986}
+.wallet-rule-v1373{display:block;margin-top:6px;font-size:11.5px;color:var(--text-mute)}
 
 /* 발음 듣기 */
 .speak-row-v1373{display:flex;align-items:center;justify-content:center;gap:10px}
 .speak-row-v1373 .question-prompt{margin:0}
-.speak-btn-v1373{flex:none;appearance:none;border:0;width:44px;height:44px;border-radius:50%;display:grid;place-items:center;background:#e8f6f0;color:#07815f;cursor:pointer;box-shadow:0 0 0 1px #cfe9de inset}
+.speak-btn-v1373{flex:none;appearance:none;border:0;width:44px;height:44px;border-radius:50%;display:grid;place-items:center;background:#e8f6f0;color:var(--sumus-primary-deep);cursor:pointer;box-shadow:0 0 0 1px #cfe9de inset}
 .speak-btn-v1373 .icon{width:22px;height:22px}
 .speak-btn-v1373:active{transform:scale(.94)}
 
