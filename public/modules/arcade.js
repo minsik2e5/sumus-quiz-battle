@@ -1,6 +1,6 @@
 import { api, apiOnce, esc, num, icon, toast, modal } from './ui.js';
 import { avatar } from './character.js';
-import { GACHA_ITEMS, GACHA_KEYS, GACHA_TIERS, GACHA_TIER_KEYS, GACHA_KINDS, ownedDecorations, LUCKY_BETS, LUCKY_DAILY, LUCKY_ODDS, LUCKY_TICKET_BET, LEGENDARY_RATE, LEGENDARY_PITY } from './rewards.js';
+import { ATTENDANCE_REWARDS, GACHA_ITEMS, GACHA_KEYS, GACHA_TIERS, GACHA_TIER_KEYS, GACHA_KINDS, ownedDecorations, LUCKY_BETS, LUCKY_DAILY, LUCKY_ODDS, LUCKY_TICKET_BET, LEGENDARY_RATE, LEGENDARY_PITY } from './rewards.js';
 import { titleEmblem, coin, uiArt, artOr, ART_READY } from './emblems.js';
 import { TITLES } from './titles.js';
 import { titleState } from './titles-ui.js';
@@ -354,12 +354,13 @@ function itemModal(A, key) {
   };
 }
 
+// V13.282 도장은 벽에 걸린 달력에 찍히고, 아래 일곱 칸에 지금까지 찍은 도장이 보인다.
 // The stamp moment after today's attendance: a big stamp, the coins, and the ticket on the 7th.
 export function attendanceMoment(res, onArcade) {
   const box = document.createElement('div');
   box.className = `att-moment${reduced() ? ' still' : ''}`;
   box.innerHTML = `<div class="att-moment-card" role="dialog" aria-modal="true" aria-label="출석 완료">
-    <div class="att-moment-stamp" aria-hidden="true"><span>출석</span><b>${res.stamp}</b></div>
+    <div class="att-board-v13282" aria-hidden="true"><div class="att-moment-stamp"><span>출석</span><b>${res.stamp}</b></div><ol>${ATTENDANCE_REWARDS.map((_, i) => `<li${i < res.stamp ? ' class="on"' : ''}>${i < ATTENDANCE_REWARDS.length - 1 || i < res.stamp ? i + 1 : uiArt('gift')}</li>`).join('')}</ol></div>
     <h2>출석 완료!</h2>
     <p class="att-moment-coins">${coin()}+${num(res.coins)}</p>
     ${res.tickets ? `<p class="att-moment-ticket">7번째 도장 보너스 · <b>뽑기권 ${res.tickets}장</b>${res.streak_guard ? ' + <b>연속 보호권 1장</b>' : ''}을 받았어요!</p>` : `<p>${res.attendance.streak >= 2 ? `${res.attendance.streak}일 연속 출석 중!` : '내일 또 도장을 찍어요.'} 내일은 ${coin()}${num(res.attendance.next)}</p>`}

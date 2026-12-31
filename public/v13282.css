@@ -1,0 +1,80 @@
+/* V13.282 화면 배경 그림: 시험 첫 화면 · 랭킹 시상대 · 던전 입구 · 알 상점 창 · 출석 도장 창.
+   그림은 public/assets/scenes(만드는 도구 docs/design/06-screens/build-scenes.py). 그 요소가 화면에 있을 때만 받는다.
+   글자 크기 · 굵기는 바꾸지 않는다. */
+
+/* ---------- 시험 첫 화면: 큰 그림 카드 두 개. 선생님이 낸 시험 · 과제(.as-list)가 아래에 있으면 나란히 작게 ---------- */
+.student-app .exam-kind-grid{gap:14px!important}
+.student-app .exam-kind-grid:has(+.as-list){grid-template-columns:1fr 1fr!important;gap:10px!important}
+.student-app .exam-kind-grid .exam-kind-card{display:block!important;min-height:0!important;padding:142px 0 0!important;border:0!important;border-radius:22px!important;background:#fff 50% 0/100% auto no-repeat!important;box-shadow:0 8px 20px rgba(16,40,30,.14)!important;overflow:hidden}
+.student-app .exam-kind-grid .exam-kind-card.practice{background-image:url(/assets/scenes/exam-practice.webp)!important}
+.student-app .exam-kind-grid .exam-kind-card.test{background-image:url(/assets/scenes/exam-test.webp)!important}
+.student-app .exam-kind-grid .exam-kind-card::before{display:none!important}
+.student-app .exam-kind-grid .exam-kind-card .square-icon{position:absolute!important;left:50%;top:12px;width:118px!important;height:118px!important;margin-left:-59px;border-radius:0!important;background:none!important;box-shadow:none!important}
+.student-app .exam-kind-grid .exam-kind-card .square-icon img{width:100%!important;height:100%!important;object-fit:contain;filter:drop-shadow(0 8px 8px rgba(0,0,0,.28))}
+.student-app .exam-kind-grid .exam-kind-card>div{padding:13px 48px 15px 18px;background:#fff}
+.student-app .exam-kind-grid .exam-kind-card h2{margin:0 0 3px!important}
+.student-app .exam-kind-grid .exam-kind-card>.icon{position:absolute;right:16px;bottom:22px}
+.student-app .exam-kind-grid:has(+.as-list) .exam-kind-card{padding-top:104px!important;background-size:auto 112px!important}
+.student-app .exam-kind-grid:has(+.as-list) .exam-kind-card .square-icon{top:10px;width:86px!important;height:86px!important;margin-left:-43px}
+.student-app .exam-kind-grid:has(+.as-list) .exam-kind-card>div{padding:11px 12px 13px 14px;height:100%}
+.student-app .exam-kind-grid:has(+.as-list) .exam-kind-card>.icon{top:114px;right:12px;bottom:auto;width:19px;height:19px}
+@media (min-width:700px){
+  .student-app .exam-kind-grid{grid-template-columns:1fr 1fr!important}
+  .student-app .exam-kind-grid .exam-kind-card,.student-app .exam-kind-grid:has(+.as-list) .exam-kind-card{padding-top:150px!important;background-size:cover!important}
+  .student-app .exam-kind-grid:has(+.as-list) .exam-kind-card .square-icon{top:12px;width:118px!important;height:118px!important;margin-left:-59px}
+  .student-app .exam-kind-grid:has(+.as-list) .exam-kind-card>.icon{top:auto;bottom:22px}
+}
+
+/* ---------- 랭킹 시상대: 경기장 대기실 ---------- */
+.rank-podium-v1366{max-width:400px;margin-left:auto;margin-right:auto;padding:56px 12px 0;border-radius:22px;background:#241d4f url(/assets/scenes/podium.webp) 50% 100%/cover no-repeat;box-shadow:0 8px 20px rgba(20,20,60,.18);overflow:hidden}
+.rank-podium-v1366 :is(.pod-name,.pod-grade,.pod-score,.pod-score small){color:#fff}
+.rank-podium-v1366 .pod.me .pod-name{color:#8df5cf}
+.rank-podium-v1366 :is(.pod-name,.pod-grade,.pod-score){text-shadow:0 1px 3px rgba(10,6,40,.85),0 0 8px rgba(10,6,40,.6)}
+.rank-podium-v1366 .pod-pet img{filter:drop-shadow(0 5px 5px rgba(10,6,40,.45))}
+.rank-podium-v1366 .pod-base{border-radius:12px 12px 0 0}
+
+/* ---------- 던전 입구: 붉은 성문과 골렘 ---------- */
+.dg-tab-card{display:block;position:relative;padding:0!important;border-radius:22px;overflow:hidden}
+.dg-tab-card::before{content:"";display:block;height:246px;background:#3a1220 url(/assets/scenes/dungeon-gate.webp) 50% 40%/cover no-repeat}
+.dg-tab-card>img{position:absolute;left:50%;top:-24px;width:268px;max-width:none;margin-left:-134px;filter:drop-shadow(0 3px 5px rgba(0,0,0,.5))}
+.dg-tab-card>div{padding:16px 18px 18px}
+
+/* ---------- 알 상점 창: 가게 진열대 ---------- */
+/* 창이 화면보다 길면 내려 볼 수 있게(전에는 막혀서 이벤트 알의 가격 · 버튼이 잘렸다) */
+.modal.pet-moment:has(.egg-shop-v1392){overflow:hidden auto;overscroll-behavior:contain}
+.egg-shop-v1392{gap:9px}
+.egg-stage-v13282{order:-1;display:flex;align-items:flex-end;justify-content:center;align-self:stretch;height:204px;margin:-18px -16px 0;padding-bottom:34px;background:#d9934f url(/assets/scenes/egg-shop.webp) 50% 0/cover no-repeat}
+.egg-stage-v13282>*{position:relative;margin:0}
+.egg-stage-v13282>*::after{content:"";position:absolute;z-index:-1;left:12%;right:12%;bottom:-5px;height:16px;border-radius:50%;background:rgba(74,36,8,.42);filter:blur(5px)}
+.egg-stage-v13282 .pet-shop-egg{width:92px;height:112px;font-size:38px;box-shadow:none}
+.egg-stage-v13282 .pet-shop-egg-art{width:124px;height:124px}
+.egg-stage-v13282~.egg-shop-tabs,.egg-shop-tabs:has(+.egg-stage-v13282){margin-top:3px}
+
+/* 등급 꼬리표 글씨가 초록으로 덮이던 것(.pet-moment-msg b) */
+.egg-shop-v1392:not(.legend) .egg-shop-tier{color:#fff}
+.egg-shop-v1392.legend .egg-shop-tier{color:#4a2d00}
+
+/* ---------- 출석 도장 창: 벽에 걸린 달력 ---------- */
+.att-moment-card{padding-top:0;overflow:hidden;background:#fff}
+.att-board-v13282{position:relative;aspect-ratio:720/550;margin:0 -20px 14px;background:#c98a4e url(/assets/scenes/attendance.webp) 50% 0/cover no-repeat}
+.att-board-v13282 .att-moment-stamp{position:absolute;left:50%;top:32%;width:88px;height:88px;margin:0 0 0 -44px;background:none}
+.att-board-v13282 ol{position:absolute;left:16%;right:20%;bottom:20%;display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;margin:0;padding:0;list-style:none}
+.att-board-v13282 li{position:relative;display:grid;place-items:center;aspect-ratio:1;border-radius:50%;font-size:12px;font-weight:800;color:#6b5a3c;background:#e6dcc8}
+.att-board-v13282 li.on{color:#fff;background:#d13238}
+.att-board-v13282 li img{position:absolute;left:-14%;top:-14%;width:128%;height:128%;max-width:none}
+
+/* ---------- 키가 작은 폰(360x640): 그림을 낮춰 버튼이 먼저 보이게 ---------- */
+@media (max-height:700px){
+  .student-app .exam-kind-grid:not(:has(+.as-list)) .exam-kind-card{padding-top:86px!important}
+  .student-app .exam-kind-grid:not(:has(+.as-list)) .exam-kind-card .square-icon{top:6px;width:76px!important;height:76px!important;margin-left:-38px}
+  .student-app .exam-kind-grid:not(:has(+.as-list)) .exam-kind-card>div{padding-top:9px;padding-bottom:10px}
+  .dg-tab-card::before{height:92px;background-position:50% 46%}
+  .dg-tab-card>img{top:-19px;width:112px;margin-left:-56px}
+  .dg-tab-card>div{padding:9px 14px 10px}
+  .dg-tab-card h2{margin:1px 0}
+  .dg-tab-card p{margin-bottom:7px}
+  .egg-stage-v13282{height:146px;padding-bottom:16px}
+  .egg-shop-v1392 .pet-moment-actions{position:sticky;z-index:2;bottom:-18px;margin:0 -16px;padding:8px 16px 14px;width:auto;align-self:stretch;background:#fff}
+  .egg-stage-v13282 .pet-shop-egg{width:74px;height:90px}
+  .egg-stage-v13282 .pet-shop-egg-art{width:98px;height:98px}
+}
