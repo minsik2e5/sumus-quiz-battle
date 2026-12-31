@@ -11,6 +11,8 @@
 // 사용: node docs/arena-perf.mjs [--cpu 4] [--seconds 70] [--lite auto|off] [--profile] [--trace] [--css '실험 CSS'] [--shot 파일.png] [--mode ffa|2v2]
 // V13.238 캔버스 무대: 효과 수는 무대 풀 · 목록(window.__arenaStage.count()), FIGHT!는 무대가 적은 시각(fightAt).
 //   --tier auto|0|1|2|3: 품질 자동(기본, 처음엔 높음에서 내려감) · 고정(최저 0 ~ 높음 3). 끝에 tier(끝 단계) · tier_log(내려간 때) · 풀 최대치를 찍는다.
+// V13.286 --count: 폰의 그래픽 쪽 일감을 센다(컴퓨터 빠르기와 무관). 싸우는 동안 새 캔버스 · 처음 찍는 그림 · 바닥 다시 칠하기 · 프레임당 칠한 넓이(화면 몇 장).
+//   상한(1:1 · --tier 3 · --cpu 1): 새 캔버스 8개, 처음 찍는 그림 1.5M 칸, 칠한 넓이 평균 0.5장. 넘으면 끝에 COUNT FAIL을 찍고 실패로 끝난다.
 // V13.232 --mode ffa | 2v2: 1:1:1 난투(펫 3마리) · 2:2 팀전(펫 4마리)을 잰다. 방은 페이지 안에서 흉내 낸다(0.1초마다 내 조작을 확정해 돌려줌),
 //   다른 자리는 컴퓨터(보통)가 조종하므로 경기장에 펫이 3 · 4마리 동시에 싸운다. 화면 · 전투는 진짜(arena.js · createLiveSimN).
 // playwright가 필요하다(이 저장소 의존성이 아니다). 먼저 npm run build:assets(public/app.bundle.css).
@@ -179,7 +181,22 @@ async function main() {
   // --lite off: 자동 단계도 못 켜게 막는다(보통 연출 그대로 잰다).
   if (LITE === 'off') await me.addInitScript(() => { const s = Storage.prototype.setItem; Storage.prototype.setItem = function (k, v) { if (k === 'sumus-arena-lite') return; return s.call(this, k, v); }; });
   const TIER = arg('tier', 'auto');
-  await me.addInitScript(t => { try { localStorage.removeItem('sumus-arena-tier'); } catch {} if (t !== 'auto') window.__arenaTierFix = Number(t); }, TIER);
+  await me.addInitScript(t => { try { localStorage.removeItem('sumus-arena-tier2'); } catch {} if (t !== 'auto') window.__arenaTierFix = Number(t); }, TIER);
+  const COUNT = process.argv.includes('--count');
+  if (COUNT) await me.addInitScript(() => {
+    const G = window.__arenaCount = { on: false, canvases: 0, firsts: 0, firstPx: 0, floorPx: 0, px: 0, max: 0, frames: 0, cur: 0, screen: 0 }, seen = new WeakSet();
+    const make = document.createElement.bind(document), P = CanvasRenderingContext2D.prototype, draw = P.drawImage, fill = P.fillRect;
+    document.createElement = (t, ...a) => { if (t === 'canvas' && G.on) G.canvases++; return make(t, ...a); };
+    const area = (g, w, h) => { const m = g.getTransform(); return Math.min(Math.abs(w * h * (m.a * m.d - m.b * m.c)), g.canvas.width * g.canvas.height); };
+    P.drawImage = function (im, ...a) {
+      const cls = this.canvas.classList, w = a.length >= 8 ? a[6] : a.length >= 4 ? a[2] : im.width, h = a.length >= 8 ? a[7] : a.length >= 4 ? a[3] : im.height;
+      if (cls?.contains('ar-cv')) { G.screen = this.canvas.width * this.canvas.height; G.cur += area(this, w, h); if (!seen.has(im)) { seen.add(im); if (G.on) { G.firsts++; G.firstPx += im.width * im.height; } } }
+      else if (G.on && cls?.contains('ar-ground')) G.floorPx += area(this, w, h);
+      return draw.call(this, im, ...a);
+    };
+    P.fillRect = function (x, y, w, h) { if (this.canvas.classList?.contains('ar-cv')) G.cur += area(this, w, h); return fill.call(this, x, y, w, h); };
+    const tick = () => { if (G.on) { G.frames++; G.px += G.cur; G.max = Math.max(G.max, G.cur); } G.cur = 0; G.on = !!window.__arenaStage?.fightAt && !!document.getElementById('ar-pad'); requestAnimationFrame(tick); }; requestAnimationFrame(tick);
+  });
   const EXTRA = arg('css', '');
   if (EXTRA) await me.addInitScript(css => document.addEventListener('DOMContentLoaded', () => { const st = document.createElement('style'); st.textContent = css; document.head.appendChild(st); }), EXTRA);
   const cdp = await ctx.newCDPSession(me);
@@ -276,7 +293,12 @@ async function main() {
   };
   if (process.argv.includes('--layers')) console.log('layers:', JSON.stringify(LAYERS));
   console.log(JSON.stringify(out));
+  if (COUNT) {
+    const c = await me.evaluate(() => { const g = window.__arenaCount, m = v => Math.round(v / 1e4) / 100; return { frames: g.frames, canvases: g.canvases, firsts: g.firsts, first_mpx: m(g.firstPx), floor_mpx: m(g.floorPx), paint_avg: Math.round(g.px / g.frames / g.screen * 100) / 100, paint_max: Math.round(g.max / g.screen * 100) / 100 }; });
+    console.log('count:', JSON.stringify(c));
+    if (c.canvases > 8 || c.first_mpx > 1.5 || c.paint_avg > .5) { console.log('COUNT FAIL: 싸우는 동안 새 그림을 만들거나 칠하는 넓이가 상한을 넘었다'); process.exitCode = 1; }
+  }
   await browser.close(); server.close();
-  process.exit(0);
+  process.exit(process.exitCode || 0);
 }
 main().catch(e => { console.error(e); process.exit(1); });

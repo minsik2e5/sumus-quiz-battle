@@ -522,7 +522,7 @@ export async function runArenaChecks(assert) {
     assert(c33.includes('.ar-shot.idle,.ar-warn:not(.on),.ar-mine:not(.on),.ar-zone:not(.on),.ar-line:not(.on),.ar-cone:not(.on),.ar-clone:not(.on),.ar-stream{will-change:auto}') && !/class="ar-(shot|warn|zone|line|stream|cone|clone)/.test(ui) && ui.includes('<canvas class="ar-cv"'),
       'V13.235 쉬는 칸은 레이어로 올리지 않는다 → V13.238부터 칸 자체가 없고 캔버스 한 장(레이어 하나)');
     // 3) 자세 그림: 그림 주소를 바꾸지 않고 미리 겹친 칸을 opacity로(바꿀 때마다 디코드 · 그림자 필터를 다시 그렸다).
-    assert(fn('drawMon').includes("poses: { attack: expressionSrc(f.key, form, 'attack'), hurt: expressionSrc(f.key, form, 'hurt') }") && stage.includes('p.poses[k] = sprites(im, Math.round(p.sz * S * SPR_K)') && !ui.includes('function swapPose('),
+    assert(fn('drawMon').includes("poses: { attack: expressionSrc(f.key, form, 'attack'), hurt: expressionSrc(f.key, form, 'hurt') }") && stage.includes('p.poseImg[k] = im; poseSoon(p, k); });') && stage.includes('if (o) p.poses[k] = o;') && !ui.includes('function swapPose('),
       'V13.235 공격 · 맞는 자세: 미리 받아 둔 그림만 켠다(V13.238 무대가 보일 크기로 한 번 줄여 둔 그림, 주소 바꾸기 · 다시 디코드 없음)');
     // 4) 잔상 · 컷인: 판마다 만든 칸을 다시 쓴다(펫 칸 통째 복제 · 첫 필살기 때 새 그림 디코드 금지).
     assert(!fn('afterimage').includes('cloneNode') && stage.includes('if (ghosts.length >= LIST_MAX.ghosts) ghosts.shift();') && !/pet\.innerHTML\s*=/.test(fn('cutin')) && c33.includes('.ar-ghost-slot .ar-body{animation:none;will-change:auto}') && c33.includes('.ar-cut .fx2-cut-pet .avatar-art:not(.on){display:none}'),

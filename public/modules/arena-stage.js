@@ -14,7 +14,7 @@
 //     내려간 단계는 이 폰에 7일 기억해 다음 판은 그 단계로 시작한다.
 //   - 연출 시간: 히트스톱은 연출 시간만 멈추고(틱 · 규칙은 그대로), 마지막 한 방 느린 동작은 연출만 0.35배.
 import { ELEMENTS } from './battle-fx.js';
-import { artBitmap } from './arena-ui-art.js';
+import { artBitmap, takeBitmap } from './arena-ui-art.js';
 import { createFxArt } from './arena-fx-art.js';
 import { ARENA_ART } from './arena-art.js';
 
@@ -30,7 +30,8 @@ export const POOL_MAX = { bits: 160, sparks: 320, glows: 300, smoke: 96, debris:
 // 큰 효과 24(저사양 20) · 고리 18 · 숫자 24 · 글자 12 · 잔상 8 — 구성안 7-1 렉 예산 안(넘으면 가장 오래된 것부터 버림).
 export const LIST_MAX = { fx: 24, rings: 18, nums: 24, texts: 12, ghosts: 8 };
 export const SCAR_CAP = 36;
-const TIER_KEY = 'sumus-arena-tier', TIER_DAYS = 7, TIER_CHECK_MS = 2000, SLOW_MS = 20;
+const TIER_KEY = 'sumus-arena-tier2', TIER_DAYS = 7, TIER_CHECK_MS = 1000, SLOW_MS = 20;
+const SPEED_N = 1e5, SLOW_SPEED = 4; // 이 컴퓨터 1.5ms · 2배 느리게 3.0 · 3배 4.7 · 4배 6.3
 // V13.240 ②단계: 경기장(#ar-field)이 화면 전체라 캔버스도 경기장과 같은 크기(여백 없음). 위 HUD · 아래 버튼은 그 위에 겹친다.
 const PAD = { l: 0, t: 0, r: 0, b: 0 };
 // V13.240 위에서 비스듬히 내려다보는 시점 · 카메라(구성안 3-1 · 3-2).
@@ -169,22 +170,42 @@ export function createStage(field, host) {
     let e = imgs.get(src);
     if (!e) {
       e = { img: null, ok: false, wait: [] }; imgs.set(src, e);
-      artBitmap(src)
+      (takeBitmap(src) || artBitmap(src))
         .then(b => { if (dead) { b.close(); return; } e.img = b; e.ok = true; for (const f of e.wait.splice(0)) f(); })
         .catch(() => { e.bad = true; e.wait.length = 0; });
     }
     return e;
   }
+  // V13.286 그림을 다듬는 일(펫 그림 만들기)은 한 번에 하나씩: 한꺼번에 도착해도 한 프레임에 몰리지 않게. 지금 싸우는 펫(jobs)이 먼저, 다음 순서 펫(later)은 천천히.
+  const jobs = [], later = []; let jobT = 0, busy = false; // busy: 바로 앞 화면에 준비 작업이 끼었다
+  const JOB_GAP = 34, next = () => { clearTimeout(jobT); jobT = jobs.length ? setTimeout(pump, 18) : later.length ? setTimeout(pump, JOB_GAP) : 0; };
+  const pump = () => { const f = jobs.shift() || later.shift(); if (f) { busy = true; f(); } next(); };
+  const job = (fn, slow = false) => { (slow ? later : jobs).push(fn); if (!jobT || !slow) { clearTimeout(jobT); jobT = setTimeout(pump, slow ? JOB_GAP : 0); } };
+  // V13.286 미리 올리기: 사파리는 그림을 캔버스에 처음 찍는 순간 그래픽 메모리로 올리느라 멈칫한다. 만들어 둔 그림을 카운트다운 동안 한 점 크기 · 안 보이게 한 번씩 찍어 둔다.
+  const upQ = [], keep = c => { if (!stats.fightAt && c) upQ.push(c); return c; };
+  function upload(n) { busy = true; ctx.globalAlpha = .004; ctx.imageSmoothingEnabled = false; while (n-- > 0 && upQ.length) { const c = upQ.shift(); if (c.width) ctx.drawImage(c, 0, 0, 1, 1); stats.uploads = (stats.uploads || 0) + 1; } ctx.imageSmoothingEnabled = true; ctx.globalAlpha = 1; }
   const whenImg = (src, fn) => { const e = image(src); if (!e || e.bad) return; if (e.ok) fn(e.img); else e.wait.push(() => fn(e.img)); };
   // 그림 66 · 71 · 연습장 허수아비: ARENA_ART에 이름이 있을 때만 요청(없는 그림을 묻지 않는다).
-  const artReady = name => { if (!ARENA_ART.has(name)) return null; const e = image(`/assets/arena/${name}.webp`); return e?.ok ? e.img : null; };
+  const artReady = name => { if (!ARENA_ART.has(name)) return null; const e = floorImage(`/assets/arena/${name}.webp`); if (!e?.ok) return null; if (!e.kept) { e.kept = true; keep(e.img); } return e.img; };
 
   /* ---------- 재료(코드 그림 + 그림 71) ---------- */
   const mat = {}, tintCache = new Map(); let fxArt = null;
   for (const [k, [, size, draw]] of Object.entries(MATS)) { const c = mk(size, size); draw(c.getContext('2d')); mat[k] = c; }
   // V13.283 재료 그림은 한 프레임에 하나씩만 바꾸고(matStep), 찍는 크기에 맞춰 줄여 둔다 — 512px 원본을 매번 줄여 찍지 않는다.
   const MAT_MAX = { glow: 96, smoke: 128, dust: 160 }, matQ = [];
-  for (const k of Object.keys(MATS)) if (ARENA_ART.has('mat-' + k)) whenImg(`/assets/arena/mat-${k}.webp`, im => matQ.push([k, im]));
+  //   V13.286 그림 풀기는 다른 줄에서(ImageBitmap), 다듬고 나면 바로 버린다. 안 되는 브라우저는 예전처럼.
+  const matImg = (src, fn) => typeof createImageBitmap === 'function' ? artBitmap(src).then(b => dead ? b.close() : fn(b)).catch(() => {}) : whenImg(src, fn);
+  for (const k of Object.keys(MATS)) if (ARENA_ART.has('mat-' + k)) matImg(`/assets/arena/mat-${k}.webp`, im => matQ.push([k, im]));
+  //   V13.286 폰 빠르기: 카운트다운의 쉬는 화면마다 똑같은 셈을 한 번씩(이 컴퓨터에서 약 1ms) 해 보고 가운데 값을 쓴다.
+  //   그림이나 그래픽 메모리와 상관없는 순수 계산이라 사파리에서도 같은 뜻이고, 한 번뿐인 멈춤에 흔들리지 않는다.
+  const speedMs = stats.speed = [];
+  function speedStep() {
+    if (speedMs.length >= 9) return;
+    const began = performance.now(); let v = 1; for (let n = 0; n < SPEED_N; n++) v = (v * 1.0000001 + n % 7) % 1000003;
+    speedMs.push(performance.now() - began + (v < 0 ? 1 : 0));
+    // 싸움 전에는 화면이 늦은 것이 아니라 이 빠르기로 정한다(카운트다운이 시작되고 약 0.3초 뒤 한 번): 정말 느린 폰만 미리 '낮음'으로 내리고 그 크기로 준비한다.
+    if (speedMs.length === 9 && auto && tier > 1 && [...speedMs].sort((a, b) => a - b)[4] > SLOW_SPEED) setTier(1);
+  }
   function matStep() {
     if (!matQ.length) return false;
     const [k, im] = matQ.shift(), q = Math.min(1, (MAT_MAX[k] || 256) / Math.max(im.width, im.height)), w = Math.round(im.width * q), h = Math.round(im.height * q);
@@ -203,9 +224,22 @@ export function createStage(field, host) {
     } catch {}
     c.getContext('2d').drawImage(from, 0, 0, fw, fh, 0, 0, w, h);
     // 그 재료로 만든 색 그림만 버린다(전에는 전부 버려 미리 만든 것이 헛일이었다).
-    mat[k] = c; for (const key of [...tintCache.keys()]) if (key.startsWith(k + '|')) tintCache.delete(key); bitSpr.clear(); fxArt?.clear();
+    c.nb = inkBox(c); keep(mat[k] = c); im.close?.(); for (const key of [...tintCache.keys()]) if (key.startsWith(k + '|')) tintCache.delete(key); bitSpr.clear(); fxArt?.clear();
     return true;
   }
+  // V13.286 그림이 있는 칸(투명한 여백 빼고, 그림 칸 단위): 여백까지 칠하지 않게 이 칸만 찍는다. 보이는 모습은 같다. 그림마다 한 번 64칸으로 줄여 잰다.
+  function inkBox(c) {
+    const n = 64, t = mk(n, n), g = t.getContext('2d', { willReadFrequently: true }); g.drawImage(c, 0, 0, n, n);
+    try {
+      const p = g.getImageData(0, 0, n, n).data; let x0 = n, y0 = n, x1 = -1, y1 = -1;
+      for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) if (p[(y * n + x) * 4 + 3] > 2) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
+      if (x1 < 0) return null; x0 = Math.max(0, x0 - 1); y0 = Math.max(0, y0 - 1); x1 = Math.min(n, x1 + 2); y1 = Math.min(n, y1 + 2);
+      if ((x1 - x0) * (y1 - y0) > n * n * .92) return null;
+      const kx = c.width / n, ky = c.height / n; return { x: Math.floor(x0 * kx), y: Math.floor(y0 * ky), w: Math.floor((x1 - x0) * kx), h: Math.floor((y1 - y0) * ky) };
+    } catch { return null; }
+  }
+  // 그림 c를 (x, y, w, h) 칸에 찍되 그림이 있는 칸만
+  const inked = (c, x, y, w, h, g = ctx) => { const B = c.nb; if (!B) { g.drawImage(c, x, y, w, h); return; } const kx = w / c.width, ky = h / c.height; g.drawImage(c, B.x, B.y, B.w, B.h, x + B.x * kx, y + B.y * ky, B.w * kx, B.h * ky); };
   function tint(k, rgb) {
     const key = k + '|' + rgb; let c = tintCache.get(key); if (c) return c;
     const src = mat[k]; c = mk(src.width, src.height); const g = c.getContext('2d');
@@ -218,7 +252,7 @@ export function createStage(field, host) {
     } else if (MATS[k][0] === 'luma') { g.globalCompositeOperation = 'source-in'; g.fillStyle = `rgb(${rgb})`; g.fillRect(0, 0, c.width, c.height); }
     else { g.globalCompositeOperation = 'multiply'; g.fillStyle = `rgb(${rgb})`; g.fillRect(0, 0, c.width, c.height); g.globalCompositeOperation = 'destination-in'; g.drawImage(src, 0, 0); }
     if (tintCache.size > 60) tintCache.delete(tintCache.keys().next().value); // 가장 오래된 것 하나만
-    tintCache.set(key, c); return c;
+    c.nb = src.nb; tintCache.set(key, c); return keep(c);
   }
 
   /* ---------- 크기 · 바닥(V13.240: 바닥은 DOM 캔버스 한 장 · 자국도 거기에 굽는다) ---------- */
@@ -230,7 +264,9 @@ export function createStage(field, host) {
   const dimEl = field.querySelector('.ar-dim');
   let floor = null, fctx = null, scars = 0, baseC = null, baked = null, fs = 1, U = 6, GW = 600, GH = 468, PX = 0, PY = 0, groundDirty = 0, floorKey = '';
   const inset = { top: 0, bot: 0 };
-  function resize() {
+  // soft: 품질 단계만 바뀐 때(화면 크기 그대로) — 바닥은 배율이 같으면 그대로 쓰고, 다르면 FLOOR_LATER ms 뒤 따로 만든다(한 프레임에 몰아서 끊기지 않게).
+  const FLOOR_LATER = 400; let floorT = 0;
+  function resize(soft = false) {
     W = Math.max(1, field.clientWidth || 360); H = Math.max(1, field.clientHeight || 400);
     S = T.scale < 1 ? T.scale : Math.min(window.devicePixelRatio || 1, T.scale);
     cvs.width = Math.round((W + PAD.l + PAD.r) * S); cvs.height = Math.round((H + PAD.t + PAD.b) * S);
@@ -242,8 +278,14 @@ export function createStage(field, host) {
       inset.top = hud ? clamp(hud.getBoundingClientRect().bottom - fb.top, 0, H * .4) : 0;
       inset.bot = pad ? clamp(fb.bottom - pad.getBoundingClientRect().top, 0, H * .45) : 0;
     } catch {}
-    view.snap = true;
-    const old = floor, oldPX = PX, fw = GW + (FLOOR_PAD.l + FLOOR_PAD.r) * U, fh = GH + (FLOOR_PAD.t + FLOOR_PAD.b) * U * VIEW.tilt;
+    clearTimeout(floorT);
+    if (soft === true && floor) { if (clamp(S, .75, 1.25) !== fs) floorT = setTimeout(() => { if (!dead) layFloor(); }, FLOOR_LATER); }
+    else { view.snap = true; layFloor(); }
+    for (const p of pets.values()) { p.sz = petSize(); build(p); }
+    digits.clear(); texts.clear(); bitSpr.clear(); orbSpr.clear(); fxArt.clear(); warmQ.length = 0; warmQ.push(...warmAll); // 배율이 바뀌면 미리 만든 것도 새 배율로 한 프레임에 몇 개씩
+  }
+  function layFloor() {
+    const old = floor, fw = GW + (FLOOR_PAD.l + FLOOR_PAD.r) * U, fh = GH + (FLOOR_PAD.t + FLOOR_PAD.b) * U * VIEW.tilt;
     fs = clamp(S, .75, 1.25); // 바닥은 부드러운 무늬라 1.25배까지만(메모리)
     floor = mk(fw * fs, fh * fs); fctx = floor.getContext('2d'); fctx.setTransform(fs, 0, 0, fs, PX * fs, PY * fs);
     if (old) { fctx.save(); fctx.setTransform(1, 0, 0, 1, 0, 0); fctx.drawImage(old, 0, 0, floor.width, floor.height); fctx.restore(); }
@@ -251,19 +293,20 @@ export function createStage(field, host) {
     // 꾸미기 링(.ar-ring)도 바닥 층 안에서 경기장(규칙 6~94 × 10~92)에 맞춘다.
     const ring = world?.querySelector('.ar-ring');
     if (ring) Object.assign(ring.style, { left: `${PX + 6 * U}px`, top: `${PY + 10 * U * VIEW.tilt}px`, width: `${88 * U}px`, height: `${82 * U * VIEW.tilt}px`, right: 'auto', bottom: 'auto' });
-    paintBase();
-    for (const p of pets.values()) { p.sz = petSize(); build(p); }
-    digits.clear(); texts.clear(); bitSpr.clear(); orbSpr.clear(); fxArt.clear();
-    void oldPX;
+    paintBase(); composed = null;
   }
+  const dirt = [];
   function scar(n) { scars += n; stats.scars = scars; groundDirty = 1; if (scars > SCAR_CAP) heal(); }
   // 아물기: 오래된 자국부터 옅어지게 25%씩 지운다(목록을 들고 있지 않으니 판이 길어져도 메모리 일정).
-  function heal() { fctx.save(); fctx.setTransform(1, 0, 0, 1, 0, 0); fctx.globalCompositeOperation = 'destination-out'; fctx.fillStyle = 'rgba(0,0,0,.25)'; fctx.fillRect(0, 0, floor.width, floor.height); fctx.restore(); scars = Math.round(scars * .75); stats.heals++; groundDirty = 1; }
+  function heal() { fctx.save(); fctx.setTransform(1, 0, 0, 1, 0, 0); fctx.globalCompositeOperation = 'destination-out'; fctx.fillStyle = 'rgba(0,0,0,.25)'; fctx.fillRect(0, 0, floor.width, floor.height); fctx.restore(); scars = Math.round(scars * .75); stats.heals++; composed = null; groundDirty = 1; }
   function stamp(k, x, y, w, h, rot = 0, alpha = 1, n = 1) {
     if (!fctx) return;
     // 바닥은 기울어 보이므로 자국도 세로를 tilt만큼 눌러 굽는다.
     fctx.save(); fctx.translate(x, y); fctx.scale(1, VIEW.tilt); if (rot) fctx.rotate(rot); fctx.globalAlpha = alpha;
-    fctx.drawImage(mat[k], -w / 2, -h / 2, w, h); fctx.restore(); scar(n);
+    fctx.drawImage(mat[k], -w / 2, -h / 2, w, h); fctx.restore();
+    // V13.286 이 자국이 덮는 칸만 적어 둔다 → 합칠 때 그 칸만 다시 칠한다.
+    const r = Math.hypot(w, h) / 2 + 2, x0 = Math.max(0, Math.floor((PX + x - r) * fs)), y0 = Math.max(0, Math.floor((PY + y - r * VIEW.tilt) * fs)), x1 = Math.min(floor.width, Math.ceil((PX + x + r) * fs)), y1 = Math.min(floor.height, Math.ceil((PY + y + r * VIEW.tilt) * fs));
+    if (x1 > x0 && y1 > y0) dirt.push([x0, y0, x1 - x0, y1 - y0]); scar(n);
   }
   // 바닥 그림(크기가 바뀔 때 · 경기장이 바뀔 때 · 그림 72가 온 때만 한 번 그린다). 그림 72가 있으면 그림, 없으면 코드 바닥.
   function paintBase() {
@@ -350,15 +393,18 @@ export function createStage(field, host) {
   // 바닥 그림 + 자국을 바닥 층 캔버스에 합친다(자국이 바뀐 때 · 그림이 온 때만).
   // V13.283 바닥 그림이 그대로면 자국이 생기는 경기장(규칙 -8 ~ 108)만 다시 칠한다. 둘레 여백은 처음 한 번만.
   let groundAt = 0, composed = null;
+  //   V13.286 자국이 덮은 칸(dirt)만 옮긴다: 자국마다 100만 칸을 두 번씩 다시 칠하던 것이 스킬이 맞을 때마다 겹쳤다. 바닥이 바뀐 때 · 아물 때만 전부.
   function composeGround(now) {
     if (!gctx || !baseC) return;
     groundAt = now; groundDirty = 0;
     gctx.setTransform(1, 0, 0, 1, 0, 0); gctx.globalAlpha = 1; gctx.globalCompositeOperation = 'source-over';
-    const part = composed === baseC; composed = baseC;
-    if (part) { const px = v => Math.round(v * fs), ty = U * VIEW.tilt; gctx.save(); gctx.beginPath(); gctx.rect(px(PX - 8 * U), px(PY - 8 * ty), px(116 * U), px(116 * ty)); gctx.clip(); }
-    gctx.clearRect(0, 0, ground.width, ground.height); gctx.drawImage(baseC, 0, 0);
-    if (scars) gctx.drawImage(floor, 0, 0);
-    if (part) gctx.restore();
+    const all = composed !== baseC; composed = baseC;
+    for (const [x, y, w, h] of all ? [[0, 0, ground.width, ground.height]] : dirt) {
+      gctx.clearRect(x, y, w, h); gctx.drawImage(baseC, x, y, w, h, x, y, w, h);
+      if (scars) gctx.drawImage(floor, x, y, w, h, x, y, w, h);
+      stats.groundPx = (stats.groundPx || 0) + w * h;
+    }
+    dirt.length = 0;
   }
   /* ---------- 펫 그림(보일 크기로 한 번 줄이기 + 흰 실루엣 · 팀 색 테두리) ---------- */
   const pets = new Map();
@@ -378,23 +424,47 @@ export function createStage(field, host) {
     return { c, r };
   }
   // V13.283 full: 테두리 + 몸을 한 장으로(달릴 때 기울여 찍으면 두 장 값이 세 배라 한 장만 찍는다).
-  function sprites(im, px, color) {
-    const body = shrink(im, px), glow = color ? outline(body, color) : null; let full = null;
-    if (glow) { full = mk(glow.c.width, glow.c.height); const g = full.getContext('2d'); g.drawImage(glow.c, 0, 0); g.drawImage(body, glow.r, glow.r); }
-    return { body, white: silhouette(body, '#fff'), glow, full, tints: {} };
+  // V13.286 그림 풀기는 다른 줄에서(ImageBitmap), 다듬기는 한 프레임에 한 걸음씩. 맞을 때 쓰는 흰 그림 · 중독 · 느려짐 색도 미리 만들어, 맞는 순간에는 찍기만 한다.
+  function* spriteSteps(im, px, color, bits) {
+    const body = shrink(bits.pic || im, px); yield;
+    const glow = outline(body, color); yield;
+    const full = mk(glow.c.width, glow.c.height), g = full.getContext('2d'); g.drawImage(glow.c, 0, 0); g.drawImage(body, glow.r, glow.r);
+    const s = { body, white: silhouette(body, '#fff'), glow, full, tints: {} }; s.white.nb = body.nb = inkBox(body); glow.c.nb = full.nb = inkBox(full); for (const c of [full, body, s.white]) keep(c);
+    return s;
+  }
+  const rimOf = team => team === 'enemy' || team === 'foe' ? 'rgba(251,113,133,1)' : 'rgba(96,165,250,1)';
+  // 같은 판에서 같은 펫 · 자세는 한 번만 만든다(교체 때 다시 만들지 않는다). 크기가 바뀌면 예전 크기를 먼저 쓰고, 새 크기가 되면 바꿔 끼운다.
+  const sprCache = new Map(), sprKey = (im, px, color) => `${im.src}|${px}|${color}`;
+  const sprAny = (src, color) => { for (const [k, o] of sprCache) if (k.startsWith(src + '|') && k.endsWith('|' + color)) return o; return null; };
+  const sprDrop = (src, color, px) => { for (const k of sprCache.keys()) if (k.startsWith(src + '|') && k.endsWith('|' + color) && k !== `${src}|${px}|${color}`) sprCache.delete(k); };
+  const decodeOff = im => typeof createImageBitmap === 'function' ? artBitmap(im.src).catch(() => null) : Promise.resolve(null);
+  function sprSoon(im, px, color, done, slow = false) {
+    const key = sprKey(im, px, color), bits = { pic: null }, g = spriteSteps(im, px, color, bits);
+    const step = () => {
+      if (dead) return; let o = sprCache.get(key);
+      if (!o) { const v = g.next(); if (!v.done) return void job(step, slow); sprCache.set(key, o = v.value); for (const k of ['poison', 'slow']) job(() => { if (!dead) tinted(o, k); }, true); }
+      bits.pic?.close?.(); bits.pic = null; sprDrop(im.src, color, px); done?.(o);
+    };
+    job(() => { if (dead || sprCache.has(key)) return step(); decodeOff(im).then(b => { bits.pic = b; job(step, slow); }); }, slow);
   }
   function build(p) {
-    const px = Math.round(p.sz * S * SPR_K), color = p.team === 'enemy' || p.team === 'foe' ? 'rgba(251,113,133,1)' : 'rgba(96,165,250,1)';
-    p.spr = p.img ? sprites(p.img, px, color) : null;
+    const px = Math.round(p.sz * S * SPR_K), color = rimOf(p.team), img = p.img;
     if (p.dummy && !p.img) p.dummySpr = dummySprite(px);
-    for (const k of Object.keys(p.poseImg)) p.poses[k] = sprites(p.poseImg[k], px, color);
+    if (!img || p.dummy) return;
+    const ready = sprCache.get(sprKey(img, px, color)); p.spr = ready || sprAny(img.src, color) || p.spr || null;
+    if (!ready) sprSoon(img, px, color, o => { if (p.img === img) p.spr = o; });
+    for (const k of Object.keys(p.poseImg)) poseSoon(p, k);
+  }
+  function poseSoon(p, k) {
+    const im = p.poseImg[k], px = Math.round(p.sz * S * SPR_K), color = rimOf(p.team), ready = sprCache.get(sprKey(im, px, color)), o = ready || sprAny(im.src, color); if (o) p.poses[k] = o;
+    if (!ready) sprSoon(im, px, color, v => { if (p.poseImg[k] === im) p.poses[k] = v; });
   }
   function tinted(s, kind) {
     if (s.tints[kind]) return s.tints[kind];
     const c = mk(s.body.width, s.body.height), g = c.getContext('2d'); g.drawImage(s.body, 0, 0);
     if (kind === 'gray') { g.globalCompositeOperation = 'saturation'; g.fillStyle = '#808080'; g.fillRect(0, 0, c.width, c.height); g.globalCompositeOperation = 'destination-in'; g.drawImage(s.body, 0, 0); }
     else { g.globalCompositeOperation = 'source-atop'; g.fillStyle = kind === 'slow' ? 'rgba(125,211,252,.5)' : 'rgba(168,85,247,.45)'; g.fillRect(0, 0, c.width, c.height); }
-    return (s.tints[kind] = c);
+    c.nb = s.body.nb; return keep(s.tints[kind] = c);
   }
   // 연습장 허수아비(그림 'dummy'가 있으면 그림, 없으면 코드로: 기둥 · 가로대 · 과녁 머리)
   function dummySprite(px) {
@@ -407,6 +477,7 @@ export function createStage(field, host) {
   }
 
   /* ---------- 숫자 아틀라스 · 글자 그림 ---------- */
+  const ruler = mk(4, 4).getContext('2d'); // 글자 너비만 재는 칸(글자마다 새로 만들지 않는다)
   const digits = new Map(), texts = new Map(), statusAt = new Map();
   // 지금 DOM 숫자(.ar-num)와 같은 모양: 보통 22 · 스킬 28(속성 색) · 급소 32 · 필살 42(급소 48) · 독 16 · 내가 맞음 분홍.
   const NUM = { atk: [22, '#fff', 'rgba(0,0,0,.6)', 1.2], me: [22, '#fecaca', 'rgba(0,0,0,.6)', 1.2], skill: [28, null, 'rgba(0,0,0,.6)', 1.2], crit: [32, '#fde047', '#b45309', 1.6], ult: [42, '#fde047', '#b45309', 1.8], ultcrit: [48, '#fde047', '#b45309', 1.8], poison: [16, '#d8b4fe', 'rgba(0,0,0,.6)', 1.2] };
@@ -421,7 +492,7 @@ export function createStage(field, host) {
       g.lineWidth = lw * 2 * S * 1.4; g.strokeStyle = stroke; g.strokeText(String(d), x, y);
       g.fillStyle = fill || mixWhite(pal(el).c1, .55); g.fillText(String(d), x, y);
     }
-    a = { c, cw, ch, adv: cw * .82, k: 1 / 1.4 }; digits.set(key, a); return a;
+    a = { c, cw, ch, adv: cw * .82, k: 1 / 1.4 }; digits.set(key, a); keep(c); return a;
   }
   // 글자 모양(지금 .ar-fx.pop 클래스와 같은 크기 · 색). bg가 있으면 알약 바탕.
   const POP = {
@@ -435,7 +506,7 @@ export function createStage(field, host) {
   function textSprite2(text, style) {
     const [kind, arg] = style.split('|');
     if (kind === 'tag2') {
-      const fs = 15 * S, font = `800 ${fs}px ${family}`, m = mk(4, 4).getContext('2d'); m.font = font;
+      const fs = 15 * S, font = `800 ${fs}px ${family}`, m = ruler; m.font = font;
       const bw = 2 * S, padX = 10 * S, w = Math.ceil(m.measureText(text).width + padX * 2 + bw * 2), h = Math.ceil(fs * 1.7), c = mk(w, h), g = c.getContext('2d');
       g.font = font; g.textAlign = 'center'; g.textBaseline = 'middle';
       g.beginPath(); if (g.roundRect) g.roundRect(bw / 2, bw / 2, w - bw, h - bw, (h - bw) / 2); else g.rect(bw / 2, bw / 2, w - bw, h - bw);
@@ -443,7 +514,7 @@ export function createStage(field, host) {
       g.fillStyle = '#fff'; g.fillText(text, w / 2, h / 2 + S * .5);
       return { c, w: w / S, h: h / S };
     }
-    const shout = kind === 'shout', fs = (shout ? 34 : 17) * S, font = `${shout ? 'italic ' : ''}800 ${fs}px ${family}`, m = mk(4, 4).getContext('2d'); m.font = font;
+    const shout = kind === 'shout', fs = (shout ? 34 : 17) * S, font = `${shout ? 'italic ' : ''}800 ${fs}px ${family}`, m = ruler; m.font = font;
     const lw = (shout ? 3.2 : 1.6) * S, w = Math.ceil(m.measureText(text).width + lw * 2 + fs * .3), h = Math.ceil(fs * 1.5), c = mk(w, h), g = c.getContext('2d');
     g.font = font; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round';
     g.fillStyle = 'rgba(0,0,0,.5)'; g.fillText(text, w / 2, h / 2 + 2.5 * S);
@@ -455,9 +526,9 @@ export function createStage(field, host) {
   }
   function textSprite(text, style) {
     const key = style + '|' + text; let s = texts.get(key); if (s) return s;
-    if (style.startsWith('tag2|') || style.startsWith('shout|') || style === 'status') { s = textSprite2(text, style); if (texts.size > 160) texts.clear(); texts.set(key, s); return s; }
+    if (style.startsWith('tag2|') || style.startsWith('shout|') || style === 'status') { s = textSprite2(text, style); if (texts.size > 160) texts.clear(); texts.set(key, s); keep(s.c); return s; }
     const [size, fill, stroke, lw, bg, flat] = POP[style] || POP.base, fs = size * S, font = `800 ${fs}px ${family}`;
-    const m = mk(4, 4).getContext('2d'); m.font = font;
+    const m = ruler; m.font = font;
     const tw = m.measureText(text).width, px = bg ? (style.startsWith('tag') ? 6 : style.startsWith('emote') ? 11 : 9) * S : 4 * S, w = Math.ceil(tw + px * 2 + (lw || 0) * 2 * S), h = Math.ceil(fs * (bg ? 1.55 : 1.45));
     const c = mk(w, h), g = c.getContext('2d'); g.font = font; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round';
     if (bg) { g.fillStyle = bg; g.beginPath(); const r = style.startsWith('emote') ? 14 * S : h / 2; if (g.roundRect) g.roundRect(0, 0, w, h, r); else g.rect(0, 0, w, h); g.fill(); }
@@ -466,13 +537,13 @@ export function createStage(field, host) {
     g.fillStyle = fill; g.fillText(text, w / 2, h / 2 + (bg ? S * .5 : 0));
     s = { c, w: w / S, h: h / S };
     if (texts.size > 160) texts.clear();
-    texts.set(key, s); return s;
+    texts.set(key, s); keep(c); return s;
   }
   // 카운트다운 동안 쓸 글자를 몇 개씩 미리 그림으로(첫 타격 프레임이 글꼴 그리기로 길어지지 않게).
-  const warmQ = [];
+  const warmQ = []; let warmAll = [];
   function warmStep() {
     if (matStep()) return; // 재료가 다 바뀐 뒤에 색 그림을 만든다
-    for (let n = 0; n < 3 && warmQ.length; n++) { const [kind, a, b] = warmQ.shift(); if (kind === 'fx') { fxArt.warm(a, b); break; } if (kind === 'num') atlas(a, b); else textSprite(a, b); }
+    for (let n = 0; n < 3 && warmQ.length; n++) { const [kind, a, b] = warmQ.shift(); if (kind === 'fx') { fxArt.warm(a, b); break; } if (kind === 'num') atlas(a, b); else if (kind === 'bit') bitSprite(a < 0 ? 11 + EL_KEYS.indexOf(b) : a, b); else if (kind === 'smoke') tint('smoke', SMOKE_RGB[a]); else if (kind === 'glow') tint('glow', RGB[b]); else textSprite(a, b); }
   }
 
   /* ---------- 조각 모양(작은 그림 한 번 만들기) ---------- */
@@ -480,11 +551,12 @@ export function createStage(field, host) {
   // 0 기본 빛 · 1 물방울 · 2 불씨 · 3 돌 · 4 먼지 · 5 서리 · 6 독 연기 · 7 잎 · 8 꽃잎 · 9 별(속성 색) · 10 모으기 별 · 11~18 속성 조각(fxImpact)
   const BIT = { bit: 0, drop: 1, ember: 2, rock: 3, dust: 4, frost: 5, puff: 6, leafbit: 7, petalbit: 8, star: 9, spark: 9, charge: 10 };
   function bitSprite(kind, el) {
-    const key = kind * 8 + elIdx(el); let c = bitSpr.get(key); if (c) return c;
+    // 색이 속성과 상관없는 조각(물방울 · 돌 · 먼지 · 잎 …)은 한 장만
+    const key = kind * 8 + (kind > 0 && kind < 9 ? 0 : elIdx(el)); let c = bitSpr.get(key); if (c) return c;
     const P = pal(el), n = Math.ceil(24 * S * (kind >= 11 ? 1.5 : 1)); c = mk(n, n); const g = c.getContext('2d'); g.scale(n / 24, n / 24);
     // V13.283 조각도 그림 재료로(없는 것은 아래 코드 모양 그대로)
     const pic = kind >= 11 ? { flame: 'flame', ice: 'shard', water: 'drop', leaf: 'leaf', earth: 'rock-a', wind: 'swirl', toxic: 'bubble', star: 'star' }[EL_KEYS[kind - 11]] : { 1: 'drop', 3: 'rock-a', 4: 'dust', 5: 'frost', 7: 'leaf', 8: 'petal', 9: 'star' }[kind];
-    if (pic && ARENA_ART.has('mat-' + pic)) { g.drawImage(pic === 'star' ? tint('star', hexRgb(P.c1)) : mat[pic], 0, 0, 24, 24); if (pic === 'star') g.drawImage(tint('star', hexRgb(P.c1)), 0, 0, 24, 24); bitSpr.set(key, c); return c; }
+    if (pic && ARENA_ART.has('mat-' + pic)) { g.drawImage(pic === 'star' ? tint('star', hexRgb(P.c1)) : mat[pic], 0, 0, 24, 24); if (pic === 'star') g.drawImage(tint('star', hexRgb(P.c1)), 0, 0, 24, 24); c.nb = inkBox(c); bitSpr.set(key, c); return keep(c); }
     const rad = (stops, rx = 12, ry = 12) => { g.save(); g.translate(12, 12); g.scale(rx / 12, ry / 12); radial(g, 0, 0, 12, stops); g.restore(); };
     if (kind === 0) rad([[0, '#fff'], [.5, P.c1], [.72, 'rgba(255,255,255,0)'], [1, 'rgba(255,255,255,0)']]);
     else if (kind === 1) { const gr = g.createRadialGradient(10, 9, 1, 12, 12, 9); gr.addColorStop(0, '#fff'); gr.addColorStop(.45, '#7dd3fc'); gr.addColorStop(1, '#0284c7'); g.fillStyle = gr; g.beginPath(); g.ellipse(12, 12, 4.5, 6, 0, 0, TAU); g.fill(); }
@@ -500,7 +572,7 @@ export function createStage(field, host) {
       try { g.fillStyle = P.c1; g.fill(new Path2D(sh[0])); if (sh[1]) { g.strokeStyle = P.c2; g.lineWidth = 1.3; g.lineCap = 'round'; g.stroke(new Path2D(sh[1])); if (kind === 11) { g.fillStyle = P.c2; g.fill(new Path2D(sh[1])); } } }
       catch { g.fillStyle = P.c1; g.beginPath(); g.arc(12, 12, 9, 0, TAU); g.fill(); }
     }
-    bitSpr.set(key, c); return c;
+    c.nb = inkBox(c); bitSpr.set(key, c); return keep(c);
   }
   const orbSpr = new Map();
   function orbSprite(el) {
@@ -576,7 +648,7 @@ export function createStage(field, host) {
   const stopFx = ms => { if (!reduced() && ms > 0) stopT = Math.max(stopT, ms / 1000); };
 
   /* ---------- 사건 연출(지금 DOM 효과 1:1) ---------- */
-  fxArt = createFxArt({ ctx, mat, mk, tint, pal, rgb: hexRgb, scale: () => S, lite, addFx, addRing, addSparks, addGlow, addSmoke, addDebris, addBit, art: n => artReady(n), tilt: VIEW.tilt, dim: () => { if (!still) dimEl?.animate?.([{ opacity: 0 }, { opacity: 1, offset: .12 }, { opacity: 1, offset: .6 }, { opacity: 0 }], { duration: 950 }); }, stamp: (k, at, w, h, a) => stamp(k, at.x, at.y, w, h, k === 'leaf' || k === 'petal' ? rnd() * TAU : rr(-.5, .5), a, k === 'crater' ? 2 : 1) });
+  fxArt = createFxArt({ bare: () => tier === 0, keep, inked, inkBox, ctx, mat, mk, tint, pal, rgb: hexRgb, scale: () => S, lite, addFx, addRing, addSparks, addGlow, addSmoke, addDebris, addBit, art: n => artReady(n), tilt: VIEW.tilt, dim: () => { if (!still) dimEl?.animate?.([{ opacity: 0 }, { opacity: 1, offset: .12 }, { opacity: 1, offset: .6 }, { opacity: 0 }], { duration: 950 }); }, stamp: (k, at, w, h, a) => stamp(k, at.x, at.y, w, h, k === 'leaf' || k === 'petal' ? rnd() * TAU : rr(-.5, .5), a, k === 'crater' ? 2 : 1) });
   const api = {
     stats, get tier() { return tier; },
     px: (x, y) => ({ x: x / 100 * GW, y: y / 100 * GH }),
@@ -598,11 +670,13 @@ export function createStage(field, host) {
       if (dummy) { p.src = `dummy:${dummy}`; const art = artReady('dummy'); p.img = null; p.spr = null; p.dummySpr = art ? null : dummySprite(Math.round(p.sz * S * SPR_K)); if (ARENA_ART.has('dummy')) whenImg('/assets/arena/dummy.webp', im => { if (p.dummy && p.src === `dummy:${dummy}`) { p.img = im; build(p); } }); return; }
       p.dummySpr = null;
       whenImg(src, im => { if (p.src === want) { p.img = im; build(p); } });
-      for (const [k, s] of Object.entries(poses)) if (s) whenImg(s, im => { if (p.src === want) { p.poseImg[k] = im; p.poses[k] = sprites(im, Math.round(p.sz * S * SPR_K), p.team === 'enemy' || p.team === 'foe' ? 'rgba(251,113,133,1)' : 'rgba(96,165,250,1)'); } });
+      for (const [k, s] of Object.entries(poses)) if (s) whenImg(s, im => { if (p.src !== want) return; p.poseImg[k] = im; poseSoon(p, k); });
     },
-    resize, warm(list) { warmQ.push(...list); },
+    // 다음 순서 펫 그림을 뒤에서 미리(카운트다운)
+    prep(team, src, poses = []) { const px = () => Math.round(petSize() * S * SPR_K); for (const s of [src, ...poses]) if (s) whenImg(s, im => sprSoon(im, px(), rimOf(team), null, true)); },
+    resize, warm(list) { warmAll = list; warmQ.push(...list); },
     // 그림 66 · 쓰러짐 별 · 허수아비를 카운트다운 동안 미리 받아 디코드(ARENA_ART에 있는 이름만)
-    preload(names) { for (const n of names) if (ARENA_ART.has(n)) image(`/assets/arena/${n}.webp`); },
+    preload(names) { for (const n of names) if (ARENA_ART.has(n)) { const e = floorImage(`/assets/arena/${n}.webp`); if (e.ok) artReady(n); else e.wait.push(() => artReady(n)); } },
     // 공격 · 맞는 자세 그림을 ms 동안(미리 받아 둔 것만)
     pose(who, kind, ms) { const p = pets.get(who); if (p?.poses[kind]) { p.poseK = kind; p.poseT = ms / 1000; } },
     flash(who) { const p = pets.get(who); if (p) p.flashT = .11; },
@@ -823,20 +897,20 @@ export function createStage(field, host) {
   }
 
   /* ---------- 그리기 ---------- */
-  let frameLog = [], lastTierCheck = 0;
+  let frameLog = [], lastTierCheck = 0, settle = false;
   function render(now, f) {
     if (dead) return;
     if (!cvs.isConnected) return destroy();
     if (f != null) frac = f;
     drawnAt = now;
     const dt = last ? clamp((now - last) / 1000, 0, .1) : 0; last = now;
-    if (dt) frameLog.push(dt * 1000);
+    if (dt && !resting) frameLog.push(dt * 1000); // 카운트다운 · 끝(1초 20장)의 간격은 세지 않는다: 빠른 폰도 느리다고 잘못 보게 된다
     if (now - lastTierCheck > TIER_CHECK_MS) { lastTierCheck = now; autoTier(); }
     const fdt = stopT > 0 ? 0 : slowT > 0 ? dt * .35 : dt;
     stopT = Math.max(0, stopT - dt); slowT = Math.max(0, slowT - dt); freezeT = Math.max(0, freezeT - dt);
     stats.frames++;
     if (now - stillAt > 1000 || now < stillAt) { stillAt = now; still = !!host.reduced?.(); }
-    warmStep();
+    if (!resting) warmStep();
     const scene = host.scene?.();
     // 카메라(따라가기 · 줌 펀치 · 흔들림): 경기장 px → 화면. 바닥 층(DOM)과 캔버스가 같은 값을 쓴다.
     follow(scene, dt);
@@ -876,6 +950,8 @@ export function createStage(field, host) {
     ctx.setTransform(S, 0, 0, S, S * PAD.l, S * PAD.t); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
     drawScreenPops(dt);
     if (scene) drawOffscreen(scene, now);
+    stats.js = performance.now() - now; // 이 화면을 그리는 데 쓴 계산 시간(렉 확인 표시용)
+    if (resting && upQ.length) { ctx.setTransform(1, 0, 0, 1, 0, 0); upload(6); }
     ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
     stats.fxMax = Math.max(stats.fxMax, fx.length); stats.bitsMax = Math.max(stats.bitsMax, B.n); stats.sparksMax = Math.max(stats.sparksMax, K.n); stats.glowsMax = Math.max(stats.glowsMax, G.n);
     stats.smokeMax = Math.max(stats.smokeMax, M.n); stats.debrisMax = Math.max(stats.debrisMax, D.n); stats.ringsMax = Math.max(stats.ringsMax, rings.length); stats.numsMax = Math.max(stats.numsMax, nums.length); stats.textsMax = Math.max(stats.textsMax, pops.length);
@@ -981,7 +1057,7 @@ export function createStage(field, host) {
       const q = g.t / g.dur, sz = g.sz, x = g.x / 100 * GW, y = g.y / 100 * GH;
       ctx.save(); ctx.translate(x, y);
       if (g.kind === 'down') { const up = q < .3 ? -.14 * sz * q / .3 : -.14 * sz + .5 * sz * (q - .3) / .7, rot = (q < .3 ? q / .3 : 1) * -.21; ctx.translate(0, up); ctx.rotate(rot); ctx.globalAlpha = q < .3 ? 1 : 1 - (q - .3) / .7; if (g.flip) ctx.scale(-1, 1); ctx.drawImage(g.gray, -sz / 2, -sz * .8, sz, sz); }
-      else { ctx.globalAlpha = q < .7 ? .35 : .35 * (1 - (q - .7) / .3); if (g.flip) ctx.scale(-1, 1); ctx.drawImage(g.spr.body, -sz / 2, -sz * .8, sz, sz); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha *= .35; ctx.drawImage(g.spr.white, -sz / 2, -sz * .8, sz, sz); }
+      else { ctx.globalAlpha = q < .7 ? .35 : .35 * (1 - (q - .7) / .3); if (g.flip) ctx.scale(-1, 1); inked(g.spr.body, -sz / 2, -sz * .8, sz, sz); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha *= .35; inked(g.spr.white, -sz / 2, -sz * .8, sz, sz); }
       ctx.restore();
     }
     const tt = now / 1000;
@@ -1026,9 +1102,9 @@ export function createStage(field, host) {
       if (p.dummy) { const im = p.img; if (im) drawImg(im, 0, sz * .06, sz * .76, sz * .94, 0); else if (p.dummySpr) ctx.drawImage(p.dummySpr, -sz / 2, -sz / 2, sz, sz); }
       else if (s) {
         const tintK = b.poison > 0 ? 'poison' : b.slow > 0 ? 'slow' : '', edge = s.glow && T.glow, r = edge ? s.glow.r / S : 0;
-        if (edge) ctx.drawImage(tintK ? s.glow.c : s.full, -sz / 2 - r, -sz / 2 - r, sz + r * 2, sz + r * 2);
-        if (tintK || !edge) ctx.drawImage(tintK ? tinted(s, tintK) : s.body, -sz / 2, -sz / 2, sz, sz);
-        if (p.flashT > 0) { ctx.globalAlpha = alpha * .95 * Math.min(1, p.flashT / .055); ctx.drawImage(s.white, -sz / 2, -sz / 2, sz, sz); }
+        if (edge) inked(tintK ? s.glow.c : s.full, -sz / 2 - r, -sz / 2 - r, sz + r * 2, sz + r * 2);
+        if (tintK || !edge) inked(tintK ? tinted(s, tintK) : s.body, -sz / 2, -sz / 2, sz, sz);
+        if (p.flashT > 0) { ctx.globalAlpha = alpha * .95 * Math.min(1, p.flashT / .055); inked(s.white, -sz / 2, -sz / 2, sz, sz); }
       }
       ctx.restore();
       ctx.globalAlpha = alpha;
@@ -1133,8 +1209,8 @@ export function createStage(field, host) {
       const s = first ? lerp(B.s0[j], B.s1[j], u) : lerp(B.s1[j], B.s2[j], u), r = first ? lerp(B.r0[j], B.r1[j], u) : lerp(B.r1[j], B.r2[j], u);
       const a = first ? lerp(1, B.a1[j], u) : lerp(B.a1[j], 0, u), img = bitSprite(B.kind[j], EL_KEYS[B.el[j]]), w = B.size[j] * s * (B.kind[j] >= 11 ? 1.7 : 1);
       ctx.globalAlpha = clamp(a, 0, 1);
-      if (r) { ctx.save(); ctx.translate(x, y); ctx.rotate(r); ctx.drawImage(img, -w / 2, -w / 2, w, w); ctx.restore(); }
-      else ctx.drawImage(img, x - w / 2, y - w / 2, w, w);
+      if (r) { ctx.save(); ctx.translate(x, y); ctx.rotate(r); inked(img, -w / 2, -w / 2, w, w); ctx.restore(); }
+      else inked(img, x - w / 2, y - w / 2, w, w);
     }
     ctx.globalAlpha = 1;
   }
@@ -1159,7 +1235,7 @@ export function createStage(field, host) {
   }
   function drawSmoke(fdt) {
     for (let j = M.n - 1; j >= 0; j--) { M.life[j] -= fdt; if (M.life[j] <= 0) { swapOut(M, j, --M.n, MKEYS); continue; } M.x[j] += M.vx[j] * fdt; M.y[j] += M.vy[j] * fdt; M.vx[j] *= 1 - fdt * 1.5; M.vy[j] *= 1 - fdt * 1.5; M.r[j] += M.vr[j] * fdt; M.vr[j] *= 1 - fdt * .8; }
-    for (let j = 0; j < M.n; j++) { const p = 1 - M.life[j] / M.max[j], r = M.r[j]; ctx.globalAlpha = M.a[j] * (p < .15 ? p / .15 : 1 - (p - .15) / .85); ctx.drawImage(tint('smoke', SMOKE_RGB[M.col[j]] || SMOKE_RGB[0]), M.x[j] - r, M.y[j] - r, r * 2, r * 2); }
+    for (let j = 0; j < M.n; j++) { const p = 1 - M.life[j] / M.max[j], r = M.r[j]; ctx.globalAlpha = M.a[j] * (p < .15 ? p / .15 : 1 - (p - .15) / .85); inked(tint('smoke', SMOKE_RGB[M.col[j]] || SMOKE_RGB[0]), M.x[j] - r, M.y[j] - r, r * 2, r * 2); }
     ctx.globalAlpha = 1;
   }
   function drawDebris(fdt) {
@@ -1227,28 +1303,41 @@ export function createStage(field, host) {
   }
 
   /* ---------- 품질 자동 ---------- */
+  let lastMild = false, lastHard = false;
   function autoTier() {
     const log = frameLog; frameLog = [];
-    if (!log.length || document.hidden) return;
+    if (document.hidden) return;
+    if (!log.length) return;
+    if (settle) { settle = false; return; } // 단계를 바꾸면 그림을 다시 만드느라 1초쯤 늦다. 그것까지 세면 연달아 '최저'까지 떨어진다.
     const slow = log.filter(d => d > SLOW_MS).length / log.length;
     stats.lastSlow = Math.round(slow * 100); stats.lastAvg = Math.round(log.reduce((a, b) => a + b, 0) / log.length * 10) / 10;
-    if (auto && slow > .15 && tier > 0 && stats.frames > 90) setTier(Math.max(0, tier - (slow > .5 ? 2 : 1)));
+    // 1초마다 본다. 한 번 크게 느리면(30%↑) 바로, 조금 느리면(15%↑) 두 번 이어질 때 내린다 — 좋은 폰의 순간 끊김으로는 내려가지 않는다.
+    //   '최저'로는 크게 느린 것이 두 번 이어질 때만(한 번의 필살기 · 교체로 그림이 확 나빠지지 않게).
+    const hard = slow > .3 && (tier > 1 || lastHard), mild = tier > 1 && slow > .15 && lastMild; lastMild = slow > .15; lastHard = slow > .3;
+    if (freezeT > 0) return; // 필살기 장면 도중에는 바꾸지 않는다(그림을 다시 만드느라 더 끊긴다)
+    if (auto && tier > 0 && stats.fightAt && (hard || mild) && stats.frames > 60 && log.length >= 15) { lastMild = lastHard = false; settle = true; setTier(Math.max(0, tier - (slow > .5 && tier > 2 ? 2 : 1))); }
   }
   function setTier(t) {
     tier = t; T = TIERS[t]; stats.tier = t; stats.tierLog.push(`${Math.round(performance.now() / 1000)}s→${t}`);
     B.n = Math.min(B.n, T.bits); K.n = Math.min(K.n, T.sparks); G.n = Math.min(G.n, T.glows); M.n = Math.min(M.n, T.smoke); D.n = Math.min(D.n, T.debris);
     try { localStorage.setItem(TIER_KEY, JSON.stringify({ t, at: Date.now() })); } catch {}
-    resize(); host.onTier?.(t);
+    resize(true); host.onTier?.(t);
   }
   api.setTier = t => { auto = false; setTier(clamp(t | 0, 0, 3)); };
 
   /* ---------- 고리: 아레나 loop가 그리지 않는 동안(카운트다운 · 멈춤 · 끝)만 스스로 그린다 ---------- */
+  //   V13.286 폰 빠르기는 '그린 다음 화면이 제때 왔나'로 잰다(그리는 간격은 일부러 1초 20장). 쉬는 화면마다 준비를 하나씩 → 싸움이 시작되기 전에 다 끝난다.
+  const EARLY_SKIP = 900, bornAt = performance.now(); let idleAt = 0, idleDrew = false, resting = false;
   function idle(now) {
     if (dead) return;
     raf = requestAnimationFrame(idle);
-    if (now - drawnAt > 40) render(now);
+    // 판을 여는 순간(EARLY_SKIP)과 준비 작업(그림 다듬기 · 올리기)이 낀 화면은 빼고 센다: 한 번뿐인 멈춤으로 화질이 내려가지 않게.
+    if (idleDrew && !busy && now - bornAt > EARLY_SKIP && now - idleAt < 400) frameLog.push(now - idleAt);
+    busy = false;
+    idleAt = now; idleDrew = now - drawnAt > 40;
+    if (idleDrew) { resting = true; render(now); resting = false; } else { speedStep(); warmStep(); const f = !stats.fightAt && (jobs.shift() || later.shift()); if (f) f(); }
   }
-  function destroy() { if (dead) return; dead = true; host.backdrop?.(true); cancelAnimationFrame(raf); removeEventListener('resize', onResize); pets.clear(); for (const e of imgs.values()) e.img?.close?.(); imgs.clear(); }
+  function destroy() { if (dead) return; dead = true; host.backdrop?.(true); clearTimeout(jobT); clearTimeout(floorT); jobs.length = later.length = upQ.length = 0; cancelAnimationFrame(raf); removeEventListener('resize', onResize); pets.clear(); for (const e of imgs.values()) e.img?.close?.(); imgs.clear(); }
   const onResize = () => resize();
   host.backdrop?.(false); // 전투 중에는 뒤 배경 그림(#ar-bg · 꾸미기 장면 애니메이션)을 숨긴다 — 바닥 층이 화면을 덮으니 합성할 층을 하나 줄인다
   addEventListener('resize', onResize);

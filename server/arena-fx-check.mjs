@@ -10,14 +10,14 @@ const ELS = ['flame', 'ice', 'water', 'leaf', 'earth', 'wind', 'toxic', 'star'];
 
 // 그리기 명령만 세는 가짜 캔버스
 function fake() {
-  const n = { draw: 0, bad: 0, depth: 0 }, grad = { addColorStop() {} };
+  const n = { draw: 0, bad: 0, depth: 0, canvas: 0 }, grad = { addColorStop() {} };
   const own = { save() { n.depth++; }, restore() { n.depth--; }, createLinearGradient: () => grad, createRadialGradient: () => grad, drawImage(im, ...a) { n.draw++; if (!im || a.some(v => !Number.isFinite(v))) n.bad++; } };
   const ctx = new Proxy(own, { get: (t, k) => t[k] ?? (() => {}), set: (t, k, v) => { if (typeof v === 'number' && !Number.isFinite(v)) n.bad++; t[k] = v; return true; } });
   return { n, ctx };
 }
 function rig(lite) {
   const { n, ctx } = fake(), fx = [], count = { ring: 0, spark: 0, glow: 0, smoke: 0, debris: 0, stamp: 0, dim: 0 }, pic = { width: 64, height: 64 };
-  const F = createFxArt({ ctx, mat: new Proxy({}, { get: () => pic }), mk: (w, h) => ({ width: Math.ceil(w), height: Math.ceil(h), getContext: () => ctx }), tint: () => pic, pal: () => ({ c1: '#ff0000', c2: '#ffff00', c3: '#990000' }), rgb: () => '255,0,0', scale: () => 2, lite: () => lite,
+  const F = createFxArt({ ctx, mat: new Proxy({}, { get: () => pic }), mk: (w, h) => { n.canvas++; return { width: Math.ceil(w), height: Math.ceil(h), getContext: () => ctx }; }, tint: () => pic, pal: () => ({ c1: '#ff0000', c2: '#ffff00', c3: '#990000' }), rgb: () => '255,0,0', scale: () => 2, lite: () => lite,
     addFx: (dur, draw) => { const f = { dur, draw }; fx.push(f); return f; }, addRing: () => count.ring++, addSparks: (x, y, k) => { count.spark += k; }, addGlow: (x, y, k) => { count.glow += k; }, addSmoke: (x, y, k) => { count.smoke += k; }, addDebris: (x, y, k) => { count.debris += k; }, addBit() {}, art: () => pic, tilt: .85, stamp: () => count.stamp++, dim: () => count.dim++ });
   return { F, n, fx, count };
 }
@@ -43,19 +43,17 @@ export async function runArenaFxChecks(assert) {
   assert(Object.values(slots).every(n => n <= 6) && Object.values(draws).every(n => n <= 24), 'V13.283 연출 하나가 쓰는 효과 칸은 6 이하, 효과 하나가 한 프레임에 찍는 그림은 24장 이하');
   assert(draws['ult-lite'] <= draws.ult && draws['line-lite'] < draws.line && draws['ring-lite'] < draws.ring, 'V13.283 품질 "낮음"에서는 솟는 것 · 불기둥 수가 줄어든다');
   { const kinds = ELS.map(el => { const r = rig(false); r.F.ult(at, el, null); return r.count.dim; }), r = rig(true); r.F.ult(at, 'flame', null); assert(kinds.every(n => n === 1) && r.count.dim === 0, 'V13.283 필살기 때 바닥이 한 번 어두워진다(낮은 품질에서는 안 함)'); }
-  { const r = rig(false); for (let i = 0; i < 50; i++) r.F.shot(200 + i, 200, 30, .5, 'ice', false, i, false, null); const once = r.n.draw; r.F.shot(1, 1, 30, .5, 'ice', false, 1, false, null); assert(once < 60 && r.n.draw === once + 1, 'V13.283 투사체는 각도마다 한 장으로 구워 두고 한 번만 찍는다'); }
-
-  { // 카메라 배율이 조금씩 움직이는 동안에는 새로 굽지 않는다(매 프레임 다시 굽던 실수를 막는다)
-    const r = rig(false); let made = 0; const m = z => ({ a: z, d: z, e: 0, f: 0 }), seen = () => { const b = r.n.draw; return () => r.n.draw - b; };
-    r.F.shot(1, 1, 30, .5, 'ice', false, 1, false, m(2)); for (let i = 0; i < 200; i++) { const d = seen(); r.F.shot(1, 1, 30, .5, 'ice', false, 1, false, m(1.6 + i * .002)); if (d() > 1) made++; }
-    const moving = made; for (let i = 0; i < 200; i++) { const d = seen(); r.F.shot(1, 1, 30, .5, 'ice', false, 1, false, m(1.6)); if (d() > 1) made++; }
-    assert(moving === 0 && made === 1, 'V13.283 카메라 배율이 움직이는 동안에는 투사체를 다시 굽지 않고, 멈춘 뒤 한 번만 굽는다');
+  { // V13.286 어느 쪽으로 쏘든, 카메라 배율이 움직이든 새 캔버스를 만들지 않는다(각도마다 굽던 것이 아이폰에서 스킬 때 끊긴 원인)
+    const r = rig(false); let most = 0; const n0 = () => r.n.canvas;
+    r.F.warm('ice', 'shot'); r.F.warm('ice', 'bolt-me'); r.F.warm('ice', 'bolt-foe'); const made = n0();
+    for (let i = 0; i < 400; i++) { const b = r.n.draw; r.F.shot(200 + i, 200, 22 + i % 12, i * .11, 'ice', i % 3 === 0, i, i % 2 === 0); most = Math.max(most, r.n.draw - b); }
+    assert(most === 2 && n0() === made, 'V13.286 투사체는 속성마다 미리 만든 한 장을 돌려 찍는다(그림자까지 두 번 · 쏘는 동안 새 캔버스 0개)');
   }
 
   // 보기만 · 렉 방지
   assert(!/fetch\(|api\(|\.step\(|ctx\.filter|getImageData|querySelector|new Image\(|arena-rules|Math\.random\(\)\s*\*\s*dmg/.test(art), 'V13.283 연출 파일은 보기만 한다: 서버 · 규칙 · 판정 · 흐림 필터 · 픽셀 읽기 없음');
-  assert(art.includes('if (shots.size >= 40) shots.delete(') && stage.includes('if (matStep()) return;') && stage.includes("if (key.startsWith(k + '|')) tintCache.delete(key)"), 'V13.283 구운 투사체는 40장까지, 재료는 한 프레임에 하나씩 바꾸고 그 재료로 만든 색 그림만 버린다');
-  assert(ui.includes("...['glow', 'burst', 'streak', 'shot', 'beam', 'slash', 'star', 'core'].map(k => ['fx', el, k])"), 'V13.283 이 판 펫들의 속성 색 그림은 카운트다운 동안 하나씩 미리 만든다');
+  assert(!art.includes('shots.set(') && stage.includes('if (matStep()) return;') && stage.includes("if (key.startsWith(k + '|')) tintCache.delete(key)"), 'V13.283 재료는 한 프레임에 하나씩 바꾸고 그 재료로 만든 색 그림만 버린다');
+  assert(ui.includes("const fx = (el, ...ks) => ks.map(k => ['fx', el, k]);") && ["'glow', 'burst', 'streak', 'shot'", "['bolt-me']", "['bolt-foe']", "'core', 'beam', 'slash')", "'star', 'stardust', 'bolt')", "fx(el, 'frost')"].every(x => ui.includes(x)), 'V13.283 이 판 펫들의 속성 색 그림은 카운트다운 동안 하나씩 미리 만든다');
   assert(ui.includes('<div class="ar-dim" aria-hidden="true"></div>') && /\.ar-field \.ar-dim\{[^}]*opacity:0;pointer-events:none\}/.test(css) && stage.includes('if (!still) dimEl?.animate?.([{ opacity: 0 }'), 'V13.283 어두워지는 막은 DOM 한 장의 투명도만 바꾸고 누르기를 막지 않는다');
 
   // 움직임: 판정 자리는 그대로, 움직임 줄이기에서는 멈춘다

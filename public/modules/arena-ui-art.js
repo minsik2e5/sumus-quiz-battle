@@ -26,6 +26,11 @@ export function loadArt(name) {
 }
 // 큰 바닥 그림 한 장을 다른 스레드에서 풀어 받기(정적 그림 파일만). 받아 둔 그림은 브라우저 저장소에서 바로 온다.
 export const artBitmap = src => fetch(src).then(r => { if (!r.ok) throw new Error('art'); return r.blob(); }).then(b => createImageBitmap(b));
+// V13.286 이번 판 바닥 그림은 대진 화면 동안 미리 풀어 두고(한 장만) 무대가 가져간다 — 판이 뜨는 순간 임시 바닥을 그렸다 버리지 않게.
+let ahead = null;
+export function warmBitmap(src) { if (typeof createImageBitmap !== 'function' || ahead?.src === src) return; dropBitmap(); const p = artBitmap(src); p.catch(() => {}); ahead = { src, p }; }
+export function takeBitmap(src) { if (ahead?.src !== src) return null; const { p } = ahead; ahead = null; return p; }
+export function dropBitmap() { const old = ahead; ahead = null; old?.p.then(b => b.close()).catch(() => {}); }
 export async function uiGroup(app, group) {
   const all = await Promise.all((UI_GROUPS[group] || []).map(loadArt));
   if (app && all.length && all.every(Boolean)) app.classList.add(`u-${group}`);
