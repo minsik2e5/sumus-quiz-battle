@@ -8,6 +8,8 @@ import { openFlashcards } from './modules/flashcards.js';
 import { setKind, isSharedCode, sharedWords, loadedSharedWords, withKind } from './modules/common-book.js';
 import { teacherPage, vocabTable, moreVocab, onTeacherGrammarLoaded, tournamentPanel, careIds, isAdminTeacher, searchMatches, teacherAllView, scopeClass } from './modules/teacher.js';
 import { onTeacherTodoLoaded, clearTeacherTodo, patchTodo, staleTodo, markTodoDone, scopedTodo } from './modules/teacher-today.js';
+import { bindMoveRequests, clearMoveRequests } from './modules/move-requests.js';
+import { importClasses } from './modules/school-classes.js';
 import { bindTeacherAdmin, onTeacherAdminChange, clearTeacherAdmin } from './modules/teacher-admin.js';
 import { onTeacherRecordsLoaded, markTeacherRecordsStale, clearTeacherRecords, forgetStudentDetail } from './modules/teacher-records.js';
 import { onTeacherOverviewLoaded, clearTeacherOverview, staleTeacherOverview } from './modules/teacher-overview.js';
@@ -399,6 +401,17 @@ function mustChangePassword() {
   };
 }
 bindTeacherAdmin();
+// V13.275 예비중1 → 중1 옮기기 요청(책임: 관리 → 학년 올리기) · 승인(관리자: 오늘 할 일).
+bindMoveRequests({
+  rerender: () => { if (A.data?.profile?.role === 'teacher' && A.tab === 'admin-move' && !A.screen) renderKeepScroll(); },
+  rows: () => todoScope()?.moves || [],
+  decided: async (r, ids) => {
+    patchTodo(t => { t.moves = (t.moves || []).filter(x => !ids.includes(x.id)); });
+    if (!todoScope()?.moves.length) markTodoDone(A, 'moves');
+    await stChanged(r.student_ids, { boot: r.action === 'approve' });
+  },
+  reload: () => { clearTeacherTodo(); renderKeepScroll(); }
+});
 onTeacherAdminChange(() => { if (A.data?.profile?.role === 'teacher' && A.tab === 'admin' && !A.screen) renderKeepScroll(); });
 function render() {
   if (!A.data || A.screen) return;
@@ -1191,14 +1204,14 @@ $('#app').addEventListener('click', async event => {
     if (d.classMovePreviewBtn !== undefined) {
       A.classMove = { from: $('#class-move-from').value, to: $('#class-move-to').value };
       buttonBusy(b);
-      try { A.classMovePreview = await api(`/teacher/class-move?from=${encodeURIComponent(A.classMove.from)}&to=${encodeURIComponent(A.classMove.to)}`); renderKeepScroll(); } catch (err) { toast(err.message); buttonBusy(b, false); }
+      try { A.classMovePreview = await api(`/teacher/class-move?from=${encodeURIComponent(A.classMove.from)}&to=${encodeURIComponent(A.classMove.to)}&school_id=${encodeURIComponent(A.data.profile.active_school_id)}`); renderKeepScroll(); } catch (err) { toast(err.message); buttonBusy(b, false); }
       return;
     }
     if (d.classMoveGo !== undefined) {
       const v = A.classMovePreview;
       if (!v || !confirm(`${v.school} ${v.from} 학생 ${v.count}명을 모두 ${v.to}(으)로 옮길까요?${v.exams.length || v.assignments.length ? `\n${v.from} 대상 진행 중 시험 ${v.exams.length}개 · 과제 ${v.assignments.length}개는 닫혀요.` : ''}\n펫 · 코인 · 경험치 · 기록은 그대로예요.`)) return;
       buttonBusy(b);
-      try { const r = await api('/teacher/class-move', { from: v.from, to: v.to, count: v.count }); A.classMovePreview = null; await refresh(); renderKeepScroll(); toast(`${r.from} ${r.moved}명을 ${r.to}(으)로 옮겼어요.`); } catch (err) { toast(err.message); buttonBusy(b, false); }
+      try { const r = await api('/teacher/class-move', { school_id: v.school_id, from: v.from, to: v.to, count: v.count }); A.classMovePreview = null; await refresh(); renderKeepScroll(); toast(`${r.from} ${r.moved}명을 ${r.to}(으)로 옮겼어요.`); } catch (err) { toast(err.message); buttonBusy(b, false); }
       return;
     }
     // V13.141 반별 가입 코드(새 코드 만들기·켜기/끄기)와 새로 가입한 학생 이름·반 고치기.
@@ -1671,7 +1684,7 @@ function bindPageForms() {
 async function logout() {
   // V13.265 이 폰의 알림 주소를 같이 보내 서버가 지운다(다음에 로그인한 학생에게 앞 학생 알림이 가지 않게). 1.5초 안에 못 읽으면 그냥 나간다.
   const sub = await Promise.race([currentPushSubscription().catch(() => null), new Promise(resolve => setTimeout(resolve, 1500, null))]);
-  await api('/logout', sub?.endpoint ? { push_endpoint: sub.endpoint } : {}); pushChecked = ''; A.pushHere = false; clearInterval(poll); clearTeacherAdmin(); forgetScreens(); leaveListen(); A.listenLater = null; leaveSession(); A.data = null; A.ranges = {}; A.style = null; A.examForm = null; A.examFormDirty = false; A.teacherAll = undefined; A.scopeClass = ''; clearTeacherOverview(); clearTeacherTodo(); A.todoDone = null; $('#modal-root').innerHTML = ''; loginView(); }
+  await api('/logout', sub?.endpoint ? { push_endpoint: sub.endpoint } : {}); pushChecked = ''; A.pushHere = false; clearInterval(poll); clearTeacherAdmin(); clearMoveRequests(); forgetScreens(); leaveListen(); A.listenLater = null; leaveSession(); A.data = null; A.ranges = {}; A.style = null; A.examForm = null; A.examFormDirty = false; A.teacherAll = undefined; A.scopeClass = ''; clearTeacherOverview(); clearTeacherTodo(); A.todoDone = null; $('#modal-root').innerHTML = ''; loginView(); }
 // ---------- V13.259 오늘 할 일 카드에서 바로 처리 ----------
 const todoScope = () => scopedTodo(A, teacherAllView(A), teacherAllView(A) ? '' : scopeClass(A));
 const todoSchools = list => [...new Set(list.map(r => r.school_id))];
@@ -1960,10 +1973,11 @@ function parseVocabFile(name, text) {
   return parseDelimitedRows(text);
 }
 function vocabImportModal() {
-  if (A.data.profile.active_division !== 'middle') return toast('중등부에서 사용할 수 있어요.');
+  const classes = importClasses(activeSchoolRef()), school_id = A.data.profile.active_school_id; // V13.275 초등(초5 · 초6)도
+  if (!classes.length) return toast('초등부 · 중등부에서 사용할 수 있어요.');
   let rows = [], preview = null;
-  const close = modal(`<h2>중등 단어 파일 등록</h2><p>${esc(A.school)} ${esc(activeClassOptions().join('·'))} 단어를 CSV 또는 JSON으로 등록합니다.</p>
-    <div class="sumus-detail-section"><div class="form-columns"><label class="field"><span>학년</span><select id="vocab-import-grade">${activeClassOptions().map(c => `<option value="${esc(c)}" ${A.vocabGrade === c ? 'selected' : ''}>${esc(c)}</option>`).join('')}</select></label><label class="field"><span>파일</span><input id="vocab-import-file" type="file" accept=".csv,.json,text/csv,application/json"></label></div><p class="sumus-account-note">CSV 열: <b>범위, 영어, 뜻</b> 또는 <b>range, word, meaning</b>. 등록하면 같은 학교·같은 학년의 이전 업로드 단어를 교체합니다.</p></div>
+  const close = modal(`<h2>${divisionShort(A.data.profile.active_division)} 단어 파일 등록</h2><p>${esc(A.school)} ${esc(classes.join('·'))} 단어를 CSV 또는 JSON으로 등록합니다.${A.data.profile.active_division === 'elementary' ? ' 예비중1은 중등과 함께 보는 1800 단어장을 써요.' : ''}</p>
+    <div class="sumus-detail-section"><div class="form-columns"><label class="field"><span>학년</span><select id="vocab-import-grade">${classes.map(c => `<option value="${esc(c)}" ${A.vocabGrade === c ? 'selected' : ''}>${esc(c)}</option>`).join('')}</select></label><label class="field"><span>파일</span><input id="vocab-import-file" type="file" accept=".csv,.json,text/csv,application/json"></label></div><p class="sumus-account-note">CSV 열: <b>범위, 영어, 뜻</b> 또는 <b>range, word, meaning</b>. 등록하면 같은 학교·같은 학년의 이전 업로드 단어를 교체합니다.</p></div>
     <div id="vocab-import-preview" class="vocab-import-preview"><p class="tiny muted">파일을 선택하면 등록 전 미리보기가 나옵니다.</p></div>
     <div id="vocab-import-error" class="form-error"></div>
     <button class="btn primary full" id="vocab-import-save" disabled>검수 후 등록하기</button>`, '단어 DB 등록');
@@ -1978,7 +1992,7 @@ function vocabImportModal() {
     const error = $('#vocab-import-error'); error.textContent = '';
     $('#vocab-import-save').disabled = true;
     try {
-      preview = await api('/vocab-import/preview', { grade: $('#vocab-import-grade').value, rows }, 'POST');
+      preview = await api('/vocab-import/preview', { school_id, grade: $('#vocab-import-grade').value, rows }, 'POST');
       renderPreview(preview);
     } catch (err) { error.textContent = err.message; }
   };
@@ -1994,7 +2008,7 @@ function vocabImportModal() {
     if (!confirm(`${A.school} ${preview.grade} 단어 ${preview.valid}개를 등록할까요? 기존 업로드 데이터는 교체됩니다.`)) return;
     const pressed = event.currentTarget; buttonBusy(pressed);
     try {
-      const result = await api('/vocab-import/commit', { grade: preview.grade, rows }, 'POST');
+      const result = await api('/vocab-import/commit', { school_id, grade: preview.grade, rows }, 'POST');
       A.vocabGrade = preview.grade; close(); await refresh(); render();
       toast(`${result.grade} 단어 ${result.count}개를 등록했어요.`);
     } catch (err) { $('#vocab-import-error').textContent = err.message; buttonBusy(pressed, false); }

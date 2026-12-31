@@ -1,0 +1,23 @@
+/* V13.275 초등 책임: 예비중1 → 중1 옮기기 요청(관리 → 학년 올리기) · 관리자 골라 보기 창. 색 · 글꼴은 선생님 화면 그대로. */
+.adm-role.lead{background:#e8f0ff;color:#2a56b0}
+.mr-panel{margin-top:16px}
+.mr-body{display:grid;gap:18px;padding:4px 18px 18px}
+.mr-body>.btn{justify-self:start}
+.mr-step h3{margin:0 0 8px;font-size:15px;font-weight:800}
+.mr-step h3 em{font-style:normal;color:var(--t-green-deep,#0b7d5b)}
+.mr-checks{display:flex;flex-wrap:wrap;gap:8px}
+.mr-checks.col{display:grid;max-height:44vh;overflow:auto;margin:12px 0}
+.mr-check{display:inline-flex;align-items:center;gap:9px;min-height:44px;padding:6px 14px 6px 10px;border:1px solid var(--t-line,#e3e9e6);border-radius:12px;background:#fff;color:#2d3b37;font:inherit;font-size:14px;font-weight:700;text-align:left;cursor:pointer}
+.mr-check small{display:block;margin-top:2px;font-size:12.5px;font-weight:600;color:#5c6b66}
+.mr-check i{display:grid;place-items:center;flex:none;width:20px;height:20px;border:1.5px solid #c5d0cc;border-radius:6px;color:transparent}
+.mr-check i .icon{width:14px;height:14px}
+.mr-check.on{border-color:#9fdcc4;background:var(--t-green-soft,#e6f7f0);color:var(--t-green-deep,#0b7d5b)}
+.mr-check.on i{border-color:var(--t-green,#12b886);background:var(--t-green,#12b886);color:#fff}
+.mr-check:focus-visible{outline:3px solid #9fdcc4;outline-offset:1px}
+.mr-list{display:grid;gap:6px;margin:0;padding:0;list-style:none}
+.mr-list li{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 10px;padding:10px 14px;border-radius:12px;background:#f3f7f5;font-size:14px}
+.mr-list.back li{background:#fff4e2}
+.mr-list span{font-weight:700}
+.mr-list small{color:#5c6b66;font-size:13px;font-weight:600}
+.mr-acts{display:grid;grid-template-columns:1fr 1.4fr;gap:10px;margin-top:14px}
+@media(max-width:720px){.mr-body>.btn{justify-self:stretch}}

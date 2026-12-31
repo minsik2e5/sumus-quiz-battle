@@ -39,6 +39,8 @@ import { prehigh1Book } from './prehigh1-vocab.mjs'; // V13.249 원일중 예비
 import { sharedRangeWords, sharedWordById, visibleSharedWord, visibleSharedBooks, allSharedWords, sharedBooksForClient, sharedUnitPayload, sharedBookById, isSharedCode, kindOf, keepKind, schoolHasPrehigh, SHARED_BOOKS } from './shared-books.mjs'; // V13.253 공용 단어장(능률VOCA 어원편)
 import { danwonMiddleBooks } from './danwon-middle-vocab.mjs'; // V13.250 단원중 중2 기말 동아(윤정미) 7 · 8과
 import { schoolClassAllowed, schoolGrades, schoolClasses, DIVISIONS, divisionLabel, crossDivisionMove } from '../public/modules/school-classes.js';
+import { importClasses, nextClassOf, gradeBooks } from '../public/modules/school-classes.js';
+import { moveRequestsView, moveRequestRows, addMoveRequests, pickMoveRequests, closeMoveRequests, tidyMoveRequests, MOVE_TO_CLASS } from './move-requests.mjs'; // V13.275
 import { bookForSchool } from './book-reach.mjs'; // V13.262 1800 단어장을 예비중1도 함께 본다(책 복사 없이)
 import { compactSession } from './state.mjs';
 import { trimSummary, trimArchive, trimRecords, attemptTotal, autoTrimSessions } from './storage-trim.mjs';
@@ -77,7 +79,7 @@ import { openParties, newPartyCode, partyTicket, tidyParties, partyPlayer, party
 import { PARTY } from './party-engine.mjs';
 import { teacherTodo, markTodo, setTeacherSettings, clearTodoCache, idleDays, CHEER_AMOUNTS, CHEER_MAX } from './teacher-todo.mjs';
 import { resultsList, resultItem, clearResultsCache } from './teacher-results.mjs';
-import { teacherGate, recordTeacherAction, isAdmin, teacherAccountsView, createTeacherAccount, updateTeacherAccount, resetTeacherPassword } from './teacher-roles.mjs';
+import { teacherGate, checkSentSchool, recordTeacherAction, isAdmin, teacherAccountsView, createTeacherAccount, updateTeacherAccount, resetTeacherPassword } from './teacher-roles.mjs';
 import { STREAK_GUARD, guardDayKeys, guardView, guardPlan, studyDayNums } from '../public/modules/streak-guard.js';
 export const APP_VERSION = packageInfo.version;
 export const builtinBooks = builtinBooksData;
@@ -136,8 +138,6 @@ const safeGrammarIndexes = (value, max = 120) => Array.isArray(value)
 const safeGrammarKeys = (value, sentences = 120, choices = 150) => Array.isArray(value)
   ? [...new Set(value.slice(0, 400).map(key => grammarKey(key, sentences)).filter(Boolean))].slice(0, choices)
   : [];
-// V13.249 중등 단어 파일 등록 학년 = 그 학교 반 목록(원일중은 중2 · 중3 · 예비고1).
-const middleImportGrade = (school, grade) => schoolClassAllowed(school, grade);
 const hashText = value => {
   let hash = 2166136261;
   for (const char of String(value)) { hash ^= char.codePointAt(0); hash = Math.imul(hash, 16777619); }
@@ -196,6 +196,14 @@ const teacherAllSchools = (state, profile) => DIVISIONS.filter(d => (profile.div
 const activeTeacherSchool = (state, profile) => teacherSchools(state, profile).find(s => s.id === profile.active_school_id) || teacherSchools(state, profile)[0];
 // V13.260 선생님이 맡은 학교인가(지금 고른 부와 상관없이, 맡은 모든 학교 중). 학생 상세 창 · 여러 명 처리 · 학생 고치기가 쓴다.
 const teacherOwnsSchool = (state, profile, school) => !!school && teacherAllSchools(state, profile).some(s => s.id === school.id);
+// V13.275 책임이 쓰는 요청(단어장 등록 · 학년 올리기)의 학교: 보낸 학교(school_id), 없으면 지금 고른 학교. 맡은 학교가 아니면 누구든 403
+// (보낸 학교를 못 본 척하고 지금 학교에 쓰지 않는다).
+const leadSchool = (state, profile, body) => {
+  const ref = body?.school_id || body?.school;
+  const school = ref ? schoolByRef(state, ref) : activeTeacherSchool(state, profile);
+  if (ref && !teacherOwnsSchool(state, profile, school)) fail('맡은 학교에서만 할 수 있어요.', 403);
+  return school;
+};
 const sameSchool = (record, school) => !!record && !!school && (
   record.school_id === school.id ||
   normalizedSchoolRef(record.school) === normalizedSchoolRef(school.name) ||
@@ -374,12 +382,32 @@ function moveStudentTo(state, student, nextSchool, nextClass) {
     state.tokens = state.tokens.filter(tokenItem => tokenItem.user_id !== student.id);
   }
 }
+// V13.275 단어 파일을 올릴 학교 · 학년(미리보기 · 등록이 같이 쓴다): 맡은 초등 · 중등 학교의 반. 초등은 초5 · 초6만.
+// 올린 책은 늘 'import:학교:학년' 한 권이라 앱에 들어 있는 책(1800 · 교과서)이나 다른 학교 책을 바꾸지 못한다.
+function importTarget(state, teacher, body) {
+  const school = leadSchool(state, teacher, body);
+  if (!school || !gradeBooks(school.division)) fail('초등부 · 중등부 학교에서 사용할 수 있어요.', 403);
+  const grade = str(body.grade, 10), classes = importClasses(school);
+  if (school.division === 'elementary' && grade === '예비중1') fail('예비중1은 중등과 함께 보는 1800 단어장을 써서 따로 올리지 않아요.');
+  if (!classes.includes(grade)) fail(`${classes.join(' · ')} 중에서 학년을 선택해주세요.`);
+  return { school, grade };
+}
 // V13.262 부를 넘는 옮기기: 초등 예비중1 → 중등 중1만, 관리자만. 중등 ↔ 고등 · 다른 초등 반은 전처럼 막는다.
 export const CROSS_MOVE_MESSAGE = '부를 넘어서는 옮길 수 없어요. 초등 예비중1 → 중학교 중1만 옮길 수 있어요.';
 export const CROSS_MOVE_ADMIN_MESSAGE = '예비중1 → 중1 옮기기는 관리자만 할 수 있어요.';
 function checkCrossMove(teacher, fromSchool, fromClass, toSchool, toClass, extra = '') {
   if (!crossDivisionMove(fromSchool.division, fromClass, toSchool.division, toClass)) fail(CROSS_MOVE_MESSAGE + (extra ? ' ' + extra : ''), 400);
   if (!isAdmin(teacher)) fail(CROSS_MOVE_ADMIN_MESSAGE, 403);
+}
+// 여러 명 반 · 학교 옮기기(여러 명 처리 'move' · V13.275 예비중1 → 중1 승인이 같이 쓴다). plan: [[학생, 옮길 학교]].
+// 먼저 모두 확인하고(한 명이라도 안 되면 아무도 옮기지 않음) 그다음 옮긴다.
+function moveStudentsTo(state, teacher, plan, nextClass) {
+  for (const [x, to] of plan) {
+    if (to.division !== x.division) checkCrossMove(teacher, { division: x.division }, x.class_name, to, nextClass, '같은 부 학생만 골라 주세요.');
+    if (!divisionClassAllowed(to, nextClass)) fail(`${to.name}에는 ${nextClass} 반이 없어요.`);
+  }
+  for (const [x, to] of plan) moveStudentTo(state, x, to, nextClass);
+  clearOverviewCache();
 }
 function keepRangeTitles(state, student) {
   const school = schoolForProfile(state, student);
@@ -391,11 +419,13 @@ function keepRangeTitles(state, student) {
 // V13.249 선생님 "반 전체 학년 올리기"(학생 관리): 지금 고른 학교의 한 반 학생을 모두 다른 반으로 옮긴다.
 // 미리보기(GET)와 옮기기(POST)가 같은 계산을 쓴다. 이 학교 학생만 거르고, 저장은 한 번(요청 하나).
 function classMovePlan(state, teacher, body) {
-  const school = activeTeacherSchool(state, teacher);
+  const school = leadSchool(state, teacher, body);
   if (!school) fail('관리 학교를 확인해주세요.', 409);
   const from = str(body.from, 30), to = str(body.to, 30), classes = schoolClasses(school);
   if (!classes.includes(from) || !classes.includes(to)) fail(`${school.name}의 반(${classes.join(' · ')})에서 골라주세요.`);
   if (from === to) fail('옮길 반과 새 반이 같아요.');
+  // V13.275 책임은 학년 순서의 바로 다음 반으로만(초5 → 초6, 초6 → 예비중1). 거꾸로 · 건너뛰기는 관리자만.
+  if (!isAdmin(teacher) && nextClassOf(school, from) !== to) fail(`${from}은(는) ${nextClassOf(school, from) ? `${nextClassOf(school, from)}(으)로만` : '여기서'} 올릴 수 ${nextClassOf(school, from) ? '있어요' : '없어요'}. 다른 반으로 옮기는 것은 관리자가 해요.`, 403);
   const inSchool = state.profiles.filter(x => x.role === 'student' && !x.preview_owner_id && schoolForProfile(state, x)?.id === school.id);
   const students = inSchool.filter(x => x.class_name === from), already = inSchool.filter(x => x.class_name === to);
   const ids = new Set(students.map(x => x.id));
@@ -1373,6 +1403,7 @@ const MUTATING_WITHOUT_METHOD_CHECK = /^\/(?:logout|practice\/[^/]+\/(?:answer|n
 // 성공한 쓰기는 누가 했는지 기록(teacherLog, 최근 200줄)에 남긴다. 학생 요청은 그대로 지나간다.
 export async function service(state, method, path, body, token, options = {}) {
   const gate = teacherGate(state, method, path, token);
+  checkSentSchool(state, gate, body); // V13.275
   const out = await serviceRoutes(state, method, path, body, token, options);
   if (gate && !out?.again) recordTeacherAction(state, gate, { method, path, body, out });
   if (gate && method !== 'GET') clearResultsCache(); // V13.261 결과 화면(1분 캐시)이 선생님이 고친 것(재채점 · 이의제기 · 시험 만들기)을 바로 보이게
@@ -1682,15 +1713,7 @@ async function serviceRoutes(state, method, path, body, token, options = {}) {
       const nextSchool = body.school_id ? schoolByRef(state, str(body.school_id, 80)) : null;
       if (body.school_id && !nextSchool) fail('옮길 학교를 확인해주세요.');
       if (nextSchool && !teacherOwnsSchool(state, p, nextSchool)) fail(isAdmin(p) ? '현재 부서의 담당 학교를 확인해주세요.' : OTHER_SCHOOL_MESSAGE, 403);
-      // 먼저 모두 확인하고(한 명이라도 안 되면 아무도 옮기지 않음) 그다음 옮긴다.
-      const plan = targets.map(x => {
-        const to = nextSchool || schoolForProfile(state, x);
-        if (to.division !== x.division) checkCrossMove(p, { division: x.division }, x.class_name, to, nextClass, '같은 부 학생만 골라 주세요.');
-        if (!divisionClassAllowed(to, nextClass)) fail(`${to.name}에는 ${nextClass} 반이 없어요.`);
-        return [x, to];
-      });
-      for (const [x, to] of plan) moveStudentTo(state, x, to, nextClass);
-      clearOverviewCache();
+      moveStudentsTo(state, p, targets.map(x => [x, nextSchool || schoolForProfile(state, x)]), nextClass);
       return { action, count: targets.length, class_name: nextClass, school_id: nextSchool?.id || null, display_name: label, ids: targets.map(x => x.id),
         students: targets.map(x => ({ id: x.id, school_id: x.school_id, class_name: x.class_name })) };
     }
@@ -1701,6 +1724,29 @@ async function serviceRoutes(state, method, path, body, token, options = {}) {
     return { action, count: targets.length, display_name: label, ids: targets.map(x => x.id),
       _push: [{ to: targets.map(x => x.id), title: `📢 ${from}`, body: text, url: '/?go=home', tag: 'notice' }] };
   }
+  // V13.275 예비중1 → 중1 옮기기 요청(책임) · 승인(관리자). server/move-requests.mjs.
+  if (path === '/teacher/move-requests' || path === '/teacher/move-requests/decide') {
+    requireRole(p, 'teacher');
+    const schools = teacherAllSchools(state, p);
+    if (path === '/teacher/move-requests' && method === 'GET') return { ...moveRequestsView(state, schools), server_time: Date.now() };
+    if (path === '/teacher/move-requests' && method === 'POST') {
+      const targets = pickTargets(state, body.student_ids, { schools, schoolOf: x => schoolForProfile(state, x) });
+      const to = addMoveRequests(state, p, targets, body.to_school_id);
+      clearTodoCache();
+      return { count: targets.length, to_school: to.name, display_name: `${namesLabel(targets)} → ${to.name}`, ...moveRequestsView(state, schools) };
+    }
+    if (path === '/teacher/move-requests/decide' && method === 'POST') {
+      if (!isAdmin(p)) fail('관리자만 할 수 있는 일이에요.', 403);
+      const action = str(body.action, 20);
+      if (!['approve', 'return'].includes(action)) fail('승인 또는 돌려보내기를 골라 주세요.');
+      const picked = pickMoveRequests(state, body.ids);
+      if (action === 'approve') moveStudentsTo(state, p, picked.map(({ request, student }) => [student, state.schools.find(s => s.id === request.to_school_id) || fail('옮길 학교를 확인해주세요.')]), MOVE_TO_CLASS);
+      closeMoveRequests(state, picked, { action, teacher: p, note: body.note });
+      clearTodoCache();
+      return { action, count: picked.length, ids: picked.map(x => x.request.id), student_ids: picked.map(x => x.student.id), display_name: namesLabel(picked.map(x => x.student)) };
+    }
+    fail('요청 방식을 확인해주세요.', 405);
+  }
   // V13.259 선생님 화면 2.0 ② 오늘 할 일(server/teacher-todo.mjs). 보기는 GET(1분 캐시, 전체 보기 요약의 마지막 활동을 그대로 씀).
   // 처리 POST는 이 선생님 프로필의 학교별 표시(todo_marks)만 바꾸거나, 고른 학생(300명까지)에게만 응원 코인을 준다. 전체 학생을 훑지 않는다.
   if (path === '/teacher/todo' || path.startsWith('/teacher/todo/') || path === '/teacher/settings') {
@@ -1709,7 +1755,7 @@ async function serviceRoutes(state, method, path, body, token, options = {}) {
     if (path === '/teacher/todo') {
       if (method !== 'GET') fail('요청 방식을 확인해주세요.', 405);
       const overview = () => teacherOverview(state, p, overviewDeps(state, p, schools));
-      return { ...teacherTodo(state, p, { schools, sameSchool, dayKey, overview }), server_time: Date.now() };
+      return { ...teacherTodo(state, p, { schools, sameSchool, dayKey, overview, moves: isAdmin(p) ? now => moveRequestRows(state, schools, now).filter(r => r.status === 'waiting') : null }), server_time: Date.now() };
     }
     if (path === '/teacher/todo/done' && method === 'POST') return markTodo(p, schools, body, dayKey);
     if (path === '/teacher/todo/cheer' && method === 'POST') {
@@ -3302,16 +3348,14 @@ async function serviceRoutes(state, method, path, body, token, options = {}) {
     delete state.mastery[studentId];
     if (state.grammarProgress) delete state.grammarProgress[studentId];
     state.meaningDisputes = state.meaningDisputes.filter(item => item.student_id !== studentId);
+    tidyMoveRequests(state); // V13.275 지운 학생의 옮기기 요청도
     if (state.push) { delete state.push.subs?.[studentId]; delete state.push.prefs?.[studentId]; delete state.push.reminded?.[studentId]; }
     clearOverviewCache();
     return { ok: true, id: studentId };
   }
   if (path === '/vocab-import/preview' && method === 'POST') {
     requireRole(p, 'teacher');
-    const school = activeTeacherSchool(state, p);
-    if (!school || school.division !== 'middle' || activeTeacherDivision(p) !== 'middle') fail('중등부 학교에서 사용할 수 있어요.', 403);
-    const grade = str(body.grade, 10);
-    if (!middleImportGrade(school, grade)) fail(`${schoolClasses(school).join(' · ')} 중에서 학년을 선택해주세요.`);
+    const { school, grade } = importTarget(state, p, body);
     const normalized = normalizeImportRows(body.rows);
     if (!normalized.rows.length) fail('등록할 수 있는 단어가 없습니다.');
     const rangeCodes = [...new Set(normalized.rows.map(row => row.range_code))];
@@ -3332,10 +3376,7 @@ async function serviceRoutes(state, method, path, body, token, options = {}) {
 
   if (path === '/vocab-import/commit' && method === 'POST') {
     requireRole(p, 'teacher');
-    const school = activeTeacherSchool(state, p);
-    if (!school || school.division !== 'middle' || activeTeacherDivision(p) !== 'middle') fail('중등부 학교에서 사용할 수 있어요.', 403);
-    const grade = str(body.grade, 10);
-    if (!middleImportGrade(school, grade)) fail(`${schoolClasses(school).join(' · ')} 중에서 학년을 선택해주세요.`);
+    const { school, grade } = importTarget(state, p, body);
     const normalized = normalizeImportRows(body.rows);
     if (!normalized.rows.length) fail('등록할 수 있는 단어가 없습니다.');
     const bookId = `import:${school.id}:${grade}`;
