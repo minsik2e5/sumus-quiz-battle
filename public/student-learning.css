@@ -27,14 +27,14 @@
 .study-hub-card.grammar .study-hub-icon{background:#f4ebff;color:#7f56d9}
 .study-hub-icon .icon{width:25px;height:25px}
 .study-hub-card h2{position:relative;z-index:1;margin:9px 0 8px;font-size:22px;letter-spacing:-.4px}
-.study-hub-card p{position:relative;z-index:1;margin:0;color:#667085;font-size:13px;line-height:1.6}
+.study-hub-card p{position:relative;z-index:1;margin:0;color:var(--text-mute-cool);font-size:13px;line-height:1.6}
 .study-hub-arrow{position:absolute;right:18px;bottom:18px;width:34px;height:34px;border-radius:12px;background:#f8fafc;display:grid;place-items:center;color:#475467}
 .study-hub-arrow .icon{width:18px;height:18px}
 .study-tip{
   display:flex;align-items:flex-start;gap:12px;margin-top:16px;padding:14px 16px;border-radius:17px;
   background:#f8fafc;border:1px solid #eef2f6
 }
-.study-tip b{display:block;font-size:13px;margin-bottom:3px}.study-tip p{margin:0;color:#667085;font-size:12px;line-height:1.55}
+.study-tip b{display:block;font-size:13px;margin-bottom:3px}.study-tip p{margin:0;color:var(--text-mute-cool);font-size:12px;line-height:1.55}
 .study-subhead{display:flex;align-items:center;justify-content:space-between;margin-bottom:18px}
 .study-back{border:0;background:none;color:#475467;padding:0;display:flex;align-items:center;gap:5px;font-weight:750;min-height:44px}
 .study-back .icon{width:18px;height:18px}
@@ -49,9 +49,9 @@
   width:48px;height:48px;border-radius:15px;background:#eef4ff;color:#3867f0;display:grid;place-items:center;
   font-size:18px;font-weight:900;flex:none
 }
-.grammar-set-top b{display:block;font-size:14px}.grammar-set-top small{display:block;color:#98a2b3;margin-top:3px;font-size:12px}
+.grammar-set-top b{display:block;font-size:14px}.grammar-set-top small{display:block;color:var(--text-mute-cool);margin-top:3px;font-size:12px}
 .grammar-set-meta{display:flex;flex-wrap:wrap;gap:7px;margin-top:15px}
-.grammar-set-meta span{font-size:11px;color:#667085;background:#f8fafc;border-radius:999px;padding:6px 9px}
+.grammar-set-meta span{font-size:11px;color:var(--text-mute-cool);background:#f8fafc;border-radius:999px;padding:6px 9px}
 .grammar-set-cta{margin-top:14px;padding-top:13px;border-top:1px solid #f0f2f5;color:#3867f0;font-size:13px;font-weight:850;display:flex;align-items:center;justify-content:flex-end;gap:5px}
 .grammar-set-cta .icon{width:16px;height:16px}
 #account-school{width:100%}
@@ -88,10 +88,10 @@
 .grammar-set-card.premium .grammar-set-top b{
   font-size:14px;line-height:1.35;color:#172033;letter-spacing:-.15px
 }
-.grammar-set-card.premium .grammar-set-top small{font-size:11px;color:#98a2b3}
+.grammar-set-card.premium .grammar-set-top small{font-size:11px;color:var(--text-mute-cool)}
 .grammar-state{
   flex:none;display:inline-flex;align-items:center;height:25px;padding:0 8px;border-radius:999px;
-  background:#f2f4f7;color:#667085;font-size:10.5px;font-weight:850
+  background:#f2f4f7;color:var(--text-mute-cool);font-size:10.5px;font-weight:850
 }
 .grammar-state.master{background:#ecfdf3;color:#067647}
 .grammar-set-card.premium.mastered{border-color:#b7ebcd}
@@ -104,7 +104,7 @@
   border-radius:20px
 }
 .grammar-empty-school b{display:block;font-size:14px;margin-bottom:4px}
-.grammar-empty-school p{margin:0;color:#667085;font-size:12px;line-height:1.55}
+.grammar-empty-school p{margin:0;color:var(--text-mute-cool);font-size:12px;line-height:1.55}
 
 @media(max-width:680px){
   .grammar-range-head{padding:17px 16px;border-radius:18px}
@@ -119,7 +119,7 @@
 .grammar-range-head.seonbu{background:linear-gradient(135deg,#14352f 0%,#24594e 100%)}
 .grammar-range-head.seonbu .eyebrow{color:#b9f0df}
 
-.grammar-year-divider{display:flex;align-items:center;gap:12px;margin:30px 0 14px;color:#98a2b3;font-size:11px;font-weight:900;letter-spacing:.08em}
+.grammar-year-divider{display:flex;align-items:center;gap:12px;margin:30px 0 14px;color:var(--text-mute-cool);font-size:11px;font-weight:900;letter-spacing:.08em}
 .grammar-year-divider:before,.grammar-year-divider:after{content:"";height:1px;background:#e6eaf0;flex:1}
 .grammar-range-head.seonbu.current{background:linear-gradient(135deg,#0f4b3f 0%,#287563 100%)}
 .grammar-range-head.seonbu.old{background:linear-gradient(135deg,#213a36 0%,#48635e 100%);box-shadow:0 8px 20px rgba(24,34,58,.08)}
@@ -131,5 +131,5 @@
 }
 .grammar-range-head.gangseo .eyebrow{color:#2f6a59}
 .grammar-range-head.gangseo h2{color:#173f35}
-.grammar-range-head.gangseo p{color:#5d6f69}
+.grammar-range-head.gangseo p{color:var(--text-mute)}
 .grammar-range-head.gangseo .grammar-range-count{background:#173f35;color:#fff}

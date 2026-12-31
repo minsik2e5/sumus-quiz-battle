@@ -8,7 +8,7 @@
 .sc-pick button{position:relative}
 .sc-pick button[aria-pressed=true]:after{content:"✓";position:absolute;top:-8px;right:-6px;width:24px;height:24px;border-radius:50%;background:#0f8a5f;color:#fff;font-size:14px;font-weight:900;line-height:24px}
 .sc-sheet h2{margin:0 0 4px;font-size:21px}
-.sc-lead{margin:0;color:#5b6678;font-size:14px}
+.sc-lead{margin:0;color:var(--text-mute-cool);font-size:14px}
 .sc-settings{margin-top:18px}
 .sc-table-name{margin:14px 32px 8px;font-size:17px}
 .sc-name{margin:10px 0 0;font-weight:800;font-size:14px}
@@ -21,6 +21,6 @@
 .sc-stats{width:100%;border-collapse:collapse;font-size:14px}
 .sc-stats th,.sc-stats td{padding:9px 8px;border-bottom:1px solid #eef0f4;text-align:right;white-space:nowrap}
 .sc-stats th:first-child,.sc-stats td:first-child{text-align:left}
-.sc-stats thead th{color:#5b6678;font-size:12px}
+.sc-stats thead th{color:var(--text-mute-cool);font-size:12px}
 .sc-stats .sum td{font-weight:800;background:#f8faf9}
 @media (prefers-reduced-motion:reduce){.sc-pick button{transition:none}}

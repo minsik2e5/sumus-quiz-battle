@@ -13,7 +13,7 @@
 .pg-best li>i{font-style:normal;font-size:22px;text-align:center}
 .pg-best li span{display:grid;min-width:0}
 .pg-best li b{font-size:15px}
-.pg-best li small{color:#667085;font-size:12px}
+.pg-best li small{color:var(--text-mute-cool);font-size:12px}
 .pg-best li strong{font-size:17px;font-variant-numeric:tabular-nums}
 @media(max-width:720px){
   .pg-today{grid-template-columns:44px minmax(0,1fr)!important;gap:10px!important}

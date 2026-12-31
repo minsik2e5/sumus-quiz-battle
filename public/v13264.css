@@ -8,7 +8,7 @@
 .as-card>b svg{width:15px;height:15px}
 .as-copy{display:flex;flex-direction:column;gap:3px;min-width:0}
 .as-copy small{display:flex;flex-wrap:wrap;align-items:center;gap:6px;font-size:12px;font-weight:700;color:#53635d}
-.as-copy small em{padding:2px 8px;border-radius:999px;background:#fff;color:#07815f;font-style:normal;font-size:11.5px;font-weight:800}
+.as-copy small em{padding:2px 8px;border-radius:999px;background:#fff;color:var(--sumus-primary-deep);font-style:normal;font-size:11.5px;font-weight:800}
 .as-copy strong{font-size:16px;font-weight:800;line-height:1.35;color:#263630;overflow-wrap:anywhere}
 .as-copy>span:not(.as-bar){font-size:13px;font-weight:600;line-height:1.4;color:#53635d;overflow-wrap:anywhere}
 .as-copy>.as-state:not(.as-bar){font-weight:800;color:#263630}
@@ -21,7 +21,7 @@
 .as-act .btn{min-height:44px;padding:0 13px;font-size:13px;white-space:nowrap}
 .as-copy small em.as-pill{background:#eef3f1;color:#53635d}
 .as-copy small em.as-pill.on{background:#07815f;color:#fff}
-.as-copy small em.as-pill.done{background:#e6f8f1;color:#07815f}
+.as-copy small em.as-pill.done{background:#e6f8f1;color:var(--sumus-primary-deep)}
 .as-more{display:block;min-height:44px;margin:4px auto 0}
 .as-progress{margin:14px 0 10px}
 .as-progress p{margin:0 0 4px;font-size:14px;font-weight:700;color:#53635d}

@@ -15,7 +15,7 @@
 .legend-egg-progress{appearance:none;border:0;background:none;padding:0;width:100%;font:inherit;cursor:pointer;display:grid;gap:6px;color:#7a4a00}
 .legend-egg-progress span{font-size:13px;font-weight:900}
 .legend-egg-progress i{display:block;height:8px;border-radius:99px;background:linear-gradient(90deg,#ffd95a var(--p),#f3ead0 var(--p))}
-.legend-egg-foot p{margin:6px 0 0;font-size:12px;font-weight:800;color:#9a7a2a}
+.legend-egg-foot p{margin:6px 0 0;font-size:12px;font-weight:800;color:var(--text-gold)}
 .legend-egg-foot.got .legend-egg-progress i{background:linear-gradient(90deg,#ffd95a,#f0a500)}
 /* 받았다는 안내 */
 .legend-gift{display:flex;flex-direction:column;align-items:center;text-align:center;gap:6px;padding:8px 2px 2px}
