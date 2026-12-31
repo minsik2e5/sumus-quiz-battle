@@ -1,8 +1,9 @@
 // zt-play.js — 좀비 동네 학생 폰. 조작·움직임·카메라·지도·불러오기는 공용 틀(town-play.js), 3D 물건은 zt-things.js, 여기는 좀비 규칙에 맞춘 글·소식만
 import { townPlay } from '/town-play.js';
 import { ztThings } from '/zt-things.js';
+TOWN.world = ZT.world;   // 공용 틀이 스위치 전기함에 부딪히는 지도를 쓰게
 const V = ZT.V, F = ZT.F, P = () => PK.phase, now = () => performance.now(), clamp = (v, a, b) => Math.max(a, Math.min(b, v)), esc = PK.esc;
-let hidden = false, pw = [], bus = null, darkAt = 0, dk = -1, things = null, tally = { at: 0, z: 0, h: 0 }; const turnT = new Map();   // turnT = 좀비로 바뀌기 시작한 때 · tally = 지금 좀비와 사람 수(좀비 빠르기에 씀)
+let hidden = false, moveAt = 0, pw = [], bus = null, darkAt = 0, dk = -1, things = null, tally = { at: 0, z: 0, h: 0 }; const turnT = new Map();   // turnT = 좀비로 바뀌기 시작한 때 · tally = 지금 좀비와 사람 수(좀비 빠르기에 씀)
 const isH = (f) => !(f & 88), litN = (p) => (p.lit || []).filter(Boolean).length, king = () => { for (const [id, q] of PK.roster) if (q.king) return id; return ''; };
 const count = (t) => { if (t > tally.at) { let z = 0, h = 0; for (const e of K.S.map.values()) if (e.f & 8) z++; else if (isH(e.f)) h++; tally = { at: t + 250, z, h }; } return tally; };
 /** 해독제가 닿는 가장 가까운 좀비 친구 */
@@ -11,6 +12,10 @@ const spot = (i) => (ZT.SPOTS[(P().sw || [])[i]] || {}).n || '스위치', change
 /** 놀이를 가리지 않는 작은 한마디(점수·빗나감): 아래쪽에서 떠오름 */
 function pop(html, cls = '') { const e = document.createElement('div'); e.className = 'ztp ' + cls; e.innerHTML = html; const o = K.$('#over'); o.querySelectorAll('.ztp').forEach(x => x.remove()); o.append(e); setTimeout(() => e.remove(), 1300); }
 const AW = [['bite', '🧟 잡기왕', '명'], ['lamp', '💡 스위치왕', '개'], ['near', '💨 아슬아슬왕', '번'], ['cure', '🧪 구조왕', '명']];
+
+/** 숨은 좀비인지 사람인지 (한 판에 한 번). 진동은 모두 똑같이: 옆 사람이 알아채지 못하게 */
+let told = 0;
+function card() { const t = now(); if (t - told < 6000) return; told = t; K.cool(0); PK.buzz([60, 60, 60]); setTimeout(() => { if (K.me.st === 'h' && P().sub === 'hide') K.card(hidden ? { role: 'hidden', title: '쉿! 숨은 좀비', sub: '아무도 몰라요. 사람 옆에 붙어 있어요' } : { role: 'human', title: '너는 사람!', sub: '누가 좀비인지 몰라요. 조심!' }); }, 700); }
 
 const K = townPlay({
   kind: 'zt', no: 12, title: '좀비 동네 (맛보기)', emoji: '🚌', goText: '흩어져라!', map: ZT, dust: '#9dff5a',
@@ -23,9 +28,9 @@ const K = townPlay({
 
   loaded() { if (K.E) things = ztThings(K.E, V); },
   onPhase(p, prev, t) { if (p.pw) pw = p.pw; bus = p.bus ? { d: p.bus.d, x: p.bus.x, z: p.bus.z, in: t + p.bus.in, out: t + p.bus.out, at: null } : null; if (p.phase === 'lobby' || p.phase === 'ready') { turnT.clear(); darkAt = 0; dk = -1; hidden = false; } },
-  onRound(p, t, again) { darkAt = again ? 1 : t; dk = -1; turnT.clear(); if (p.sub === 'hide') setTimeout(() => { if (!K.snd('blackout')) PK.tone(110, .5, 'sawtooth', .08, 0, 38); }, 250); },
-  onMe(d) { hidden = !!d.z; if (P().sub !== 'hide') return;   // 판 중간에 다시 들어옴
-    K.cool(0); setTimeout(() => { if (K.me.st === 'h') K.card(hidden ? { role: 'hidden', title: '쉿! 숨은 좀비', sub: '아무도 몰라요. 사람 옆에 붙어 있어요' } : { role: 'human', title: '너는 사람!', sub: '누가 좀비인지 몰라요. 조심!' }); }, 900); PK.buzz([60, 60, 60]); },   // 옆 사람이 진동으로 알아채지 못하게 모두 똑같이
+  onRound(p, t, again) { darkAt = again ? 1 : t; dk = -1; turnT.clear(); if (p.sub === 'hide') card(); if (p.sub === 'hide') setTimeout(() => { if (!K.snd('blackout')) PK.tone(110, .5, 'sawtooth', .08, 0, 38); }, 250); },
+  /** 내 역할은 판 소식보다 먼저 오므로 기억만 해 두고, 숨는 때가 시작되면 카드로 알림. 숨는 중에 다시 들어온 폰은 바로 */
+  onMe(d) { hidden = !!d.z; if (P().sub === 'hide') card(); },
   extra: (w) => { pw = w; },
   e(d, t) {
     const I = K.my(), human = K.me.st === 'h', mine = d.id === I, nm = (id) => `<b>${esc(K.nm(id))}</b>`, wave = (...a) => things && things.wave(...a);
@@ -39,7 +44,7 @@ const K = townPlay({
     if (d.k === 'sw') {
       const q = (P().pos || [])[d.i], by = (d.by || []).includes(I), next = d.next >= 0 ? ` · 다음 <b>${ZT.SPOTS[d.next].n}</b>` : ''; if (q) { K.puff(q[0], 1.3, q[1], '#ffe27a', 26, 2.6, 1100, .9); wave(q[0], q[1], '#ffe27a', V.lightR, 1400); }
       if (by && human) { PK.fx('불 켜졌다!', 'gold', '+15점'); K.snd('switch') || PK.sfx('great'); PK.buzz(60); } else K.snd('switch') || PK.sfx('good');
-      if (d.left > 0) setTimeout(() => K.toast(human ? `💡 이제 <b>${d.left}개</b>만 더 켜요${next}` : `💡 <b>${spot(d.i)}</b> 둘레가 환해졌어요. 거기선 느려져요`), by ? 1000 : 0);
+      if (d.left > 0) setTimeout(() => K.toast(human ? `💡 이제 <b>${d.left}개</b>만 더 켜요${next}` : `💡 <b>${spot(d.i)}</b> 둘레가 환해졌어요. 거기선 느려져요`), by ? 1000 : 0); if (human && d.next >= 0) setTimeout(() => { if (K.me.st === 'h' && !bus) K.hint('next'); }, by ? 3600 : 2600);
     }
     if (d.k === 'need' && human && d.left > 0) K.toast(`사람이 줄었어요. 이제 <b>${d.left}개</b>만 더 켜면 막차!`);
     if (d.k === 'last') { if (mine) { PK.fx('마지막 한 명!', 'gold', '조금 빨라졌어요. 모두의 지도에 보여요'); PK.buzz([90, 50, 90, 50, 200]); K.hint('last'); } else if (K.me.st !== 'h') K.toast(`👑 마지막 한 명 ${nm(d.id)}! 지도에 보여요`, 2600); K.snd('last') || PK.tone(220, .5, 'triangle', .1, 0, 440); }
@@ -71,8 +76,9 @@ const K = townPlay({
 
   // 길 안내: 사람은 가까운 스위치·막차(해독제를 들면 좀비 친구), 좀비는 가까운 사람. 멀면 사람이 올 스위치로, 배고프거나 한 명 남으면 멀리 있는 사람도
   guide(p, t) {
-    if (hidden) return null; const lit = p.lit || [], pos = p.pos || [], me = K.me, z = me.st === 'z', stop = bus && { key: 'bus' + bus.d, x: bus.x, z: bus.z, n: ZT.STOPS[bus.d].n, c: '#4dff9a', near: V.busR, bus: 1 };
+    const lit = p.lit || [], pos = p.pos || [], me = K.me, z = me.st === 'z', stop = bus && { key: 'bus' + bus.d, x: bus.x, z: bus.z, n: ZT.STOPS[bus.d].n, c: '#4dff9a', near: V.busR, bus: 1 };
     const near = (ok, far, c) => [...K.S.map].filter(([id, e]) => id !== K.my() && ok(e.f) && Math.hypot(e.x - me.x, e.z - me.z) < far).map(([id, e]) => ({ key: id, id, x: e.x, z: e.z, n: K.nm(id), c, move: 1, far: far > 60 ? 600 : 260 }));
+    if (hidden) { const L = near(isH, 999, '#ffd23f'); return L.length ? L : null; }   // 숨은 좀비: 가까운 사람 쪽으로. 색은 모두와 같은 노랑(옆 사람이 힐끗 봐도 모르게)
     const sw = (c, b) => pos.map((q, i) => ({ key: 's' + i, i, x: q[0], z: q[1], n: spot(i), c, near: V.swR, bias: i === b ? -999 : 0 })).filter(q => !lit[q.i]);
     if (z) { const L = near((f) => isH(f) && !(f & F.SAFE), bus ? 14 : p.hungry || p.last ? 999 : V.preyR, '#ff5f8c'); return L.length ? L : stop ? [stop] : sw('#ffb52e', -1); }
     if (me.st !== 'h') return null; if (stop) return [stop];
@@ -91,7 +97,7 @@ const K = townPlay({
     else if (me.f & F.CURE) { const q = sick(); s = q ? `지금! 단추를 눌러 <b>${esc(K.nm(q))}</b> 구하기` : `해독제로 구할 친구 ${who}`; }
     else if (on >= 0) s = me.v > .3 ? '<b>가만히 서면</b> 스위치가 켜져요' : `스위치 켜는 중 <b>${pw[on] || 0}%</b>`;
     else if (p.last === K.my()) s = `마지막 한 명! 스위치 <b>${left}개</b>만 더, 아니면 끝까지 버텨요`; else s = g ? `스위치 <b>${g.n}</b>${ago}` : `<b>스위치 ${left}개</b>를 더 켜면 막차가 와요`;
-    if (st === 'h' && !hide && near < 7) K.hint('near');
+    if (st === 'h' && !hide) { if (near < 7) K.hint('near'); if (on >= 0 && me.v > .3) { if (!moveAt) moveAt = t; else if (t - moveAt > 700) K.hint('switch'); } else moveAt = 0; if (on < 0 && ZT.bright(p.pos || [], lit, me.x, me.z)) K.hint('bright'); }   // 스위치 앞에서 계속 움직이면 「가만히 서야」
     const rush = rushing(p, t), dg = hide || safe ? 0 : st === 'h' ? Math.max((9.5 - near) / 7.5, rush && !bus ? .16 : 0) : 0;
     return { role: st === 'e' ? '🚌 탈출!' : st === 't' ? '변하는 중' : z ? (king() === K.my() ? '👑 왕좀비' : '🧟 좀비') : hidden ? '🤫 숨은 좀비' : p.last === K.my() ? '⭐ 마지막 한 명' : '🏃 사람', side: z, icons: Array.from({ length: p.swN || 0 }, (_, i) => +(i < n)), say: s, left: (hide ? K.goAt : K.endAt) - t, count: hide || here, warn: hide || rush || !!bus, danger: dg };
   },
@@ -101,6 +107,7 @@ const K = townPlay({
     const L = (p.items || []).map(([, k, x, z]) => (k === 'cure' ? { x, z, t: '+', c: '#ff5fa5', e: '#ffffff', r: 1.1, edge: 1, blink: 1 } : { x, z, t: '»', c: '#2f9df5', e: '#ffffff', r: .85 })), l = p.last && p.last !== K.my() && K.S.map.get(p.last); if (l) L.push({ x: l.x, z: l.z, t: '!', c: '#ffd23f', e: '#7a4a00', edge: 1, blink: 1 });
     return { bus, sw: (p.pos || []).map((q, i) => ({ x: q[0], z: q[1], on: (p.lit || [])[i], p: (pw[i] || 0) / 100 })), items: L };
   },
+  place(p) { if (K.W) K.W.boxes = (p.phase === 'play' || p.phase === 'break') && p.sub !== 'tut' ? p.pos || [] : []; },
   // 정전: 불을 켤수록 동네가 밝아지고, 막차가 오면 온 동네에 불이 돌아옴. 마지막 30초에는 불빛이 숨 쉬듯 흔들림
   dark(p, t) { const q = town(p); dk = dk < 0 ? q : dk + (q - dk) * .02; return clamp(K.blink(darkAt, t) * dk + (rushing(p, t) && !bus ? .035 * Math.sin(t / 260) : 0), 0, .96); },
   draw(X, p, t, T, dt, eye) {

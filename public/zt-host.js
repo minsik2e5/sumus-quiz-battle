@@ -3,7 +3,7 @@
 import { townHost } from '/town-host.js';
 import { ztThings } from '/zt-things.js';
 const V = ZT.V, F = ZT.F, clamp = (v, a, b) => Math.max(a, Math.min(b, v)), mmss = (s) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
-let pw = [], bus = null, busSeen = 0, darkAt = 0, dk = -1, things = null, crowned = '', nearAt = 0; const turnT = new Map();
+let pw = [], bus = null, busSeen = 0, sent = null, darkAt = 0, dk = -1, things = null, crowned = '', nearAt = 0; const turnT = new Map();
 const isH = (f) => !(f & 88), litN = (p) => (p.lit || []).filter(Boolean).length, king = () => { for (const [id, q] of HK.roster) if (q.king) return id; return ''; }, wave = (...a) => things && things.wave(...a);
 const AW = [['bite', '🧟 잡기왕', '명'], ['lamp', '💡 스위치왕', '개'], ['near', '💨 아슬아슬왕', '번'], ['cure', '🧪 구조왕', '명']];
 
@@ -17,7 +17,7 @@ const K = townHost({
   how: '① 처음 10초는 <b>누가 좀비인지</b> 그 사람 폰에만 보여요<br>② 사람은 <b>스위치 앞에 가만히</b> 서서 불을 켜요. 다 켜면 막차! 타면 탈출!<br>③ 좀비에게 닿으면 <b>나도 좀비</b>. 환한 곳에서는 좀비가 느려요<br>④ <b>해독제</b>를 주우면 좀비 친구를 되돌리고, <b>음료</b>는 잠깐 빨라져요',
   startLabel: '좀비 동네 시작!', goText: '흩어져라!',
 
-  loaded() { things = ztThings(K.E, V, { big: 1.3, tag: [.058, .7, 2.4] }); },
+  loaded() { things = ztThings(K.E, V, { big: 1.3, tag: [.058, .7, 2.4] }); if (K.X) K.X.bus = (b, u, go) => { sent = [b, u, go]; }; },   // 큰 장면(town-show.js)이 떠나보내는 막차도 여기 버스로
   onPhase(p, prev, t) {
     if (p.pw) pw = p.pw; bus = p.bus ? { d: p.bus.d, x: p.bus.x, z: p.bus.z, in: t + p.bus.in, out: t + p.bus.out, at: null } : null; if (!bus) busSeen = 0; if (p.phase === 'lobby' || p.phase === 'ready') { turnT.clear(); darkAt = 0; dk = -1; crowned = ''; }
     if (p.phase === 'play' && p.sub === 'hunt' && !bus && !(p.lit || []).some(Boolean) && prev !== 'break') K.tip(`사람은 <b>스위치 앞에 가만히</b> 서서 불 <b>${p.swN}개</b>를 켜요. 좀비는 닿으면 잡아요!`, 9000);
@@ -66,7 +66,7 @@ const K = townHost({
   draw(X, p, t, T, dt, view) {
     const on = (p.phase === 'play' || p.phase === 'break') && p.sub !== 'tut', k = king(); if (bus && !bus.at) bus.at = ZT.busAt(K.M, ZT.STOPS[bus.d]);
     if (k && k !== crowned && p.phase === 'play' && p.sub === 'hunt') { if (!crowned) K.feed(`👑 <b>왕좀비 ${K.esc(K.nm(k))}</b> 등장!`); crowned = k; if (!K.near(3)) K.cut({ k: 'look', id: k, ms: 2400, cap: `👑 왕좀비 <u>${K.esc(K.nm(k))}</u>` }); }
-    if (things) things.draw({ pos: p.pos || [], lit: p.lit || [], pw, items: p.items, W: K.W, eye: view, map: K.S.map, last: p.last, king: k, name: K.nm, my: '', T, dt, sw: on, live: p.phase === 'play' && on, bus: bus && [bus, clamp(1 - (bus.in - t) / 4600, 0, 1), clamp((t - bus.out) / 1800, 0, 1)] });
+    if (things) things.draw({ pos: p.pos || [], lit: p.lit || [], pw, items: p.items, W: K.W, eye: view, map: K.S.map, last: p.last, king: k, name: K.nm, my: '', T, dt, sw: on, live: p.phase === 'play' && on, bus: sent || (bus && [bus, clamp(1 - (bus.in - t) / 4600, 0, 1), clamp((t - bus.out) / 1800, 0, 1)]) }); sent = null;
     for (const e of K.S.map.values()) if (e.f & F.FAST && Math.random() < dt * 22) K.puff(e.x, .15, e.z, '#7fd8ff', 1, .6, 420, .7);
   },
 

@@ -57,23 +57,25 @@ const K = townPlay({
 
   // 길 안내: 도둑은 보석(들었으면 아지트)과 친구가 갇힌 감옥 문, 경찰은 가까이 보이는 도둑
   guide(p, t) {
-    const me = K.me, d = (q) => Math.hypot(q.x - me.x, q.z - me.z); if (my.st === 'j' || my.st === 't') return null;
-    if (cop()) { const L = [...K.S.map].filter(([id, e]) => prey(id, e, t) && ((seen.get(id) || 0) > t || d(e) < 24)).map(([id, e]) => ({ key: id, id, x: e.x, z: e.z, n: K.nm(id), c: '#5aa8ff', move: 1, bias: e.f & 256 ? -6 : 0 })); if (L.length) { K.hint('prey'); return L; } const g = pings.filter(q => q.end > t - 3000).pop(); return g ? [{ key: 'ping' + g.x, ping: 1, x: g.x, z: g.z, n: g.n, c: '#ffb52e', near: 4 }] : null; }
+    const me = K.me, d = (q) => Math.hypot(q.x - me.x, q.z - me.z); if (my.st === 't') return null;
+    if (my.st === 'j') { let b = null; for (const [id, e] of K.S.map) if (id !== K.my() && !(e.f & (8 | 16 | 64 | 512))) { const v = CR.fromJail(e.x, e.z); if (!b || v < b.v) b = { v, key: id, id, x: e.x, z: e.z, n: K.nm(id), c: '#6cff9a', move: 1, pal: 1, near: 1 }; } return b ? [b] : null; }   // 갇혔을 때: 감옥에 가장 가까운(구하러 올) 친구
+    if (cop()) { const L = [...K.S.map].filter(([id, e]) => prey(id, e, t) && ((seen.get(id) || 0) > t || d(e) < 24)).map(([id, e]) => ({ key: id, id, x: e.x, z: e.z, n: K.nm(id), c: '#5aa8ff', move: 1, bias: e.f & 256 ? -6 : 0 })); if (L.length) { K.hint('prey'); return L; } const g = pings.filter(q => q.end > t - 3000).pop(); return g ? [{ key: 'ping' + g.x, ping: 1, x: g.x, z: g.z, n: g.n, c: '#ffb52e', near: 4 }] : patrol(p, t); }
     if (carry()) return (p.dens || []).map(([x, z], i) => ({ key: 'd' + i, x, z, n: spot((p.den || [])[i]), c: '#ff7fb0', near: V.denR, den: 1 }));
     const J2 = (p.jw || []).filter(j => j[3] === 0 || j[3] === 2), i0 = [...PK.roster.keys()].indexOf(K.my()), here = J2.some(j => Math.hypot(j[0] - me.x, j[1] - me.z) < 9), L = J2.map(j => ({ key: 'j' + j.k, x: j[0], z: j[1], n: j[3] === 2 ? '떨어진 보석' : spot(j[5]), c: CR.TINT[j[2]], near: V.pickR * .8, jewel: 1, bias: p.sub === 'hide' && !here && j.k === i0 % (p.jw.length || 1) ? -999 : 0 })).sort((a, b) => d(a) + a.bias - d(b) - b.bias).slice(0, 5);   // 처음 10초에는 사람마다 다른 보석으로 보내 흩어지게
-    if (friends()) { const g = CR.GATES.map((q, i) => Object.assign({ i }, CR.out(q.a, V.jailR + V.resR * .55))).sort((a, b) => d(a) - d(b))[0]; L.push({ key: 'g' + g.i, x: g.x, z: g.z, n: '감옥 문', c: '#6cff9a', near: 1.1, gate: 1, bias: 5 - Math.min(4, friends()) * 4 }); } return L;
+    if (friends()) { const g = CR.GATES.map((q, i) => Object.assign({ i }, CR.out(q.a, V.jailR + V.resR * .55))).sort((a, b) => d(a) - d(b))[0]; L.push({ key: 'g' + g.i, x: g.x, z: g.z, n: '감옥 문', c: '#6cff9a', near: 1.1, gate: 1, bias: 5 - Math.min(4, friends()) * 4 }); }
+    return L.length ? L : (p.dens || []).map(([x, z], i) => ({ key: 'd' + i, x, z, n: spot((p.den || [])[i]), c: '#ff7fb0', near: V.denR, wait: 1 }));   // 남은 보석을 모두 친구가 들고 있으면 아지트 쪽
   },
   hud(p, t) {
     const me = K.me, c = cop(), hide = p.sub === 'hide', g = K.guide, ago = g && Number.isFinite(g.d) ? ` ${K.ago(g.d)}` : '', j = friends(); let near = 99, s; if (!c) for (const [, e] of K.S.map) if (e.f & 8) near = Math.min(near, Math.hypot(e.x - me.x, e.z - me.z)); if (!hide && my.st === 'h' && near < 8 && near > 3) { K.hint('near'); if (near < 5 && my.smoke) K.hint('smoke'); } if (my.slow) K.hint('camp');
     const got = `💎 ${p.got || 0}/${p.goal || 0}`, safe = (my.safeAt || 0) > t;
-    if (my.st === 'j') s = pw > 0 ? `친구가 문을 열어요 <b>${pw}%</b> 두드려요!` : (my.autoAt || 0) > t ? `늦어도 <b>${secs(my.autoAt - t)}초</b> 뒤에 풀려나요` : '친구가 구하러 올 거예요!';
+    if (my.st === 'j') s = pw > 0 ? `친구가 문을 열어요 <b>${pw}%</b> 두드려요!` : g && g.pal ? `친구 <b>${PK.esc(g.n)}</b>${ago}${(my.autoAt || 0) > t ? ` · 늦어도 <b>${secs(my.autoAt - t)}초</b>` : ' 불러요!'}` : (my.autoAt || 0) > t ? `늦어도 <b>${secs(my.autoAt - t)}초</b> 뒤에 풀려나요` : '친구가 구하러 올 거예요!';
     else if (my.st === 't') s = '앗! 감옥으로 가요…';
-    else if (c) s = hide ? `<b>${secs(K.goAt - t)}초</b> 뒤 출발! 도둑이 흩어지고 있어요` : pw > 0 ? `<b>감옥 문</b>이 열리려고 해요! ${pw}%` : my.slow ? '<b>한곳을 지키면</b> 느려져요. 멀리 나가요!' : g && g.id ? `가까운 도둑 <b>${PK.esc(g.n)}</b>${ago}${(K.S.map.get(g.id) || {}).f & 256 ? ' 💎' : ''}` : g ? `<b>${g.n}</b> 도난!${ago}` : '도둑을 찾아요. <b>호루라기</b>를 불어 봐요';
+    else if (c) s = hide ? `<b>${secs(K.goAt - t)}초</b> 뒤 출발! 도둑이 흩어지고 있어요` : pw > 0 ? `<b>감옥 문</b>이 열리려고 해요! ${pw}%` : my.slow ? '<b>한곳을 지키면</b> 느려져요. 멀리 나가요!' : g && g.id ? `가까운 도둑 <b>${PK.esc(g.n)}</b>${ago}${(K.S.map.get(g.id) || {}).f & 256 ? ' 💎' : ''}` : g && g.patrol ? `도둑을 찾아요! <b>${g.n}</b> 쪽${ago}` : g ? `<b>${g.n}</b> 도난!${ago}` : '도둑을 찾아요. <b>호루라기</b>를 불어 봐요';
     else if (saving()) s = `문 여는 중 <b>${pw}%</b> 조금만 버텨요!`;
     else if (carry()) s = g ? `⛺ 아지트로! <b>${g.n}</b>${ago}` : '⛺ <b>아지트</b>로 날라요!';
     else if (pick) s = me.v > .3 ? '<b>가만히 서면</b> 보석을 집어요' : `보석 집는 중 <b>${Math.round(pick.p * 100)}%</b>`;
     else if (safe && !hide) s = `<b>${secs(my.safeAt - t)}초</b> 동안 안 잡혀요. 도망쳐요!`;
-    else s = g && g.gate ? `감옥 문에서 <b>친구 ${Math.min(j, V.freeN)}명</b> 구하기${ago}` : g ? `보석 찾기: <b>${g.n}</b>${ago}` : '<b>보석</b>을 찾아 아지트로 날라요';
+    else s = g && g.gate ? `감옥 문에서 <b>친구 ${Math.min(j, V.freeN)}명</b> 구하기${ago}` : g && g.wait ? `새 보석이 곧 나와요. <b>아지트</b> 쪽으로${ago}` : g ? `보석 찾기: <b>${g.n}</b>${ago}` : '<b>보석</b>을 찾아 아지트로 날라요';
     return { role: my.st === 'j' ? `🔒 감옥 · ${got}` : `${c ? '🚓 경찰' : '🦹 도둑'} · ${got}`, side: c, say: s, left: (hide ? K.goAt : K.endAt) - t, count: hide, danger: !hide && my.st === 'h' && !safe ? (9.5 - near) / 7.5 : 0 };
   },
   dots: (p, eye) => { const t = now(); return K.dots(p, eye, { see: 18, prey: 24, mate: 60, all: (id) => (seen.get(id) || 0) > t }).filter(q => !q.off); },
@@ -83,7 +85,7 @@ const K = townPlay({
     if (cop()) for (const q of pings) { if (q.end > t) L.push({ x: q.x, z: q.z, t: '!', c: '#f0355f', e: '#fff', r: 1.25, edge: 1, blink: 1 }); }
     else { for (const j of p.jw || []) if (j[3] === 0 || j[3] === 2) L.push({ x: j[0], z: j[1], c: CR.TINT[j[2]], e: '#fff', r: carry() ? .55 : .85 }); (p.dens || []).forEach(([x, z]) => L.push({ x, z, t: '⛺', c: '#ff4f7f', e: '#fff', r: 1.3, edge: 1, blink: carry() })); } return { items: L };
   },
-  loaded(k) { if (!k.E) return; for (const i of [0, 1]) if (!WL[i].cr) { WL[i].cr = 1; WL[i].bud -= 8e3; WL[i].dr -= 10; } ready(); },   // 감옥·보석을 그릴 몫만큼 동네를 조금 덜 그림
+  loaded(k) { if (!k.E) return; for (const i of [0, 1]) if (!WL[i].cr) { WL[i].cr = 1; WL[i].bud -= 8e3; WL[i].dr -= 12; } ready(); },   // 감옥·보석을 그릴 몫만큼 동네를 조금 덜 그림
   place(p) { const on = (p.phase === 'play' || p.phase === 'break') && p.sub !== 'tut'; if (K.W) K.W.dens = on ? (p.dens || []).map(([x, z]) => ({ x, z })) : []; if (!ready() || Q.hold) return; Q.set(p, now(), on); },
   draw(X, p, t, T, dt) {
     if (!ready() || Q.hold) return; const me = K.me; for (const [id, w] of K.E.who) { const e = K.S.map.get(id); w.jailed = !!e && !!(e.f & 512); }
@@ -93,6 +95,12 @@ const K = townPlay({
 });
 /** 내 형편이 바뀜. d.x 가 있으면 자리도 옮겨진 것(자리는 공용 틀이 옮김) */
 function mine(d, t) { my = Object.assign({}, d, { safeAt: t + (d.safe || 0), whAt: t + (d.wh || 0), autoAt: d.auto ? t + d.auto : 0 }); K.me.jail = d.st === 'j'; K.me.stun = d.hold ? t + d.hold : 0; if (d.st !== 'h') pick = null; }
+/** 경찰이 아무도 안 보일 때: 가장 가까운 도둑이 있는 「동네 자리」만(누구인지·정확한 자리는 안 알림). 5초마다 새로 */
+let beat = null, beatAt = 0;
+function patrol(p, t) {
+  if (p.sub === 'hide') return null; if (beat && t < beatAt) return [beat]; const me = K.me; let b = null; beat = null; for (const [id, e] of K.S.map) if (prey(id, e, t)) { const d = Math.hypot(e.x - me.x, e.z - me.z); if (!b || d < b.d) b = { d, e }; } if (!b) return null;
+  let s = null; CR.SPOTS.forEach((q, i) => { const d = Math.hypot(q.x - b.e.x, q.z - b.e.z); if ((!K.W || !K.W.out(q.x, q.z, 2)) && (!s || d < s.d)) s = { d, i, q }; }); if (!s) return null; beatAt = t + 5000; return [beat = { key: 'pt' + s.i, x: s.q.x, z: s.q.z, n: s.q.n, c: '#9fc4ff', near: 4, patrol: 1 }];
+}
 const prey = (id, e, t) => !(e.f & 8) && !(e.f & 592) && (!(e.f & 1024) || (seen.get(id) || 0) > t) && id !== K.my();   // 경찰이 쫓을 수 있는 도둑(갇힘·잡힘·없음·연막 속은 빼고)
 function knock() { K.act('k'); const t = now(); if (Q) Q.hop(K.my(), t, .3, 220); if (t > shook) { shook = t + 90; sfx('rattle', () => PK.tone(150 + Math.random() * 40, .09, 'square', .09, 0, 70)); } }
 function ready() { if (Q || !K.E || !K.X) return !!Q && !!K.E; K.E.dress(WEAR); Q = K.props = props(K.E, CR, { puff: (...a) => K.X && K.X.puff(...a), wall: (x, z) => K.W && K.W.wall(x, z) }); return true; }
