@@ -10,7 +10,7 @@ export async function runArenaLagChecks(assert) {
   assert(stage.includes('floorImage(`/assets/arena/${name}.webp`); if (!e?.ok) return null;') && stage.includes("const decodeOff = im => typeof createImageBitmap === 'function' ? artBitmap(im.src)") && stage.includes('const matImg = (src, fn) =>') && stage.includes('im.close?.();') && stage.includes('for (const e of imgs.values()) e.img?.close?.();'),
     'V13.286 스킬 · 재료 · 펫 그림은 다른 줄에서 풀고(ImageBitmap), 다 쓰면 버린다');
   // 2) 준비는 카운트다운 안에: 쉬는 화면마다 하나씩, 다음 순서 펫 · 흰 그림 · 상태 색까지
-  assert(stage.includes('else { warmStep(); const f = !stats.fightAt && (jobs.shift() || later.shift()); if (f) f(); }') && ui.includes('R.stage?.prep(') && ui.indexOf('R.stage?.prep(') < ui.indexOf('R.stage?.preload([name])') && stage.includes("for (const k of ['poison', 'slow']) job(") && stage.includes("white: silhouette(body, '#fff')"),
+  assert(stage.includes('else { speedStep(); warmStep(); const f = !stats.fightAt && (jobs.shift() || later.shift()); if (f) f(); }') && ui.includes('R.stage?.prep(') && ui.indexOf('R.stage?.prep(') < ui.indexOf('R.stage?.preload([name])') && stage.includes("for (const k of ['poison', 'slow']) job(") && stage.includes("white: silhouette(body, '#fff')"),
     'V13.286 준비는 카운트다운의 쉬는 화면마다 하나씩: 다음 순서 펫의 자세 · 맞을 때 흰 그림 · 중독 · 느려짐 색까지 싸움 전에 끝낸다');
   assert(ui.includes("list.push(['smoke', k])") && ui.includes("list.push(['glow', 0, el])") && ui.includes("['text', 'FIGHT!', 'go']") && ui.includes("['bit', -1, el]") && stage.includes('warmQ.length = 0; warmQ.push(...warmAll);'),
     'V13.286 조각 · 연기 · 번짐 · 카운트 글자도 미리 만들고, 품질 단계가 바뀌면 다시 몇 개씩 만들어 둔다');
@@ -21,8 +21,8 @@ export async function runArenaLagChecks(assert) {
   // 4) 투명한 여백은 칠하지 않는다
   assert(stage.includes('const inked = (c, x, y, w, h, g = ctx) => { const B = c.nb;') && stage.includes('c.nb = src.nb;') && art.includes('const draw = inked ||'), 'V13.286 그림이 있는 칸만 찍는다(투명한 여백을 칠하지 않음, 보이는 모습은 같음)');
   // 5) 품질 판단: 카운트다운 간격(1초 20장)을 느린 폰으로 세지 않는다 · 캔버스 배율은 2 이하
-  assert(stage.includes('if (dt && !resting) frameLog.push(dt * 1000);') && stage.includes('if (idleDrew && !busy && now - bornAt > EARLY_SKIP && now - idleAt < 400) frameLog.push(now - idleAt);') && stage.includes('const early = !stats.fightAt && matMs.length >= 12 &&') && stage.includes('[matMs.length >> 1] > SLOW_MAT;') && stage.includes('if (early && auto && tier > 1) return setTier(1);') && stage.includes('stats.fightAt && (hard || mild) && stats.frames > 60') && stage.includes('if (freezeT > 0) return;'),
-    'V13.286 품질 판단: 카운트다운 간격은 세지 않아 판을 여는 순간 · 준비 작업의 한 번짜리 멈춤으로는 내려가지 않고, 계산이 정말 느린 폰만 싸움 전에 내려가며, 필살기 도중에는 바꾸지 않는다');
+  assert(stage.includes('if (dt && !resting) frameLog.push(dt * 1000);') && stage.includes('if (idleDrew && !busy && now - bornAt > EARLY_SKIP && now - idleAt < 400) frameLog.push(now - idleAt);') && stage.includes('if (speedMs.length >= 9) return;') && stage.includes('if (speedMs.length === 9 && auto && tier > 1 && [...speedMs].sort((a, b) => a - b)[4] > SLOW_SPEED) setTier(1);') && stage.includes('if (settle) { settle = false; return; }') && stage.includes('stats.fightAt && (hard || mild) && stats.frames > 60') && stage.includes('if (freezeT > 0) return;'),
+    'V13.286 품질 판단: 카운트다운 간격은 세지 않아 판을 여는 순간 · 준비 작업의 한 번짜리 멈춤으로는 내려가지 않고, 계산이 정말 느린 폰만 싸움 전에 내려가며, 단계를 바꾼 직후 1초는 세지 않고(연달아 최저까지 떨어지지 않게), 필살기 도중에는 바꾸지 않는다');
   assert(stage.includes('Math.min(window.devicePixelRatio || 1, T.scale)') && !/scale: (2\.[1-9]|[3-9])/.test(stage), 'V13.286 화면 배율이 3이어도 무대 캔버스는 2배까지만');
   assert(kit.includes('let ahead = null;') && kit.includes("dropBitmap(); const p = artBitmap(src);") && stage.includes('(takeBitmap(src) || artBitmap(src))'), 'V13.286 미리 푼 바닥 그림은 한 장만 들고 있는다');
   assert(art.includes('if (bare?.()) return;') && stage.includes('bare: () => tier === 0'), 'V13.286 스킬의 빛 번짐 · 흰 심지는 낮음에서도 그린다(최저에서만 뺌)');
