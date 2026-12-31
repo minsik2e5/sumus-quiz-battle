@@ -9,6 +9,8 @@ export function townHost(G) {
   const cam = { k: '', till: 0, id: null, by: null, x: START.x, z: START.z, want: 2, el: .62, chk: 0, bad: 0 }, view = { x: START.x, z: START.z, D: 14, el: .7, a: 2, off: null };
   const ask = (k, ...a) => { for (const m of mods) if (m[k]) { let r; try { r = m[k](...a); } catch (e) { console.error(k, e); } if (r != null) return r; } return null; };
 
+  /** 그래픽(이 PC 브라우저에만 기억, 서버 설정에는 안 넣음): 자동 = 예쁘게로 시작해 느리면 스스로 내림 · 고르면 그대로 둠. 최고 = 단계 2 + 더 또렷하게(dpr) + 더 멀리까지(far) */
+  const GFX = 'sumus-town-beam-gfx', GQ = { auto: { n: '자동', lv: 2, dpr: 1.5, far: 1.75 }, mid: { n: '보통', lv: 1, dpr: 1.25, far: 1.5 }, high: { n: '예쁘게', lv: 2, dpr: 1.5, far: 1.75 }, max: { n: '최고', lv: 2, dpr: 2.5, far: 2.4 } }; let gfx = 'auto'; try { gfx = localStorage.getItem(GFX) || 'auto'; } catch (e) { } if (!GQ[gfx]) gfx = 'auto';
   document.body.classList.add('beam'); document.body.insertAdjacentHTML('afterbegin', `<canvas id="gl"></canvas><div id="ld">선부동을 불러오고 있어요</div>
 <div id="top" class="hidden"><span class="rd" id="rdV"></span><span class="tm" id="tmV"></span><span class="n" id="hV"></span><span class="n z" id="zV"></span><span class="lp" id="lpV"></span></div>
 <div id="feed"></div><div id="tip" class="hidden"></div><div id="cap" class="hidden"></div><canvas id="map" class="hidden"></canvas><div id="osm">지도 자료 © OpenStreetMap 기여자</div><div id="sum" class="th-card hidden"></div><div id="over"></div><button id="skip" class="hidden" type="button">연습 건너뛰기</button>`);
@@ -18,7 +20,7 @@ export function townHost(G) {
     /** 화면을 가릴 만한, 판마다 자리가 바뀌는 물건들 [[x, z, 반지름, 높이]]. 게임이 채우면 카메라가 피함 */
     block: [],
     kind: G.kind, S, V, cam, view, tut, nm, esc, mmss, turn, clamp, $, feed, tip, cut, near,
-    get E() { return E; }, get X() { return X; }, get M() { return M; }, get W() { return W; }, get lv() { return lv; }, get ready() { return !!(E && W); }, get round() { return round; }, high, hid, side, aim, seat, get front() { return LOB; }, get stage() { return STAGE; },
+    get E() { return E; }, get X() { return X; }, get M() { return M; }, get W() { return W; }, get lv() { return lv; }, get gfx() { return gfx; }, setGfx, get ready() { return !!(E && W); }, get round() { return round; }, high, hid, side, aim, seat, get front() { return LOB; }, get stage() { return STAGE; },
     P: () => HK.phase, shake() { shake = now(); }, fx(id, k, ms) { const w = E && E.who.get(id); if (w) w.fx = { k, t: now(), ms }; }, puff: (...a) => X && X.puff(...a),
     blink(at, t) { if (!at) return 0; const u = (t - at) / 1000; return u < 1 ? (Math.sin(u * 40) > .2 - u ? 1 : 0) : 1; },
     names: (a, n = 6) => a.slice(0, n).map(i => esc(nm(i))).join(', ') + (a.length > n ? ` 외 ${a.length - n}명` : ''),
@@ -35,6 +37,14 @@ export function townHost(G) {
       e: (d) => { const t = now(); if (d.k !== 'tut') G.e && G.e(d, t); for (const m of mods) if (m.e) try { m.e(d, t); } catch (e) { console.error(e); } },
     },
   });
+  /* 그래픽 줄: 대기실 설정 맨 아래와, 게임 중 왼쪽 아래 「그래픽」 단추. HK 의 설정(cfg)과 섞이지 않게 누른 것을 여기서 끝냄 */
+  const gseg = () => `<div class="seg gfx">${Object.entries(GQ).map(([k, q]) => `<button type="button" data-g="${k}">${q.n}</button>`).join('')}</div>`, gpaint = () => document.querySelectorAll('.gfx button').forEach(b => b.classList.toggle('on', b.dataset.g === gfx));
+  $('#sets').insertAdjacentHTML('beforeend', `<div class="f"><span>그래픽</span>${gseg()}</div>`); $('#ctrl').insertAdjacentHTML('beforeend', `<button class="th-btn btn ghost" id="gfxBtn" type="button">그래픽</button><div id="gfxP" class="th-card hidden">${gseg()}</div>`);
+  document.querySelectorAll('.gfx').forEach(e => e.addEventListener('click', (v) => { const b = v.target.closest('button'); if (!b) return; v.stopPropagation(); setGfx(b.dataset.g); $('#gfxP').classList.add('hidden'); b.blur(); })); $('#gfxBtn').onclick = (e) => { $('#gfxP').classList.toggle('hidden'); e.currentTarget.blur(); }; gpaint();
+  function setGfx(k) { if (!GQ[k]) return; gfx = k; try { localStorage.setItem(GFX, k); } catch (e) { } slow = 0; fps = []; grade(); gpaint(); }
+  function grade() { const q = GQ[gfx]; lv = Q.has('lv') ? clamp(+Q.get('lv'), 0, 2) | 0 : q.lv; if (E) { E.farK = q.far; E.dprMax = q.dpr; E.level(lv); crisp(); } }
+  /** 최고: 보통 모니터(배율 1)에서도 1.5배로 크게 그려 줄여서 더 또렷하게 */
+  function crisp() { if (gfx === 'max') E.R.setPixelRatio(clamp(devicePixelRatio || 1, 1.5, GQ.max.dpr)); }
   function feed(h) { const el = document.createElement('div'); el.innerHTML = h; const f = $('#feed'); f.prepend(el); while (f.children.length > 5) f.lastChild.remove(); setTimeout(() => el.remove(), 5200); }
   /** 위쪽 안내 한 줄. ms 를 안 주면 계속 */
   function tip(h, ms) { clearTimeout(tipT); $('#tip').innerHTML = h; $('#tip').classList.toggle('hidden', !h); if (ms) tipT = setTimeout(() => $('#tip').classList.add('hidden'), ms); }
@@ -55,9 +65,9 @@ export function townHost(G) {
 
   /* ── 불러오기 ── */
   (async () => { try { E = await openTown($('#gl'), { dir: TW.DIR, at: [START.x, START.z], all: true, tag: 2, max: 72, holes: true, step: (v) => { const l = $('#ld'); if (l) l.textContent = `선부동을 불러오고 있어요 ${Math.min(99, Math.round(v * 100))}%`; } }); } catch (e) { console.warn(e); $('#ld').innerHTML = '이 PC 에서는 3D 화면이 안 열려요.<br>크롬을 새로 고치거나 다른 PC 로 열어 주세요.'; return; }
-    M = E.M; X = E.game(); W = TW.world(M); pic = mapPic(M, 2); E.farK = 1.75; E.dprMax = 1.5; E.fov = () => 40; X.sees(90); if (Q.has('lv')) lv = clamp(+Q.get('lv'), 0, 2) | 0; E.level(lv); size(); hills(); people(); place(); $('#ld').remove(); G.loaded && G.loaded(K); ask('loaded'); })();
+    M = E.M; X = E.game(); W = TW.world(M); pic = mapPic(M, 2); E.fov = () => 40; X.sees(90); grade(); size(); hills(); people(); place(); $('#ld').remove(); G.loaded && G.loaded(K); ask('loaded'); })();
   $('#gl').addEventListener('webglcontextlost', (e) => { e.preventDefault(); location.reload(); });
-  function size() { if (E) E.size(innerWidth, innerHeight); const c = $('#map'), w = Math.round((Math.min(innerWidth * .24, innerHeight * .4)) * Math.min(2, devicePixelRatio || 1)); c.width = c.height = w; view.off = null; } addEventListener('resize', size);
+  function size() { if (E) { E.size(innerWidth, innerHeight); crisp(); } const c = $('#map'), w = Math.round((Math.min(innerWidth * .24, innerHeight * .4)) * Math.min(2, devicePixelRatio || 1)); c.width = c.height = w; view.off = null; } addEventListener('resize', size);
 
   /* ── 카메라: 건물에 안 가리는 쪽을 골라 비스듬히 내려다봄 ── */
   let HH = null;   // 칸마다 건물 높이
@@ -128,7 +138,7 @@ export function townHost(G) {
     else { E.holes.forEach(h => { h.w = 0; }); const a = LOB - .12 - Math.min(.1, N * .004) + Math.sin(T * .16) * .04, D = 7.2 + Math.min(3, N * .08),   // 왼쪽으로 살짝: 길가 나무가 안 걸리는 각
         s = Math.sin(a), k = Math.cos(a); E.lights[0].w = 0; offset(ph === 'lobby' ? .15 : 0); c.position.set(STAGE.x + s * D, 2.9, STAGE.z + k * D); c.lookAt(STAGE.x - s * 3, 1.75, STAGE.z - k * 3); E.people({ near: 46, k: .058, min: .55, max: .8 }); }
     E.render(); if (on && !tut.on && t > mapT) { mapT = t + 100; bigMap(p, t, T); }
-    if (on && !Q.has('lv')) { fps.push(raw); if (fps.length >= 90) { const f = fps.length / fps.reduce((a, b) => a + b, 0); fps = []; slow = f < 24 ? slow + 1 : 0; if (slow >= 2 && lv > 0) { E.level(--lv); slow = 0; } } }
+    if (on && gfx === 'auto' && !Q.has('lv')) { fps.push(raw); if (fps.length >= 90) { const f = fps.length / fps.reduce((a, b) => a + b, 0); fps = []; slow = f < 24 ? slow + 1 : 0; if (slow >= 2 && lv > 0) { E.level(--lv); slow = 0; } } }
   }
   /** 왼쪽 칸(대기실·연습 판)이나 아래 큰 글자에 안 가리게 장면을 오른쪽 k · 위로 v 만큼 밂 */
   function offset(k, v = 0) { const s = k + '|' + v; if (view.off === s) return; view.off = s; const c = E.cam; if (k || v) c.setViewOffset(innerWidth, innerHeight, -innerWidth * k, innerHeight * v, innerWidth, innerHeight); else c.clearViewOffset(); }

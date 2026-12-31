@@ -12,6 +12,7 @@
 | `zt.js` · `public/zt-map.js` · `public/zt-play.*` · `public/zt-host.*` · `public/zt-things.js`(폰·빔이 같이 쓰는 3D 물건) · `tests/22-zt` · `tools/sian/zombie/` · `docs/zt-protocol.md` | 좀비 규칙과 화면 | ⑤ |
 | `cr.js` · `public/cr-map.js` (`CR`) · `public/cr-play.*` · `public/cr-host.*` · `public/cr-3d.js` · `tests/23-cr` · `tools/sian/cr/` · `docs/cr-protocol.md` | 경찰과 도둑 규칙·화면·물건(보석·감옥·모자) | ⑥ |
 | `public/town-tut.js` · `public/town-snd.js` | 첫 판 튜토리얼 · 소리와 배경음악 · 빔 연출 | ⑦ |
+| `public/town-view.js` · `public/town-hit.js` | 폰 화면 방향(눕히기)·⚙ 설정 카드 · 폰 손맛(멈칫·흔들림·잔상·판 끝 장면) | 폰 방 |
 | `public/zt-3d.js` | 3D 엔진. 캐릭터 차림(경찰 모자·도둑 눈가리개) 부분만 ⑥, 나머지는 엔진 방 | 엔진 방 |
 | `server.js` · `public/games.js` · `CLAUDE.md` | 게임 등록(⑥이 cr 줄을 더함) | 본방 |
 
@@ -44,7 +45,19 @@ marks(p, t) → {sw, bus, items: [{x, z, t: '💎', c, e, r, p: 고리 0~1, area
 place(p, X) 단계가 바뀔 때 물건 놓기 · draw(X, p, t, T, dt, eye) 매 장면 · dark(p, t) → 어둠 0~1
 ```
 `K`: `me {x, z, yaw, st, f, v, cd, stun}` · `S.map`(모두의 자리 id → {x, z, yaw, v, f}) · `E`(엔진) · `X`(엔진의 게임 물건) · `W`(벽·길) · `M`(town.json) · `toast(html, ms)` · `nm(id)` · `act(k, 값)` · `cool(ms)` 구르기 다시 쓰기까지 · `fx(id, 'turn'|'roll'|'lunge', ms)` · `puff(x, y, z, 색, 개수, 세기, ms, 크기)` · `blink(at, t)` 정전 깜빡임 · `ago(d)` → '25m' · `endAt` · `goAt`(숨는 시간 끝).
+게임이 더 줄 수 있는 것: `won(p)` → 판 끝 장면에서 내가 이겼는지 · `ghost` 구르기 잔상 색. 단추 색은 html 에서 `:root{--roll --skill --skill-ink --side-btn}`.
 `K.snd(이름, 값)`(소리를 냈으면 참 → `K.snd('catch') || PK.sfx('great')`), `K.card({side, title, lines, cls, sub})` 역할 카드, `K.hint(이름, 글)` 처음 한 번 도움말은 ⑦의 모듈이 채운다(없으면 기본 동작).
+
+### 화면 방향 (`town-view.js`)
+- 대기실 카드와 ⚙ 에서 「자동 · 가로 · 세로」(`sumus-town-view`). 폰을 든 방향과 다르면 **body 를 통째로 90도 돌린다**(회전 잠금·아이폰에서도 됨). 입장 화면은 글자판 때문에 안 돌린다.
+- 눕히면 `clientX/Y`·`getBoundingClientRect`·`innerWidth` 가 어긋난다. 폰 코드에서는 쓰지 말고 `K.view.pt(e)`(손가락)·`K.view.rect(el)`(네모)·`K.view.w/h/land` 를 쓴다(`tests/25-town-view` 가 확인).
+- 모양 파일은 평소처럼 쓴다: `vw·vh`, `env(safe-area-inset-*)`, `@media (orientation …)` 를 눕힐 때 한꺼번에 뒤집는다. 글자로 박은 `style="…vw"` 는 안 뒤집힌다.
+- 방향이 바뀌면 끌던 손가락을 놓은 것으로 치고, 모듈의 `turned()` 를 부른다. 크기는 시안 값 × `--k`. 노는 동안과 가로에서는 위 흰 막대가 없다(이름·판 수·소리는 ⚙ 안).
+### 그래픽
+- 폰 ⚙ 「자동 · 가볍게 · 보통 · 예쁘게」(`sumus-town-gfx`). 자동만 `sumus-3d` 로 시작해 스스로 내린다. 고르면 그대로 두고, 많이 느리면 한 번만 묻는다. `sumus-3d` 에는 쓰지 않는다.
+- 빔 「자동 · 보통 · 예쁘게 · 최고」: 대기실 설정 맨 아래와 게임 중 왼쪽 아래 「그래픽」. 이 PC 에만 기억(`sumus-town-beam-gfx`), 서버 설정에는 없다. 값은 `town-host.js` 의 `GQ`.
+### 손맛 (`town-hit.js`, 그리기만)
+소식 `bite`·`catch` 에 내가 있으면 0.1초 멈칫 + 0.3초 흔들림(자리 계산과 보고는 계속), 구르기·덮치기 잔상 4장(가볍게 2장), 판이 끝나면 1.8초 동안 내 캐릭터 장면 뒤에 쉬는 시간 카드. 움직임 줄이기 폰은 흔들림·잔상이 없다.
 
 ## 빔: `const K = townHost(G)` (`/town-host.js`, 본보기 `public/zt-host.js`)
 공용 틀이 하는 것: 대기실·설정(「첫 판 연습」 줄은 저절로 붙음)·중계 카메라(추격 고르기, 건물에 안 가리는 각도, 가린 건물 뚫기)·전체 지도·소식 줄·결과·튜토리얼 건너뛰기 단추.
