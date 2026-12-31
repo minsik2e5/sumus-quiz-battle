@@ -21,7 +21,7 @@ export async function runStudyScreenChecks(assert) {
   assert(!js.some(s => /\bapi\(|fetch\(|setInterval\(/.test(s)), 'V13.273 학습 A · B 화면은 새 서버 요청 · 자동 새로고침이 없다');
   assert(css.every(s => !/transition:[^;}]*(width|height|left|top|bottom|margin)/.test(s) && !/@keyframes/.test(s)) && css.every(s => /prefers-reduced-motion/.test(s) || !/animation:|transition:/.test(s)), 'V13.273 학습 A · B 화면의 움직임은 transform · opacity만, "움직임 줄이기"를 따른다');
   assert(css[0].includes('body:has(.stl) .pwa-install-hint{display:none}'), 'V13.273 앱 설치 안내가 학습의 큰 버튼을 가리지 않는다');
-  assert(bundle.includes('body:has([data-screen-pick]) .pwa-install-hint{display:none}'), 'V13.273 앱 설치 안내가 고르는 창의 그림 버튼을 덮지 않는다');
+  assert(bundle.includes('body:has(.sc-settings) .pwa-install-hint{display:none}'), 'V13.273 앱 설치 안내가 설정 화면 모양의 그림 버튼을 덮지 않는다');
   assert(Number(css[0].match(/\.stl-cta\{[^}]*min-height:(\d+)px/)?.[1]) >= 54, 'V13.273 큰 버튼은 엄지로 누르기 좋은 높이');
   assert(!css.join().match(/\.sl-/), 'V13.273 학교 대항전(sl-) 이름과 겹치지 않는다');
   for (const f of ['screens/study-a.js', 'screens/study-b.js', 'screens/study-a.css', 'screens/study-b.css']) assert(existsSync(path(f)), `V13.273 안마다 파일이 따로 있다: ${f}`);

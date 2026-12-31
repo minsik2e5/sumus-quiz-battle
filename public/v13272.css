@@ -24,3 +24,7 @@
 .sc-stats thead th{color:var(--text-mute-cool);font-size:12px}
 .sc-stats .sum td{font-weight:800;background:#f8faf9}
 @media (prefers-reduced-motion:reduce){.sc-pick button{transition:none}}
+/* 앱 설치 안내가 떠 있으면 고르기 창의 그림 단추를 덮는다: 창이 열려 있는 동안만 숨긴다 */
+body:has(.sc-sheet) .pwa-install-hint{display:none}
+/* V13.273 설정의 화면 모양 그림도 덮지 않게 */
+body:has(.sc-settings) .pwa-install-hint{display:none}

@@ -18,9 +18,11 @@ const moveClasses = (school, division) => school.division && school.division !==
 import { teacherOverview } from './teacher-overview.js';
 import { teacherTodoData } from './teacher-today.js';
 import { timelineHtml } from './teacher-activity.js';
+import { noteWho } from './handover.js';
 
 export const BULK_MAX = 60;                      // server/teacher-students.mjs와 같은 값
 export const COIN_AMOUNTS = [10, 30, 50, 100];
+export const NOTE_KEEP = 10, NOTE_MAX = 200;      // V13.277 server/student-notes.mjs와 같은 값
 export const PAGE = 50;
 const DAY = 86400000, CARD_FRESH_MS = 60000, CARD_KEEP = 30;
 const DAYS = ['월', '화', '수', '목', '금', '토', '일'];
@@ -43,6 +45,13 @@ export function studentCard(id) {
     if (cards.size > CARD_KEEP) cards.delete(cards.keys().next().value);
   }
   return { data: e.data, loading: !!e.promise, error: e.error };
+}
+
+// V13.277 메모를 쓰고 고친 결과를 받아 둔 기록에 바로 넣는다(다시 받지 않음). 그사이 받던 중이면 옛 메모가 덮지 않게 그 응답은 버리고 다음에 새로 받는다.
+export const cardNotes = id => cards.get(id)?.data?.notes || null;
+export function setCardNotes(id, notes) {
+  const e = cards.get(id);
+  if (e?.data) cards.set(id, { ...e, data: { ...e.data, notes }, at: e.promise ? 0 : e.at, promise: null });
 }
 
 /* ---------- 거르기 ---------- */
@@ -95,7 +104,7 @@ const weekBars = (wd = [], start = 0) => {
   const today = start ? Math.min(6, Math.floor((Date.now() - start) / DAY)) : 6;
   return `<span class="st2-week" aria-label="이번 주 ${wd.filter(n => n > 0).length}일 공부">${DAYS.map((d, i) => `<i class="${(wd[i] || 0) > 0 ? 'on' : i > today ? 'later' : ''}" title="${d} ${num(wd[i] || 0)}개"></i>`).join('')}</span>`;
 };
-const tag = r => `${r.new ? '<em class="st2-tag new">새 가입</em>' : ''}${r.active ? '' : '<em class="st2-tag off">숨김</em>'}`;
+const tag = r => `${r.new ? '<em class="st2-tag new">새 가입</em>' : ''}${r.active ? '' : '<em class="st2-tag off">숨김</em>'}${r.memo ? '<em class="st2-tag memo">메모</em>' : ''}`;
 const pct = r => r.practice_count ? `${num(r.accuracy)}%` : '-';
 const coinsOf = r => r.coins === undefined || r.coins === null ? '-' : num(r.coins);
 
@@ -166,7 +175,7 @@ function bulkBar(A, data, sel) {
   const over = picked.length > BULK_MAX;
   const btn = (k, ic, label, cls = '') => `<button type="button" class="st2-bar-btn ${cls} ${pop === k ? 'on' : ''}" data-st-pop="${k}" aria-expanded="${pop === k}">${icon(ic)}<span>${label}</span></button>`;
   return `<div class="st2-bar" role="region" aria-label="여러 명 처리"><div class="st2-bar-who"><b>${num(picked.length)}명</b><span>${names}</span></div>
-    <div class="st2-bar-acts">${btn('coin', 'gift', '코인 주기', 'go')}${btn('move', 'swap', '반 옮기기')}${btn('notice', 'bell', '공지')}<button type="button" class="st2-bar-btn clear" data-st-clear>해제</button></div>
+    <div class="st2-bar-acts">${btn('coin', 'gift', '코인 주기', 'go')}${btn('move', 'swap', '반 옮기기')}${btn('notice', 'bell', '공지')}<button type="button" class="st2-bar-btn" data-st-handover="__sel">${icon('download')}<span>인계 카드</span></button><button type="button" class="st2-bar-btn clear" data-st-clear>해제</button></div>
     ${over ? `<p class="st2-bar-warn" role="alert">한 번에 ${BULK_MAX}명까지 처리할 수 있어요. ${num(picked.length - BULK_MAX)}명을 빼 주세요.</p>` : pop ? popHtml(A, picked, pop) : ''}</div>`;
 }
 const coinChips = (attr, cur) => `<div class="st2-coins" role="group" aria-label="코인 개수">${COIN_AMOUNTS.map(n => `<button type="button" ${attr}="${n}" class="${cur === n ? 'on' : ''}" aria-pressed="${cur === n}">${n}</button>`).join('')}</div>`;
@@ -196,6 +205,21 @@ function popHtml(A, picked, pop) {
   return `<div class="st2-pop" role="dialog" aria-label="${n}명에게 공지"><h3>${n}명에게 공지</h3>
     <label class="st2-field"><span>내용 (고른 학생 홈 화면에 3일 동안 보여요)</span><textarea id="st2-bulk-text" maxlength="200" rows="3" placeholder="예: 내일 단어 시험 있어요!">${esc(A.stBulkText || '')}</textarea></label>
     <button type="button" class="btn primary full" data-st-bulk="notice">${n}명에게 보내기</button></div>`;
+}
+
+/* ---------- V13.277 선생님 메모(상세 창 안, 선생님끼리만) ---------- */
+// 쓰던 글은 A.stNote(새 메모) · A.stNoteEditText(고치는 메모)에 기억해서 다시 그려도 남는다. 학생을 바꾸면 app.js stOpen이 비운다.
+export const memoListHtml = (id, notes) => !notes ? '<p class="st2-note">불러오는 중…</p>' : notes.length ? `<ul>${notes.map(n => `<li><p>${esc(n.text)}</p><div><small>${noteWho(n)}</small><span><button type="button" class="st2-link" data-st-note-edit="${esc(n.id)}">고치기</button><button type="button" class="st2-link" data-st-note-del="${esc(n.id)}" data-id="${esc(id)}">지우기</button></span></div></li>`).join('')}</ul>` : '';
+function memoHtml(A, id, notes) {
+  // 고치던 메모를 다른 선생님이 지웠으면 쓰던 글을 새 메모로 남긴다.
+  if (A.stNoteEdit && notes && !notes.some(n => n.id === A.stNoteEdit)) { A.stNote = A.stNoteEditText || A.stNote || ''; A.stNoteEdit = ''; A.stNoteEditText = undefined; }
+  const editing = notes?.find(n => n.id === A.stNoteEdit), text = editing ? A.stNoteEditText ?? editing.text : A.stNote || '';
+  const full = !editing && notes?.length >= NOTE_KEEP ? `<p class="st2-note">메모가 ${NOTE_KEEP}개예요. 새로 남기면 가장 오래된 메모가 지워져요.</p>` : '';
+  const list = memoListHtml(id, notes);
+  return `<section class="st2-memo"><div class="st2-p-sec"><h4>선생님 메모</h4><small>학생에게는 안 보여요</small></div>
+    <p class="st2-warn">건강 · 가정 사정 같은 민감한 내용은 적지 마세요.</p>
+    <textarea id="st2-memo" rows="3" maxlength="${NOTE_MAX}" aria-label="${editing ? '메모 고치기' : '새 메모'}" placeholder="성향, 약한 부분, 학부모 요청">${esc(text)}</textarea>
+    <div class="st2-memo-foot"><small id="st2-memo-count">${text.length} / ${NOTE_MAX}</small><div>${editing ? '<button type="button" class="st2-link" data-st-note-edit="">취소</button>' : ''}<button type="button" class="btn secondary" data-st-note-save="${esc(id)}">${editing ? '고친 메모 저장' : '메모 남기기'}</button></div></div>${full}<div id="st2-memo-list">${list}</div></section>`;
 }
 
 /* ---------- 상세 창(PC 오른쪽 384px · 폰 아래 시트) ---------- */
@@ -233,6 +257,9 @@ function panelHtml(A, id, data) {
         <div class="st2-figs">${figures.map(([k, v]) => `<div><small>${k}</small><b>${v}</b></div>`).join('')}</div>
         <div class="st2-days" role="img" aria-label="이번 주 요일별 맞힌 단어">${DAYS.map((d, i) => `<div class="${i > today ? 'later' : ''}"><i style="height:${wd[i] ? Math.max(14, Math.round(wd[i] / max * 100)) : 0}%" title="${d} ${num(wd[i] || 0)}개"></i><span>${d}</span></div>`).join('')}</div>
         <ul class="st2-recent">${recent}</ul>${more}</section>
+      ${memoHtml(A, id, card?.notes)}
+      <section><h4>인계 카드</h4><button type="button" class="st2-btn st2-ho" data-st-handover="${esc(id)}">${icon('download')} 인계 카드 보기 · 인쇄</button>
+        <p class="st2-note">진도 · 자주 틀리는 단어 · 시험 · 메모를 A4 한 장으로 모아요. 한 반은 표에서 학생을 골라 한 번에 뽑을 수 있어요.</p></section>
       <section><h4>코인 주기</h4>${coinChips('data-st-coin', amount)}
         <div class="st2-give"><input id="st2-coin-note" maxlength="60" autocomplete="off" aria-label="코인 주는 이유(학생에게 보여요)" placeholder="이유 (학생에게 보여요)" value="${esc(A.stCoinNote || '')}"><button type="button" class="btn primary" data-st-give="${esc(id)}">${icon('gift')} ${amount}코인 주기</button></div></section>
       <section><h4>반 · 학교 옮기기</h4>
