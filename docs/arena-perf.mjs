@@ -179,7 +179,7 @@ async function main() {
   // --lite off: 자동 단계도 못 켜게 막는다(보통 연출 그대로 잰다).
   if (LITE === 'off') await me.addInitScript(() => { const s = Storage.prototype.setItem; Storage.prototype.setItem = function (k, v) { if (k === 'sumus-arena-lite') return; return s.call(this, k, v); }; });
   const TIER = arg('tier', 'auto');
-  await me.addInitScript(t => { try { localStorage.removeItem('sumus-arena-tier'); } catch {} if (t !== 'auto') window.__arenaTierFix = Number(t); }, TIER);
+  await me.addInitScript(t => { try { localStorage.removeItem('sumus-arena-tier2'); } catch {} if (t !== 'auto') window.__arenaTierFix = Number(t); }, TIER);
   const EXTRA = arg('css', '');
   if (EXTRA) await me.addInitScript(css => document.addEventListener('DOMContentLoaded', () => { const st = document.createElement('style'); st.textContent = css; document.head.appendChild(st); }), EXTRA);
   const cdp = await ctx.newCDPSession(me);
