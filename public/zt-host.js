@@ -66,6 +66,7 @@ const K = townHost({
   draw(X, p, t, T, dt, view) {
     const on = (p.phase === 'play' || p.phase === 'break') && p.sub !== 'tut', k = king(); if (bus && !bus.at) bus.at = ZT.busAt(K.M, ZT.STOPS[bus.d]);
     if (k && k !== crowned && p.phase === 'play' && p.sub === 'hunt') { if (!crowned) K.feed(`👑 <b>왕좀비 ${K.esc(K.nm(k))}</b> 등장!`); crowned = k; if (!K.near(3)) K.cut({ k: 'look', id: k, ms: 2400, cap: `👑 왕좀비 <u>${K.esc(K.nm(k))}</u>` }); }
+    K.block = on ? (p.pos || []).map(q => [q[0], q[1], 1.25, 2.9]) : [];
     if (things) things.draw({ pos: p.pos || [], lit: p.lit || [], pw, items: p.items, W: K.W, eye: view, map: K.S.map, last: p.last, king: k, name: K.nm, my: '', T, dt, sw: on, live: p.phase === 'play' && on, bus: sent || (bus && [bus, clamp(1 - (bus.in - t) / 4600, 0, 1), clamp((t - bus.out) / 1800, 0, 1)]) }); sent = null;
     for (const e of K.S.map.values()) if (e.f & F.FAST && Math.random() < dt * 22) K.puff(e.x, .15, e.z, '#7fd8ff', 1, .6, 420, .7);
   },
