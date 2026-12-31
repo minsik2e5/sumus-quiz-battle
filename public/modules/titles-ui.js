@@ -94,14 +94,7 @@ export function openTitleDetail(A, key, onChanged) {
 /* ---------- the moment a title is won ---------- */
 let momentOpen = false, waiting = null;
 // V13.73: the higher the tier, the bigger the celebration.
-const TIER_FX = { common: { bits: 20, coins: 16, waves: 1 }, rare: { bits: 28, coins: 22, waves: 1 }, epic: { bits: 38, coins: 26, waves: 2 }, legendary: { bits: 52, coins: 30, waves: 3 }, limited: { bits: 44, coins: 28, waves: 2 } };
-function sparkles(box, count = 22) {
-  const colors = ['#ffd85a', '#fff4b8', '#12b886', '#ff9fd0', '#8fd3ff', '#b98bff'];
-  box.innerHTML = Array.from({ length: count }, (_, i) => {
-    const a = i / count * Math.PI * 2 + Math.random() * .4, d = 90 + Math.random() * 80;
-    return `<i style="--c:${colors[i % colors.length]};--dx:${Math.cos(a) * d}px;--dy:${Math.sin(a) * d}px;--s:${6 + Math.random() * 9}px;--r:${Math.random() * 360}deg;--t:${Math.random() * 120}ms"></i>`;
-  }).join('');
-}
+const TIER_FX = { common: { coins: 14, waves: 1 }, rare: { coins: 22, waves: 1 }, epic: { coins: 26, waves: 2 }, legendary: { coins: 30, waves: 3 }, limited: { coins: 28, waves: 2 } };
 function overlay(label, tier) {
   $('#modal-root').innerHTML = `<div class="modal-backdrop tt-moment-backdrop"><section class="modal tt-moment tier-${tier}" role="dialog" aria-modal="true" aria-label="${esc(label)}"><button type="button" class="icon-button modal-close" data-tt-close aria-label="닫기">${icon('close')}</button><div class="tt-moment-body"></div></section></div>`;
   $('.tt-moment').onkeydown = event => { if (event.key === 'Escape') $('[data-tt-close]')?.click(); };
@@ -168,24 +161,19 @@ function unlockMoment(A, keys, onChanged) {
     const key = keys[index], item = TITLES[key], last = index === keys.length - 1;
     const body = overlay('새 칭호', item.tier);
     $('.tt-moment').className = `modal tt-moment tier-${item.tier}`;
-    body.innerHTML = `<div class="tt-unlock" data-state="${reduced() ? 'shown' : 'enter'}">
-      <div class="tt-moment-stage"><span class="tt-rays" aria-hidden="true"></span><span class="tt-glow" aria-hidden="true"></span><div class="tt-moment-medal">${titleEmblem(key, { size: 'xl' })}</div><div class="tt-bits" aria-hidden="true"></div></div>
-      <span class="tt-moment-kicker">${artOr('title-new', '', 'tt-kicker-art')}새 칭호 획득!</span>
-      <span class="tt-ribbon tier-${item.tier}">${TITLE_TIERS[item.tier].name} 칭호</span>
-      <h2>${esc(item.name)}</h2>
-      <p>${esc(item.how)} 달성!</p>
-      ${titleCoins(key) ? coinReward(titleCoins(key)) : ''}
-      ${keys.length > 1 ? `<span class="tt-moment-count">${index + 1} / ${keys.length}</span>` : ''}
-      <div class="pet-moment-actions"><button type="button" class="btn" data-tt-next>${last ? '닫기' : '다음 칭호'}</button><button type="button" class="btn primary" data-tt-equip>바로 달기</button></div>
+    // V13.285 전체 화면 연출(reward-scenes.js titleShow): 메달이 주인공이고, 코인은 메달과 글자 뒤로만 떨어진다. 층 순서는 v13285.css.
+    $('.tt-moment').classList.add('rws-full'); $('.tt-moment-backdrop').classList.add('rwh-back');
+    body.innerHTML = `<div class="rws rwt tier-${item.tier}${reduced() ? '' : ' is-waiting'}">
+      <canvas class="rw-back"></canvas><div class="rwt-coins" aria-hidden="true"></div>
+      <div class="rwt-in"><div class="rwt-stage"><div class="rwt-medal">${titleEmblem(key, { size: 'xl' })}</div></div>
+        <div class="rwt-text"><span class="rwt-kick">${TITLE_TIERS[item.tier].name} 칭호 획득</span><h2>${esc(item.name)}</h2><p>${esc(item.how)} 달성!</p>${titleCoins(key) ? coinReward(titleCoins(key)) : ''}${keys.length > 1 ? `<span class="tt-moment-count">${index + 1} / ${keys.length}</span>` : ''}</div>
+        <div class="pet-moment-actions"><button type="button" class="btn" data-tt-next>${last ? '닫기' : '다음 칭호'}</button><button type="button" class="btn primary" data-tt-equip>바로 달기</button></div></div>
+      <canvas class="rw-front soft"></canvas><canvas class="rw-front crisp"></canvas><div class="rw-white"></div>
     </div>`;
-    const scene = body.querySelector('.tt-unlock');
-    if (!reduced()) {
-      const fx = TIER_FX[item.tier] || TIER_FX.common;
-      requestAnimationFrame(() => requestAnimationFrame(() => { scene.dataset.state = 'shown'; sparkles(body.querySelector('.tt-bits'), fx.bits); }));
-      setTimeout(() => coinShower($('.tt-moment'), fx.coins, fx.waves), 380);
-      try { navigator.vibrate?.(item.tier === 'legendary' || item.tier === 'limited' ? [40, 60, 90, 60, 140] : item.tier === 'epic' ? [40, 60, 90] : 40); } catch {}
-    }
-    playReward(body, 700);
+    const scene = body.firstElementChild, fx = TIER_FX[item.tier] || TIER_FX.common;
+    let paid = false;
+    const reward = ms => { if (!paid) { paid = true; playReward(scene, ms); } };
+    import('./reward-scenes.js').then(m => scene.isConnected && m.titleShow(scene, { tier: item.tier, coins: () => coinShower(scene.querySelector('.rwt-coins'), fx.coins, fx.waves), reward })).catch(() => { scene.classList.remove('is-waiting', 'is-playing'); reward(0); });
     const next = () => { if (last) finish(); else { index++; show(); } };
     $('[data-tt-close]').onclick = finish;
     body.querySelector('[data-tt-next]').onclick = next;

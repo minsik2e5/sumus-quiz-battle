@@ -1,0 +1,96 @@
+/* V13.285 기쁜 순간 연출 2(modules/reward-scenes.js): 칭호 · 카드 등급 업 · 곤충 공룡 다 모음 · 선생님 선물 + 야차전 타격 빛(battle-light.js).
+   층 순서: 배경 < 뒤 빛 < 코인 < 주인공 < 앞 빛 < 글자 · 단추. 글자는 언제나 맨 위다. */
+#modal-root .modal.rws-full{position:fixed;inset:0;width:100%;max-width:none;height:100dvh;max-height:none;margin:0;padding:0;border:0;border-radius:0!important;background:#07131a;overflow:hidden;animation:none;color:#fff}
+.rws-full>:is(.tt-moment-body,.pet-moment-body){position:absolute;inset:0;display:block}
+.rws-full>.modal-close{z-index:20;background:rgba(6,20,30,.42);color:#fff;border:0}
+.rws{position:absolute;inset:0;overflow:hidden;color:#fff;text-align:center;touch-action:manipulation;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}
+.rws .rw-front,.card-up-v1378 .rw-front{z-index:5}.rws .rw-white{z-index:6}
+.rws .pet-moment-actions{width:100%;max-width:400px;margin:0 auto}
+.rws .pet-moment-actions .btn:not(.primary){background:rgba(255,255,255,.12);color:#fff;border-color:rgba(255,255,255,.28)}
+.rws.is-waiting .pet-moment-actions,.rws.is-playing .pet-moment-actions{pointer-events:none}
+.rws.rws .cel-reward,.tt-moment.rws-full .rws .cel-reward{background:none;box-shadow:none;color:#ffe08a;padding:0}.rws .cel-reward b{font-size:30px;font-weight:800}.rws .cel-reward small{font-size:15px;color:#ffe9b8}.rws .cel-reward .coin-ico{width:30px;height:30px}
+
+/* ⑤ 칭호 */
+.rwt{--tc:#7fe0b4;background:radial-gradient(circle at 50% 36%,color-mix(in srgb,var(--tc) 26%,#0a1a1c) 0,#08161c 48%,#040a10 100%)}
+.rwt.tier-rare{--tc:#7db8ff}.rwt.tier-epic{--tc:#b98bff}.rwt.tier-legendary{--tc:#ffc64d}.rwt.tier-limited{--tc:#ff9fd6;background:radial-gradient(circle at 34% 30%,rgba(255,130,200,.3),rgba(255,130,200,0) 46%),radial-gradient(circle at 68% 42%,rgba(110,170,255,.32),rgba(110,170,255,0) 48%),#0b0b1c}
+.rwt-in{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:clamp(12px,3dvh,26px);padding:52px 20px calc(24px + env(safe-area-inset-bottom,0px))}
+.rwt-stage{position:relative;z-index:2;width:min(56vw,232px,31dvh);aspect-ratio:1;flex:none}
+.rwt-medal{position:absolute;inset:0;display:grid;place-items:center;transform-origin:50% 60%}
+.rwt-medal .title-emblem,.rwt-medal>*:not(.rw-sil){width:100%;height:100%}
+.rwt-medal .rw-sil{inset:0}
+.rwt-coins{position:absolute;inset:0;z-index:1;pointer-events:none;-webkit-mask:linear-gradient(#000 38%,rgba(0,0,0,.28) 56%);mask:linear-gradient(#000 38%,rgba(0,0,0,.28) 56%)}
+.rws .cel-coins i{background:url(/assets/ui/coin.webp) center/contain no-repeat;box-shadow:none}.rws .cel-coins i::after{display:none}
+.rwt-text{position:relative;z-index:7;display:flex;flex-direction:column;align-items:center;gap:8px;text-shadow:0 1px 14px rgba(0,6,14,.9)}
+.rwt-kick{font-size:17px;font-weight:800;letter-spacing:.06em;color:color-mix(in srgb,var(--tc) 78%,#fff)}
+.rwt-text h2{margin:0;font-size:clamp(34px,10.5vw,44px);line-height:1.15;font-weight:800;letter-spacing:-.03em;color:#fff;word-break:keep-all}
+.rwt-text p{margin:0;font-size:15.5px;font-weight:600;color:rgba(255,255,255,.78);word-break:keep-all}
+.rwt-text .cel-reward{margin-top:8px}.rwt-text .tt-moment-count{color:rgba(255,255,255,.7);font-size:13px}
+.rwt .pet-moment-actions{position:relative;z-index:7}
+.rwt:is(.is-waiting,.is-playing) :is(.rwt-text>*,.pet-moment-actions),.rwt.is-waiting .rwt-medal{opacity:0}
+
+/* ⑥ 카드 등급 업 */
+.card-up-v1378{background:#0a141c;isolation:isolate}
+.card-up-v1378 .up-home{position:absolute;inset:0;z-index:-2;background:var(--home) 50% 40%/cover no-repeat;transform:scale(1.04)}
+.card-up-v1378 .up-home::after{content:"";position:absolute;inset:0;background:radial-gradient(circle at 50% 44%,rgba(6,18,28,.62),rgba(4,10,18,.93) 78%);transition:opacity .8s}
+.card-up-v1378:is(.lit,.is-done) .up-home::after{opacity:.8}
+.card-up-v1378 .rw-back{z-index:-1}
+.card-up-v1378 .up-title{font-size:19px;letter-spacing:.05em;color:#fff}
+.card-up-v1378 .up-card{animation:none;perspective:none}
+.card-up-v1378 .up-card :is(.pet-care-more-v1390,.card-fx){display:none}
+.card-up-v1378 .up-stampbox{left:auto;top:-36px;right:-10px;z-index:8}
+.card-up-v1378 .up-stamp{position:static;display:block;transform:rotate(5deg);padding:4px 14px;border-width:3px;border-radius:12px;font-size:30px;font-weight:800;background:#1a1430;color:#ffcf4a;animation:none;box-shadow:0 6px 16px rgba(0,0,0,.4)}
+.card-up-v1378 :is(.up-text,.up-next){position:relative;z-index:7;opacity:0;transform:translateY(8px);transition:opacity .35s,transform .35s}
+.card-up-v1378 .up-ok{position:relative;z-index:7}.card-up-v1378 .up-next{background:none;padding:0;transition-delay:.08s}
+.card-up-v1378.ready :is(.up-text,.up-next){opacity:1;transform:none}
+.card-up-v1378 .up-text{text-shadow:0 1px 14px rgba(0,6,14,.9)}.card-up-v1378 .up-text b{font-size:27px;font-weight:800}
+
+@media (max-height:720px){.card-up-v1378 .up-stage{gap:9px}.card-up-v1378 .up-card{zoom:.8}.card-up-v1378 .up-ok{padding:12px}}
+
+/* ⑦ 곤충 · 공룡 다 모음 */
+.rwg-bg{position:absolute;inset:-3%;background:center/cover no-repeat}.rwg-bg.night{background-image:url(/assets/hunt/bg-field-night.webp)}.rwg-bg.day{background-image:url(/assets/hunt/bg-field-day.webp);opacity:0;transition:opacity .7s ease-out}
+.rwg-vig{position:absolute;inset:0;background:radial-gradient(circle at 50% 48%,rgba(3,12,24,0) 20%,rgba(3,12,24,.6) 100%);transition:opacity .7s}
+.rwg:is(.dawn,.is-still,.is-done) .day,.rwg:not(.is-waiting,.is-playing) .day{opacity:1}.rwg:is(.dawn,.is-done) .rwg-vig{opacity:.35}
+.rwg-stage{position:absolute;left:50%;top:calc(50% - 44px);width:min(96vw,460px,calc(100dvh - 330px));aspect-ratio:1/.98;translate:-50% -50%;z-index:2}
+.rwg-pet{position:absolute;aspect-ratio:1;transform-origin:50% 96%}.rwg-pet i{position:absolute;inset:0;transform-origin:50% 94%}.rwg-pet img{width:100%;height:100%;object-fit:contain;display:block}
+.rwg-pet s{position:absolute;left:14%;right:14%;bottom:-3%;height:13%;border-radius:50%;background:radial-gradient(closest-side,rgba(0,14,10,.5),rgba(0,14,10,0))}.rwg-pet.fly s{display:none}
+.rwg-head{position:absolute;left:0;right:0;top:0;z-index:7;padding:calc(6dvh + env(safe-area-inset-top,0px)) 16px 0}
+.rwg .rwg-kick{margin:0;font-size:16.5px;font-weight:700;color:#fff3c4;text-shadow:0 1px 10px rgba(0,30,20,.8)}
+.rwg .rwg-title{margin:4px 0 0;font-size:clamp(38px,12.4vw,54px);line-height:1.15;font-weight:800;letter-spacing:-.03em;color:#fff;text-shadow:0 3px 22px rgba(0,40,24,.7),0 1px 3px rgba(0,40,24,.55)}.rwg-title b{display:inline-block;font-weight:800}
+.rwg-foot{position:absolute;left:0;right:0;bottom:0;z-index:7;display:flex;flex-direction:column;align-items:center;gap:10px;padding:0 20px calc(20px + env(safe-area-inset-bottom,0px))}
+.rwg-foot::before{content:"";position:absolute;z-index:-1;left:0;right:0;bottom:0;height:128%;background:linear-gradient(rgba(4,30,22,0),rgba(4,30,22,.78) 42%,rgba(4,30,22,.9))}
+.rwg:is(.is-playing,.is-waiting) .rwg-foot::before{opacity:0}
+.rwg-prize{display:flex;align-items:center;gap:14px;text-align:left}.rwg-prize .avatar-art{width:72px;height:72px;flex:none}.rwg .rwg-prize p{margin:0;font-size:13.5px;line-height:1.45;color:rgba(255,255,255,.84)}.rwg-prize b{display:block;font-size:16px;font-weight:800;color:#fff;margin-bottom:2px}
+.series-done.rwg{display:block;padding:0}
+.rwg:is(.is-waiting,.is-playing) :is(.rwg-pet,.rwg-kick,.rwg-title b,.rwg-foot>*){opacity:0}
+
+/* ⑧ 선생님 선물 */
+.rwb-dim{position:absolute;inset:0;background:radial-gradient(circle at 50% 50%,#23505a 0,#0d2a34 42%,#050f16 100%)}
+.rwb-in{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:space-between;gap:8px;padding:calc(9dvh + env(safe-area-inset-top,0px)) 20px calc(24px + env(safe-area-inset-bottom,0px))}
+.rwb-top,.rwb-foot{position:relative;z-index:7;width:100%;display:flex;flex-direction:column;align-items:center;gap:8px;text-shadow:0 1px 14px rgba(0,6,14,.9)}
+.rwb .cel-kicker{background:none;box-shadow:none;padding:0;font-size:16px;font-weight:700;letter-spacing:.01em;color:#ffe9ac}
+.rwb .cel-gift-title{font-size:clamp(28px,8.6vw,36px);line-height:1.2;font-weight:800;letter-spacing:-.03em;color:#fff;word-break:keep-all}
+.rwb .cel-notes{display:grid;gap:4px;max-width:340px;background:none}.rwb .cel-notes p{margin:0;padding:0;border:0;background:none;box-shadow:none;font-size:16px;line-height:1.45;font-weight:600;color:rgba(255,255,255,.88);word-break:keep-all}
+.rwb-stage{position:relative;z-index:2;width:min(64vw,250px,34dvh);aspect-ratio:1;flex:none;margin-top:auto}
+.rwb-box{position:absolute;inset:0;padding:0;border:0;background:none;cursor:pointer;transform-origin:50% 92%;outline:none}
+.rwb-box::before{content:"";position:absolute;left:8%;right:8%;bottom:-3%;height:13%;border-radius:50%;background:radial-gradient(closest-side,rgba(0,6,12,.6),rgba(0,6,12,0))}
+.rwb-box:focus-visible{outline:3px solid #ffe08a;outline-offset:6px;border-radius:24px}
+.rwb-box img{position:absolute;inset:0;width:100%;height:100%;display:block}.rwb-lid{transform-origin:50% 55%}
+.rwb.is-ready .rwb-box{animation:rwbIdle 2.2s ease-in-out infinite}
+@keyframes rwbIdle{0%,52%,100%{transform:none}8%{transform:rotate(-3.5deg)}18%{transform:rotate(3.5deg)}28%{transform:rotate(-2deg)}38%{transform:translateY(-3%)}}
+.rwb.is-open:not(.is-playing) .rwb-lid{visibility:hidden}
+.rwb-items{position:absolute;left:50%;bottom:56%;display:flex;translate:-50% 0;z-index:3;pointer-events:none}
+.rwb-item{width:min(36vw,132px,19dvh);aspect-ratio:1;flex:none}.rwb-item:nth-child(2):last-child,.rwb-item:first-child:nth-last-child(2){width:min(33vw,120px,18dvh)}.rwb-item:nth-child(2):not(:last-child){translate:0 -14%}
+.rwb-items:has(.rwb-item:nth-child(3)) .rwb-item{width:min(28vw,108px,16dvh)}
+.rwb-item img{width:100%;height:100%;object-fit:contain}
+.rwb-foot{min-height:138px;justify-content:flex-end;margin-top:auto}.rwb-foot .pet-moment-actions{margin-top:8px}
+.rwb:not(.is-open) :is(.rwb-item,.rwb-got),.rwb.is-playing:not(.is-open) .pet-moment-actions{opacity:0}
+.rwb .cel-gift-count{color:rgba(255,255,255,.7);font-size:13px}
+.rwb .cel-egg{flex:0 1 auto;padding:0;background:none;box-shadow:none;animation:none}.rwb .cel-egg-art,.rwb .cel-egg-note{display:none}.rwb .cel-egg b{color:#fff;font-size:16px;font-weight:700}.rwb .cel-egg small{color:rgba(255,255,255,.75);font-size:13.5px}
+
+@media (max-height:620px){.rwg-prize .avatar-art{width:56px;height:56px}.rwt-in{gap:10px}.rwb-in{padding-top:calc(5dvh + env(safe-area-inset-top,0px))}}
+@media (prefers-reduced-motion:reduce){.rwb.is-ready .rwb-box{animation:none}.rwg-bg.day,.rwg-vig,.card-up-v1378 *{transition:none!important}}
+
+/* ③ 야차전 타격 빛: 펫보다 위, 피해 숫자(8)보다 아래. */
+.yb-light{position:absolute;left:0;top:0;width:100%;height:100%;z-index:7;pointer-events:none}
+/* 모아 주기 · 소개 · 보상 칭호 창도 코인이 글자와 단추 뒤로 떨어진다. */
+.tt-moment:not(.rws-full)>.cel-coins{z-index:0}.tt-moment:not(.rws-full)>.tt-moment-body{position:relative;z-index:1}
