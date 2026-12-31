@@ -2,12 +2,12 @@
 
 :root{
   --sumus-primary:#12b886;
-  --sumus-primary-deep:#07815f;
+  --sumus-primary-deep:#067a59;
   --sumus-primary-soft:#eaf8f2;
   --sumus-primary-faint:#f5fbf8;
   --sumus-line:#e2e9e6;
   --sumus-text:#17242f;
-  --sumus-muted:#788782
+  --sumus-muted:var(--text-mute)
 }
 
 /* HOME — one action, one growth strip, one recent record. */
@@ -28,7 +28,7 @@
   font-size:13px!important;
   line-height:1.55!important
 }
-.home-focus-v1326>small{color:#8a9692!important}
+.home-focus-v1326>small{color:var(--text-mute)!important}
 .home-focus-v1326 .home-focus-cta{margin-top:18px!important}
 .home-growth-compact{
   margin:0 0 25px!important;
@@ -128,7 +128,7 @@
 .result-reward-top strong{font-size:18px!important}
 .result-meta-line{
   justify-content:center!important;
-  color:#7b8984!important
+  color:var(--text-mute)!important
 }
 .result-secondary-actions .text-button,
 .session-app .text-button{
@@ -162,7 +162,7 @@
 .rank-filter-bar label>span{
   display:block;
   margin:0 0 3px;
-  color:#8b9793;
+  color:var(--text-mute);
   font-size:9px;
   font-weight:800
 }
@@ -180,7 +180,7 @@
 }
 .rank-period-caption{
   margin:0 2px 15px;
-  color:#8a9692;
+  color:var(--text-mute);
   font-size:10px
 }
 .my-rank-card{
@@ -264,7 +264,7 @@
 .pwa-install-copy small{
   display:block;
   margin-top:3px;
-  color:#7b8984;
+  color:var(--text-mute);
   font-size:9.5px;
   line-height:1.38
 }
@@ -289,7 +289,7 @@
   border:1px solid #dfe7e3;
   border-radius:50%;
   background:#fff;
-  color:#72807b;
+  color:var(--text-mute);
   font-size:17px;
   line-height:1
 }

@@ -75,6 +75,7 @@ import { runYabawiChecks } from './yabawi-check.mjs';
 import { runWallChecks } from './wall-check.mjs';
 import { runSudokuChecks } from './sudoku-check.mjs';
 import { runListenChecks } from './listen-check.mjs';
+import { runContrastChecks } from './contrast-check.mjs';
 import { runArenaChecks } from './arena-check.mjs';
 import { runMockBookCleanChecks } from './mock-book-clean-check.mjs';
 import { runArenaDecoChecks } from './arena-deco-check.mjs';
@@ -1652,6 +1653,7 @@ await runYabawiChecks(assert);
 await runWallChecks(assert);
 await runSudokuChecks(assert); // V13.268 놀이터 스도쿠
 await runListenChecks(assert); // V13.269 듣기
+await runContrastChecks(assert); // V13.271 흐린 글씨
 await runArenaChecks(assert);
 runMockBookCleanChecks(assert);
 await runArenaDecoChecks(assert);

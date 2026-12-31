@@ -21,7 +21,7 @@
 /* Teacher division is always visible as a direct switch, not hidden in a select. */
 .teacher-division-switch{display:grid;grid-template-columns:1fr 1fr;gap:3px;padding:3px;border:1px solid #dfe7e3;border-radius:14px;background:#f3f6f5}
 .teacher-division-switch button{min-width:54px;height:34px;padding:0 10px;border:0;border-radius:10px;background:transparent;color:#7a8883;font-size:11px;font-weight:850}
-.teacher-division-switch button.selected{background:#fff;color:#07815f;box-shadow:0 2px 8px rgba(25,56,46,.08)}
+.teacher-division-switch button.selected{background:#fff;color:var(--sumus-primary-deep);box-shadow:0 2px 8px rgba(25,56,46,.08)}
 @media(max-width:390px){
  .home-pet-hero{grid-template-columns:82px minmax(0,1fr)!important;min-height:142px!important;padding:15px!important;gap:12px!important}
  .home-pet-art{width:82px!important;height:94px!important;min-height:94px!important}.home-pet-art .avatar{width:72px!important;height:72px!important}
