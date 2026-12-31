@@ -39,8 +39,8 @@ function cached(key, now, make) {
   return value;
 }
 
-const endedAt = s => Number(s.ended_at || s.created_at || 0);
-const scoreOf = s => Number.isFinite(Number(s.score)) ? Number(s.score) : (Number(s.total) ? Math.round(Number(s.correct || 0) / Number(s.total) * 100) : 0);
+export const endedAt = s => Number(s.ended_at || s.created_at || 0);
+export const scoreOf = s => Number.isFinite(Number(s.score)) ? Number(s.score) : (Number(s.total) ? Math.round(Number(s.correct || 0) / Number(s.total) * 100) : 0);
 const avgOf = list => list.length ? Math.round(list.reduce((n, x) => n + x, 0) / list.length) : null;
 const codesKey = codes => [...new Set((codes || []).map(String))].sort((a, b) => a.localeCompare(b, 'en', { numeric: true })).join(',');
 // V13.264 아직 시작 시간이 안 된 시험(예정). 예전에는 "오늘 끝남"으로 보였다.
@@ -48,7 +48,7 @@ const isUpcoming = (e, now) => Number(e.available_at || 0) > now;
 // V13.264 선생님이 볼 뜻쓰기 유사 답안 수: exam-admin.mjs pendingReviewCount와 같은 규칙(그 파일이 이 파일을 불러 쓰므로 여기서 센다).
 const reviewCount = (a, exam) => exam.exam_type === 'write_meaning' && Array.isArray(a.details)
   ? a.details.filter(d => !d.correct && !d.reviewed_at && meaningReviewCandidate(d.answer, d.meaning)).length : 0;
-const isSelfTest = s => s.run_mode === 'test' && !s.assignment_id;
+export const isSelfTest = s => s.run_mode === 'test' && !s.assignment_id;
 // 기록의 반: 기록에 적힌 반(grade), 없으면(옛 기록) 학생의 지금 반.
 const classOfRecord = state => { let map = null; return s => s.grade || (map ??= new Map((state.profiles || []).map(p => [p.id, p.class_name || '']))).get(s.student_id) || ''; };
 

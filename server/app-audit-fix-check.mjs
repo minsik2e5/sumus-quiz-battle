@@ -73,7 +73,8 @@ export async function runAppAuditFixChecks(assert) {
     // 점검에서 가장 흐렸던 펫 색 → 그 카드의 연한 바탕.
     const worst = [['#f3a7a8', '#fff1f0'], ['#e9b92e', '#fffbea'], ['#77c9b2', '#fff7fc'], ['#71c96e', '#f0f9e8'], ['#f09aae', '#fff1f4'], ['#7ba7e8', '#f3f7fe']];
     assert(share > 0.2 && share <= 0.45 && worst.every(([pet, bg]) => contrast(mix(pet, ink, share), bg) >= 4.5), 'V13.243.2 펫 도감: 번호 · 종류 · 레벨 글자가 연한 바탕 위에서 4.5:1을 넘는다');
-    const caption = rule(css, '.pb-form figcaption').match(/color:(#[0-9a-f]{6})/)?.[1] || '#ffffff';
+    const tone = rule(css, '.pb-form figcaption').match(/color:(#[0-9a-f]{6}|var\((--[\w-]+)\))/); // V13.271 공통 색 변수도 따라간다
+    const caption = (tone?.[2] ? bundle.match(new RegExp(`${tone[2]}:(#[0-9a-f]{6})`))?.[1] : tone?.[1]) || '#ffffff';
     assert(contrast(caption, '#ffffff') >= 4.5 && contrast(caption, '#f3f7fe') >= 4.5, 'V13.243.2 펫 도감: 못 만난 모습 설명 글자도 4.5:1을 넘는다');
     const medal = (name, stops) => { const color = rule(css, `.hr-medal.${name}`).match(/color:(#[0-9a-f]{6})/)?.[1] || '#ffffff'; return stops.every(bg => contrast(color, bg) >= 4.5); };
     assert(medal('m1', ['#ffd35a', '#f0a400']) && medal('m2', ['#d9e1ea', '#9aa8b8']) && medal('m3', ['#f3b58a', '#c7773f']), 'V13.243.2 홈 랭킹 메달: 금 · 은 · 동 위 숫자가 4.5:1을 넘는다');

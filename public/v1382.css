@@ -21,7 +21,7 @@
 .rps-card-ladder,.rps-ladder{position:relative;display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
 .rps-step{display:flex;flex-direction:column;align-items:center;border-radius:12px;padding:5px 4px;background:rgba(255,255,255,.12);border:1.5px solid rgba(255,255,255,.18)}
 .rps-step b{font-size:15px;font-weight:900}
-.rps-step small{font-size:10.5px;opacity:.8;font-variant-numeric:tabular-nums}
+.rps-step small{font-size:10.5px;font-variant-numeric:tabular-nums}
 .rps-step.on{background:linear-gradient(180deg,#ffe08a,#ffb703);border-color:#fff3c4;color:#5a3a00;box-shadow:0 0 16px rgba(255,211,90,.6)}
 .rps-step.next{border-color:#ffe08a;animation:rps-glow 1s ease-in-out infinite alternate}
 @keyframes rps-glow{to{box-shadow:0 0 14px rgba(255,224,138,.7)}}

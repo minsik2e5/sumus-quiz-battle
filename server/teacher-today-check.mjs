@@ -106,7 +106,7 @@ export async function runTeacherTodayChecks(assert, expectStatus) {
 
   /* ---------- 8. 화면 ---------- */
   const teacherSrc = source('../public/modules/teacher.js'), todaySrc = source('../public/modules/teacher-today.js'), appSrc = source('../public/app.js'), css = source('../public/v13259.css');
-  assert(/const navFor = A => NAV\.filter\(\(\[id\]\) => id !== 'admin' \|\| isAdminTeacher\(A\)\)/.test(teacherSrc), 'V13.259 관리 메뉴는 관리자만 보인다');
+  assert(/const navFor = A => NAV\.filter\(\(\[id\]\) => id !== 'admin' \|\| canManage\(A\)\)/.test(teacherSrc), 'V13.259 관리 메뉴는 관리자만 보인다');
   for (const key of ['id="preview-grade"', 'data-go="petdex"', 'install-qr', 'data-action="account"', 'data-action="logout"']) assert(teacherSrc.includes(key), `V13.259 더보기: ${key}`);
   assert(teacherSrc.includes('id="t2-search"') && appSrc.includes("event.key !== '/'") && appSrc.includes("$('#t2-search')"), 'V13.259 위쪽 학생 이름 검색, PC는 / 키로 바로');
   assert(!/data-action="refresh-teacher"|aria-label="새로고침"/.test(teacherSrc.slice(teacherSrc.indexOf('export function teacherPage'))), 'V13.259 위쪽 새로고침 버튼 없음(열 때 받고 1분 캐시)');

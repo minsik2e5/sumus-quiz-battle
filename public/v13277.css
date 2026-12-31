@@ -1,0 +1,96 @@
+/* V13.277 학생 메모(상세 창) · 인계 카드(A4 한 장). 상세 창 모양은 v13260.css를 따른다. */
+.st2-ho{display:flex;justify-content:center;width:100%;height:44px}
+.st2-memo textarea{width:100%;min-width:0;padding:10px 12px;border:1px solid var(--t-line);border-radius:11px;background:#fff;font:inherit;font-size:14px;line-height:1.5;color:var(--t-text);resize:vertical}
+.st2-memo textarea:focus-visible{outline:2px solid var(--t-green);outline-offset:1px}
+.st2-memo-foot{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:8px}
+.st2-memo-foot small{font-size:12px;color:var(--t-sub);font-variant-numeric:tabular-nums}
+.teacher-app.tv2.t2 .st2-memo-foot .btn{height:40px;min-height:40px;padding:0 16px;border-radius:11px;font-size:14px}
+.st2-memo-foot>div{display:flex;align-items:center;gap:6px}
+.st2-memo .st2-warn{margin:0 0 8px;font-size:12.5px;line-height:1.5;color:var(--t2-warn,#c2410c);font-weight:600}
+.st2-memo ul{margin:12px 0 0;padding:0;list-style:none;display:grid;gap:8px}
+.st2-memo li{padding:11px 12px;border-radius:12px;background:#f5f8f7}
+.st2-memo li p{margin:0;font-size:14px;line-height:1.55;color:var(--t-text);overflow-wrap:anywhere;white-space:pre-line}
+.st2-memo li>div{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:5px}
+.st2-memo li small{min-width:0;font-size:12px;color:var(--t-sub)}
+.st2-memo li span{flex:none;display:flex}
+.st2-memo li .st2-link{height:32px;padding:0 7px;font-size:12.5px}
+.st2-tag.memo{background:#eef1f0;color:#55645f}
+
+/* 인계 카드 창 */
+body.ho-open{overflow:hidden}
+.ho{position:fixed;inset:0;z-index:400;display:flex;flex-direction:column;background:#dfe6e3;font-family:var(--font);color:#14231f;outline:0}
+.ho-top{flex:none;display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px;padding:10px 16px;background:#fff;border-bottom:1px solid #d6dfdc}
+.ho-top>b{font-size:17px;font-weight:800}
+.ho-state{flex:1;min-width:0;font-size:13.5px;color:#5b6965}
+.ho-switch{display:inline-flex;align-items:center;gap:7px;min-height:40px;font-size:14px;font-weight:700;cursor:pointer}
+.ho-switch input{width:19px;height:19px;accent-color:#12b886}
+.ho-top .btn{display:inline-flex;align-items:center;gap:7px;height:42px;min-height:42px;padding:0 16px;border-radius:11px;font-size:14.5px;font-weight:800;white-space:nowrap}
+.ho-top .btn .icon{width:17px;height:17px}
+.ho-pages{flex:1;overflow:auto;padding:20px 12px 40px;display:flex;flex-direction:column;align-items:center;gap:18px}
+.ho-sheet{--ho:1;flex:none;width:210mm;height:297mm;box-sizing:border-box;padding:12mm 13mm 10mm;background:#fff;box-shadow:0 8px 26px rgba(16,40,32,.16);zoom:var(--ho-zoom,1);overflow:hidden}
+.ho.measure .ho-sheet{zoom:1}
+.ho-in{height:100%;display:flex;flex-direction:column;gap:calc(5mm*var(--ho));font-size:calc(10pt*var(--ho));line-height:1.45;overflow:hidden}
+.ho-in>*{flex:none}
+.ho-in header{display:flex;justify-content:space-between;align-items:flex-end;padding-bottom:3mm;border-bottom:.6mm solid #14231f}
+.ho-in header small{font-size:.95em;font-weight:700;color:#0b7a59}
+.ho-in h2{margin:0;font-size:2.3em;line-height:1.2;font-weight:800;letter-spacing:-.02em}
+.ho-in h2 em{font-style:normal;font-size:.45em;color:#6b7774}
+.ho-in header p{margin:0;font-size:1.15em;font-weight:700}
+.ho-in header .ho-made{font-size:.9em;font-weight:500;color:#55645f;text-align:right}
+.ho-in h3{margin:0 0 .5em;font-size:1.15em;font-weight:800}
+.ho-in h3 small{letter-spacing:0;margin-left:.4em;font-size:.78em;font-weight:500;color:#55645f}
+.ho-figs{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));border:.25mm solid #cfd8d5;border-radius:2mm}
+.ho-figs div{padding:.6em .8em;border-left:.25mm solid #dfe6e3}
+.ho-figs div:first-child{border-left:0}
+.ho-figs small,.ho-figs span{display:block;font-size:.8em;color:#55645f;min-height:1.45em}
+.ho-figs b{display:block;font-size:1.5em;line-height:1.3;font-weight:800;font-variant-numeric:tabular-nums}
+.ho-week{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:3mm;margin-top:.7em}
+.ho-week div{display:flex;align-items:center;gap:1.2mm;font-size:.82em}
+.ho-week em{font-style:normal;font-variant-numeric:tabular-nums}
+.ho-week i,.ho-in .bar i{flex:1;display:block;height:1.6mm;border-radius:1mm;background:#e3e9e7;overflow:hidden;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.ho-week i b,.ho-in .bar i b{display:block;height:100%;background:#12b886;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.ho-two{display:grid;grid-template-columns:minmax(0,1.08fr) minmax(0,1fr);gap:7mm}
+.ho-in table{width:100%;border-collapse:collapse;font-size:.88em}
+.ho-in th{padding:.25em .3em;text-align:left;font-size:.88em;font-weight:600;color:#55645f;background:none;border-bottom:.3mm solid #9fb0aa;white-space:nowrap}
+.ho-in tr{font-size:1em}
+.ho-in td{white-space:normal;color:#14231f;font-size:1em;padding:.35em .3em;border-bottom:.2mm solid #dfe6e3;vertical-align:middle;overflow-wrap:anywhere}
+.ho-in td small{color:#55645f}
+.ho-in .n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.ho-in .bar{width:14mm}
+.ho-in .bar i{width:13mm}
+.ho-in .ho-before td{padding-top:.8em;font-weight:700;color:#55645f}
+.ho-more{color:#55645f}
+.ho-line,.ho-none{margin:.5em 0 0;font-size:.88em;color:#55645f}
+.ho-words{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0 6mm;margin:0;padding:0;list-style:none;font-size:.9em}
+.ho-words li{display:flex;align-items:baseline;gap:.5em;padding:.32em 0;border-bottom:.2mm solid #dfe6e3}
+.ho-words b{flex:none;max-width:60%;overflow-wrap:anywhere;font-weight:700}
+.ho-words span{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#3b4a46}
+.ho-words em{flex:none;font-style:normal;color:#b4431a;font-variant-numeric:tabular-nums}
+.ho-notes ul{margin:0;padding:0;list-style:none}
+.ho-notes ul.two{columns:2;column-gap:7mm}
+.ho-notes li{break-inside:avoid;padding:.45em 0;border-bottom:.2mm solid #dfe6e3}
+.ho-notes p{margin:0;overflow-wrap:anywhere}
+.ho-notes small{font-size:.8em;color:#55645f}
+.ho-in footer{margin-top:auto;display:flex;justify-content:space-between;gap:6mm;padding-top:2mm;font-size:.8em;color:#55645f}
+.ho.no-notes .ho-notes,.ho.no-notes .ho-with{display:none}
+.ho.no-notes .ho-in footer{justify-content:flex-end}
+@media (max-width:640px){
+  .ho-top{padding:8px 12px}
+  .ho-state{order:9;flex-basis:100%}
+  .ho-state:empty{display:none}
+  .ho-top>b{flex:1 1 60%}
+  .ho-top .btn{order:5;flex:1;justify-content:center}
+  .ho-switch{order:4}
+}
+/* 인쇄: 종이만. 이 앱에서 인쇄하는 화면은 인계 카드 하나다. */
+@media print{
+  @page{size:A4 portrait;margin:0}
+  body.ho-open{overflow:visible;height:auto;background:#fff}
+  html:has(body.ho-open){height:auto;overflow:visible}
+  body.ho-open>*:not(.ho){display:none!important}
+  .ho{position:static;display:block;background:#fff}
+  .ho-top{display:none}
+  .ho-pages{display:block;padding:0;overflow:visible}
+  .ho-sheet{zoom:1;box-shadow:none;height:296.5mm;break-after:page;break-inside:avoid}
+  .ho-sheet:last-child{break-after:auto}
+}
