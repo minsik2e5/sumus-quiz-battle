@@ -2,8 +2,10 @@
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { VFX_ELS, CELLS, INK, SHEET, createVfx } from '../public/modules/arena-vfx.js';
-import { FLOORS, FLOOR_LOOK } from '../public/modules/arena-stage.js';
+import { FLOORS, FLOOR_LOOK, PET_LOOK, VIEW } from '../public/modules/arena-stage.js';
 import { ARENA_ART } from '../public/modules/arena-art.js';
+import { ELEMENTS } from '../public/modules/battle-fx.js';
+import { ARENA } from '../public/modules/arena-rules.js';
 
 const file = p => fileURLToPath(new URL(`../${p}`, import.meta.url)), text = p => readFileSync(file(p), 'utf8');
 // webp 크기(VP8X · VP8L 머리)
@@ -17,7 +19,8 @@ export function runArenaVfxChecks({ assert }) {
     const [w, h] = webpSize(p); total += statSync(p).size; assert(w === SHEET.w && h === SHEET.h, `arena vfx: ${el} sheet is ${SHEET.w}x${SHEET.h}`);
     assert(statSync(p).size <= 500 * 1024, `arena vfx: ${el} sheet stays under 500KB`);
   }
-  assert(total <= 1300 * 1024, 'arena vfx: the three sheets stay under 1.3MB together');
+  assert(VFX_ELS.length === 8 && Object.keys(ELEMENTS).every(k => VFX_ELS.includes(k)), 'arena vfx: every element has its own sheet');
+  assert(total <= 3200 * 1024, 'arena vfx: the eight sheets stay under 3.2MB together (a match only loads the elements of its own pets)');
   const boxes = Object.entries(CELLS).map(([k, [x, y, w, h, cols, n]]) => [k, x, y, x + w * cols, y + h * Math.ceil(n / cols)]);
   assert(boxes.every(b => b[1] >= 0 && b[2] >= 0 && b[3] <= SHEET.w && b[4] <= SHEET.h), 'arena vfx: every cell stays inside the sheet');
   assert(boxes.every((a, i) => boxes.every((b, j) => j <= i || a[3] <= b[1] || b[3] <= a[1] || a[4] <= b[2] || b[4] <= a[2])), 'arena vfx: cells do not overlap');
@@ -39,12 +42,20 @@ export function runArenaVfxChecks({ assert }) {
   let draws = 0, bad = 0, ready = false; const nums = a => { for (const v of a) if (typeof v === 'number' && !Number.isFinite(v)) bad++; };
   const ctx = new Proxy({}, { get: (_, k) => k === 'drawImage' ? (...a) => { draws++; nums(a); } : (...a) => nums(a), set: () => true });
   const list = []; let t = 0;
-  const V = createVfx({ near: at => at, ctx, art: () => ready ? { width: SHEET.w, height: SHEET.h } : null, tint: () => ({ width: 96, height: 96 }), rgb: () => '1,2,3', pal: () => ({ c1: '#fff' }), lite: () => false, tilt: .7, addFx: (dur, draw, layer = 1, delay = 0) => list.push({ dur, draw, delay }), addSmoke: () => {}, stampCell: () => {}, petAt: () => ({ x: 100, y: 100, sz: 65, fx: 1, fy: 0 }), top: () => -100, clock: () => t, screen: () => 1e9 });
+  const V = createVfx({ near: at => at, ctx, art: () => ready ? { width: SHEET.w, height: SHEET.h } : null, tint: () => ({ width: 96, height: 96 }), rgb: () => '1,2,3', pal: () => ({ c1: '#fff' }), lite: () => false, tilt: .7, addFx: (dur, draw, layer = 1, delay = 0) => { const f = { dur, draw, delay }; list.push(f); return f; }, addSmoke: () => {}, stampCell: () => {}, petAt: () => ({ x: 100, y: 100, sz: 65, fx: 1, fy: 0 }), top: () => -100, clock: () => t, screen: () => 1e9 });
   assert(!V.has('flame') && !V.has('leaf'), 'arena vfx: without a sheet the earlier effects are used'); ready = true;
-  assert(V.has('flame') && !V.has('leaf'), 'arena vfx: elements without a sheet keep the earlier effects');
+  assert(VFX_ELS.every(el => V.has(el)) && !V.has('none'), 'arena vfx: an unknown element keeps the earlier effects');
   const at = { x: 200, y: 150 }, from = { x: 90, y: 220 };
-  for (const el of VFX_ELS) for (const [name, go] of Object.entries({ charge: () => V.charge('me', from, el, .3, 2, 1, 0), buff: () => V.buff('me', el), muzzle: () => V.muzzle(from, 1, 0, el, 'me', 1), jet: () => V.jet('me', from, 200, -.6, el, 90, .7), hit: () => V.hit(at, el, 3), erupt: () => V.erupt(at, el, 3), blast: () => V.blast(at, el, 100), ult: () => V.ult(at, el, from), round: () => V.round(at, el, 120), line: () => V.line(from, 260, 60, -.5, el, 'me'), shot: () => { for (let i = 0; i < 6; i++) V.shot(100 + i * 12, 120, 40, -.4, el, true, 5 + i / 60, true, 'foe', 1); V.ends(5.2); } })) {
-    list.length = 0; draws = 0; bad = 0; go(); for (const f of list) for (const q of [0, .02, .3, .6, .95, 1]) { t += .001; V.frame(); f.draw(q * f.dur, q); }
+  for (const el of VFX_ELS) for (const [name, go] of Object.entries({ charge: () => V.charge('me', from, el, .3, 2, 1, 0), buff: () => V.buff('me', el), muzzle: () => V.muzzle(from, 1, 0, el, 'me', 1), jet: () => V.jet('me', from, 200, -.6, el, 90, .7), hit: () => V.hit(at, el, 3), erupt: () => V.erupt(at, el, 3), blast: () => V.blast(at, el, 100), ult: () => V.ult(at, el, from), round: () => V.round(at, el, 120), boom: () => V.boom(at, el, true), rush: () => V.rush('me', el), slash: () => V.slash(at, 1, 0, el), victory: () => V.victory('me', at, el), line: () => V.line(from, 260, 60, -.5, el, 'me'), shot: () => { for (let i = 0; i < 6; i++) V.shot(100 + i * 12, 120, 40, -.4, el, true, 5 + i / 60, true, 'foe', 1); V.ends(5.2); } })) {
+    list.length = 0; draws = 0; bad = 0; go(); for (const f of list) f.start?.(); for (const f of list) for (const q of [0, .02, .3, .6, .95, 1]) { t += .001; V.frame(); f.draw(q * f.dur, q); }
     assert(draws > 0 && bad === 0, `arena vfx: ${el} ${name} draws with finite numbers`); assert(list.length <= 24, `arena vfx: ${el} ${name} fits the stage effect list`);
   }
+  // 2단계(여덟 속성): 장판 · 묶임도 오류 없이 그려진다. 속성마다 모양이 다르다(색만 바꾼 것이 아니다).
+  for (const [id, el] of [['petal', 'leaf'], ['crack', 'earth'], ['icefield', 'ice'], ['cloud', 'toxic'], ['tornado', 'wind']]) { draws = 0; bad = 0; V.frame(); V.zone(id, el, 100, 100, 80, 1.3, 1); assert(draws > 1 && bad === 0, `arena vfx: the ${id} field draws with finite numbers`); }
+  draws = 0; bad = 0; V.bind(100, 100, 80, 1); assert(draws === 2 && bad === 0, 'arena vfx: a rooted pet is held by two vines');
+  for (const el of VFX_ELS) assert(new RegExp(`el === '${el}'|\\b${el}: \\[\\[`).test(vfx), `arena vfx: ${el} has its own ultimate scene`);
+  assert(/washFlash\(el, \.6, 190, true\)/.test(arena) && (arena.match(/, true\); else washFlash/g) || []).length === 1, 'arena vfx: the lightning flash is white, short and happens once');
+  assert(PET_LOOK > 1 && PET_LOOK <= 1.5 && VIEW.petUnits === 10 && ARENA.BODY === 4.5 && stage.includes('BODY_U * U * 2'), 'arena vfx: pets look larger while the hit size stays the rule, and the foot ring shows that size');
+  assert(stage.includes("vfx.prep(n.slice(4))") && !/mk\(/.test(vfx.slice(vfx.indexOf('zone(id'))), 'arena vfx: field floors are merged once before the fight');
+  assert(arena.includes("if (has(el)) list.push(...fx(el, 'glow', 'slash')"), 'arena vfx: the earlier pieces are not prepared for elements that have a sheet');
 }

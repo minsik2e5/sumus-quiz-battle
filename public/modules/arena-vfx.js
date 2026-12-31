@@ -24,7 +24,7 @@ export const SHEET = { w: 1024, h: 1776 };
 const HIT = [0, 100, 184, 322], HIT_T = [0, .28, .44, .66], REACH = .1; // REACH: 입에서 나온 줄기 끝이 상대에게 닿을 때까지(초). 터짐 · 숫자는 닿는 순간에 나온다(arena.js REACH_MS와 같다);
 const BOLT = [[2.3, '#2a1c8f', .5], [1.8, '#7a6bff', .75], [1.3, '#ffe27a', .95], [.85, '#ffffff', 1]]; // 보라 테두리는 얇게, 흰 심지를 굵게
 
-export function createVfx({ ctx, art, tint, rgb, pal, lite, tilt, addFx, addSmoke, stampCell, petAt, top, clock, screen, near }) {
+export function createVfx({ ctx, art, tint, rgb, pal, lite, tilt, addFx, addSmoke, stampCell, mk, petAt, top, clock, screen, near }) {
   const pics = {}, sheet = el => pics[el] || (VFX_ELS.includes(el) ? (pics[el] = art(`vfx-${el}`) || undefined) : null);
   const src = (el, kind, f) => { const im = sheet(el), [x, y, w, h, cols, n] = CELLS[kind], i = ((f | 0) % n + n) % n, k = im.width / SHEET.w; return [im, (x + i % cols * w) * k, (y + (i / cols | 0) * h) * k, w * k, h * k]; };
   // 이번 화면에 칠한 넓이(화면 몇 장). 바닥 쪽(빛 · 고리 · 기둥)은 FLOOR_CAP, 모두 합쳐 ALL_CAP에 다가가면 새로 겹치는 것부터 옅어지다 빠진다.
@@ -92,14 +92,14 @@ export function createVfx({ ctx, art, tint, rgb, pal, lite, tilt, addFx, addSmok
   }
   /* ---------- 자국: 판 끝까지 남는 어두운 얼룩 + 잠깐 달아오른 금(또는 물결) + 남은 불 · 김 ---------- */
   function residue(at, el, R, sec) {
-    const rot = rr(-.6, .6), [im, sx, sy, sw, sh] = src(el, 'scar', 0); stampCell(im, sx, sy, sw, sh, at, R * 2, R * 2, rot, el === 'water' ? .75 : .85, 2);
+    const turn = rnd() < .5 ? 1 : -1, rot = turn > 0 ? 0 : Math.PI, [im, sx, sy, sw, sh] = src(el, 'scar', 0); stampCell(im, sx, sy, sw, sh, at, R * 2, R * 2, rot, (el === 'water' ? .75 : .85) * (R > 60 ? 1 : .7), 2);
     const fires = el !== 'flame' ? [] : Array.from({ length: lite() ? 2 : Math.round(1 + R / 21) }, (_, i) => { const a = i * 2.4 + rot, d = R * rr(.15, .72); return { x: at.x + Math.cos(a) * d, y: at.y + Math.sin(a) * d * tilt * .8, h: rr(.55, 1) * (22 + R * .28), p: i * 1.7, e: rr(.7, 1) }; }).sort((a, b) => a.y - b.y);
     // 남는 것: 별빛은 깜빡이는 별 조각, 독은 부글거리는 거품, 풀 · 바람은 떠도는 잎
     const LEFT = { star: 7, toxic: 7, leaf: 5, wind: 5, ice: 4 }[el] || 0, bits = Array.from({ length: lite() ? LEFT >> 1 : R > 60 ? LEFT : LEFT >> 1 }, (_, i) => ({ a: i * 2.4 + rot, d: R * rr(.2, .85), s: rr(.7, 1.3), p: rnd(), k: i }));
     const left = (t, a) => { for (const b of bits) { const u = (t * (el === 'toxic' ? 1.5 : .8) + b.p) % 1, g = b.a + (el === 'wind' ? t * 4 : 0), x = at.x + Math.cos(g) * b.d, y = at.y + Math.sin(g) * b.d * tilt; if (el === 'toxic') cell(el, 'bit', b.k, x, y - u * 16, 17 * b.s * (.4 + .8 * u), 17 * b.s * (.4 + .8 * u), 0, a * (u > .85 ? 0 : 1)); else if (el === 'star' || el === 'ice') { const z = 20 * b.s * Math.sin(Math.PI * u); cell(el, el === 'ice' ? 'lamp' : 'bit', b.k, x, y - (el === 'star' ? u * 12 : 0), z, z, el === 'star' ? u * 1.5 : 0, a); } else cell(el, 'bit', b.k, x, y - (el === 'wind' ? u * 26 : 6 * Math.sin(u * TAU)), 15 * b.s, 15 * b.s, g + u * 3, a * Math.sin(Math.PI * u)); } };
     addFx(sec, (t, q) => {
       const a = q < .12 ? q / .12 : 1 - (q - .12) / .88, beat = .8 + .2 * Math.sin(t * 11); if (R > 60) light(el, at.x, at.y, R * 1.25, a * .55 * beat);
-      ctx.save(); ctx.translate(at.x, at.y); ctx.scale(1, tilt); cell(el, 'hot', 0, 0, 0, R * 2 * (el === 'water' ? .75 + .45 * q : 1), R * 2 * (el === 'water' ? .75 + .45 * q : 1), rot, a * (el === 'star' ? .6 + .4 * rnd() : beat)); ctx.restore();
+      ctx.save(); ctx.translate(at.x, at.y); ctx.scale(turn, tilt * turn); cell(el, 'hot', 0, 0, 0, R * 2 * (el === 'water' ? .75 + .45 * q : 1), R * 2 * (el === 'water' ? .75 + .45 * q : 1), 0, a * (el === 'star' ? .6 + .4 * rnd() : beat)); ctx.restore();
       left(t, a);
       for (const f of fires) { const k = clamp((f.e - q) / .25, 0, 1) * Math.min(1, t / .12); if (k > 0) column('flame', t * 15 + f.p, f.x, f.y, f.h * .74, f.h * 1.5, k, 1, f.p % 2 > 1 ? -1 : 1); }
     }, 0, .26); // 자국은 터짐이 걷힐 때부터
@@ -107,7 +107,7 @@ export function createVfx({ ctx, art, tint, rgb, pal, lite, tilt, addFx, addSmok
   }
 
   // 터짐이 끝난 뒤 검은 연기 덩어리가 위로 말려 올라간다(터짐 그림의 끝 장을 다시 쓴다)
-  function plume(at, R) { const n = R > 60 ? 3 : 2; for (let i = 0; i < n; i++) { const dir = i % 2 ? -1 : 1, s = R * (1.15 - i * .2); addFx(.95, (t, q) => { const u = out3(q); cell('flame', 'burst', 5 + Math.min(1.9, q * 2.2), at.x + dir * Math.sin(q * 4 + i) * R * .22, at.y - 18 - u * (R * 1.25 + i * 16), s * (.7 + .7 * u), s * (.7 + .7 * u), dir * q * 1.5, .85 * (1 - q * q)); }, 0, .3 + i * .12); } }
+  function plume(at, R) { const n = R > 60 ? 3 : 2; for (let i = 0; i < n; i++) { const dir = i % 2 ? -1 : 1, s = R * (1.15 - i * .2); addFx(.95, (t, q) => { const u = out3(q); cell('flame', 'burst', 5 + Math.min(1.9, q * 2.2), at.x + dir * Math.sin(q * 4 + i) * R * .22, at.y - 18 - u * (R * 1.25 + i * 16), s * (.7 + .7 * u), s * (.7 + .7 * u), 0, .85 * (1 - q * q), dir); }, 0, .3 + i * .12); } }
   // 흙먼지: 바위 터짐 끝 장이 옆으로 퍼지며 가라앉는다. 독 안개: 보라 빛 덩이가 천천히 떠오른다.
   function dust(at, R) { for (const i of lite() ? [0] : [-1, 1]) addFx(1, (t, q) => { const u = out3(q), z = R * (1.2 + .7 * u); cell('earth', 'burst', 6 + q * 1.4, at.x + i * R * (.3 + .6 * u), at.y - 14 - 14 * u, z, z, 0, .7 * (1 - q), i || 1); }, 0, .28); }
   function haze(at, R) { const n = lite() ? 2 : R > 60 ? 4 : 2; addFx(1.7, (t, q) => { for (let i = 0; i < n; i++) { const g = i * 1.7 + t * .5, z = R * (1 + .7 * q); cell('toxic', 'lamp', 0, at.x + Math.cos(g) * R * .55, at.y - 8 - (26 + i * 8) * q + Math.sin(g) * 10, z * 1.3, z, 0, .8 * Math.sin(Math.PI * Math.min(1, q + .12))); } }, 0, .2); }
@@ -117,9 +117,14 @@ export function createVfx({ ctx, art, tint, rgb, pal, lite, tilt, addFx, addSmok
   // 별똥별 꼬리: 줄기 그림을 곧게 한 번
   const hoseTail = (x, y, a, L, H) => { if (L > 8) hose('star', (s, o) => { o.x = x - Math.cos(a) * L * (1 - s); o.y = y - Math.sin(a) * L * (1 - s); }, clock() * 24, H, .95, 4); };
 
+  // 장판 바닥(자국 + 안쪽 무늬 + 가장자리)을 속성마다 작은 그림 한 장으로 합쳐 둔다(카운트다운 때 prep) → 장판 하나를 매 화면 세 번 겹쳐 칠하지 않는다.
+  const disks = {}, DW = 288, DH = Math.round(DW * tilt * .66);
+  function disk(el, x, y, R, a) { const c = disks[el]; if (!c) return false; const w = R * 2.4, h = w * tilt * .66; ctx.globalAlpha = a * room(w * h, ALL_CAP); ctx.drawImage(c, x - w / 2, y - h / 2, w, h); return true; }
+
   const live = new Map(); // 날아가는 줄기의 끝(쏜 펫 + 갈래마다 하나, 끝나면 0.26초 만에 떨어져 나간다)
   const V = {
     has: el => !!sheet(el),
+    prep(el) { if (disks[el] || !mk || !sheet(el)) return; const c = mk(DW, DH), g = c.getContext('2d'); g.scale(DW / 2.4, DH / 2.4); for (const [k, D, o] of [['scar', 2.25, .9], ['hot', 2, .6], ['ring', 2.32, .95]]) { const [im, sx, sy, sw, sh] = src(el, k, 0); g.globalAlpha = o; g.drawImage(im, sx + 1, sy + 1, sw - 2, sh - 2, 1.2 - D / 2, 1.2 - D / 2, D, D); } disks[el] = c; },
     names: els => [...els].filter(e => VFX_ELS.includes(e)).map(e => `vfx-${e}`),
     // 화면을 그리기 시작할 때마다: 칠한 넓이를 0부터
     frame() { used = 0; full = screen() || 1; },
@@ -134,13 +139,13 @@ export function createVfx({ ctx, art, tint, rgb, pal, lite, tilt, addFx, addSmok
     },
     // 강해지기 · 지키기: 발밑에서 고리가 퍼지고 둘레로 기운이 솟는다(펫 뒤 · 앞 두 겹)
     buff(who, el) {
-      addFx(.7, (t, q) => { const p = petAt(who); if (!p) return; const R = 40 + 34 * out3(q); ctx.save(); ctx.translate(p.x, p.y + 6); ctx.scale(1, tilt * .62); cell(el, 'ring', 0, 0, 0, R * 2, R * 2, q * 2, 1 - q * q); ctx.restore(); for (let i = 0; i < 3; i++) column(el, t * 18 + i * 2, p.x + (i - 1) * 27, p.y + 2 - (i === 1 ? 8 : 0), 40, 92, back(clamp((q - i * .05) / .25, 0, 1)), 1 - clamp((q - .55) / .45, 0, 1), i % 2 ? -1 : 1); }, 0);
+      addFx(.7, (t, q) => { const p = petAt(who); if (!p) return; const R = 40 + 34 * out3(q); ctx.save(); ctx.translate(p.x, p.y + 6); ctx.scale(1, tilt * .62); cell(el, 'ring', 0, 0, 0, R * 2, R * 2, el === 'wind' ? q * 4 : 0, 1 - q * q); ctx.restore(); for (let i = 0; i < 3; i++) column(el, t * 18 + i * 2, p.x + (i - 1) * 27, p.y + 2 - (i === 1 ? 8 : 0), 40, 92, back(clamp((q - i * .05) / .25, 0, 1)), 1 - clamp((q - .55) / .45, 0, 1), i % 2 ? -1 : 1); }, 0);
       addFx(.6, (t, q) => { const p = petAt(who); if (p) for (const s of [-1, 1]) column(el, t * 18 + s, p.x + s * 24, p.y + 13, 26, 48, back(Math.min(1, q / .25)), .9 * (1 - clamp((q - .5) / .5, 0, 1)), s); });
     },
     // 쏘는 순간 입 앞 섬광
     muzzle(at, nx, ny, el, who, big = 0) {
       const s = [52, 78, 124][big], O = { x: 0, y: 0 }, r = Math.atan2(ny, nx);
-      addFx([.12, .15, .2][big], (t, q) => { mouth(who, at.x, at.y, nx, ny, O); const x = O.x + nx * s * .16, y = O.y + ny * s * .16, z = s * (.7 + .5 * q), a = 1 - q * q; cell(el, 'lamp', 0, x, y, z * 1.3, z * 1.3, 0, a); if (el === 'star') for (let i = 0; i < 3; i++) { const g = r + (i - 1) * .8; zig(x, y, x + Math.cos(g) * z * .5, y + Math.sin(g) * z * .5, .16, 5, flick(t) * 3 + i, 2 + big * .6, a, 0); } else if (el !== 'water') cell(el, 'burst', q * 1.9, x, y, z, z, r, a); }, 0);
+      addFx([.12, .15, .2][big], (t, q) => { mouth(who, at.x, at.y, nx, ny, O); const x = O.x + nx * s * .16, y = O.y + ny * s * .16, z = s * (.7 + .5 * q), a = 1 - q * q; cell(el, 'lamp', 0, x, y, z * 1.3, z * 1.3, 0, a); if (el === 'star') for (let i = 0; i < 3; i++) { const g = r + (i - 1) * .8; zig(x, y, x + Math.cos(g) * z * .5, y + Math.sin(g) * z * .5, .16, 5, flick(t) * 3 + i, 2 + big * .6, a, 0); } else if (el !== 'water') cell(el, 'burst', q * 1.9, x, y, z, z, 0, a, nx < 0 ? -1 : 1); }, 0);
       if (el === 'water' || el === 'toxic') chunks(O.x ? O : { x: at.x + nx * 20, y: at.y - 16 + ny * 14 }, el, 4 + big * 2, 90 + big * 40, 11 + big * 3);
     },
     // 날아가는 공격. 평타는 덩이 하나, 기술은 입에서 이어지는 줄기 + 덩이(맞는 자리는 규칙의 덩이 그대로).
@@ -187,12 +192,12 @@ export function createVfx({ ctx, art, tint, rgb, pal, lite, tilt, addFx, addSmok
     arc(from, to) { addFx(.3, (t, q) => { const f = flick(t); zig(from.x, from.y - 12, to.x, to.y - 12, .08, 7, f, 3.4 * (1 - q * .5), (1 - q * q) * blink(f), 3); }); },
     // 맞음: 흰 섬광 → 덩어리 터짐(1 평타 · 2 기술 · 3 필살) + 바닥을 훑는 고리
     hit(at, el, n = 1, k = 1) {
-      const s = HIT[n] * k * (el === 'star' && n < 3 ? 1.4 : el === 'earth' && n > 2 ? .8 : 1), r = el === 'flame' && n === 1 ? rnd() * TAU : 0, flip = rnd() < .5 ? -1 : 1, crown = el === 'water' || el === 'earth';
+      const s = HIT[n] * k * (el === 'star' && n < 3 ? 1.4 : el === 'earth' && n > 2 ? .8 : 1), flip = rnd() < .5 ? -1 : 1, crown = el === 'water' || el === 'earth';
       // 터짐은 펫 뒤에 그린다 → 맞은 펫이 흰 실루엣으로 앞에 또렷이 보인다. 물은 발밑에서 위로 솟는 왕관(칸의 바닥선 .71).
-      addFx(HIT_T[n], (t, q) => { const u = 1 - (1 - q) ** 1.35, g = .82 + .18 * out3(q), z = s * g * (crown ? 1.12 : 1); cell(el, 'burst', u * 7.4, at.x, crown ? at.y + 14 - z * .21 : at.y - (n > 1 ? 10 : 6), z, z, r, 1, flip); }, 0);
+      addFx(HIT_T[n], (t, q) => { const u = 1 - (1 - q) ** 1.35, g = .82 + .18 * out3(q), z = s * g * (crown ? 1.12 : 1); cell(el, 'burst', u * 7.4, at.x, crown ? at.y + 14 - z * .21 : at.y - (n > 1 ? 10 : 6), z, z, 0, 1, flip); }, 0);
       addFx(.09, (t, q) => { const z = [0, 38, 50, 58][n] * (.8 + .5 * q); cell(el, 'lamp', 0, at.x, at.y - 10, z * 1.7, z * 1.7, 0, 1 - q); }); // 닿는 순간 앞쪽 짧은 번쩍
-      addFx(n > 1 ? .42 : .3, (t, q) => { const u = out3(q), R = s * (.22 + (n > 2 ? .34 : .44) * u); ctx.save(); ctx.translate(at.x, at.y + 10); ctx.scale(1, tilt * .66); cell(el, 'ring', 0, 0, 0, R * 2, R * 2, el === 'star' ? flick(t) * 1.3 : r, q < .4 ? 1 : 1 - (q - .4) / .6, 1, FLOOR_CAP); ctx.restore(); }, 0);
-      if (n === 1) addFx(.7, (t, q) => { ctx.save(); ctx.translate(at.x, at.y + 12); ctx.scale(1, tilt); cell(el, 'hot', 0, 0, 0, 46, 46, 0, .8 * (1 - q)); ctx.restore(); }, 0, .12); // 평타의 작은 자국(굽지 않고 사라진다)
+      if (n > 1 || !lite()) addFx(n > 1 ? .42 : .3, (t, q) => { const u = out3(q), R = s * (.22 + (n > 2 ? .34 : .44) * u); ctx.save(); ctx.translate(at.x, at.y + 10); ctx.scale(1, tilt * .66); cell(el, 'ring', 0, 0, 0, R * 2, R * 2, el === 'star' ? flick(t) * 1.3 : 0, q < .4 ? 1 : 1 - (q - .4) / .6, 1, FLOOR_CAP); ctx.restore(); }, 0);
+      if (n === 1 && !lite()) addFx(.7, (t, q) => { ctx.save(); ctx.translate(at.x, at.y + 12); ctx.scale(1, tilt); cell(el, 'hot', 0, 0, 0, 46, 46, 0, .8 * (1 - q)); ctx.restore(); }, 0, .12); // 평타의 작은 자국(굽지 않고 사라진다)
       if (el === 'star') crackle(at, [0, .3, .6, .95][n]); if (el === 'leaf' && n > 1) V.wrap(at, n > 2 ? 1.1 : .8);
       chunks({ x: at.x, y: at.y - 8 }, el, [0, 4, crown ? 10 : 7, crown ? 16 : 12][n], [0, 130, 220, 330][n], [0, 13, 18, 27][n]);
     },
@@ -230,7 +235,7 @@ export function createVfx({ ctx, art, tint, rgb, pal, lite, tilt, addFx, addSmok
         for (const [i, [dx, dy, d, k]] of L.entries()) addFx(k > .9 ? .5 : .32, (t, q) => {
           const f = flick(t) + i * 9, bx = x + dx, by = y + dy, sky = Math.max(top(), by - 430), o = 1 - q ** 3, w = 215 * k * (1 - .5 * q), H = (by - sky) * 1.06; cell('star', 'pillar', f, bx, by + 8 - H * .5, w, H, 0, o * .95, f % 2 ? 1 : -1);
           const T = 21 * k * (1 - q * .65); for (const e of k > .9 ? [-1, 1] : []) zig(bx + e * 34, sky, bx + e * 7, by, .05, 9, f * 3 + e + 2, 3.4 * (1 - q * .5), blink(f + e) * o, 2);
-          zig(bx + (i % 2 ? 20 : -14), sky, bx, by, .028, 8, f, T, o, 5); const z = (k > .9 ? 270 : 130) * (.75 + .25 * out3(q)); cell('star', 'burst', q * 7, bx, by, z, z, i, 1);
+          zig(bx + (i % 2 ? 20 : -14), sky, bx, by, .028, 8, f, T, o, 5); const z = (k > .9 ? 270 : 130) * (.75 + .25 * out3(q)); cell('star', 'burst', q * 7, bx, by, z, z, 0, 1, i % 2 ? -1 : 1);
         }, 0, d);
         addFx(1.5, (t, q) => { const R = 40 + 124 * out3(Math.min(1, q * 2.6)), a = (q < .5 ? 1 : 1 - (q - .5) / .5) * (.72 + .28 * Math.sin(t * 19)); ctx.save(); ctx.translate(x, y - 8); ctx.scale(1, tilt * .8); cell('star', 'hot', 0, 0, 0, R * 2, R * 2, .5, a, 1, FLOOR_CAP); ctx.restore(); }, 0, .03);
         for (const [i, [dx, dy]] of [[-66, 26], [72, 20], [-14, -58]].slice(few ? 2 : 0).entries()) V.star({ x: x + dx, y: y + dy }, .34, .34 + i * .11);
@@ -250,14 +255,14 @@ export function createVfx({ ctx, art, tint, rgb, pal, lite, tilt, addFx, addSmok
         if (el === 'wind') for (const s of [-1, 1]) addFx(.95, (t, q) => { const g = t * 7 * s + (s > 0 ? 0 : 2), R = 104 - 26 * q, bx = x + Math.cos(g) * R, by = y - 12 + Math.sin(g) * R * .42; if (Math.sin(g) < .55) cell('wind', 'ball', t * 22, bx, by - 26, 118, 82, g + s * Math.PI / 2, 1 - q ** 3); }, 0, .06); // 둘레를 도는 초승달 칼날(상대 앞을 지날 때는 숨는다)
         if (el === 'wind' || el === 'leaf') addFx(1.05, (t, q) => { for (let i = 0, n = few ? 7 : 18; i < n; i++) { const u = (t * .9 + i / n) % 1, v = el === 'wind' ? 1 - u : .35 + .65 * u, g = i * 2.4 + t * (el === 'wind' ? 7 : 2.6), sy = Math.sin(g) * 58 * v; cell(el, 'bit', i, x + Math.cos(g) * 138 * v, y + sy - 20 - u * (el === 'wind' ? 150 : 40), 24, 24, g * 2, Math.min(1, u * 5, (1 - u) * 5) * (1 - q ** 4)); } }, 0, .05); // 바람은 잎이 빨려 들고, 풀은 꽃잎이 퍼진다
         if (el === 'toxic') { haze({ x: x - 46, y: y - 14 }, 78); haze({ x: x + 50, y: y - 20 }, 78); addFx(1, (t, q) => { for (let i = 0; i < (few ? 5 : 13); i++) { const u = (t * 1.1 + i * .37) % 1, g = i * 2.4, z = (13 + 17 * (i % 3) / 2) * (.4 + .8 * u); if (u < .9) cell(el, 'bit', i, x + Math.cos(g) * (46 + i * 6), y + Math.sin(g) * 34 - 14 - u * 74, z, z, 0, 1 - q ** 3); } }, 0, .1); }
-        if (el === 'ice' || el === 'earth' || el === 'wind') addFx(.6, (t, q) => { const R = 60 + 120 * out3(q); ctx.save(); ctx.translate(x, y + 10); ctx.scale(1, tilt * .66); cell(el, 'ring', 0, 0, 0, R * 2, R * 2, q * (el === 'wind' ? 4 : .3), 1 - q, 1, FLOOR_CAP); ctx.restore(); }, 0, .08);
+        if (el === 'ice' || el === 'earth' || el === 'wind') addFx(.6, (t, q) => { const R = 60 + 120 * out3(q); ctx.save(); ctx.translate(x, y + 10); ctx.scale(1, tilt * .66); cell(el, 'ring', 0, 0, 0, R * 2, R * 2, el === 'wind' ? q * 4 : 0, 1 - q, 1, FLOOR_CAP); ctx.restore(); }, 0, .08);
       }
     },
     // 별똥별 하나: 비스듬히 꼬리를 끌며 떨어져 별 조각이 퍼진다
     star(at, sec, delay = 0) {
       const a0 = Math.atan2(300, -150), s = 104;
       addFx(sec, (t, q) => { const p = q ** 1.6, x = at.x + 150 * (1 - p), y = at.y - 300 * (1 - p); hoseTail(x, y, a0, 190 * Math.min(1, q * 3), 30); cell('star', 'ball', t * 20, x - Math.cos(a0) * s * .19, y - Math.sin(a0) * s * .19, s, s * .7, a0); cell('star', 'bit', 0, x, y, 40, 40, t * 9); }, 0, delay);
-      const f = addFx(.45, (t, q) => cell('star', 'burst', q * 7.4, at.x, at.y - 8, 112, 112, 1, 1), 0, delay + sec - .02); if (f) f.start = () => chunks({ x: at.x, y: at.y - 8 }, 'star', 7, 190, 22);
+      const f = addFx(.45, (t, q) => cell('star', 'burst', q * 7.4, at.x, at.y - 8, 112, 112, 0, 1), 0, delay + sec - .02); if (f) f.start = () => chunks({ x: at.x, y: at.y - 8 }, 'star', 7, 190, 22);
     },
     // 바닥에서 터지는 것(지진 · 함정 · 분신 폭발): 돌이나 가시가 한 번 솟고 자국이 남는다
     boom(at, el, big) {
@@ -273,9 +278,9 @@ export function createVfx({ ctx, art, tint, rgb, pal, lite, tilt, addFx, addSmok
     zone(id, el, x, y, R, tt, a) {
       const flat = (kind, D, rot, al) => { ctx.save(); ctx.translate(x, y); ctx.scale(1, tilt * .66); cell(el, kind, 0, 0, 0, D, D, rot, al); ctx.restore(); }, few = lite();
       if (id === 'tornado') { flat('ring', R * 2.2, tt * 5, a * .9); column(el, tt * 18, x + Math.sin(tt * 5) * R * .1, y + R * .25, R * 1.75, R * 3, 1, a); if (!few) for (let i = 0; i < 6; i++) { const u = (tt * .8 + i / 6) % 1, g = i * 2.4 + tt * 7; cell(el, 'bit', i, x + Math.cos(g) * R * 1.2 * (1 - u * .7), y + Math.sin(g) * R * .4 - u * R * 2, 17, 17, g * 2, a * Math.min(1, (1 - u) * 4)); } return; }
-      flat('scar', R * 2.25, .4, a * .9); flat('hot', R * 2, id === 'petal' ? tt * .35 : .4, a * (id === 'crack' ? .55 + .45 * Math.abs(Math.sin(tt * 4)) : id === 'icefield' ? .6 + .25 * Math.sin(tt * 2.4) : .95)); flat('ring', R * 2.32, id === 'petal' ? -tt * .5 : .2, a * .95); if (few) return;
+      disk(el, x, y, R, a); if (few) return; if (id === 'crack') flat('hot', R * 2, 0, a * Math.abs(Math.sin(tt * 4)));
       if (id === 'icefield') for (const [dx, dy, h, f] of [[-.72, -.32, .62, 1], [.7, -.36, .7, -1], [.05, -.58, .5, 1]]) column(el, 0, x + dx * R, y + dy * R, R * h * .8, R * h * 1.3, 1, a, f);
-      if (id === 'cloud') { for (let i = 0; i < 3; i++) { const g = i * 2.1 + tt * .7; cell(el, 'lamp', 0, x + Math.cos(g) * R * .42, y - R * .22 + Math.sin(g) * R * .2, R * 1.7, R * 1.2, 0, a * .8); } }
+      if (id === 'cloud') { for (let i = 0; i < 2; i++) { const g = i * Math.PI + tt * .7; cell(el, 'lamp', 0, x + Math.cos(g) * R * .4, y - R * .22 + Math.sin(g) * R * .18, R * 1.5, R * 1.05, 0, a * .9); } }
       if (id !== 'icefield') for (let i = 0; i < 7; i++) { const u = (tt * (id === 'crack' ? .9 : .55) + i * .37) % 1, g = i * 2.4 + (id === 'petal' ? tt * .8 : 0), d = R * (.25 + .6 * ((i * 5) % 7) / 7), z = (id === 'cloud' ? 13 + 9 * u : 16) * (1 + (i % 3) * .2), up = id === 'crack' ? R * .8 * 4 * u * (1 - u) : u * R * .7; cell(el, 'bit', i, x + Math.cos(g) * d, y + Math.sin(g) * d * tilt * .66 - up, z, z, id === 'cloud' ? 0 : g + u * 4, a * Math.min(1, u * 5, (1 - u) * 5)); }
     },
     // 승리: 뒤에서 솟는 기운 다섯 + 둘레 고리 + 하늘에서 흩날리는 속성 조각
@@ -289,8 +294,8 @@ export function createVfx({ ctx, art, tint, rgb, pal, lite, tilt, addFx, addSmok
     bind(x, y, sz, tt) { for (const [dx, f] of [[-.36, 1], [.36, -1]]) column('leaf', tt * 6 + dx * 5, x + dx * sz, y, sz * .3, sz * .56, 1, ctx.globalAlpha, f); },
     // 두 번째 필살기: 내 둘레 원 · 일직선
     round(at, el, R) {
-      if (el === 'star') { const n = lite() ? 3 : 6; for (let i = 0; i < n; i++) { const a = i / n * TAU + .4; V.star({ x: at.x + Math.cos(a) * R * .78, y: at.y + Math.sin(a) * R * .78 * tilt }, .3, i * .06); } addFx(.9, (t, q) => { const u = out3(q); light(el, at.x, at.y, R * 1.2, 1 - q); ctx.save(); ctx.translate(at.x, at.y); ctx.scale(1, tilt); cell(el, 'ring', 0, 0, 0, R * 2.5 * (.2 + .8 * u), R * 2.5 * (.2 + .8 * u), q, 1 - q * q); ctx.restore(); }, 0); return residue(at, el, 92, 2.4); } // 은하 폭발: 별똥별이 둘레에 쏟아진다
-      const n = lite() ? 6 : 10; addFx(.8, (t, q) => { const u = out3(q); light(el, at.x, at.y, R * 1.2, 1 - q); ctx.save(); ctx.translate(at.x, at.y); ctx.scale(1, tilt); cell(el, 'ring', 0, 0, 0, R * 2.5 * (.2 + .8 * u), R * 2.5 * (.2 + .8 * u), q, 1 - q * q); ctx.restore(); }, 0);
+      if (el === 'star') { const n = lite() ? 3 : 6; for (let i = 0; i < n; i++) { const a = i / n * TAU + .4; V.star({ x: at.x + Math.cos(a) * R * .78, y: at.y + Math.sin(a) * R * .78 * tilt }, .3, i * .06); } addFx(.9, (t, q) => { const u = out3(q); light(el, at.x, at.y, R * 1.2, 1 - q); ctx.save(); ctx.translate(at.x, at.y); ctx.scale(1, tilt); cell(el, 'ring', 0, 0, 0, R * 2.5 * (.2 + .8 * u), R * 2.5 * (.2 + .8 * u), el === 'wind' ? q * 3 : 0, 1 - q * q); ctx.restore(); }, 0); return residue(at, el, 92, 2.4); } // 은하 폭발: 별똥별이 둘레에 쏟아진다
+      const n = lite() ? 6 : 10; addFx(.8, (t, q) => { const u = out3(q); light(el, at.x, at.y, R * 1.2, 1 - q); ctx.save(); ctx.translate(at.x, at.y); ctx.scale(1, tilt); cell(el, 'ring', 0, 0, 0, R * 2.5 * (.2 + .8 * u), R * 2.5 * (.2 + .8 * u), el === 'wind' ? q * 3 : 0, 1 - q * q); ctx.restore(); }, 0);
       for (const front of [0, 1]) addFx(.95, (t, q) => { for (let i = 0; i < n; i++) { const a = i / n * TAU, s = Math.sin(a); if ((s > 0 ? 1 : 0) !== front) continue; const u = clamp((q - .06) / .22, 0, 1), o = clamp((q - .6) / .4, 0, 1); column(el, t * 17 + i * 1.7, at.x + Math.cos(a) * R * .8, at.y + s * R * .8 * tilt + 10, (front ? 52 : 78) * (1 - o * .5), front ? 74 : 146, back(u) * (u > 0 ? 1 : 0), 1 - o * o, i % 2 ? -1 : 1); } }, front);
       residue(at, el, 92, 2.4);
     },

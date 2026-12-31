@@ -388,8 +388,8 @@ export async function runArenaChecks(assert) {
     assert(["api('/games/arena/start', { team: R.team, picks, tree, deco: decoWant() })", 'R.view?.s2', 's2: f.s2', 'function streamFx(', 'function ultExtra(', 'function meteorBoom(', "import { ARENA_ART } from './arena-art.js'"].every(x => ui.includes(x))
       && ['for (const z of v.zones || [])', 'for (const L of v.lines || [])', 'function drawCone(', 'function drawClone(', 'stream(from, len, thick, ang, el, id, artName, who', "import { ARENA_ART } from './arena-art.js'"].every(x => stage.includes(x)) && build.includes('"v13229.css"') && build.includes("public/modules/arena-art.js") && source('../public/modules/arena-art.js').includes('export const ARENA_ART'),
       'V13.229 화면: 대기실에서 펫마다 스킬 ② 고르기(무료) · 장판 · 줄기 · 부채꼴 · 분신(V13.238부터 캔버스) · 속성 필살기 연출 · 그림 66이 오면 그림으로(ARENA_ART)');
-    assert(/export const LIST_MAX = \{ fx: 24,/.test(stage) && stage.includes('const kind = BIT[cls] ?? 0, k = Math.min(n, T.per)') && /\{ name: '낮음'[^}]*per: 4,/.test(stage) && /\{ name: '높음'[^}]*per: 8,/.test(stage) && stage.includes('if (B.n >= T.bits) return;'),
-      'V13.229 렉 예산(V13.238 캔버스): 큰 효과 24개 · 스킬 하나 조각 8개(저사양 4) · 조각은 정해진 크기의 풀');
+    assert(/export const LIST_MAX = \{ fx: 40,/.test(stage) && stage.includes('const kind = BIT[cls] ?? 0, k = Math.min(n, T.per)') && /\{ name: '낮음'[^}]*per: 4,/.test(stage) && /\{ name: '높음'[^}]*per: 8,/.test(stage) && stage.includes('if (B.n >= T.bits) return;'),
+      'V13.229 렉 예산(V13.238 캔버스): 큰 효과 40개(V13.287: 난투에서 새 효과가 빠지지 않게, 칠하는 넓이는 ALL_CAP이 막는다) · 스킬 하나 조각 8개(저사양 4) · 조각은 정해진 크기의 풀');
     const drawFn = ui.slice(ui.indexOf('function place(frac)'), ui.indexOf('function loop(now)')), fxFns = ui.slice(ui.indexOf('/* ---------- V13.229 새 스킬 연출'), ui.indexOf('function afterimage('));
     const keyframes = [...css.matchAll(/@keyframes [\w-]+\{([^{}]*\{[^}]*\})+\}/g)].map(m => m[0]);
     assert(!/style\.(width|height|left|top)\b/.test(drawFn) && !ui.includes('offsetWidth') && !/style\.(width|height)\b/.test(fxFns) && keyframes.length > 10 && keyframes.every(k => !/(width|height|left|top|filter|margin)\s*:/.test(k.replace(/^@keyframes [\w-]+\{/, ''))),

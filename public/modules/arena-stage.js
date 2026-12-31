@@ -23,13 +23,13 @@ import { createVfx } from './arena-vfx.js';
 export const TIERS = [
   // 최저: CSS 픽셀보다 낮게 그려 늘린다(조금 흐림, 칠하는 넓이 절반) — 캔버스를 CPU로 그리는 느린 폰용
   { name: '최저', scale: .75, bits: 48, sparks: 70, glows: 60, smoke: 20, debris: 70, per: 4, mult: .35, glow: false, bob: false, fx: 16 },
-  { name: '낮음', scale: 1, bits: 64, sparks: 90, glows: 90, smoke: 28, debris: 90, per: 4, mult: .4, glow: false, bob: false, fx: 20 },
-  { name: '중간', scale: 1.5, bits: 120, sparks: 180, glows: 180, smoke: 56, debris: 200, per: 8, mult: .7, glow: true, bob: true, fx: 24 },
-  { name: '높음', scale: 2, bits: 160, sparks: 320, glows: 300, smoke: 96, debris: 400, per: 8, mult: 1, glow: true, bob: true, fx: 24 }
+  { name: '낮음', scale: 1, bits: 64, sparks: 90, glows: 90, smoke: 28, debris: 90, per: 4, mult: .4, glow: false, bob: false, fx: 24 },
+  { name: '중간', scale: 1.5, bits: 120, sparks: 180, glows: 180, smoke: 56, debris: 200, per: 8, mult: .7, glow: true, bob: true, fx: 36 },
+  { name: '높음', scale: 2, bits: 160, sparks: 320, glows: 300, smoke: 96, debris: 400, per: 8, mult: 1, glow: true, bob: true, fx: 40 }
 ];
 export const POOL_MAX = { bits: 160, sparks: 320, glows: 300, smoke: 96, debris: 400 };
 // 큰 효과 24(저사양 20) · 고리 18 · 숫자 24 · 글자 12 · 잔상 8 — 구성안 7-1 렉 예산 안(넘으면 가장 오래된 것부터 버림).
-export const LIST_MAX = { fx: 24, rings: 18, nums: 24, texts: 12, ghosts: 8 };
+export const LIST_MAX = { fx: 40, rings: 18, nums: 24, texts: 12, ghosts: 8 };
 export const SCAR_CAP = 36;
 const TIER_KEY = 'sumus-arena-tier2', TIER_DAYS = 7, TIER_CHECK_MS = 1000, SLOW_MS = 20;
 const SPEED_N = 1e5, SLOW_SPEED = 4; // 이 컴퓨터 1.5ms · 2배 느리게 3.0 · 3배 4.7 · 4배 6.3
@@ -702,7 +702,7 @@ export function createStage(field, host) {
   fxArt = createFxArt({ bare: () => tier === 0, keep, inked, inkBox, ctx, mat, mk, tint, pal, rgb: hexRgb, scale: () => S, lite, addFx, addRing, addSparks, addGlow, addSmoke, addDebris, addBit, art: n => artReady(n), tilt: VIEW.tilt, dim, stamp: (k, at, w, h, a) => stamp(k, at.x, at.y, w, h, k === 'leaf' || k === 'petal' ? rnd() * TAU : rr(-.5, .5), a, k === 'crater' ? 2 : 1) });
   // V13.287 움직이는 그림(vfx-<속성>) 스킬 연출. 그림이 있는 속성은 이쪽, 없으면 fxArt.
   const petAt = who => { const p = pets.get(who), d = p?.drawn; return d ? Object.assign(p.spot ||= {}, { x: d.x / 100 * GW, y: d.y / 100 * GH, sz: p.sz, fx: p.lookX ?? null, fy: p.lookY ?? null }) : null; };
-  const vfx = createVfx({ ctx, art: n => artReady(n), tint, rgb: hexRgb, pal, lite, tilt: VIEW.tilt, addFx, addSmoke, petAt, top: () => -view.oy / view.k, clock: () => performance.now() / 1000, screen: () => ctx.canvas.width * ctx.canvas.height / (S * view.k) ** 2,
+  const vfx = createVfx({ mk, ctx, art: n => artReady(n), tint, rgb: hexRgb, pal, lite, tilt: VIEW.tilt, addFx, addSmoke, petAt, top: () => -view.oy / view.k, clock: () => performance.now() / 1000, screen: () => ctx.canvas.width * ctx.canvas.height / (S * view.k) ** 2,
     near: at => { let best = null, bd = 110; for (const who of pets.keys()) { const s = petAt(who), d = s ? Math.hypot(s.x - at.x, s.y - at.y) : 1e9; if (d < bd) { bd = d; best = s; } } return best; },
     stampCell: (im, sx, sy, sw, sh, at, w, h, rot, a, n) => stamp('', at.x, at.y, w, h, rot, a, n, [im, sx, sy, sw, sh]) });
   const api = {
@@ -732,7 +732,7 @@ export function createStage(field, host) {
     prep(team, src, poses = []) { const px = () => Math.round(petSize() * S * SPR_K); for (const s of [src, ...poses]) if (s) whenImg(s, im => sprSoon(im, px(), rimOf(team), null, true)); },
     resize, warm(list) { warmAll = list; warmQ.push(...list); },
     // 그림 66 · 쓰러짐 별 · 허수아비를 카운트다운 동안 미리 받아 디코드(ARENA_ART에 있는 이름만)
-    preload(names) { for (const n of names) if (ARENA_ART.has(n)) { const e = floorImage(`/assets/arena/${n}.webp`); if (e.ok) artReady(n); else e.wait.push(() => artReady(n)); } },
+    preload(names) { for (const n of names) if (ARENA_ART.has(n)) { const e = floorImage(`/assets/arena/${n}.webp`); const go = () => { if (artReady(n) && n.startsWith('vfx-')) vfx.prep(n.slice(4)); }; if (e.ok) go(); else e.wait.push(go); } },
     // 공격 · 맞는 자세 그림을 ms 동안(미리 받아 둔 것만)
     pose(who, kind, ms) { const p = pets.get(who); if (p?.poses[kind]) { p.poseK = kind; p.poseT = ms / 1000; } },
     // V13.287 맞은 직후 하얀 실루엣(터짐은 펫 뒤에 그려 앞이 비어 있다)

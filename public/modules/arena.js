@@ -591,12 +591,14 @@ function warmList() {
   const mine = new Set(), foes = new Set(); for (const who of SLOTS()) for (const t of R.teams[who] || []) (who === 'me' || isAlly(who) ? mine : foes).add(t.el);
   // 순서: 자주 쓰는 것(투사체 · 맞는 빛) 먼저. 스킬이 나가는 순간에 새로 만드는 그림이 없게 여기 다 적는다.
   const fx = (el, ...ks) => ks.map(k => ['fx', el, k]);
-  for (const el of els) list.push(...fx(el, 'glow', 'burst', 'streak', 'shot', ...(mine.has(el) ? ['bolt-me'] : []), ...(foes.has(el) ? ['bolt-foe'] : []), 'core', 'beam', 'slash'), ['num', 'skill', el], ['bit', 0, el], ['bit', -1, el]);
+  //   V13.287 전용 그림(vfx-<속성>)이 있는 속성은 그 그림 한 장이면 되므로 예전 조각 그림(터짐 · 줄기 · 덩이)은 만들지 않는다(카운트다운 준비 · 메모리 줄임).
+  const has = el => ARENA_ART.has(`vfx-${el}`);
+  for (const el of els) if (has(el)) list.push(...fx(el, 'glow', 'slash'), ['num', 'skill', el], ['bit', 0, el], ['bit', -1, el]); else list.push(...fx(el, 'glow', 'burst', 'streak', 'shot', ...(mine.has(el) ? ['bolt-me'] : []), ...(foes.has(el) ? ['bolt-foe'] : []), 'core', 'beam', 'slash'), ['num', 'skill', el], ['bit', 0, el], ['bit', -1, el]);
   for (const k of [1, 2, 3, 4, 5, 6, 7, 8]) list.push(['bit', k, '']);
   for (const el of els) list.push(['bit', 10, el]); list.push(['bit', 9, 'star'], ['glow', 0, '249,115,22']); // 모으는 빛 · 기절 별 · 화상 빛
   for (const k of [0, 1, 2, 3]) list.push(['smoke', k]); for (const el of new Set([...els, 'star', 'flame'])) list.push(['glow', 0, el]);
   for (const n of ['3', '2', '1']) list.unshift(['text', n, 'count']); list.unshift(['text', 'FIGHT!', 'go']);
-  for (const el of els) { if (el === 'ice') list.push(...fx(el, 'frost')); if (el === 'star') list.push(...fx(el, 'star', 'stardust', 'bolt'), ['bit', 9, el], ['bit', 10, el]); }
+  for (const el of els) if (!has(el)) { if (el === 'ice') list.push(...fx(el, 'frost')); if (el === 'star') list.push(...fx(el, 'star', 'stardust', 'bolt'), ['bit', 9, el], ['bit', 10, el]); }
   return list;
 }
 // 저사양: 무대 품질이 '낮음' 이하면 가벼운 연출(.ar-lite: 버튼 빛 번짐 끔 · 스킬 조각 4개). 단계는 무대가 프레임을 보고 자동으로 내리고 7일 기억한다
