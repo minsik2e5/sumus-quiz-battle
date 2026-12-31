@@ -572,8 +572,8 @@ function decoEntry() {
 function warmArt() {
   const jobs = [];
   for (const name of new Set([...Object.values(ART), 'fx-faint', 'dummy'])) if (ARENA_ART.has(name)) jobs.push(() => R.stage?.preload([name]));
-  // 두 번째 · 세 번째 펫의 자세도 보일 크기로 미리(한 번에 한 마리)
-  for (const who of SLOTS()) R.teams[who].forEach((f, i) => { if (i === 0) return; const form = R.forms[who][i]; jobs.push(() => R.stage?.prep(who === 'me' ? 'me' : R.multi ? (isAlly(who) ? 'ally' : 'enemy') : 'foe', petSrc(f.key, form), ['attack', 'hurt', 'cheer'].map(k => expressionSrc(f.key, form, k)))); });
+  // 두 번째 · 세 번째 펫의 공격 · 맞는 자세도 보일 크기로 미리(한 번에 한 마리, 기쁜 자세는 나올 때)
+  for (const who of SLOTS()) R.teams[who].forEach((f, i) => { if (i === 0) return; const form = R.forms[who][i]; jobs.push(() => R.stage?.prep(who === 'me' ? 'me' : R.multi ? (isAlly(who) ? 'ally' : 'enemy') : 'foe', petSrc(f.key, form), ['attack', 'hurt'].map(k => expressionSrc(f.key, form, k)))); });
   jobs.push(() => R.stage?.warm(warmList()));
   // 한 프레임에 몰리지 않게 카운트다운(3초) 동안 120ms마다 하나씩.
   jobs.forEach((job, i) => later(job, 200 + i * Math.min(120, 2600 / jobs.length)));
