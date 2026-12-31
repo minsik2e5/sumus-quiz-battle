@@ -851,7 +851,7 @@ function castName(e) {
   const s = e.who && R.cur?.[e.who], f = s?.team[s.idx], by = e.who === 'me' ? '' : '상대 ';
   if (!f) return '';
   if (e.e === 'cutin') return `${by}필살기 ${e.name || ''}`; if (e.e === 'ult') return `${by}필살기 터짐`;
-  if (e.e === 'atk') return `${by}평타(${f.el})`; if (e.e === 'skill') return `${by}${f.skill?.name || '스킬 1'}`; if (e.e === 'skill2') return `${by}${f.skill2?.name || '스킬 2'}`;
+  if (e.e === 'atk') return `${by}평타(${pal(elOf(e.who)).name || elOf(e.who)})`; if (e.e === 'skill') return `${by}${f.skill?.name || '스킬 1'}`; if (e.e === 'skill2') return `${by}${f.skill2?.name || '스킬 2'}`;
   return '';
 }
 function hitStop(ms) {

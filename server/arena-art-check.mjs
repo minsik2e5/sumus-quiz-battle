@@ -60,10 +60,10 @@ export async function runArenaArtChecks(assert) {
   }
   assert(art.includes('.then(b => createImageBitmap(b))') && stage.includes('artBitmap(src)') && stage.includes("if (typeof createImageBitmap !== 'function') return image(src);") && stage.includes('for (const e of imgs.values()) e.img?.close?.();'), 'V13.283 바닥 그림은 다른 스레드에서 풀고, 판이 끝나면 메모리를 돌려준다');
 
-  assert(stage.includes('const part = composed === baseC; composed = baseC;') && stage.includes('gctx.rect(px(PX - 8 * U), px(PY - 8 * ty), px(116 * U), px(116 * ty)); gctx.clip();'), 'V13.283 자국을 합칠 때는 경기장 부분만 다시 칠한다(둘레 여백은 처음 한 번)');
+  assert(stage.includes('const all = composed !== baseC; composed = baseC;') && stage.includes('of all ? [[0, 0, ground.width, ground.height]] : dirt)') && stage.includes('if (x1 > x0 && y1 > y0) dirt.push([x0, y0, x1 - x0, y1 - y0]); scar(n);') && stage.includes('dirt.length = 0;'), 'V13.283 → V13.286 자국을 합칠 때는 그 자국이 덮은 칸만 다시 칠한다(전부는 바닥이 바뀐 때 · 아물 때만)');
 
   // 3) 렉 방지: 이번 판 바닥만 · 묶음마다 클래스 한 번
-  assert(ui.includes('const warmFloor = name => { loadArt(`floor-${name}`);') && ui.includes('warmFloor(curBg)') && (ui.match(/warmFloor\(/g) || []).length === 1 && !Object.values(UI_GROUPS).flat().some(n => /^(floor|bg)-/.test(n)), 'V13.283 바닥 그림은 이번 판에 쓰는 한 장만 VS 화면에서 미리 받는다(7장을 한꺼번에 받지 않음)');
+  assert(ui.includes('const warmFloor = name => { loadArt(`floor-${name}`).then(ok => ok && warmBitmap(artUrl(`floor-${name}`)));') && ui.includes('warmFloor(curBg)') && (ui.match(/warmFloor\(/g) || []).length === 1 && !Object.values(UI_GROUPS).flat().some(n => /^(floor|bg)-/.test(n)), 'V13.283 바닥 그림은 이번 판에 쓰는 한 장만 VS 화면에서 미리 받는다(7장을 한꺼번에 받지 않음)');
   assert(!/blur\(|drop-shadow|backdrop-filter|will-change/.test(css) && [...css.matchAll(/@keyframes [\w-]+\{(.*)\}/g)].every(m => !/(left|top|width|height|box-shadow|background)[\w-]*:/.test(m[1])) && !/\.u-battle[^{]*\{[^}]*animation/.test(css) && css.includes('.ar-lite :is(.ar-board .ar-flow){animation:none}') && css.includes('@media (prefers-reduced-motion:reduce)'),
     'V13.283 새 그림 CSS: blur · filter 없음, 움직임은 transform · opacity만, 전투 화면에는 새 움직임 없음, 저사양 · 움직임 줄이기에서 멈춤');
   assert(!art.includes('setInterval') && !art.includes('requestAnimationFrame') && !/api\(|\/api/.test(art) && (art.match(/fetch\(/g) || []).length === 1, 'V13.283 그림 붙이기는 서버 요청 · 반복 타이머가 없다');

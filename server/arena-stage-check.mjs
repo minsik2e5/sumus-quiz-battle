@@ -55,15 +55,15 @@ export async function runArenaStageChecks(assert) {
   const caps = ['if (B.n >= T.bits) return;', 'if (K.n >= T.sparks) return;', 'if (G.n >= T.glows) return;', 'if (M.n >= T.smoke) return;', 'if (D.n >= T.debris) return;', 'if (fx.length >= Math.min(LIST_MAX.fx, T.fx)) return null;', 'if (rings.length < LIST_MAX.rings)', 'if (nums.length >= LIST_MAX.nums) nums.shift();', 'if (pops.length >= LIST_MAX.texts) pops.shift();', 'if (ghosts.length >= LIST_MAX.ghosts) ghosts.shift();'];
   assert(stage.includes('const F = n => new Float32Array(n)') && pools.every(x => stage.includes(x)) && caps.every(x => stage.includes(x)) && stage.includes('const swapOut = '),
     'V13.238 효과 저장소는 미리 만든 Float32Array 풀 · 상한 목록(지우기는 맨 끝과 바꾸기) → 판이 길어져도 메모리가 늘지 않는다');
-  assert(/export const SCAR_CAP = 36;/.test(stage) && stage.includes('if (scars > SCAR_CAP) heal();') && stage.includes("fctx.globalCompositeOperation = 'destination-out'") && stage.includes('if (scars) gctx.drawImage(floor, 0, 0);'),
+  assert(/export const SCAR_CAP = 36;/.test(stage) && stage.includes('if (scars > SCAR_CAP) heal();') && stage.includes("fctx.globalCompositeOperation = 'destination-out'") && stage.includes('if (scars) gctx.drawImage(floor, x, y, w, h, x, y, w, h);'),
     'V13.238 바닥 자국은 바닥 캔버스 한 장에 굽고(V13.240부터 바닥 층에 합쳐 매 프레임 비용 0), 36이 넘으면 오래된 자국부터 아문다(끝없이 쌓이는 목록 없음)');
   assert(stage.includes('if (texts.size > 160) texts.clear();') && stage.includes('if (tintCache.size > 60) tintCache.delete('), 'V13.238 글자 그림 · 색 입힌 재료 캐시도 상한(160 · 60)이 있다');
 
   // 4) 품질 자동 4단계 · 칠하기 비용
   const tiers = [...stage.matchAll(/\{ name: '(최저|낮음|중간|높음)', scale: ([\d.]+)/g)].map(m => [m[1], Number(m[2])]);
-  assert(tiers.map(t => t.join()).join(' ') === '최저,0.75 낮음,1 중간,1.5 높음,2' && stage.includes('const TIER_KEY = \'sumus-arena-tier\', TIER_DAYS = 7, TIER_CHECK_MS = 2000, SLOW_MS = 20;')
-    && stage.includes('if (auto && slow > .15 && tier > 0 && stats.frames > 90) setTier(Math.max(0, tier - (slow > .5 ? 2 : 1)));'),
-    'V13.238 품질 4단계(해상도 0.75 · 1 · 1.5 · 2): 2초마다 20ms 넘은 프레임이 15% 넘으면 한 단계(50%면 두 단계) 내리고 올리지 않음, 내려간 단계는 7일 기억');
+  assert(tiers.map(t => t.join()).join(' ') === '최저,0.75 낮음,1 중간,1.5 높음,2' && stage.includes('const TIER_KEY = \'sumus-arena-tier2\', TIER_DAYS = 7, TIER_CHECK_MS = 1000, SLOW_MS = 20;')
+    && stage.includes('const hard = slow > .3 && (tier > 1 || lastHard), mild = tier > 1 && slow > .15 && lastMild;') && stage.includes('setTier(Math.max(0, tier - ((early || slow > .5) && tier > 2 ? 2 : 1)));') && (stage.match(/setTier\(/g) || []).length === 3,
+    'V13.238 품질 4단계(해상도 0.75 · 1 · 1.5 · 2), V13.286 1초마다: 크게 느리면(30%↑) 바로 · 조금 느리면(15%↑) 두 번 이어질 때 한 단계(50%면 두 단계) 내리고 올리지 않음, 내려간 단계는 7일 기억');
   const render = stage.slice(stage.indexOf('function render(now, f)'), stage.indexOf('/* ---------- 품질 자동'));
   assert(!/ctx\.filter\s*=|\.filter\s*=\s*['`"]blur/.test(stage) && !render.includes('getImageData') && !render.includes('new Image(') && !render.includes('querySelector') && stage.includes("if (!cvs.isConnected) return destroy();"),
     'V13.238 그리기 고리: 캔버스 blur 필터 · 픽셀 읽기 · 그림 새로 받기 · DOM 찾기 없음, 경기장 칸이 사라지면 스스로 멈춘다');
