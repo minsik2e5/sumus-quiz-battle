@@ -333,7 +333,8 @@ export const RUNNER_SFX = ${sfx};
   // use. Images still count toward ASSET_HASH, so a redrawn pet reaches installed apps.
   // V13.77: the install guide, its QR code and the PNG icons are also only fetched when used.
   // 펫 아레나 캔버스 시험 페이지(public/proto/)는 측정용이라 미리 받지 않는다(앱과 연결 안 함).
-  const onDemand = /^\/(?:(?:exam-ops|grammar-choice-sample|blank-writing|listen|[a-z-]+-grammar-data|[a-z-]+-blank-data|install)\.js|install\.html|vendor\/.+|icons\/.+\.png|proto\/.+|assets\/.+\.(?:webp|mp3))$/;
+  // V13.273 화면 고르기의 A · B 화면(modules/looks · *-look*.css)은 고른 학생만 받는다.
+  const onDemand = /^\/(?:(?:exam-ops|grammar-choice-sample|blank-writing|listen|[a-z-]+-grammar-data|[a-z-]+-blank-data|install)\.js|install\.html|vendor\/.+|icons\/.+\.png|proto\/.+|modules\/looks\/.+|[a-z]+-look(?:-[a-z]+)?\.css|assets\/.+\.(?:webp|mp3))$/;
   // The page is cached as "/": Cloudflare answers /index.html with a 307 to /,
   // and a redirected response cannot be used to answer a navigation.
   const precache = served.map(({ url }) => url === '/index.html' ? '/' : url).filter(url => !onDemand.test(url));

@@ -121,6 +121,7 @@ import { runNetworkControlChecks } from './network-controls-check.mjs'; // V13.2
 import { runElementaryChecks } from './elementary-check.mjs'; // V13.262 초등부 · 예비중1 · 중1
 import { runCoinsRecordsChecks } from './coins-records-check.mjs'; // V13.263 코인 · 기록 지키기
 import { runStudentTidyChecks } from './student-tidy-check.mjs';
+import { runStudyLookChecks } from './study-look-check.mjs';
 import { runRewardEventChecks } from './reward-event-check.mjs';
 import { runDungeonRewardChecks } from './dungeon-reward-check.mjs';
 import { compactSession, migrateState, stateSizeReport } from './state.mjs';
@@ -1694,6 +1695,7 @@ await runPlaygroundMenuChecks(assert);
     await runNeEtymChecks(assert, expectStatus); // V13.253 공용 단어장 능률VOCA 어원편 3,001단어(고등부 · 예비고1)
     await runElementaryChecks(assert, expectStatus); // V13.262 초등부(SUMUS 초등: 초5 · 초6 · 예비중1) · 예비중1 1800 · 예비중1 → 중1
     await runCoinsRecordsChecks(assert, expectStatus); // V13.263 요청 번호 · 미니게임 다시 보내기 · 객관식 정답 하나 · 500문제 넘는 연습 · 숨길 답 · 업데이트 미루기
+    await runStudyLookChecks(assert); // V13.273 학습 첫 화면 고르기(원래 · A · B)
     await runStudentTidyChecks(assert); // V13.251 학생 화면 정리(영어 꼬리표 · 단어 학습 고르기 두 겹 · 반복 카드)
     await runRewardEventChecks(assert, expectStatus);
     await runDungeonRewardChecks(assert, expectStatus);

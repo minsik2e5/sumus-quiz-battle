@@ -1,8 +1,7 @@
-// 학습 첫 화면 시안(전 · A · B)을 진짜 앱 위에서 돌린다. 앱 코드는 안 바꾼다: 로컬 서버가 준 student.js의 학습 첫 화면 한 곳만
-// 브라우저 안에서 study-mock.js로 바꿔 끼운다. 테스트 데이터(server/test-seed.mjs)와 임시 DB만 쓰고 운영 · 테스트 서버에 연결하지 않는다.
+// 학습 첫 화면(원래 · A · B)을 로컬 앱으로 찍는다. 테스트 데이터(server/test-seed.mjs)와 임시 DB만 쓰고 운영 · 테스트 서버에 연결하지 않는다.
 // 사용: node docs/design/02-study/run.mjs [--v before,a,b] [--who start,mid] [--size 390x844,360x640] [--out 폴더] [--scale 2] [--full] [--audit]
 import { spawn } from 'node:child_process';
-import { mkdir, rm, readFile } from 'node:fs/promises';
+import { mkdir, rm } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import { resolve, dirname } from 'node:path';
 import { tmpdir } from 'node:os';
@@ -20,7 +19,10 @@ export const WHO = {
   done: { label: '고등 · 오늘 몫 끝', id: 'ds-done', div: 'high', cls: '고1A', pet: 'fox', xp: 5200, daily: 20, look: ['starpin', 'legend'] },
   mid: { label: '중등', id: 'ds-mid', div: 'middle', school: 'wonil-middle', cls: '중2', pet: 'rabbit', xp: 2500 },
   el: { label: '초등(예비중1)', id: 'el-ds', div: 'elementary', school: 'sumus-elementary', cls: '예비중1', pet: 'hamster', xp: 1200 },
-  soon: { label: '초5 · 단어장 준비 중', id: 'el-soon', div: 'elementary', school: 'sumus-elementary', cls: '초5', pet: 'penguin', xp: 900 }
+  soon: { label: '초5 · 단어장 준비 중', id: 'el-soon', div: 'elementary', school: 'sumus-elementary', cls: '초5', pet: 'penguin', xp: 900 },
+  egg: { label: '고등 · 알', id: 'ds-egg', div: 'high', cls: '고1A', pet: 'cat', fresh: true },
+  eggsoon: { label: '초6 · 알 · 준비 중', id: 'el-egg', div: 'elementary', school: 'sumus-elementary', cls: '초6', pet: 'dog', fresh: true },
+  known: { label: '중등 · 다 외움', id: 'ds-known', div: 'middle', school: 'wonil-middle', cls: '중2', pet: 'bear', xp: 2500, known: true }
 };
 async function startServer() {
   const dir = resolve(tmpdir(), `sumus-study-${process.pid}`), db = resolve(dir, 'mock.sqlite');
@@ -35,7 +37,7 @@ async function startServer() {
     seed.profiles.push({ ...structuredClone(base), id: w.id, username: w.id, display_name: '하늘', school_id: school.id, school: school.name, division: w.div, class_name: w.cls, avatar_key: w.pet,
       pets: [{ key: w.pet, first: true, acquired_at: now - 40 * DAY }], reel: {}, streak_guard: undefined, avatar_accessory: w.look?.[0] || 'none', avatar_frame: w.look?.[1] || 'basic' });
     const add = (d, extra = {}) => seed.sessions.push({ id: `${w.id}-${d}-${extra.daily_quest ? 'q' : 'p'}`, student_id: w.id, created_at: d ? now - d * DAY : now - 60000, total: 20, correct: 18, answered_count: 20, xp: 100, reward_points: 50, range_codes: ['24'], mode: 'write_meaning', score: 90, division: w.div, school_id: school.id, school: school.name, grade: w.cls, ...extra });
-    for (const d of [1, 2, 3, 4, 5]) add(d, d === 5 ? { xp: w.xp } : {});
+    for (const d of w.fresh ? [] : [1, 2, 3, 4, 5]) add(d, d === 5 ? { xp: w.xp } : {});
     if (w.daily) add(0, { daily_quest: true, total: w.daily, answered_count: w.daily, correct: Math.round(w.daily * .85), xp: w.daily * 6 });
     if (w.div === 'high') { // 틀린 단어 · 오래 안 본 단어가 섞이게
       const words = allBooks(seed).filter(b => b.school_id === school.id).flatMap(b => b.words || []), m = (seed.mastery ||= {})[w.id] = {};
@@ -47,11 +49,6 @@ async function startServer() {
   for (let i = 0; i < 80; i++) { if (await fetch(BASE + '/api/health').then(r => r.ok, () => false)) break; await new Promise(r => setTimeout(r, 250)); }
   return { stop: async () => { child.kill(); await rm(dir, { recursive: true, force: true }); } };
 }
-const swap = (src, v) => {
-  const before = '  return `${studyTabs(A)}${studyHub(A)}`;';
-  if (!src.includes(before)) throw Error('student.js의 학습 첫 화면 자리를 못 찾았어요.');
-  return `import { studyMock } from '/__study/study-mock.js';\n` + src.replace(before, `  return \`\${studyTabs(A)}\${studyMock(A, '${v}', { studyHubProgress, blankVisible, listenVisible, noWordsYet, starPracticeButton, vocabRangeChoices, knownWords, lessonLabel })}\`;`);
-};
 const server = await startServer();
 try {
   await mkdir(OUT, { recursive: true });
@@ -61,10 +58,8 @@ try {
   const run = async ([size, v, who]) => {
     const [width, height] = size.split('x').map(Number), w = WHO[who];
     const ctx = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: Number(arg('scale', 1)), isMobile: true, hasTouch: true, reducedMotion: 'reduce', serviceWorkers: 'block' });
-    if (v !== 'before') {
-      await ctx.route('**/modules/student.js*', async r => { const res = await r.fetch(); await r.fulfill({ response: res, body: swap(await res.text(), v) }); });
-      await ctx.route('**/__study/*', async r => { const f = new URL(r.request().url()).pathname.split('/').pop(); await r.fulfill({ contentType: f.endsWith('.css') ? 'text/css' : 'text/javascript', body: await readFile(resolve(here, f), 'utf8') }); });
-    }
+    // 고른 화면은 첫 화면 데이터의 looks.study로 온다. 시험이라 여기서 바로 넣는다.
+    if (v !== 'before') await ctx.route('**/api/bootstrap*', async r => { const res = await r.fetch(), body = await res.json(); body.looks = { ...body.looks, study: v }; await r.fulfill({ response: res, json: body }); });
     await ctx.addInitScript(() => localStorage.setItem('sumus:pwa-hint:v1326', 'dismissed'));
     const page = await ctx.newPage();
     page.on('pageerror', e => errors.push(`${v}/${who} ${e.message}`));
@@ -83,19 +78,19 @@ try {
       await halves[who];
       await page.reload(); await page.waitForSelector('[data-go]', { state: 'attached' }); await page.waitForTimeout(900); await page.unroute('**/api/practice/*');
     }
-    if (v !== 'before') await page.addStyleTag({ url: '/__study/study-mock.css' });
+    if (w.known) await page.evaluate(async id => { const b = await (await fetch('/api/bootstrap')).json(); localStorage.setItem(`sumus:fc-known:${id}`, JSON.stringify(b.books.flatMap(x => x.words || []).map(x => x.id))); }, w.id);
     for (let i = 0; i < 6; i++) { // 처음 뜨는 창 닫기
       const b = page.locator('#modal-root button:visible').filter({ hasText: /^(×|닫기|확인|나중에|자동으로 보기|좋아요|건너뛰기|계속)/ }).last();
       if (await b.count()) { await b.click({ timeout: 1500 }).catch(() => {}); await page.waitForTimeout(500); } else await page.waitForTimeout(150);
     }
     await page.evaluate(() => { document.querySelector('#modal-root')?.replaceChildren(); document.querySelector('[data-go="practice"]').click(); scrollTo(0, 0); });
-    await page.waitForTimeout(700);
+    if (v !== 'before') await page.waitForSelector(`.stl-v-${v}`, { timeout: 5000 }); await page.waitForTimeout(700);
     await page.evaluate(() => document.querySelector('#toast')?.classList.remove('visible'));
     await page.waitForTimeout(350);
     await page.screenshot({ path: resolve(OUT, `${v}-${who}-${width}.png`), fullPage: process.argv.includes('--full') });
     if (process.argv.includes('--html')) await (await import('node:fs/promises')).writeFile(resolve(OUT, `${v}-${who}.html`), await page.evaluate(() => document.querySelector('#app').outerHTML));
     if (process.argv.includes('--tap')) { // 큰 버튼을 눌러 진짜로 넘어가는지
-      await page.locator('.sm-cta:visible, .study-daily-v1371:visible').first().click(); await page.waitForTimeout(1500); if (w.half) console.log('열린 창:', (await page.locator('#modal-root').innerText()).replace(/\s+/g, ' ').slice(0, 120));
+      await page.locator('.stl-cta:visible, .study-daily-v1371:visible').first().click(); await page.waitForTimeout(1500); if (w.half) console.log('열린 창:', (await page.locator('#modal-root').innerText()).replace(/\s+/g, ' ').slice(0, 120));
       console.log(v, who, '→', (await page.evaluate(() => document.querySelector('#app').innerText)).replace(/\s+/g, ' ').slice(0, 130));
     }
     await ctx.close();
