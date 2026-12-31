@@ -655,7 +655,7 @@ export function createStage(field, host) {
   fxArt = createFxArt({ bare: () => tier === 0, keep, inked, inkBox, ctx, mat, mk, tint, pal, rgb: hexRgb, scale: () => S, lite, addFx, addRing, addSparks, addGlow, addSmoke, addDebris, addBit, art: n => artReady(n), tilt: VIEW.tilt, dim, stamp: (k, at, w, h, a) => stamp(k, at.x, at.y, w, h, k === 'leaf' || k === 'petal' ? rnd() * TAU : rr(-.5, .5), a, k === 'crater' ? 2 : 1) });
   // V13.287 움직이는 그림(vfx-<속성>) 스킬 연출. 그림이 있는 속성은 이쪽, 없으면 fxArt.
   const petAt = who => { const p = pets.get(who), d = p?.drawn; return d ? Object.assign(p.spot ||= {}, { x: d.x / 100 * GW, y: d.y / 100 * GH, sz: p.sz, fx: p.lookX ?? null, fy: p.lookY ?? null }) : null; };
-  const vfx = createVfx({ ctx, art: n => artReady(n), tint, rgb: hexRgb, pal, lite, tilt: VIEW.tilt, addFx, addSmoke, petAt, top: () => -view.oy / view.k, clock: () => performance.now() / 1000,
+  const vfx = createVfx({ ctx, art: n => artReady(n), tint, rgb: hexRgb, pal, lite, tilt: VIEW.tilt, addFx, addSmoke, petAt, top: () => -view.oy / view.k, clock: () => performance.now() / 1000, screen: () => ctx.canvas.width * ctx.canvas.height / (S * view.k) ** 2,
     stampCell: (im, sx, sy, sw, sh, at, w, h, rot, a, n) => stamp('', at.x, at.y, w, h, rot, a, n, [im, sx, sy, sw, sh]) });
   const api = {
     stats, get tier() { return tier; },
@@ -953,7 +953,7 @@ export function createStage(field, host) {
     base();
     if (!world) { if (baseC) ctx.drawImage(baseC, -PX, -PY, baseC.width / fs, baseC.height / fs); if (scars) ctx.drawImage(floor, -PX, -PY, floor.width / fs, floor.height / fs); }
     if (scene) { drawGround(scene, now); drawAim(scene); }
-    drawList(0, fdt);
+    vfx.frame(); drawList(0, fdt);
     if (scene) drawPets(scene, now, dt, fdt);
     drawDebris(fdt);
     if (scene) drawShots(scene, now);

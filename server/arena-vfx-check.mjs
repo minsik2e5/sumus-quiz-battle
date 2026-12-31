@@ -1,7 +1,7 @@
 // V13.287 펫 아레나 스킬 그림(vfx-<속성>.webp + arena-vfx.js) 검사: 그림 칸 자리 · 새 캔버스 없음 · 미리 받기 · 판정은 그대로.
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { VFX_ELS, CELLS, SHEET, createVfx } from '../public/modules/arena-vfx.js';
+import { VFX_ELS, CELLS, INK, SHEET, createVfx } from '../public/modules/arena-vfx.js';
 import { ARENA_ART } from '../public/modules/arena-art.js';
 
 const file = p => fileURLToPath(new URL(`../${p}`, import.meta.url)), text = p => readFileSync(file(p), 'utf8');
@@ -20,6 +20,8 @@ export function runArenaVfxChecks({ assert }) {
   const boxes = Object.entries(CELLS).map(([k, [x, y, w, h, cols, n]]) => [k, x, y, x + w * cols, y + h * Math.ceil(n / cols)]);
   assert(boxes.every(b => b[1] >= 0 && b[2] >= 0 && b[3] <= SHEET.w && b[4] <= SHEET.h), 'arena vfx: every cell stays inside the sheet');
   assert(boxes.every((a, i) => boxes.every((b, j) => j <= i || a[3] <= b[1] || b[3] <= a[1] || a[4] <= b[2] || b[4] <= a[2])), 'arena vfx: cells do not overlap');
+  assert(VFX_ELS.every(el => Object.entries(CELLS).every(([k, c]) => k === 'stream' || INK[el]?.[k]?.length === c[5] * 4)), 'arena vfx: every cell has its painted box');
+  assert(vfx.includes('FLOOR_CAP = .75, ALL_CAP = 1.6') && stage.includes('vfx.frame();'), 'arena vfx: painted area per frame is capped under two screens');
   // 렉 방지: 싸우는 동안 캔버스 · 그러데이션 · 흐림 · 전체 화면 칠하기를 하지 않는다
   assert(!/createElement|OffscreenCanvas|create(Radial|Linear)Gradient|shadowBlur|\.filter\s*=|fillRect|getImageData/.test(vfx), 'arena vfx: no new canvas, gradient, blur or full-screen fill while fighting');
   assert(vfx.includes('if (!main) a *= clamp(') && vfx.includes('cover.R * .85'), 'arena vfx: overlapping floor lights share one large light');
@@ -29,12 +31,12 @@ export function runArenaVfxChecks({ assert }) {
   let draws = 0, bad = 0, ready = false; const nums = a => { for (const v of a) if (typeof v === 'number' && !Number.isFinite(v)) bad++; };
   const ctx = new Proxy({}, { get: (_, k) => k === 'drawImage' ? (...a) => { draws++; nums(a); } : (...a) => nums(a), set: () => true });
   const list = []; let t = 0;
-  const V = createVfx({ ctx, art: () => ready ? { width: SHEET.w, height: SHEET.h } : null, tint: () => ({ width: 96, height: 96 }), rgb: () => '1,2,3', pal: () => ({ c1: '#fff' }), lite: () => false, tilt: .7, addFx: (dur, draw, layer = 1, delay = 0) => list.push({ dur, draw, delay }), addSmoke: () => {}, stampCell: () => {}, petAt: () => ({ x: 100, y: 100, sz: 65, fx: 1, fy: 0 }), top: () => -100, clock: () => t });
+  const V = createVfx({ ctx, art: () => ready ? { width: SHEET.w, height: SHEET.h } : null, tint: () => ({ width: 96, height: 96 }), rgb: () => '1,2,3', pal: () => ({ c1: '#fff' }), lite: () => false, tilt: .7, addFx: (dur, draw, layer = 1, delay = 0) => list.push({ dur, draw, delay }), addSmoke: () => {}, stampCell: () => {}, petAt: () => ({ x: 100, y: 100, sz: 65, fx: 1, fy: 0 }), top: () => -100, clock: () => t, screen: () => 1e9 });
   assert(!V.has('flame') && !V.has('leaf'), 'arena vfx: without a sheet the earlier effects are used'); ready = true;
   assert(V.has('flame') && !V.has('leaf'), 'arena vfx: elements without a sheet keep the earlier effects');
   const at = { x: 200, y: 150 }, from = { x: 90, y: 220 };
   for (const el of VFX_ELS) for (const [name, go] of Object.entries({ charge: () => V.charge('me', from, el, .3, 2, 1, 0), buff: () => V.buff('me', el), muzzle: () => V.muzzle(from, 1, 0, el, 'me', 1), jet: () => V.jet('me', from, 200, -.6, el, 90, .7), hit: () => V.hit(at, el, 3), erupt: () => V.erupt(at, el, 3), blast: () => V.blast(at, el, 100), ult: () => V.ult(at, el, from), round: () => V.round(at, el, 120), line: () => V.line(from, 260, 60, -.5, el, 'me'), shot: () => { for (let i = 0; i < 6; i++) V.shot(100 + i * 12, 120, 40, -.4, el, true, 5 + i / 60, true, 'foe', 1); V.ends(5.2); } })) {
-    list.length = 0; draws = 0; bad = 0; go(); for (const f of list) for (const q of [0, .02, .3, .6, .95, 1]) { t += .001; f.draw(q * f.dur, q); }
+    list.length = 0; draws = 0; bad = 0; go(); for (const f of list) for (const q of [0, .02, .3, .6, .95, 1]) { t += .001; V.frame(); f.draw(q * f.dur, q); }
     assert(draws > 0 && bad === 0, `arena vfx: ${el} ${name} draws with finite numbers`); assert(list.length <= 24, `arena vfx: ${el} ${name} fits the stage effect list`);
   }
 }
