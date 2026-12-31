@@ -1,0 +1,20 @@
+@import url("/screens/study-common.css");
+/* ===== A 펫 카드 ===== */
+.stl-a{max-width:none!important}
+.stl-a .partner-face{position:relative;inset:auto}
+.stl-a .partner-inner{display:flex;flex-direction:column;height:auto;gap:9px;padding:11px 12px 13px}
+.stl-a .partner-art{display:block;flex:none;height:clamp(116px,calc(100svh - 620px),250px)}
+.stl-a.is-soon .partner-art{height:clamp(150px,calc(100svh - 500px),330px)}
+:is(.tier-sr,.tier-hr,.tier-ur,.tier-ssr,.tier-lgd).stl-a :is(.stl-what,.stl-bar){position:relative;z-index:1;background:rgba(255,255,255,.8);border-radius:12px;padding:4px 10px}
+.stl-what{text-align:center;position:relative;z-index:1}
+.stl-what small{display:block;font-size:13px;font-weight:800;color:#07775a}
+.stl-what strong{display:block;font-size:23px;font-weight:900;letter-spacing:-.035em;line-height:1.25;color:#16241f;word-break:keep-all}
+.stl-what p{margin:4px 0 0;font-size:13.5px;color:#43534d}
+.is-done .stl-what small{color:#a8480a}
+.stl-tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:7px;position:relative;z-index:1}
+.stl-tiles.n2{grid-template-columns:1fr 1fr}
+.stl-tiles>span{background:#fff;border-radius:13px;padding:6px 4px 7px;text-align:center;border:1.5px solid color-mix(in srgb,var(--k) 26%,#fff)}
+.stl-tiles b{display:block;font-size:26px;line-height:1.1;font-weight:900;color:var(--k);font-variant-numeric:tabular-nums}
+.stl-tiles small{font-size:12.5px;font-weight:800;color:#3c4b45}
+.stl-stamp{position:absolute;left:10px;top:10px;padding:6px 13px;border-radius:12px;background:#fff;color:#b84a06;border:3px solid #e8790c;font-size:17px;font-weight:900;transform:rotate(-8deg);box-shadow:0 5px 12px rgba(120,50,0,.2)}
+@media (max-height:700px){.stl-a .partner-inner{gap:6px;padding:8px 10px 10px}.stl-a .partner-name{font-size:19px}.stl-a .partner-lv b{font-size:22px}.stl-a .stl-what small{display:none}.stl-a .stl-what strong{font-size:19px}.stl-a .stl-tiles>span{padding:3px 4px 4px}.stl-a .stl-tiles b{font-size:21px}.stl-a .stl-cta{min-height:54px}}

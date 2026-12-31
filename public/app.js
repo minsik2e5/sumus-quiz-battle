@@ -2,7 +2,7 @@ import { $, $$, api, apiOnce, esc, icon, toast, modal, buttonBusy, date, num, ra
 import { CHARACTERS, EXAM_TYPES, PRACTICE_TYPES, CLASS_OPTIONS, petForm, GIFT_PET_KEYS, GIFT_PET_GROUPS, giftPetGroup, giftPetTier } from './modules/core.js';
 import { schoolClasses, gradeTargets, middleTextbookSchool, gradeBooks, divisionLabel, divisionShort, gradeOfClass as gradeOfClassRule, nextClassOf } from './modules/school-classes.js';
 import { avatar, showPose } from './modules/character.js';
-import { studentPage, getRanges, periodFolders, periodGroups, activePeriod, inPeriod, updateRangeSummary, starredWords, pushSupport, memorizeDeck, highExamSelection, HIGH_PICK_STORES, HIGH_EXAM_MAX, toggleHighChunk } from './modules/student.js';
+import { studentPage, onStudyHome, getRanges, periodFolders, periodGroups, activePeriod, inPeriod, updateRangeSummary, starredWords, pushSupport, memorizeDeck, highExamSelection, HIGH_PICK_STORES, HIGH_EXAM_MAX, toggleHighChunk } from './modules/student.js';
 import { openAssignment } from './modules/assigned.js'; // V13.264 선생님이 낸 시험 · 과제
 import { openFlashcards } from './modules/flashcards.js';
 import { setKind, isSharedCode, sharedWords, loadedSharedWords, withKind } from './modules/common-book.js';
@@ -37,7 +37,7 @@ import { TITLE_COINS } from './modules/titles.js';
 import { rewardEventModal } from './modules/reward-events-ui.js';
 import { timingDailyModal } from './modules/timing-daily-ui.js';
 import { EGG_PRICE } from './modules/core.js';
-import { startScreenChoice, screenSettings } from './modules/screen-choice.js';
+import { startScreenChoice, screenSettings, askScreen } from './modules/screen-choice.js';
 import { onScreensLoaded, forgetScreens } from './modules/teacher-screens.js';
 import { openGuardSheet, maybeGuardMoment } from './modules/streak-guard-ui.js';
 import { startBackButton } from './modules/back-button.js';
@@ -437,6 +437,7 @@ function render() {
     queueMicrotask(maybeMissedYou);
     queueMicrotask(() => setTimeout(() => maybeGuardMoment(A), 700));
     queueMicrotask(() => maybeCardLevelUp(A));
+    if (onStudyHome(A)) askScreen(A, 'study', () => onStudyHome(A)); // V13.279 학습 첫 화면에 처음 들어오면 한 번만 묻는다.
     queueMicrotask(() => maybeTitleMoment(A, moved => { if (moved) { render(); window.scrollTo(0, 0); } else renderKeepScroll(); }));
   }
 }

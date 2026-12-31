@@ -632,7 +632,7 @@ function adminSettings(A) {
       <div class="tt-seg t2-idle-seg" role="radiogroup" aria-label="안 들어온 학생 기준">${IDLE_DAY_CHOICES.map(n => `<button type="button" role="radio" data-idle-days="${n}" aria-checked="${cur === n}" class="${cur === n ? 'on' : ''}">${n}일</button>`).join('')}</div>
       <p class="tt-note">${cur ? `지금 ${cur}일이에요.` : '불러오는 중…'} 마지막으로 공부 · 시험 · 놀이터 · 출석 중 하나라도 한 때부터 셉니다.</p>
     </section>
-    ${screensPanel()}
+    ${screensPanel(['play', 'study'])}
     <p class="tt-note">다른 학교와 야차전 허용은 수업 → 야차 대회에 그대로 있어요.</p>`;
 }
 
