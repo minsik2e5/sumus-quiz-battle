@@ -58,8 +58,8 @@ try {
   const run = async ([size, v, who]) => {
     const [width, height] = size.split('x').map(Number), w = WHO[who];
     const ctx = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: Number(arg('scale', 1)), isMobile: true, hasTouch: true, reducedMotion: 'reduce', serviceWorkers: 'block' });
-    // 고른 화면은 첫 화면 데이터의 looks.study로 온다. 시험이라 여기서 바로 넣는다.
-    if (v !== 'before') await ctx.route('**/api/bootstrap*', async r => { const res = await r.fetch(), body = await res.json(); body.looks = { ...body.looks, study: v }; await r.fulfill({ response: res, json: body }); });
+    // 고른 화면은 내 프로필의 screens.study로 온다. 시험이라 여기서 바로 넣는다.
+    await ctx.route('**/api/bootstrap*', async r => { const res = await r.fetch(), body = await res.json().catch(() => ({})); if (body.profile) body.profile.screens = { play: { v: 'o', at: Date.now(), n: 0 }, study: { v: v === 'before' ? 'o' : v, at: Date.now(), n: 0 } }; await r.fulfill({ response: res, json: body }); });
     await ctx.addInitScript(() => localStorage.setItem('sumus:pwa-hint:v1326', 'dismissed'));
     const page = await ctx.newPage();
     page.on('pageerror', e => errors.push(`${v}/${who} ${e.message}`));

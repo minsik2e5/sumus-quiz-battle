@@ -21,9 +21,19 @@
 - 알 상태 펫도 그대로 나옵니다.
 - A · B 화면에서는 앱 설치 안내가 큰 버튼을 가리지 않게 감춥니다(다른 탭에서는 그대로 나옵니다).
 
+## 고르는 방법
+- 학습 첫 화면에 처음 들어가면 한 번 묻습니다. "나중에"를 누르면 원래 화면을 쓰고 다시 묻지 않습니다.
+- 나 → 계정·설정 → 화면 모양에서 언제든 바꿉니다. 폰을 바꿔도 따라옵니다.
+- 고른 지 3일 뒤 "지금 학습 화면 어때요?"를 한 번 묻습니다.
+- 반응 숫자는 관리자의 화면 고르기 표에 놀이터와 나란히 나옵니다.
+
 ## 만든 방법
-- `public/modules/study-look.js`: 고른 안만 불러옵니다. 못 받으면 원래 화면을 보입니다.
-- `public/modules/looks/study-a.js` · `study-b.js`, `public/study-look-a.css` · `study-look-b.css`: 안마다 파일이 따로 있습니다. 2주 뒤 안 쓰는 안의 파일만 지웁니다.
-- `study-common.js` · `study-look.css`: A와 B가 같이 쓰는 계산과 모양입니다.
-- 이미 받아 둔 데이터로 그립니다. 새 서버 요청과 새 그림은 없습니다. 움직임은 transform · opacity만 씁니다.
-- 검사: `server/study-look-check.mjs`. 화면 찍기: `docs/design/02-study/run.mjs`.
+- `public/screens/study-a.js` · `study-a.css`, `study-b.js` · `study-b.css`: 안마다 파일이 따로 있고 고른 안만 불러옵니다. 못 받으면 원래 화면을 보입니다.
+- `public/screens/study-common.js` · `study-common.css`: A와 B가 같이 씁니다.
+- 이미 받아 둔 데이터로 그립니다. 화면을 그릴 때 새 서버 요청은 없습니다. 고를 때와 느낌을 답할 때만 한 번씩 저장합니다. 움직임은 transform · opacity만 씁니다.
+- 검사: `server/study-screen-check.mjs`. 화면 찍기: `docs/design/02-study/run.mjs`.
+
+## 2주 뒤 하나만 남길 때 지울 곳
+- **원래가 남으면:** `public/screens/study-*`, `public/assets/screens/study-*`, `student.js`의 `registerScreen('study', …)` · `STUDY_HELPERS` · `studyHome`(대신 `studyHub(A)`), `app.js`의 `askScreen(A, 'study', …)`, `server/study-screen-check.mjs`.
+- **A나 B가 남으면:** 다른 안의 js · css를 지우고, 남은 안을 `studyHub` 자리에 넣습니다.
+- 공통 기능을 지우는 법은 `CHANGES_v13.272.0.md`에 있습니다.

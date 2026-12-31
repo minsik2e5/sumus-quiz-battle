@@ -4,7 +4,7 @@ import { icon, esc, num, date, rangeLabel, recordRangeLabel, scope, empty, $, $$
 import { SHARED_PERIOD, sharedUnitCodes, isSharedCode, sharedCount, sharedWords, isUnitLoaded, ensureUnit, hasSharedUnits, sharedPeriodLabel, sharedUnitDesc, kindChips, effectiveKind, withKind, kindTotal, splitCode, headLine, loadingCard } from './common-book.js';
 import { avatar, petKey, RUN_SHEETS } from './character.js';
 import { knownWords } from './flashcards.js';
-import { studyLookHtml } from './study-look.js'; // V13.273 학습 첫 화면 고르기
+import { registerScreen, screenView, screenLoading, screenMoodCard } from './screen-choice.js'; // V13.273 학습 첫 화면 고르기
 import { petDisplayName, petJosa } from './pet-moments.js';
 import { TITLES, TITLE_KEYS } from './titles.js';
 import { titleBadge, titleEmblem, tierEmblem, coin, trophy, uiArt, artOr } from './emblems.js';
@@ -1081,13 +1081,25 @@ function studyDailyCard(A) {
   if (daily.completed_today) return `<button type="button" class="home-next-v1358 is-done-v1363 study-daily-v1371" data-quick-practice="true"><span><small>오늘의 추천 학습</small><strong>오늘 목표 달성!</strong><em>더 풀면 새로 필요한 단어를 골라줘요.</em>${homeProgress(goal, goal, '오늘 학습')}</span><b>한 번 더 하기 ${icon('arrow')}</b></button>`;
   return `<button type="button" class="home-next-v1358 study-daily-v1371" data-quick-practice="true">${artOr('study-daily', '', 'daily-art')}<span><small>오늘의 추천 학습</small><strong>${done > 0 ? `오늘 ${goal - done}개 남았어요` : `오늘은 ${daily.target}개만 끝내요`}</strong><em>오답 ${mix.wrong || 0} · 복습 ${mix.review || 0} · 새 단어 ${mix.new || 0}</em>${homeProgress(done, goal, '오늘 학습')}</span><b>${done > 0 ? '오늘 학습 계속' : '오늘 학습 시작'} ${icon('arrow')}</b></button>`;
 }
-// V13.273 A · B 화면이 쓰는 학습 계산(study-look.js가 고른 안만 불러온다).
-const LOOK_HELPERS = { studyHubProgress, blankVisible, listenVisible, noWordsYet, starPracticeButton, vocabRangeChoices, knownWords, lessonLabel: (A, code) => lessonLabel(A, code) };
+// V13.273 학습 첫 화면 고르기(원래 · A · B). 안마다 파일이 따로 있고(public/screens/study-*.js) 고른 안만 불러온다.
+registerScreen('study', {
+  title: '학습', names: { o: '원래', a: '펫 카드', b: '오늘의 길' },
+  shots: { o: '/assets/screens/study-o.webp', a: '/assets/screens/study-a.webp', b: '/assets/screens/study-b.webp' },
+  views: { a: '/screens/study-a.js', b: '/screens/study-b.js' }, css: { a: '/screens/study-a.css', b: '/screens/study-b.css' }
+});
+export const onStudyHome = A => A.tab === 'practice' && !A.screen && !['vocab', 'grammar', 'listen'].includes(A.studyView) && !(A.studyView === 'blank' && blankVisible(A));
+const STUDY_HELPERS = { studyHubProgress, blankVisible, listenVisible, noWordsYet, starPracticeButton, vocabRangeChoices, knownWords, lessonLabel: (A, code) => lessonLabel(A, code) };
+function studyHome(A) {
+  // 고른 안이 오면 기다리던 자리만 바꾼다(그사이 다른 화면으로 갔으면 그대로 둔다).
+  const view = screenView(A, 'study', () => { const spot = document.querySelector('[data-study-wait]'); if (spot && onStudyHome(A)) spot.outerHTML = studyHome(A); });
+  if (view === 'loading') return `<div data-study-wait style="min-height:70svh">${screenLoading()}</div>`;
+  return screenMoodCard(A, 'study') + (view ? view.render(A, STUDY_HELPERS) : studyHub(A));
+}
 function practice(A) {
   if (A.studyView === 'vocab') return vocabPractice(A);
   if (A.studyView === 'grammar') return grammarStudy(A);
   if (A.studyView === 'blank' && blankVisible(A)) return blankStudy(A);
-  return `${studyTabs(A)}${studyLookHtml(A, LOOK_HELPERS, () => studyHub(A))}`;
+  return `${studyTabs(A)}${studyHome(A)}`;
 }
 // V13.68 야차전 tab: the lobby is drawn by battle.js inside this box (a match goes full screen).
 function yachaPage() {

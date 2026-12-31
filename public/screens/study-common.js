@@ -1,10 +1,10 @@
 // V13.273 학습 첫 화면 A · B가 같이 쓰는 것. 이미 받아 둔 데이터(A.data)만 쓰고 새 서버 요청은 없다.
-// 고른 학생만 불러온다(study-look.js). 한 안만 남기면 그 파일로 합치고, '원래'가 남으면 looks/study-* · study-look*를 모두 지운다.
-import { CHARACTERS, PET_FORMS, petForm, cardTier } from '../core.js';
-import { avatar, petKey } from '../character.js';
-import { icon, esc, num } from '../ui.js';
-import { artOr } from '../emblems.js';
-import { petDisplayName } from '../pet-moments.js';
+// 고른 학생만 불러온다(modules/screen-choice.js). 2주 뒤 지울 곳은 CHANGES_v13.273.0.md에 있다.
+import { CHARACTERS, PET_FORMS, petForm, cardTier } from '../modules/core.js';
+import { avatar, petKey } from '../modules/character.js';
+import { icon, esc, num } from '../modules/ui.js';
+import { artOr } from '../modules/emblems.js';
+import { petDisplayName } from '../modules/pet-moments.js';
 
 /* 오늘 할 일 하나로 정리한다: 무엇을(title), 얼마나(tiles · done/goal), 큰 버튼(cta) */
 export function today(A, h) {

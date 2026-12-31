@@ -1,28 +1,33 @@
 // V13.273 학습 첫 화면 고르기(원래 · A 펫 카드 · B 오늘의 길) 검사
 // 1. 고르지 않은 학생은 원래 화면 그대로, 고른 안의 파일만 그때 불러온다(처음 여는 파일 · CSS 묶음에 없다).
 // 2. A · B 모두 큰 버튼이 하나이고 학년 · 상태마다 맞는 곳으로 간다. 새 서버 요청은 없다. 움직임은 transform · opacity만.
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readFileSync, statSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { emptyState } from './state.mjs';
 import { passwordHash } from './auth.mjs';
 import { service, allBooks } from './service.mjs';
-import { studentPage, studyHubProgress, blankVisible, listenVisible, noWordsYet, vocabRangeChoices } from '../public/modules/student.js';
-import { studyLookKey } from '../public/modules/study-look.js';
-import * as lookA from '../public/modules/looks/study-a.js';
-import * as lookB from '../public/modules/looks/study-b.js';
+import { studentPage, studyHubProgress, blankVisible, listenVisible, noWordsYet, vocabRangeChoices, onStudyHome } from '../public/modules/student.js';
+import { screenView, screenNow, screenSettings, registeredScreens } from '../public/modules/screen-choice.js';
+import { MOOD_AFTER_MS } from '../public/modules/screen-choice-rules.js';
+import * as lookA from '../public/screens/study-a.js';
+import * as lookB from '../public/screens/study-b.js';
 
 const path = p => fileURLToPath(new URL('../public/' + p, import.meta.url)), source = p => readFileSync(path(p), 'utf8');
-export async function runStudyLookChecks(assert) {
-  const js = ['modules/study-look.js', 'modules/looks/study-common.js', 'modules/looks/study-a.js', 'modules/looks/study-b.js'].map(source), css = ['study-look.css', 'study-look-a.css', 'study-look-b.css'].map(source);
+export async function runStudyScreenChecks(assert) {
+  const js = ['screens/study-common.js', 'screens/study-a.js', 'screens/study-b.js'].map(source), css = ['screens/study-common.css', 'screens/study-a.css', 'screens/study-b.css'].map(source);
   /* ---------- 고른 안만 불러온다 ---------- */
-  const sw = source('sw.js'), bundle = source('app.bundle.css'), student = source('modules/student.js');
-  assert(!/looks\/study-|study-look(-[ab])?\.css/.test(sw) && sw.includes('/modules/study-look.js') && !bundle.includes('.stl-cta') && !/from '\.\/looks\//.test(student + js[0]) && js[0].includes('import(`./looks/study-${key}.js`)'), 'V13.273 학습 A · B 화면은 고른 학생만 받는다(처음 받는 파일 · CSS 묶음에 없음)');
+  const sw = source('sw.js'), bundle = source('app.bundle.css'), student = source('modules/student.js'), app = source('app.js');
+  assert(!sw.includes('/screens/study-') && !bundle.includes('.stl-cta') && !/from '[^']*screens\//.test(student + app) && student.includes("a: '/screens/study-a.js', b: '/screens/study-b.js'") && !/study-b/.test(js[1] + css[1]) && !/study-a\.(js|css)'/.test(js[2]), 'V13.273 학습 A · B 화면은 고른 학생만 받는다(처음 받는 파일 · CSS 묶음에 없음)');
   assert(!js.some(s => /\bapi\(|fetch\(|setInterval\(/.test(s)), 'V13.273 학습 A · B 화면은 새 서버 요청 · 자동 새로고침이 없다');
   assert(css.every(s => !/transition:[^;}]*(width|height|left|top|bottom|margin)/.test(s) && !/@keyframes/.test(s)) && css.every(s => /prefers-reduced-motion/.test(s) || !/animation:|transition:/.test(s)), 'V13.273 학습 A · B 화면의 움직임은 transform · opacity만, "움직임 줄이기"를 따른다');
   assert(css[0].includes('body:has(.stl) .pwa-install-hint{display:none}'), 'V13.273 앱 설치 안내가 학습의 큰 버튼을 가리지 않는다');
   assert(Number(css[0].match(/\.stl-cta\{[^}]*min-height:(\d+)px/)?.[1]) >= 54, 'V13.273 큰 버튼은 엄지로 누르기 좋은 높이');
   assert(!css.join().match(/\.sl-/), 'V13.273 학교 대항전(sl-) 이름과 겹치지 않는다');
-  for (const f of ['modules/looks/study-a.js', 'modules/looks/study-b.js', 'study-look-a.css', 'study-look-b.css']) assert(existsSync(path(f)), `V13.273 안마다 파일이 따로 있다: ${f}`);
+  for (const f of ['screens/study-a.js', 'screens/study-b.js', 'screens/study-a.css', 'screens/study-b.css']) assert(existsSync(path(f)), `V13.273 안마다 파일이 따로 있다: ${f}`);
+  for (const v of 'oab') assert(existsSync(path(`assets/screens/study-${v}.webp`)) && statSync(path(`assets/screens/study-${v}.webp`)).size <= 41000, `V13.273 고르는 창의 작은 그림이 있고 가볍다: ${v}`);
+  assert(app.includes("if (onStudyHome(A)) askScreen(A, 'study', () => onStudyHome(A));") && source('modules/teacher.js').includes("screensPanel(['play', 'study'])"), 'V13.273 학습 첫 화면에서 한 번 묻고, 관리자 표에 학습이 나온다');
+  const at = o => onStudyHome({ tab: 'practice', screen: null, studyView: 'hub', data: { profile: { division: 'high' } }, ...o });
+  assert(at({}) && at({ studyView: undefined }) && !at({ tab: 'home' }) && !at({ screen: 'x' }) && ['vocab', 'grammar', 'listen'].every(v => !at({ studyView: v })), 'V13.273 묻는 창은 학습 첫 화면에서만 뜬다');
 
   /* ---------- 학년 · 상태마다 ---------- */
   const store = new Map(), hadLs = 'localStorage' in globalThis, oldLs = hadLs ? globalThis.localStorage : null;
@@ -43,7 +48,12 @@ export async function runStudyLookChecks(assert) {
       assert((html.match(/data-study="grammar"/g) || []).length === 1 && html.includes('/assets/pets/dog-'), `V13.273 ${key} ${who}: 내 펫과 어법 길이 있다`);
     } };
     const high = await open('look-h', 'high'), original = studentPage(high);
-    assert(original.includes('study-hub-tidy-v13251') && original.includes('study-daily-v1371') && !original.includes('data-study-look-wait') && studyLookKey(high) === null, 'V13.273 고르지 않은 학생은 원래 학습 화면 그대로');
+    assert(original.includes('study-hub-tidy-v13251') && original.includes('study-daily-v1371') && !original.includes('data-study-wait') && screenView(high, 'study') === null, 'V13.273 고르지 않은 학생은 원래 학습 화면 그대로');
+    const pick = (v, ago = 0) => { high.data.profile.screens = { study: { v, at: Date.now() - ago, n: 0 } }; high.data.server_time = Date.now(); };
+    pick('o'); assert(studentPage(high) === original && screenNow(high, 'study') === 'o', 'V13.273 "원래"를 고르면 원래 화면과 한 글자도 다르지 않다');
+    pick('o', MOOD_AFTER_MS + 1000); assert(studentPage(high).includes('data-screen-mood="study"'), 'V13.273 고른 지 3일 뒤 느낌을 한 번 묻는다');
+    high.data.profile.screens = undefined;
+    assert(registeredScreens().includes('study') && ['o', 'a', 'b'].every(v => screenSettings(high).includes(`data-screen-pick="study" data-view="${v}"`)), 'V13.273 나 → 계정 · 설정 "화면 모양"에 학습이 있다');
     both(high, '고등 시작 전', 'data-quick-practice', '오늘 학습 시작');
     const m = high.data.daily_quest.mix; for (const look of [lookA, lookB]) assert(['오답', '복습', '새 단어'].every((n, i) => look.render(high, h).includes(`<b>${[m.wrong, m.review, m.new][i]}</b><small>${n}</small>`)), 'V13.273 오늘 할 양(오답 · 복습 · 새 단어)은 서버가 준 숫자 그대로');
     const q = high.data.daily_quest; high.data.daily_quest = { ...q, done_today: q.goal_today, completed_today: true };
