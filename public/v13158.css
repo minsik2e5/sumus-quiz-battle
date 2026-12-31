@@ -18,7 +18,7 @@
 .ag-stats li:not(:has(.ag-ico)){grid-template-columns:1fr;text-align:center}
 .ag-stats .ag-ico{grid-row:1/3;width:30px;height:30px;object-fit:contain;font-style:normal;font-size:22px;line-height:30px;text-align:center}
 .ag-stats b{font-size:16px;font-weight:900;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.ag-stats small{font-size:11px;opacity:.8}
+.ag-stats small{font-size:11px}
 .ag-big .ag-words{margin:0}
 .ag-big .ag-go{margin:0;width:100%}
 /* 그림이 오기 전 모습: 낚시터는 코드 바다, 짝 맞추기는 밤 무대 위 단어 카드(brave · 용감한). */
@@ -38,7 +38,7 @@
 .ag-party{display:flex;align-items:center;gap:10px;margin:18px 0 8px;padding:10px 12px;border-radius:18px;background:linear-gradient(135deg,#f59e0b,#ea580c);color:#fff;box-shadow:0 8px 18px rgba(234,88,12,.22)}
 .ag-party-copy{flex:1;min-width:0;display:flex;flex-direction:column}
 .ag-party-copy b{font-size:15px;white-space:nowrap}
-.ag-party-copy small{font-size:11px;opacity:.9;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ag-party-copy small{font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .ag-join{display:flex;gap:6px;flex:none}
 .ag-join input{width:84px;border:0;border-radius:12px;padding:8px 6px;font-size:18px;font-weight:900;letter-spacing:.2em;text-align:center;color:#7c2d12}
 .ag-join .yl-cta{width:auto;margin:0;padding:8px 14px;font-size:14px}

@@ -17,7 +17,7 @@
 .partner-card-v1358 .partner-foot>span:last-child{min-width:0;overflow:hidden;text-overflow:ellipsis}
 .partner-card-v1358 .partner-stars{flex:none;display:inline-flex;align-items:baseline;gap:3px;letter-spacing:0;font-weight:800;font-variant-numeric:tabular-nums}
 .partner-card-v1358 .partner-stars b{font-size:12px;line-height:1}
-.partner-card-v1358 .partner-stars small{font-size:inherit;font-weight:600;opacity:.7}
+.partner-card-v1358 .partner-stars small{font-size:inherit;font-weight:600}
 /* The same row on a narrow phone (320px): a little smaller rather than cut. */
 @media (max-width:359px){
   .partner-card-v1358 .partner-name{font-size:21px}

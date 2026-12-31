@@ -19,9 +19,9 @@
   .interrupted-title-v1340{font-size:27px!important;letter-spacing:-.04em!important;margin-bottom:20px!important}
   .interrupted-progress-v1340{display:flex;align-items:flex-end;justify-content:space-between;padding:20px;border-radius:22px;background:#f2faf7;margin:12px 0 8px}
   .interrupted-progress-v1340 strong{font-size:42px;line-height:1;color:#0a8b69;letter-spacing:-.05em}
-  .interrupted-progress-v1340 strong small{font-size:14px;margin-left:5px;color:#80918b;font-weight:750;letter-spacing:-.02em}
-  .interrupted-progress-v1340 span{font-size:11px;color:#80918b;padding-bottom:4px}
-  .result-score-secondary-v1340{text-align:right;font-size:11px;color:#899791;margin:8px 3px 18px}
+  .interrupted-progress-v1340 strong small{font-size:14px;margin-left:5px;color:var(--text-mute);font-weight:750;letter-spacing:-.02em}
+  .interrupted-progress-v1340 span{font-size:11px;color:var(--text-mute);padding-bottom:4px}
+  .result-score-secondary-v1340{text-align:right;font-size:11px;color:var(--text-mute);margin:8px 3px 18px}
   .result-score-secondary-v1340 b{font-size:15px;color:#263a33;margin-left:5px}
   .gcv3-stagebar{margin-bottom:10px!important}.gcv3-history{margin-bottom:10px!important}
   .gcv3-card{padding:18px!important;border-radius:22px!important}
