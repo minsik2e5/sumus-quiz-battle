@@ -111,7 +111,7 @@ export async function runBugDinoPetsChecks(assert) {
         'V13.195 다 모으면 더 팔지 않는다(409, 코인 그대로)');
       const half = student({ pets: [{ key: 'dog' }, ...BUG.map(key => ({ key, series: SERIES_EGG.id }))] });
       for (let i = 0; i < 6; i++) assert(DINO.includes(seriesEggBuy(half, 99999, { random: () => i / 6, now: t0 }).key), 'V13.195 이미 가진 펫은 다시 나오지 않는다');
-    } finally { setMythicRandom(null); }
+    } finally { setMythicRandom(() => .999); }
   }
 
   // ---- 칭호: 펫 수 · 알 칭호에는 들어가고, 전설 칭호에는 안 들어간다. 테마 칭호 2개
