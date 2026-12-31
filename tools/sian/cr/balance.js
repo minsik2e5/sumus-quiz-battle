@@ -1,6 +1,6 @@
-// 경찰과 도둑 균형 재기: 진짜 서버 규칙(cr.js)을 봇만으로 빨리감기해서 여러 판 돌림
+// 경찰과 도둑 균형 재기: 진짜 서버 규칙(cr.js)을 봇만으로 빨리감기해서 여러 판 돌림. 사람끼리의 균형은 human/sweep.js 로 잴 것(게임 봇은 사람과 다르게 뜀)
 //   node tools/sian/cr/balance.js <인원,…> [방 수(방마다 3판)]      예) node tools/sian/cr/balance.js 6,12,20,30 8
-//   V='{"cop":1.05}' 를 앞에 붙이면 cr-map.js 의 숫자를 바꿔 볼 수 있음 · TIME=150 한 판 시간 · RAW=1 판마다 한 줄 · ADJ=1 목표 맞추기를 방끼리 이어 감(같은 반이 여러 번 할 때)
+//   V='{"cop":1.05}' 를 앞에 붙이면 cr-map.js 의 숫자를 바꿔 볼 수 있음 · TIME=150 한 판 시간 · SIZE=wide 맵 크기 · RAW=1 판마다 한 줄 · ADJ=1 목표 맞추기를 방끼리 이어 감(같은 반이 여러 번 할 때)
 const C = require('../../../public/cr-map.js'); Object.assign(C.V, JSON.parse(process.env.V || '{}'));
 const make = require('../../../cr'), TIME = +(process.env.TIME || 180);
 function run(N, games) {
@@ -8,7 +8,7 @@ function run(N, games) {
   const io = { to: () => ({ emit: (n, d) => { if (n === 'cr:e') evs.push(Object.assign({ at: T }, d)); }, volatile: { emit() {} } }) };
   const g = make({ io, uid: () => Math.random().toString(36).slice(2, 9), rand: (a, b) => a + Math.random() * (b - a), COLORS: ['#fff'], linked: () => false, inactive: () => false, carryFrom: () => null, activeRedirect: () => null, removeFromPeers() {} });
   for (let k = 0; k < games; k++) {
-    const r = g.newRoom('1', { time: TIME, rounds: 3, tut: 'off' }); g.rooms.clear(); g.rooms.set('1', r);
+    const r = g.newRoom('1', { time: TIME, rounds: 3, tut: 'off', size: process.env.SIZE }); g.rooms.clear(); g.rooms.set('1', r);
     g.setup(Object.assign({ data: { role: 'crhost', pin: '1' }, join() {} }, quiet), (e, f) => { on[e] = f; }); for (let n = N; n > 0; n -= 30) on['cr:bots'](Math.min(30, n)); on['cr:start'](null, () => {});
     let now = Date.now(), t = 0, last = null; evs = []; const cpu = process.cpuUsage().user; if (keep) r.adj = keep;
     while (r.phase !== 'end') {

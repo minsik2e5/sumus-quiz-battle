@@ -5,9 +5,9 @@
   const V = Object.assign({}, T.V, {
     cop: 1.1, carry: .9, guard: .7, mist: .45, rush: .06, rollCd: 6000, lungeCd: 4500,
     hideMs: 10000, catchMs: 1200, pickMs: 1500, pickR: 1.35, grabR: 1.15, denR: 2.3, tentR: 1.15,        // 숨는 시간 · 잡히고 감옥까지 · 보석 집기(가만히) · 집는 거리 · 떨어진 보석 줍는 거리 · 아지트에 넣는 거리 · 천막(부딪힘) 반지름
-    jailR: 4.5, jailIn: 2.8, resR: 1.5, freeN: 3, breakMs: 3000, more: .4, knock: .5, safeMs: 3000, autoMs: 25000,   // 울타리 반지름 · 시계탑 화단 · 구하는 자리(울타리 바깥 폭) · 한 번에 풀리는 수 · 혼자 여는 시간 · 한 명 더마다 · 두드리기로 더해지는 최대 · 풀린 뒤 안 잡힘 · 저절로 풀림
+    jailR: 4.5, jailIn: 2.8, resR: 1.5, freeN: 3, breakMs: 6000, breakPer: 300, more: .6, knock: .5, safeMs: 3000, autoMs: 25000,   // 울타리 반지름 · 시계탑 화단 · 구하는 자리(울타리 바깥 폭) · 한 번에 풀리는 수 · 혼자 여는 시간(도둑 한 명마다 breakPer 씩 더) · 한 명 더마다 빨라지는 만큼 · 두드리기로 더해지는 최대 · 풀린 뒤 안 잡힘 · 저절로 풀림
     guardR: 7, guardMs: 3000, guardOff: 6000, whistleCd: 12000, whistleR: 16, whistleMs: 3000, smokeMs: 2500, smokeR: 3, pingMs: 2000,
-    cops: 3.6, jewels: .5, jewelMax: 10, goal: .54, goalFew: 3.4, goalN: { 3: 8, 4: 13, 5: 17, 6: 11, 7: 14, 8: 16, 9: 12, 10: 17, 11: 19 }, near: 3, nearCd: 5000, see: 24,   // 경찰은 이 인원마다 한 명 · 한 번에 열리는 보석(도둑 수의 몇 배) · 목표를 정하는 숫자 둘(아래 goal) · 아슬아슬 거리 · 경찰 봇이 트인 곳에서 도둑을 알아보는 거리
+    cops: 3.6, jewels: .5, jewelMax: 10, goalN: [3.7, 6.5, 9.2, 6.7, 8.4, 9.5, 8.1, 11.2, 12.5, 16.1, 14.4, 15.4, 18, 20, 18.8, 21, 22.4, 20.8, 23.4, 23.9, 27.3, 25.4, 27.5, 30.8, 28.9, 28.8, 29.4, 30.8], near: 3, nearCd: 5000,   // 경찰은 이 인원마다 한 명 · 한 번에 열리는 보석(도둑 수의 몇 배) · 목표 표(아래 goal) · 아슬아슬 거리
   });
   // 감옥 마당: 시계탑 둘레. 남서쪽에 지하철 입구가 바짝 붙어 있어 가운데를 북동쪽으로 조금 비켜 잡음
   const TOWER = T.TOWER, JAIL = { x: +(TOWER.x + .5).toFixed(2), z: +(TOWER.z - 1.2).toFixed(2), r: V.jailR };
@@ -24,13 +24,23 @@
   const HIDES = ['gateN', 'gateE', 'gateW', 'maze', 'playP', 'court', 'stage', 'fountain'].map(k => P[k]).concat(SPOTS.slice(24, 27));
   const TINT = ['#ff5c8a', '#3fb6ff', '#ffd23f', '#49dc8b', '#b57bff', '#ff8f3f'];   // 보석 색
 
-  /** 사람 수 → 놀이 구역 동그라미: 적으면 파출소와 광장만, 많으면 동네 거의 전체 */
-  function zone(n) { const t = Math.max(0, Math.min(1, (n - 5) / 21)), k = (a, b) => +(a + (b - a) * t).toFixed(2); return { x: k(-29, -22), z: k(-17, -38), r: k(42, 74) }; }
+  /** 놀이 구역 동그라미. 사람이 적으면 광장과 둘레 길, 많으면 동네 거의 전체.
+   *  size(선생님 설정) = 'auto' 사람 수대로 · 'wide' 한 단계 넓게 · 'full' 몇 명이든 동네 전체. 넓은 동그라미는 늘 좁은 동그라미를 품음 */
+  const RINGS = [{ x: -29, z: -20, r: 52 }, { x: -22, z: -38, r: 74 }, { x: -20, z: -40, r: 86 }], SIZES = ['auto', 'wide', 'full'];
+  function zone(n, size = 'auto') {
+    const auto = 52 + 22 * Math.max(0, Math.min(1, (n - 5) / 21)), r = size === 'full' ? 86 : size === 'wide' ? Math.min(86, auto + 11) : auto, [a, b] = r > 74 ? [RINGS[1], RINGS[2]] : RINGS, t = (r - a.r) / (b.r - a.r), k = (u, v) => +(u + (v - u) * t).toFixed(2);
+    return { x: k(a.x, b.x), z: k(a.z, b.z), r: +r.toFixed(2) };
+  }
   const cops = (n) => Math.max(1, Math.min(n - 1, Math.round(n / V.cops)));
   const jewels = (robbers) => Math.max(3, Math.min(V.jewelMax, Math.round(robbers * V.jewels)));
-  /** 날라야 할 보석 수. 경찰 한 명이 맡을 도둑이 많을수록, 놀이 구역이 좁을수록(사람이 적을수록) 많이. k = 지난 판 결과로 맞춘 배수 */
-  const goal = (robbers, cops, sec = 180, k = 1) => { const n = robbers + cops, few = n - robbers === Math.max(1, Math.round(n / V.cops)) && V.goalN[n];   // 작은 반은 경찰이 한 명 늘 때마다 식이 널뛰어서(5명 20개 → 6명 9개) 봇으로 잰 표를 씀
-    return Math.max(3, Math.min(60, Math.round((few || robbers * robbers / Math.max(1, cops) * (V.goal + V.goalFew / n)) * sec / 180 * k))); };
+  /** 감옥 문을 혼자 여는 데 걸리는 시간(ms). 도둑이 많으면 구하러 올 친구도 많으니 문이 더 튼튼함 */
+  const breakMs = (robbers) => V.breakMs + V.breakPer * robbers;
+  /** 날라야 할 보석 수. 사람처럼 뛰는 봇으로 재서 도둑이 이기는 판이 절반쯤 되는 값(V.goalN[인원], 3명부터, 넓은 맵 기준)에
+   *  맵이 좁으면(z.r < 66) 나르는 길이 짧으니 조금 더 · 한 판이 길면 조금 더(뒤로 갈수록 많이 갇혀 있어서 시간만큼 늘리면 도둑이 짐) · k = 지난 판 결과로 맞춘 배수. 다시 재기는 tools/sian/cr/human/ */
+  const goal = (robbers, cops, sec = 180, k = 1, z = zone(robbers + cops)) => {
+    const n = robbers + cops, G = V.goalN, base = G[n - 3] || G[27] * Math.pow(robbers / 22, 1.4) * Math.sqrt(8 / Math.max(1, cops)), tight = 1 + .28 * Math.max(0, Math.min(1, (66 - z.r) / 14));
+    return Math.max(3, Math.min(60, Math.round(base * tight * Math.pow(sec / 180, sec < 180 ? .8 : .5) * k)));
+  };
   /** 지금 빠르기. q = {cop, jw 보석 듦, slow 한곳을 지킴, mist 연막 속, rush 막판} */
   const speed = (q) => V.walk * (q.cop ? (V.cop + (q.rush ? V.rush : 0)) * (q.slow ? V.guard : 1) * (q.mist ? V.mist : 1) : q.jw ? V.carry : 1);
 
@@ -65,5 +75,5 @@
     return w;
   }
 
-  return Object.assign({}, T, { V, JAIL, GATES, SPOTS, COPS, HIDES, TINT, TAU, zone, cops, jewels, goal, speed, inYard, fromJail, yard, cell, out, world });
+  return Object.assign({}, T, { V, JAIL, GATES, SPOTS, COPS, HIDES, TINT, TAU, SIZES, zone, cops, jewels, goal, breakMs, speed, inYard, fromJail, yard, cell, out, world });
 });

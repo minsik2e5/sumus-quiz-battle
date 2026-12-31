@@ -7,7 +7,10 @@ const C = require('./public/cr-map.js'), town = require('./town-game');
 module.exports = function createCR(ctx) {
   const { rand } = ctx, V = C.V, B = town(ctx, () => game), { all, here, dist, pick } = B;
   const RUSH = 30000, BREAK_MS = 8000, HOLD = 700, GONE = 8000, DROP_MS = 18000;   // 막판 · 쉬는 시간 · 잡은 경찰이 멈칫하는 시간 · 끊긴 지 이만큼이면 없는 사람 · 떨어진 보석이 새 자리로 옮겨지기까지
-  const PT = { jewel: 20, save: 12, catch: 15, win: 20, near: 3 };
+  const PT = { jewel: 20, save: 10, catch: 15, win: 20, near: 3 };
+  // 게임 봇을 사람만큼만 하게 맞춘 숫자. 경찰 봇: see 트인 곳에서 알아보는 거리 · feel 안 보고도 아는 거리 · heed 도난·감옥 문 소식을 듣고 갈 확률 · hint 가장 가까운 도둑이 있는 「동네 자리」로 갈 확률(폰이 사람에게 알려 주는 것) · split 같은 도둑에게 덜 몰리는 정도
+  //   도둑 봇: wary 다가오는 경찰을 한 번 생각할 때마다 알아챌 확률 · risk 경찰 가까운 보석을 피하는 정도 · share 친구가 노리는 보석을 피하는 정도
+  const BOT = { see: 12, feel: 4, heed: .35, hint: .6, split: 5, wary: .3, risk: .3, share: 3 };
   const TUT = { show: 3, steps: ['walk', 'look', 'dash', 'jewel', 'rescue'] };   // 첫 판 튜토리얼 (장면과 판정은 화면 town-tut.js)
   // p.st: 'c' 경찰 · 'h' 도둑 · 't' 막 잡힌 도둑 · 'j' 감옥 안. p.away = 끊긴 지 오래돼 없는 사람(화면에 안 나오고 세지 않음)
   const cop = (p) => p.st === 'c' && !p.away, free = (p) => p.st === 'h' && !p.away, thief = (p) => p.st !== 'c' && !p.away;
@@ -42,14 +45,14 @@ module.exports = function createCR(ctx) {
 
   /* ── 한 판 ── */
   function startRound(r, now) {
-    const g = r.g, ps = all(r), L = ps.filter(here), n = L.length; g.round++; map(r); B.world(r, C.zone(n));
+    const g = r.g, ps = all(r), L = ps.filter(here), n = L.length; g.round++; map(r); B.world(r, C.zone(n, r.cfg.size));
     for (const p of ps) { fresh(p); if (!here(p)) p.away = true; }
     const nc = C.cops(n), cs = new Set(L.slice().sort((a, b) => a.cops - b.cops || Math.random() - .5).slice(0, nc)); for (const p of cs) { p.st = 'c'; p.cops++; }
     const th = L.filter(p => p.st === 'h');
     // 보석·아지트: 놀이 구역 안에서. 아지트 둘은 파출소·감옥에서 멀고 서로도 멀게
     g.ok = C.SPOTS.map((s, i) => i).filter(i => !g.w.out(C.SPOTS[i].x, C.SPOTS[i].z, 2)); const fp = g.w.field([C.COPS]), far = g.ok.map(i => { const s = C.SPOTS[i]; return { i, s, v: Math.min(50, g.w.at(fp, s.x, s.z)) + Math.min(34, C.fromJail(s.x, s.z)) * 1.2 + rand(0, 22) }; }).sort((a, b) => b.v - a.v);
     const d1 = far[0], d2 = far.slice(1).map(q => ({ q, v: q.v + Math.min(50, dist(q.s, d1.s)) * 1.3 })).sort((a, b) => b.v - a.v)[0].q; g.den = [d1.i, d2.i]; g.dens = g.den.map(i => { const s = C.SPOTS[i], [x, z] = g.w.free(s.x, s.z); return { x, z, f: null }; }); g.w.dens = g.dens;
-    Object.assign(g, { sub: 'hide', at: now, goAt: now + V.hideMs, endAt: now + r.cfg.time * 1000, got: 0, goal: C.goal(th.length, cs.size, r.cfg.time, r.adj || 1), jw: [], tint: Math.floor(rand(0, 6)), last: -1, fog: [], pings: [], seen: new Map(), pwJ: 0, knock: 0, shook: 0, sum: null, F: { at: 0, c: null, tg: new Map(), ass: 0, gate: null } });
+    Object.assign(g, { sub: 'hide', at: now, goAt: now + V.hideMs, endAt: now + r.cfg.time * 1000, got: 0, goal: C.goal(th.length, cs.size, r.cfg.time, r.adj || 1, g.zone), jw: [], tint: Math.floor(rand(0, 6)), last: -1, fog: [], pings: [], seen: new Map(), pwJ: 0, knock: 0, shook: 0, sum: null, F: { at: 0, c: null, tg: new Map(), ass: 0, gate: null } });
     const J = B.apart(g.w, g.ok.filter(i => !g.den.includes(i)).map(i => Object.assign({ i }, C.SPOTS[i])), C.jewels(th.length)), pool = g.ok.filter(i => !g.den.includes(i)); J.forEach((k, a) => lay(r, a, pool[k]));
     B.gather(r, ps.filter(p => p.st === 'c'), C.COPS, 1.0);
     const hs = C.HIDES.filter(s => !g.w.out(s.x, s.z, 2)).sort(() => Math.random() - .5); ps.filter(p => p.st === 'h').forEach((p, i) => { const s = hs[i % hs.length]; B.place(r, p, s.x + rand(-1.2, 1.2), s.z + rand(-1.2, 1.2)); });
@@ -67,7 +70,7 @@ module.exports = function createCR(ctx) {
     const g = r.g, m = by.length ? by.reduce((a, p) => ({ x: a.x + p.x / by.length, z: a.z + p.z / by.length }), { x: 0, z: 0 }) : null, G = m ? C.GATES.slice().sort((a, b) => dist(a, m) - dist(b, m))[0] : pick(C.GATES);
     ps.forEach((p, i) => { const o = C.out(G.a + (i - (ps.length - 1) / 2) * .22, V.jailR + .95); p.st = 'h'; p.jail = false; p.jailT += now - p.jailAt; p.jailAt = 0; p.safe = now + V.safeMs; p.freeAt = now; p.close = 0; if (!by.length) p.autoed = true; B.place(r, p, o.x, o.z); });
     for (const p of by) { p.saves += ps.length; p.rp += PT.save * ps.length; }
-    g.pwJ = 0; g.shook = 0; game.emit(r, 'e', { k: 'free', ids: ps.map(p => p.id), by: by.map(p => p.id), a: G.a, left: all(r).filter(p => p.st === 'j').length }); for (const p of ps) me(r, p, now); game.emitPhase(r); game.emitRoster(r);
+    g.pwJ = 0; g.shook = 0; game.emit(r, 'e', { k: 'free', ids: ps.map(p => p.id), by: by.map(p => p.id), a: G.a, pt: by.length ? PT.save * ps.length : 0, left: all(r).filter(p => p.st === 'j').length }); for (const p of ps) me(r, p, now); game.emitPhase(r); game.emitRoster(r);
   }
   /** 경찰이 모두 나가 버리면 덜 해 본 도둑 한 명이 경찰이 됨 */
   function deputize(r, now) {
@@ -82,7 +85,7 @@ module.exports = function createCR(ctx) {
       if (side === win && !p.away && !(p.late && now - p.late < 30000)) { p.rp += PT.win; p.wins++; } p.score += p.rp;
     }
     // 다음 판 목표를 이 반에 맞춤: 도둑이 일찍 끝냈으면 조금 많이, 시간이 모자랐으면 조금 적게 (방이 살아 있는 동안 이어짐)
-    if (why !== 'left') r.adj = Math.max(.4, Math.min(1.6, (r.adj || 1) * (why === 'goal' ? 1.03 + Math.min(.3, (g.endAt - now) / (r.cfg.time * 1000) * .6) : why === 'all' ? .88 : Math.max(.7, Math.min(.98, g.got / g.goal)) ** .6)));
+    if (why !== 'left') r.adj = Math.max(.4, Math.min(1.6, (r.adj || 1) * (why === 'goal' ? 1.02 + Math.min(.3, (g.endAt - now) / (r.cfg.time * 1000) * .8) : why === 'all' ? .86 : Math.max(.6, Math.min(.97, g.got / g.goal)) ** .75)));
     g.sum = { round: g.round, why, win, got: g.got, goal: g.goal, cops: ps.filter(p => p.st === 'c').map(p => p.id), free: ps.filter(free).map(p => p.id), jail: ps.filter(p => p.st === 'j' || p.st === 't').map(p => p.id), n: ps.length, top: ps.slice().sort((a, b) => b.rp - a.rp).slice(0, 3).map(p => ({ id: p.id, pt: p.rp })), pts: ps.map(p => [p.id, p.rp]) };
     r.phase = 'break'; g.nextAt = now + BREAK_MS; game.emitPhase(r); game.emitRoster(r);
   }
@@ -96,27 +99,28 @@ module.exports = function createCR(ctx) {
   }
   function smoke(r, p, now) { const g = r.g; if (r.phase !== 'play' || g.sub === 'tut' || !free(p) || p.smokes < 1) return false; p.smokes--; g.fog.push({ x: p.x, z: p.z, end: now + V.smokeMs }); game.emit(r, 'e', { k: 'smoke', id: p.id, x: +p.x.toFixed(2), y: +p.z.toFixed(2), ms: V.smokeMs }); me(r, p, now); return true; }
 
-  /* ── 봇 ── 도둑: 보석 나르기·도망·구하기·연막, 경찰: 나눠서 쫓기(보석 든 도둑 먼저)·순찰·호루라기. 경찰 봇은 본 것만 앎 */
-  function maps(r, now) { const g = r.g, F = g.F; if (now < F.at) return F; F.at = now + 300; F.c = g.w.field(all(r).filter(p => cop(p))); if (!F.gate) F.gate = g.w.field(C.GATES.map(q => C.out(q.a, V.jailR + V.resR * .6))); return F; }
+  /* ── 봇 ── 도둑: 보석 나르기·도망·구하기·연막, 경찰: 나눠서 쫓기(보석 든 도둑 먼저)·순찰·호루라기. 경찰 봇은 본 것만 앎. 사람보다 잘하지 않게 (숫자는 위의 BOT) */
+  function maps(r, now) { const g = r.g, F = g.F; if (now < F.at) return F; F.at = now + 300; F.c = g.w.field(all(r).filter(p => cop(p)), 110); if (!F.gate) F.gate = g.w.field(C.GATES.map(q => C.out(q.a, V.jailR + V.resR * .6))); return F; }
   const way = (r, o) => o.f || (o.f = r.g.w.field([o]));   // 안 움직이는 것(보석·아지트·순찰 자리)까지의 거리표는 한 번만
-  function sees(r, c, q, now) { const g = r.g, d = dist(c, q); if ((g.seen.get(q.id) || 0) > now) return true; return d < 7 || (d < V.see * (q.jw >= 0 ? 1.4 : 1) && g.w.line(c.x, c.z, q.x, q.z)); }
+  function sees(r, c, q, now) { const g = r.g, d = dist(c, q); if ((g.seen.get(q.id) || 0) > now) return true; return d < BOT.feel || (d < BOT.see * (q.jw >= 0 ? 1.4 : 1) && g.w.line(c.x, c.z, q.x, q.z)); }
   /** 경찰 봇끼리 나눠 쫓기 */
   function assign(r, now) {
     const g = r.g, F = g.F; if (now < F.ass) return; F.ass = now + 400; const ts = all(r).filter(p => free(p) && now > p.safe - 600 && !misty(g, p, now)), load = new Map(), L = [];
     for (const c of all(r)) if (c.bot && cop(c)) { const o = ts.filter(q => sees(r, c, q, now)).map(q => ({ q, v: dist(c, q) * (q.jw >= 0 ? .55 : 1) * (c.ai && c.ai.tg === q.id ? .75 : 1) })).sort((a, b) => a.v - b.v); if (c.ai && !o.length) { if (c.ai.tg) { const q = r.players.get(c.ai.tg); if (q && free(q)) c.ai.sp = { x: q.x, z: q.z, end: now + 9000 }; } c.ai.tg = null; } if (o.length) L.push({ c, o }); }
-    L.sort((a, b) => a.o[0].v - b.o[0].v); for (const { c, o } of L) { let b = null, bv = 1e9; for (const { q, v } of o) { const n = load.get(q.id) || 0, k = v + n * (n > 1 ? 16 : 9); if (k < bv) { bv = k; b = q; } } if (!c.ai) c.ai = { t: 0, x: 0, z: 0 }; c.ai.tg = b.id; load.set(b.id, (load.get(b.id) || 0) + 1); }
+    L.sort((a, b) => a.o[0].v - b.o[0].v); for (const { c, o } of L) { let b = null, bv = 1e9; for (const { q, v } of o) { const n = load.get(q.id) || 0, k = v + n * BOT.split; if (k < bv) { bv = k; b = q; } } if (!c.ai) c.ai = { t: 0, x: 0, z: 0 }; c.ai.tg = b.id; load.set(b.id, (load.get(b.id) || 0) + 1); }
   }
   function thinkCop(r, p, now) {
-    const g = r.g, w = g.w, ai = p.ai || (p.ai = { t: 0, x: 0, z: 0 }); if (now < ai.t) return; ai.t = now + rand(150, 340) / p.skill; if (g.sub !== 'hunt') return B.steer(p, null); assign(r, now); let s = null, m = (1.15 - p.skill) * .8; const q = ai.tg && r.players.get(ai.tg);
+    const g = r.g, w = g.w, ai = p.ai || (p.ai = { t: 0, x: 0, z: 0 }); if (now < ai.t) return; ai.t = now + rand(200, 400) / p.skill; if (g.sub !== 'hunt') return B.steer(p, null); assign(r, now); let s = null, m = (1.15 - p.skill) * .8; const q = ai.tg && r.players.get(ai.tg);
     if (q && free(q)) {
-      const d = dist(p, q); if (w.line(p.x, p.z, q.x, q.z)) { const k = Math.min(.55, d / 6) * p.skill, x = q.x + (q.vx || 0) * k - p.x, z = q.z + (q.vz || 0) * k - p.z, e = Math.hypot(x, z) || 1; s = { x: x / e, z: z / e }; if (d < 2.3 && now >= p.cd && Math.random() < p.skill * .6) dash(r, p, s.x, s.z, now); }
+      const d = dist(p, q); if (w.line(p.x, p.z, q.x, q.z)) { const k = Math.min(.55, d / 6) * p.skill, x = q.x + (q.vx || 0) * k - p.x, z = q.z + (q.vz || 0) * k - p.z, e = Math.hypot(x, z) || 1; s = { x: x / e, z: z / e }; if (d < 2.2 && now >= p.cd && Math.random() < p.skill * .5) dash(r, p, s.x, s.z, now); }
       else { let f = g.F.tg.get(q.id); if (!f || now - f.at > 500) g.F.tg.set(q.id, f = { at: now, f: w.field([q], 220) }); s = w.down(f.f, p.x, p.z); }
       for (const o of r.players.values()) if (o !== p && cop(o) && s) { const dx = p.x - o.x, dz = p.z - o.z, e = Math.hypot(dx, dz) || .01; if (e < 1.5) s = { x: s.x + dx / e * (1.5 - e) * .7, z: s.z + dz / e * (1.5 - e) * .7 }; }   // 한 줄로 뭉치지 않게
     } else {
       if (now >= p.wh && Math.random() < .2 * p.skill) whistle(r, p, now);
-      const ping = g.pings.find(q => now - q.at < 4500 && dist(p, q) < 34); if (ping && ai.pg !== ping && Math.random() < .5) { ai.pg = ping; ai.sp = { x: ping.x, z: ping.z, end: now + 11000 }; }
-      if (g.pwJ > .08 && ai.pg !== 'J' && C.fromJail(p.x, p.z) < 26 && Math.random() < .5 * p.skill) { ai.pg = 'J'; ai.sp = Object.assign(C.out(C.GATES[0].a, V.jailR + 1.4), { end: now + 6000 }); }
-      if (!ai.sp || now > ai.sp.end || dist(p, ai.sp) < 2.4) { const L = g.ok.map(i => C.SPOTS[i]), cs = all(r).filter(o => o !== p && cop(o)), z = pick(L.map(o => ({ o, v: Math.abs(dist(p, o) - 20) - Math.min(24, ...cs.map(c => dist(c, o))) + (C.fromJail(o.x, o.z) < 14 ? 12 : 0) + rand(0, 16) })).sort((a, b) => a.v - b.v).slice(0, 3)).o, [x, y] = w.free(z.x, z.z); ai.sp = { x, z: y, end: now + 16000 }; if (ai.pg === 'J') ai.pg = null; }
+      const ping = g.pings.find(q => now - q.at < 4500 && dist(p, q) < 34); if (ping && ai.pq !== ping && (ai.pq = ping) && Math.random() < BOT.heed) { ai.pg = ping; ai.sp = { x: ping.x, z: ping.z, end: now + 11000 }; }
+      if (g.pwJ > .08 && ai.sk !== g.shook && C.fromJail(p.x, p.z) < 30 && (ai.sk = g.shook) && Math.random() < BOT.heed) { ai.pg = 'J'; ai.sp = Object.assign(C.out(C.GATES[0].a, V.jailR + 1.4), { end: now + 6000 }); }
+      if (!ai.sp || now > ai.sp.end || dist(p, ai.sp) < 2.4) { const L = g.ok.map(i => C.SPOTS[i]), cs = all(r).filter(o => o !== p && cop(o)), t = Math.random() < BOT.hint && all(r).filter(free).sort((a, b) => dist(p, a) - dist(p, b))[0], z = t ? L.slice().sort((a, b) => dist(a, t) - dist(b, t))[0] : pick(L.map(o => ({ o, v: Math.abs(dist(p, o) - 20) - Math.min(24, ...cs.map(c => dist(c, o))) + (C.fromJail(o.x, o.z) < 14 ? 12 : 0) + rand(0, 16) })).sort((a, b) => a.v - b.v).slice(0, 3)).o, [x, y] = w.free(z.x, z.z); ai.sp = { x, z: y, end: now + (t ? 6000 : 16000) };   // 절반은 폰이 사람에게 알려 주는 것처럼 가장 가까운 도둑이 있는 「동네 자리」로
+        if (ai.pg === 'J') ai.pg = null; }
       s = w.down(way(r, ai.sp), p.x, p.z);
     }
     B.steer(p, s, m);
@@ -124,14 +128,15 @@ module.exports = function createCR(ctx) {
   function thinkThief(r, p, now) {
     const g = r.g, w = g.w, ai = p.ai || (p.ai = { t: 0, x: 0, z: 0, go: null, till: 0 }); if (now < ai.t) return; ai.t = now + rand(150, 360) / p.skill;
     if (p.st === 'j') { if (g.shook) p.tapE = Math.max(p.tapE, .5 * p.skill + .3); ai.t = now + rand(500, 1500); return B.steer(p, Math.random() < .4 ? null : { x: rand(-1, 1), z: rand(-1, 1) }, 0); }
-    const F = maps(r, now), awake = g.sub === 'hunt', cd = awake ? w.at(F.c, p.x, p.z) : 99, jail = all(r).filter(q => q.st === 'j').length; let s = null, m = (1.15 - p.skill) * .8;
-    const others = all(r).filter(q => q !== p && q.bot && free(q) && q.ai && q.ai.go), busy = (k, i) => others.filter(q => q.ai.go.k === k && q.ai.go.i === i).length, danger = (o) => (awake ? Math.max(0, 16 - w.at(F.c, o.x, o.z)) : 0);
+    const F = maps(r, now), awake = g.sub === 'hunt', jail = all(r).filter(q => q.st === 'j').length; let cd = awake ? w.at(F.c, p.x, p.z) : 99, s = null, m = (1.15 - p.skill) * .8;
+    if (cd < 12 && cd > 3 && now > (ai.saw || 0)) { if (Math.random() < BOT.wary) ai.saw = now + 2500; else cd = 99; }   // 사람처럼, 다가오는 경찰을 바로는 못 알아챔(코앞이면 앎)
+    const others = all(r).filter(q => q !== p && q.bot && free(q) && q.ai && q.ai.go), busy = (k, i) => others.filter(q => q.ai.go.k === k && q.ai.go.i === i).length, danger = (o) => (awake ? Math.max(0, 16 - w.at(F.c, o.x, o.z)) * BOT.risk : 0);
     // 할 일 고르기: 나르기 > 구하기 · 줍기 · 보석
     const gone = !ai.go || now > ai.till || (ai.go.k === 'j' && (!g.jw[ai.go.i] || g.jw[ai.go.i] !== ai.go.o || ai.go.o.st === 1)) || (ai.go.k === 's' && !jail) || (p.jw >= 0) !== (ai.go.k === 'd');
     if (gone) {
       const L = []; ai.till = now + rand(2500, 5000);
       if (p.jw >= 0) g.dens.forEach((o, i) => L.push({ k: 'd', i, o, v: w.at(way(r, o), p.x, p.z) + danger(o) * 1.4 + (ai.go && ai.go.k === 'd' && ai.go.i === i ? -5 : 0) }));
-      else { g.jw.forEach((o, i) => { if (o.st !== 1) L.push({ k: 'j', i, o, v: (w.at(way(r, o), p.x, p.z) + 3) * rand(.7, 1.35) * (o.st === 2 ? .8 : 1) + busy('j', i) * 14 + danger(o) * .9 }); }); if (jail) L.push({ k: 's', i: 0, o: { x: C.JAIL.x, z: C.JAIL.z }, v: (w.at(F.gate, p.x, p.z) + 7) * rand(.7, 1.3) - Math.min(4, jail) * 4.5 + Math.max(0, busy('s', 0) - (jail > 4 ? 1 : 0)) * 14 + (awake ? Math.max(0, 15 - w.at(F.c, C.GATES[0].x, C.GATES[0].z + 2)) * 1.1 : 0) }); }
+      else { g.jw.forEach((o, i) => { if (o.st !== 1) L.push({ k: 'j', i, o, v: (w.at(way(r, o), p.x, p.z) + 3) * rand(.7, 1.35) * (o.st === 2 ? .8 : 1) + busy('j', i) * BOT.share + danger(o) * .9 }); }); if (jail) L.push({ k: 's', i: 0, o: { x: C.JAIL.x, z: C.JAIL.z }, v: (w.at(F.gate, p.x, p.z) + 7) * rand(.7, 1.3) - Math.min(4, jail) * 4.5 + Math.max(0, busy('s', 0) - (jail > 4 ? 1 : 0)) * 14 + (awake ? Math.max(0, 15 - w.at(F.c, C.GATES[0].x, C.GATES[0].z + 2)) * 1.1 : 0) }); }
       ai.go = L.sort((a, b) => a.v - b.v)[0] || null;
     }
     const T = ai.go, goal = !T ? null : T.k === 's' ? F.gate : way(r, T.o), gd = goal ? w.at(goal, p.x, p.z) : 99, safe = now < p.safe - 500;
@@ -177,7 +182,7 @@ module.exports = function createCR(ctx) {
     g.by = js.length ? fs.filter(p => C.fromJail(p.x, p.z) < V.jailR + V.resR && p.st === 'h') : [];
     if (g.by.length) {
       g.knock = Math.min(1, js.reduce((a, p) => a + p.tapE, 0) / Math.max(1, js.length * .5)); if (!g.shook) { g.shook = now; game.emit(r, 'e', { k: 'shake', by: g.by.map(p => p.id), n: js.length }); }
-      g.pwJ += ms / V.breakMs * (1 + V.more * Math.min(2, g.by.length - 1)) * (1 + V.knock * g.knock); if (g.pwJ >= 1) open(r, js.slice().sort((a, b) => a.jailAt - b.jailAt).slice(0, V.freeN), g.by, now);
+      g.pwJ += ms / C.breakMs(ps.filter(thief).length) * (1 + V.more * Math.min(2, g.by.length - 1)) * (1 + V.knock * g.knock); if (g.pwJ >= 1) open(r, js.slice().sort((a, b) => a.jailAt - b.jailAt).slice(0, V.freeN), g.by, now);
     } else { g.pwJ = Math.max(0, g.pwJ - dt * .5); g.knock = 0; if (!g.pwJ) g.shook = 0; }
 
     if (changed) { game.emitRoster(r); game.emitPhase(r); }
@@ -191,7 +196,7 @@ module.exports = function createCR(ctx) {
 
   const game = makeGame(ctx, {
     kind: 'cr', name: '경찰과 도둑 (맛보기)', readyMs: 3600,
-    cfg(c) { const t = +c.time, n = +c.rounds; return { time: [150, 180, 210].includes(t) ? t : 180, rounds: [1, 2, 3].includes(n) ? n : 3, tut: B.tut.cfg(c.tut) }; },
+    cfg(c) { const t = +c.time, n = +c.rounds; return { time: [150, 180, 210].includes(t) ? t : 180, rounds: [1, 2, 3].includes(n) ? n : 3, size: C.SIZES.includes(c.size) ? c.size : 'auto', tut: B.tut.cfg(c.tut) }; },
     label: (res) => `${res.rounds}판`,
     initPlayer(r, p, late) {
       Object.assign(p, B.body(), { score: 0, jewels: 0, saves: 0, catches: 0, spots: 0, nears: 0, rolls: 0, wins: 0, life: 0, cops: 0 }); fresh(p);
@@ -202,7 +207,7 @@ module.exports = function createCR(ctx) {
     pub: (p) => ({ st: p.st, score: p.score, jewels: p.jewels, saves: p.saves, catches: p.catches, away: !!p.away }),
     phaseExtra(r) {
       const g = r.g, now = Date.now(), ps = all(r), live = r.phase === 'play' && g.sub !== 'tut' && !!g.jw;
-      return { round: g.round || 0, rounds: r.cfg.rounds, sub: g.sub || '', tut: B.tut.pub(r, now), zone: g.zone || C.zone(ps.filter(here).length), left: live ? Math.max(0, g.endAt - now) : 0, revealIn: g.sub === 'hide' ? Math.max(0, g.goAt - now) : 0, rush: RUSH,
+      return { round: g.round || 0, rounds: r.cfg.rounds, sub: g.sub || '', tut: B.tut.pub(r, now), zone: g.zone || C.zone(ps.filter(here).length, r.cfg.size), left: live ? Math.max(0, g.endAt - now) : 0, revealIn: g.sub === 'hide' ? Math.max(0, g.goAt - now) : 0, rush: RUSH,
         got: g.got || 0, goal: g.goal || 0, jw: (g.jw || []).map(j => [+j.x.toFixed(2), +j.z.toFixed(2), j.c, j.st, j.by || '', j.i]), den: (g.den || []), dens: (g.dens || []).map(o => [+o.x.toFixed(2), +o.z.toFixed(2)]),
         n: { c: ps.filter(cop).length, h: ps.filter(free).length, j: ps.filter(p => !p.away && (p.st === 'j' || p.st === 't')).length }, sum: r.phase === 'break' ? g.sum : null, nextIn: r.phase === 'break' ? Math.max(0, g.nextAt - now) : 0 };
     },
