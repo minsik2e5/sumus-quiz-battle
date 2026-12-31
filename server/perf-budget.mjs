@@ -49,6 +49,8 @@ export const STATE_BUDGET_KB = {
                             //   쓸 때마다 200줄 넘으면 앞에서 자르고, 시작할 때도 자른다. 비밀번호 같은 비밀 값은 넣지 않는다.
   moveRequests: 50,         // V13.275 예비중1 → 중1 옮기기 요청(server/move-requests.mjs): 학생마다 한 줄 · 모두 120줄까지(한 줄 약 0.3KB, 다 차도 약 40KB).
                             //   승인하면 지움 · 돌려보낸 줄은 14일 뒤(자리가 모자라면 오래된 것부터) 지움 · 옮겨지거나 지워진 학생 줄도 지움. 쓸 때마다 · 시작할 때 정리.
+  studentNotes: 500,        // V13.277 학생 메모(선생님끼리만, server/student-notes.mjs) { 학생 id: [{ id, at, by, name, text, eat?, ename? }] }: 한 학생에 최근 10개 · 하나에 200자
+                            //   (하나 많아야 약 0.35KB, 90명이 다 차도 약 320KB). 쓸 때 10개 넘으면 오래된 것부터 빠지고, 학생 계정을 지우면 같이 지운다. 글은 자동으로 지우지 않는다.
   storageAutoTrim: 10,
   sessionArchive: 2,        // V13.216 옮기기 기록(마지막 차례 · 합계만).
   autoclean: 5,             // V13.244 자동 정리 내역(server/autoclean.mjs): 최근 20줄 { at, d: [{ k, n, kb, t }] } + 합계(한 줄 약 0.1~0.2KB, 20줄 고정).
@@ -106,7 +108,10 @@ export const RESPONSE_BUDGET_KB = {
   teacher_todo: 60,
   // V13.260 GET /api/teacher/student-card/:id: 학생 상세 창 한 명(숫자 · 요일 막대 · 최근 3건 · 활동 30줄 · 최근 연습/시험 5개 · 시험범위 정복).
   // 학생 표는 새 요청 없이 위 teacher_overview의 학생 칸(코인 칸 하나 더, 학생마다 약 0.01KB)을 쓴다. 상태에 저장하지 않는다.
+  // V13.277 여기에 그 학생의 메모(최근 10개 × 200자, 약 3KB)가 더 실린다.
   teacher_student_card: 20,
+  // V13.277 GET /api/teacher/handover/:id: 인계 카드 한 명(진도 8줄 · 틀리는 단어 12개 · 시험 6줄 · 메모 10개). 상태에 저장하지 않는다. 반 전체는 화면이 한 명씩 차례로 받는다.
+  teacher_handover: 12,
   // V13.261 결과 메뉴(server/teacher-results.mjs). 상태에 저장하지 않는 1분 캐시(선생님마다, 50개 상한) · 새 데이터 묶음 없음.
   //   GET /api/teacher/results: 왼쪽 목록(이번 주 · 지난주, 60줄 상한, 한 줄 약 0.25KB)
   //   GET /api/teacher/results/:id: 고른 시험 한 개(응시 · 평균 · 반 평균 흐름 6점 · 많이 틀린 단어 8개 · 결과표 120줄 상한, 한 줄 약 0.2KB)
