@@ -86,7 +86,7 @@ export async function runScreenChoiceChecks(assert, expectStatus) {
       // 고른 안의 모양 파일은 다른 화면에서도 켜져 있으므로, 이름이 앱의 다른 모양과 겹치면 안 된다(펫 도감 .pb-card와 겹친 적이 있다).
       const own = f => new Set([...source('../public/' + f).replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/\.((?:pga|pgb|sc)-[a-z0-9-]+|[a-z]+-[a-z0-9-]+)(?=[^{}]*\{)/g)].map(m => m[1]));
       const rest = readdirSync(new URL('../public/', import.meta.url)).filter(f => /^v\d+\.css$/.test(f) && f !== 'v13272.css').map(f => source('../public/' + f)).join('\n');
-      const clash = ['screens/play-a.css', 'screens/play-b.css', 'v13272.css'].flatMap(f => [...own(f)].filter(c => /^(?:pga|pgb|sc)-/.test(c) ? new RegExp(`\\.${c}(?![\\w-])`).test(rest) : !['study-hub-arrow', 'yl-cta'].includes(c)).map(c => `${f} .${c}`));
+      const clash = ['screens/play-a.css', 'screens/play-b.css', 'v13272.css'].flatMap(f => [...own(f)].filter(c => /^(?:pga|pgb|sc)-/.test(c) ? new RegExp(`\\.${c}(?![\\w-])`).test(rest) : !['study-hub-arrow', 'yl-cta', 'pwa-install-hint'].includes(c)).map(c => `${f} .${c}`));
       assert(!clash.length, 'V13.272 화면 고르기 · A · B의 모양 이름은 앱의 다른 화면과 겹치지 않는다: ' + clash.join(', '));
     }
     assert(source('../public/v13272.css').includes('body:has(.sc-sheet) .pwa-install-hint{display:none}') && source('../public/modules/screen-choice.js').includes('sc-sheet'), 'V13.272 앱 설치 안내가 처음 묻는 창의 단추를 가리지 않는다');
