@@ -36,6 +36,28 @@ export async function runArenaArtChecks(assert) {
   const base = stage.slice(stage.indexOf('function paintBase()'), stage.indexOf('// 2) 판: 그림자'));
   assert(base.includes('const box = floorBox(floorKey);') && base.includes('if (art?.ok && box)') && base.includes('g.scale(i ? -1 : 1, j ? -1 : 1)') && base.includes('art.asked = true;') && base.includes('art.wait.push(again); setTimeout(() => { art.late = true; if (!art.ok) again(); }, 300);') && base.includes('was.key === floorKey && was.u === U && was.c.width >= floor.width'), 'V13.283 바닥 그림은 구울 때 한 번만 그리고(가장자리는 뒤집어 이음), 0.3초 안에 안 오거나 못 받으면 코드 바닥, 품질만 내려가면 구워 둔 것을 줄여 쓴다');
 
+  // 바닥 그림이 제때 · 늦게 · 아예 안 와도 paintBase가 자기를 되풀이해 부르지 않는다(전체 주소로 다시 기다리면 끝없이 부르던 문제).
+  {
+    const src = stage.slice(stage.indexOf('  function paintBase()'), stage.indexOf('  // 바닥 그림 + 자국을 바닥 층 캔버스에 합친다'));
+    const run = (when, first = false) => {
+      const g = new Proxy({}, { get: (t, k) => t[k] ?? (/Gradient$/.test(String(k)) ? () => ({ addColorStop() {} }) : () => {}), set: (t, k, v) => { t[k] = v; return true; } });
+      const entry = { img: {}, ok: first, wait: [] }, timers = [], log = { paints: 0, composes: 0, waits: 0 };
+      const push = entry.wait.push; entry.wait.push = (...f) => { log.waits++; return push.apply(entry.wait, f); };
+      const env = { floor: { width: 100, height: 100 }, baked: null, baseC: null, floorKey: '', groundDirty: 0, fs: 1, U: 6, PX: 0, PY: 0, dead: false, TAU: Math.PI * 2, VIEW: { tilt: .85 }, field: { style: {} }, host: { floor: () => { if (++log.paints > 50) throw new Error('되풀이'); return 'plaza'; } },
+        mk: (w, h) => ({ width: w, height: h, getContext: () => g }), ARENA_ART, floorImage: () => entry, floorBox: mod.floorBox, FLOOR_ART: mod.FLOOR_ART, composeGround: () => log.composes++, setTimeout: f => timers.push(f), performance, Math };
+      const scope = new Proxy(env, { has: (t, k) => typeof k === 'string' && !['Object', 'undefined'].includes(k), get: (t, k) => k === Symbol.unscopables ? undefined : k in t ? t[k] : k === 'FLOOR_PAD' || k === 'FLOORS' ? tables[k] : globalThis[k] ?? (() => {}), set: (t, k, v) => { t[k] = v; return true; } });
+      new Function('scope', `with (scope) { ${src.replace('function paintBase()', 'paintBase = function ()')} }`)(scope);
+      const arrive = () => { entry.ok = true; for (const f of entry.wait.splice(0)) f(); }, tick = () => { for (const f of timers.splice(0)) f(); };
+      env.paintBase(); env.paintBase();
+      if (when === 'soon') { arrive(); tick(); } else if (when === 'late') { tick(); arrive(); } else if (when === 'never') { entry.bad = true; entry.wait.length = 0; tick(); }
+      return { ...log, art: env.baked?.key === 'plaza' };
+    };
+    const grab = name => { const i = stage.search(new RegExp(`(export )?const ${name} = \\{`)), j = stage.indexOf('{', i); let d = 0, k = j; do { d += stage[k] === '{' ? 1 : stage[k] === '}' ? -1 : 0; k++; } while (d); return new Function(`return (${stage.slice(j, k)})`)(); };
+    const tables = { FLOOR_PAD: grab('FLOOR_PAD'), FLOORS: grab('FLOORS') };
+    const ready = run('ready', true), soon = run('soon'), late = run('late'), never = run('never');
+    assert(ready.waits === 0 && ready.art && soon.waits === 1 && soon.paints === 3 && soon.art && late.waits === 1 && late.paints === 4 && late.art && never.paints === 3 && !never.art,
+      'V13.283 바닥 그림이 제때 · 0.3초 뒤에 · 아예 안 와도 바닥은 정해진 횟수만 그리고 끝없이 되풀이하지 않는다');
+  }
   assert(art.includes('.then(b => createImageBitmap(b))') && stage.includes('artBitmap(src)') && stage.includes("if (typeof createImageBitmap !== 'function') return image(src);") && stage.includes('for (const e of imgs.values()) e.img?.close?.();'), 'V13.283 바닥 그림은 다른 스레드에서 풀고, 판이 끝나면 메모리를 돌려준다');
 
   assert(stage.includes('const part = composed === baseC; composed = baseC;') && stage.includes('gctx.rect(px(PX - 8 * U), px(PY - 8 * ty), px(116 * U), px(116 * ty)); gctx.clip();'), 'V13.283 자국을 합칠 때는 경기장 부분만 다시 칠한다(둘레 여백은 처음 한 번)');
