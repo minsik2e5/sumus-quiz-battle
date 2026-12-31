@@ -47,6 +47,8 @@ const BOOK = {
     },
   },
 };
+/** 도움말마다 어느 편 것인지: run 쫓기는 편 · chase 쫓는 편. 안 적힌 것은 모두에게 */
+const SIDE = { zt: { run: ['switch', 'next', 'bright', 'near', 'close', 'antidote', 'bus', 'last'], chase: ['dark', 'prey', 'miss', 'block', 'king'] }, cr: { run: ['jewel', 'carry', 'smoke', 'close', 'near', 'rescue'], chase: ['whistle', 'camp', 'blink', 'guard', 'prey', 'miss'] } };
 const YAY = ['잘했어요!', '좋아요!', '최고예요!', '완벽해요!', '멋져요!'];
 
 /* ════════ 그림(SVG): 손가락과 따라 하기 그림 ════════ */
@@ -326,15 +328,29 @@ export function tutPlay(K, G) {
   /** 역할 카드나 「좀비다!」 같은 큰 글자가 떠 있는 동안에는 도움말이 기다림 */
   const busy = () => { const f = document.querySelector('#pkFx'); return !!document.querySelector('#tutR') || !!(f && f.textContent && +getComputedStyle(f).opacity > .05); };
   function hint(name, text) { const h = text || C.hint[name]; if (!h || mode || seen.has('h:' + name)) return false; if (que.some(x => x[0] === name)) return false; que.push([name, h]); if (!hT) pump(); return true; }
-  function pump() { const n = que.shift(); if (!n) { hT = 0; return; } if (busy()) { que.unshift(n); hT = setTimeout(pump, 500); return; } once('h:' + n[0]); if (!hb) hb = $$('<div id="tutT" role="status"></div>'); if (hb.parentNode !== over) over.append(hb); hb.innerHTML = `<span>${n[1]}</span>`; hb.className = 'on'; cur = n; snd('hint'); hT = setTimeout(() => { hb.className = ''; cur = null; hT = setTimeout(pump, 500); }, 3600); }
+  /** 기다리는 사이 편이 바뀌었으면(잡혀서 좀비가 됨 · 새 경찰) 이제 안 맞는 도움말은 버림 */
+  const stale = (k) => { const w = SIDE[kind], c = me.st === 'z' || me.st === 'c' || me.st === 't'; return (c && w.run.includes(k)) || (me.st === 'h' && w.chase.includes(k)); };
+  function pump() { let n = que.shift(); while (n && stale(n[0])) n = que.shift(); if (!n) { hT = 0; return; } if (busy()) { que.unshift(n); hT = setTimeout(pump, 500); return; } once('h:' + n[0]); if (!hb) hb = $$('<div id="tutT" role="status"></div>'); if (hb.parentNode !== over) over.append(hb); hb.innerHTML = `<span>${n[1]}</span>`; hb.className = 'on'; cur = n; snd('hint'); hT = setTimeout(() => { hb.className = ''; cur = null; hT = setTimeout(pump, 500); }, 3600); }
   function yieldHint() { if (!cur || !busy()) return; que.unshift(cur); cur = null; hb.className = ''; clearTimeout(hT); hT = setTimeout(pump, 700); }
+
+  /** 내가 변할 때: 화면 가장자리에서 연두 젤리가 밀려왔다가 물러남. 게임 글자·지도 아래에 깔림(글자와 진동은 게임이 냄) */
+  function drips(L, cls) {   // 아래로 늘어지는 방울들. 바닥 쪽은 같은 그림을 뒤집어 씀
+    const w = 400 / L.length; let p = 'M0-60L0 20'; L.forEach((h, k) => { const x = k * w; p += `C${x + w * .16} 22 ${x + w * .2} ${h * .5} ${x + w * .22} ${h * .72}C${x + w * .22} ${h + 9} ${x + w * .78} ${h + 9} ${x + w * .78} ${h * .72}C${x + w * .8} ${h * .5} ${x + w * .84} 22 ${x + w} 20`; }); p += 'L400-60Z';
+    return `<svg class="${cls}" viewBox="0 0 400 130" preserveAspectRatio="none"><path d="${p}" fill="#3f9a10"/><path d="${p}" fill="url(#tjg)" transform="translate(0 -7)"/>${L.map((h, k) => `<ellipse cx="${k * w + w * .4}" cy="${h * .62}" rx="${w * .07}" ry="${Math.max(4, h * .13)}" fill="#fff" opacity=".75"/>`).join('')}</svg>`;
+  }
+  let goo = null;
+  function jelly() {
+    if (goo) goo.remove(); const j = goo = $$(`<div id="tutJ"><svg width="0" height="0"><defs><linearGradient id="tjg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#6fdc22"/><stop offset="1" stop-color="#b6f94e"/></linearGradient></defs></svg><i class="l"></i><i class="r"></i>${drips([62, 96, 44, 78, 52, 108, 58], 't')}${drips([74, 48, 100, 40, 66, 92, 54], 'b')}</div>`);
+    K.$('#edge').after(j); setTimeout(() => j.remove(), 2100);
+  }
 
   K.card = role; K.hint = hint;
   return window.TUT = K.use({
+    e(d) { if (d.k === 'bite' && d.id === K.my()) jelly(); }, jelly,
     me(d) { hid = !!d.z; },
     /** 판이 시작됐는데 게임이 역할 카드를 안 띄웠으면(소식 순서가 어긋난 때) 대신 띄움 */
     round(p, t, again) { carded = 0; if (kind === 'zt' && !again && p.sub === 'hide') setTimeout(() => { if (!carded && P && P.phase === 'play' && P.sub === 'hide' && me.st === 'h') role({ role: hid ? 'hidden' : 'human' }); }, 1300); return null; },
     phase, frame, dash() { dashed = 1; return null; }, guide: () => lead, hud: () => ({ role: '연습', say: '', left: K.tut.left - now() }), marks: () => (mode ? marks : null), draw(X) { if (late) late(X); return null; }, get mode() { return mode; }, get step() { return st && !st.end ? st.k : ''; }, get i() { return i; }, get target() { return st && !st.end ? (st.k === 'look' ? { a: st.a } : st.p) : null; },
   });
 }
-export { BOOK, STEP, demo };
+export { BOOK, STEP, SIDE, demo };

@@ -16,7 +16,7 @@ export function townHost(G) {
 
   const K = {
     kind: G.kind, S, V, cam, view, tut, nm, esc, mmss, turn, clamp, $, feed, tip, cut, near,
-    get E() { return E; }, get X() { return X; }, get M() { return M; }, get W() { return W; }, get lv() { return lv; }, get ready() { return !!(E && W); }, get round() { return round; }, high, hid, aim, seat, get front() { return LOB; },
+    get E() { return E; }, get X() { return X; }, get M() { return M; }, get W() { return W; }, get lv() { return lv; }, get ready() { return !!(E && W); }, get round() { return round; }, high, hid, side, aim, seat, get front() { return LOB; },
     P: () => HK.phase, shake() { shake = now(); }, fx(id, k, ms) { const w = E && E.who.get(id); if (w) w.fx = { k, t: now(), ms }; }, puff: (...a) => X && X.puff(...a),
     blink(at, t) { if (!at) return 0; const u = (t - at) / 1000; return u < 1 ? (Math.sin(u * 40) > .2 - u ? 1 : 0) : 1; },
     names: (a, n = 6) => a.slice(0, n).map(i => esc(nm(i))).join(', ') + (a.length > n ? ` 외 ${a.length - n}명` : ''),
@@ -63,13 +63,15 @@ export function townHost(G) {
   function high(x, z) { const g = M.grid, i = Math.floor((x - g.x) / g.s), j = Math.floor((z - g.z) / g.s); return i < 0 || j < 0 || i >= g.w || j >= g.h ? 0 : HH[j * g.w + i]; }
   /** (x, z) 를 볼 때 건물에 가리는 정도 0~1: 가운데와 양옆 세 줄로 봄. 카메라 바로 앞 건물은 화면을 크게 가리므로 더 셈 */
   function hid(x, z, a, el, D) { const s = Math.sin(a), k = Math.cos(a), cx = s * Math.cos(el) * D, cz = k * Math.cos(el) * D, cy = Math.sin(el) * D; let c = 0; for (const o of [0, -1, 1]) for (let i = 1; i <= 12; i++) { const u = i / 12, w = o * (1.7 + u * .5), h = high(x + cx * u + k * w, z + cz * u - s * w); if (h > .5 + cy * u + .2) c += (o ? .55 : 1) * (i > 9 ? 2.2 : 1); } return c / 12; }
+  /** 카메라와 (x, z) 사이 양옆이 얼마나 막혔는지 0~1: 화면 가장자리에 크게 걸리는 건물. 길 쪽(트인 쪽)을 먼저 고르게 하는 값 */
+  function side(x, z, a, el, D) { const s = Math.sin(a), k = Math.cos(a), cx = s * Math.cos(el) * D, cz = k * Math.cos(el) * D, cy = Math.sin(el) * D; let c = 0; for (const o of [-1, 1]) for (const [u, w] of [[.3, 5.2], [.5, 4.2], [.7, 3.2], [.85, 2.6], [1, 2.4]]) if (high(x + cx * u + k * w * o, z + cz * u - s * w * o) > .5 + cy * u) c += u; return c / 6.7; }
   let hole = [];   // 지금 꼭 보여야 하는 자리(한둘) → 가린 건물을 둥글게 뚫음
   /** 화면이 지금 보는 사람이 dist 안에서 쫓기고 있는지 */
   function near(dist) { const e = cam.k === 'chase' && S.map.get(cam.id), z = e && S.map.get(cam.by); return !!z && Math.hypot(e.x - z.x, e.z - z.z) < dist; }
   /** 장면을 바로 바꿈. o = { k: 'look' 한 사람 가까이 · 'spot' 자리 · 'sky' 높이서 · 'chase' 추격, id, by, x, z, ms, D 거리, el 내려다보는 각, hole 뚫는 크기, cap 아래 글자 } */
   function cut(o) { const t = now(); Object.assign(cam, { id: null, by: null, D: 0, elv: 0, hole: 0, cap: '' }, o, { elv: o.el || 0, el: cam.el, till: t + (o.ms || 4000), chk: 0, cutAt: t }); }
   /** 가장 안 가리는 방향과 높이(내려다보는 각). was 에서 덜 도는 쪽, 덜 높은 쪽을 좋아함 */
-  function aim(pts, el, D, was, keep) { let b = null; for (const e of [el, el + .22, el + .46]) for (let i = 0; i < 20; i++) { const a = i / 20 * TAU; let v = 0; for (const [x, z] of pts) v += hid(x, z, a, e, D); v = v / pts.length * 5 + Math.abs(Math.atan2(Math.sin(a - was), Math.cos(a - was))) * keep + (e - el) * 1.1; if (!b || v < b.v) b = { a, e, v }; } return b; }
+  function aim(pts, el, D, was, keep) { let b = null; for (const e of [el, el + .22, el + .46]) for (let i = 0; i < 20; i++) { const a = i / 20 * TAU; let v = 0; for (const [x, z] of pts) v += hid(x, z, a, e, D) * 5 + side(x, z, a, e, D) * 1.5; v = v / pts.length + Math.abs(Math.atan2(Math.sin(a - was), Math.cos(a - was))) * keep + (e - el) * 1.1; if (!b || v < b.v) b = { a, e, v }; } return b; }
   /** 카메라를 새 각도로. 많이 돌아야 하면 TV 처럼 바로 바꿈 */
   function swing(pts, el, D, keep, hard) { const b = aim(pts, el, D, cam.want, keep), d = Math.abs(Math.atan2(Math.sin(b.a - view.a), Math.cos(b.a - view.a))); cam.want = b.a; cam.el = b.e; if (hard || d > 1.1) { view.a = b.a; view.el = b.e; } }
   /** 장면이 바뀐 순간에는 바로 새 자리로, 그 뒤로는 0.15초마다 가리는지 보고 가리면 비켜섬 */
