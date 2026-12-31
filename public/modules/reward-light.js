@@ -1,4 +1,4 @@
-// 기쁜 순간 연출의 빛 엔진(시안). 앱에 이미 있는 빛 그림(assets/arena/mat-*.webp)을 원하는 색으로 물들여 캔버스에 더하기(lighter)로 겹친다.
+// V13.279 기쁜 순간 연출의 빛 엔진. 앱에 이미 있는 빛 그림(assets/arena/mat-*.webp)을 원하는 색으로 물들여 캔버스에 더하기(lighter)로 겹친다.
 // 뒤 캔버스(넓고 부드러운 빛: 낮은 해상도)와 앞 캔버스(불꽃 · 별: 또렷하게) 한 장, 그 사이에 큰 고리 · 폭발(낮은 해상도) 한 장. 조각 상한이 있고, 긴 프레임이 이어지는 폰은 조각 수를 스스로 줄인다.
 const load = src => new Promise(r => { const i = new Image(); i.onload = () => r(i); i.onerror = () => r(null); i.src = src; });
 export const image = (() => { const m = new Map(); return src => { if (!m.has(src)) m.set(src, load(src)); return m.get(src); }; })();

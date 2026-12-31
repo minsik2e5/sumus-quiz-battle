@@ -1,9 +1,9 @@
-/* 디자인 ③ 기쁜 순간 연출 시안 2차. 글자는 앱 글꼴(SUIT 800)만, 테두리 없이. 빛은 light.js, 움직임은 reward-show.js */
+/* V13.279 기쁜 순간 연출(modules/reward-show.js) + 겹치던 글자 고침. 글자는 SUIT 800만, 테두리 없이. */
 .rw{position:fixed;inset:0;z-index:2147480000;overflow:hidden;touch-action:manipulation;user-select:none;-webkit-user-select:none;cursor:pointer;color:#fff}
 .rw-world,.rw-dim,.rw-white,.rwp-bg{position:absolute;inset:0}
 .rw-back,.rw-front{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none}
 .rw-white{background:radial-gradient(circle at 50% 45%,#fffef8 0 38%,rgba(255,240,196,.86) 66%,rgba(255,214,128,.5) 100%);opacity:0;pointer-events:none}
-.rw-sil{position:absolute;inset:0;width:100%;height:100%;opacity:0;pointer-events:none}
+.rw-sil{position:absolute;object-fit:contain;inset:0;width:100%;height:100%;opacity:0;pointer-events:none}
 .rw b,.rwh b{font-weight:800}
 .rw-kick b,.rwh-name b,.rwp-word h2 b{display:inline-block;opacity:0}
 
@@ -60,12 +60,12 @@
 .rwp-paper{padding:6.5% 7% 5%;box-sizing:border-box;border-radius:5px;background:linear-gradient(158deg,#fffefb 0,#fbf7ec 62%,#efe8d6 100%);box-shadow:0 34px 60px rgba(0,16,10,.55),0 8px 16px rgba(0,16,10,.28),inset 0 0 0 1px rgba(255,255,255,.7);color:#1f2c3a;display:flex;flex-direction:column;text-align:left}
 .rwp-paper header{display:flex;justify-content:space-between;align-items:flex-end;padding-bottom:9px;border-bottom:1.5px solid #1f2c3a}
 .rwp-paper header small{display:block;font-size:9.5px;font-weight:800;letter-spacing:.2em;color:#0b8a63}.rwp-paper header b{display:block;margin-top:2px;font-size:21px;line-height:1.2;letter-spacing:-.03em}
-.rwp-paper header .r{text-align:right;font-size:12px;line-height:1.45;color:#6c7a86;font-weight:600}.rwp-paper header em{display:block;font-style:normal;font-weight:800;color:#1f2c3a;font-size:14px}.rwp-paper header span{display:block;max-width:130px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.rwp-paper header .r{text-align:right;font-size:12px;line-height:1.45;color:var(--text-mute-cool);font-weight:600}.rwp-paper header em{display:block;font-style:normal;font-weight:800;color:#1f2c3a;font-size:14px}.rwp-paper header span{display:block;max-width:130px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 .rwp-paper ol{flex:1;margin:4px 0 0;padding:0;list-style:none;display:grid;grid-auto-rows:1fr}
 .rwp-paper li{position:relative;display:grid;grid-template-columns:28px 1.1fr 1fr;align-items:center;gap:8px;border-bottom:1px solid rgba(60,80,100,.12);font-size:14px}
-.rwp-paper li i{font-style:normal;font-weight:700;text-align:center;font-size:12.5px;color:#6c7a86}.rwp-paper li b{font-weight:700;letter-spacing:-.01em}.rwp-paper li span{color:#3c5266;font-weight:500}.rwp-paper li b,.rwp-paper li span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rwp-paper li i{font-style:normal;font-weight:700;text-align:center;font-size:12.5px;color:var(--text-mute-cool)}.rwp-paper li b{font-weight:700;letter-spacing:-.01em}.rwp-paper li span{color:#3c5266;font-weight:500}.rwp-paper li b,.rwp-paper li span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .rwp-paper li svg{position:absolute;left:-3px;top:50%;width:34px;height:34px;margin-top:-17px;overflow:visible}
-.rwp-more{margin:4px 0 0;font-size:11px;font-weight:600;color:#6c7a86;text-align:right}
+.rwp-more{margin:4px 0 0;font-size:11px;font-weight:600;color:var(--text-mute-cool);text-align:right}
 .rwp-paper path[pathLength]{fill:none;stroke:#e02a44;stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:1.02;opacity:0}
 .rwp-veil{position:absolute;inset:0;border-radius:5px;background:#fdfaf1;opacity:0}
 .rwp-score{position:absolute;left:4%;width:92%;top:24%;overflow:visible}.rwp-score .ink{stroke:url(#rwpS);stroke-width:12.5}.rwp-score .ink.line{stroke:#dc1f3f;stroke-width:6}.rwp-score .wax{stroke:rgba(255,255,255,.34);stroke-width:2.6;transform:translate(-2.4px,-2px)}.rwp-score .wax.line{stroke-width:1.2;transform:translate(0,-1.2px)}
@@ -76,3 +76,20 @@
 .rwp-pet{position:absolute;left:calc(50% - min(31vw,140px));bottom:calc(1.5% + env(safe-area-inset-bottom,0px));width:min(58vw,31dvh,260px);aspect-ratio:1;opacity:0;transform-origin:50% 94%}.rwp-pet span{position:absolute;inset:0;transform-origin:50% 94%}.rwp-pet img{width:100%;height:100%}
 .rwp-word{position:absolute;left:0;right:0;top:calc(6.5% + env(safe-area-inset-top,0px));text-align:center;pointer-events:none}.rwp-word h2{margin:0;font-size:min(52px,13.4vw);line-height:1.1;font-weight:800;letter-spacing:.06em;text-indent:.06em}.rwp-word p{margin:4px 0 0;font-size:16px;font-weight:600;color:rgba(255,255,255,.82);opacity:0}
 .rw-perfect.still :is(.rwp-word b,.rwp-word p,.rwp-stamp,.rwp-paper path,.rwp-pet){opacity:1}.rw-perfect.still .rwp-veil{opacity:.86}
+
+/* ④ 진화: 부화와 같은 틀, 배경은 들판 */
+.rwe .rwh-bg.night{background-image:url(/assets/hunt/bg-field-night.webp)}.rwe .rwh-bg.day{background-image:url(/assets/hunt/bg-field-day.webp)}
+.rwe .rwh-vig{background:radial-gradient(circle at 50% 48%,rgba(2,10,26,.3) 0,rgba(2,10,26,.74) 55%,rgba(2,8,20,.94) 100%)}
+.rwe .rwh-stage{cursor:default}.rwe-lift{inset:-9%}.rwe-pet,.rwe-pet i{position:absolute;inset:0;transform-origin:50% 92%}.rwe-pet.from{inset:10% 10% 2%}.rwe-pet.to{opacity:0}
+.rwe-pet img{display:block;width:100%;height:100%;object-fit:contain}
+.rwe .rwh-copy{gap:18px}.rwe-go{min-width:220px;min-height:54px;border-radius:18px;font-size:17px}
+.rwe:is([data-step="charge"],[data-step="flick"]) .rwh-copy{visibility:hidden}
+.rwe.still .rwe-pet.from{opacity:0}.rwe.still .rwe-pet.to,.rwe.still .rwh-name b{opacity:1}.rwe.still .rw-sil{display:none}
+
+/* 영웅 · 전설 알: 두드리기 점이 EPIC · LEGENDARY 글자와 겹치지 않게 알 왼쪽에 세로로 */
+.etp.in-lgx .etp-dots{left:-2%;top:50%;translate:0 -50%;flex-direction:column}
+/* 신화 알 이름 리본: 이름을 리본 가운데로, MYTHIC은 왕관 위로 */
+.mx-name-kicker{position:absolute;left:0;right:0;top:-52px;margin:0;text-align:center;text-indent:.42em;font-size:20px;letter-spacing:.42em;font-weight:800;color:#6b3fd4;text-shadow:0 0 14px #fff,0 0 5px #fff}
+.mx-name b{translate:0 5px;text-shadow:0 2px 10px rgba(120,60,0,.55)}
+/* 야차전 스킬 컷인: 피해 숫자 · CRITICAL · COMBO가 스킬 이름을 덮지 않게 맨 위로(.yb-arena .fx2가 7로 눌러 두었다) */
+.yb-arena .fx2-cut{z-index:30}

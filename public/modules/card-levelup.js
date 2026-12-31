@@ -1,5 +1,5 @@
 // V13.78 레벨업 연출 (홈 파트너 카드).
-// - 같은 등급 안에서 레벨이 오르면: 카드가 톡 튀고 빛이 한 번 지나가며 "Lv.8!"
+// - 같은 등급 안에서 레벨이 오르면: 펫이 카드에서 떠올라 빛나고 새 레벨이 보여요(V13.279)
 // - 등급이 바뀌면(예: R → RR): 화면이 어두워지고 카드가 뒤집히며 새 테두리로 바뀌고, 등급
 //   도장이 찍혀요. 다음 등급까지 몇 레벨 남았는지도 보여줘요.
 // 마지막으로 본 레벨은 이 기기에 펫마다 저장해요(처음 보는 기기는 연출 없이 지금 레벨부터).
@@ -28,7 +28,7 @@ export function maybeCardLevelUp(A) {
   const from = cardTier(seen), to = cardTier(level);
   if (to.index > from.index) upgradeScene(seen, level, from, to, pet);
   // The home screen redraws once right after opening (알림 check); play after that.
-  else setTimeout(() => bump(level), 900);
+  else setTimeout(() => bump(A, seen, level, pet), 900);
 }
 
 function waitForClear(root, again) {
@@ -43,7 +43,19 @@ function waitForClear(root, again) {
   observer.observe(root, { childList: true });
 }
 
-function bump(level) {
+// V13.279 같은 등급 안의 레벨업: 펫이 카드에서 떠올라 빛나는 연출(reward-show.js). 다른 창이 떠 있으면 닫힌 뒤에 한다.
+async function bump(A, from, level, pet) {
+  const root = document.querySelector('#modal-root'), home = () => !A.screen && A.tab === 'home' && document.querySelector('#app .partner-card-v1358');
+  if (root?.children.length) { waitForClear(root, () => bump(A, from, level, pet)); return; }
+  if (open || !home()) return;
+  open = true;
+  try {
+    const { levelUpShow } = await import('./reward-show.js');
+    if (home() && !root?.children.length) await levelUpShow({ section: home(), level, from, pet, percent: Number(pet.percent || 0) });
+  } catch { floatTag(level); } finally { open = false; }
+}
+// 연출 파일을 못 받았을 때: 카드가 톡 튀고 꼬리표만.
+function floatTag(level) {
   const section = document.querySelector('#app .partner-card-v1358');
   if (!section) return;
   section.classList.remove('lv-bump'); void section.offsetWidth; section.classList.add('lv-bump');

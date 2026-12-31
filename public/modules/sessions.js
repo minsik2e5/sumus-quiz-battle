@@ -151,7 +151,7 @@ async function submitExam(auto = false) {
   $$('button,textarea', $('#app')).forEach(b => b.disabled = true);
   try {
     const result = await api(`/attempts/${x.attempt.id}/submit`, { answers: x.attempt.answers, revision: x.attempt.revision, lease: x.attempt.lease });
-    showExamResult(result);
+    showExamResult(result, true);
   } catch (err) {
     x.submitting = false;
     if (auto) {
@@ -169,11 +169,13 @@ export async function openResult(id) { const data = await api(`/attempts/${id}`)
   modal(`<span class="pill">학생 답안</span><h2>${esc(data.exam.title)}</h2><p>${data.attempt.correct} / ${data.attempt.total} 정답 · ${data.attempt.score}점</p>${data.attempt.details.map(d => `<div class="wrong-word"><span class="pill ${d.correct ? 'green' : 'red'}">${d.number}번 ${d.correct ? '정답' : '오답'}</span><p><b>${esc(d.word)}</b></p><p>${esc(d.meaning)}</p><small>학생 답안: ${esc(d.answer || '미응답')}</small></div>`).join('')}`, '시험 답안');
   } else showExamResult(data);
 }
-function showExamResult(data) {
+function showExamResult(data, fresh = false) {
   leaveSession(); if (examState) { try { localStorage.removeItem(draftKey()); } catch {} }
   A.screen = 'result'; const a = data.attempt, e = data.exam, reveal = a.score !== undefined;
   mount(`<div class="session-app"><main class="result-page"><span class="pill">${a.auto_submitted ? '시간 종료 · 자동 제출' : '제출 완료'}</span><h1>${reveal ? '실전시험을 마쳤어요.' : '답안을 제출했어요.'}</h1><p>${esc(e.title)}</p>${reveal ? `<div class="result-number">${a.score}<small>점</small></div><span class="pill ${a.score >= e.passing_score ? 'green' : ''}">${a.score >= e.passing_score ? '통과했어요' : '조금 더 연습해봐요'}</span><div class="record-stats"><div><strong>${a.correct}</strong><span>정답</span></div><div><strong>${a.total - a.correct}</strong><span>오답 · 미응답</span></div><div><strong>${a.total}</strong><span>전체 문제</span></div></div>` : `${icon('lock', 'result-lock')}<p>선생님이 결과를 공개하면<br>시험 기록에서 확인할 수 있어요.</p>`}${a.reward ? `<div class="result-reward-card exam-reward-v1370"><div><span>코인</span><strong><i class="coin-ico" aria-hidden="true"></i>+${Number(a.reward.coins || 0)}</strong></div><div><span>경험치</span><strong>+${Number(a.reward.xp || 0)}</strong></div></div>` : ''}<button class="btn ink full" data-back id="result-home">시험 목록으로</button>${reveal ? '<button class="btn full" id="result-answers">답안 확인하기</button>' : ''}<p class="quiet-note">실전시험은 푼 문제마다 경험치 ${EXAM_XP_PER_ANSWER}, 절반 이상 풀면 코인 ${EXAM_COINS}개를 받아요(시험마다 처음 한 번). 점수는 따로 기록돼요.</p><section id="result-details"></section></main></div>`);
   $('#result-home').onclick = () => leaveResult('exam');
+  // V13.279 방금 낸 시험이 만점일 때만(지난 결과를 다시 열 때는 하지 않는다).
+  if (fresh && reveal && Number(a.score) === 100) celebratePerfect({ words: (a.details || []).map(d => ({ word: d.word, answer: d.answer || d.meaning })), total: a.total, title: '실전시험', range: e.title });
   $('#result-answers')?.addEventListener('click', () => {
     $('#result-details').innerHTML = a.details.map((d, index) => `<div class="wrong-word"><span class="pill ${d.correct ? 'green' : 'red'}">${d.number}번 ${d.correct ? '정답' : '오답'}</span><p><b>${esc(d.word)}</b></p><p>${esc(d.meaning)}</p><small>내 답안: ${esc(d.answer || '미응답')}</small>${!d.correct && d.type === 'write_meaning' && d.answer ? `<button class="meaning-dispute-button" data-exam-dispute="${index}">🙋 이 답도 맞는 것 같아요</button>` : ''}</div>`).join('');
     $$('[data-exam-dispute]').forEach(button => button.addEventListener('click', async () => {
@@ -632,7 +634,12 @@ function answerImpact(feedback) {
 }
 // V13.91 a reward stamp over the score (asset list 08-9), shown once the pictures are in ART_READY.
 const resultStamp = score => artOr(score >= 100 ? 'result-perfect' : score >= 80 ? 'result-great' : score >= 60 ? 'result-good' : 'result-retry', '', 'result-stamp');
-function animateTestResult(score, perfect) {
+// V13.279 만점 연출(시험지 · 100 · 메달 · 내 펫). 끝나거나 누르면 점수 자리로 돌아온다. 그 사이 화면이 바뀌었으면 하지 않는다.
+function celebratePerfect(info) {
+  const target = $('.result-number'); if (!target) return;
+  import('./reward-show.js').then(m => { if (target.isConnected) return m.perfectShow({ student: A.data?.profile?.display_name || '', pet: A.data?.stats?.pet, target, ...info }); }).catch(() => {});
+}
+function animateTestResult(score) {
   const node = $('#practice-result-score');
   if (node) {
     const start = performance.now(), duration = 620;
@@ -644,15 +651,6 @@ function animateTestResult(score, perfect) {
     node.textContent = '0';
     requestAnimationFrame(tick);
   }
-  if (!perfect) return;
-  const host = $('.session-app');
-  if (!host) return;
-  const burst = document.createElement('div');
-  burst.className = 'perfect-impact';
-  burst.innerHTML = `<div class="perfect-impact-core">PERFECT<small>100</small></div><div class="perfect-impact-stars">${Array.from({length:12},(_,i)=>`<i style="--i:${i}">✦</i>`).join('')}</div>`;
-  host.append(burst);
-  requestAnimationFrame(() => burst.classList.add('show'));
-  setTimeout(() => burst.remove(), 1500);
 }
 let answering = false;
 
@@ -961,7 +959,10 @@ function finishPracticeView() {
     <div class="result-secondary-actions"><button class="text-button" id="practice-records">내 기록</button><button class="text-button" id="practice-home" data-back>홈으로</button></div>
     <p class="quiet-note">코인은 끝까지 풀고 정답률 ${Math.round(STUDY_COINS.min_accuracy * 100)}% 이상일 때 학습 완료·만점·꾸준함으로 쌓이고(하루 ${STUDY_COINS.cap}개까지${x.reward_event ? `, 이벤트 중에는 ${Math.floor(STUDY_COINS.cap * Number(x.reward_event.multiplier || 1))}개까지` : ''}), 경험치는 맞힌 만큼 쌓여요. 점수는 오답 복습 재정답으로 올라가지 않고, 승인된 재채점만 반영돼요.</p>
   </main></div>`);
-  if (x.run_mode === 'test' && !interrupted) animateTestResult(score, perfect);
+  if (x.run_mode === 'test' && !interrupted) {
+    if (perfect) celebratePerfect({ words: durable.map(r => ({ word: r.word, answer: r.answer || r.meaning })), total: targetCount, title: modeLabel, range: rangeText });
+    else animateTestResult(score);
+  }
   $$('[data-finish-practice-dispute]').forEach(button => button.addEventListener('click', async () => {
     button.disabled = true;
     try {

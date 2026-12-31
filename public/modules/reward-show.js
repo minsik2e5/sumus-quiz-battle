@@ -1,12 +1,12 @@
-// 디자인 ③ 기쁜 순간 연출 시안 2차(레벨업 · 부화 · 시험 만점). 앱에는 아직 들어 있지 않다.
-// 흐름은 셋 다 같다: 어두워짐 → 빛이 모임 → 하얀 실루엣 → 아주 짧은 멈춤 → 폭발 → 주인공 → 여운. 빛은 light.js, 몸짓은 Web Animations(transform · opacity).
+// V13.279 기쁜 순간 연출: 레벨업(홈) · 부화 · 진화(pet-moments) · 시험 만점(sessions). 필요할 때만 받는다(import()).
+// 흐름은 셋 다 같다: 어두워짐 → 빛이 모임 → 하얀 실루엣 → 아주 짧은 멈춤 → 폭발 → 주인공 → 여운. 빛은 reward-light.js, 몸짓은 Web Animations(transform · opacity).
 // 글자는 앱 글꼴 SUIT 800 그대로: 테두리 없이 크기 · 자간 · 빛으로만 꾸민다.
-import { petSrc, reduced } from '/modules/sudoku-show.js';
-import { noteRate } from '/modules/sudoku-rules.js';
-import { playSound, preloadSound } from '/modules/sound.js';
-import { esc } from '/modules/ui.js';
-import { PET_FORM_LEVELS, CHARACTERS } from '/modules/core.js';
-import { light, warm, silhouette, shards, image } from './light.js';
+import { petSrc, reduced } from './sudoku-show.js';
+import { noteRate } from './sudoku-rules.js';
+import { playSound, preloadSound } from './sound.js';
+import { esc } from './ui.js';
+import { PET_FORM_LEVELS, PET_FORMS, CHARACTERS } from './core.js';
+import { light, warm, silhouette, shards, image } from './reward-light.js';
 
 const OUT = 'cubic-bezier(.16,.84,.3,1)', INOUT = 'cubic-bezier(.6,0,.2,1)', GOLD = '#ffc64d', WARM = '#ff9a3d', MINT = '#4fe3b0', PALE = '#fff1c2';
 const SPARK = ['streak', 'star'];
@@ -161,8 +161,64 @@ export function hatchShow(body, key, name, onHatched) {
     msg.textContent = ''; d.at(still ? 0 : 240, open); opening = true;
   };
   box.addEventListener('click', e => { if (e.target.closest('.rwh-auto')) { e.target.closest('.rwh-auto').disabled = true; const step = () => { if (!opening && !done) { tap(); if (!opening) d.at(620, step); } }; step(); return; } if (opening || e.target.closest('.rwh-stage')) tap(); });
+  setTimeout(() => stage.focus({ preventScroll: true }), 60);
   stage.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); tap(); } });
-  const watch = new MutationObserver(() => { if (!box.isConnected) { watch.disconnect(); d.stop(); L?.stop(); } }); watch.observe(document.querySelector('#modal-root'), { childList: true, subtree: true });
+  const watch = new MutationObserver(() => { if (!box.isConnected) { watch.disconnect(); done = true; d.stop(); L?.stop(); } }); watch.observe(document.querySelector('#modal-root'), { childList: true, subtree: true });
+}
+
+/* ---------- ④ 진화 (단추를 누른 뒤 4.5초) ---------- */
+const FLICK = [330, 280, 240, 200, 165, 140, 115, 95, 80, 70, 60, 60];
+export function evolveShow(body, key, name, from, to, onEvolved) {
+  const d = director(), modal = body.closest('.pet-moment'), before = petSrc({ key, form: from }), after = petSrc({ key, form: to }, 'happy'), tone = petColor(key), colors = [GOLD, PALE, tone, WARM], last = to >= 3;
+  modal?.classList.add('rwh-full'); modal?.parentElement?.classList.add('rwh-back');
+  body.innerHTML = `<div class="rwh rwe" data-step="ready"><div class="rwh-world">
+      <div class="rwh-bg night"></div><div class="rwh-bg day"></div><div class="rwh-vig"></div>${SHELL}
+      <div class="rwh-stage"><div class="rwh-shade"></div><div class="rwe-lift"><span class="rwe-pet from"><img src="${before}" alt=""></span><span class="rwe-pet to"><i><img src="${after}" alt="${esc(name)}"></i></span></div></div>${FRONT}</div>
+    <div class="rw-white"></div><div class="rwh-top"></div>
+    <div class="rwh-copy"><p class="rwh-msg" aria-live="polite">${esc(name)}의 모습이 달라지려고 해요</p><button type="button" class="btn primary rwe-go">진화 시작</button></div>
+    <div class="rwh-name" aria-hidden="true"><p>${chars(`${PET_FORMS[to]} 모습으로 진화했어요`)}</p><h2>${chars(name)}</h2></div></div>`;
+  const $ = s => body.querySelector(s), box = $('.rwh'), stage = $('.rwh-stage'), world = $('.rwh-world'), a = $('.rwe-pet.from'), b = $('.rwe-pet.to'), msg = $('.rwh-msg'), still = reduced();
+  let L = null, sil = [], petals = [], started = false, done = false;
+  preloadSound(['sd-note', 'swoosh', 'tick', 'burst', 'levelup', 'fanfare-epic', 'reel-sparkle', 'step']);
+  const prepared = Promise.all([silhouette(before), silhouette(after), warm([[SPARK, colors], [['ember', 'glow'], [GOLD, tone]], [['glow', 'ring', 'burst'], [GOLD, PALE]], [['ring'], [tone]], [['rays'], [tone, GOLD]], [['beam'], [GOLD]]]), image('/assets/arena/mat-petal.webp'), image('/assets/hunt/bg-field-day.webp')]).then(([x, y, , petal]) => {
+    sil = [x, y]; sil.forEach((c, i) => { c.className = 'rw-sil'; (i ? $('.rwe-pet.to i') : a).append(c); }); petals = [petal].filter(Boolean);
+    if (!still && box.isConnected) { L = light($('.rw-back'), $('.rw-front.crisp'), $('.rw-front.soft')); L.dust(24, { colors: [GOLD, tone], ms: 6000 }); }
+  });
+  const born = () => { if (done) return; done = true; msg.textContent = ''; onEvolved(); const next = body.querySelector('.pet-moment-next'); if (next && !still) next.animate([{ transform: 'translateY(100%)' }, { transform: 'none' }], { duration: 480, easing: OUT, fill: 'backwards' }); };
+  const finale = () => { if (done) return; d.stop(); L?.stop(); box.dataset.step = 'born'; box.classList.add('still'); born(); };
+  const start = async () => {
+    if (started) return; started = true; $('.rwe-go').disabled = true; await soon(prepared, 1500); if (done) return; if (still || !L || sil.length < 2) return finale();
+    msg.textContent = ''; box.dataset.step = 'charge';
+    const s = stage.getBoundingClientRect(), w = s.width, cx = s.left + w / 2, cy = s.top + w * .5, foot = s.top + w * .92;
+    const show = (el, ms, k = .95) => d.move(el, [{ opacity: 1, transform: `scale(${k})` }, { opacity: 1, transform: 'none' }], { duration: ms }), hide = el => d.move(el, [{ opacity: 0 }, { opacity: 0 }], { duration: 1 });
+    // 떠오르며 빛을 모은다(0~1초).
+    d.move($('.rwe-lift'), [{ transform: 'none' }, { transform: 'translateY(-7%)' }], { duration: 1000, easing: INOUT }); d.move($('.rwh-shade'), [{ transform: 'none', opacity: 1 }, { transform: 'scale(.72)', opacity: .5 }], { duration: 1000, easing: INOUT });
+    d.move(world, [{ transform: 'none' }, { transform: 'scale(1.1)' }], { duration: 3000, easing: 'ease-in' }); d.move(a, tremble(24, 4), { duration: 1000, easing: 'linear' }); d.move(sil[0], [{ opacity: 0 }, { opacity: .1, offset: .3 }, { opacity: 1 }], { duration: 980, easing: 'ease-in' });
+    playSound('swoosh', { gain: .6, rate: .8 }); [1, 2, 3, 4, 5].forEach((k, i) => d.at(100 + i * 180, () => note(k, .4 + i * .06)));
+    L.gather(cx, cy, { n: 70, ms: 1000, colors, r: [150, 420], size: 27 }); L.add({ kind: 'glow', z: 0, x: cx, y: cy, color: tone, s: [w * .8, w * 2.2], a: [.3, .94], max: 3.15, op: .9 });
+    // 하얀 그림자가 옛 모습과 새 모습을 오간다. 갈수록 빨라진다(1~2.8초).
+    d.at(1000, () => { box.dataset.step = 'flick'; sil[1].style.opacity = 1; }); let t = 1000;
+    FLICK.forEach((gap, i) => { d.at(t, () => { const on = i % 2 ? a : b, off = i % 2 ? b : a; show(on, Math.max(90, gap)); hide(off); playSound('tick', { rate: 1 + i * .07, gain: .55 }); if (i < 9) L.add({ kind: 'ring', z: 2, x: cx, y: cy, color: i % 2 ? PALE : tone, s: [w * .5, w * (1.1 + i * .06)], ease: 2.4, a: [.06, .25], max: .5, op: .3 + i * .05 }); }); t += gap; });
+    d.at(1500, () => L.gather(cx, cy, { n: 60, ms: 1300, colors, r: [180, 460], size: 24 })); d.at(2350, () => L.shine(cx, cy, { R: w * .8, color: GOLD, ms: 900, op: .7 }));
+    // 한 점으로 웅크렸다가(2.84초) 멈칫 → 폭발(3.15초).
+    d.at(t, () => { hide(b); d.move(a, [{ opacity: 1, transform: 'none' }, { opacity: 1, transform: 'scale(.72)' }], { duration: 290, easing: 'cubic-bezier(.6,0,.9,.4)' }); }); const boom = t + 310;
+    d.at(boom - 60, () => L.freeze(.07)); d.move($('.rw-white'), [{ opacity: 0 }, { opacity: 1, offset: .14 }, { opacity: .9, offset: .26 }, { opacity: .28, offset: .5 }, { opacity: 0 }], { duration: 560, delay: boom - 50, easing: 'linear' });
+    d.at(boom, () => {
+      box.dataset.step = 'born'; buzz([30, 20, 90]); playSound('burst', { gain: .8 }); playSound(last ? 'fanfare-epic' : 'levelup', { at: .08 }); playSound('reel-sparkle', { at: .16 }); hide(a);
+      d.move(b, [{ opacity: 1, transform: 'scale(1.5)' }, { opacity: 1, transform: 'scale(.94)', offset: .45 }, { opacity: 1, transform: 'scale(1.03)', offset: .72 }, { opacity: 1, transform: 'none' }], { duration: 680 }); d.move(sil[1], [{ opacity: 1 }, { opacity: 1, offset: .2 }, { opacity: 0 }], { duration: 620, easing: 'linear' });
+      L.burst(cx, cy, { R: w * .95, colors, n: 62, stars: last ? 34 : 24, up: 60 }); L.shine(cx, cy, { R: w * 1.25, color: tone, ms: last ? 2600 : 1900 }); L.add({ kind: 'beam', z: 0, x: cx, y: foot, color: GOLD, s: [w * .7, w * 1.5], tall: innerHeight * .9, a: [.06, .3], max: 1.1, op: .8 }); shake(d, world, 13, 480, 'scale(1.04)');
+      if (petals.length) L.fall(petals, last ? 28 : 18, { ms: 4000, size: [16, 30] });
+      focusIn(d, $('.rwh-name p'), 260, 16, 8); focusIn(d, $('.rwh-name h2'), 340, 50, 40);
+      // 땅에 내려앉는다.
+      d.at(520, () => { d.move($('.rwe-lift'), [{ transform: 'translateY(-7%)' }, { transform: 'none' }], { duration: 240, easing: 'cubic-bezier(.6,0,.9,.6)' }); d.move($('.rwh-shade'), [{ transform: 'scale(.72)', opacity: .5 }, { transform: 'none', opacity: 1 }], { duration: 240 }); d.move(world, [{ transform: 'scale(1.04)' }, { transform: 'none' }], { duration: 900 }); });
+      d.at(750, () => { playSound('step', { gain: .8 }); d.move(b.firstElementChild, hop(12), { duration: 540 }); L.add({ kind: 'ring', z: 2, x: cx, y: foot, color: PALE, s: [60, w * 1.7], ease: 2.4, a: [.04, .2], max: .7, op: .7 }); });
+      if (last) d.at(620, () => { for (const [x, y] of [[-.55, -.2], [.55, -.3]]) L.burst(cx + w * x, cy + w * y, { R: w * .42, colors, n: 16, stars: 10 }); });
+    });
+    d.at(boom + 1330, born);
+  };
+  $('.rwe-go').addEventListener('click', e => { e.stopPropagation(); void start(); }); box.addEventListener('click', () => { if (started) finale(); });
+  setTimeout(() => $('.rwe-go')?.focus({ preventScroll: true }), 60);
+  const watch = new MutationObserver(() => { if (!box.isConnected) { watch.disconnect(); done = true; d.stop(); L?.stop(); } }); watch.observe(document.querySelector('#modal-root'), { childList: true, subtree: true });
 }
 
 /* ---------- ③ 시험 만점 (5.7초) ---------- */
