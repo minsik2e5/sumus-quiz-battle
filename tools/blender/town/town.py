@@ -71,7 +71,7 @@ def shops(f, sd, hero, lit, wc, wcell, seed):
             if kd in ('fruit', 'snack') and w > .9: [(f.bar(x + .2 + i * .56, x + .7 + i * .56, .0, .3, .1, .42, '#8a6236', cell='m_crate'), [g.ball(f.p(x + .29 + i * .56 + a * .1, .32, .2 + b2 * .12), .055, r.choice(['#e84030', '#f59a2c', '#f2d040', '#7ab848', '#f07a8a']), 0, 7, 5) for a in range(4) for b2 in range(2)]) for i in range(min(2, int(w / .75)))]; p = f.at(x + .2 + .5, .26); sbx(*p, 1.1, .36, f.ry)
             if kd in ('drug', 'cafe', 'hair', 'land', 'bake', 'lobby'): p = f.at(x + .18, .2); pots(*p, 1.05, seed); solid('c', *p, .12)
             if kd == 'cvs' and w > 1.2: p = f.at(x + w - .42, .24); f.bar(x + w - .7, x + w - .14, 0, 1.0, .06, .42, '#a82c24', cell='m_vend0', em=0, cem=.95); sbx(*p, .56, .4, f.ry); g.light.append((f.p(x + w - .42, .65, .5), (.5, .5), f.n, (.9, .97, 1), 1.6))
-            if kd in ('eat', 'cafe', 'snack') and w > 1.4: p = f.at(x + w - .38, .52); g.box((p[0], 0, p[1]), (.34, .56, .07), f.ry + .25, '#3a2a24', cells={'f': (r.choice(['m_post0', 'm_post2']), .35)}); g.box((p[0], 0, p[1]), (.34, .5, .07), f.ry + .25 + math.pi, '#3a2a24'); solid('c', *p, .16)
+            if kd in ('eat', 'cafe', 'snack') and w > 1.4: p = f.at(x + w - .38, .52); g.box((p[0], 0, p[1]), (.34, .56, .07), f.ry + .25, '#3a2a24', cells={'f': (r.choice(['m_post0', 'm_post2']), .35)}); solid('c', *p, .16)
         x += w
 def windows(f, sd, RL, hero, plit, wc, wcell, seed, hh):
     L = f.L; n = RL['n']; r = random.Random(seed); fr = frc(RL.get('frame')); parts = sd.get('parts') or [{'w': 1, 'win': RL.get('win', 'sq')}]; ban = {}

@@ -19,6 +19,27 @@
   const STOPS = [[1416, 1026, '학원 앞'], [1249, 955, '병원 앞'], [1197, 996, '선부광장1로'], [1397, 727, '농협 사거리'], [1064, 833, '선부광장로'], [1108, 564, '광장 동쪽'], [748, 503, '광장 북서쪽'], [824, 258, '북쪽 사거리'], [552, 936, '먹자골목'], [505, 482, '서쪽 큰길']].map(([x, y, n]) => ({ x: wx(x), z: wz(y), n }));
   const START = { x: wx(1440), z: wz(1040) }, LOOK = { x: wx(1366), z: wz(1012) };   // 대기실: 썸어스 학원 앞 길, 학원 건물
 
+  const E8 = Array.from({ length: 8 }, (_, i) => [Math.cos(i / 8 * TAU), Math.sin(i / 8 * TAU)]);
+  /** 몸끼리 부딪히기: 닿으면 말랑하게 밀리고 옆으로 미끄러짐. push(나 {x, z}, 남들 [{id, x, z}…], dt, 가려는 쪽 {x, z} 또는 null, 옮기기(o, dx, dz)) → 닿은 세기 0~1.
+   *  R = 두 몸 가운데 사이 거리(잡히는 거리 V.touch 보다 짧아서 잡기에는 영향이 없음). 한 사람을 PASS 초쯤 밀고 있으면 힘이 빠져 비집고 지나감(길막기로 못 가두게) */
+  const BODY = { R: .66, soft: .14, pass: .5, idle: .9 };
+  function bodies(o = {}) {
+    const B = Object.assign({}, BODY, o), P = new Map();
+    return function push(me, others, dt, want, move) {
+      let hit = 0; for (const q of P.values()) q.on = 0;
+      for (const w of others) {
+        let nx = me.x - w.x, nz = me.z - w.z, d = Math.hypot(nx, nz); if (d > B.R + .3) continue; let p = P.get(w.id); if (!p) P.set(w.id, p = { t: 0, s: 0, on: 0 }); p.on = 1; if (d >= B.R) { if (d > B.R + .12) { p.t = Math.max(0, p.t - dt * 2); p.s = 0; } continue; }
+        if (d < .01) { const a = String(w.id).length * 2.4 + dt; nx = Math.cos(a); nz = Math.sin(a); d = 1; } nx /= d; nz /= d; const into = want ? -(want.x * nx + want.z * nz) : 0;
+        if (into > .3) p.t = Math.min(B.pass + .5, p.t + dt); else if (!want) p.t = Math.max(0, p.t - dt); const k = 1 - Math.min(1, Math.max(0, p.t - B.pass) / .35) * .93, deep = Math.min(1, (B.R - Math.hypot(me.x - w.x, me.z - w.z)) / B.soft); hit = Math.max(hit, deep * k);
+        const v = (want ? 1.1 + 3.9 * into * (into > 0 ? 1 : 0) : B.idle) * deep * k * dt; let sx = 0, sz = 0;
+        if (into > .3) { if (!p.s) { const c = want.x * -nz + want.z * nx; p.s = Math.abs(c) > .12 ? Math.sign(c) : 1; if (move) { const a = { x: me.x, z: me.z }, b = { x: me.x, z: me.z }; move(a, -nz * p.s * .5, nx * p.s * .5); move(b, nz * p.s * .5, -nx * p.s * .5); if (Math.hypot(a.x - me.x, a.z - me.z) < .3 && Math.hypot(b.x - me.x, b.z - me.z) > .3) p.s = -p.s; } } const g = 2.1 * into * deep * k * dt * p.s; sx = -nz * g; sz = nx * g; } else p.s = 0;   // 정면으로 부딪히면 트인 쪽으로 미끄러짐
+        const dx = nx * v + sx, dz = nz * v + sz; if (move) move(me, dx, dz); else { me.x += dx; me.z += dz; }
+      }
+      for (const [k, q] of P) if (!q.on) { q.t -= dt * 2; if (q.t <= 0) P.delete(k); }
+      return hit;
+    };
+  }
+
   /** 구운 동네의 걷는 칸으로 벽 판정·길 찾기를 만듦. meta = town.json */
   function world(meta) {
     const G = meta.grid, un = (s) => (typeof Buffer !== 'undefined' ? new Uint8Array(Buffer.from(s, 'base64')) : Uint8Array.from(atob(s), c => c.charCodeAt(0))), W = un(G.walk);
@@ -39,6 +60,9 @@
       }
       return o;
     }
+    /** 벽에 바짝 붙으면 살짝 밀어냄(팔이 벽에 안 들어가게). 양쪽이 다 막힌 좁은 틈에서는 서로 비겨서 가운데로 지나감 */
+    function ease(o, dt, m = .10, v = 4.5) { let x = 0, z = 0; for (let i = 0; i < 8; i++) { const c = E8[i][0], s = E8[i][1]; if (wall(o.x + c * m, o.z + s * m)) { x -= c; z -= s; } } const l = Math.hypot(x, z); if (l < .5) return o; x /= l; z /= l;
+      let d = 0, e = m; for (let i = 0; i < 7; i++) { const q = (d + e) / 2; if (wall(o.x - x * q, o.z - z * q)) e = q; else d = q; } const k = Math.min(m - d, dt * v); if (k > 0 && !hit(o.x + x * k, o.z + z * k)) { o.x += x * k; o.z += z * k; } return o; }
     // 길 찾기 칸(한 칸 0.5): 작은 칸 넷 가운데 둘 넘게 막히면 막힌 칸
     const NS = 2, nw = G.w / NS | 0, nh = G.h / NS | 0, S = G.s * NS, solid = new Uint8Array(nw * nh), FAR = 65535, ox = new Float32Array(nw * nh), oz = new Float32Array(nw * nh); let open = solid;   // ox·oz = 한쪽이 막힌 칸은 가운데 대신 트인 쪽으로
     for (let j = 0; j < nh; j++) for (let i = 0; i < nw; i++) { let c = 0; for (let b = 0; b < NS; b++) for (let a = 0; a < NS; a++) if (wall(G.x + (i * NS + a + .5) * G.s, G.z + (j * NS + b + .5) * G.s)) { c++; ox[j * nw + i] += a ? -.1 : .1; oz[j * nw + i] += b ? -.1 : .1; } solid[j * nw + i] = c > 1 || !i || !j || i === nw - 1 || j === nh - 1 ? 1 : 0; }
@@ -81,7 +105,7 @@
       for (const q of R) { let v = 0; for (const o of R) { const d = q.x * o.x + q.z * o.z; if (d > .5) v += o.v * (d - .5) * 2; } if (last) v *= 1 + .22 * (q.x * last.x + q.z * last.z); if (goal && goal[q.k] < FAR) v *= 1 + .5 * Math.max(-1, Math.min(1, (goal[k0] - goal[q.k]) / 7)); if (v > bv) { bv = v; b = q; } }
       return b && { x: b.x, z: b.z };
     }
-    return { G, hit, wall, out, free, slide, field, down, flee, line, near, setZone, FAR, get zone() { return Z; }, at: (f, x, z) => { const k = near(x, z); return k < 0 ? 1e4 : f[k] / 4; } };
+    return { G, hit, wall, out, free, slide, ease, field, down, flee, line, near, setZone, FAR, get zone() { return Z; }, at: (f, x, z) => { const k = near(x, z); return k < 0 ? 1e4 : f[k] / 4; } };
   }
   /** 버스가 서는 모양: 가장 가까운 큰길에 나란히. meta = town.json, s = {x, z} → {x, z, yaw} */
   function busAt(meta, s) {
@@ -90,5 +114,5 @@
     const m = Math.hypot(b.dx, b.dy); let nx = -b.dy / m, ny = b.dx / m; if ((b.qx - X) * nx + (b.qy - Y) * ny < 0) { nx = -nx; ny = -ny; } let ux = b.dx / m, uy = b.dy / m; if (ux * ny - uy * nx > 0) { ux = -ux; uy = -uy; }   // 문이 타는 곳을 보게
     return { x: s.x + nx * 1.75, z: s.z + ny * 1.75, yaw: Math.atan2(ux, uy), dx: ux, dz: uy };
   }
-  return { U, wx, wz, DIR, V, PLACES, TOWER, STOPS, START, LOOK, TAU, world, busAt };
+  return { U, wx, wz, DIR, V, PLACES, TOWER, STOPS, START, LOOK, TAU, BODY, bodies, world, busAt };
 });

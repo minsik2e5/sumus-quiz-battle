@@ -27,6 +27,7 @@ export function noiseT() {
 }
 
 // ── 벽·간판·자동차 ── 그림의 넷째 값(번들거림): 1 벽 · .8 간판 · .5 유리. 색만 쓰는 조각은 .66 자동차 · .5 유리 · .92 잎
+/** r 쪽에 비치는 것. s = 흐릿한 정도(.16 이면 창 불빛 네모가 안 보임: 자동차처럼 작은 유리에 네모가 크게 찍히지 않게) */
 export const ENV = `vec3 env(vec3 r, float s){ float a = atan(r.x, r.z), h = .16 + .22 * texture2D(uNz, vec2(a * .9, .37)).g + .10 * step(.5, fract(a * 2.7)), k = smoothstep(h + .015 + s, h - .015 - s, r.y); vec3 c = skyC(max(r.y, 0.)); vec2 g = vec2(a * 26., r.y * 34.), f = fract(g); float w = step(.72, fract(sin(dot(floor(g), vec2(12.9898, 78.233))) * 43758.5453)) * step(.18, f.x) * step(f.x, .82) * step(.25, f.y) * step(f.y, .8); return mix(c, mix(vec3(.055, .050, .080), vec3(1.5, .95, .45), w * (1. - s * 6.)), k); }\n`;
 /** 조각 셰이더의 가운데 부분. t = 그림 색(고침), vC = 구운 빛 × 물건 색, m = 번들거림 */
 export const WALL = `
@@ -40,7 +41,7 @@ export const WALL = `
 #endif
   }
   vec3 c = t * L; { float hi = max(c.r, max(c.g, c.b)), sa = (hi - min(c.r, min(c.g, c.b))) / max(hi, .001); c *= 1. - .48 * hot * sa * sa; }   // 켜진 간판의 진한 색이 하얗게 뜨지 않게
-  if (gl + car > .05) { vec3 R = reflect(-E, N); float f = 1. - NE, f2 = f * f, F = gl > .5 ? .10 + .80 * f2 * f2 * f : .05 + .55 * f2 * f2; vec3 e = env(R, car * .05); F *= mix(1., .45, hot); c = c * (1. - F * .8) + e * F * (gl > .5 ? 1.15 : .9) + (car > .5 ? t * skyC(.35) * .10 : vec3(0.)); }
+  if (gl + car > .05) { vec3 R = reflect(-E, N); float f = 1. - NE, f2 = f * f, F = gl > .5 ? .10 + .80 * f2 * f2 * f : .05 + .55 * f2 * f2; vec3 e = env(R, fl ? .16 : 0.); F *= mix(1., .45, hot); c = c * (1. - F * .8) + e * F * (gl > .5 ? 1.15 : .9) + (car > .5 ? t * skyC(.35) * .10 : vec3(0.)); }
   else if (m < .86 && !fl) c += skyC(max(reflect(-E, N).y, .1)) * .06 * pow(1. - NE, 3.);`;
 
 // ── 땅 ── 층마다 [젖는 정도, 비치는 정도]. 젖은 데는 짙어지고, 고인 데는 거울처럼 비침
@@ -97,10 +98,11 @@ export function strew({ p, u, c, f }, U, Q, dens, seed, kinds) {
     for (; n > 0; n--) { let i = r(), j = r(); if (i + j > 1) { i = 1 - i; j = 1 - j; } const o = 1 - i - j, h = (r() - .35) * .16 * Q; P.push(Math.round(ax + x1 * i + x2 * j + nx / w * h), Math.round(ay + y1 * i + y2 * j + ny / w * h), Math.round(az + z1 * i + z2 * j + nz / w * h), Math.round(1000 * (.78 + r() * .5))); V.push(Math.round(nx / w * 127), Math.round(ny / w * 127), Math.round(nz / w * 127), Math.floor(r() * 254) - 127); const q = .80 + r() * .42, e = (m) => c[a * 4 + m] * o + c[b * 4 + m] * i + c[d * 4 + m] * j, R0 = e(0), G0 = e(1); C.push(Math.min(255, R0 * q * (.92 + r() * .2)), Math.min(255, G0 * q), Math.min(255, e(2) * q * .94), k ? 2 : R0 > G0 * 1.12 ? 3 : r() < .5 ? 0 : 1); } }
   const n = P.length / 4, A = new Int16Array(n * 4), B = new Int8Array(n * 4), D = new Uint8Array(n * 4), id = Array.from({ length: n }, (_, i) => i); for (let i = n - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [id[i], id[j]] = [id[j], id[i]]; } for (let i = 0; i < n; i++) for (let k = 0; k < 4; k++) { A[i * 4 + k] = P[id[i] * 4 + k]; B[i * 4 + k] = V[id[i] * 4 + k]; D[i * 4 + k] = C[id[i] * 4 + k]; } return { n, p: A, v: B, c: D };
 }
-export const leafM = (u, gain, lit) => new T.ShaderMaterial({ side: T.DoubleSide, alphaToCoverage: true, uniforms: u,
-  vertexShader: `attribute vec4 iP; attribute vec4 iV; attribute vec4 iC; uniform float uT, uLk, uLr; uniform vec4 uH[2]; varying vec2 vU; varying vec3 vC; varying float vL; ${lit}${SKYG}${FOG}
+export const leafM = (u, gain, lit, veil) => new T.ShaderMaterial({ side: T.DoubleSide, alphaToCoverage: true, uniforms: u,
+  vertexShader: `attribute vec4 iP; attribute vec4 iV; attribute vec4 iC; uniform float uT, uLk, uLr; uniform vec4 uH[2]; varying vec2 vU; varying vec3 vC; varying float vL; ${veil || ''}${lit}${SKYG}${FOG}
     void main(){ vec3 o = (modelMatrix * vec4(iP.xyz, 1.)).xyz, n = normalize(iV.xyz); float a = iV.w * 3.14159, d = distance(o, cameraPosition), s = iP.w / 1000. * uLk * mix(1., 1.9, smoothstep(6., 34., d)) * smoothstep(uLr, uLr * .86, d) * smoothstep(.55, 1.7, d);
       { vec4 h = uH[0]; if (h.w > .05) { vec3 e = h.xyz - cameraPosition, q = o - cameraPosition; float l = dot(e, e), k = dot(q, e) / l; if (k > 0. && k < 1.) s *= smoothstep(.55, 1.15, length(q - e * k) / (h.w * (.35 + .75 * k) + .25)); } }
+      ${veil ? 's *= smoothstep(.15, .95, veil(o));' : ''}
       vec3 r = normalize(vec3(sin(a * 5.), cos(a * 3.) - .35, sin(a * 7. + 1.))); n = normalize(n + r * .85); vec3 x = normalize(cross(n, vec3(sin(a), .3, cos(a)))), y = cross(n, x); vec2 q = position.xy; float w = sin(uT * 1.5 + o.x * .7 + o.z * .5) * .5 + sin(uT * 3.1 + a * 4. + o.y) * .3; vec3 p = o + (x * q.x + y * q.y) * s * .5 + vec3(.035, .012, .025) * w;
       float k = floor(iC.a * 255. + .5); vU = (vec2(mod(k, 2.), floor(k / 2.)) + q * .5 + .5) * .5; vC = pow(iC.rgb, vec3(2.2)) * ${gain.toFixed(1)}; vL = uD < .001 ? 1. : litAt(o.xz); fogAt(p); gl_Position = s < .01 ? vec4(2., 2., 2., 1.) : projectionMatrix * viewMatrix * vec4(p, 1.); }`,
   fragmentShader: `uniform sampler2D uLf; uniform float uD; varying vec2 vU; varying vec3 vC; varying vec4 vF; varying float vL; ${TONE} void main(){ vec4 t = texture2D(uLf, vU); float a = clamp((t.a - .40) / max(fwidth(t.a), .02) + .5, 0., 1.); if (a < .20) discard; vec3 c = vC * (t.rgb * t.rgb * 2.1 + .07); if (uD > .001) c = mix(c, mix(c * vec3(.05, .07, .16), c, vL), uD); c = mix(c, vF.rgb, vF.a); gl_FragColor = vec4(film(c), a); }` });

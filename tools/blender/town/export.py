@@ -47,6 +47,17 @@ if DUSK:   # 같은 벽면에 나란한 넓은 판들(아파트 베란다 난간
     pn = np.cross(P[:, 1] - P[:, 0], P[:, 2] - P[:, 0]); pl = np.linalg.norm(pn, axis=1); ar = pl * np.where(tri, .5, 1); pn = pn / np.maximum(pl, 1e-9)[:, None]; pm = P.mean(1); kq = np.concatenate([np.round(np.concatenate([pn * 12, (pn * pm).sum(1, keepdims=True) * 12], 1)), np.floor(pm[:, ::2] / 24)], 1).astype(np.int64); sh = np.unique(kq, axis=0, return_inverse=True)[1].ravel(); wall = (S < 90) & (np.abs(pn[:, 1]) < .3) & (ar > .07) & (pm[:, 1] > 1.6) & ((E < .5) | ~isflat) & ~np.array([n in ('x_leaf', 'x_pine') for n in names])[C]; tot = np.bincount(sh, np.where(wall, ar, 0))[sh]; wall &= tot > 4; S = np.where(wall, 99, S); one = big & (ext.max(1)[comp] < 6) & (hi[comp][:, 1] < 3.4) & (lo[comp][:, 1] < 1.2); S = np.where(one, size(ext)[comp], S); mid = np.where(one[:, None], (lo + hi)[comp] / 2, mid); big &= ~one   # 정류장·포장마차만 한 것은 통째로 한 물건 → 카메라 앞에 오면 점무늬 대신 작아짐
     print('늘 그리는 벽 판', int(nt[wall].sum()), '/', int(nt.sum()))
 grp = np.where(big, part, comp + part.max() + 1)
+# ── 카메라를 막는 것(건물·담·집채만 한 것)과 그 밖의 것(기둥·간판·차양·나무·차). 카메라는 막는 것 앞에서 멈추고, 그 밖의 것은 사이에 끼면 흐려짐 ──
+_nc = comp.max() + 1; _va = np.bincount(comp, np.linalg.norm(np.cross(P[:, 1] - P[:, 0], P[:, 2] - P[:, 0]), axis=1) * np.where(tri, .5, 1) * (np.abs(n[:, 0, 1]) < .35), _nc); _wd = np.maximum(ext[:, 0], ext[:, 2]); _lf = np.bincount(comp, np.array([n_ in ('x_leaf', 'x_pine') for n_ in names])[C] | (np.array([n_ == 'w_plain0' for n_ in names])[C] & (np.abs(N - N[:, :1]).max((1, 2)) > .02)), _nc) > .4 * np.bincount(comp)
+hardc = ~_lf & (((lo[:, 1] < .5) & (_wd >= .9) & ((_va >= 3) | ((ext.max(1) >= 2.6) & (_va >= 1.3)) | (hi[:, 1] < .35))) | (_va >= 8)); hard = hardc[comp]; print('카메라를 막는 덩이', int(hardc.sum()), '/', _nc)
+def camgrid(k=4, LV=16, LS=.25):   # 칸마다 한 바이트: 아래 네 자리 = 땅에서 이어진 것의 높이(칸 수), 위 네 자리 = 그 위에 떠 있는 첫 것의 바닥(15 = 없음). 높이 한 칸 .25
+    w = np.flatnonzero(hard & (hi[comp][:, 1] >= .35)); g = np.zeros((LV, G['h'], G['w']), bool); q = lambda v: ((v - np.array([G['x'], G['z']])) / G['s'] * k); y0, y1 = P[w][:, :, 1].min(1), P[w][:, :, 1].max(1); a, b = np.floor(np.maximum(0, y0 + .02) / LS).astype(int), np.floor(np.maximum(0, y1 - .02) / LS).astype(int); xz = q(P[w][:, :, ::2].astype(float))
+    for l in range(LV):
+        im = Image.new('L', (G['w'] * k, G['h'] * k)); d = ImageDraw.Draw(im)
+        for i in np.flatnonzero((a <= l) & (b >= l)): d.polygon([tuple(v) for v in xz[i][:3 if tri[w[i]] else 4]], fill=255, outline=255)
+        g[l] = np.asarray(im).reshape(G['h'], k, G['w'], k).max((1, 3)) > 0
+    top = np.where(g.all(0), LV, (~g).argmax(0)); up = g & (np.arange(LV)[:, None, None] > top); over = np.where(up.any(0), up.argmax(0), 15); print('카메라 높이 지도: 막힌 칸', round(float((top > 0).mean()), 3), '떠 있는 칸', round(float((over < 15).mean()), 3)); return base64.b64encode((np.minimum(top, 15) | np.minimum(over, 15) << 4).astype(np.uint8).tobytes()).decode()
+if DUSK: G['cam'] = camgrid()
 
 # ── 나무: 둥근 덩어리가 겹친 무리를 멀리서는 낮은 덩어리 하나로 ──
 def round_(g, c, h):   # 정말 공처럼 생겼나: 꼭짓점이 타원 껍질에서 고르게 붙어 있는 것만(나무 머리 .13 아래. 아치·계단·상자·고리는 그보다 커서 멀리서도 제 모양대로)
@@ -109,14 +120,15 @@ for g in np.unique(root):
     else:
         ik = 1 if tn > 240 else 0; D = ICO[ik][0]; o = (c0 - bc[m][:, :])[None] / br[m][None]; d = D[:, None] / br[m][None]; A = (d * d).sum(-1); B = (o * d).sum(-1); s = B * B - A * ((o * o).sum(-1) - 1); t = np.where(s > 0, (-B + np.sqrt(np.maximum(0, s))) / A, 0).max(1); t = np.maximum(t, np.median(t) * .5) * (1.03 if len(m) > 1 else 1.0); paint(c0 + D * t[:, None], D, c0, t, q, fs, ik, a, b)
     kind[fs] = 1; mid[fs] = c0; S[fs] = q[1]; grp[fs] = grp.max() + 1
+kind[hard & (kind == 0)] = 3 if DUSK else 0   # 3 = 카메라를 막는 것: 엔진이 절대 안 지움
 
 print('멀리용 덩어리', len(FOLD), '펴 준 것', sum(s > 0 for s in FOLD))
 # ── 타일마다 적기 ──
 NT = math.ceil(HALF * 2 / TS); tx = lambda c: np.clip(np.floor((c[..., 0] - X0) / TS), 0, NT - 1).astype(int) * NT + np.clip(np.floor((c[..., 2] - Z0) / TS), 0, NT - 1).astype(int); ctr = P.mean(1); own2 = np.where((big & (np.linalg.norm((phi - plo)[part], axis=1) > TS))[:, None], ctr, mid); tile = tx(own2)
 SC = lambda s: np.where(s > 9, 127, np.clip(np.round(np.log2(np.maximum(s, .021) / .02) / 8.6 * 126), 1, 126)).astype(int); US = lambda c: .02 * 2 ** (c / 126 * 8.6)   # 크기 → 1~126(로그), 127 = 늘 보임
 CUT = [round(float(v), 3) for v in np.geomspace(.06, 3.2, 14)][::-1]   # 이 크기까지 그리면 색인이 몇 개인지를 표로 적음
-def verts(p, u, c, lay, s, m, k, o, f):   # → (꼭짓점 표, 색인). s 크기, m 가운데, k 1 = 가까이용 나무 · 2 = 멀리용 나무
-    sc = SC(s); a = np.zeros((len(p), 13), np.int64); a[:, :3] = np.round((p - o) * Q); a[:, 3] = lay + k * 16; a[:, 4:6] = np.round(np.clip(u, 0, 1) * 65535); a[:, 6:10] = c; a[:, 10:13] = np.where((sc < 127)[:, None], np.round((m - o) * 64), 0); a = np.concatenate([a, sc[:, None]], 1); assert np.abs(a[:, :3]).max() < 32767; return a, f
+def verts(p, u, c, lay, s, m, k, o, f):   # → (꼭짓점 표, 색인). s 크기, m 가운데, k 1 = 가까이용 나무 · 2 = 멀리용 나무 · 3 = 카메라를 막는 것
+    sc = SC(s); a = np.zeros((len(p), 13), np.int64); a[:, :3] = np.round((p - o) * Q); a[:, 3] = lay + k * 16; a[:, 4:6] = np.round(np.clip(u, 0, 1) * 65535); a[:, 6:10] = c; a[:, 10:13] = np.where(((sc < 127) | (DUSK & (k != 3)))[:, None], np.round((m - o) * 64), 0); a = np.concatenate([a, sc[:, None]], 1); assert np.abs(a[:, :3]).max() < 32767; return a, f
 def pack(a, f):   # 겹치는 꼭짓점 합치고, 색인에 처음 나오는 차례로. keep = 접힌 세모를 뺀 표시
     q, inv = np.unique(a, axis=0, return_inverse=True); i3 = inv.ravel()[f.ravel()].reshape(-1, 3); keep = (i3[:, 0] != i3[:, 1]) & (i3[:, 1] != i3[:, 2]) & (i3[:, 0] != i3[:, 2]); i = i3[keep].ravel(); u, first = np.unique(i, return_index=True); od = u[np.argsort(first)]; mp = np.empty(len(q), int); mp[od] = np.arange(len(od)); return q[od], mp[i], keep
 def faces(ix, o):
@@ -129,7 +141,7 @@ class Pack:   # 파일 하나: 여러 타일의 꼭짓점·색인을 값마다 �
     def add(s, a, i): s.v.append(a); s.i.append(i)
     def data(s):
         out = []
-        for a in s.v: cut = np.concatenate([[0], (np.diff(a[:, 10:14], axis=0) != 0).any(1)]); a[:, 3] += (np.cumsum(cut) & 1) * 64; a[:, 6] -= a[:, 7]; a[:, 8] -= a[:, 7]   # 물건이 바뀔 때마다 층 번호의 64 자리가 뒤집힘 → 가운데는 엔진이 다시 셈
+        for a in s.v: cut = np.concatenate([[0], (np.diff(a[:, 10:14], axis=0) != 0).any(1) | (DUSK & (np.diff(a[:, 3] >> 4) != 0))]); a[:, 3] += (np.cumsum(cut) & 1) * 64; a[:, 6] -= a[:, 7]; a[:, 8] -= a[:, 7]   # 물건이 바뀔 때마다 층 번호의 64 자리가 뒤집힘 → 가운데는 엔진이 다시 셈
         for k in (0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 13):   # x y z 층 u v (16비트) · 빛깔 r-g, g, b-g, 달빛 · 크기 (8비트)
             d = np.concatenate([np.diff(a[:, k], prepend=0) for a in s.v]); d = ((d + 32768) & 65535) - 32768; z = np.where(d < 0, -2 * d - 1, 2 * d).astype(np.uint16) if k < 6 else None
             if z is not None: out += [(z & 255).astype(np.uint8).tobytes(), (z >> 8).astype(np.uint8).tobytes()]
@@ -141,7 +153,7 @@ nB = math.ceil(NT / BB); nD = math.ceil(NT / BD); base = {}; det = {}; tiles = [
 for t in range(NT * NT):
     ix = np.flatnonzero(tile == t); fx = np.flatnonzero(ft == t); i, j = divmod(t, NT); o = np.array([round((X0 + (i + .5) * TS) * Q) / Q, 0, round((Z0 + (j + .5) * TS) * Q) / Q])
     if not len(ix) and not len(fx): continue
-    B = sort(ix[(kind[ix] == 0) & (S[ix] >= SB)]); Hh = sort(ix[kind[ix] == 1]); Dd = sort(ix[(kind[ix] == 0) & (S[ix] < SB)]); a, f = [], []; nv = 0
+    B = sort(ix[(kind[ix] % 3 == 0) & (S[ix] >= SB)]); Hh = sort(ix[kind[ix] == 1]); Dd = sort(ix[(kind[ix] % 3 == 0) & (S[ix] < SB)]); a, f = [], []; nv = 0
     for V, c, u, F, lay, c0, s in [far[k] for k in fx]: q = verts(V, u, c, np.full(len(V), lay), np.full(len(V), s), np.repeat(c0[None], len(V), 0), 2, o, F); a.append(q[0]); f.append(q[1] + nv); nv += len(V)
     nF = sum(len(q) for q in f); q = faces(B, o); a.append(q[0]); f.append(q[1] + nv); av, fi, kp = pack(np.concatenate(a), np.concatenate(f)); kb = i // BB * nB + j // BB; base.setdefault(kb, Pack()).add(av, fi); nP = int(kp[:nF].sum()) * 3; tB = near(B, kp[nF:])
     kd = i // BD * nD + j // BD; both = np.concatenate([Hh, Dd]); dv, di, dk = pack(*faces(both, o)) if len(both) else (np.zeros((0, 14), int), np.zeros(0, int), np.zeros(0, bool)); hn = int(nt[Hh].sum()); nH = int(dk[:hn].sum()) * 3; tD = near(Dd, dk[hn:])
