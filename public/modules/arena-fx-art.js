@@ -182,8 +182,8 @@ export function createFxArt({ ctx, mat, mk, tint, pal, rgb, scale, lite, addFx, 
       else addFx(.42, (t, q) => { add(1); put(hot('star', 'star'), at.x, at.y - 8, s * 1.9 * back(Math.min(1, q / .4)), undefined, 0, 1 - q * q); put(hot('stardust', 'star'), at.x, at.y - 8, s * (.8 + q), undefined, q * .8, 1 - q); });
     },
     // 필살기 마무리(맞은 자리, 1.2초): 주변을 어둡게 하고 속성마다 다른 큰 그림
-    ult(at, el, im) {
-      if (!lite()) dim(); // 어두워지는 것은 캔버스가 아니라 바닥 위 DOM 한 장(투명도만 · 칠하기 없음)
+    ult(at, el, im, mine = true) {
+      if (mine && !lite()) dim(); // 어두워지는 것은 캔버스가 아니라 바닥 위 DOM 한 장(투명도만 · 칠하기 없음)
       const x = at.x, y = at.y, fade = q => q < .7 ? 1 : (1 - q) / .3, flat = (pic, R) => addFx(1.25, (t, q) => { if (pic) put(pic, x, y, R * 2 * back(Math.min(1, q / .22)), R * 2 * tilt * .8 * back(Math.min(1, q / .22)), 0, fade(q)); }, 0);
       if (el === 'flame') {
         const spots = [[0, 4, 1.25], [-46, -14, .9], [48, -10, .95], [-26, 26, 1], [30, 28, 1.05]].slice(0, lite() ? 3 : 5);

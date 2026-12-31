@@ -424,7 +424,16 @@ async function rankClaim(button) {
 }
 
 /* ---------- VS ---------- */
+// V13.286 자세 그림은 이 판에 나오는 펫 것만, 대진 화면 동안 미리 받는다.
+function warmPoses(r) {
+  const seen = new Set(); R.poseImgs = [];
+  for (const f of [...r.me, ...r.foe.team, ...(r.others || []).flatMap(o => o.team)]) for (const k of ['attack', 'hurt', 'cheer']) {
+    const src = expressionSrc(f.key, f.form, k); if (!src || seen.has(src)) continue; seen.add(src);
+    const im = new Image(); im.decoding = 'async'; im.src = src; R.poseImgs.push(im);
+  }
+}
 async function vs(r) {
+  warmPoses(r);
   setBg(decoBgOf(r)); warmFloor(curBg); // V13.236 고른 경기장(무작위면 예전처럼 seed % 3)
   if (r.multi) return vsMulti(r);
   const side = (who, name, team) => `<div class="ar-vs-side ${who}"><b>${esc(name)}</b><div>${team.map((f, n) => `<span style="--i:${n}">${petImg(f.key, f.form)}<small>Lv.${f.level}</small>${elTag(f.el)}</span>`).join('')}</div></div>`;
@@ -461,8 +470,8 @@ function field() {
   const mons = [...SLOTS().filter(w => w !== 'me'), 'me'].map(mon).join('');
   const bar = w => `<div class="ar-bar ${w} ${w === 'me' || isAlly(w) ? 'ally' : 'enemy'}" id="ar-hud-${w}"></div>`;
   const left = ['me', ...SLOTS().filter(w => w !== 'me' && isAlly(w))], right = SLOTS().filter(w => w !== 'me' && !isAlly(w));
-  // 필살기 컷인 · 물들이기는 미리 만들어 두고 다시 쓴다(필살기 순간에 조각을 새로 만들지 않는다).
-  const cut = `<div class="fx2 fx2-cut ar-cut" id="ar-cut" aria-hidden="true"><div class="fx2-cut-dim"></div><div class="fx2-cut-band"><div class="fx2-cut-lines"></div><div class="fx2-cut-pet" id="ar-cut-pet"></div><div class="fx2-cut-text"><small id="ar-cut-who"></small><b id="ar-cut-name"></b><em></em></div></div>${Array.from({ length: 7 }, (_, i) => `<i class="ar-cut-star" style="left:${12 + i * 12}%;top:${26 + (i * 37) % 44}%">✦</i>`).join('')}</div><div class="fx2 fx2-wash ar-wash" id="ar-wash" aria-hidden="true"></div>`;
+  // 필살기 물들이기는 미리 만들어 두고 다시 쓴다. V13.286 필살기 큰 장면은 무대(arena-ult.js)가 그린다(색 띠 없음).
+  const cut = `<div class="fx2 fx2-wash ar-wash" id="ar-wash" aria-hidden="true"></div>`;
   return `<section class="ar-play cam${R.multi ? ' multi' : ''}" id="ar-play">
     <div class="ar-field yb-arena cv cam" id="ar-field">
       <div class="ar-world" id="ar-world" aria-hidden="true"><canvas class="ar-ground" id="ar-ground"></canvas><div class="ar-ring" aria-hidden="true"></div></div><div class="ar-dim" aria-hidden="true"></div>
@@ -563,15 +572,12 @@ function decoEntry() {
   SLOTS().forEach((who, i) => { if (en[who]) later(() => R.stage?.entry(who), 260 + i * 380); });
 }
 // V13.235 렉 방지: 처음 쓰는 순간 디코드하느라 멈추지 않게, 카운트다운 동안 그림을 미리 디코드한다(img.decode()).
-//   V13.238 효과 그림(그림 66) · 쓰러짐 별 · 허수아비는 무대가 받아 두고, 글자 · 숫자 그림도 무대가 몇 개씩 미리 만든다. 컷인 펫 그림은 DOM 그대로.
+//   V13.238 효과 그림(그림 66) · 쓰러짐 별 · 허수아비는 무대가 받아 두고, 글자 · 숫자 그림도 무대가 몇 개씩 미리 만든다.
 function warmArt() {
   const jobs = [];
   for (const name of new Set([...Object.values(ART), 'fx-faint', 'dummy'])) if (ARENA_ART.has(name)) jobs.push(() => R.stage?.preload([name]));
-  const pet = $('ar-cut-pet'), seen = new Set();
-  if (pet) for (const who of SLOTS()) R.teams[who].forEach((f, i) => {
-    const k = `${f.key}-${R.forms[who][i]}`; if (seen.has(k)) return; seen.add(k);
-    jobs.push(() => { if (pet.querySelector(`[data-k="${k}"]`)) return; pet.insertAdjacentHTML('beforeend', petImg(f.key, R.forms[who][i], 'avatar-art').replace('<img ', `<img data-k="${k}" `)); pet.lastElementChild?.decode?.().catch(() => {}); });
-  });
+  // 두 번째 · 세 번째 펫의 공격 · 맞는 자세도 보일 크기로 미리(한 번에 한 마리, 기쁜 자세는 나올 때)
+  for (const who of SLOTS()) R.teams[who].forEach((f, i) => { if (i === 0) return; const form = R.forms[who][i]; jobs.push(() => R.stage?.prep(who === 'me' ? 'me' : R.multi ? (isAlly(who) ? 'ally' : 'enemy') : 'foe', petSrc(f.key, form), ['attack', 'hurt'].map(k => expressionSrc(f.key, form, k)))); });
   jobs.push(() => R.stage?.warm(warmList()));
   // 한 프레임에 몰리지 않게 카운트다운(3초) 동안 120ms마다 하나씩.
   jobs.forEach((job, i) => later(job, 250 + i * 120));
@@ -676,7 +682,7 @@ function drawStick(x, y) {
 function drawMon(who) {
   const s = R.cur[who], f = s.team[s.idx], form = R.forms[who][s.idx];
   // V13.238 펫 그림 · 공격 · 맞는 자세 그림은 무대가 받아 보일 크기로 한 번 줄여 둔다(바뀔 때만: 판 시작 · 교체).
-  R.stage?.setPet(who, { key: f.key, form, src: petSrc(f.key, form), poses: { attack: expressionSrc(f.key, form, 'attack'), hurt: expressionSrc(f.key, form, 'hurt') },
+  R.stage?.setPet(who, { key: f.key, form, el: f.el, src: petSrc(f.key, form), poses: { attack: expressionSrc(f.key, form, 'attack'), hurt: expressionSrc(f.key, form, 'hurt'), cheer: expressionSrc(f.key, form, 'cheer') || expressionSrc(f.key, form, 'happy') },
     team: who === 'me' ? 'me' : R.multi ? (isAlly(who) ? 'ally' : 'enemy') : 'foe', name: who === 'me' ? '나' : R.names?.[who] || '', multi: !!R.multi, dummy: R.dummy?.[who] || null });
   $(`ar-${who}`)?.classList.remove('down');
   const face = $(`ar-face-${who}`); if (face) face.innerHTML = petImg(f.key, form); // V13.240 HUD 얼굴(교체 · 판 시작 때만)
@@ -842,42 +848,17 @@ function hitStop(ms) {
 function shakeField(big) { stage()?.shake(big); }
 // 카메라 줌: 경기장이 맞은 자리 쪽으로 살짝 당겨졌다 돌아온다.
 function zoomAt(at, amount = 0.08, ms = 520) { stage()?.zoom(at, amount, ms); }
+// 필살기 멈춤(1.2초) 장면은 무대가 그린다: 내 것은 펫이 크게 나오는 속성 장면, 다른 사람 것은 제자리에서 작게(경기장을 가리지 않는다).
+const ULT_ARC = ARENA.ULT_ARC;
 function cutin(e) {
-  const box = $('ar-cut'), wash = $('ar-wash'); if (!box) return;
-  const P = pal(e.el);
-  for (const [k, v] of [['--c1', P.c1], ['--c2', P.c2], ['--c3', P.c3]]) box.style.setProperty(k, v);
-  box.className = `fx2 fx2-cut ar-cut on ${e.who} t${e.rank || 0}`;
-  const pet = $('ar-cut-pet'), want = `${e.key}-${e.form}`;
-  // V13.235 판 시작 때 만들어 디코드해 둔 그림 중 하나만 켠다(처음 필살기 때 새 그림을 디코드하느라 멈추지 않게).
-  if (pet && pet._k !== want) {
-    pet._k = want;
-    let on = null; for (const img of pet.children) { const hit = img.dataset.k === want; img.classList.toggle('on', hit); if (hit) on = img; }
-    if (!on) { pet.insertAdjacentHTML('beforeend', petImg(e.key, e.form, 'avatar-art on').replace('<img ', `<img data-k="${want}" `)); }
-  }
-  const who = $('ar-cut-who'), name = $('ar-cut-name');
-  if (who) who.textContent = petName(e.key);
-  if (name) name.textContent = e.name;
-  const run = (el, frames, opts) => { try { el?.animate(frames, { fill: 'forwards', ...opts }); } catch {} };
-  const from = e.who === 'me' ? '-110%' : '110%', to = e.who === 'me' ? '110%' : '-110%';
-  run(box.querySelector('.fx2-cut-band'), [
-    { transform: `translateX(${from}) skewY(-5deg)`, opacity: 0, easing: 'cubic-bezier(.15,.85,.25,1)' },
-    { transform: 'translateX(0) skewY(-5deg)', opacity: 1, offset: .2 },
-    { transform: 'translateX(0) skewY(-5deg) scale(1.03)', opacity: 1, offset: .78, easing: 'cubic-bezier(.6,0,.9,.35)' },
-    { transform: `translateX(${to}) skewY(-5deg)`, opacity: 0 }
-  ], { duration: 950, easing: 'linear' });
-  // V13.283 띠 안의 바람 줄이 빠르게 흐르고(transform만), 이름은 쿵 박힌다.
-  const sgn = e.who === 'me' ? -1 : 1;
-  run(box.querySelector('.fx2-cut-lines'), [{ transform: `translateX(${sgn * 34}%)` }, { transform: `translateX(${-sgn * 34}%)` }], { duration: 950, easing: 'linear' });
-  run(name, [{ transform: 'scale(2.1)', opacity: 0 }, { transform: 'scale(2.1)', opacity: 0, offset: .16 }, { transform: 'scale(.94)', opacity: 1, offset: .3 }, { transform: 'scale(1)', opacity: 1, offset: .38 }, { transform: 'scale(1.04)', opacity: 1 }], { duration: 950 });
-  run(box.querySelector('.fx2-cut-dim'), [{ opacity: 0 }, { opacity: 1, offset: .2 }, { opacity: 1, offset: .78 }, { opacity: 0 }], { duration: 950 });
-  run(pet, [{ transform: 'translateX(-30px) scale(.8)' }, { transform: 'translateX(0) scale(1.08)', offset: .25 }, { transform: 'translateX(8px) scale(1.12)' }], { duration: 950, easing: 'ease-out' });
-  // 영웅 이상: 반짝이(미리 만든 7개 중 저사양은 2개) · 전설 이상: 경기장이 속성 색으로 물든다.
-  const lite = app()?.classList.contains('ar-lite');
-  box.querySelectorAll('.ar-cut-star').forEach((st, i) => { if ((e.rank || 0) >= 1 && i < (lite ? 2 : 3 + e.rank * 2)) run(st, [{ transform: 'scale(.1)', opacity: 0 }, { transform: 'translateY(-8px) scale(1) rotate(60deg)', opacity: 1, offset: .4 }, { transform: 'translateY(-22px) scale(.2) rotate(120deg)', opacity: 0 }], { duration: 760, delay: 120 + i * 70 }); });
-  if ((e.rank || 0) >= 2 && wash) { wash.style.setProperty('--c1', P.c1); wash.style.setProperty('--c2', P.c2); run(wash, [{ opacity: 0 }, { opacity: 1, offset: .25 }, { opacity: .8, offset: .7 }, { opacity: 0 }], { duration: 920 }); }
-  later(() => box.classList.remove('on'), 1000);
+  const from = px(e.x ?? R.cur[e.who].x, e.y ?? R.cur[e.who].y), dx = e.tx - R.cur[e.who].x, dy = e.ty - R.cur[e.who].y, d = Math.hypot(dx, dy) || 1;
+  const hit = d <= ARENA.BODY * 2 || (dx * e.nx + dy * e.ny) / d >= ULT_ARC, far = Math.max(30, Math.min(60, d)), to = hit ? px(e.tx, e.ty) : px(R.cur[e.who].x + e.nx * far, R.cur[e.who].y + e.ny * far);
+  stage()?.ultIn({ who: e.who, el: e.el, name: e.name, nx: e.nx, ny: e.ny, from, to, plain: !!e.u2 });
+  if (e.who !== 'me') pop(e.name, R.cur[e.who].x, R.cur[e.who].y - 20, `skill ${e.who} el-${e.el}`);
+  // 전설 이상: 내 필살기 동안 경기장이 속성 색으로 물든다(투명도만).
+  const wash = $('ar-wash'), P = pal(e.el);
+  if (e.who === 'me' && (e.rank || 0) >= 2 && wash) { wash.style.setProperty('--c1', P.c1); wash.style.setProperty('--c2', P.c2); try { wash.animate([{ opacity: 0 }, { opacity: 1, offset: .25 }, { opacity: .8, offset: .7 }, { opacity: 0 }], { fill: 'forwards', duration: 920 }); } catch {} }
   arenaSound('ult-rise'); buzz(60);
-  // 필살기 멈춤 동안 펫 숨쉬기도 멈춘다(무대).
   stage()?.ultFreeze(ARENA.ULT_FREEZE_TICKS * ARENA.TICK_MS);
 }
 // 필살기가 터질 때: 큰 빔 → (다음 프레임) 터짐 조각 → (그다음) 지진 · 금. 흔들림 · 줌은 경기장만.
@@ -885,8 +866,11 @@ function ultFx(e) {
   const to = px(e.tx, e.ty), from = px(e.x, e.y);
   // V13.232 여러 명 판에서 다른 사람끼리의 필살기: 컷인 · 빔 · 터짐 · 지진은 그대로, 카메라 줌 · 속성 덤 연출(ultExtra)만 뺀다(필살기가 4배 잦다).
   const far = R.multi && e.who !== 'me' && !isAlly(e.who);
+  const mine = e.who === 'me';
+  stage()?.ultOut({ who: e.who, to });
+  stage()?.pose(e.who, 'attack', 460);
   beam(from, to, e.el, true);
-  shakeField(true);
+  shakeField(mine); // 상대 필살기는 화면을 크게 흔들거나 가리지 않는다
   if (e.hit && !far) zoomAt(to, 0.08, 560); else stage()?.punch(.04);
   arenaSound('ult-blast');
   if (e.who === 'me' && e.hit) buzz([30, 20, 60]);
@@ -896,8 +880,9 @@ function ultFx(e) {
 }
 // V13.231 스킬트리 3층 A 두 번째 필살기: 원(내 둘레로 퍼지는 충격파 두 겹 + 속성 조각) · 일직선(경기장을 가로지르는 굵은 광선 + 끝 폭발).
 function ult2Fx(e) {
-  const from = px(e.x, e.y), g = geo();
-  shakeField(true); arenaSound('ult-blast'); washFlash(e.el, .6, 640);
+  const from = px(e.x, e.y), g = geo(), mine = e.who === 'me';
+  stage()?.ultOut({ who: e.who, to: from });
+  shakeField(mine); arenaSound('ult-blast'); if (mine) washFlash(e.el, .6, 640);
   if (e.who === 'me' && e.hit) buzz([30, 20, 60]);
   if (e.u2 === 'ring') {
     stage()?.ult2ring(from, e.el, e.r / 100 * g.w);
@@ -1056,8 +1041,8 @@ function meteorBoom(e) {
 // 필살기 속성 연출(컷인 뒤 터질 때 덧붙인다, 조각은 8개 · 저사양 4개까지). 예: 화염 폭풍 = 불 뿜기 큰 버전 + 운석 3개.
 const ULT_ART = { flame: 'breath', water: 'jet', leaf: 'vine', earth: 'crack', wind: 'tornado', ice: 'icefield', toxic: 'cloud', star: 'chain' };
 function ultExtra(e, from, to) {
-  const el = e.el, big = kind => stage()?.ultfx(to, el, kind, artName(ULT_ART[el]));
-  washFlash(el, .55, 700);
+  const el = e.el, big = kind => stage()?.ultfx(to, el, kind, artName(ULT_ART[el]), mine), mine = e.who === 'me';
+  if (mine) washFlash(el, .55, 700); // 번쩍임 · 어둠은 내 필살기만
   if (el === 'flame') { big('firestorm'); for (const [dx, dy] of [[-40, -10], [36, -18], [4, 26]].slice(0, R.lite ? 1 : 3)) stage()?.meteorfall({ x: to.x + dx, y: to.y + dy }, 420, true); later(() => bits('ember', to, 6, 70, 700, 'flame'), 420); return; }
   if (el === 'water') { big('wave'); bits('drop', to, 8, 80, 760, 'water'); return; }
   if (el === 'leaf') { big('vines'); bits('petalbit', to, 8, 70, 900, 'leaf'); return; }
@@ -1065,7 +1050,7 @@ function ultExtra(e, from, to) {
   if (el === 'wind') { big('twister'); bits('leafbit', to, 8, 60, 800, 'wind'); return; }
   if (el === 'ice') { big('frostburst'); bits('frost', to, 8, 70, 760, 'ice'); return; }
   if (el === 'toxic') { big('miasma'); bits('puff', to, 8, 60, 900, 'toxic'); return; }
-  big('starfall'); bits('star', to, 8, 80, 800, 'star'); washFlash('star', .7, 200);
+  big('starfall'); bits('star', to, 8, 80, 800, 'star'); if (mine) washFlash('star', .7, 200);
 }
 // 잔상: 지금 자리 · 방향의 펫 그림이 반투명 · 밝게 0.32초 남는다(무대).
 function afterimage(who) { stage()?.afterimage(who); }
@@ -1105,8 +1090,9 @@ async function end() {
   // 마지막 한 방이면 0.6초 느리게 보여 준 뒤 배너.
   if (R.finale && !reduced()) { await wait(650); if (!R) return; }
   if (local === 'me') decoWin(R); // V13.236 승리 포즈
-  if (local === 'me') R.stage?.win('me'); // V13.238 펫이 뛰는 모습은 무대가
-  banner(local === 'me' ? (R.multi ? (R.r.mode === '2v2' ? '팀 승리!' : '1등!') : '승리!') : local === 'draw' ? '무승부' : '패배…', local === 'me' ? 'me win' : 'foe');
+  // V13.286 1:1에서 이기면 배너 대신 무대가 만세 + '승리!' 글자(펫을 가리지 않게). 여러 명 판 · 움직임 줄이기는 배너 그대로.
+  const cheer = local === 'me' && R.stage && !R.multi && !reduced(); if (local === 'me') { document.querySelectorAll('.ar-banner').forEach(x => x.remove()); R.stage?.win('me', cheer); }
+  if (!cheer) banner(local === 'me' ? (R.multi ? (R.r.mode === '2v2' ? '팀 승리!' : '1등!') : '승리!') : local === 'draw' ? '무승부' : '패배…', local === 'me' ? 'me win' : 'foe');
   sfx(local === 'me' ? 'fanfare-epic' : 'fail');
   await wait(1400);
   if (!R) return;
