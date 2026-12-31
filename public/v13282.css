@@ -40,6 +40,8 @@
 .dg-tab-card>div{padding:16px 18px 18px}
 
 /* ---------- 알 상점 창: 가게 진열대 ---------- */
+/* 창이 화면보다 길면 내려 볼 수 있게(전에는 막혀서 이벤트 알의 가격 · 버튼이 잘렸다) */
+.modal.pet-moment:has(.egg-shop-v1392){overflow:hidden auto;overscroll-behavior:contain}
 .egg-shop-v1392{gap:9px}
 .egg-stage-v13282{order:-1;display:flex;align-items:flex-end;justify-content:center;align-self:stretch;height:204px;margin:-18px -16px 0;padding-bottom:34px;background:#d9934f url(/assets/scenes/egg-shop.webp) 50% 0/cover no-repeat}
 .egg-stage-v13282>*{position:relative;margin:0}
@@ -63,11 +65,16 @@
 
 /* ---------- 키가 작은 폰(360x640): 그림을 낮춰 버튼이 먼저 보이게 ---------- */
 @media (max-height:700px){
-  .student-app .exam-kind-grid:not(:has(+.as-list)) .exam-kind-card{padding-top:112px!important}
-  .student-app .exam-kind-grid:not(:has(+.as-list)) .exam-kind-card .square-icon{top:9px;width:94px!important;height:94px!important;margin-left:-47px}
-  .dg-tab-card::before{height:176px}
-  .dg-tab-card>img{top:-19px;width:196px;margin-left:-98px}
+  .student-app .exam-kind-grid:not(:has(+.as-list)) .exam-kind-card{padding-top:86px!important}
+  .student-app .exam-kind-grid:not(:has(+.as-list)) .exam-kind-card .square-icon{top:6px;width:76px!important;height:76px!important;margin-left:-38px}
+  .student-app .exam-kind-grid:not(:has(+.as-list)) .exam-kind-card>div{padding-top:9px;padding-bottom:10px}
+  .dg-tab-card::before{height:92px;background-position:50% 46%}
+  .dg-tab-card>img{top:-19px;width:112px;margin-left:-56px}
+  .dg-tab-card>div{padding:9px 14px 10px}
+  .dg-tab-card h2{margin:1px 0}
+  .dg-tab-card p{margin-bottom:7px}
   .egg-stage-v13282{height:146px;padding-bottom:16px}
+  .egg-shop-v1392 .pet-moment-actions{position:sticky;z-index:2;bottom:-18px;margin:0 -16px;padding:8px 16px 14px;width:auto;align-self:stretch;background:#fff}
   .egg-stage-v13282 .pet-shop-egg{width:74px;height:90px}
   .egg-stage-v13282 .pet-shop-egg-art{width:98px;height:98px}
 }

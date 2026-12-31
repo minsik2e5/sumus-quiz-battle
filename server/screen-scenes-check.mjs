@@ -32,4 +32,7 @@ export async function runScreenScenesChecks(assert) {
   assert(arcade.includes('<div class="att-board-v13282" aria-hidden="true">') && arcade.includes('ATTENDANCE_REWARDS.map((_, i) => `<li${i < res.stamp') && ['att-moment-coins', 'att-moment-ticket', 'data-att="arcade"', 'data-att="close"'].every(t => arcade.includes(t)), 'V13.282 출석 창: 달력에 도장과 일곱 칸, 코인 · 선물 · 버튼은 그대로');
   assert(contrast('#ffffff', '#d13238') >= 4.5 && contrast('#6b5a3c', '#e6dcc8') >= 4.5, 'V13.282 달력 칸 숫자는 4.5:1 이상');
   assert(battle.includes('<section class="yb-card dg-tab-card">') && css.includes('.dg-tab-card::before{') && battle.includes('data-yb="dungeon">던전 입장'), 'V13.282 던전 입구는 성문 그림 위에 골렘, 버튼은 그대로');
+  // 키가 작은 폰(360x640): 던전 입장 · 알 사기 버튼이 내리지 않아도 보이게 그림을 낮추고, 알 상점 버튼은 창 아래에 붙인다.
+  const low = css.slice(css.indexOf('@media (max-height:700px)'));
+  assert(low.length > 200 && Number(/\.dg-tab-card::before\{height:(\d+)px/.exec(low)?.[1]) <= 92 && Number(/\.egg-stage-v13282\{height:(\d+)px/.exec(low)?.[1]) <= 146 && css.includes('.modal.pet-moment:has(.egg-shop-v1392){overflow:hidden auto') && /\.egg-shop-v1392 \.pet-moment-actions\{position:sticky/.test(low), 'V13.282 작은 폰에서 던전 입장 · 알 사기 버튼이 바로 보이고, 알 상점 창은 내려 볼 수 있다');
 }
