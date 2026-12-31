@@ -1,6 +1,7 @@
 """모양 도구: 네모·세모를 모으는 상자(G)와 기본 모양(상자·통·공·나무·차). 좌표 = 게임 세계(x 동쪽, y 위, z 남쪽). 색은 sRGB '#rrggbb' 로 받고 안에서는 선형"""
 import math, random, json, glob, os
 import numpy as np
+from look import DUSK, FLATS, tag
 def lin(h):
     if not isinstance(h, str): return tuple(h)
     h = h.lstrip('#'); h = ''.join(c * 2 for c in h) if len(h) == 3 else h; return tuple((lambda v: v / 12.92 if v <= .04045 else ((v + .055) / 1.055) ** 2.4)(int(h[i:i + 2], 16) / 255) for i in (0, 2, 4))
@@ -111,4 +112,6 @@ def cells(path):
     from PIL import Image; C = {}
     for p in sorted(glob.glob(path + '/cells/*.json')):
         j = json.load(open(p)); im = Image.open(p[:-4] + 'png').convert('RGB'); a = np.asarray(im.resize((16, 16), Image.BOX), float) / 255; j['px'] = im.size; j['avg'] = tuple((a ** 2.2).mean((0, 1))); C[j['n']] = j
-    C['flat'] = {'n': 'flat', 'w': 1, 'h': 1, 'px': (16, 16), 'avg': (1, 1, 1)}; return C
+    for n in FLATS: C[n] = {'n': n, 'w': 1, 'h': 1, 'px': (16, 16), 'avg': (1, 1, 1)}
+    return C
+if DUSK: tag(G, LEAFY, lin)

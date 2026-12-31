@@ -13,7 +13,8 @@ let mode = 'load', lv = 0, E;
 $('#gl').addEventListener('webglcontextlost', (e) => { e.preventDefault(); mode = 'dead'; fail('폰이 힘들어서 3D 화면을 껐어요. 이 폰에는 가벼운 화면이 필요해요. 쌤에게 보여 주세요.'); });
 const NEW = Q.get('new');   // ?new=1 = 넓은 새 동네(img/town2), ?new=이름 = 시험으로 구운 동네(img/town2-이름)
 if (NEW) PLACE.push([895, 683, 214, '선부광장'], [1390, 620, 230, '아파트 단지'], [740, 420, 190, '광장 북쪽 상가'], [1130, 430, 170, '광장 북동쪽 상가'], [560, 690, 170, '광장 서쪽 상가'], [720, 940, 210, '광장 남서쪽 상가'], [1150, 910, 160, '광장 남동쪽 상가']);
-try { E = await openTown($('#gl'), NEW ? { step, max: 32, all: !!Q.get('all'), dir: `/img/town2${/^[a-z]\w*$/.test(NEW) ? '-' + NEW : ''}/` } : { step, max: 32, all: true }); } catch (e) { fail(/WebGL/i.test(e.message) ? '이 폰은 3D 화면을 열 수 없어요. 쌤에게 알려 주세요.' : '동네 그림을 다 못 받았어요. 와이파이를 확인하고 새로고침해 주세요.'); throw e; }
+try { E = await openTown($('#gl'), NEW ? { step, max: 32, all: !!(Q.get('all') || Q.get('beam')), ...(Q.get('beam') ? { holes: true, tag: 2 } : {}), dir: `/img/town2${/^[a-z]\w*$/.test(NEW) ? '-' + NEW : ''}/` } : { step, max: 32, all: true }); } catch (e) { fail(/WebGL/i.test(e.message) ? '이 폰은 3D 화면을 열 수 없어요. 쌤에게 알려 주세요.' : '동네 그림을 다 못 받았어요. 와이파이를 확인하고 새로고침해 주세요.'); throw e; }
+if (NEW && Q.get('beam')) { E.farK = 1.75; E.dprMax = 1.5; }   // beam=1: 선생님 화면과 같은 단계로 봄(PC 에서)
 const { M, R, wx, wz } = E, loadMs = performance.now() - t0, W = window.ZT.world(M), hit = W.wall;
 
 // ── 친구들 ──
