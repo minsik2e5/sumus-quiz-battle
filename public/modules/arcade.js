@@ -14,6 +14,7 @@ import { RPS_BETS } from './rewards.js';
 import { gamesSection, partyRow, reelCard, matchCard, wallCard, sudokuCard, arenaCard, huntCard, clawCard, timingCard, runnerCard } from './arcade-games.js';
 import { ENTRY_ART } from './entry-art.js';
 import { pgMenuOn, pgRead, pgWrite, playgroundHtml } from './playground-menu.js';
+import { registerScreen, screenView, screenLoading, screenMoodCard, askScreen } from './screen-choice.js';
 import { YABAWI_ART } from './yabawi-art.js';
 import { SERIES_EGG_ART } from './pet-art.js';
 import { FISHING_ART } from './reel.js';
@@ -194,6 +195,8 @@ export function mountArcade(el, A) {
   el.dataset.mounted = '1';
   current = { el, A };
   draw();
+  // V13.272 놀이터 첫 화면에 처음 들어오면 한 번만 묻는다.
+  if (el.dataset.arcadeMenu) askScreen(A, 'play', () => el.isConnected && A.tab === 'arcade' && !A.screen && !current?.busy && pg.view === 'hub');
   // Fresh numbers (attendance may have given a ticket since the app loaded).
   api('/rewards').then(res => {
     if (current?.el !== el || current.busy) return;
@@ -231,6 +234,7 @@ export function mountArcade(el, A) {
       pgWrite(pg);
       draw();
       window.scrollTo(0, 0);
+      if (t.dataset.pgTo) document.getElementById(t.dataset.pgTo)?.scrollIntoView({ block: 'start' });
       if (pg.view === 'market' && rewards(A).market_open) loadMarket().then(() => { quietDraw(); startStockClock(quietDraw); }).catch(() => {});
       return;
     }
@@ -257,12 +261,24 @@ async function playYabawi(A, resume) {
   current.busy = false;
   draw();
 }
+// V13.272 놀이터 화면 고르기(원래 · A · B). 안마다 파일이 따로 있고(public/screens/play-*.js) 고른 안만 불러온다.
+registerScreen('play', {
+  title: '놀이터', names: { o: '원래', a: '표지 진열대', b: '표지 간판' },
+  shots: { o: '/assets/screens/play-o.webp', a: '/assets/screens/play-a.webp', b: '/assets/screens/play-b.webp' },
+  views: { a: '/screens/play-a.js', b: '/screens/play-b.js' }, css: { a: '/screens/play-a.css', b: '/screens/play-b.css' }
+});
 let pg = pgRead();
 function menuHtml(A) {
   const balance = Number(A.data.stats?.points_balance || 0), r = rewards(A), art = { fishing: FISHING_ART, match: MATCH_ART, hunt: HUNT_ART, runner: RUNNER_ART, claw: CLAW_ART, entry: ENTRY_ART };
-  return playgroundHtml(A, pg, {
+  // V13.272 게임 카드 하나씩(A 안은 고른 게임 한 장만 그린다). 원래 화면은 아래 순서 그대로 모두.
+  const cards = { reel: () => `${reelCard(A, art)}`, match: () => `${matchCard(A, art)}`, wall: () => `${wallCard(A, art)}`, sudoku: () => `${sudokuCard(A)}`, arena: () => `${arenaCard(A, art)}`, hunt: () => `${huntCard(A, art)}`, claw: () => `${clawCard(A, art)}`, timing: () => `${timingCard(A, art)}`, runner: () => `${runnerCard(A, art)}` };
+  const skin = screenView(A, 'play', () => { if (!current?.busy) draw(); });
+  if (skin === 'loading') return screenLoading();
+  const top = pg.view === 'hub' || !pg.view ? screenMoodCard(A, 'play') : '';
+  return top + (skin?.playgroundHtml || playgroundHtml)(A, pg, {
+    game: key => Object.hasOwn(cards, key) ? cards[key]() : '',
     balance, yabawi: yabawiOn(), art: YABAWI_ART,
-    games: () => `${reelCard(A, art)}${matchCard(A, art)}${wallCard(A, art)}${sudokuCard(A)}${arenaCard(A, art)}${huntCard(A, art)}${clawCard(A, art)}${timingCard(A, art)}${runnerCard(A, art)}`,
+    games: () => Object.values(cards).map(card => card()).join(''),
     party: partyRow,
     rps: () => rpsCard(r.rps, rpsBet, balance),
     yabawiGame: () => yabawiCard(r.yabawi, ybBet, balance),

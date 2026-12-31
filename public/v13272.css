@@ -1,0 +1,28 @@
+/* V13.272 화면 고르기(원래 · A · B) 공통: 고르는 그림 3장 · 3일 뒤 묻는 줄 · 불러오는 자리 · 선생님 숫자 칸. 안마다 쓰는 모양은 public/screens/*.css(고른 안만 받는다). */
+.sc-pick{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:10px 0 14px}
+.sc-pick button{display:block;padding:6px 6px 10px;border:2px solid #e3e8ef;border-radius:18px;background:#fff;color:#172337;font:inherit;text-align:center;cursor:pointer;transition:transform .15s}
+.sc-pick button:active{transform:scale(.97)}
+.sc-pick button[aria-pressed=true]{border-color:#0f8a5f;background:#ecfdf3}
+.sc-pick img{display:block;width:100%;height:auto;aspect-ratio:300/420;object-fit:cover;border-radius:12px;background:#eef4f1}
+.sc-pick b{display:block;margin-top:8px;font-size:13px;line-height:1.3;word-break:keep-all}
+.sc-pick button{position:relative}
+.sc-pick button[aria-pressed=true]:after{content:"✓";position:absolute;top:-8px;right:-6px;width:24px;height:24px;border-radius:50%;background:#0f8a5f;color:#fff;font-size:14px;font-weight:900;line-height:24px}
+.sc-sheet h2{margin:0 0 4px;font-size:21px}
+.sc-lead{margin:0;color:var(--text-mute-cool);font-size:14px}
+.sc-settings{margin-top:18px}
+.sc-table-name{margin:14px 32px 8px;font-size:17px}
+.sc-name{margin:10px 0 0;font-weight:800;font-size:14px}
+.sc-mood{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 12px;margin:0 0 14px;padding:12px 14px;border:1px solid #c9f0da;border-radius:18px;background:#ecfdf3}
+.sc-mood b{font-size:14px;color:#172337}
+.sc-mood span{display:flex;gap:6px}
+.sc-mood button{min-height:44px;padding:0 13px;border:1px solid #b7e4cb;border-radius:14px;background:#fff;color:#067647;font:inherit;font-size:14px;font-weight:800;cursor:pointer}
+.sc-loading{display:grid;gap:14px;padding-top:70px}
+.sc-loading i{height:150px;border-radius:24px;background:#e8efec}
+.sc-stats{width:100%;border-collapse:collapse;font-size:14px}
+.sc-stats th,.sc-stats td{padding:9px 8px;border-bottom:1px solid #eef0f4;text-align:right;white-space:nowrap}
+.sc-stats th:first-child,.sc-stats td:first-child{text-align:left}
+.sc-stats thead th{color:var(--text-mute-cool);font-size:12px}
+.sc-stats .sum td{font-weight:800;background:#f8faf9}
+@media (prefers-reduced-motion:reduce){.sc-pick button{transition:none}}
+/* 앱 설치 안내가 떠 있으면 고르기 창의 그림 단추를 덮는다: 창이 열려 있는 동안만 숨긴다 */
+body:has(.sc-sheet) .pwa-install-hint{display:none}

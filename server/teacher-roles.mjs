@@ -101,6 +101,7 @@ export const TEACHER_ROUTES = [
   ['POST', '/teacher/settings', 'admin', '안 들어온 학생 기준 바꾸기'],  // V13.259 모든 선생님 오늘 할 일에 걸리는 설정
   ['POST', '/teacher/listen/save', 'admin', '듣기 자료 올리기'],              // 모든 학교 고등부에 보이는 자료
   ['POST', '/teacher/listen/switch', 'admin', body => body?.on === true ? '듣기 자료 열기' : '듣기 자료 닫기'],
+  ['GET', '/teacher/screens', 'admin'], // V13.272 화면 고르기 반응
   ['DELETE', /^\/students\/[^/]+$/, 'admin', '학생 계정 지우기'],
   ['POST', /^\/meaning-aliases\/[^/]+$/, 'admin', '허용 뜻 더하기'], ['DELETE', /^\/meaning-aliases\/[^/]+$/, 'admin', '허용 뜻 지우기'],
   ['DELETE', /^\/meaning-aliases\/[^/]+\/[^/]+$/, 'admin', '허용 뜻 지우기'],

@@ -77,6 +77,7 @@ import { runWallChecks } from './wall-check.mjs';
 import { runSudokuChecks } from './sudoku-check.mjs';
 import { runListenChecks } from './listen-check.mjs';
 import { runContrastChecks } from './contrast-check.mjs';
+import { runScreenChoiceChecks } from './screen-choice-check.mjs';
 import { runArenaChecks } from './arena-check.mjs';
 import { runMockBookCleanChecks } from './mock-book-clean-check.mjs';
 import { runArenaDecoChecks } from './arena-deco-check.mjs';
@@ -1656,6 +1657,7 @@ await runWallChecks(assert);
 await runSudokuChecks(assert); // V13.268 놀이터 스도쿠
 await runListenChecks(assert); // V13.269 듣기
 await runContrastChecks(assert); // V13.271 흐린 글씨
+await runScreenChoiceChecks(assert, expectStatus); // V13.272 화면 고르기
 await runRewardShowChecks(assert); // V13.279 레벨업 · 부화 · 진화 · 만점 연출
 await runArenaChecks(assert);
 runMockBookCleanChecks(assert);
