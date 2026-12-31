@@ -137,6 +137,8 @@
 .ar-banner{position:absolute;z-index:40;left:0;right:0;top:40%;text-align:center;font-size:26px;font-weight:950;padding:10px 0;background:linear-gradient(90deg,transparent,rgba(30,64,175,.85),transparent);text-shadow:0 2px 6px rgba(0,0,0,.5);animation:ar-banner 1.5s ease-out forwards;pointer-events:none}
 .ar-banner.me{background:linear-gradient(90deg,transparent,rgba(127,29,29,.85),transparent)}
 .ar-banner.win{font-size:46px;color:#fde047;background:linear-gradient(90deg,transparent,rgba(180,83,9,.9),transparent)}
+.ar-banner.ink,.ar-banner.me.ink{top:57%;padding:0;background:none;font-size:24px;-webkit-text-stroke:5px #1e2a52;paint-order:stroke fill;text-shadow:0 3px 0 rgba(15,23,42,.45)}
+.ar-banner.me.ink{-webkit-text-stroke-color:#6b1d2a}
 @keyframes ar-banner{0%{transform:scaleY(0);opacity:0}12%{transform:scaleY(1);opacity:1}80%{opacity:1}100%{opacity:0}}
 
 /* 끝 */
