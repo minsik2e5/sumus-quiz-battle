@@ -318,3 +318,6 @@
 @media(prefers-reduced-motion:reduce){
   .answer-impact.answer-impact-compact .answer-impact-check{animation:none!important}
 }
+
+/* V13.273 화면을 고르는 그림 버튼(처음 묻는 창 · 설정)을 설치 안내가 덮지 않게 */
+body:has([data-screen-pick]) .pwa-install-hint{display:none}

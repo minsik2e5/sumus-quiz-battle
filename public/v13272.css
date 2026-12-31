@@ -24,5 +24,3 @@
 .sc-stats thead th{color:var(--text-mute-cool);font-size:12px}
 .sc-stats .sum td{font-weight:800;background:#f8faf9}
 @media (prefers-reduced-motion:reduce){.sc-pick button{transition:none}}
-/* V13.273 고르는 창이 떠 있는 동안 앱 설치 안내가 그림 버튼을 덮지 않게 */
-body:has(.sc-sheet, .sc-settings) .pwa-install-hint{display:none}
