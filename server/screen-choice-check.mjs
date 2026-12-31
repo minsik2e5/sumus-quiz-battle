@@ -73,7 +73,7 @@ export async function runScreenChoiceChecks(assert, expectStatus) {
     }
     const a = viewA(A(r), { view: 'hub' }, o), list = viewB(A(r), { view: 'arcade' }, o);
     assert(KEYS.every(k => a.includes(`data-pg="g-${k}"`) && viewA(A(r), { view: `g-${k}` }, o).includes(`id="G-${k}"`)) && a.includes('짝 맞추기 · 4판') && a.includes('10초 맞추기 · 오늘 끝') && a.includes('스도쿠 · 코인 판 끝') && viewA(A(r), { view: 'rps' }, o).includes('data-pg="hub"'), 'V13.272 A: 모든 게임이 표지로 있고 남은 판이 보이고, 누르면 그 게임 카드 한 장');
-    assert((list.match(/class="pb-row/g) || []).length === KEYS.length && ['reel-open', 'arcade-match', 'wall-open', 'sudoku-open', 'arena-open', 'hunt-open', 'claw-open', 'timing-open', 'runner-open', 'arcade-words'].every(x => list.includes(`data-action="${x}"`)) && list.includes('오늘 4판') && list.includes('id="PARTY"'), 'V13.272 B: 목록에서 모든 게임을 바로 시작하고 게임 단어를 바꿀 수 있다');
+    assert((list.match(/class="pgb-row/g) || []).length === KEYS.length && ['reel-open', 'arcade-match', 'wall-open', 'sudoku-open', 'arena-open', 'hunt-open', 'claw-open', 'timing-open', 'runner-open', 'arcade-words'].every(x => list.includes(`data-action="${x}"`)) && list.includes('오늘 4판') && list.includes('id="PARTY"'), 'V13.272 B: 목록에서 모든 게임을 바로 시작하고 게임 단어를 바꿀 수 있다');
     const covers = readdirSync(path('../public/assets/playground')), used = [...(a + viewB(A(r), { view: 'hub' }, o)).matchAll(/assets\/playground\/([\w-]+\.webp)/g)].map(m => m[1]);
     assert(used.every(f => covers.includes(f)) && covers.every(f => used.includes(f) && statSync(path(`../public/assets/playground/${f}`)).size <= 41000) && !/<img(?![^>]*loading="lazy")[^>]*playground/.test(a), 'V13.272 표지는 한 장 41KB 아래, 보일 때 받는다');
   }
@@ -81,6 +81,14 @@ export async function runScreenChoiceChecks(assert, expectStatus) {
   {
     const sw = source('../public/sw.js'), menu = source('../public/modules/playground-menu.js'), arcade = source('../public/modules/arcade.js'), common = source('../public/modules/screen-choice.js');
     assert(!sw.includes('"/screens/') && !/from '[^']*screens\//.test(menu + arcade + common + source('../public/app.js')) && arcade.includes("a: '/screens/play-a.js', b: '/screens/play-b.js'"), 'V13.272 A · B 파일은 미리 받지 않고 고른 학생만 받는다');
+    assert([source('../public/screens/play-a.js'), source('../public/screens/play-b.js')].every(x => !x.includes('pgSummary') && !x.includes('pg-today') && x.includes("leftText(n('all'))")), 'V13.272 A · B에는 초록 요약 카드 대신 제목 옆 작은 남은 판 표시만 있다');
+    {
+      // 고른 안의 모양 파일은 다른 화면에서도 켜져 있으므로, 이름이 앱의 다른 모양과 겹치면 안 된다(펫 도감 .pb-card와 겹친 적이 있다).
+      const own = f => new Set([...source('../public/' + f).replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/\.((?:pga|pgb|sc)-[a-z0-9-]+|[a-z]+-[a-z0-9-]+)(?=[^{}]*\{)/g)].map(m => m[1]));
+      const rest = readdirSync(new URL('../public/', import.meta.url)).filter(f => /^v\d+\.css$/.test(f) && f !== 'v13272.css').map(f => source('../public/' + f)).join('\n');
+      const clash = ['screens/play-a.css', 'screens/play-b.css', 'v13272.css'].flatMap(f => [...own(f)].filter(c => /^(?:pga|pgb|sc)-/.test(c) ? new RegExp(`\\.${c}(?![\\w-])`).test(rest) : !['study-hub-arrow', 'yl-cta'].includes(c)).map(c => `${f} .${c}`));
+      assert(!clash.length, 'V13.272 화면 고르기 · A · B의 모양 이름은 앱의 다른 화면과 겹치지 않는다: ' + clash.join(', '));
+    }
     assert(!/play-b/.test(source('../public/screens/play-a.js')) && !/play-a/.test(source('../public/screens/play-b.js')) && !/transition:(?!transform|none)|@keyframes/.test(source('../public/screens/play-a.css') + source('../public/screens/play-b.css')), 'V13.272 안끼리 서로 쓰지 않는다(하나씩 지울 수 있다) · 움직임은 transform만');
     const A = { data: { server_time: T + 4 * DAY, profile: { role: 'student', screens: { play: { v: 'o', at: T, n: 0 } } } } };
     registerScreen('play', { title: '놀이터', names: { o: '원래', a: 'A', b: 'B' }, shots: {}, views: {} });

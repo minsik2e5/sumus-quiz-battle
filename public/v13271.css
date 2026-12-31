@@ -1,0 +1,11 @@
+/* V13.271 흐린 글씨를 잘 보이게: 크기 · 굵기 · 배치는 그대로, 색만.
+   흐린 글씨 색은 여기 있는 변수만 쓴다(밝은 바탕 4.5:1 이상, server/contrast-check.mjs가 센다). 새 화면도 이 변수를 쓴다.
+   어두운 게임 화면(던전 · 주식 · 뽑기 · 10초)은 각 화면의 밝은 글씨 색을 그대로 쓴다. */
+:root{
+  --text-mute:#5a6964;--text-mute-cool:#5b6678;
+  --text-gold:#7a5d14;--text-green:#07714f;--text-pink:#bd2c62;--text-red:#c22f35;
+}
+/* 잠긴 칸은 그림만 흐리게(글씨는 또렷하게) */
+.pet-locked-art,.ms-stage.locked .ms-shadow{opacity:.8}
+/* 회색 '만나는 법' 칩: 흰 글씨 → 진한 글씨 */
+.pb-skill.lock{color:#24312d}

@@ -2,19 +2,19 @@
 import { playgroundHtml as original, todayLeft, pgHeading, pgWallet, pgBack } from '../modules/playground-menu.js';
 import { sum, img, plays, games, duels, leftText } from './play-common.js';
 
-const poster = (g, cls = '') => `<button type="button" class="pa-cover ${cls} ${g.pill?.[1] || ''}" data-pg="${g.pg || `g-${g.key}`}"${g.to ? ` data-pg-to="${g.to}"` : ''} aria-label="${g.name}${g.pill ? ` · ${g.pill[0]}` : ''}">${img(g.key)}${g.pill ? `<em>${g.pill[0]}</em>` : ''}<b>${g.name}</b></button>`;
-const shelf = (title, n, body) => `<section class="pa-shelf"><header><h2>${title}</h2>${n == null ? '' : `<span>${leftText(n)}</span>`}</header><div class="pa-grid">${body}</div></section>`;
+const poster = (g, cls = '') => `<button type="button" class="pga-cover ${cls} ${g.pill?.[1] || ''}" data-pg="${g.pg || `g-${g.key}`}"${g.to ? ` data-pg-to="${g.to}"` : ''} aria-label="${g.name}${g.pill ? ` · ${g.pill[0]}` : ''}">${img(g.key)}${g.pill ? `<em>${g.pill[0]}</em>` : ''}<b>${g.name}</b></button>`;
+const shelf = (title, n, body) => `<section class="pga-shelf"><header><h2>${title}</h2>${n == null ? '' : `<span>${leftText(n)}</span>`}</header><div class="pga-grid">${body}</div></section>`;
 function hubA(A, o) {
   const r = A.data.rewards || {}, n = tab => sum(todayLeft(r, o.yabawi, tab)), gs = games(A);
-  return `<div class="pa-top">${pgHeading('놀이터')}<span>${leftText(n('all'))}</span></div>${pgWallet(o.balance)}
+  return `<div class="pga-top">${pgHeading('놀이터')}<span>${leftText(n('all'))}</span></div>${pgWallet(o.balance)}
   ${shelf('미니게임', n('arcade'), gs.map((g, i) => poster(g, i ? '' : 'wide')).join(''))}
   ${shelf('코인 승부', n('tajja'), duels(A, o).map(g => poster(g)).join(''))}
   ${shelf('상점 · 기록', null, [{ key: 'lucky', pg: 'shop', name: '코인 뽑기', pill: plays(r.lucky?.left ?? 5) }, { key: 'egg', pg: 'shop', name: '알 상점', to: 'egg-stand' }, { key: 'records', pg: 'records', name: '최고 기록 · 도감' }].map((g, i) => poster(g, i === 2 ? 'wide' : '')).join(''))}
-  ${r.market_open ? shelf('증권거래소', null, '<button type="button" class="pa-market" data-pg="market">📈 지금 열렸어요</button>') : ''}`;
+  ${r.market_open ? shelf('증권거래소', null, '<button type="button" class="pga-market" data-pg="market">📈 지금 열렸어요</button>') : ''}`;
 }
 function gameA(A, key, o) {
   const gs = games(A);
-  return `${pgBack('')}<section class="ag-group pg-games">${o.game(key)}</section><section class="pa-shelf"><header><h2>다른 게임</h2></header><div class="pa-row">${gs.filter(g => g.key !== key).map(g => poster(g)).join('')}</div></section>`;
+  return `${pgBack('')}<section class="ag-group pg-games">${o.game(key)}</section><section class="pga-shelf"><header><h2>다른 게임</h2></header><div class="pga-row">${gs.filter(g => g.key !== key).map(g => poster(g)).join('')}</div></section>`;
 }
 
 export function playgroundHtml(A, state, o) {

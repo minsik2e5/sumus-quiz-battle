@@ -4,7 +4,7 @@
 .ag-head{margin:18px 2px 8px;font-size:15px;font-weight:900;letter-spacing:.02em;color:var(--muted,#5d6b75)}
 .ag-group .ag-head{margin:6px 2px 0}
 .ag-words{grid-column:1/-1;display:flex;align-items:center;gap:8px;margin-top:8px;padding:8px 10px;border-radius:12px;background:rgba(255,255,255,.16);color:#fff;font-size:13px}
-.ag-words span{opacity:.85}
+.ag-words span{}
 .ag-words b{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .ag-words b.need{color:#fde68a}
 .ag-words .btn.small{flex:none}

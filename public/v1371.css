@@ -5,4 +5,4 @@
 .tv-link-box input{flex:1;min-width:0;height:44px;padding:0 12px;border:1px solid #d9e4df;border-radius:12px;background:#f7faf9;font:inherit;font-size:13px;color:#16242f}
 .tv-link-box .btn{flex:none;height:44px}
 .yb-error-v1371{display:grid;gap:14px;justify-items:center;text-align:center;padding:36px 16px}
-.yb-error-v1371 small{display:block;margin-top:6px;color:#7b8986;font-size:12px}
+.yb-error-v1371 small{display:block;margin-top:6px;color:var(--text-mute);font-size:12px}

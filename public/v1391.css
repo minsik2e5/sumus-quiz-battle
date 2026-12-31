@@ -12,8 +12,8 @@
 .me-menu-art:has(img.ui-art){background:none}
 .me-menu-art svg{width:24px;height:24px}
 .me-menu-item b{font-size:12.5px;font-weight:800;word-break:keep-all;line-height:1.25}
-.me-menu-item small{font-size:10.5px;font-weight:700;color:#6c7c77;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
-.me-menu-dot{font-style:normal;color:#e5484d}
+.me-menu-item small{font-size:10.5px;font-weight:700;color:var(--text-mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.me-menu-dot{font-style:normal;color:var(--text-red)}
 .me-notify-v1377.flash-v1391{animation:meFlash 1.2s ease-out}
 @keyframes meFlash{0%,40%{box-shadow:0 0 0 3px rgba(16,185,129,.55)}100%{box-shadow:0 0 0 0 rgba(16,185,129,0)}}
 @media (max-width:340px){.me-menu-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
@@ -40,15 +40,15 @@ img.result-stamp{display:block;width:96px;height:96px;margin:4px auto -6px;objec
 
 /* V13.91 펫 도감 (나 → 펫 도감) */
 .pb-progress{display:grid;gap:6px;margin:4px 0 18px;padding:14px 16px;border:1px solid #d5ece3;border-radius:20px;background:linear-gradient(135deg,#f2fbf7,#fff 60%,#fff9e8)}
-.pb-progress div{display:flex;align-items:baseline;gap:6px}.pb-progress div b{font-size:30px;font-weight:950;color:#0f7a58;font-variant-numeric:tabular-nums}.pb-progress div span{font-size:13px;font-weight:800;color:#51736a}
+.pb-progress div{display:flex;align-items:baseline;gap:6px}.pb-progress div b{font-size:30px;font-weight:950;color:#0f7a58;font-variant-numeric:tabular-nums}.pb-progress div span{font-size:13px;font-weight:800;color:var(--text-mute)}
 .pb-progress i{display:block;height:10px;border-radius:99px;background:linear-gradient(90deg,#10b981 var(--p),#e3efea var(--p))}
-.pb-progress small{font-size:12px;color:#6b7c78}
+.pb-progress small{font-size:12px;color:var(--text-mute)}
 .pb-section{display:flex;align-items:center;gap:8px;margin:16px 0 10px;font-size:17px}.pb-section:before{content:'';width:6px;height:18px;border-radius:3px;background:#10b981}.pb-section.legend:before{background:linear-gradient(#ffd36a,#e39a2b)}
 .pb-grid{display:grid;grid-template-columns:1fr;gap:12px}
 @media(min-width:760px){.pb-grid{grid-template-columns:1fr 1fr}}
 .pb-card{padding:12px 12px 10px;border:2px solid var(--pl);border-radius:22px;background:#fff;box-shadow:0 6px 16px rgba(30,60,50,.07)}
 .pb-card header{display:flex;align-items:center;gap:7px;min-width:0}
-.pb-card header b{font-size:18px;font-weight:950}.pb-card header em{font-style:normal;font-size:12px;font-weight:800;color:#6b7c78;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pb-card header b{font-size:18px;font-weight:950}.pb-card header em{font-style:normal;font-size:12px;font-weight:800;color:var(--text-mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .pb-no{font-size:11px;font-weight:900;color:var(--pc);background:var(--ps);padding:3px 7px;border-radius:8px}
 .pb-type{margin-left:auto;font-size:11px;font-weight:800;color:var(--pc);background:var(--ps);padding:3px 9px;border-radius:99px;white-space:nowrap}
 .pb-legend{font-size:11px;font-weight:950;color:#8a5a00;background:linear-gradient(#ffe9a8,#ffcf5a);padding:3px 8px;border-radius:99px;white-space:nowrap}
@@ -56,8 +56,8 @@ img.result-stamp{display:block;width:96px;height:96px;margin:4px auto -6px;objec
 .pb-form{margin:0;text-align:center}
 .pb-form .pb-sprite{display:block;width:100%;aspect-ratio:1;height:auto;object-fit:contain;border-radius:16px;background:radial-gradient(circle at 50% 62%,var(--ps),#fff 72%)}
 .pb-sprite.shadow{filter:brightness(0) opacity(.16);background:none}
-.pb-form figcaption{margin-top:2px;font-size:11px;font-weight:800;color:#9aa8a4}.pb-form.seen figcaption{color:#2d3a37}
-.pb-card footer{display:flex;align-items:center;flex-wrap:wrap;gap:6px;margin-top:8px;padding-top:8px;border-top:1.5px dashed #e7efec;font-size:12px;color:#6b7c78}
+.pb-form figcaption{margin-top:2px;font-size:11px;font-weight:800;color:var(--text-mute)}.pb-form.seen figcaption{color:#2d3a37}
+.pb-card footer{display:flex;align-items:center;flex-wrap:wrap;gap:6px;margin-top:8px;padding-top:8px;border-top:1.5px dashed #e7efec;font-size:12px;color:var(--text-mute)}
 .pb-card footer b{font-size:13px;color:#22302d}
 .pb-skill{display:inline-flex;align-items:center;gap:3px;font-size:10.5px;font-weight:900;color:#fff;background:var(--pc);padding:3px 7px;border-radius:7px}
 .pb-skill.gold{background:linear-gradient(#f0b444,#d98a2b)}.pb-skill.lock{background:#a5b3af}.pb-skill svg{width:11px;height:11px}

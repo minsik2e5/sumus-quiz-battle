@@ -94,7 +94,7 @@
 .ya-chip{position:relative;display:grid;justify-items:center;gap:1px;min-height:58px;padding:9px 6px 7px;border-radius:14px;border:1.5px solid var(--ya-line);background:#fff;color:#2a3644;transition:transform .12s,border-color .12s}
 .ya-chip:active{transform:scale(.97)}
 .ya-chip b{font-size:16px;font-weight:900;letter-spacing:-.02em;line-height:1.15}
-.ya-chip small{font-size:11px;font-weight:700;color:#8b95a3}
+.ya-chip small{font-size:11px;font-weight:700;color:var(--text-mute-cool)}
 .ya-chip-study{position:absolute;top:-7px;left:50%;transform:translateX(-50%);white-space:nowrap;box-shadow:0 2px 6px -2px rgba(150,100,0,.5)}
 .ya-chip-check{position:absolute;top:5px;right:5px;width:16px;height:16px;border-radius:50%;display:grid;place-items:center;background:#eef1f5;color:transparent}
 .ya-chip-check .icon{width:11px;height:11px;stroke-width:3.4}
@@ -245,7 +245,7 @@
 .mh-lv b{display:inline-flex;align-items:center;gap:2px;font-size:13px;font-weight:900}
 .mh-lv b .icon{width:13px;height:13px;stroke-width:3}
 .mh-lv i{font-style:normal;font-size:9px;letter-spacing:-1px;color:#e0a23a;line-height:1.2}
-.mh-lv small{font-size:9.5px;font-weight:700;color:#7a6f8c;text-align:center;line-height:1.25;display:inline-flex;align-items:center;gap:1px;flex-wrap:wrap;justify-content:center}
+.mh-lv small{font-size:9.5px;font-weight:700;color:#6a6080;text-align:center;line-height:1.25;display:inline-flex;align-items:center;gap:1px;flex-wrap:wrap;justify-content:center}
 .mh-lv small .coin-ico{width:11px;height:11px}
 .mh-lv.easy:not(.locked){border-color:#bfe8cf;background:#f1fbf5}
 .mh-lv.normal:not(.locked){border-color:#c9d6ff;background:#f2f5ff}
@@ -281,7 +281,7 @@
 .mh-result.win .mh-result-pet{animation:mh-hop .9s ease-in-out infinite alternate}
 .mh-result-badge{font-size:30px;font-weight:900;letter-spacing:-.04em;color:#1d1430}
 .mh-result.win .mh-result-badge{background:linear-gradient(90deg,#b45309,#f4c64f,#b45309);-webkit-background-clip:text;background-clip:text;color:transparent}
-.mh-result.lose .mh-result-badge{color:#64748b}
+.mh-result.lose .mh-result-badge{color:var(--text-mute-cool)}
 .mh-reward.first{background:linear-gradient(160deg,#fff1c2,#ffe08a)!important;box-shadow:0 0 0 2px #f4c64f inset}
 .mh-first{display:block;font-style:normal;font-size:12px;font-weight:900;color:#9a4b00}
 .mh-bit{position:absolute;left:50%;top:55%;width:8px;height:12px;border-radius:2px;animation:mh-bit 1.3s cubic-bezier(.2,.7,.3,1) forwards}
