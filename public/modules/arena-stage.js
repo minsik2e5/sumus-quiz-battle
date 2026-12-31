@@ -151,9 +151,11 @@ export function createStage(field, host) {
     return e;
   }
   // 그림을 다듬는 일(펫 · 재료 만들기)은 한 번에 하나씩: 그림이 한꺼번에 도착해도 한 프레임에 몰리지 않게.
-  const jobs = []; let jobT = 0;
-  const pump = () => { jobT = 0; const f = jobs.shift(); if (f) f(); if (jobs.length) jobT = setTimeout(pump, 18); };
-  const job = fn => { jobs.push(fn); if (!jobT) jobT = setTimeout(pump, 0); };
+  //   지금 싸우는 펫 일(jobs)이 먼저, 다음 순서 펫 일(later)은 JOB_GAP마다 하나씩 천천히.
+  const jobs = [], later = []; let jobT = 0;
+  const JOB_GAP = 60, next = () => { clearTimeout(jobT); jobT = jobs.length ? setTimeout(pump, 18) : later.length ? setTimeout(pump, JOB_GAP) : 0; };
+  const pump = () => { const f = jobs.shift() || later.shift(); if (f) f(); next(); };
+  const job = (fn, slow = false) => { (slow ? later : jobs).push(fn); if (!jobT || !slow) { clearTimeout(jobT); jobT = setTimeout(pump, slow ? JOB_GAP : 0); } };
   const whenImg = (src, fn) => { const e = image(src); if (!e || e.bad) return; if (e.ok) fn(e.img); else e.wait.push(() => fn(e.img)); };
   // 그림 66 · 71 · 연습장 허수아비: ARENA_ART에 이름이 있을 때만 요청(없는 그림을 묻지 않는다).
   const artReady = name => { if (!ARENA_ART.has(name)) return null; const e = image(`/assets/arena/${name}.webp`); return e?.ok ? e.img : null; };
@@ -217,7 +219,7 @@ export function createStage(field, host) {
     const ring = world?.querySelector('.ar-ring');
     if (ring) Object.assign(ring.style, { left: `${PX + 6 * U}px`, top: `${PY + 10 * U * VIEW.tilt}px`, width: `${88 * U}px`, height: `${82 * U * VIEW.tilt}px`, right: 'auto', bottom: 'auto' });
     paintBase();
-    sprCache.clear(); for (const p of pets.values()) { p.sz = petSize(); build(p); }
+    for (const p of pets.values()) { p.sz = petSize(); build(p); }
     digits.clear(); texts.clear(); bitSpr.clear(); orbSpr.clear();
     void oldPX;
   }
@@ -313,19 +315,23 @@ export function createStage(field, host) {
   const silhouette = (src, color) => { const c = mk(src.width, src.height), g = c.getContext('2d'); g.drawImage(src, 0, 0); g.globalCompositeOperation = 'source-in'; g.fillStyle = color; g.fillRect(0, 0, c.width, c.height); return c; };
   // 그림 속 몸이 차지하는 칸(투명하지 않은 곳): 자세를 바꿀 때 크기 · 발 자리가 튀지 않게 맞추는 데 쓴다(그림마다 한 번, 64칸으로 줄여 잰다).
   const boxes = new Map();
-  function bodyBox(im) {
+  function bodyBox(im, pic = im) {
     let o = boxes.get(im.src); if (o) return o;
-    const n = 64, c = mk(n, n), g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(im, 0, 0, n, n);
+    const n = 64, c = mk(n, n), g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(pic, 0, 0, n, n);
     o = { x: .5, bottom: .96, area: .4 };
     try { const p = g.getImageData(0, 0, n, n).data; let k = 0, sx = 0, bot = 0; for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) if (p[(y * n + x) * 4 + 3] > 190) { k++; sx += x; bot = y; } if (k > 40) o = { x: sx / k / n, bottom: (bot + 1) / n, area: k / n / n }; } catch {}
     boxes.set(im.src, o); return o;
   }
   // 펫 그림 한 장: 보일 크기로 줄이고 얇은 팀 색 빛을 둘레에 한 겹(굵은 테두리 대신). ref: 기본 그림 — 자세 그림은 몸 크기 · 발 자리를 여기에 맞춘다.
-  function sprites(im, px, color, ref = null) {
+  // 두 걸음(줄이기 → 테두리 · 합치기)으로 나뉜다: 한 프레임에 한 걸음만 하면 느린 폰에서도 끊기지 않는다.
+  function sprites(im, px, color, ref = null) { const g = spriteSteps(im, px, color, ref); let o; do o = g.next(); while (!o.done); return o.value; }
+  function* spriteSteps(im, px, color, ref = null, bits = null) {
+    const pic = bits?.pic || im;
     const n = Math.round(px * SPR_PAD), body = mk(n, n), g = body.getContext('2d'); let k = 1, dx = 0, dy = 0;
-    if (ref && ref !== im) { const A = bodyBox(ref), B = bodyBox(im); k = clamp(Math.sqrt(A.area / B.area), .96, 1.24); dy = A.bottom - (.5 + (B.bottom - .5) * k); dx = clamp((A.x - .5) - (B.x - .5) * k, -.08, .08); }
-    const small = shrink(im, Math.round(px * k)), x = (n - small.width) / 2 + dx * px, y = (n - small.height) / 2 + dy * px;
-    if (color) { const sil = silhouette(small, color), sg = sil.getContext('2d'), r = 1.1 * S; sg.globalCompositeOperation = 'destination-in'; for (let i = 0; i < 4; i++) sg.drawImage(small, 0, 0); /* 옅은 기운까지 테두리가 둘러지면 네모나 보여, 몸만 남긴다 */ g.globalAlpha = .5; for (let i = 0; i < 6; i++) { const a = i / 6 * TAU; g.drawImage(sil, x + Math.cos(a) * r, y + Math.sin(a) * r); } g.globalAlpha = 1; }
+    if (ref && ref !== im) { const A = bodyBox(ref), B = bodyBox(im, pic); k = clamp(Math.sqrt(A.area / B.area), .96, 1.24); dy = A.bottom - (.5 + (B.bottom - .5) * k); dx = clamp((A.x - .5) - (B.x - .5) * k, -.08, .08); }
+    const small = shrink(pic, Math.round(px * k)), x = Math.round((n - small.width) / 2 + dx * px), y = Math.round((n - small.height) / 2 + dy * px);
+    yield;
+    if (color) { const sil = silhouette(small, color), sg = sil.getContext('2d'), r = 1.1 * S; sg.globalCompositeOperation = 'destination-in'; for (let i = 0; i < 4; i++) sg.drawImage(small, 0, 0); /* 옅은 기운까지 테두리가 둘러지면 네모나 보여, 몸만 남긴다 */ g.globalAlpha = .5; for (let i = 0; i < 6; i++) { const a = i / 6 * TAU; g.drawImage(sil, x + Math.round(Math.cos(a) * r), y + Math.round(Math.sin(a) * r)); } g.globalAlpha = 1; }
     g.drawImage(small, x, y);
     const bk = `${im.src}|${color}`; let bx = inkBoxes.get(bk); if (bx === undefined) { bx = inkBox(body); inkBoxes.set(bk, bx = bx && { x: bx.x / n, y: bx.y / n, w: bx.w / n, h: bx.h / n }); } if (bx) body.box = { x: bx.x * n, y: bx.y * n, w: Math.min(bx.w, 1 - bx.x) * n, h: Math.min(bx.h, 1 - bx.y) * n };
     return { body, tints: {}, get white() { const w = silhouette(body, '#fff'); w.box = body.box; Object.defineProperty(this, 'white', { value: w }); return w; } };
@@ -334,12 +340,26 @@ export function createStage(field, host) {
   // 같은 판에서 같은 펫 · 자세는 한 번만 만든다(교체 때 다시 만들지 않는다).
   const sprCache = new Map();
   function sprOf(im, px, color, ref) { const key = `${im.src}|${px}|${color}`; let o = sprCache.get(key); if (!o) sprCache.set(key, o = sprites(im, px, color, ref)); return o; }
+  const sprAny = (src, color) => { for (const [k, o] of sprCache) if (k.startsWith(src + '|') && k.endsWith('|' + color)) return o; return null; };
+  const sprDrop = (src, color, px) => { for (const k of sprCache.keys()) if (k.startsWith(src + '|') && k.endsWith('|' + color) && k !== `${src}|${px}|${color}`) sprCache.delete(k); };
+  function sprSoon(im, px, color, ref, done, slow = false) {
+    const key = `${im.src}|${px}|${color}`, bits = { pic: null }, g = spriteSteps(im, px, color, ref, bits);
+    const step = () => { if (dead) return; let o = sprCache.get(key); if (!o) { const v = g.next(); if (!v.done) return void job(step, slow); sprCache.set(key, o = v.value); } bits.pic?.close?.(); bits.pic = null; done?.(o); };
+    // 그림 풀기(디코드)는 화면을 막지 않게 createImageBitmap(파일)으로 다른 줄에서 하고, 다 만들면 바로 버린다. 안 되는 브라우저는 예전처럼.
+    job(() => {
+      if (dead || sprCache.has(key) || !self.createImageBitmap) return step();
+      fetch(im.src).then(r => r.blob()).then(b => createImageBitmap(b)).then(b => { bits.pic = b; }, () => {}).then(() => job(step, slow));
+    }, slow);
+  }
   function build(p) {
     const px = Math.round(p.sz * S * SPR_K), color = rimOf(p.team);
-    p.spr = p.img ? sprOf(p.img, px, color) : null;
+    // 품질 단계가 바뀌면 다른 크기로 만들어 둔 그림을 먼저 쓰고, 알맞은 크기는 뒤에서 만들어 바꿔 끼운다(교체 · 단계 변경 순간에 멈추지 않게).
+    const img = p.img, old = img && !sprCache.has(`${img.src}|${px}|${color}`) && sprAny(img.src, color);
+    p.spr = img ? old || sprOf(img, px, color) : null;
+    if (old) sprSoon(img, px, color, null, o => { sprDrop(img.src, color, px); if (p.img === img) p.spr = o; });
     if (p.dummy && !p.img) p.dummySpr = dummySprite(px);
     // 자세 그림은 한 장씩 뒤이어(품질 단계가 바뀔 때 한 프레임에 몰리지 않게). 그동안은 예전 크기 그림을 그대로 쓴다.
-    if (p.img) for (const k of Object.keys(p.poseImg)) { const im = p.poseImg[k], base = p.img; job(() => { if (p.poseImg[k] === im && p.img === base) p.poses[k] = sprOf(im, px, color, base); }); }
+    if (p.img) for (const k of Object.keys(p.poseImg)) { const im = p.poseImg[k], base = p.img; sprSoon(im, px, color, base, o => { if (p.poseImg[k] === im && p.img === base) p.poses[k] = o; }); const o = sprAny(im.src, color); if (o) p.poses[k] = o; }
   }
   // 그림이 있는 칸만 그린다(여백까지 칠하지 않게: 펫이 커져도 칠하는 넓이가 크게 늘지 않는다).
   const drawSpr = (c, sz, g = ctx) => { const w = sz * SPR_PAD, B = c.box; if (!B) { g.drawImage(c, -w / 2, -w / 2, w, w); return; } const k = w / c.width; g.drawImage(c, B.x, B.y, B.w, B.h, B.x * k - w / 2, B.y * k - w / 2, B.w * k, B.h * k); };
@@ -576,7 +596,7 @@ export function createStage(field, host) {
       for (const [k, s] of Object.entries(poses)) if (s) whenImg(s, im => { if (p.src !== want) return; p.poseImg[k] = im; if (p.img) p.poses[k] = sprOf(im, Math.round(p.sz * S * SPR_K), rimOf(p.team), p.img); });
     },
     // 다음에 나올 펫의 자세까지 카운트다운 동안 미리 만들어 둔다(교체 · 첫 자세 바꾸기 때 끊기지 않게).
-    prep(team, src, poses = []) { whenImg(src, im => { const px = Math.round(petSize() * S * SPR_K); job(() => sprOf(im, px, rimOf(team))); for (const q of poses) if (q) whenImg(q, im2 => job(() => sprOf(im2, px, rimOf(team), im))); }); },
+    prep(team, src, poses = []) { whenImg(src, im => { const px = Math.round(petSize() * S * SPR_K); sprSoon(im, px, rimOf(team), null, null, true); for (const q of poses) if (q) whenImg(q, im2 => sprSoon(im2, px, rimOf(team), im, null, true)); }); },
     resize, warm(list) { warmQ.push(...list); },
     // 그림 66 · 쓰러짐 별 · 허수아비를 카운트다운 동안 미리 받아 디코드(ARENA_ART에 있는 이름만)
     preload(names) { for (const n of names) if (ARENA_ART.has(n)) image(`/assets/arena/${n}.webp`); },
@@ -904,7 +924,7 @@ export function createStage(field, host) {
     if (f != null) frac = f;
     drawnAt = now;
     const dt = last ? clamp((now - last) / 1000, 0, .1) : 0; last = now;
-    if (dt) frameLog.push(dt * 1000);
+    if (dt) { frameLog.push(dt * 1000); FX.pace(dt * 1000); }
     if (now - lastTierCheck > TIER_CHECK_MS) { lastTierCheck = now; autoTier(); }
     const fdt = stopT > 0 ? 0 : slowT > 0 ? dt * .35 : dt;
     stopT = Math.max(0, stopT - dt); slowT = Math.max(0, slowT - dt); freezeT = Math.max(0, freezeT - dt);
@@ -1321,15 +1341,18 @@ export function createStage(field, host) {
   }
 
   /* ---------- 품질 자동 ---------- */
-  let lastMild = false;
+  let lastMild = false, lastHard = false;
   function autoTier() {
     const log = frameLog; frameLog = [];
     if (!log.length || document.hidden) return;
     const slow = log.filter(d => d > SLOW_MS).length / log.length;
     stats.lastSlow = Math.round(slow * 100); stats.lastAvg = Math.round(log.reduce((a, b) => a + b, 0) / log.length * 10) / 10;
     // 1초마다 본다. 한 번 크게 느리면(30%↑) 바로, 조금 느리면(15%↑) 두 번 이어질 때 내린다 — 좋은 폰의 순간 끊김으로는 내려가지 않는다.
-    const hard = slow > .3, mild = slow > .15 && lastMild; lastMild = slow > .15;
-    if (auto && (hard || mild) && tier > 0 && stats.frames > 60 && log.length >= 15) { lastMild = false; setTier(Math.max(0, tier - (slow > .5 ? 2 : 1))); }
+    //   '최저'로는 크게 느린 것이 두 번 이어질 때만(한 번의 필살기 · 교체로 그림이 확 나빠지지 않게).
+    const hard = slow > .3 && (tier > 1 || lastHard), mild = tier > 1 && slow > .15 && lastMild; lastMild = slow > .15; lastHard = slow > .3;
+    // 필살기 장면 도중에는 바꾸지 않는다(그림을 다시 만드느라 더 끊긴다). 그동안은 FX가 스스로 가벼운 그리기로 바꾼다(FX.pace).
+    if (FX.on) return;
+    if (auto && (hard || mild) && tier > 0 && stats.frames > 60 && log.length >= 15) { lastMild = false; setTier(Math.max(0, tier - (slow > .5 && tier > 2 ? 2 : 1))); }
   }
   function setTier(t) {
     tier = t; T = TIERS[t]; stats.tier = t; stats.tierLog.push(`${Math.round(performance.now() / 1000)}s→${t}`);
@@ -1345,7 +1368,7 @@ export function createStage(field, host) {
     raf = requestAnimationFrame(idle);
     if (now - drawnAt > 40 || [...pets.values()].some(p => p.winT > 0)) render(now);
   }
-  function destroy() { if (dead) return; dead = true; clearTimeout(jobT); jobs.length = 0; host.backdrop?.(true); cancelAnimationFrame(raf); removeEventListener('resize', onResize); pets.clear(); imgs.clear(); }
+  function destroy() { if (dead) return; dead = true; clearTimeout(jobT); jobs.length = later.length = 0; host.backdrop?.(true); cancelAnimationFrame(raf); removeEventListener('resize', onResize); pets.clear(); imgs.clear(); }
   const onResize = () => resize();
   host.backdrop?.(false); // 전투 중에는 뒤 배경 그림(#ar-bg · 꾸미기 장면 애니메이션)을 숨긴다 — 바닥 층이 화면을 덮으니 합성할 층을 하나 줄인다
   addEventListener('resize', onResize);

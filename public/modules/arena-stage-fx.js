@@ -8,7 +8,7 @@ const easeOut = t => 1 - (1 - t) ** 3, easeIn = t => t * t * t, back = t => 1 + 
 const rnd = Math.random, rr = (a, b) => a + rnd() * (b - a);
 // 정해진 흩뿌림(같은 i면 늘 같은 값): 프레임마다 모양이 튀지 않게.
 const hash = i => { const x = Math.sin(i * 127.1 + 11.7) * 43758.5453; return x - Math.floor(x); };
-export const BAKE_MAX = 5e6;
+export const BAKE_MAX = 5e6, SLOW_ULT = 4;
 export const ULT_IN = 1.2, ULT_OUT = { me: 1.35, foe: .75 };
 // 필살기 장면의 글자 · 어둠 색
 const LOOK = {
@@ -16,7 +16,12 @@ const LOOK = {
   water: { ink: '#0b4a86', dark: '2,12,30', flash: '190,230,255' }, ice: { ink: '#155e8a', dark: '4,14,30', flash: '225,245,255' }, leaf: { ink: '#14532d', dark: '4,18,8', flash: '210,255,190' }, earth: { ink: '#5b3a17', dark: '18,10,4', flash: '255,230,190' }, wind: { ink: '#0f5f4a', dark: '4,18,16', flash: '220,255,245' }
 };
 export function createFx(K) {
-  const { mat, tint, view, pets, lite, size, low } = K;
+  const { mat, tint, view, pets, size } = K;
+  // 필살기 장면은 화면을 가장 많이 칠한다. '중간' 이하 단계는 장면의 조각 수를 '낮음'과 같게 하고,
+  // '높음'이어도 장면 도중 늦은 프레임이 SLOW_ULT개 쌓이면(느린 폰의 첫 판) 그 판은 구운 그림 · 적은 조각으로 바꾼다. 좋은 폰은 그대로.
+  let easy = false, late = 0, U = null;
+  const low = () => K.low() || (easy && !!U), lite = () => K.lite() || (!!U && low());
+  const pace = ms => { if (U && !easy && ms > 26 && ms < 400 && ++late >= SLOW_ULT) easy = true; if (!U) late = 0; };
   let ctx = K.ctx, baking = false;
   /* ---------- 굽기(렉 방지): 품질이 '높음'보다 낮을 때 ---------- */
   // 늘리고 돌려 그리는 일이 느린 폰에서 가장 무겁다. 같은 모양(크기 · 각도 · 움직임 칸을 조금씩 끊어 묶음)은 화면 크기로 한 번만 구워 두고 그대로 찍는다.
@@ -320,7 +325,6 @@ export function createFx(K) {
   };
 
   /* ---------- 필살기 장면 ---------- */
-  let U = null;
   const hsize = () => { const { W, H, inset } = size(); return { cx: W / 2, cy: (inset.top + H - inset.bot) / 2, h: Math.min(W * .86, (H - inset.top - inset.bot) * .62) }; };
   // 움직임 줄이기: 큰 장면은 흔들림 · 확대 · 번쩍임 없이 스르르 나타났다 사라진다(시각 t를 멈춘 값으로 그린다).
   function ultIn(o) { U = { ...o, still: K.still(), t: 0, out: -1, mine: o.who === 'me', bolts: null, bq: -1, fired: false }; const p = pets.get(o.who); if (p) p.ultT = ULT_IN; }
@@ -452,5 +456,5 @@ export function createFx(K) {
   // 펫 칸이 물어본다: 큰 장면 동안 작은 펫은 숨긴다 · 상대는 부푼다
   const hidden = who => !!U && U.mine && who === U.who && U.out < 0 && U.t > .04 && U.t < 1.06;
   const swell = who => U && !U.mine && who === U.who && U.out < 0 ? 1 + .28 * Math.sin(clamp(U.t / 1.2, 0, 1) * Math.PI * .85) : 1;
-  return { bake, qz, flush, get bakePx() { return bakePx; }, shot, hit, breath, chain, cloud, meteor, pillars, ultIn, ultOut, update, dim, under, over, hero, hidden, swell, word: () => LOOK, get on() { return !!U; }, get solo() { return solo(); }, ink: el => (LOOK[el] || LOOK.star).ink, foeAura: who => U && !U.mine && who === U.who && U.out < 0 ? { el: U.el, t: U.t } : null, flame, bubbles, boltPath, boltDraw, img, winIn, winUnder, winOver, get won() { return !!V; } };
+  return { pace, bake, qz, flush, get bakePx() { return bakePx; }, shot, hit, breath, chain, cloud, meteor, pillars, ultIn, ultOut, update, dim, under, over, hero, hidden, swell, word: () => LOOK, get on() { return !!U; }, get solo() { return solo(); }, ink: el => (LOOK[el] || LOOK.star).ink, foeAura: who => U && !U.mine && who === U.who && U.out < 0 ? { el: U.el, t: U.t } : null, flame, bubbles, boltPath, boltDraw, img, winIn, winUnder, winOver, get won() { return !!V; } };
 }
