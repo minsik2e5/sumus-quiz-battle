@@ -227,6 +227,7 @@ export function openEggShop(A, onChanged, kind = 'basic') {
   if (momentOpen || !g?.pet) return;
   momentOpen = true;
   const body = openOverlay('알 상점');
+  // V13.282 진열대(egg-stage-v13282): 가게 그림 위에 알을 올린다. 화면에서는 탭보다 위에 보인다(v13282.css).
   // V13.98: closing is held while a purchase is on its way, so the coins spent always refresh the app.
   let buying = false;
   const close = changed => { if (!buying) closeOverlay(changed, onChanged); };
@@ -245,7 +246,7 @@ export function openEggShop(A, onChanged, kind = 'basic') {
     const short = Math.max(0, egg.price - Number(g.points_balance || 0));
     body.innerHTML = `<div class="pet-shop egg-shop-v1392 ${kind}">
       ${eggTabs(eggs, kind, le)}
-      ${kind === 'season' ? `<div class="pet-shop-egg-art" aria-hidden="true">${uiArt('event-egg')}</div>` : kind === 'epic' && ART_READY.has('epic-egg') ? `<div class="pet-shop-egg-art" aria-hidden="true">${uiArt('epic-egg')}</div>` : `<div class="pet-shop-egg ${kind}" aria-hidden="true"><span>${kind === 'epic' ? '★' : '?'}</span></div>`}
+      <div class="egg-stage-v13282" aria-hidden="true">${kind === 'season' ? `<div class="pet-shop-egg-art" aria-hidden="true">${uiArt('event-egg')}</div>` : kind === 'epic' && ART_READY.has('epic-egg') ? `<div class="pet-shop-egg-art" aria-hidden="true">${uiArt('epic-egg')}</div>` : `<div class="pet-shop-egg ${kind}" aria-hidden="true"><span>${kind === 'epic' ? '★' : '?'}</span></div>`}</div>
       <p class="pet-moment-msg">${kind === 'season' ? '<b class="egg-shop-tier limited">이벤트 한정</b> 어떤 친구가 들어 있을까요?' : kind === 'epic' ? '<b class="egg-shop-tier">영웅</b> 어떤 친구가 들어 있을까요?' : '어떤 친구가 들어 있을까요?'}</p>
       <p class="pet-shop-copy">${kind === 'season' ? `이벤트 한정 펫(호박냥 · 부우 · 주먹이 · 술술이 · 찰싹이 · 치이카와 · 하치와레 · 우사기 · 후루혼야 · 쿠리만쥬 · 모몽가 · 랏코 · 시사 · 카니 · 세이렌 · 노랑뿔이 · 섬 아저씨 · 아노코 · 풍뎅이) 중 아직 못 만난 ${missing.length}마리 중 한 마리의 알이 나와요.<br><b class="egg-shop-legend">${egg.until}까지만 팔아요!</b> 그 뒤에는 영웅 알에서만 가끔 나와요.` : kind === 'epic' ? `전설 바로 아래 등급, 영웅 펫 ${missing.length}마리 중 한 마리의 알이 나와요.<br>영웅 펫마다 새로운 야차전 특기가 있어요.${hasLegend ? '' : `<br><b class="egg-shop-legend">${EPIC_EGG_LEGENDARY_RATE}% 확률로 전설 펫이 나와요!</b>`}` : `아직 만나지 못한 기본 펫 ${missing.length}마리 중 한 마리의 알이 나와요.`}<br>새 알은 바로 파트너가 되고, 함께 공부하면 Lv.3에 태어나요.</p>
       <div class="pet-shop-price"><span>가격</span><b><i class="coin-ico" aria-hidden="true"></i>${num(egg.price)}</b><span>가진 코인</span><b><i class="coin-ico" aria-hidden="true"></i>${num(g.points_balance || 0)}</b></div>
@@ -281,7 +282,7 @@ export function openEggShop(A, onChanged, kind = 'basic') {
     const odds = Object.entries(se.odds || {}).map(([rank, pct]) => `<span class="series-odd ${rank}"><b>${SERIES_RANKS[rank]}</b>${pct}%</span>`).join('');
     body.innerHTML = `<div class="pet-shop egg-shop-v1392 series">
       ${eggTabs(eggs, 'series', le)}
-      <div class="pet-shop-egg-art series-egg-art" aria-hidden="true"><i class="series-egg-halo"></i>${uiArt(SERIES_EGG_ART)}</div>
+      <div class="egg-stage-v13282" aria-hidden="true"><div class="pet-shop-egg-art series-egg-art"><i class="series-egg-halo"></i>${uiArt(SERIES_EGG_ART)}</div></div>
       <p class="pet-moment-msg"><b class="egg-shop-tier series">곤충 · 공룡</b> ${se.done ? '시리즈 친구를 모두 모았어요!' : '곤충일까, 공룡일까?'}</p>
       <p class="pet-shop-copy">${se.done ? `곤충 ${num(se.bug.total)}마리 · 공룡 ${num(se.dino.total)}마리를 모두 만났어요.<br>더는 팔지 않아요. 도감에서 친구들을 만나 보세요!` : `곤충 · 공룡 친구 중 아직 만나지 못한 <b>${num(se.left)}마리</b>에서 한 마리의 알이 나와요.<br><b class="egg-shop-legend">이미 만난 친구는 다시 나오지 않아요!</b> 전설 공룡 렉스도 이 알에서만 만나요.`}</p>
       <div class="series-egg-meta">
@@ -320,7 +321,7 @@ export function openEggShop(A, onChanged, kind = 'basic') {
       : `<button type="button" class="btn primary legend-egg-btn" data-legend-go ${short ? 'disabled' : ''}>${num(le.price)}코인으로 전설 알 사기</button>`;
     body.innerHTML = `<div class="pet-shop egg-shop-v1392 legend">
       ${eggTabs(eggs, 'legend', le)}
-      <div class="pet-shop-egg-art legend-egg-art" aria-hidden="true"><i class="legend-egg-halo"></i><img src="/assets/lucky/legend-egg.webp" alt="" width="132" height="132" decoding="async"></div>
+      <div class="egg-stage-v13282" aria-hidden="true"><div class="pet-shop-egg-art legend-egg-art"><i class="legend-egg-halo"></i><img src="/assets/lucky/legend-egg.webp" alt="" width="132" height="132" decoding="async"></div></div>
       <p class="pet-moment-msg"><b class="egg-shop-tier legend">전설</b> ${le.waiting ? '전설 알이 기다리고 있어요!' : '어떤 전설이 깨어날까요?'}</p>
       <p class="pet-shop-copy">${!left ? '전설 펫을 모두 만났어요!<br>영웅을 모으면 전설 알 대신 코인과 칭호를 받아요.' : `아직 만나지 못한 전설 펫 ${left}마리 중 한 마리가 랜덤으로 깨어나요.<br><b class="egg-shop-legend">전설은 여러 마리 함께할 수 있어요! 같은 전설은 다시 안 나와요.</b>`}</p>
       ${le.waiting || !left ? '' : `<div class="pet-shop-price"><span>가격</span><b><i class="coin-ico" aria-hidden="true"></i>${num(le.price)}</b><span>가진 코인</span><b><i class="coin-ico" aria-hidden="true"></i>${num(g.points_balance || 0)}</b></div>`}

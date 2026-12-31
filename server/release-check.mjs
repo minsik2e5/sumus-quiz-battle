@@ -125,6 +125,8 @@ import { runTeacherStartChecks } from './teacher-start-check.mjs'; // V13.276 �
 import { runArenaArtChecks } from './arena-art-check.mjs'; // V13.283 펫 아레나 그림 54장
 import { runArenaFxChecks } from './arena-fx-check.mjs'; // V13.283 공격 · 움직임 · 필살기 연출
 import { runRewardShowChecks } from './reward-show-check.mjs'; // V13.280 레벨업 · 부화 · 진화 · 만점 연출
+import { runHabitatChecks } from './habitat-check.mjs'; // V13.281 펫이 사는 곳(홈 카드 · 내 펫 · 도감 배경)
+import { runScreenScenesChecks } from './screen-scenes-check.mjs'; // V13.282 화면 배경 그림
 import { runLeadChecks } from './lead-check.mjs'; // V13.275 초등 책임 · 초등 단어장 · 옮기기 요청
 import { runElementaryChecks } from './elementary-check.mjs'; // V13.262 초등부 · 예비중1 · 중1
 import { runCoinsRecordsChecks } from './coins-records-check.mjs'; // V13.263 코인 · 기록 지키기
@@ -1665,6 +1667,8 @@ await runScreenChoiceChecks(assert, expectStatus); // V13.272 화면 고르기
 await runArenaArtChecks(assert); // V13.283 펫 아레나 그림 54장
 await runArenaFxChecks(assert);
 await runRewardShowChecks(assert); // V13.280 레벨업 · 부화 · 진화 · 만점 연출
+runHabitatChecks(assert); // V13.281 펫이 사는 곳(홈 카드 · 내 펫 · 도감 배경)
+await runScreenScenesChecks(assert); // V13.282 화면 배경 그림
 await runArenaChecks(assert);
 runMockBookCleanChecks(assert);
 await runArenaDecoChecks(assert);

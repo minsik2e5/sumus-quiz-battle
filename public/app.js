@@ -16,6 +16,7 @@ import { bindTeacherAdmin, onTeacherAdminChange, clearTeacherAdmin } from './mod
 import { onTeacherRecordsLoaded, markTeacherRecordsStale, clearTeacherRecords, forgetStudentDetail } from './modules/teacher-records.js';
 import { onTeacherOverviewLoaded, clearTeacherOverview, staleTeacherOverview } from './modules/teacher-overview.js';
 import { onStudentCardLoaded, forgetStudentCard, cardNotes, setCardNotes, memoListHtml, NOTE_MAX, COIN_AMOUNTS as ST_COINS } from './modules/teacher-students.js';
+import { openPetBookSheet } from './modules/petbook.js'; // V13.281 펫 도감 자세히 보기
 import { openHandover, HANDOVER_MAX } from './modules/handover.js'; // V13.277 인계 카드
 import { onResultsLoaded, forgetResults, CHEER_COINS } from './modules/teacher-results.js';
 import { onListenLoaded, leaveListen, listenClick, uploadPack } from './modules/teacher-listen.js';
@@ -1371,6 +1372,7 @@ $('#app').addEventListener('click', async event => {
       return;
     }
     if (d.action === 'pet-name') return openPetNameModal(A, petChanged);
+    if (d.action === 'petbook-open') return void openPetBookSheet(A, d.key);
     if (d.action === 'choose-pet') return confirmFirstPet(d.key);
     if (d.action === 'egg-shop') return openEggShop(A, petChanged, d.egg === 'epic' ? 'epic' : 'basic');
     if (d.action === 'egg-buy') return eggBuy(b, ['epic', 'season', 'series', 'legend'].includes(d.egg) ? d.egg : 'basic');
