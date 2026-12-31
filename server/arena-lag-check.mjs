@@ -21,10 +21,13 @@ export async function runArenaLagChecks(assert) {
   // 4) 투명한 여백은 칠하지 않는다
   assert(stage.includes('const inked = (c, x, y, w, h, g = ctx) => { const B = c.nb;') && stage.includes('c.nb = src.nb;') && art.includes('const draw = inked ||'), 'V13.286 그림이 있는 칸만 찍는다(투명한 여백을 칠하지 않음, 보이는 모습은 같음)');
   // 5) 품질 판단: 카운트다운 간격(1초 20장)을 느린 폰으로 세지 않는다 · 캔버스 배율은 2 이하
-  assert(stage.includes('if (dt && !resting) frameLog.push(dt * 1000);') && stage.includes('if (idleDrew && now - idleAt < 400) frameLog.push(now - idleAt);') && stage.includes('const early = !stats.fightAt && slow > .22 && log.length >= 10;') && stage.includes('if (freezeT > 0) return;'),
-    'V13.286 품질 판단: 카운트다운 간격은 세지 않아 빠른 폰은 높음을 지키고, 느린 폰은 싸움 전에 내려가며, 필살기 도중에는 바꾸지 않는다');
+  assert(stage.includes('if (dt && !resting) frameLog.push(dt * 1000);') && stage.includes('if (idleDrew && !busy && now - bornAt > EARLY_SKIP && now - idleAt < 400) frameLog.push(now - idleAt);') && stage.includes('const early = !stats.fightAt && matMs.length >= 12 &&') && stage.includes('[matMs.length >> 1] > SLOW_MAT;') && stage.includes('if (early && auto && tier > 1) return setTier(1);') && stage.includes('stats.fightAt && (hard || mild) && stats.frames > 60') && stage.includes('if (freezeT > 0) return;'),
+    'V13.286 품질 판단: 카운트다운 간격은 세지 않아 판을 여는 순간 · 준비 작업의 한 번짜리 멈춤으로는 내려가지 않고, 계산이 정말 느린 폰만 싸움 전에 내려가며, 필살기 도중에는 바꾸지 않는다');
   assert(stage.includes('Math.min(window.devicePixelRatio || 1, T.scale)') && !/scale: (2\.[1-9]|[3-9])/.test(stage), 'V13.286 화면 배율이 3이어도 무대 캔버스는 2배까지만');
   assert(kit.includes('let ahead = null;') && kit.includes("dropBitmap(); const p = artBitmap(src);") && stage.includes('(takeBitmap(src) || artBitmap(src))'), 'V13.286 미리 푼 바닥 그림은 한 장만 들고 있는다');
+  assert(art.includes('if (bare?.()) return;') && stage.includes('bare: () => tier === 0'), 'V13.286 스킬의 빛 번짐 · 흰 심지는 낮음에서도 그린다(최저에서만 뺌)');
+  const perf = source('../docs/arena-perf.mjs');
+  assert(perf.includes("process.argv.includes('--count')") && perf.includes('c.canvases > 8 || c.first_mpx > 1.5 || c.paint_avg > .5'), 'V13.286 docs/arena-perf.mjs --count: 싸우는 동안 새 캔버스 · 처음 찍는 그림 · 칠한 넓이 상한');
   // 6) 렉 확인 표시: 평소 꺼짐 · 서버로 보내지 않음 · 켰을 때만 파일을 받음
   assert(app.includes("get('arenafps'); if (v !== null) sessionStorage.setItem('sumus-arenafps', v === '0' ? '0' : '1');") && ui.includes("if (fpsOn()) import('./arena-fps.js')") && !/from '\.\/arena-fps\.js'/.test(ui) && !/\bapi\(|fetch\(|sendBeacon|XMLHttpRequest|localStorage/.test(fps) && fps.includes('worst.length = Math.min(worst.length, 3)') && fps.includes('now - f.t < KEEP_MS'),
     'V13.286 렉 확인 표시(?arenafps)는 기본 꺼짐, 서버로 아무것도 보내지 않고 켰을 때만 파일을 받는다');
