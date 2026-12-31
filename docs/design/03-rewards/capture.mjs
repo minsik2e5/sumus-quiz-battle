@@ -21,8 +21,8 @@ const PATCH = {
 const WORDS = [['improve', '향상시키다'], ['ancient', '고대의'], ['deliver', '배달하다'], ['courage', '용기'], ['explore', '탐험하다'], ['harvest', '수확'], ['gentle', '온화한'], ['journey', '여행'], ['protect', '보호하다'], ['wisdom', '지혜']];
 const now = Date.now(), PERFECT = { id: 'demo', finished: true, run_mode: 'test', mode: 'write_meaning', school: '단원고', range_codes: ['L1'], score: 100, perfect: true, score_correct: 10, score_total: 10, wrong_count: 0, unanswered_count: 0, target: 10, started_at: now - 74000, ended_at: now, reward_points: 10, xp: 60, word_ids: [], answer_records: WORDS.map(([word, meaning], i) => ({ question_id: `q${i}`, word_id: `w${i}`, word, meaning, answer: meaning, correct: true, type: 'write_meaning' })) };
 const CASES = {
-  level: { user: 'ts1', ms: 3000, before: 2600, store: { 'sumus:v13:pet-form:test-s1:dog': '1', 'sumus:card-level:test-s1:dog': '3' } },
-  hatch: { user: 'ts2', ms: 6000, before: 6000, store: {}, taps: [300, 850, 1400] },
+  level: { user: 'ts1', ms: 3300, before: 2600, store: { 'sumus:v13:pet-form:test-s1:dog': '1', 'sumus:card-level:test-s1:dog': '3' } },
+  hatch: { user: 'ts2', ms: 6000, before: 6000, store: {}, taps: [250, 720, 1190] },
   perfect: { user: 'ts2', ms: 6000, before: 6000, store: { 'sumus:v13:pet-form:test-s2:cat': '1' } }
 };
 const browser = await pw.chromium.launch({ args: ['--mute-audio'] });
@@ -68,7 +68,7 @@ async function run(name, mode) {
     const cdp = await ctx.newCDPSession(page); await cdp.send('Emulation.setCPUThrottlingRate', { rate: CPU });
     await page.evaluate(() => { const P = window.__p = []; let last = 0; const f = t => { if (last) P.push(t - last); last = t; requestAnimationFrame(f); }; requestAnimationFrame(f); });
     if (C.taps) for (const [i, t] of C.taps.entries()) { await page.waitForTimeout(t - (C.taps[i - 1] || 0)); await tap(); }
-    if (SKIP) { await page.waitForTimeout(SKIP); await page.touchscreen.tap(SIZE[0] / 2, SIZE[1] / 2); await page.waitForTimeout(700); } else await page.waitForTimeout(name === 'level' ? 2700 : name === 'hatch' ? 5400 : 6200);
+    if (SKIP) { await page.waitForTimeout(SKIP); await page.touchscreen.tap(SIZE[0] / 2, SIZE[1] / 2); await page.waitForTimeout(700); } else await page.waitForTimeout(name === 'level' ? 2700 : name === 'hatch' ? 5400 : 7000);
     const r = await page.evaluate(() => ({ p: window.__p, left: document.querySelectorAll('#modal-root .rw, .rw-spray').length, anims: document.getAnimations().filter(a => a.effect?.target?.closest?.('.rw,.rwh') && a.playState === 'running').length, state: document.querySelector('.rwh')?.dataset.step || '', name: !!document.querySelector('.pet-name-form'), score: document.querySelector('.result-number') ? getComputedStyle(document.querySelector('.result-number')).visibility : '' }));
     const s = [...r.p].sort((a, b) => a - b), sum = s.reduce((a, b) => a + b, 0);
     console.log(name, mode, `CPU ${CPU}배`, JSON.stringify({ fps: +(s.length / sum * 1000).toFixed(1), p50: +s[s.length >> 1].toFixed(1), p95: +s[Math.floor(s.length * .95)].toFixed(1), max: +s.at(-1).toFixed(1), over50: s.filter(x => x > 50).length, left: r.left, running: r.anims, step: r.state, name: r.name, score: r.score }), errors.length ? errors : '');
