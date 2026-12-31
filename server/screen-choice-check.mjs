@@ -93,7 +93,7 @@ export async function runScreenChoiceChecks(assert, expectStatus) {
     assert(!/play-b/.test(source('../public/screens/play-a.js')) && !/play-a/.test(source('../public/screens/play-b.js')) && !/transition:(?!transform|none)|@keyframes/.test(source('../public/screens/play-a.css') + source('../public/screens/play-b.css')), 'V13.272 안끼리 서로 쓰지 않는다(하나씩 지울 수 있다) · 움직임은 transform만');
     const A = { data: { server_time: T + 4 * DAY, profile: { role: 'student', screens: { play: { v: 'o', at: T, n: 0 } } } } };
     registerScreen('play', { title: '놀이터', names: { o: '원래', a: 'A', b: 'B' }, shots: {}, views: {} });
-    assert(screenView(A, 'play') === null && screenView(A, 'study') === null && screenNow({ data: { profile: {} } }, 'study') === 'o' && screenSettings(A).includes('aria-pressed="true"') && !screenSettings(A).includes('학습') && screenSettings({ data: { profile: { role: 'teacher' } } }) === '' && screenMoodCard(A, 'play').includes('좋아요') && screenMoodCard(A, 'study') === '' && SCREEN_KEYS.join() === 'play,study', 'V13.272 등록하지 않은 화면(학습)은 설정에 숨고 원래 화면으로 그린다');
+    assert(screenView(A, 'play') === null && screenView(A, 'home') === null && screenNow({ data: { profile: {} } }, 'home') === 'o' && screenSettings(A).includes('aria-pressed="true"') && !screenSettings(A).includes('data-screen-pick="home"') && screenSettings({ data: { profile: { role: 'teacher' } } }) === '' && screenMoodCard(A, 'play').includes('좋아요') && screenMoodCard(A, 'home') === '' && SCREEN_KEYS.join() === 'play,study', 'V13.272 등록하지 않은 화면은 설정에 숨고 원래 화면으로 그린다');
     assert(common.includes("#modal-root > *") && common.includes('tries < 30') && !common.includes('setInterval'), 'V13.272 처음 묻는 창은 다른 안내 창이 닫힌 뒤에만 뜬다');
   }
 }

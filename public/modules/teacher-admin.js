@@ -4,6 +4,7 @@
 // 처음 비밀번호는 보내기만 하고 화면 · 응답 · 기록 어디에도 남기지 않는다(보내면 칸을 비운다).
 import { api, esc, icon, num, toast, modal, buttonBusy, $ } from './ui.js';
 import { DIVISIONS, divisionShort, leadLabel } from './school-classes.js';
+import { openInvite } from './teacher-invite.js'; // V13.276 초대 카드(비밀번호 없음)
 
 const ROLE = { admin: '관리자', lead: '책임', teacher: '선생님' };
 const DIV = DIVISIONS.map(d => [d, divisionShort(d)]); // V13.262 초등 · 중등 · 고등
@@ -33,12 +34,13 @@ function row(a, me) {
   const sw = `<button type="button" class="adm-switch ${a.active ? 'on' : ''}" role="switch" aria-checked="${a.active}" aria-label="${esc(a.display_name)} 계정 ${a.active ? '켜짐' : '꺼짐'}" ${lock ? 'disabled' : `data-adm="toggle" data-id="${esc(a.id)}"`}><i aria-hidden="true"></i></button>`;
   const lockNote = a.owner ? `<small class="adm-lock">${icon('lock')}끌 수 없음</small>` : a.id === me ? '<small class="adm-lock">내 계정</small>' : '';
   const reset = a.owner || a.id === me ? '' : `<button type="button" class="btn secondary adm-reset" data-adm="reset" data-id="${esc(a.id)}">${icon('lock')}<span>비밀번호 초기화</span></button>`;
+  const invite = a.owner || a.id === me || !a.active ? '' : `<button type="button" class="btn secondary adm-reset" data-adm="invite" data-id="${esc(a.id)}">${icon('gift')}<span>초대 카드</span></button>`;
   return `<div class="adm-row ${a.active ? '' : 'off'}" role="row">
     <button type="button" class="adm-name" role="cell" data-adm="edit" data-id="${esc(a.id)}" aria-label="${esc(a.display_name)} 계정 바꾸기"><b>${esc(a.display_name)}</b><small>${esc(a.username)}${a.must_change_password ? ' · 첫 로그인 전' : ''}</small></button>
     <span role="cell"><em class="adm-role ${a.role}">${a.owner ? '원래 관리자' : esc(a.role_name || ROLE[a.role])}</em></span>
     <span role="cell" class="adm-schools">${esc(a.schools)}<small>${esc(ago(a.last_login_at))}</small></span>
     <span role="cell" class="adm-on">${sw}${lockNote}</span>
-    <span role="cell" class="adm-act">${reset}</span>
+    <span role="cell" class="adm-act">${invite}${reset}</span>
   </div>`;
 }
 function logList(log) {
@@ -127,18 +129,25 @@ async function onSubmit(event) {
   const f = adm.form, edit = adm.drawer?.mode === 'edit';
   if (f.role !== 'admin' && !f.school_ids.length) { error.textContent = '맡은 학교를 한 곳 이상 골라 주세요.'; return; }
   buttonBusy(button); adm.busy = true;
+  let made = '';
   try {
     if (edit) await refreshFrom(api('/teacher/accounts/' + encodeURIComponent(adm.drawer.id), { display_name: f.display_name, role: f.role, ...(f.role !== 'admin' ? { school_ids: f.school_ids } : {}) }, 'PATCH'), '선생님 계정을 저장했어요.');
-    else await refreshFrom(api('/teacher/accounts', { username: f.username.trim().toLowerCase(), display_name: f.display_name, role: f.role, school_ids: f.role !== 'admin' ? f.school_ids : [], password }), `${f.display_name.trim()} 선생님 계정을 만들었어요. 처음 비밀번호를 따로 알려 주세요.`);
+    else await refreshFrom(api('/teacher/accounts', { username: f.username.trim().toLowerCase(), display_name: f.display_name, role: f.role, school_ids: f.role !== 'admin' ? f.school_ids : [], password }).then(r => { made = r.account.id; }));
     if (form.elements.password) form.elements.password.value = '';
     adm.busy = false;
     closeDrawer();
+    if (made) inviteCard(made, true); // V13.276 만든 직후 초대 카드
   } catch (err) {
     adm.busy = false;
     if (form.elements.password) form.elements.password.value = '';
     error.textContent = err.message;
     buttonBusy(button, false);
   }
+}
+// V13.276 초대 카드: 계정 목록 줄(비밀번호 없음)로만 만든다.
+function inviteCard(id, made = false) {
+  const a = adm.data?.accounts.find(x => x.id === id);
+  if (a) openInvite(a, adm.data.schools, { made });
 }
 async function toggle(button) {
   const a = adm.data?.accounts.find(x => x.id === button.dataset.id);
@@ -177,6 +186,7 @@ export function bindTeacherAdmin() {
     if (what === 'reload') { adm.error = ''; return load(); }
     if (what === 'toggle') return toggle(b);
     if (what === 'reset') return resetModal(b.dataset.id);
+    if (what === 'invite') return inviteCard(b.dataset.id);
     if (what === 'peek') { const input = b.previousElementSibling; input.type = input.type === 'password' ? 'text' : 'password'; b.textContent = input.type === 'password' ? '보기' : '숨기기'; }
   });
   document.addEventListener('submit', onSubmit);

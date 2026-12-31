@@ -1,0 +1,33 @@
+/* V13.279 학습 첫 화면 A · B가 같이 쓰는 모양. 고른 학생만 불러온다(study-a.css · study-b.css가 부른다). 움직임은 transform · opacity만. */
+.stl-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.stl{display:block}
+.stl-cta{appearance:none;border:0;width:100%;min-height:58px;padding:0 20px;border-radius:18px;display:flex;align-items:center;justify-content:center;gap:8px;font:inherit;font-size:20px;font-weight:900;letter-spacing:-.02em;color:#fff;background:linear-gradient(180deg,#0f9a72,#067556);box-shadow:inset 0 -4px 0 rgba(0,50,36,.28),inset 0 1px 0 rgba(255,255,255,.35),0 10px 20px rgba(6,117,86,.3);cursor:pointer;-webkit-tap-highlight-color:transparent;transition:transform .12s}
+.stl-cta:active{transform:translateY(2px) scale(.985)}
+.stl-cta:focus-visible{outline:3px solid #0b3d2e;outline-offset:3px}
+.stl-cta .icon{width:22px;height:22px}
+.stl-cta.is-done{background:linear-gradient(180deg,#d9660b,#b84a06);box-shadow:inset 0 -4px 0 rgba(90,30,0,.28),inset 0 1px 0 rgba(255,255,255,.35),0 10px 20px rgba(184,74,6,.28)}
+.stl-bar{display:flex;align-items:center;gap:10px}
+.stl-bar>i{flex:1;height:12px;border-radius:99px;overflow:hidden;background:rgba(22,60,46,.12)}
+.stl-bar u{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,#20c997,#0b8f69);transform-origin:0 50%;transition:transform .45s ease}
+.stl-bar>b{font-size:19px;font-weight:900;color:#16241f;font-variant-numeric:tabular-nums}
+.stl-bar small{font-size:13px;color:#4c5b55}
+.is-done .stl-bar u{background:linear-gradient(90deg,#ffc53d,#e8790c)}
+/* 숫자 색: 오답 · 복습 · 새 단어 */
+.k-wrong{--k:#c43d3d;--kb:#fff0ee}.k-review{--k:#9a5b00;--kb:#fff6dd}.k-new,.k-ok{--k:#07775a;--kb:#e6f8f0}.k-left{--k:#9a5b00;--kb:#fff6dd}.k-xp{--k:#2b5fc4;--kb:#eaf1ff}.k-fire{--k:#c2410c;--kb:#fff0e4}
+/* 다른 학습 */
+.stl-more{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:14px}
+.stl-more.n1{grid-template-columns:1fr}.stl-more.n3 .stl-tile:last-child{grid-column:1/-1}
+.stl-tile{appearance:none;min-width:0;border:1px solid #e0ebe6;border-radius:20px;background:linear-gradient(135deg,#fff 55%,#edf9f3);box-shadow:0 8px 22px rgba(24,67,48,.055);padding:12px;min-height:76px;display:flex;align-items:center;gap:10px;text-align:left;font:inherit;color:#172a23;cursor:pointer}
+.stl-tile-art{flex:none;width:44px;height:44px;display:grid;place-items:center;border-radius:14px;color:#0b8f69}
+.stl-tile-art:not(:has(img)){background:#e8f8ef}
+.stl-tile-text{flex:1;min-width:0;display:grid;gap:2px}
+.stl-tile-text b{font-size:17px;font-weight:900;letter-spacing:-.03em;white-space:nowrap}
+.stl-tile-text small{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;font-size:12px;font-weight:700;color:#53635d;line-height:1.35;word-break:keep-all}
+.stl-tile>.icon{flex:none;width:18px;height:18px;color:#7b8b85}
+.stl-more:not(.n1) .stl-tile:not(:last-child)>.icon,.stl-more.n2 .stl-tile>.icon{display:none}
+
+@media (prefers-reduced-motion:reduce){.stl-cta,.stl-bar u{transition:none}}
+/* 큰 버튼이 있는 화면에서는 앱 설치 안내를 감춘다(다른 탭에서는 그대로 나온다). */
+body:has(.stl) .pwa-install-hint{display:none}
+/* 패드 · PC: 읽기 좋은 폭으로 가운데 */
+@media (min-width:768px){.stl{max-width:560px;margin-inline:auto}}

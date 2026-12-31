@@ -1,0 +1,34 @@
+@import url("/screens/study-common.css");
+/* ===== B 오늘의 길 ===== */
+.stl-v-b{padding-bottom:84px}
+.stl-b{border-radius:24px;background:#fff;border:1px solid #dcebe4;box-shadow:0 12px 28px rgba(24,67,48,.1);overflow:hidden}
+.stl-scene{position:relative;height:clamp(214px,calc(100svh - 458px),350px);overflow:hidden;background:radial-gradient(circle at 82% 16%,#fff7d1 0 9%,rgba(255,247,209,0) 30%),linear-gradient(180deg,#bdeeda,#e9faf2 70%)}
+.stl-land{position:absolute;left:0;right:0;bottom:0;width:100%;height:190px}
+.stl-land .l1{fill:#8fdcbb}.stl-land .l2{fill:#4fc295}.stl-land .road{fill:none;stroke:#f3e3b4;stroke-width:19;stroke-linecap:round}
+.stl-land ellipse{fill:#d9c283}.stl-land ellipse.on{fill:#0b8f69}
+.stl-say{position:absolute;left:16px;right:16px;top:14px}
+.stl-say small{display:block;font-size:13px;font-weight:800;color:#07664c}
+.stl-say strong{display:block;font-size:25px;font-weight:900;letter-spacing:-.04em;line-height:1.22;color:#0d3024;word-break:keep-all}
+.stl-flag{position:absolute;right:8px;bottom:78px;width:88px;height:88px}
+.stl-flag img{width:100%;height:100%;object-fit:contain;filter:drop-shadow(0 5px 5px rgba(0,50,34,.2))}
+.stl-pet{position:absolute;left:4px;bottom:26px;width:clamp(128px,calc(100svh - 612px),222px);aspect-ratio:1;transform:translate(calc(var(--k)*88px),calc(var(--k)*-20px));transition:transform .6s cubic-bezier(.3,.9,.4,1)}
+.stl-pet .avatar-art{position:relative;width:100%;height:100%;background:none!important;box-shadow:none!important;border:0;margin:0}
+.stl-pet .avatar-art img{width:100%;height:100%;object-fit:contain;filter:drop-shadow(0 8px 6px rgba(0,50,34,.25));transform-origin:50% 92%;animation:petBreath 3.4s ease-in-out infinite,petHop 11s ease-in-out 1.5s infinite}
+.stl-who{position:absolute;left:12px;bottom:9px;display:flex;align-items:center;gap:6px;padding:4px 11px 4px 5px;border-radius:99px;background:rgba(255,255,255,.94);font-size:13px;font-weight:800;color:#16241f}
+.stl-who i{font-style:normal;font-size:11.5px;background:#07775a;color:#fff;border-radius:99px;padding:2px 8px}
+.stl-count{position:absolute;right:12px;bottom:8px;padding:2px 12px;border-radius:99px;background:rgba(255,255,255,.94);font-size:15px;font-weight:800;color:#3c4b45;font-variant-numeric:tabular-nums}
+.stl-count b{font-size:23px;font-weight:900;color:#07775a}
+.stl-mix{display:flex;gap:5px;padding:10px}
+.stl-mix>span{flex:1 1 0;min-width:68px;border-radius:14px;background:var(--kb);padding:8px 6px 9px;text-align:center}
+.stl-mix b{display:block;font-size:30px;line-height:1.05;font-weight:900;color:var(--k);font-variant-numeric:tabular-nums}
+.stl-mix small{font-size:13px;font-weight:800;color:#33423c}
+.stl-note{margin:0;padding:14px 16px;font-size:14px;line-height:1.5;color:#43534d;text-align:center}
+.stl-b.is-done .stl-scene{background:radial-gradient(circle at 82% 20%,#fff3b8 0 10%,rgba(255,243,184,0) 34%),linear-gradient(180deg,#ffd79a,#fff3da 72%)}
+.stl-b.is-done .stl-say small{color:#8f3d05}.stl-b.is-done .stl-say strong{color:#4a2204}.stl-b.is-done .stl-count b{color:#b84a06}
+.stl-b.is-done .stl-land ellipse.on{fill:#e8790c}
+.stl-b.is-soon .stl-land ellipse{opacity:.45}
+.stl-dock{position:fixed;z-index:8;left:50%;bottom:calc(68px + env(safe-area-inset-bottom));transform:translateX(-50%);width:min(100%,480px);padding:22px 20px 16px;background:linear-gradient(180deg,rgba(247,250,248,0),#f7faf8 32%);pointer-events:none}
+.stl-dock .stl-cta{pointer-events:auto;min-height:60px}
+@media (max-height:700px){.stl-pet{transform:translate(calc(var(--k)*118px),calc(var(--k)*-18px))}.stl-say strong{font-size:21px}.stl-land{height:150px}.stl-pet{bottom:34px;width:120px}.stl-pet .avatar-art{margin:0}.stl-flag{bottom:54px;width:62px;height:62px}.stl-mix{padding:7px}.stl-mix>span{padding:5px 6px 6px}.stl-mix b{font-size:23px}.stl-dock{padding-top:14px;padding-bottom:14px}.stl-v-b{padding-bottom:78px}}
+@media (prefers-reduced-motion:reduce){.stl-pet .avatar-art img{animation:none}.stl-pet{transition:none}}
+@media (min-width:768px){.stl-v-b{padding-bottom:0}.stl-dock{position:static;transform:none;width:auto;padding:16px 0 0;background:none}}
