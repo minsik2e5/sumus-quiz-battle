@@ -178,7 +178,7 @@ export function createFx(K) {
     U.t += dt; if (U.out >= 0) { U.out += dt; if (U.out > ULT_OUT) U = null; } else if (U.t > ULT_IN + .4) U = null;
   }
   // 경기장만 어둡게(펫 · 기술은 밝게): 바닥 바로 위에 한 겹
-  const solo = () => !!U && U.mine && U.out < 0 && low() && U.t > .24 && U.t < .9;
+  const solo = () => !!U && U.mine && U.out < 0 && low() && U.t > .2 && U.t < .9;
   function dim() {
     if (solo()) return; // 장면이 덮는 동안은 hero가 한 번에 칠한다
     const a = dimAt(); if (a <= 0) return; const { W, H } = size(), D = LOOK[U.el] || LOOK.star;

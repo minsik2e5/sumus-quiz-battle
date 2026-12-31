@@ -202,7 +202,7 @@ export function createStage(field, host) {
   for (const k of Object.keys(MATS)) if (ARENA_ART.has('mat-' + k)) matImg(`/assets/arena/mat-${k}.webp`, im => matQ.push([k, im]));
   function matStep() {
     if (!matQ.length) return false;
-    const [k, im] = matQ.shift(), q = Math.min(1, (MAT_MAX[k] || 256) / Math.max(im.width, im.height)), w = Math.round(im.width * q), h = Math.round(im.height * q);
+    const [k, im] = matQ.shift(), q = Math.min(1, Math.min(MAT_MAX[k] || 256, lite() ? 128 : 256) / Math.max(im.width, im.height)), w = Math.round(im.width * q), h = Math.round(im.height * q);
     // 바닥 자국(mul, 흰 배경) 그림은 투명 캔버스에 굽기 위해 한 번만 "어두운 정도 → 투명도"로 바꾼다(그 뒤로는 픽셀 계산 없음).
     //   빛(add, 검은 배경) 그림은 "밝기 → 투명도"로: 캔버스가 투명이라(DOM 경기장 그림 위) 더하기로 그려도 검은 네모가 생기지 않게.
     //   픽셀을 읽은 캔버스는 느린 메모리에 남을 수 있어, 새 캔버스에 옮겨 담아 쓴다.
@@ -573,7 +573,7 @@ export function createStage(field, host) {
   const warmQ = [];
   function warmStep() {
     if (matStep()) return; // 재료가 다 바뀐 뒤에 색 그림을 만든다
-    for (let n = 0; n < 3 && warmQ.length; n++) { const [kind, a, b] = warmQ.shift(); if (kind === 'fx') { fxArt.warm(a, b); break; } if (kind === 'num') atlas(a, b); else textSprite(a, b); }
+    for (let n = 0; n < 3 && warmQ.length; n++) { const [kind, a, b] = warmQ.shift(); if (kind === 'fx') { fxArt.warm(a, b); break; } if (kind === 'num') atlas(a, b); else if (kind === 'word') { wordOf(a, b); break; } else textSprite(a, b); }
   }
 
   /* ---------- 조각 모양(작은 그림 한 번 만들기) ---------- */
@@ -1002,7 +1002,8 @@ export function createStage(field, host) {
     // 필살기 장면: 바닥만 어둡게(화면 좌표) → 바닥 연출
     FX.update(dt);
     if (FX.on || FX.won) { ctx.setTransform(S, 0, 0, S, 0, 0); FX.winUnder(dt); FX.dim(); base(); }
-    const solo = FX.solo; // 필살기 장면이 화면을 다 덮는 동안(빠르기 단계가 내려갔을 때)은 뒤에 가려진 싸움을 그리지 않는다
+    const solo = FX.solo; if (world && solo !== view.hid) { view.hid = solo; world.style.visibility = solo ? 'hidden' : ''; } // 가려진 바닥은 화면에 합치지도 않는다
+    // 필살기 장면이 화면을 다 덮는 동안(빠르기 단계가 내려갔을 때)은 뒤에 가려진 싸움을 그리지 않는다
     if (scene && !solo) { drawGround(scene, now); drawAim(scene); }
     if (FX.on) { FX.under(now / 1000); ctx.globalAlpha = 1; }
     drawList(0, fdt);
@@ -1414,7 +1415,7 @@ export function createStage(field, host) {
     if (FX.on) return;
     // 판이 뜨는 첫 1초에 다섯에 하나 넘게 밀리면(빠른 폰은 5%쯤, 느린 폰은 25% 안팎) 싸움이 시작되기 전에 내려 둔다(싸움 도중에 바꾸면 그 순간이 끊긴다).
     const early = !stats.fightAt && slow > .22 && log.length >= 10;
-    if (auto && tier > 0 && (early || ((hard || mild) && stats.frames > 60 && log.length >= 15))) { lastMild = false; setTier(Math.max(0, tier - ((early || slow > .5) && tier > 2 ? 2 : 1))); }
+    if (auto && tier > 0 && (early || (stats.fightAt && (hard || mild) && stats.frames > 60 && log.length >= 15))) { lastMild = false; setTier(Math.max(0, tier - ((early || slow > .5) && tier > 2 ? 2 : 1))); }
   }
   function setTier(t) {
     tier = t; T = TIERS[t]; stats.tier = t; stats.tierLog.push(`${Math.round(performance.now() / 1000)}s→${t}`);
@@ -1432,7 +1433,7 @@ export function createStage(field, host) {
     raf = requestAnimationFrame(idle);
     if (idleDrew && now - idleAt < 400) frameLog.push(now - idleAt);
     idleAt = now; idleDrew = now - drawnAt > 40;
-    if (idleDrew) render(now, null, true);
+    if (idleDrew) render(now, null, true); else warmStep(); // 쉬는 화면마다 준비를 하나씩 → 싸움이 시작되기 전에 다 끝난다
   }
   function destroy() { if (dead) return; dead = true; clearTimeout(jobT); clearTimeout(floorT); jobs.length = later.length = 0; host.backdrop?.(true); cancelAnimationFrame(raf); removeEventListener('resize', onResize); pets.clear(); for (const e of imgs.values()) e.img?.close?.(); imgs.clear(); }
   const onResize = () => resize();

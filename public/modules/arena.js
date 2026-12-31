@@ -591,7 +591,7 @@ function warmList() {
   for (const who of SLOTS()) for (const t of R.teams[who] || []) {
     els.add(t.el);
     for (const w of [t.skill?.name, t.skill2?.name, t.ult]) if (w) list.push(['text', w, `tag2|${t.el}`]);
-    if (who === 'me') list.push(['text', '다음 공격 2배!', `tag2|${t.el}`]);
+    if (who === 'me') { list.push(['text', '다음 공격 2배!', `tag2|${t.el}`]); if (t.ult) list.push(['word', t.ult, t.el]); }
   }
   for (const st of ['atk', 'me', 'crit', 'ult', 'ultcrit', 'poison']) list.push(['num', st, 'star']);
   for (const el of els) list.push(['num', 'skill', el], ...['glow', 'burst', 'streak', 'shot', 'beam', 'slash', 'star', 'core'].map(k => ['fx', el, k]));
