@@ -1084,6 +1084,7 @@ function pop(text, x, y, cls = '') { stage()?.pop(text, px(x, y), cls); }
 const elOf = who => R?.teams?.[who]?.[R.cur?.[who]?.idx]?.el || ''; // V13.240 기술 이름표 테두리 색(쓴 펫 속성)
 function faintFx(e) { stage()?.faint(e.who, { x: e.x, y: e.y }); }
 function banner(text, who) {
+  stage()?.hush?.(/win/.test(who));
   const el = document.createElement('div');
   el.className = `ar-banner ${who}`; el.textContent = text;
   $('ar-play')?.appendChild(el);

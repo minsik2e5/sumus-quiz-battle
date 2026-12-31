@@ -526,6 +526,7 @@ export function createStage(field, host) {
 
   /* ---------- 숫자 아틀라스 · 글자 그림 ---------- */
   const ruler = mk(4, 4).getContext('2d'); // 글자 너비만 재는 칸(글자마다 새로 만들지 않는다)
+  const NUM_SLOTS = [[0, 0], [1, 0], [-1, 0], [0, -1], [1, -1], [-1, -1], [0, 1]];
   const digits = new Map(), texts = new Map(), statusAt = new Map();
   // 지금 DOM 숫자(.ar-num)와 같은 모양: 보통 22 · 스킬 28(속성 색) · 급소 32 · 필살 42(급소 48) · 독 16 · 내가 맞음 분홍.
   const NUM = { atk: [22, '#fff', 'rgba(0,0,0,.6)', 1.2], me: [22, '#fecaca', 'rgba(0,0,0,.6)', 1.2], skill: [28, null, 'rgba(0,0,0,.6)', 1.2], crit: [32, '#fde047', '#b45309', 1.6], ult: [42, '#fde047', '#b45309', 1.8], ultcrit: [48, '#fde047', '#b45309', 1.8], poison: [16, '#d8b4fe', 'rgba(0,0,0,.6)', 1.2] };
@@ -867,10 +868,12 @@ export function createStage(field, host) {
     // 숫자: 미리 그린 아틀라스에서 잘라 찍는다. text가 있으면(막음!) 글자 그림.
     num(at, value, style, el, text = '') {
       if (nums.length >= LIST_MAX.nums) nums.shift();
-      nums.push({ x: at.x, y: at.y, v: String(value), style, el, text, t: vfx.has(el) ? .1 : 0, dur: style === 'ult' || style === 'ultcrit' ? 1.15 : .9, k: style === 'ult' || style === 'ultcrit' ? 1.7 : style === 'crit' ? 1.6 : style === 'skill' ? 1.45 : 1.3 });
+      // 떠 있는 숫자와 겹치면 옆 · 위의 빈자리로 비켜 선다(18 · 19가 포개져 안 읽히던 것).
+      const big = style === 'ult' || style === 'ultcrit', w = (text ? 3 : String(value).length) * (big ? 24 : 15) + 4, h = big ? 40 : 26, up = NUM_SLOTS.find(([ox, oy]) => !nums.some(o => o.t < o.dur * .75 && Math.abs(o.x - at.x - ox * w) < (o.w + w) / 2 && Math.abs(o.y - at.y - oy * h) < (o.h + h) / 2)) || NUM_SLOTS[0];
+      nums.push({ x: at.x + up[0] * w, y: at.y + up[1] * h, w, h, v: String(value), style, el, text, t: vfx.has(el) ? .1 : 0, dur: style === 'ult' || style === 'ultcrit' ? 1.15 : .9, k: style === 'ult' || style === 'ultcrit' ? 1.7 : style === 'crit' ? 1.6 : style === 'skill' ? 1.45 : 1.3 });
     },
     // V13.240 경기장 위 글자는 5종만(구성안 3-5): 기술 이름표(펫 발밑, 펫마다 1개 · 새 것이 바꿈) · 큰 외침(급소! · 효과 굉장!, 화면에 1개 · 0.5초 안에 오면 버림)
-    //   · 상태 글자(펫 오른쪽 어깨, 펫마다 0.6초에 1개) · 데미지 숫자(num) · 쓰러짐 배너(DOM). 안내 토스트(hint) · 등장/교체 · '효과 별로' 같은 그 밖의 글자는 그리지 않는다.
+    //   · 상태 글자(펫 발밑, 펫마다 0.6초에 1개) · 데미지 숫자(num) · 쓰러짐 배너(DOM). 안내 토스트(hint) · 등장/교체 · '효과 별로' 같은 그 밖의 글자는 그리지 않는다.
     //   카운트다운(3 · 2 · 1 · FIGHT!)은 싸우기 전 화면 가운데(큰 외침 자리), 친구 이모트는 말풍선(이름표 자리)으로 둔다.
     //   cls: 지금 .ar-fx.pop 클래스 그대로(skill me · stun foe · crit · eff · count go · emote o2 …), 'el-불꽃' 같은 속성 · 칸 이름이 들어 있으면 쓴다.
     pop(text, at, cls = '') {
@@ -886,6 +889,8 @@ export function createStage(field, host) {
       pops.push({ text: String(text), x: at.x, y: at.y, style, kind, who, t: 0, dur: kind === 'count' ? .95 : style.startsWith('emote') ? 1.8 : kind === 'tag' ? 1.1 : kind === 'shout' ? .9 : 1 });
       if (style === 'go') stats.fightAt = performance.now();
     },
+    // 승리 · 쓰러짐 글자가 나올 때: 같은 자리의 외침(효과 굉장!)을 지운다. 끝났으면 숫자도.
+    hush(all = false) { for (let i = pops.length - 1; i >= 0; i--) if (pops[i].kind === 'shout') pops.splice(i, 1); if (all) nums.length = 0; },
     count: () => ({ fx: fx.length, bits: B.n, sparks: K.n, glows: G.n, smoke: M.n, debris: D.n, rings: rings.length, nums: nums.length, texts: pops.length, ghosts: ghosts.length, scars }),
     clear() { fx.length = rings.length = nums.length = pops.length = ghosts.length = 0; B.n = K.n = G.n = M.n = D.n = 0; cam.trauma = 0; cam.zooms.length = 0; vfx.clear(); },
     render, destroy
@@ -1363,7 +1368,7 @@ export function createStage(field, host) {
     }
     ctx.globalAlpha = 1;
   }
-  // 글자: 이름표는 그 펫 발밑을, 상태 글자는 그 펫 오른쪽 어깨를 따라간다. 화면 밖으로 나가지 않게 가장자리에서 붙잡는다.
+  // 글자: 이름표는 그 펫 발밑을, 상태 글자는 그 발밑(이름표 아래)을 따라간다. 화면 밖으로 나가지 않게 가장자리에서 붙잡는다.
   function drawPops(dt) {
     for (let i = pops.length - 1; i >= 0; i--) {
       const o = pops[i]; if (o.kind === 'count') continue;
@@ -1377,8 +1382,8 @@ export function createStage(field, host) {
         if (d) { x = d.x / 100 * GW; y = d.y / 100 * GH - p.sz * 1.15; }
         s = q < .12 ? lerp(.6, 1.08, q / .12) : q < .2 ? lerp(1.08, 1, (q - .12) / .08) : 1; a = q < .1 ? q / .1 : q > .85 ? 1 - (q - .85) / .15 : 1; up = q * 10;
       } else if (o.kind === 'status') {
-        if (d) { x = d.x / 100 * GW + p.sz * .42; y = d.y / 100 * GH - p.sz * .78; }
-        s = q < .12 ? lerp(.6, 1.06, q / .12) : q < .22 ? lerp(1.06, 1, (q - .12) / .1) : 1; a = q < .1 ? q / .1 : q > .7 ? 1 - (q - .7) / .3 : 1; up = easeOut(q) * 12;
+        if (d) { x = d.x / 100 * GW; y = d.y / 100 * GH + (pops.some(q => q.kind === 'tag' && q.who === o.who) ? 34 : 16); } // 발밑: 머리 위 숫자와 겹치지 않게(기술 이름표가 있으면 그 아래)
+        s = q < .12 ? lerp(.6, 1.06, q / .12) : q < .22 ? lerp(1.06, 1, (q - .12) / .1) : 1; a = q < .1 ? q / .1 : q > .7 ? 1 - (q - .7) / .3 : 1;
       } else if (o.kind === 'shout') {
         // 2배에서 1배로 쿵(0.12초) → 머묾 → 위로 조금 떠오르며 사라짐
         s = q < .13 ? lerp(2, .94, easeIn(q / .13)) : q < .22 ? lerp(.94, 1, (q - .13) / .09) : 1; a = q < .06 ? q / .06 : q > .75 ? 1 - (q - .75) / .25 : 1; up = q > .75 ? (q - .75) / .25 * 14 : 0;

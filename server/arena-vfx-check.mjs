@@ -58,4 +58,7 @@ export function runArenaVfxChecks({ assert }) {
   assert(PET_LOOK > 1 && PET_LOOK <= 1.5 && VIEW.petUnits === 10 && ARENA.BODY === 4.5 && stage.includes('BODY_U * U * 2'), 'arena vfx: pets look larger while the hit size stays the rule, and the foot ring shows that size');
   assert(stage.includes("vfx.prep(n.slice(4))") && !/mk\(/.test(vfx.slice(vfx.indexOf('zone(id'))), 'arena vfx: field floors are merged once before the fight');
   assert(arena.includes("if (has(el)) list.push(...fx(el, 'glow', 'slash')"), 'arena vfx: the earlier pieces are not prepared for elements that have a sheet');
+  const css287 = readFileSync(new URL('../public/v13287.css', import.meta.url), 'utf8'), bannerCss = css287.slice(css287.indexOf('.ar-banner'));
+  assert(bannerCss.includes('background:none') && !bannerCss.includes('gradient') && bannerCss.includes('paint-order:stroke fill'), 'arena vfx: the win and faint words have no colour band, only outlined letters');
+  assert(/o\.kind === 'status'\) \{\s*if \(d\) \{ x = d\.x \/ 100 \* GW; y = d\.y \/ 100 \* GH \+/.test(stage) && stage.includes('NUM_SLOTS.find('), 'arena vfx: status words sit under the feet, and damage numbers step aside from each other');
 }
