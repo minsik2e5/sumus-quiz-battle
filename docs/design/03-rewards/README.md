@@ -1,6 +1,6 @@
 # 디자인 ③ 기쁜 순간 연출 
 
-v13.279.0에서 앱에 들어갔다. 코드: `public/modules/reward-show.js`(연출) · `reward-light.js`(빛 엔진) · `public/v13279.css`. 검사: `server/reward-show-check.mjs`.
+v13.280.0에서 앱에 들어갔다. 코드: `public/modules/reward-show.js`(연출) · `reward-light.js`(빛 엔진) · `public/v13280.css`. 검사: `server/reward-show-check.mjs`.
 목표: 레벨업 · 부화 · 시험 만점을 스도쿠 완성(`public/modules/sudoku-show.js`) 때처럼. 순간마다 주인공이 다르다.
 
 ## 1. 앱에 있는 기쁜 순간 (v13.270.0 코드를 읽고 정리)

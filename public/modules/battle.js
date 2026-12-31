@@ -1797,7 +1797,7 @@ function applyEvent(e) {
     p.gauge = 0; p.effects = e.effects;
     P[e.player].hp = e.hp[e.player]; P[foeId].hp = e.hp[foeId];
     // V13.115 컷인: the skill's band (element colors, the pet's picture, its name) sweeps in first, then the blow.
-    // V13.279 컷인이 스킬 이름을 이미 보여 주면 같은 내용의 알림은 띄우지 않는다. 앞 공격의 피해 숫자는 이름을 가리지 않게 먼저 사라진다.
+    // V13.280 컷인이 스킬 이름을 이미 보여 주면 같은 내용의 알림은 띄우지 않는다. 앞 공격의 피해 숫자는 이름을 가리지 않게 먼저 사라진다.
     let cut = false;
     later(() => {
       sfx('skill', side === 'me' ? 30 : 50);

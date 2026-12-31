@@ -1,4 +1,4 @@
-// V13.279 기쁜 순간 연출: 레벨업(홈) · 부화 · 진화(pet-moments) · 시험 만점(sessions). 필요할 때만 받는다(import()).
+// V13.280 기쁜 순간 연출: 레벨업(홈) · 부화 · 진화(pet-moments) · 시험 만점(sessions). 필요할 때만 받는다(import()).
 // 흐름은 셋 다 같다: 어두워짐 → 빛이 모임 → 하얀 실루엣 → 아주 짧은 멈춤 → 폭발 → 주인공 → 여운. 빛은 reward-light.js, 몸짓은 Web Animations(transform · opacity).
 // 글자는 앱 글꼴 SUIT 800 그대로: 테두리 없이 크기 · 자간 · 빛으로만 꾸민다.
 import { petSrc, reduced } from './sudoku-show.js';

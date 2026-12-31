@@ -1,5 +1,5 @@
 // V13.78 레벨업 연출 (홈 파트너 카드).
-// - 같은 등급 안에서 레벨이 오르면: 펫이 카드에서 떠올라 빛나고 새 레벨이 보여요(V13.279)
+// - 같은 등급 안에서 레벨이 오르면: 펫이 카드에서 떠올라 빛나고 새 레벨이 보여요(V13.280)
 // - 등급이 바뀌면(예: R → RR): 화면이 어두워지고 카드가 뒤집히며 새 테두리로 바뀌고, 등급
 //   도장이 찍혀요. 다음 등급까지 몇 레벨 남았는지도 보여줘요.
 // 마지막으로 본 레벨은 이 기기에 펫마다 저장해요(처음 보는 기기는 연출 없이 지금 레벨부터).
@@ -43,7 +43,7 @@ function waitForClear(root, again) {
   observer.observe(root, { childList: true });
 }
 
-// V13.279 같은 등급 안의 레벨업: 펫이 카드에서 떠올라 빛나는 연출(reward-show.js). 다른 창이 떠 있으면 닫힌 뒤에 한다.
+// V13.280 같은 등급 안의 레벨업: 펫이 카드에서 떠올라 빛나는 연출(reward-show.js). 다른 창이 떠 있으면 닫힌 뒤에 한다.
 async function bump(A, from, level, pet) {
   const root = document.querySelector('#modal-root'), home = () => !A.screen && A.tab === 'home' && document.querySelector('#app .partner-card-v1358');
   if (root?.children.length) { waitForClear(root, () => bump(A, from, level, pet)); return; }

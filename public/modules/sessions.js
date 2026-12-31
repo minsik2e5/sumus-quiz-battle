@@ -174,7 +174,7 @@ function showExamResult(data, fresh = false) {
   A.screen = 'result'; const a = data.attempt, e = data.exam, reveal = a.score !== undefined;
   mount(`<div class="session-app"><main class="result-page"><span class="pill">${a.auto_submitted ? '시간 종료 · 자동 제출' : '제출 완료'}</span><h1>${reveal ? '실전시험을 마쳤어요.' : '답안을 제출했어요.'}</h1><p>${esc(e.title)}</p>${reveal ? `<div class="result-number">${a.score}<small>점</small></div><span class="pill ${a.score >= e.passing_score ? 'green' : ''}">${a.score >= e.passing_score ? '통과했어요' : '조금 더 연습해봐요'}</span><div class="record-stats"><div><strong>${a.correct}</strong><span>정답</span></div><div><strong>${a.total - a.correct}</strong><span>오답 · 미응답</span></div><div><strong>${a.total}</strong><span>전체 문제</span></div></div>` : `${icon('lock', 'result-lock')}<p>선생님이 결과를 공개하면<br>시험 기록에서 확인할 수 있어요.</p>`}${a.reward ? `<div class="result-reward-card exam-reward-v1370"><div><span>코인</span><strong><i class="coin-ico" aria-hidden="true"></i>+${Number(a.reward.coins || 0)}</strong></div><div><span>경험치</span><strong>+${Number(a.reward.xp || 0)}</strong></div></div>` : ''}<button class="btn ink full" data-back id="result-home">시험 목록으로</button>${reveal ? '<button class="btn full" id="result-answers">답안 확인하기</button>' : ''}<p class="quiet-note">실전시험은 푼 문제마다 경험치 ${EXAM_XP_PER_ANSWER}, 절반 이상 풀면 코인 ${EXAM_COINS}개를 받아요(시험마다 처음 한 번). 점수는 따로 기록돼요.</p><section id="result-details"></section></main></div>`);
   $('#result-home').onclick = () => leaveResult('exam');
-  // V13.279 방금 낸 시험이 만점일 때만(지난 결과를 다시 열 때는 하지 않는다).
+  // V13.280 방금 낸 시험이 만점일 때만(지난 결과를 다시 열 때는 하지 않는다).
   if (fresh && reveal && Number(a.score) === 100) celebratePerfect({ words: (a.details || []).map(d => ({ word: d.word, answer: d.answer || d.meaning })), total: a.total, title: '실전시험', range: e.title });
   $('#result-answers')?.addEventListener('click', () => {
     $('#result-details').innerHTML = a.details.map((d, index) => `<div class="wrong-word"><span class="pill ${d.correct ? 'green' : 'red'}">${d.number}번 ${d.correct ? '정답' : '오답'}</span><p><b>${esc(d.word)}</b></p><p>${esc(d.meaning)}</p><small>내 답안: ${esc(d.answer || '미응답')}</small>${!d.correct && d.type === 'write_meaning' && d.answer ? `<button class="meaning-dispute-button" data-exam-dispute="${index}">🙋 이 답도 맞는 것 같아요</button>` : ''}</div>`).join('');
@@ -634,7 +634,7 @@ function answerImpact(feedback) {
 }
 // V13.91 a reward stamp over the score (asset list 08-9), shown once the pictures are in ART_READY.
 const resultStamp = score => artOr(score >= 100 ? 'result-perfect' : score >= 80 ? 'result-great' : score >= 60 ? 'result-good' : 'result-retry', '', 'result-stamp');
-// V13.279 만점 연출(시험지 · 100 · 메달 · 내 펫). 끝나거나 누르면 점수 자리로 돌아온다. 그 사이 화면이 바뀌었으면 하지 않는다.
+// V13.280 만점 연출(시험지 · 100 · 메달 · 내 펫). 끝나거나 누르면 점수 자리로 돌아온다. 그 사이 화면이 바뀌었으면 하지 않는다.
 function celebratePerfect(info) {
   const target = $('.result-number'); if (!target) return;
   import('./reward-show.js').then(m => { if (target.isConnected) return m.perfectShow({ student: A.data?.profile?.display_name || '', pet: A.data?.stats?.pet, target, ...info }); }).catch(() => {});

@@ -70,7 +70,7 @@ function openOverlay(label) {
   return $('.pet-moment-body');
 }
 
-// V13.279 부화 · 진화 연출은 reward-show.js(그 순간에만 받는다). 못 받으면 새 모습만 보여 주고 이어 간다.
+// V13.280 부화 · 진화 연출은 reward-show.js(그 순간에만 받는다). 못 받으면 새 모습만 보여 주고 이어 간다.
 function playMoment(body, kind, args) {
   body.closest('.pet-moment')?.classList.add('rwh-full');
   import('./reward-show.js').then(m => { if (body.isConnected) m[kind](body, ...args); }).catch(() => {
