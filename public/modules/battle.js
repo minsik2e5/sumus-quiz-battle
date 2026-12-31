@@ -1785,7 +1785,7 @@ function applyEvent(e) {
       // The K.O. plays right on the blow; the room's 'end' may come a moment later.
       if (lethal) { fxState().lethalAt = Date.now(); later(() => finisher(def), reduced() ? 0 : 200); later(() => knockout(def), reduced() ? 0 : 620); }
       later(() => { if (e.dmg) sfxThump(e.dmg, e.fast); if (e.fast && e.dmg) critStamp(def); }, reduced() ? 0 : 230);
-      later(() => { if (e.boost || e.fast || e.spell) flash(e.boost ? 'rgba(255,214,90,.9)' : e.spell ? 'rgba(150,230,210,.75)' : 'rgba(255,236,160,.8)'); if (e.dmg) { hit(def); pop(def, `-${e.dmg}${e.boost ? ' 스킬!' : e.fast ? ' 크리티컬!' : e.spell ? ' 철자!' : e.fever ? ' 피버!' : ''}`, strong || e.spell ? 'crit' : ''); } if (e.guard) pop(def, e.dmg ? `막기 ${e.guard}` : '다 막았다!', 'info'); refreshHud(); }, reduced() ? 0 : 230);
+      later(() => { if (e.boost || e.fast || e.spell) flash(e.boost ? 'rgba(255,214,90,.9)' : e.spell ? 'rgba(150,230,210,.75)' : 'rgba(255,236,160,.8)'); if (e.dmg) { hit(def); pop(def, `-${e.dmg}${e.boost ? ' 스킬!' : e.fast ? (reduced() ? ' 크리티컬!' : '') : e.spell ? ' 철자!' : e.fever ? ' 피버!' : ''}`, strong || e.spell ? 'crit' : ''); } if (e.guard) pop(def, e.dmg ? `막기 ${e.guard}` : '다 막았다!', 'info'); refreshHud(); }, reduced() ? 0 : 230);
       // Redraw only my own buttons: the other player's hit must not replace my question.
       if (atk === 'me') drawQuestion();
     }
@@ -1797,14 +1797,17 @@ function applyEvent(e) {
     p.gauge = 0; p.effects = e.effects;
     P[e.player].hp = e.hp[e.player]; P[foeId].hp = e.hp[foeId];
     // V13.115 컷인: the skill's band (element colors, the pet's picture, its name) sweeps in first, then the blow.
+    // V13.280 컷인이 스킬 이름을 이미 보여 주면 같은 내용의 알림은 띄우지 않는다. 앞 공격의 피해 숫자는 이름을 가리지 않게 먼저 사라진다.
+    let cut = false;
     later(() => {
       sfx('skill', side === 'me' ? 30 : 50);
       flash(side === 'me' ? 'rgba(255,214,90,.8)' : 'rgba(170,160,255,.65)');
       const arena = document.getElementById('yb-arena');
+      if (arena && !reduced()) { cut = true; arena.querySelectorAll('.yb-pop').forEach(d => { d.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 180, fill: 'forwards' }); }); }
       if (arena && !reduced()) fxSkillCutIn(arena, { side, portrait: petArt(p, { size: 'mini' }), name: esc(e.name), desc: esc(e.desc), petName: esc(whoName(p)), el: skillElement(p), rank: p.monster ? 0 : tierOf(CHARACTERS[petKey(p.pet?.key)]) });
     }, reduced() ? 0 : 380);
     later(() => {
-      skillBanner(side, `${side === 'op' && !p.monster ? '상대 ' : ''}${esc(whoName(p))}의 ${esc(e.name)}!`, e.desc);
+      if (!cut) skillBanner(side, `${side === 'op' && !p.monster ? '상대 ' : ''}${esc(whoName(p))}의 ${esc(e.name)}!`, e.desc);
       if (e.dmg) { strike(side, other, { dmg: e.dmg, skill: true, attacker: p }); hit(other); pop(other, `-${e.dmg} 스킬!`, 'crit'); }
       if (e.dmg) later(() => sfxThump(Math.max(28, e.dmg)), reduced() ? 0 : 180);
       if (e.heal) pop(side, `+${e.heal}`, 'heal');

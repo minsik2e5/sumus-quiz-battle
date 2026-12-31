@@ -23,13 +23,6 @@ export const petJosa = (word, withBatchim, without) => {
 // pet is an entry of stats.pets (the active one is stats.pet).
 export const petDisplayName = pet => pet?.name || CHARACTERS[petKey(pet?.key)].ko;
 
-// Where the egg sits inside each egg sprite (percent of the canvas): centre and width.
-const EGG_BOX = { dog: { x: 50, y: 50, w: 58 }, pig: { x: 50, y: 50, w: 58 }, default: { x: 50, y: 52, w: 40 } };
-const HATCH_TAPS = 3;
-const CRACKS = ['M18 46 L30 40 L38 50 L48 42', 'M48 42 L58 52 L68 44 L82 50', 'M26 62 L36 56 L46 64 L56 57 L66 65 L76 58'];
-// Gaps (ms) between old/new silhouette swaps: slow at first, then a rapid shimmer.
-const EVO_FLICKER = [460, 400, 340, 280, 230, 190, 150, 120, 95, 75, 60, 50, 45, 40, 40, 40];
-const EVO_CHARGE_MS = 1300;
 
 let momentOpen = false;
 
@@ -77,96 +70,16 @@ function openOverlay(label) {
   return $('.pet-moment-body');
 }
 
-function hatchScene(body, key, name, onHatched) {
-  const box = EGG_BOX[key] || EGG_BOX.default;
-  body.innerHTML = `<div class="pet-hatch" data-state="idle">
-    <div class="pet-stage">
-      <div class="pet-glow"></div>
-      <div class="pet-layer pet-hatch-baby">${avatar(key, { form: 1, expression: 'happy' })}</div>
-      <div class="pet-layer pet-hatch-egg" role="button" tabindex="0" aria-label="알 두드리기">
-        ${avatar(key, { form: 0 })}
-        <svg class="pet-cracks" viewBox="0 0 100 100" style="left:${box.x - box.w / 2}%;top:${box.y - box.w / 2}%;width:${box.w}%;height:${box.w}%">${CRACKS.map(d => `<path d="${d}"/>`).join('')}</svg>
-      </div>
-      <div class="pet-flash"></div>
-      <div class="pet-bits"></div>
-    </div>
-    <p class="pet-moment-msg" aria-live="polite">알이 꿈틀거려요! 톡톡 두드려 보세요</p>
-    <div class="pet-hatch-dots">${'<span></span>'.repeat(HATCH_TAPS)}</div>
-    <div class="pet-moment-actions"><button type="button" class="btn" data-pet-auto>자동으로 보기</button></div>
-  </div>`;
-  const scene = body.querySelector('.pet-hatch'), egg = body.querySelector('.pet-hatch-egg'), msg = body.querySelector('.pet-moment-msg');
-  let taps = 0, busy = false, autoTimer = 0;
-  const tap = () => {
-    if (busy || scene.dataset.state === 'hatched') return;
-    taps++;
-    scene.dataset.state = 'tapping';
-    body.querySelectorAll('.pet-hatch-dots span').forEach((s, i) => s.classList.toggle('on', i < taps));
-    body.querySelectorAll('.pet-cracks path').forEach((p, i) => p.classList.toggle('on', i < taps));
-    egg.classList.remove('wobble', 'big'); void egg.offsetWidth;
-    egg.classList.add('wobble'); if (taps > 1) egg.classList.add('big');
-    // V13.116 sound: a knock that rises with each tap, cracks from the second tap
-    if (taps === 1) preloadSound(['pop', 'fanfare-basic']);
-    playSound('wiggle', { rate: 1 + taps * .12, vary: .02 }); if (taps > 1) playSound('crack', { rate: .9 + taps * .08, gain: taps < HATCH_TAPS ? .7 : 1, at: .04 });
-    if (taps < HATCH_TAPS) { msg.textContent = taps === 1 ? '앗, 금이 갔어요!' : '조금만 더! 한 번만 더 두드려요'; return; }
-    busy = true; clearTimeout(autoTimer);
-    msg.textContent = '알이 빛나기 시작했어요…';
-    scene.dataset.state = 'charging';
-    setTimeout(() => {
-      const flash = body.querySelector('.pet-flash'); flash.classList.remove('on'); void flash.offsetWidth; flash.classList.add('on');
-      burst(body.querySelector('.pet-bits'), 24, true);
-      playSound('pop'); playSound('fanfare-basic', { at: .15 });
-      scene.dataset.state = 'hatched';
-      msg.innerHTML = `<b>${esc(petJosa(name, '이', '가'))}</b> 태어났어요!`;
-      body.querySelector('.pet-moment-actions').remove();
-      body.querySelector('.pet-hatch-dots').remove();
-      onHatched();
-    }, reducedMotion() ? 0 : 1100);
-  };
-  egg.addEventListener('click', tap);
-  egg.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); tap(); } });
-  body.querySelector('[data-pet-auto]').onclick = () => { const step = () => { tap(); if (taps < HATCH_TAPS) autoTimer = setTimeout(step, 700); }; step(); };
-  setTimeout(() => egg.focus({ preventScroll: true }), 60);
-}
-
-function evolveScene(body, key, name, from, to, onEvolved) {
-  body.innerHTML = `<div class="pet-evo" data-state="ready">
-    <span class="pet-evo-chip">${from}단계 · ${PET_FORMS[from]} → ${to}단계 · ${PET_FORMS[to]}</span>
-    <div class="pet-stage">
-      <div class="pet-evo-rays"></div>
-      <div class="pet-glow"></div>
-      <div class="pet-layer pet-evo-from">${avatar(key, { form: from })}</div>
-      <div class="pet-layer pet-evo-to">${avatar(key, { form: to, expression: 'happy' })}</div>
-      <div class="pet-evo-ring"></div><div class="pet-evo-ring r2"></div>
-      <div class="pet-flash"></div>
-      <div class="pet-bits"></div>
-    </div>
-    <p class="pet-moment-msg" aria-live="polite">어? ${esc(name)}의 모습이 달라지려고 해요!</p>
-    <div class="pet-moment-actions"><button type="button" class="btn primary" data-pet-evolve>진화 시작</button></div>
-  </div>`;
-  const scene = body.querySelector('.pet-evo'), stage = body.querySelector('.pet-stage'), msg = body.querySelector('.pet-moment-msg');
-  const finish = () => {
-    stage.classList.add('show-to');
-    const flash = body.querySelector('.pet-flash'); flash.classList.remove('on'); void flash.offsetWidth; flash.classList.add('on');
-    burst(body.querySelector('.pet-bits'), 18, false);
-    playSound('burst', { rate: 1.1, gain: .8 }); playSound('levelup', { at: .2 });
-    scene.dataset.state = 'done';
-    msg.innerHTML = `<b>${esc(petJosa(name, '이', '가'))}</b> ${PET_FORMS[to]} 모습으로 진화했어요!`;
-    onEvolved();
-  };
-  body.querySelector('[data-pet-evolve]').onclick = () => {
-    body.querySelector('.pet-moment-actions').remove();
-    preloadSound(['combo', 'tick', 'burst', 'levelup']);
-    if (reducedMotion()) return finish();
-    scene.dataset.state = 'charging';
-    playSound('combo', { rate: .7 });
-    setTimeout(() => {
-      scene.dataset.state = 'flicker';
-      msg.textContent = `${petJosa(name, '이', '가')} 진화하고 있어요!`;
-      let t = 0;
-      EVO_FLICKER.forEach((gap, i) => { t += gap; setTimeout(() => { stage.classList.toggle('show-to', i % 2 === 0); playSound('tick', { rate: 1 + i * .06, gain: .7 }); }, t); });
-      setTimeout(finish, t + 350);
-    }, EVO_CHARGE_MS);
-  };
+// V13.280 부화 · 진화 연출은 reward-show.js(그 순간에만 받는다). 못 받으면 새 모습만 보여 주고 이어 간다.
+function playMoment(body, kind, args) {
+  body.closest('.pet-moment')?.classList.add('rwh-full');
+  import('./reward-show.js').then(m => { if (body.isConnected) m[kind](body, ...args); }).catch(() => {
+    if (!body.isConnected) return;
+    const [key, name] = args, form = kind === 'evolveShow' ? args[3] : 1;
+    body.closest('.pet-moment')?.classList.remove('rwh-full');
+    body.innerHTML = `<div class="pet-stage"><div class="pet-layer">${avatar(key, { form, expression: 'happy' })}</div></div><p class="pet-moment-msg"><b>${esc(petJosa(name, '이', '가'))}</b> ${kind === 'evolveShow' ? `${PET_FORMS[form]} 모습으로 진화했어요!` : '태어났어요!'}</p>`;
+    args.at(-1)();
+  });
 }
 
 function closeOverlay(changed, onChanged) {
@@ -248,8 +161,8 @@ export function maybePetMoment(A, onChanged) {
       next.querySelector('[data-pet-done]').focus({ preventScroll: true });
     }
   };
-  if (seen === 0) hatchScene(body, key, petDisplayName(pet), finished);
-  else evolveScene(body, key, petDisplayName(pet), Math.max(1, seen), form, finished);
+  if (seen === 0) playMoment(body, 'hatchShow', [key, petDisplayName(pet), finished]);
+  else playMoment(body, 'evolveShow', [key, petDisplayName(pet), Math.max(1, seen), form, finished]);
 }
 
 // Rename the active pet from the home or pet screen.

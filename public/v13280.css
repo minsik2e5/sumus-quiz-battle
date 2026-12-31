@@ -1,0 +1,95 @@
+/* V13.280 기쁜 순간 연출(modules/reward-show.js) + 겹치던 글자 고침. 글자는 SUIT 800만, 테두리 없이. */
+.rw{position:fixed;inset:0;z-index:2147480000;overflow:hidden;touch-action:manipulation;user-select:none;-webkit-user-select:none;cursor:pointer;color:#fff}
+.rw-world,.rw-dim,.rw-white,.rwp-bg{position:absolute;inset:0}
+.rw-back,.rw-front{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none}
+.rw-white{background:radial-gradient(circle at 50% 45%,#fffef8 0 38%,rgba(255,240,196,.86) 66%,rgba(255,214,128,.5) 100%);opacity:0;pointer-events:none}
+.rw-sil{position:absolute;object-fit:contain;inset:0;width:100%;height:100%;opacity:0;pointer-events:none}
+.rw b,.rwh b{font-weight:800}
+.rw-kick b,.rwh-name b,.rwp-word h2 b{display:inline-block;opacity:0}
+
+/* ① 레벨업 */
+.rw-dim{background:radial-gradient(circle at 50% 39%,#12382c 0,#071d16 46%,#020b08 100%)}
+.rw-pet{position:absolute}.rw-pet span,.rw-pet i{position:absolute;inset:0;transform-origin:50% 92%}.rw-pet i{transform-origin:50% 50%}
+.rw-pet img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}.rw-pet .b,.rw-pet.up .a{opacity:0}.rw-pet.up .b{opacity:1}
+.rw-lv{position:absolute;left:0;right:0;text-align:center;pointer-events:none}
+.rw-kick{margin:0;font-size:21px;font-weight:800;letter-spacing:.26em;text-indent:.26em;color:#ffdf8e;line-height:1.2}
+.rw-num{position:relative;height:112px;margin-top:2px;font-size:112px;line-height:112px;font-weight:800;letter-spacing:-.05em;font-variant-numeric:tabular-nums}
+.rw-num span{position:absolute;inset:0;opacity:0}.rw-num .new,.rwp-word h2 b{color:transparent;background:linear-gradient(180deg,#fff 22%,#ffe9ac 56%,#ffb93f 88%);-webkit-background-clip:text;background-clip:text}
+.rw-sub{margin:10px 0 12px;font-size:15px;font-weight:600;color:rgba(255,255,255,.72);opacity:0}.rw-sub b{color:#fff}
+.rw-line{width:148px;height:3px;margin:0 auto;border-radius:3px;background:rgba(255,255,255,.16);overflow:hidden;opacity:0}.rw-line i{display:block;height:100%;border-radius:3px;background:linear-gradient(90deg,#ffb93f,#fff1c2);transform-origin:0 50%}
+.rw-level.still :is(.rw-kick b,.rw-num .new,.rw-sub,.rw-line){opacity:1}
+
+/* ② 부화 */
+.rwh-egg>.rw-sil{-webkit-mask:radial-gradient(ellipse 46% 52% at 50% 42%,#000 62%,transparent 100%);mask:radial-gradient(ellipse 46% 52% at 50% 42%,#000 62%,transparent 100%)}
+.modal-backdrop.rwh-back{padding:0;backdrop-filter:none;-webkit-backdrop-filter:none;background:#06121f}
+#modal-root .modal.pet-moment.rwh-full{position:fixed;inset:0;width:100%;max-width:none;height:100dvh;max-height:none;margin:0;padding:0;border:0;border-radius:0!important;background:#06121f;overflow:hidden;animation:none}
+.rwh-full .pet-moment-body{position:absolute;inset:0;display:block}
+.rwh-full .modal-close{z-index:20;background:rgba(6,20,30,.42);color:#fff;border:0}
+.rwh{position:absolute;inset:0;overflow:hidden;color:#fff;--w:min(74vw,330px,42dvh);-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
+.rwh-world,.rwh-vig{position:absolute;inset:0;transform-origin:50% 50%}
+.rwh-bg{position:absolute;inset:-3%;background:center/cover no-repeat}.rwh-bg.night{background-image:url(/assets/hunt/bg-forest-night.webp)}.rwh-bg.day{background-image:url(/assets/hunt/bg-forest-day.webp);opacity:0;transition:opacity .75s ease-out}
+.rwh[data-step="born"] .day{opacity:1}
+.rwh-vig{background:radial-gradient(circle at 50% 50%,rgba(3,12,24,0) 18%,rgba(3,12,24,.5) 62%,rgba(3,12,24,.86) 100%);transition:opacity .7s}.rwh[data-step="born"] .rwh-vig{opacity:.18}
+.rwh-stage{position:absolute;left:50%;top:50%;width:var(--w);aspect-ratio:1;margin:calc(var(--w) / -2);cursor:pointer;outline:none;touch-action:manipulation}
+.rwh-stage>*,.rwh-egg>*{position:absolute}
+.rwh-shade{left:10%;right:10%;bottom:-3%;height:13%;border-radius:50%;background:radial-gradient(closest-side,rgba(0,8,14,.62),rgba(0,8,14,0))}
+.rwh-egg{inset:0;transform-origin:50% 94%}.rwh[data-step="0"] .rwh-egg{animation:rwhIdle 2.4s ease-in-out infinite}
+@keyframes rwhIdle{0%,44%,100%{transform:rotate(0)}10%{transform:rotate(-4deg)}20%{transform:rotate(4deg)}30%{transform:rotate(-1.6deg)}}
+.rwh-egg>img{inset:0;width:100%;height:100%}
+.rwh-in{border-radius:50%;background:radial-gradient(ellipse at 50% 90%,#fff6cf,#f2bf62 55%,#8a5a22);opacity:0}.rwh:is([data-step="peek"],[data-step="born"]) .rwh-in{opacity:1}
+.rwh-peek{inset:0;opacity:0}.rwh[data-step="peek"] .rwh-peek{opacity:1}.rwh-peek span{position:absolute;aspect-ratio:1}.rwh-peek img{width:100%;height:100%;display:block}
+.rwh-egg svg{inset:0;width:100%;height:100%;overflow:visible;pointer-events:none}.rwh-egg g{opacity:0;transition:opacity .1s}.rwh-egg g.on{opacity:1}
+.rwh-egg path{fill:none;stroke-linejoin:round;stroke-linecap:round}.rwh-egg .halo{stroke:#ff9d1f;stroke-width:3.4;opacity:.28}.rwh-egg .hot{stroke:#ffb93c;stroke-width:1.5}.rwh-egg .cut{stroke:#5b3410;stroke-width:.6;transition:stroke .3s}
+.rwh[data-step="2"] .halo{opacity:.42}.rwh:is([data-step="3"],[data-step="open"]) .halo{opacity:.6}.rwh:is([data-step="3"],[data-step="open"]) .hot{stroke:#ffa824;stroke-width:2}.rwh:is([data-step="3"],[data-step="open"]) .cut{stroke:#fffbe0;stroke-width:.9}
+.rwh:is([data-step="peek"],[data-step="born"]) .rwh-egg svg{opacity:0}
+.rwh-pet{inset:-9%;top:-13%;bottom:-5%;opacity:0;transform-origin:50% 94%;pointer-events:none}.rwh-pet span{position:absolute;inset:0;transform-origin:50% 94%}.rwh-pet img{width:100%;height:100%;display:block}
+.rwh-copy{position:absolute;left:0;right:0;top:calc(50% + var(--w) / 2 + 46px);display:flex;flex-direction:column;align-items:center;gap:16px}
+.rwh-msg{margin:0;min-height:26px;font-size:18px;line-height:26px;font-weight:700;letter-spacing:-.01em;text-shadow:0 1px 12px rgba(0,10,20,.8)}
+.rwh-dots{display:flex;gap:10px}.rwh-dots i{width:26px;height:4px;border-radius:4px;background:rgba(255,255,255,.26);transition:background .2s}.rwh-dots i.on{background:#ffd982;box-shadow:0 0 12px #ffc64d}
+.rwh-auto{min-height:44px;padding:0 18px;border:0;background:none;color:rgba(255,255,255,.72);font:inherit;font-size:14px;font-weight:600}
+.rwh:is([data-step="open"],[data-step="peek"],[data-step="born"]) .rwh-copy{visibility:hidden}
+.rwh-top{position:absolute;left:0;right:0;top:0;height:36%;background:linear-gradient(rgba(2,34,30,.72),rgba(2,34,30,.4) 50%,rgba(2,34,30,0));opacity:0;transition:opacity .5s;pointer-events:none}.rwh[data-step="born"] .rwh-top{opacity:1}
+.rwh-name{position:absolute;left:0;right:0;top:calc(8% + env(safe-area-inset-top,0px));text-align:center;pointer-events:none}
+.rwh-name p{margin:0;font-size:16px;font-weight:700;letter-spacing:.06em;color:#ffe9ac}.rwh-name h2{margin:6px 0 0;font-size:64px;line-height:1.12;font-weight:800;letter-spacing:-.03em;color:#fff;text-shadow:0 4px 28px rgba(0,30,20,.45)}
+.rwh.still .cap,.rwh.still .rwh-peek{display:none}.rwh.still .rwh-pet,.rwh.still .rwh-name b{opacity:1}
+.rwh-full .pet-moment-next{position:absolute;z-index:10;left:0;right:0;bottom:0;width:auto;max-width:480px;margin:0 auto;padding:22px 20px calc(20px + env(safe-area-inset-bottom,0px));border-radius:26px 26px 0 0;background:#fff;color:#17242f}
+
+/* ③ 시험 만점 */
+.rwp-bg{background:radial-gradient(circle at 50% 38%,#1c5a46 0,#0b3427 42%,#031410 100%)}
+.rwp-fly{position:absolute;left:50%;top:46%;width:min(78vw,340px,50dvh);aspect-ratio:3/4;translate:-50% -50%}.rwp-jolt,.rwp-paper{position:absolute;inset:0}
+.rwp-paper{padding:6.5% 7% 5%;box-sizing:border-box;border-radius:5px;background:linear-gradient(158deg,#fffefb 0,#fbf7ec 62%,#efe8d6 100%);box-shadow:0 34px 60px rgba(0,16,10,.55),0 8px 16px rgba(0,16,10,.28),inset 0 0 0 1px rgba(255,255,255,.7);color:#1f2c3a;display:flex;flex-direction:column;text-align:left}
+.rwp-paper header{display:flex;justify-content:space-between;align-items:flex-end;padding-bottom:9px;border-bottom:1.5px solid #1f2c3a}
+.rwp-paper header small{display:block;font-size:9.5px;font-weight:800;letter-spacing:.2em;color:#0b8a63}.rwp-paper header b{display:block;margin-top:2px;font-size:21px;line-height:1.2;letter-spacing:-.03em}
+.rwp-paper header .r{text-align:right;font-size:12px;line-height:1.45;color:var(--text-mute-cool);font-weight:600}.rwp-paper header em{display:block;font-style:normal;font-weight:800;color:#1f2c3a;font-size:14px}.rwp-paper header span{display:block;max-width:130px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.rwp-paper ol{flex:1;margin:4px 0 0;padding:0;list-style:none;display:grid;grid-auto-rows:1fr}
+.rwp-paper li{position:relative;display:grid;grid-template-columns:28px 1.1fr 1fr;align-items:center;gap:8px;border-bottom:1px solid rgba(60,80,100,.12);font-size:14px}
+.rwp-paper li i{font-style:normal;font-weight:700;text-align:center;font-size:12.5px;color:var(--text-mute-cool)}.rwp-paper li b{font-weight:700;letter-spacing:-.01em}.rwp-paper li span{color:#3c5266;font-weight:500}.rwp-paper li b,.rwp-paper li span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rwp-paper li svg{position:absolute;left:-3px;top:50%;width:34px;height:34px;margin-top:-17px;overflow:visible}
+.rwp-more{margin:4px 0 0;font-size:11px;font-weight:600;color:var(--text-mute-cool);text-align:right}
+.rwp-paper path[pathLength]{fill:none;stroke:#e02a44;stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:1.02;opacity:0}
+.rwp-veil{position:absolute;inset:0;border-radius:5px;background:#fdfaf1;opacity:0}
+.rwp-score{position:absolute;left:4%;width:92%;top:24%;overflow:visible}.rwp-score .ink{stroke:url(#rwpS);stroke-width:12.5}.rwp-score .ink.line{stroke:#dc1f3f;stroke-width:6}.rwp-score .wax{stroke:rgba(255,255,255,.34);stroke-width:2.6;transform:translate(-2.4px,-2px)}.rwp-score .wax.line{stroke-width:1.2;transform:translate(0,-1.2px)}
+.rwp-shine{position:absolute;inset:0;border-radius:5px;overflow:hidden;pointer-events:none}
+.rwp-sheen{position:absolute;top:0;bottom:0;left:0;width:46%;background:linear-gradient(90deg,rgba(255,255,255,0),rgba(255,255,255,.75),rgba(255,255,255,0));transform:translateX(-130%) skewX(-18deg)}
+.rwp-stamp{position:absolute;right:-6%;bottom:-6%;width:44%;opacity:0;filter:drop-shadow(0 8px 10px rgba(60,30,0,.35))}
+.rwp-pencil{position:absolute;left:0;top:0;width:120px;height:120px;margin:-116px 0 0 -4px;transform-origin:4px 116px;opacity:0;z-index:3}.rwp-pencil svg{display:block;width:100%;overflow:visible;filter:drop-shadow(8px 10px 6px rgba(20,10,0,.28))}
+.rwp-pet{position:absolute;left:calc(50% - min(31vw,140px));bottom:calc(1.5% + env(safe-area-inset-bottom,0px));width:min(58vw,31dvh,260px);aspect-ratio:1;opacity:0;transform-origin:50% 94%}.rwp-pet span{position:absolute;inset:0;transform-origin:50% 94%}.rwp-pet img{width:100%;height:100%}
+.rwp-word{position:absolute;left:0;right:0;top:calc(6.5% + env(safe-area-inset-top,0px));text-align:center;pointer-events:none}.rwp-word h2{margin:0;font-size:min(52px,13.4vw);line-height:1.1;font-weight:800;letter-spacing:.06em;text-indent:.06em}.rwp-word p{margin:4px 0 0;font-size:16px;font-weight:600;color:rgba(255,255,255,.82);opacity:0}
+.rw-perfect.still :is(.rwp-word b,.rwp-word p,.rwp-stamp,.rwp-paper path,.rwp-pet){opacity:1}.rw-perfect.still .rwp-veil{opacity:.86}
+
+/* ④ 진화: 부화와 같은 틀, 배경은 들판 */
+.rwe .rwh-bg.night{background-image:url(/assets/hunt/bg-field-night.webp)}.rwe .rwh-bg.day{background-image:url(/assets/hunt/bg-field-day.webp)}
+.rwe .rwh-vig{background:radial-gradient(circle at 50% 48%,rgba(2,10,26,.3) 0,rgba(2,10,26,.74) 55%,rgba(2,8,20,.94) 100%)}
+.rwe .rwh-stage{cursor:default}.rwe-lift{inset:-9%}.rwe-pet,.rwe-pet i{position:absolute;inset:0;transform-origin:50% 92%}.rwe-pet.from{inset:10% 10% 2%}.rwe-pet.to{opacity:0}
+.rwe-pet img{display:block;width:100%;height:100%;object-fit:contain}
+.rwe .rwh-copy{gap:18px}.rwe-go{min-width:220px;min-height:54px;border-radius:18px;font-size:17px}
+.rwe:is([data-step="charge"],[data-step="flick"]) .rwh-copy{visibility:hidden}
+.rwe.still .rwe-pet.from{opacity:0}.rwe.still .rwe-pet.to,.rwe.still .rwh-name b{opacity:1}.rwe.still .rw-sil{display:none}
+
+/* 영웅 · 전설 알: 두드리기 점이 EPIC · LEGENDARY 글자와 겹치지 않게 알 왼쪽에 세로로 */
+.etp.in-lgx .etp-dots{left:-2%;top:50%;translate:0 -50%;flex-direction:column}
+/* 신화 알 이름 리본: 이름을 리본 가운데로, MYTHIC은 왕관 위로 */
+.mx-name-kicker{position:absolute;left:0;right:0;top:-52px;margin:0;text-align:center;text-indent:.42em;font-size:20px;letter-spacing:.42em;font-weight:800;color:#6b3fd4;text-shadow:0 0 14px #fff,0 0 5px #fff}
+.mx-name b{translate:0 5px;text-shadow:0 2px 10px rgba(120,60,0,.55)}
+/* 야차전 스킬 컷인: 피해 숫자 · CRITICAL · COMBO가 스킬 이름을 덮지 않게 맨 위로(.yb-arena .fx2가 7로 눌러 두었다) */
+.yb-arena .fx2-cut{z-index:30}

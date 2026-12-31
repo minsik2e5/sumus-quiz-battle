@@ -44,13 +44,7 @@
 .answer-impact.milestone .answer-impact-particles i{background:#fdb022}
 .answer-impact-wrong{animation:sumusWrongNudge .34s ease}
 
-/* Self-test result impact */
-.perfect-impact{position:fixed;inset:0;z-index:130;pointer-events:none;display:grid;place-items:center;opacity:0;background:radial-gradient(circle at center,rgba(253,176,34,.18),rgba(253,176,34,0) 52%);transition:opacity .15s ease}
-.perfect-impact.show{opacity:1}
-.perfect-impact-core{width:164px;height:164px;border-radius:50%;display:grid;place-items:center;align-content:center;background:linear-gradient(145deg,#fff7d6,#fdb022);border:6px solid #fff;color:#7a2e0e;font-size:22px;font-weight:950;letter-spacing:.04em;box-shadow:0 24px 64px rgba(247,144,9,.35);animation:sumusPerfectPop 1.1s cubic-bezier(.18,.9,.23,1.12)}
-.perfect-impact-core small{display:block;margin-top:4px;font-size:42px;line-height:1}
-.perfect-impact-stars{position:absolute;width:260px;height:260px}
-.perfect-impact-stars i{--angle:calc(var(--i) * 30deg);position:absolute;left:122px;top:122px;color:#fdb022;font-style:normal;font-size:18px;animation:sumusPerfectStar 1.15s ease-out forwards;transform:rotate(var(--angle)) translateY(0) rotate(calc(var(--angle) * -1))}
+/* 만점 연출은 V13.280부터 modules/reward-show.js */
 
 @keyframes sumusCheckPop{0%{transform:scale(.58);opacity:0}45%{transform:scale(1.14);opacity:1}70%{transform:scale(.96)}100%{transform:scale(1)}}
 @keyframes sumusRing{0%{transform:scale(.6);opacity:.8}100%{transform:scale(2.2);opacity:0}}
@@ -58,7 +52,6 @@
 @keyframes sumusParticle{0%{opacity:0;transform:rotate(var(--angle)) translateY(0) scale(.4)}28%{opacity:1}100%{opacity:0;transform:rotate(var(--angle)) translateY(-74px) scale(1)}}
 @keyframes sumusWrongNudge{0%,100%{transform:translateX(0)}25%{transform:translateX(-7px)}55%{transform:translateX(5px)}78%{transform:translateX(-3px)}}
 @keyframes sumusPerfectPop{0%{transform:scale(.55) rotate(-5deg);opacity:0}35%{transform:scale(1.08) rotate(1deg);opacity:1}65%{transform:scale(.98)}100%{transform:scale(1)}}
-@keyframes sumusPerfectStar{0%{opacity:0;transform:rotate(var(--angle)) translateY(0) scale(.3)}28%{opacity:1}100%{opacity:0;transform:rotate(var(--angle)) translateY(-122px) scale(1.15)}}
 
 @media(max-width:640px){
   .memorize-toolbar{align-items:flex-start}
@@ -71,5 +64,5 @@
   .answer-impact-ring{width:78px;height:78px}
 }
 @media(prefers-reduced-motion:reduce){
-  .answer-impact,.answer-impact *,.perfect-impact,.perfect-impact *,.answer-impact-wrong{animation:none!important;transition:none!important}
+  .answer-impact,.answer-impact *,.answer-impact-wrong{animation:none!important;transition:none!important}
 }
