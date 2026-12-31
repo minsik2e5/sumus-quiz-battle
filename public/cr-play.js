@@ -13,6 +13,7 @@ const K = townPlay({
   kind: 'cr', no: 13, title: '경찰과 도둑 (맛보기)', emoji: '🚓', goText: '흩어져라!', map: CR, dust: '#8fc4ff',
   endBig: (e) => `${e.score}점`, endLine: (e) => [e.jewels && `보석 ${e.jewels}개`, e.saves && `구출 ${e.saves}명`, e.catches && `잡기 ${e.catches}명`], endFirst: '선부동의 주인공!',
   lobby: () => '<h3>🚓 경찰과 도둑</h3><ol><li>도둑: 보석 곁에 <b class="hy">가만히</b> 서서 집고 <b class="hr">아지트</b>로!</li><li>경찰: 도둑에게 <b class="hb">닿으면</b> 시계탑 감옥으로!</li><li>감옥 문 앞에서 버티면 <b class="hy">친구를 구해요</b></li></ol>',
+  ghost: '#b48cff', won(p) { const s = p.sum || {}; return (s.win === 'c') === (s.cops || []).includes(K.my()); },
   rest(p, pt, all) { const s = p.sum || {}, c = (s.cops || []).includes(K.my()), won = (s.win === 'c') === c; return `<h3>${s.win === 'r' ? '🦹 도둑 승리!' : '🚓 경찰 승리!'}</h3><div class="big">+${pt}점</div><p>${s.why === 'goal' ? `보석 ${s.got}개를 모두 날랐어요` : s.why === 'all' ? '도둑이 모두 갇혔어요' : `보석 ${s.got} / ${s.goal}개`} · ${won ? '우리 편이 이겼어요!' : '다음 판에 만회해요!'}</p><p>지금까지 ${all}점 · ${p.round < p.rounds ? '경찰을 새로 뽑아요. 곧 다음 판!' : '이제 결과를 볼게요!'}</p>`; },
 
   onPhase(p, prev, t) { if (p.phase === 'lobby' || p.phase === 'ready') { my = { st: 'h', jw: -1 }; pw = kn = 0; seen.clear(); pings.length = 0; } if (p.jw) p.jw.forEach((j, k) => { j.k = k; }); },
