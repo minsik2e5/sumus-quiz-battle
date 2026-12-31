@@ -1,4 +1,4 @@
-// V13.273 학습 첫 화면 A 펫 카드. 스타일은 public/screens/study-a.css.
+// V13.279 학습 첫 화면 A 펫 카드. 스타일은 public/screens/study-a.css.
 import { PET_FORMS } from '../modules/core.js';
 import { esc } from '../modules/ui.js';
 import { today, petOf, bar, cta, others } from './study-common.js';

@@ -10,7 +10,7 @@
 //        v === null → 원래 화면, v === 'loading' → screenLoading(), 그 밖은 불러온 모듈(그 안의 그리는 함수를 부른다).
 //   3) 첫 화면 위에 screenMoodCard(A, 'study')를 붙이면 고른 지 3일 뒤 한 번 묻는다.
 //   4) 그 화면에 들어왔을 때 askScreen(A, 'study', () => 지금도 그 첫 화면인지)를 부르면 처음 한 번만 묻는다.
-// 2주 뒤 하나만 남길 때 지울 곳은 CHANGES_v13.272.0.md에 있다.
+// 2주 뒤 하나만 남길 때 지울 곳은 CHANGES_v13.277.1.md에 있다.
 import { api, esc, toast } from './ui.js';
 import { openSheet } from './sheet.js';
 import { SCREEN_VIEWS, SCREEN_MOODS, screenOf, pickedView, askedBefore, moodDue } from './screen-choice-rules.js';

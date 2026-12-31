@@ -1,5 +1,5 @@
-// V13.273 학습 첫 화면 A · B가 같이 쓰는 것. 이미 받아 둔 데이터(A.data)만 쓰고 새 서버 요청은 없다.
-// 고른 학생만 불러온다(modules/screen-choice.js). 2주 뒤 지울 곳은 CHANGES_v13.273.0.md에 있다.
+// V13.279 학습 첫 화면 A · B가 같이 쓰는 것. 이미 받아 둔 데이터(A.data)만 쓰고 새 서버 요청은 없다.
+// 고른 학생만 불러온다(modules/screen-choice.js). 2주 뒤 지울 곳은 CHANGES_v13.279.0.md에 있다.
 import { CHARACTERS, PET_FORMS, petForm, cardTier } from '../modules/core.js';
 import { avatar, petKey } from '../modules/character.js';
 import { icon, esc, num } from '../modules/ui.js';

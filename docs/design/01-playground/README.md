@@ -1,6 +1,6 @@
 # 디자인 ① 놀이터 표지 시안 (앱 코드 아님)
 
-v13.272.0에서 **원래 · A · B를 학생이 고르게** 넣었다(2주 동안 반응을 본다). 코드는 `public/screens/play-*`, 표지는 `public/assets/playground/`.
+v13.277.1에서 **원래 · A · B를 학생이 고르게** 넣었다(2주 동안 반응을 본다). 코드는 `public/screens/play-*`, 표지는 `public/assets/playground/`.
 
 | | 첫 화면 | 누른 다음 |
 |---|---|---|

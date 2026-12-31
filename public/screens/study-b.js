@@ -1,4 +1,4 @@
-// V13.273 학습 첫 화면 B 오늘의 길. 스타일은 public/screens/study-b.css.
+// V13.279 학습 첫 화면 B 오늘의 길. 스타일은 public/screens/study-b.css.
 import { PET_FORMS } from '../modules/core.js';
 import { esc } from '../modules/ui.js';
 import { artOr } from '../modules/emblems.js';

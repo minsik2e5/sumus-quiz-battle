@@ -434,7 +434,7 @@ function render() {
     queueMicrotask(maybeMissedYou);
     queueMicrotask(() => setTimeout(() => maybeGuardMoment(A), 700));
     queueMicrotask(() => maybeCardLevelUp(A));
-    if (onStudyHome(A)) askScreen(A, 'study', () => onStudyHome(A)); // V13.273 학습 첫 화면에 처음 들어오면 한 번만 묻는다.
+    if (onStudyHome(A)) askScreen(A, 'study', () => onStudyHome(A)); // V13.279 학습 첫 화면에 처음 들어오면 한 번만 묻는다.
     queueMicrotask(() => maybeTitleMoment(A, moved => { if (moved) { render(); window.scrollTo(0, 0); } else renderKeepScroll(); }));
   }
 }

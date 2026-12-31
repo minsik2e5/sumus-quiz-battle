@@ -1,4 +1,4 @@
-/* V13.273 학습 첫 화면 A · B가 같이 쓰는 모양. 고른 학생만 불러온다(study-a.css · study-b.css가 부른다). 움직임은 transform · opacity만. */
+/* V13.279 학습 첫 화면 A · B가 같이 쓰는 모양. 고른 학생만 불러온다(study-a.css · study-b.css가 부른다). 움직임은 transform · opacity만. */
 .stl-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 .stl{display:block}
 .stl-cta{appearance:none;border:0;width:100%;min-height:58px;padding:0 20px;border-radius:18px;display:flex;align-items:center;justify-content:center;gap:8px;font:inherit;font-size:20px;font-weight:900;letter-spacing:-.02em;color:#fff;background:linear-gradient(180deg,#0f9a72,#067556);box-shadow:inset 0 -4px 0 rgba(0,50,36,.28),inset 0 1px 0 rgba(255,255,255,.35),0 10px 20px rgba(6,117,86,.3);cursor:pointer;-webkit-tap-highlight-color:transparent;transition:transform .12s}
