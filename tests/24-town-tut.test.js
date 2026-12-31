@@ -26,6 +26,12 @@ module.exports = [
       const lob = phaseOf(h, kind, (p) => p.phase === 'lobby', 4000); h.emit(kind + ':reset'); await lob; const two = phaseOf(h, kind, (p) => p.phase === 'play', 8000); await ask(h, kind + ':start'); assert.notEqual((await two).sub, 'tut');
     } },
   ]),
+  { name: '도움말 편 나누기 · 빔 큰 글자의 토씨(이/가, 을/를)', async fn() {
+    const { SIDE } = new Function(SRC.slice(SRC.indexOf('const SIDE = {'), SRC.indexOf('const YAY =')) + ';return { SIDE };')();
+    for (const [k, w] of Object.entries(SIDE)) { for (const n of [...w.run, ...w.chase]) assert.ok(BOOK[k].hint[n], `${k}: 없는 도움말 ${n}`); assert.equal(w.run.filter(n => w.chase.includes(n)).length, 0, k + ': 두 편에 다 있음'); }
+    const SHOW = read('town-show.js'), at = SHOW.indexOf('const josa ='), josa = new Function(SHOW.slice(at, SHOW.indexOf('\n', at)) + ';return josa;')();
+    for (const [n, want] of [['민지', '가'], ['준', '이'], ['서연(봇)', '이'], ['하나 ⭐', '가'], ['Tom', '이'], ['Mia', '가'], ['7', '이'], ['2', '가']]) assert.equal(josa(n, '이', '가'), want, n);
+  } },
   { name: '소리: 화면이 부르는 이름이 모두 있고, 만든 소리가 깨지지 않고, 크기가 고름', timeout: 60000, async fn() {
     const tmp = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'snd-')), 'snd.mjs'); fs.copyFileSync(path.join(PUB, 'town-snd.js'), tmp); const { bake, lufs, SONGS, FX, CUE, COMMON, ONLY } = await import(tmp), SHOW = read('town-show.js'), zi = SHOW.indexOf('  zt(K, H) {'), ci = SHOW.indexOf('  cr(K, H) {'), ce = SHOW.indexOf('/** 선생님 화면. 공용 틀'), pick = (t) => [...t.matchAll(/\bsnd\('(\w+)'/g)].map(m => m[1]), inShow = (k) => pick(k === 'zt' ? SHOW.slice(zi, ci) : SHOW.slice(ci, ce)).concat(pick(SHOW.slice(0, zi) + SHOW.slice(ce))), names = (f) => (fs.existsSync(path.join(PUB, f)) ? [...read(f).matchAll(/\bsnd\('(\w+)'/g)].map(m => m[1]) : []);
     for (const kind of Object.keys(BOOK)) { const have = new Set([...COMMON, ...ONLY[kind], 'left']), sc = SRC.slice(SRC.indexOf(kind + '1: {', SRC.indexOf('const SCENE')), kind === 'zt' ? SRC.indexOf('cr1: {', SRC.indexOf('const SCENE')) : SRC.indexOf('/** 빔 화면')), use = new Set([...names('town-host.js'), ...inShow(kind), ...names('town-play.js'), ...names(kind + '-host.js'), ...names(kind + '-play.js'), ...[...sc.matchAll(/snd\('(\w+)'/g)].map(m => m[1])]);

@@ -18,7 +18,7 @@
 #tutH .iris.on { animation: ttIris .85s cubic-bezier(.5, 0, .3, 1) }
 @keyframes ttIris { 0% { --r: 0px; visibility: visible } 99% { visibility: visible } 100% { --r: 110vmax; visibility: hidden } }
 #tutH .hd { position: absolute; left: clamp(14px, 1.6vw, 32px); top: clamp(12px, 1.5vw, 30px); display: flex; align-items: center; gap: 1em; padding: .5em 1.1em; border-radius: 99px; background: #fff; box-shadow: 0 .22em 0 #EFE2D4, 0 .9em 1.6em -.6em rgba(20, 10, 50, .6); font-size: clamp(18px, 1.7vw, 34px); white-space: nowrap }
-#tutH.m-try .hd { left: auto; top: auto; right: clamp(14px, 1.6vw, 32px); bottom: clamp(14px, 1.6vw, 32px); padding: 0; background: none; box-shadow: none } #tutH.m-try :is(.ey, .dt) { display: none }
+#tutH.m-try .hd { left: auto; top: auto; right: clamp(14px, 1.6vw, 32px); bottom: clamp(32px, 3vw, 58px); padding: 0; background: none; box-shadow: none } #tutH.m-try :is(.ey, .dt) { display: none }
 #tutH .dt { display: flex; gap: .4em } #tutH .dt i { width: .62em; height: .62em; border-radius: 9em; background: #E4D8EC; transition: .3s } #tutH .dt i.ok { background: #FF6FA0 } #tutH .dt i.on { background: #FF6FA0; width: 1.7em }
 #tutH.m-over .hd, #tutH.m-over .try, #tutH.m-try .cap, #tutH.m-over .cap, #tutH.m-show .try { display: none }
 #tutH .cap { position: absolute; left: 50%; bottom: clamp(26px, 5.4vh, 74px); transform: translateX(-50%); display: flex; align-items: center; gap: .42em; max-width: 94vw; padding: .34em .75em .4em .42em; border-radius: .62em; background: #fff; box-shadow: 0 .13em 0 #EFE2D4, 0 .5em .9em -.3em rgba(20, 10, 50, .65); font-size: clamp(34px, 4.5vw, 92px); opacity: 0 }
@@ -87,6 +87,12 @@
 /* 처음 한 번 도움말 */
 #tutT { position: absolute; left: 50%; top: 21%; z-index: 58; pointer-events: none; transform: translate(-50%, -14px) scale(.9); opacity: 0; transition: .28s cubic-bezier(.2, 1.5, .4, 1); width: 94%; text-align: center } #tutT.on { opacity: 1; transform: translate(-50%, 0) } #tutT span { display: inline-block; padding: 10px 18px 11px; border-radius: 20px; background: #fff; border: 4px solid #FFD84D; font-size: 20px; line-height: 1.3; box-shadow: 0 5px 0 rgba(60, 40, 90, .28) }
 
+/* 내가 변할 때: 가장자리에서 밀려오는 연두 젤리 */
+#tutJ { position: absolute; inset: 0; overflow: hidden; pointer-events: none; animation: tjOut 2.1s both } #tutJ > svg:not([width]) { position: absolute; left: -4%; width: 108%; height: 19%; display: block; will-change: transform } #tutJ .t { top: 0; animation: tjT 2.1s both } #tutJ .b { bottom: 0; animation: tjB 2.1s both }
+#tutJ i { position: absolute; top: 0; bottom: 0; width: 42px; border-radius: 40px; background: linear-gradient(90deg, #6fdc22, #a6f23f); will-change: transform } #tutJ .l { left: -26px; animation: tjL 2.1s both } #tutJ .r { right: -26px; animation: tjR 2.1s both; background: linear-gradient(270deg, #6fdc22, #a6f23f) }
+@keyframes tjT { 0% { transform: translateY(-104%) } 17% { transform: translateY(0) scaleY(1.12) } 27% { transform: translateY(-3%) scaleY(.95) } 38%, 66% { transform: none } to { transform: translateY(-108%) } } @keyframes tjB { 0% { transform: translateY(104%) scaleY(-1) } 17% { transform: translateY(0) scaleY(-1.12) } 27% { transform: translateY(3%) scaleY(-.95) } 38%, 66% { transform: scaleY(-1) } to { transform: translateY(108%) scaleY(-1) } }
+@keyframes tjL { 0%, 100% { transform: translateX(-44px) } 20%, 66% { transform: none } } @keyframes tjR { 0%, 100% { transform: translateX(44px) } 20%, 66% { transform: none } } @keyframes tjOut { 0%, 88% { opacity: 1 } to { opacity: 0 } }
+
 /* 눕힌 폰 */
 @media (orientation: landscape) and (max-height: 520px) {
   #tutP .card { width: min(94%, 740px); display: flex; align-items: center; gap: 18px; padding: 11px 20px 11px 11px; text-align: left } #tutP .pic { flex: none; width: min(47%, 370px) } #tutP .card h2 { font-size: 26px; margin-top: 0 } #tutP .card p { font-size: 17px }
@@ -95,6 +101,8 @@
   #tutR .in { width: min(92%, 660px); margin: 0; padding: 16px 24px 16px 18px; display: flex; align-items: center; gap: 20px; text-align: left } #tutR .ph { flex: none; margin: 0; width: 176px; height: 176px } #tutR h2 { margin: 0; font-size: 32px } #tutR ol { margin-top: 9px; gap: 7px } #tutR li { font-size: 18px } #tutR.sm li { text-align: left } #tutT { top: 24% } #tutT span { font-size: 19px }
 }
 @media (max-width: 359px) and (orientation: portrait) { #tutP .bar h2 { font-size: 22px } #tutP .card h2 { font-size: 24px } #tutR li { font-size: 17px } }
+/* 선생님 단추(그만하고 결과 보기 · 대기실로): 보기 장면에서는 설명 칸을 피해 왼쪽 위로 옮김. 따라 하기에서는 제자리 */
+body.beam.tut-show #ctrl { z-index: 41; bottom: auto; left: clamp(14px, 1.6vw, 32px); top: calc(clamp(12px, 1.5vw, 30px) + clamp(18px, 1.7vw, 34px) * 3.1) }
 /* 튜토리얼 동안 가리는 것 (공용 틀의 칸 이름) */
-#tw.tut-on :is(#hudL, #hudR, #jh, #toast), #tw.tut-done #jh, body.beam.tut-show #ctrl, body.beam.tut-on :is(#skip, #feed, #tip, #cap) { visibility: hidden }
+#tw.tut-on :is(#hudL, #hudR, #jh, #toast), #tw.tut-done #jh, body.beam.tut-show #hudL, body.beam.tut-on :is(#skip, #feed, #tip, #cap) { visibility: hidden }
 @media (prefers-reduced-motion: reduce) { #tutH .iris.on { animation-duration: .01s } }
