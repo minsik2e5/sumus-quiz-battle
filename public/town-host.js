@@ -18,7 +18,7 @@ export function townHost(G) {
     /** 화면을 가릴 만한, 판마다 자리가 바뀌는 물건들 [[x, z, 반지름, 높이]]. 게임이 채우면 카메라가 피함 */
     block: [],
     kind: G.kind, S, V, cam, view, tut, nm, esc, mmss, turn, clamp, $, feed, tip, cut, near,
-    get E() { return E; }, get X() { return X; }, get M() { return M; }, get W() { return W; }, get lv() { return lv; }, get ready() { return !!(E && W); }, get round() { return round; }, high, hid, side, aim, seat, get front() { return LOB; },
+    get E() { return E; }, get X() { return X; }, get M() { return M; }, get W() { return W; }, get lv() { return lv; }, get ready() { return !!(E && W); }, get round() { return round; }, high, hid, side, aim, seat, get front() { return LOB; }, get stage() { return STAGE; },
     P: () => HK.phase, shake() { shake = now(); }, fx(id, k, ms) { const w = E && E.who.get(id); if (w) w.fx = { k, t: now(), ms }; }, puff: (...a) => X && X.puff(...a),
     blink(at, t) { if (!at) return 0; const u = (t - at) / 1000; return u < 1 ? (Math.sin(u * 40) > .2 - u ? 1 : 0) : 1; },
     names: (a, n = 6) => a.slice(0, n).map(i => esc(nm(i))).join(', ') + (a.length > n ? ` 외 ${a.length - n}명` : ''),
@@ -108,23 +108,25 @@ export function townHost(G) {
 
   /* ── 그리기 ── */
   const LOB = Math.atan2(START.x - TW.LOOK.x, START.z - TW.LOOK.z);
-  /** 대기실: 학원 앞 길에 앞줄부터 어긋나게 줄지어 섬 */
-  function seat(i, n) { const per = n <= 5 ? 5 : 6, row = Math.floor(i / per), c = Math.min(per, n - row * per), k = i % per; return { s: ((k - (c - 1) / 2) + (row % 2 ? .5 : 0)) * 1.08 - .5, b: row * 1.25 }; }
+  /** 다 같이 서는 자리(대기실·이긴 편): 학원 앞 횡단보도. 여기서 보면 정류장·가로수·붕어빵 가게가 아무도 안 가림 */
+  const STAGE = { x: START.x - Math.sin(LOB) * 4 + Math.cos(LOB) * .9, z: START.z - Math.cos(LOB) * 4 - Math.sin(LOB) * .9 };
+  /** 앞줄부터 어긋나게 줄지어 섬 */
+  function seat(i, n) { const per = n <= 5 ? 5 : 6, row = Math.floor(i / per), c = Math.min(per, n - row * per), k = i % per; return { s: ((k - (c - 1) / 2) + (row % 2 ? .5 : 0)) * 1.08, b: row * 1.25 }; }
   const look = (id, f, t) => (tut.on ? 0 : G.look ? G.look(id, f, t) : f & 8 ? 1 : 0);
   let last = now(), fps = [], slow = 0, mapT = 0;
   function frame(n) {
     requestAnimationFrame(frame); const raw = (n - last) / 1000, dt = Math.min(.05, Math.max(.001, raw)), t = now(), T = t / 1000; last = n; const p = HK.phase, ph = p.phase, on = ph === 'play' || ph === 'break'; S.step(dt); if (tut.on && !tut.try && t >= tut.at) tut.try = true; hud(p, t); if (!E || !W || document.hidden || (ended && t - ended > 1500)) return;
     E.work(on ? 5 : 14); const own = ask('frame', p, t, dt, T) || null;   // 튜토리얼 설명 장면: 모듈이 배우('~'로 시작하는 id)와 카메라를 직접 움직임
     const sn = Math.sin(LOB), cs = Math.cos(LOB); let li = 0; const N = HK.roster.size;
-    for (const [id, w] of E.who) { if (String(id)[0] === '~') continue; if (own && own.solo) { w.on = false; continue; } if (on) { const e = S.map.get(id); if (!e || e.f & 64) { w.on = false; continue; } w.on = true; w.look = look(id, e.f, t); w.zom = w.look === 1 ? 1 : 0; w.x = e.x; w.z = e.z; w.yaw = e.yaw; E.gait(w, ph === 'play' ? e.v : 0, dt); } else { const q = seat(li++, N); w.on = ph !== 'end'; w.look = w.zom = 0; w.x = START.x - sn * q.b + cs * q.s; w.z = START.z - cs * q.b - sn * q.s; w.yaw = LOB + Math.sin(T * .8 + li * 1.7) * .22; E.gait(w, 0, dt); w.m.position.y += Math.max(0, Math.sin(T * 3.2 + li * 2.1)) * .05; } }
+    for (const [id, w] of E.who) { if (String(id)[0] === '~') continue; if (own && own.solo) { w.on = false; continue; } if (on) { const e = S.map.get(id); if (!e || e.f & 64) { w.on = false; continue; } w.on = true; w.look = look(id, e.f, t); w.zom = w.look === 1 ? 1 : 0; w.x = e.x; w.z = e.z; w.yaw = e.yaw; E.gait(w, ph === 'play' ? e.v : 0, dt); } else { const q = seat(li++, N); w.on = ph !== 'end'; w.look = w.zom = 0; w.x = STAGE.x - sn * q.b + cs * q.s; w.z = STAGE.z - cs * q.b - sn * q.s; w.yaw = LOB + Math.sin(T * .8 + li * 1.7) * .22; E.gait(w, 0, dt); w.m.position.y += Math.max(0, Math.sin(T * 3.2 + li * 2.1)) * .05; } }
     const dk = own && own.dark != null ? own.dark : on && !tut.on && G.dark ? G.dark(p, t) : 0; if (Math.abs(dk - (frame.dk ?? -1)) > .015) { frame.dk = dk; E.dark(dk); E.lampsUpdate(); }
     if (G.draw) G.draw(X, p, t, T, dt, view); ask('draw', X, p, t, T, dt); X.way({ x: 0, z: 0 }, null); X.tick(T, dt);
     const c = E.cam, nr = (own && own.near) || 1.6; if (c.near !== nr) { c.near = nr; c.updateProjectionMatrix(); }
     if (own && own.camera) { if (!own.holes) E.holes.forEach(h => { h.w = 0; }); offset(own.off || 0, own.up || 0); $('#cap').classList.add('hidden'); if (!own.light) E.lights[0].w = own.dark ? .5 : 0; E.people(own.tags || { near: 46, k: .058, min: .7, max: 2.4, gap: 1 }); }
     else if (on) { const o = ph === 'play' ? direct(p, t) : { x: view.x, z: view.z, D: 15, el: .7, cap: '' }, ct = Math.min(.25, raw), k = Math.min(1, ct * 3.6), sh = clamp(1 - (t - shake) / 600, 0, 1) * .16; view.x += (o.x - view.x) * k; view.z += (o.z - view.z) * k; view.D += (o.D - view.D) * Math.min(1, ct * 1.6); view.el += (o.el - view.el) * Math.min(1, ct * 2.4); view.a = turn(view.a, cam.want, Math.min(1, ct * 2.4)); E.holes.forEach((h, i) => { const q = hole[i]; if (q && cam.k !== 'sky') h.set(q[0], .45, q[1], h.w + ((cam.hole || 2.3) - h.w) * Math.min(1, ct * 7)); else h.w = 0; }); E.lights[0].set(view.x, view.z, 11, dk > 0 ? .5 : 0); offset(0);
       const D = view.D, ce = Math.cos(view.el); c.position.set(view.x + Math.sin(view.a) * ce * D + Math.sin(T * 47) * sh, .6 + Math.sin(view.el) * D + Math.cos(T * 53) * sh, view.z + Math.cos(view.a) * ce * D); c.lookAt(view.x, .6, view.z); const cp = $('#cap'); if (cp.dataset.h !== o.cap) { cp.dataset.h = o.cap; cp.innerHTML = o.cap; } cp.classList.toggle('hidden', !o.cap); E.people({ near: 46, k: .058, min: .7, max: 2.4, gap: 2 }); }
-    else { E.holes.forEach(h => { h.w = 0; }); const a = LOB - .2 + Math.sin(T * .16) * .04, D = 7.2 + Math.min(3, N * .08),   // 왼쪽으로 살짝: 길가 나무가 모인 사람들을 안 가리고 학원 건물도 보이는 각
-        s = Math.sin(a), k = Math.cos(a); E.lights[0].w = 0; offset(ph === 'lobby' ? .15 : 0); c.position.set(START.x + s * D, 2.9, START.z + k * D); c.lookAt(START.x - s * 3, 1.75, START.z - k * 3); E.people({ near: 46, k: .058, min: .55, max: .8 }); }
+    else { E.holes.forEach(h => { h.w = 0; }); const a = LOB - .12 - Math.min(.1, N * .004) + Math.sin(T * .16) * .04, D = 7.2 + Math.min(3, N * .08),   // 왼쪽으로 살짝: 길가 나무가 안 걸리는 각
+        s = Math.sin(a), k = Math.cos(a); E.lights[0].w = 0; offset(ph === 'lobby' ? .15 : 0); c.position.set(STAGE.x + s * D, 2.9, STAGE.z + k * D); c.lookAt(STAGE.x - s * 3, 1.75, STAGE.z - k * 3); E.people({ near: 46, k: .058, min: .55, max: .8 }); }
     E.render(); if (on && !tut.on && t > mapT) { mapT = t + 100; bigMap(p, t, T); }
     if (on && !Q.has('lv')) { fps.push(raw); if (fps.length >= 90) { const f = fps.length / fps.reduce((a, b) => a + b, 0); fps = []; slow = f < 24 ? slow + 1 : 0; if (slow >= 2 && lv > 0) { E.level(--lv); slow = 0; } } }
   }
