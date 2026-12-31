@@ -1,6 +1,6 @@
 /* V13.269 듣기: 학습 카드(고등) · 선생님 결과 → 듣기 */
 .study-hub-card.listen:before{background:#e8f8ef}
-.study-hub-card.listen .study-hub-icon{background:#e8f8ef;color:#12805c}
+.study-hub-card.listen .study-hub-icon{background:#e8f8ef;color:var(--text-green)}
 .study-hub-simple.three .study-hub-card.listen:before{background:linear-gradient(145deg,#eafaf1,#dcf5e8)!important}
 @media(max-width:720px){.study-hub-simple.three .study-hub-card.listen{grid-column:1/-1;min-height:96px}}
 .tl{padding:20px}.tl-head{display:flex;flex-wrap:wrap;align-items:center;gap:12px;margin-bottom:14px}.tl-head>div:first-child{flex:1;min-width:200px}.tl-head h2{margin:0;font-size:20px;font-weight:800;letter-spacing:-.02em}.tl-head p{margin:4px 0 0;font-size:14px;font-weight:600;color:#5c6b66}

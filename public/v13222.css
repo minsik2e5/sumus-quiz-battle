@@ -206,7 +206,7 @@
 .wl-res-btns .btn{color:#0f172a}
 .wl-quit{position:absolute;inset:0;z-index:20;display:grid;place-items:center;background:rgba(0,0,0,.5)}
 .wl-quit>div{width:min(300px,86%);padding:18px;border-radius:20px;background:#fff;color:#0f172a;text-align:center;display:grid;gap:8px}
-.wl-quit b{font-size:18px}.wl-quit p{margin:0 0 4px;font-size:13px;color:#64748b}
+.wl-quit b{font-size:18px}.wl-quit p{margin:0 0 4px;font-size:13px;color:var(--text-mute-cool)}
 
 /* 놀이터 카드 */
 .ag-wall{background:linear-gradient(180deg,#1e3a8a,#0c1a4a)}

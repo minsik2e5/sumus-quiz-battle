@@ -1,7 +1,7 @@
 /* V13.132 야차전 탭 화면 정리 (Design A안: 대결 탭 · 단어 범위 창 · 친구 목록 · 톤 맞추기)
    색: 초록 #0E8A5F 하나 + 회색. 버튼 52px(큰 것, 화면에 하나) · 40px. 글자 19 / 15 / 12.
    로보 보라, 판돈 노란 배경, 짙은 초록 도전장 띠는 쓰지 않는다. 그림은 우리 앱 그림. */
-:root{--yl-g:#0E8A5F;--yl-g-dk:#0B5E43;--yl-deep:#0F4D39;--yl-soft:#E6F4EE;--yl-bg:#F3F6F4;--yl-line:#E1E8E4;--yl-line2:#CFDCD5;--yl-ink:#14211B;--yl-gray:#5E6E66;--yl-gray2:#8A9891;--yl-t1:var(--fs-4);--yl-t2:var(--fs-2);--yl-t3:var(--fs-1)}
+:root{--yl-g:#0E8A5F;--yl-g-dk:#0B5E43;--yl-deep:#0F4D39;--yl-soft:#E6F4EE;--yl-bg:#F3F6F4;--yl-line:#E1E8E4;--yl-line2:#CFDCD5;--yl-ink:#14211B;--yl-gray:var(--text-mute);--yl-gray2:var(--text-mute);--yl-t1:var(--fs-4);--yl-t2:var(--fs-2);--yl-t3:var(--fs-1)}
 
 /* ---- 펫 카드(대결장 배경) ---- */
 .yl-hero{display:flex;align-items:center;gap:14px;padding:14px 16px;border-radius:22px;color:#fff;background:linear-gradient(rgba(15,77,57,.72),rgba(15,77,57,.92)),var(--arena) center/cover}
@@ -67,7 +67,7 @@
 .yl-rm .yl-q{position:absolute;top:6px;right:6px;margin:0}
 .yl-duel{display:flex;align-items:center;gap:4px}
 .yl-duel .avatar-art{width:34px;height:34px;margin:0;border:0;border-radius:0;background:none;box-shadow:none;animation:none}
-.yl-duel i{color:var(--yl-g);font-size:var(--yl-t3);font-style:italic;font-weight:800}
+.yl-duel i{color:var(--yl-g-dk);font-size:var(--yl-t3);font-style:italic;font-weight:800}
 .yl-duel em{width:34px;height:34px;border-radius:50%;background:#E8EDEA;color:var(--yl-gray2);font-size:var(--yl-t2);font-style:normal;font-weight:800;display:flex;align-items:center;justify-content:center}
 .yl-chips{display:flex;gap:4px}
 .yl-chips i{padding:2px 6px;border-radius:6px;font-size:var(--yl-t3);font-style:normal;font-weight:700;white-space:nowrap}
@@ -103,7 +103,7 @@
 .yl-levels{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
 .yl-level{height:52px;border:1px solid #DCE5E0;border-radius:12px;background:#fff;color:var(--yl-ink);font-family:inherit;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;cursor:pointer}
 .yl-level b{font-size:var(--yl-t2);font-weight:700}
-.yl-level span{font-size:var(--yl-t3);opacity:.85}
+.yl-level span{font-size:var(--yl-t3)}
 .yl-level.on{border-color:var(--yl-g);background:var(--yl-g);color:#fff}
 .yl-bot-reward{display:flex;align-items:center;justify-content:center;gap:14px;padding:10px;border-radius:12px;background:var(--yl-bg);font-size:var(--yl-t3);white-space:nowrap}
 .yl-bot-reward span{display:flex;align-items:center;gap:4px}
@@ -136,7 +136,7 @@
 .rs-codes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
 .rs-codes button{height:60px;border:1px solid #DCE5E0;border-radius:14px;background:#fff;color:var(--yl-ink);font-family:inherit;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;cursor:pointer}
 .rs-codes b{font-size:var(--yl-t2)}
-.rs-codes span{font-size:var(--yl-t3);opacity:.8}
+.rs-codes span{font-size:var(--yl-t3)}
 .rs-codes button.on{border-color:var(--yl-g);background:var(--yl-g);color:#fff}
 .rs-friend{display:flex;align-items:center;gap:10px;padding-top:12px;border-top:1px solid #EEF2EF}
 .rs-friend>b{flex:1 1 auto;font-size:var(--yl-t2);font-weight:700;color:var(--yl-ink)}

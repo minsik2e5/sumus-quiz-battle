@@ -79,7 +79,7 @@ function addMultiSchool(state, now = Date.now()) {
 }
 const BASE = `http://127.0.0.1:${PORT}`;
 
-function loadPlaywright() {
+export function loadPlaywright() {
   for (const name of [process.env.PLAYWRIGHT, 'playwright', '/opt/node-tools/node_modules/playwright'].filter(Boolean)) { try { return require(name); } catch {} }
   throw Error('playwright를 찾지 못했어요. PLAYWRIGHT=/경로/node_modules/playwright 로 알려 주세요.');
 }
@@ -304,7 +304,7 @@ function auditInPage() {
 }
 
 /* ---------- 서버 ---------- */
-async function startServer() {
+export async function startServer() {
   const dir = resolve(tmpdir(), `sumus-audit-${process.pid}`), db = resolve(dir, 'audit.sqlite');
   await mkdir(dir, { recursive: true });
   for (const k of ['SUPABASE_URL', 'SUPABASE_SERVICE_ROLE_KEY', 'SUPABASE_ANON_KEY', 'STATE_BRIDGE_URL', 'STATE_BRIDGE_SECRET']) delete process.env[k];
@@ -323,7 +323,7 @@ async function startServer() {
 
 /* ---------- 브라우저 ---------- */
 const TEACHERS = new Set(['tteacher', 'tteacher2']);
-async function login(browser, user) {
+export async function login(browser, user) {
   const ctx = await browser.newContext({ viewport: { width: WIDTH, height: HEIGHT }, deviceScaleFactor: Number(arg('scale', SHOTS ? 2 : 1)), hasTouch: true, isMobile: WIDTH < 700, reducedMotion: 'reduce' });
   if (user === '-') return ctx; // V13.262 로그인하지 않은 화면
   const page = await ctx.newPage();
@@ -338,7 +338,7 @@ async function login(browser, user) {
   return ctx;
 }
 // 처음 뜨는 창(알 · 칭호 · 앱 설치 안내 등)을 닫는다.
-async function closePopups(page, rounds = 8) {
+export async function closePopups(page, rounds = 8) {
   for (let i = 0; i < rounds; i++) {
     const did = await page.evaluate(() => {
       const shown = e => e && e.getBoundingClientRect().height > 0;
@@ -353,7 +353,7 @@ async function closePopups(page, rounds = 8) {
     if (!did && i > 1) break;
   }
 }
-async function step(page, s) {
+export async function step(page, s) {
   const [kind, ...rest] = s.split(':'), value = rest.join(':');
   if (kind === 'go') { const el = page.locator(`[data-go="${value}"]:visible`).first(); if (await el.count()) await el.click({ timeout: 2500 }).catch(() => el.evaluate(e => e.click())); else await page.locator(`[data-go="${value}"]`).first().evaluate(e => e.click()); }
   else if (kind === 'act') await page.locator(`[data-action="${value}"]:visible`).first().click();

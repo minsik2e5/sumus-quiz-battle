@@ -111,7 +111,7 @@
 .sd-keys .icon{width:24px;height:24px}
 .sd-keys button.same{border-color:#3f9c7e;background:#eaf7f1}
 .sd-keys button.held{background:var(--sumus-primary-deep);border-color:#04513b;color:#fff}.sd-keys button.held small{color:#fff}
-.sd-keys button.none{background:#eaefed;border-color:#dfe6e3}.sd-keys button.none b,.sd-keys button.none small{color:#66756f}
+.sd-keys button.none{background:#eaefed;border-color:#dfe6e3}.sd-keys button.none b,.sd-keys button.none small{color:var(--text-mute)}
 .sd-panel.memo .sd-keys button:not(.sd-erase){border-style:dashed;border-color:#8a6a1c;border-bottom-width:2px;background:#fffaf0}
 .sd-keys.n6 .sd-erase{grid-column:span 2}
 .sd-tools button:active,.sd-keys button:active{transform:translateY(2px) scale(.98)}
