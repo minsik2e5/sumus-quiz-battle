@@ -78,13 +78,17 @@ function demo(k) {
 function toys(E) {
   const { scene } = E, B = [], list = [];
   const cell = (c, i, f) => { c.save(); c.translate(i % 4 * 128 + 64, (i >> 2) * 128 + 64); f(c); c.restore(); };
-  // 말풍선 여덟: ! ? ♥ 3 2 1 별 ♪
+  // 말풍선 여덟: ! ? ♥ · 자물쇠와 차오르는 고리 셋(문이 열리는 중) · 별 ♪
   const face = cnv(512, 256, (c) => {
     c.textAlign = 'center'; c.textBaseline = 'middle'; c.lineJoin = 'round';
-    ['!', '?', '♥', '3', '2', '1', '★', '♪'].forEach((s, i) => cell(c, i, (x) => {
+    ['!', '?', '♥', '', '', '', '★', '♪'].forEach((s, i) => cell(c, i, (x) => {
       if (i === 6) { x.beginPath(); for (let k = 0; k < 10; k++) { const a = k * Math.PI / 5 - Math.PI / 2, r = k % 2 ? 24 : 53; x.lineTo(Math.cos(a) * r, Math.sin(a) * r + 4); } x.closePath(); x.lineWidth = 15; x.strokeStyle = '#fff'; x.stroke(); x.fillStyle = '#ffcb2e'; x.fill(); x.fillStyle = '#ffe88a'; x.beginPath(); x.ellipse(-9, -10, 13, 8, -.6, 0, 7); x.fill(); return; }
       x.fillStyle = '#fff'; x.beginPath(); x.ellipse(0, -7, 53, 46, 0, 0, 7); x.fill(); x.beginPath(); x.moveTo(-15, 30); x.lineTo(2, 60); x.lineTo(17, 28); x.fill();
-      x.fillStyle = ['#ff3f6e', '#6a5cd0', '#ff5f93', '#ff8a1e', '#ff8a1e', '#ff8a1e', '', '#22a884'][i]; x.font = `900 ${i > 2 && i < 6 ? 74 : 68}px C, Ssurround, sans-serif`; x.fillText(s, 0, -3);
+      if (i > 2 && i < 6) {   // 게임에서 문 위에 뜨는 고리와 같은 뜻: 버티는 만큼 차오름
+        const u = [.3, .62, .94][i - 3], arc = (v, c) => { x.beginPath(); x.arc(0, -7, 34, -Math.PI / 2, -Math.PI / 2 + v * Math.PI * 2); x.lineWidth = 11; x.lineCap = 'round'; x.strokeStyle = c; x.stroke(); }; arc(1, '#eadff5'); arc(u, '#ff8a1e');
+        x.beginPath(); x.arc(0, -13, 8.5, Math.PI, 0); x.lineWidth = 5.5; x.lineCap = 'butt'; x.strokeStyle = '#6a5cd0'; x.stroke(); x.fillStyle = '#6a5cd0'; x.beginPath(); x.roundRect ? x.roundRect(-14, -13, 28, 21, 5) : x.rect(-14, -13, 28, 21); x.fill(); x.fillStyle = '#fff'; x.beginPath(); x.arc(0, -3, 3.6, 0, 7); x.fill(); return;
+      }
+      x.fillStyle = ['#ff3f6e', '#6a5cd0', '#ff5f93', '', '', '', '', '#22a884'][i]; x.font = '900 68px C, Ssurround, sans-serif'; x.fillText(s, 0, -3);
     }));
   }, 1);
   const soft = cnv(64, 64, (c) => { const g = c.createRadialGradient(32, 32, 0, 32, 32, 32); g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(.35, 'rgba(255,255,255,.42)'); g.addColorStop(1, 'rgba(255,255,255,0)'); c.fillStyle = g; c.fillRect(0, 0, 64, 64); });
@@ -325,13 +329,13 @@ export function tutPlay(K, G) {
 
   /* ── 처음 겪는 순간의 한 줄 도움말 (한 폰에 한 번씩) ── */
   const once = (n) => { if (seen.has(n)) return false; seen.add(n); try { localStorage.setItem(LSK, JSON.stringify([...seen])); } catch (e) { } return true; }, que = []; let hT = 0, hb = null, cur = null;
-  /** 역할 카드나 「좀비다!」 같은 큰 글자가 떠 있는 동안에는 도움말이 기다림 */
-  const busy = () => { const f = document.querySelector('#pkFx'); return !!document.querySelector('#tutR') || !!(f && f.textContent && +getComputedStyle(f).opacity > .05); };
+  /** 역할 카드나 「좀비다!」 같은 큰 글자, 가운데 알림, ⚙ 카드가 떠 있는 동안에는 도움말이 기다림 */
+  const busy = () => !!document.querySelector('#tutR') || !!K.busy;
   function hint(name, text) { const h = text || C.hint[name]; if (!h || mode || seen.has('h:' + name)) return false; if (que.some(x => x[0] === name)) return false; que.push([name, h]); if (!hT) pump(); return true; }
   /** 기다리는 사이 편이 바뀌었으면(잡혀서 좀비가 됨 · 새 경찰) 이제 안 맞는 도움말은 버림 */
   const stale = (k) => { const w = SIDE[kind], c = me.st === 'z' || me.st === 'c' || me.st === 't'; return (c && w.run.includes(k)) || (me.st === 'h' && w.chase.includes(k)); };
   function pump() { let n = que.shift(); while (n && stale(n[0])) n = que.shift(); if (!n) { hT = 0; return; } if (busy()) { que.unshift(n); hT = setTimeout(pump, 500); return; } once('h:' + n[0]); if (!hb) hb = $$('<div id="tutT" role="status"></div>'); if (hb.parentNode !== over) over.append(hb); hb.innerHTML = `<span>${n[1]}</span>`; hb.className = 'on'; cur = n; snd('hint'); hT = setTimeout(() => { hb.className = ''; cur = null; hT = setTimeout(pump, 500); }, 3600); }
-  function yieldHint() { if (!cur || !busy()) return; que.unshift(cur); cur = null; hb.className = ''; clearTimeout(hT); hT = setTimeout(pump, 700); }
+  function yieldHint() { if (!cur || !busy()) return; que.unshift(cur); cur = null; hb.className = 'cut'; clearTimeout(hT); hT = setTimeout(pump, 700); }
 
   /** 내가 변할 때: 화면 가장자리에서 연두 젤리가 밀려왔다가 물러남. 게임 글자·지도 아래에 깔림(글자와 진동은 게임이 냄) */
   function drips(L, cls) {   // 아래로 늘어지는 방울들. 바닥 쪽은 같은 그림을 뒤집어 씀

@@ -54,9 +54,9 @@ export const seg = (k, label, opts, v) => `<div class="tv-row"><span>${label}</s
 /** 누르면 set(k, 값). 다시 그려도 되게 바깥 칸 하나에만 걸어 둠 */
 export const onSeg = (el, set) => el.addEventListener('click', (e) => { const b = e.target.closest('.tv-seg button'); if (b) set(b.parentNode.dataset.k, b.dataset.v); });
 const COG = `<svg viewBox="-12 -12 24 24" aria-hidden="true"><g fill="#fff">${[0, 45, 90, 135].map(a => `<rect x="-2.3" y="-10.6" width="4.6" height="21.2" rx="1.5" transform="rotate(${a})"/>`).join('')}</g><circle r="5.9" fill="none" stroke="#fff" stroke-width="4.4"/><circle r="3.6" fill="#1a2036"/></svg>`;   // 폰마다 ⚙ 글자 모양이 달라서 그림으로
-/** box 안에 ⚙ 와 카드를 만듦. head() = 이름·판 수, rows() = 줄들, set(k, v) */
-export function gear(box, { head, rows, set }) {
+/** box 안에 ⚙ 와 카드를 만듦. head() = 이름·판 수, rows() = 줄들, set(k, v), opened() = 카드가 열릴 때 */
+export function gear(box, { head, rows, set, opened }) {
   box.insertAdjacentHTML('beforeend', `<button id="gear" type="button" aria-label="설정">${COG}</button><div id="cfg" class="hidden" role="dialog" aria-label="설정"></div>`); const g = box.querySelector('#gear'), c = box.querySelector('#cfg');
   const G = { get open() { return !c.classList.contains('hidden'); }, close() { c.classList.add('hidden'); }, paint() { if (G.open) c.innerHTML = `<div class="tv-hd">${head()}<button type="button" class="x" aria-label="닫기">✕</button></div>${rows()}`; } };
-  g.addEventListener('click', () => { if (G.open) return G.close(); c.classList.remove('hidden'); G.paint(); }); c.addEventListener('click', (e) => { if (e.target.closest('.x')) G.close(); }); onSeg(c, (k, v) => { set(k, v); G.paint(); }); return G;
+  g.addEventListener('click', () => { if (G.open) return G.close(); c.classList.remove('hidden'); G.paint(); if (opened) opened(); }); c.addEventListener('click', (e) => { if (e.target.closest('.x')) G.close(); }); onSeg(c, (k, v) => { set(k, v); G.paint(); }); return G;
 }

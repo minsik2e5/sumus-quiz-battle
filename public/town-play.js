@@ -24,7 +24,7 @@ export function townPlay(G) {
 
   const K = {
     kind: G.kind, me, S, V, tut, nm, turn, clamp, $, P, my,
-    get view() { return view; }, get gfx() { return gfx; }, get hit() { return HIT; }, get E() { return E; }, get X() { return X; }, get M() { return M; }, get W() { return W; }, get guide() { return guide; }, get flat() { return flat; }, get lv() { return lv; }, get loaded() { return loadP; }, get watch() { return watch; }, get cy() { return cy; }, get want() { return want(); },
+    get view() { return view; }, get gfx() { return gfx; }, get hit() { return HIT; }, get E() { return E; }, get X() { return X; }, get M() { return M; }, get W() { return W; }, get guide() { return guide; }, get flat() { return flat; }, get lv() { return lv; }, get loaded() { return loadP; }, get watch() { return watch; }, get cy() { return cy; }, get want() { return want(); }, get busy() { return held() || !$('#toast').classList.contains('hidden'); },
     toast, act: (k, d) => PK.act(k, d), look(a) { cy = a; orbit = 9; }, stick(x, y) { ix = x; iy = y; }, dash: press, toFlat,
     /** 구르기를 ms 뒤에 다시 쓸 수 있게 */
     cool(ms) { me.cd = now() + ms; me.cdAll = Math.max(1, ms); },
@@ -65,7 +65,12 @@ export function townPlay(G) {
   $('#stage').insertAdjacentHTML('afterbegin', `<div id="tw"><canvas id="gl"></canvas><canvas id="fl" class="hidden"></canvas><div id="edge"></div>
   <div id="hudL"><div class="rw"><div id="role"></div><div id="ics"></div></div><div id="say"><span></span></div></div><div id="hudR"><canvas id="mm"></canvas><div id="tm"></div></div>
   <div id="jh"><span><b>왼쪽</b>을 누르고 끌면 걸어요</span><span><b>오른쪽</b>을 끌면 둘러봐요</span></div><div id="joy" class="hidden rest"><div id="knob"></div></div><button id="act" type="button"><i></i><span></span></button><button id="act2" type="button" class="hidden"><i></i><span></span></button><div id="toast" class="hidden" role="status"></div><div id="over"></div><div id="cutT" class="hidden"></div><div id="msg"></div><div id="slow" class="hidden" role="alertdialog"><p>느려요. <b>자동</b>으로 바꿀까요?</p><button type="button" data-v="1">바꿀게요</button><button type="button">괜찮아요</button></div></div>`);
-  let toT = 0; function toast(h, ms = 2200) { const e = $('#toast'); e.innerHTML = h; e.classList.remove('hidden'); clearTimeout(toT); toT = setTimeout(() => e.classList.add('hidden'), ms); }
+  /** 화면 가운데에는 한 번에 하나만: 큰 글자(PK.fx) → 알림(toast) → 도움말(town-tut.js). 큰 글자가 뜨거나 ⚙ 카드가 열리면 알림은 비켰다가 다시 나와 남은 시간만큼(적어도 1.2초) 보임. 4초 넘게 못 나오면 지난 소식이라 버림 */
+  const big = () => { const f = $('#pkFx'); if (!f || !f.classList.contains('pop')) return false; const a = f.getAnimations && f.getAnimations()[0]; return a ? a.playState === 'running' : +getComputedStyle(f).opacity > .05; }, held = () => big() || !!(SET && SET.open);
+  let toT = 0, toOn = false; function toast(h, ms = 2200) {
+    const e = $('#toast'); let put = false, late = 0; const go = (left) => { if (held()) { e.classList.add('hidden'); late += 80; if (late > 4000) toOn = false; else toT = setTimeout(go, 80, Math.max(left, 1200)); return; } if (left <= 0) { toOn = false; return e.classList.add('hidden'); } toOn = true; if (!put) { put = true; e.innerHTML = h; } e.classList.remove('hidden'); toT = setTimeout(go, 80, left - 80); };
+    clearTimeout(toT); toT = setTimeout(go, 0, ms);   // 같은 때 큰 글자를 뒤이어 부르는 곳이 있어서 한 박자 늦게
+  }
 
   /* ── 조작: 왼쪽 끌기 = 걷기, 오른쪽 끌기 = 둘러보기, 단추 = 구르기·덮치기와 기술 ── */
   const box = $('#tw'), at = (e) => { const p = view.pt(e), r = view.rect(box); return { x: p.x - r.left, y: p.y - r.top, w: r.width }; }, joy = $('#joy'), knob = $('#knob'), actB = $('#act'), act2 = $('#act2'), JR = 56; let tid = null, ox = 0, oy = 0, ix = 0, iy = 0, lid = null, lx = 0, moved = false;
@@ -144,13 +149,13 @@ export function townPlay(G) {
   let last = now(), fps = [], slow = 0, mmT = 0;
   function frame(n) {
     requestAnimationFrame(frame); const raw = (n - last) / 1000, dt = Math.min(.05, Math.max(.001, raw)), t = now(), T = t / 1000; last = n; if (!PK.joined || document.hidden) return; if (!cw) { size(); if (!cw) return; }
-    const p = P(), play = p.phase === 'play', on = play || p.phase === 'break'; step(dt, t); S.step(dt); lead(t); ask('frame', p, t, dt, T);
+    const p = P(), play = p.phase === 'play', on = play || p.phase === 'break'; step(dt, t); S.step(dt); lead(t); if (toOn && held()) $('#toast').classList.add('hidden'); ask('frame', p, t, dt, T);
     let eye = me; if (on && me.st === 'e') { if (t - watchAt > 6000 || !watch || !S.map.has(watch) || S.map.get(watch).f & 64) { watchAt = t; const l = [...S.map].filter(([i, e]) => !(e.f & 64) && i !== my()), h = l.filter(([, e]) => !(e.f & 24)), L = h.length ? h : l; watch = L.length ? L[Math.floor(Math.random() * L.length)][0] : null; } if (watch) { eye = S.map.get(watch); if (orbit <= 0) cy = turn(cy, eye.yaw, Math.min(1, dt * 1.6)); else if (lid === null) orbit -= dt; } }
     if (HIT.over(t)) { HIT.end(); render(); }
     if (HIT.frozen(t)) ; else if (E) scene(p, play, on, eye, dt, t, T); else if (flat && M) flatView(p, on, eye, t, T); hud(p, play, t, T);
     if (t > mmT && M && play) { mmT = t + 90; const c = $('#mm'); mini(c, eye, c.width / 2 / 22, 9, p, t, T); }
     // 느려지면 스스로 한 단계씩 가볍게, 그래도 느리면 지도 화면
-    if (E && play && !Q.has('lv')) { fps.push(raw); if (fps.length >= 60) { const f = fps.length / fps.reduce((a, b) => a + b, 0); fps = []; slow = f < 23 ? slow + 1 : 0; if (gfx !== 'auto') { if (slow >= 3 && !asked) askSlow(); } else if (slow >= 2 && lv > 0) { E.level(--lv); slow = 0; size(); toast(`느려져서 화면을 ‘${LV[lv].n}’로 바꿨어요`); } else if (slow >= 4 && f < 13) toFlat('폰이 힘들어해서 지도 화면으로 바꿨어요'); } } else fps = [];
+    if (E && play && !Q.has('lv')) { fps.push(raw); if (fps.length >= 60) { const f = fps.length / fps.reduce((a, b) => a + b, 0); fps = []; slow = f < 23 ? slow + 1 : 0; if (gfx !== 'auto') { if (slow >= 3 && !asked && !(SET && SET.open)) askSlow(); } else if (slow >= 2 && lv > 0) { E.level(--lv); slow = 0; size(); toast(`느려져서 화면을 ‘${LV[lv].n}’로 바꿨어요`); } else if (slow >= 4 && f < 13) toFlat('폰이 힘들어해서 지도 화면으로 바꿨어요'); } } else fps = [];
   }
   function scene(p, play, on, eye, dt, t, T) {
     E.work(play ? 3 : 9); const cut = on && HIT.cut;
@@ -192,7 +197,7 @@ export function townPlay(G) {
   const chip = () => { const p = P(), ph = p.phase; return (ph === 'play' && !tut.on) || ph === 'break' ? `${p.round} / ${p.rounds}판` : tut.on ? '연습' : '맛보기'; };
   const GN = [['auto', '자동'], ...LV.map((q, i) => [i, q.n])];
   function choose(k, v) { if (k === 'view') { view.set(v); render(); } if (k === 'gfx') setGfx(v); if (k === 'snd' && (v === '1') === PK.muted) $('#pkMute').click(); }
-  SET = gear(box, { head: () => `<b>${PK.esc((PK.me || {}).name || '')}</b><i>${chip()}</i>`, set: choose, rows: () => seg('view', '화면 방향', VIEWS, view.mode) + (flat ? '<div class="tv-row"><span>그래픽</span><em>이 폰은 지도 화면으로 해요</em></div>' : seg('gfx', '그래픽', GN, gfx)) + seg('snd', '소리', [[1, '켬'], [0, '끔']], PK.muted ? 0 : 1) });
+  SET = gear(box, { opened: () => $('#slow').classList.add('hidden'), head: () => `<b>${PK.esc((PK.me || {}).name || '')}</b><i>${chip()}</i>`, set: choose, rows: () => seg('view', '화면 방향', VIEWS, view.mode) + (flat ? '<div class="tv-row"><span>그래픽</span><em>이 폰은 지도 화면으로 해요</em></div>' : seg('gfx', '그래픽', GN, gfx)) + seg('snd', '소리', [[1, '켬'], [0, '끔']], PK.muted ? 0 : 1) });
   onSeg($('#msg'), choose); $('#slow').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; $('#slow').classList.add('hidden'); if (b.dataset.v) setGfx('auto', Math.max(0, lv - 1)); });
   // 내보내져서 입장 화면으로 돌아가면 눕힌 것을 풀어 줌(글자판을 써야 하니까)
   new MutationObserver(() => view.live(!$('#game').classList.contains('hidden'))).observe($('#game'), { attributes: true, attributeFilter: ['class'] });
