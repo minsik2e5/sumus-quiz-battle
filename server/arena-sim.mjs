@@ -1,13 +1,14 @@
 // V13.228 펫 아레나 시뮬레이터(검사 · 밸런스 맞추기용, 앱에는 들어가지 않는다).
 //   node server/arena-sim.mjs tiers 300   등급끼리 승률(같은 단계 · 같은 레벨, 양쪽 모두 같은 솜씨의 컴퓨터가 조종)
 //   node server/arena-sim.mjs bots 120    검사용 학생(대충 · 보통 · 잘함) 대 컴퓨터(쉬움 · 보통 · 어려움) 승률
+//   node server/arena-sim.mjs hits            V13.288 움직이면서 공격할 때 명중률(예전 직접 조준 · 8방향 / 새 기본 조준 · 16방향)
 //   node server/arena-sim.mjs elements 1000  V13.231 속성마다 승률(8속성 평균 기준, 목표 50 ± 5)
 //   node server/arena-sim.mjs tree 1000 [속성]  V13.231 스킬트리 층마다 가지 A · B 승률(목표 차이 ±3)
 //   node server/arena-sim.mjs picks 1000  V13.229 속성마다 스킬 ② 두 개: 검사용 학생이 A · B를 골라 같은 상대들을 이긴 비율(목표 차이 ±3)
 // 목표(docs/pet-arena-v2-plan.md 2장 · 5장): 일반 대 영웅 50% ± 3, 전설 대 일반 ≈ 55%, 신화 대 전설 ≈ 55%, 한정 대 일반 50% ± 3.
 //   보통 학생 대 컴퓨터: 쉬움 ≈ 90% · 보통 ≈ 50% · 어려움 ≈ 35%.
 import { fileURLToPath } from 'node:url';
-import { ARENA, INPUT, EL_SKILLS, createArena, fighter, petTier, dirCode, aimCode, ultReach } from '../public/modules/arena-rules.js';
+import { ARENA, INPUT, EL_SKILLS, createArena, fighter, petTier, dirCode, moveCode, aimCode, atkReach, ultReach } from '../public/modules/arena-rules.js';
 import { elementOf } from '../public/modules/battle-fx.js';
 import { CHARACTERS } from '../public/modules/core.js';
 
@@ -16,38 +17,48 @@ export const seeded = seed => () => { seed = (seed * 1103515245 + 12345) % 21474
 // 사람처럼 조종하는 검사용 학생(skill 0 대충 · 1 보통 · 2 잘함). 화면 보기(view)만 읽어 조작 기록을 만든다.
 // V13.228 조준 규칙을 사람처럼 따른다: 기본 공격은 조이스틱을 상대 쪽으로 한 번 밀고(바라보는 방향) 톡 누르고,
 //   스킬 · 필살기는 버튼을 끌어서 조준한다(솜씨만큼 정확히, 아니면 16방향 한 칸 빗나감).
-export function playArena(A, skill = 1, seed = 1) {
+// V13.288 smart: 새 기본 조준(이동은 이동, 공격 · 스킬은 톡). 조이스틱을 상대 쪽으로 밀 필요가 없어 계속 돌고 물러나면서 누른다.
+export function playArena(A, skill = 1, seed = 1, { smart = false } = {}) {
+  const me = pilot(A, 'me', skill, seed, smart);
+  let guard = 0;
+  while (!A.S.over && guard++ < ARENA.MAX_TICKS + 50) { me.turn(); A.step(); }
+  return me.inputs;
+}
+// 한 쪽을 사람처럼 조종한다(who 'me' | 'foe'). turn()을 틱마다 부른다.
+export function pilot(A, who, skill, seed, smart) {
+  const foe = who === 'me' ? 'foe' : 'me', push = x => A.pushAs(who, x);
   const P = [{ dodge: 0.05, atk: 0.5, keep: 0.3, acc: 0.55 }, { dodge: 0.2, atk: 0.75, keep: 0.6, acc: 0.8 }, { dodge: 0.45, atk: 0.95, keep: 0.9, acc: 0.95 }][skill];
   const rnd = seeded(seed * 13 + 1), inputs = [];
-  let dir = -1, guard = 0, aiming = 0, off = 0;
+  let dir = -1, aiming = 0, off = 0;
+  if (smart) { const x = [0, INPUT.AIM_SMART]; inputs.push(x); push(x); }
   const aim = (dx, dy) => { const c = Math.max(0, aimCode(dx, dy)); return rnd() < P.acc ? c : (c + (rnd() < 0.5 ? 15 : 1)) % 16; };
-  while (!A.S.over && guard++ < ARENA.MAX_TICKS + 50) {
-    const v = A.view(), m = v.me, f = v.foe, t = v.t, out = [];
+  const tap = (dx, dy) => smart ? [] : [aim(dx, dy)];
+  const turn = () => {
+    const v = A.view(), m = v[who], f = v[foe], t = v.t, out = [];
     const dx = f.x - m.x, dy = f.y - m.y, d = Math.sqrt(dx * dx + dy * dy) || 1;
-    const melee = ['quake', 'dash'].includes(A.S.me.team[m.idx].shape), want = melee ? 9 : 28;
+    const melee = ['quake', 'dash'].includes(A.S[who].team[m.idx].shape), want = melee ? 9 : 28;
     let mx, my;
     // 공격할 때: 상대 쪽으로 조이스틱을 밀어(가끔 옆으로 빗나감) 바라보게 하고, 다음 틱부터 공격이 나갈 때까지 톡.
-    if (m.cd <= 1 && f.enter <= 0 && m.enter <= 0 && d < (melee ? 18 : 46)) {
+    if (m.cd <= 1 && f.enter <= 0 && m.enter <= 0 && d < (!melee ? 46 : smart ? atkReach(A.S[who].team[m.idx]) - 1 : 18)) {
       if (!aiming) { aiming = rnd() < P.atk ? 1 : -1; off = rnd() < P.acc ? 0 : (rnd() < 0.5 ? 0.9 : -0.9); }
       else if (aiming > 0) out.push([t, INPUT.ATK]);
       else if (rnd() < 0.25) aiming = 0; // 이번엔 안 쳤다 → 곧 다시 고민
     } else aiming = 0;
-    if (aiming > 0) { mx = dx / d - dy / d * off; my = dy / d + dx / d * off; } else if (rnd() < P.keep) { const tw = d > want + 4 ? 1 : d < want - 5 ? -1 : 0; mx = dx / d * tw - dy / d * 0.7; my = dy / d * tw + dx / d * 0.7; } else { mx = rnd() - 0.5; my = rnd() - 0.5; }
+    if (aiming > 0 && (!smart || (melee && d > 12))) { mx = dx / d - dy / d * off; my = dy / d + dx / d * off; } else if (rnd() < P.keep) { const tw = d > want + 4 ? 1 : d < want - 5 ? -1 : 0; mx = dx / d * tw - dy / d * 0.7; my = dy / d * tw + dx / d * 0.7; } else { mx = rnd() - 0.5; my = rnd() - 0.5; }
     // V13.229 사람처럼 줄기 표시 · 장판도 본다: 줄기 표시 위면 피하고, 상대 장판 안이면 바깥쪽으로 걸어 나간다.
     const onLine = L => { const rx = m.x - L.x, ry = m.y - L.y, al = rx * L.nx + ry * L.ny; return al > -5 && al < L.len + 5 && Math.abs(rx * L.ny - ry * L.nx) < L.w + 6; };
-    const zone = (v.zones || []).find(z => z.from === 'foe' && z.id !== 'petal' && Math.abs(z.x - m.x) < z.r + 3 && Math.abs(z.y - m.y) < z.r + 3);
+    const zone = (v.zones || []).find(z => z.from === foe && z.id !== 'petal' && Math.abs(z.x - m.x) < z.r + 3 && Math.abs(z.y - m.y) < z.r + 3);
     if (zone && rnd() < P.keep) { const zx = m.x - zone.x, zy = m.y - zone.y, zl = Math.sqrt(zx * zx + zy * zy) || 1; mx = zx / zl; my = zy / zl; }
-    const danger = v.shots.some(s => s.from === 'foe' && Math.abs(s.x - m.x) < 12 && Math.abs(s.y - m.y) < 12) || v.quakes.some(q => q.from === 'foe' && q.left < 8 && Math.abs(q.x - m.x) < q.r + 3 && Math.abs(q.y - m.y) < q.r + 3)
-      || (v.lines || []).some(L => L.from === 'foe' && L.left <= 3 && onLine(L));
-    const c = dirCode(mx, my, 0.2); if (c !== dir) { dir = c; out.push([t, c]); }
+    const danger = v.shots.some(s => s.from === foe && Math.abs(s.x - m.x) < 12 && Math.abs(s.y - m.y) < 12) || v.quakes.some(q => q.from === foe && q.left < 8 && Math.abs(q.x - m.x) < q.r + 3 && Math.abs(q.y - m.y) < q.r + 3)
+      || (v.lines || []).some(L => L.from === foe && L.left <= 3 && onLine(L));
+    const c = smart ? moveCode(mx, my, dir, 0.16) : dirCode(mx, my, 0.2); if (c !== dir) { dir = c; out.push([t, c]); }
     if (danger && m.dodgeCd <= 0 && rnd() < P.dodge) out.push([t, INPUT.DODGE]);
-    if (m.gauge >= ARENA.GAUGE_MAX && f.enter <= 0 && ultReach(A.S.me.team[m.idx], d)) out.push([t, INPUT.ULT, aim(dx, dy)]);
-    if (m.skill <= 0 && d < want + 14 && f.enter <= 0) out.push([t, INPUT.SKILL, aim(dx, dy)]);
-    else if (m.skill2 <= 0 && d < want + 18 && f.enter <= 0) out.push([t, INPUT.SKILL2, aim(dx, dy)]);
-    for (const x of out) { inputs.push(x); A.push(x); }
-    A.step();
-  }
-  return inputs;
+    if (m.gauge >= ARENA.GAUGE_MAX && f.enter <= 0 && ultReach(A.S[who].team[m.idx], d)) out.push([t, INPUT.ULT, ...tap(dx, dy)]);
+    if (m.skill <= 0 && d < want + 14 && f.enter <= 0) out.push([t, INPUT.SKILL, ...tap(dx, dy)]);
+    else if (m.skill2 <= 0 && d < want + 18 && f.enter <= 0) out.push([t, INPUT.SKILL2, ...tap(dx, dy)]);
+    for (const x of out) { inputs.push(x); push(x); }
+  };
+  return { inputs, turn };
 }
 
 const BOT_TEAMS = {
@@ -55,17 +66,48 @@ const BOT_TEAMS = {
   foe: [['pig', 'rabbit', 'owl'], ['dog', 'bear', 'fox'], ['dragon', 'cat', 'panda']]
 };
 // 검사용 학생 솜씨 skill 대 컴퓨터 foeLevel: 이긴 비율 · 한 판 평균 초.
-export function botRate(foeLevel, skill, n = 45) {
+export function botRate(foeLevel, skill, n = 45, opts = {}) {
   let w = 0, ticks = 0;
   for (let s = 1; s <= n; s++) {
     const me = BOT_TEAMS.me[s % 3].map((key, i) => fighter({ key, form: 2, level: 12, s2: (s >> 1) + i & 1 })), foe = BOT_TEAMS.foe[s % 3].map((key, i) => fighter({ key, form: 2, level: 12, s2: (s >> 2) + i & 1 }));
-    const A = createArena({ seed: s * 37, me, foe, foeLevel }); playArena(A, skill, s);
+    const A = createArena({ seed: s * 37, me, foe, foeLevel }); playArena(A, skill, s, opts);
     if (A.S.winner === 'me') w++; else if (A.S.winner === 'draw') w += 0.5;
     ticks += A.S.t;
   }
   return { w: w / n, sec: ticks / n * ARENA.TICK_MS / 1000 };
 }
 
+// V13.288 움직이면서 공격할 때 명중률: 사람이 조이스틱으로 계속 움직이고(돌기 · 물러나기 · 다가가기) 공격 버튼을 누르고 있다.
+//   old: 직접 조준 · 8방향, 아니면 기본 조준 · 16방향. 상대는 서 있거나(still) 옆으로 왔다 갔다(walk) 걷는다. 맞은 공격 ÷ 나간 공격.
+export const HIT_MOVES = { circle: '옆으로 돌기', back: '물러나기', close: '다가가기' };
+export const HIT_PETS = { beam: 'penguin', orb: 'snake', melee: 'dog' };
+export function hitRate(move, kind, old, { walk = false, n = 24 } = {}) {
+  let shots = 0, hits = 0;
+  for (let s = 0; s < n; s++) {
+    const f = { ...fighter({ key: HIT_PETS[kind], form: 2, level: 12 }), hp: 1e7 }, A = createArena({ seed: 11 + s * 7, me: [f], foe: [f], foeHuman: true });
+    const [ax, ay] = [[0, -1], [0.38, -0.92], [0.71, -0.71], [0.92, -0.38], [1, 0], [-0.92, 0.38], [-0.71, 0.71], [-0.38, 0.92]][s % 8], melee = kind === 'melee', side = s & 1 ? 1 : -1;
+    // 처음 자리: 경기장 가운데 상대, 나는 모양마다 알맞은 거리. 물러나기는 가까이에서, 다가가기는 멀리에서 시작.
+    const d0 = move === 'back' ? (melee ? 10 : 14) : move === 'close' ? 34 : melee ? 11 : 24;
+    const put = () => { Object.assign(A.S.foe, { x: 50, y: 50, kb: 0 }); Object.assign(A.S.me, { x: 50 - ax * d0, y: 50 - ay * d0, kb: 0, fx: ax, fy: ay, lock: 0 }); };
+    A.S.me.cd = s % 10; put();
+    if (!old) A.push([0, INPUT.AIM_SMART]);
+    let dir = 0, fdir = 0;
+    for (let t = 0; t < 360; t++) {
+      const m = A.S.me, o = A.S.foe, dx = o.x - m.x, dy = o.y - m.y, d = Math.sqrt(dx * dx + dy * dy) || 1, x = dx / d, y = dy / d;
+      // 돌기: 옆으로 걷되 거리가 벌어지면 조금 안쪽으로.
+      const pull = move === 'circle' ? Math.max(-0.5, Math.min(0.5, (d - d0) * 0.12)) : 0;
+      const mx = move === 'circle' ? -y * side + x * pull : move === 'back' ? -x : x, my = move === 'circle' ? x * side + y * pull : move === 'back' ? -y : y;
+      const c = old ? dirCode(mx, my) : moveCode(mx, my, dir); if (c !== dir) { dir = c; A.push([t, c]); }
+      const fc = walk ? 1 + ((t / 30 | 0) % 2 ? 2 : 6) : 0; if (fc !== fdir) { fdir = fc; A.pushFoe([t, fc]); }
+      // 물러나다 벽 · 사거리 끝이거나 다 다가갔으면 그만 쏘고, 날아가던 공격을 마저 본 뒤 처음 자리로. 사거리 안에서만 공격을 누른다.
+      const far = move === 'back' && (d > (melee ? 18 : 40) || m.x < 10 || m.x > 90 || m.y < 16 || m.y > 84), near = move === 'close' && d < (melee ? 10 : 12);
+      if (m.cd <= 1 && !far && !near && d <= atkReach(f) - 2) A.push([t, INPUT.ATK]);
+      for (const e of A.step()) { if (e.who === 'me' && e.e === 'atk') shots++; if (e.e === 'dmg' && e.who === 'foe' && e.kind === 'atk') hits++; }
+      if ((far || near) && !A.S.shots.length) put();
+    }
+  }
+  return { rate: shots ? hits / shots : 0, shots };
+}
 export const TIER_POOL = (() => { const out = { normal: [], epic: [], legend: [], limited: [], mythic: [] }; for (const k of Object.keys(CHARACTERS)) out[petTier(k)].push(k); return out; })();
 // 등급 a 팀 대 등급 b 팀(같은 단계 · 레벨, 양쪽 모두 보통 솜씨 컴퓨터). 자리 차이가 없게 절반은 자리를 바꾼다. a가 이긴 비율(무승부는 반).
 //   능력치는 정수로 반올림되므로 단계(2 · 3)와 레벨(8~16)을 판마다 바꿔 반올림 차이가 한쪽으로 쏠리지 않게 한다(양쪽은 늘 같은 단계 · 레벨).
@@ -121,13 +163,13 @@ export const pickGap = (el, n = 800) => { const a = pickRate(el, 0, n), b = pick
 const randTree = rnd => [0, 1, 2].map(() => rnd() < 0.5 ? '0' : '1').join('');
 const mixTeam = (keys, form, level, rnd) => [0, 1, 2].map(() => fighter({ key: keys[Math.floor(rnd() * keys.length)], form, level, s2: rnd() < 0.5 ? 0 : 1, tr: randTree(rnd) }));
 const gameLv = i => ({ form: 2 + ((i >> 1) % 2), level: 8 + ((i >> 2) % 27) });
-export function elementRate(el, n = 1000, { skill = 1, seed = 1 } = {}) {
+export function elementRate(el, n = 1000, { skill = 1, seed = 1, smart = false } = {}) {
   const rnd = seeded(n * 5 + seed * 7919 + (el ? el.charCodeAt(0) * 31 + el.length : 3));
   let w = 0;
   for (let i = 0; i < n; i++) {
     const { form, level } = gameLv(i), mine = mixTeam(el ? EL_KEYS[el] : ALL_KEYS, form, level, rnd), foe = mixTeam(ALL_KEYS, form, level, rnd);
     const A = createArena({ seed: 3000 + i * 29 + seed, me: mine, foe, foeLevel: 1 });
-    playArena(A, skill, i + seed);
+    playArena(A, skill, i + seed, { smart });
     w += A.S.winner === 'me' ? 1 : A.S.winner === 'draw' ? 0.5 : 0;
   }
   return w / n;
@@ -218,8 +260,10 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     const el = process.argv[4] || null;
     console.log(`스킬트리 가지 A · B(${n}판씩, Lv.30~34, 보통 학생${el ? ` · ${el} 펫` : ''}, 목표 차이 ±3)`);
     for (const L of [0, 1, 2]) { const r = treeGap(L, n, el); console.log(`${L + 1}층: A ${pc(r.a)} · B ${pc(r.b)} → 차이 ${(r.gap * 100).toFixed(1)} ${Math.abs(r.gap) <= 0.03 ? 'OK' : '벗어남'}`); }
+  } else if (mode === 'hits') {
+    for (const walk of [false, true]) for (const kind of Object.keys(HIT_PETS)) console.log(`${walk ? '걷는 상대' : '선 상대'} · ${kind}: ` + Object.entries(HIT_MOVES).map(([k, name]) => `${name} ${pc(hitRate(k, kind, true, { walk }).rate)} → ${pc(hitRate(k, kind, false, { walk }).rate)}`).join(' · '));
   } else if (mode === 'bots') {
-    console.log(`검사용 학생 대 컴퓨터(${n}판씩)`);
-    for (const [skill, name] of [[0, '대충'], [1, '보통'], [2, '잘함']]) console.log(`${name}: ` + [0, 1, 2].map(fl => { const r = botRate(fl, skill, n); return `${['쉬움', '보통', '어려움'][fl]} ${pc(r.w)}(${Math.round(r.sec)}초)`; }).join(' · '));
+    for (const smart of [false, true]) { console.log(`검사용 학생(${smart ? '기본 조준' : '직접 조준'}) 대 컴퓨터(${n}판씩)`);
+    for (const [skill, name] of [[0, '대충'], [1, '보통'], [2, '잘함']]) console.log(`${name}: ` + [0, 1, 2].map(fl => { const r = botRate(fl, skill, n, { smart }); return `${['쉬움', '보통', '어려움'][fl]} ${pc(r.w)}(${Math.round(r.sec)}초)`; }).join(' · ')); }
   }
 }

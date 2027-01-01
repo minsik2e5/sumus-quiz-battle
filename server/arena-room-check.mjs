@@ -42,9 +42,11 @@ const pets = (keys, level = 12, tr = null) => keys.map((key, i) => ({ key, form:
 const lcg = seed => { let s = seed >>> 0; return () => { s = (Math.imul(s, 1664525) + 1013904223) >>> 0; return s / 4294967296; }; };
 
 // 조작하는 검사용 폰: 틱마다 가끔 방향을 바꾸고 공격 · 스킬 · 회피 · 필살기를 누른다(화면 좌표, 손님은 엔진이 돌린다).
-function botInputs(sim, rnd) {
+// V13.288 ctl 2: 새 조작(기본 조준 21 · 이동 16방향 30~45). 없으면 예전 폰 그대로.
+function botInputs(sim, rnd, ctl = 1) {
   const t = sim.S.t, out = [];
-  if (rnd() < 0.12) out.push([t, 1 + Math.floor(rnd() * 8)]);
+  if (ctl >= 2 && !sim.wide) { sim.wide = true; out.push([t, INPUT.AIM_SMART]); }
+  if (rnd() < 0.12) out.push([t, ctl >= 2 ? INPUT.DIR16 + Math.floor(rnd() * 16) : 1 + Math.floor(rnd() * 8)]);
   if (rnd() < 0.03) out.push([t, 0]);
   if (sim.S.me.cd <= 1 && rnd() < 0.5) out.push(rnd() < 0.5 ? [t, INPUT.ATK] : [t, INPUT.ATK, Math.floor(rnd() * 16)]);
   if (sim.S.me.skill <= 0 && rnd() < 0.05) out.push([t, INPUT.SKILL]);
@@ -55,7 +57,7 @@ function botInputs(sim, rnd) {
 }
 
 // 방 하나 + 폰 두 대로 한 판. opts: 지연(ms) · 끊김(틱 구간) · 조작 안 하는 폰 · 방 재시작 시각.
-export async function liveMatch({ seed = 12345, lag = { a: 40, b: 130 }, jitter = 30, drop = null, idle = null, restartAt = null, emoteSpam = false, level = 12, tr = null } = {}) {
+export async function liveMatch({ seed = 12345, lag = { a: 40, b: 130 }, jitter = 30, drop = null, idle = null, restartAt = null, emoteSpam = false, level = 12, tr = null, ctl = null } = {}) {
   const realNow = Date.now, RealResponse = globalThis.Response, realPair = globalThis.WebSocketPair;
   let clock = 50_000_000;
   Date.now = () => clock;
@@ -80,7 +82,7 @@ export async function liveMatch({ seed = 12345, lag = { a: 40, b: 130 }, jitter 
     const lastAt = {};
     const late = who => { const base = lag[who] + Math.floor((phones[who]?.rnd?.() ?? 0.5) * jitter); lastAt[who] = Math.max(lastAt[who] || 0, clock + base); return lastAt[who]; };
     async function connect(who, ticket) {
-      await room.accept(new URL(`https://arena/ws?ticket=${ticket}`));
+      await room.accept(new URL(`https://arena/ws?ticket=${ticket}${ctl ? `&ctl=${ctl[who]}` : ''}`));
       const ws = ctx.getWebSockets(who).at(-1);
       phones[who].ws = ws;
       for (const text of ws.sent.splice(0)) deliver(who, text, late(who));
@@ -136,7 +138,7 @@ export async function liveMatch({ seed = 12345, lag = { a: 40, b: 130 }, jitter 
         if (!p.sim || p.offline) continue;
         const want = Math.floor((clock - startAt) / ARENA.TICK_MS);
         while (p.sim.S.t < want && p.sim.S.t < ARENA.MAX_TICKS + 5 && !p.sim.P.S.over) {
-          if (!(idle && idle === p.who)) for (const x of botInputs(p.sim, p.rnd)) p.sim.push(x);
+          if (!(idle && idle === p.who)) for (const x of botInputs(p.sim, p.rnd, p.start.ctl)) p.sim.push(x);
           p.sim.step();
         }
       }
@@ -173,7 +175,7 @@ export async function liveMatch({ seed = 12345, lag = { a: 40, b: 130 }, jitter 
 
 // V13.232 방 하나 + 폰 3 · 4대로 여러 명 판 한 판(1:1:1 난투 · 2:2 팀전). opts: 사람(지연 ms) · 팀전 자리 · 컴퓨터 채우기 · 끊김 · 방 재시작.
 //   people: [{ id, lag, tm? }] 첫 사람이 방장. fill: 빈자리를 컴퓨터로.
-export async function liveMatchN({ mode = 'ffa', seed = 2468, people, jitter = 30, drop = null, idle = null, restartAt = null, fill = false, shuffle = false } = {}) {
+export async function liveMatchN({ mode = 'ffa', seed = 2468, people, jitter = 30, drop = null, idle = null, restartAt = null, fill = false, shuffle = false, ctl = null } = {}) {
   const realNow = Date.now, RealResponse = globalThis.Response, realPair = globalThis.WebSocketPair;
   let clock = 60_000_000;
   Date.now = () => clock;
@@ -196,7 +198,7 @@ export async function liveMatchN({ mode = 'ffa', seed = 2468, people, jitter = 3
     const deliver = (to, text, at) => inbox.push({ to, text, at });
     const late = who => { const base = phones[who].lag + Math.floor(phones[who].rnd() * jitter); lastAt[who] = Math.max(lastAt[who] || 0, clock + base); return lastAt[who]; };
     async function connect(who) {
-      await room.accept(new URL(`https://arena/ws?ticket=t-${who}`));
+      await room.accept(new URL(`https://arena/ws?ticket=t-${who}${ctl ? `&ctl=${ctl[who]}` : ''}`));
       const ws = ctx.getWebSockets(who).at(-1);
       phones[who].ws = ws;
       for (const text of ws.sent.splice(0)) deliver(who, text, late(who));
@@ -250,7 +252,7 @@ export async function liveMatchN({ mode = 'ffa', seed = 2468, people, jitter = 3
         if (!p.sim || p.offline) continue;
         const want = Math.floor((clock - startAt) / ARENA.TICK_MS);
         while (p.sim.S.t < want && p.sim.S.t < ticks + 5 && !p.sim.P.S.over) {
-          if (idle !== p.who) for (const x of botInputs(p.sim, p.rnd)) p.sim.push(x);
+          if (idle !== p.who) for (const x of botInputs(p.sim, p.rnd, p.start.ctl)) p.sim.push(x);
           p.sim.step();
         }
         if (p.sim.P.S.over && !p.over) p.earlyOver = Math.max(p.earlyOver || 0, want - p.sim.P.S.t); // 판정 전에 내 화면만 끝난 틱 수

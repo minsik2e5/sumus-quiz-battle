@@ -142,7 +142,7 @@ function enter(room) {
   L.timers.push(setInterval(() => { if (!L?.match || L.match.done) ping(); }, 5000));
 }
 function connect() {
-  const room = L.room, ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/api/arena/ws/${room.id}?ticket=${encodeURIComponent(room.ticket)}`);
+  const room = L.room, ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/api/arena/ws/${room.id}?ticket=${encodeURIComponent(room.ticket)}&ctl=${LIVE.CTL}`);
   L.ws = ws;
   ws.onopen = () => { if (L?.ws !== ws) return; L.retries = 0; ping(); };
   ws.onmessage = event => { if (L?.ws !== ws) return; let msg; try { msg = JSON.parse(event.data); } catch { return; } onMessage(msg); };
@@ -317,7 +317,7 @@ function begin(msg) {
   const r = multi ? multiR(msg.mode, msg.sides, sim, { id: L.room.id, seed: msg.seed }) : { id: L.room.id, seed: msg.seed, live: true, me: brief(msg.teams[side]), foe: { name: msg.names[foe] || '친구', bot: false, team: brief(msg.teams[foe]) }, foe_level: 1 };
   r.deco = liveDecoOf(msg.deco, side, slot => multi ? sim.map?.[slot] : slot === foe ? 'foe' : null); // V13.236 방장 경기장 · 링, 사람마다 입장 효과
   arenaMatch(r, {
-    sim, live: true,
+    sim, live: true, narrow: !(Number(msg.ctl) >= LIVE.CTL), // V13.288 방의 모두가 새 조작을 알 때만 새 조작 코드를 쓴다
     // 지금 틱 = (서버 시계 − 시작 시각) ÷ 50ms. 히트스톱으로 화면이 잠깐 멈춰도 다음 프레임에 따라잡는다.
     want: () => (serverNow() - m.start_at) / ARENA.TICK_MS,
     late: serverNow() > m.start_at,

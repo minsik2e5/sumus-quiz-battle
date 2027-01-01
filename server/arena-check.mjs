@@ -275,8 +275,8 @@ export async function runArenaChecks(assert) {
   // 11) V13.228 화면: 끌어서 조준 · 타격감 · 렉 방지 금지 패턴.
   {
     const ui = source('../public/modules/arena.js'), css = source('../public/v13228.css'), build = source('./build-assets.mjs');
-    assert(build.includes('"v13228.css"') && ['function aimShape(', "addEventListener('pointermove'", 'press(d.btn, true, d.on ? d.code : -1)', 'aimCode(dx / g.w, dy / g.h)', 'function drawAim(', 'R.aimView', 'data-ar="aim"', 'INPUT.AIM_EASY', 'INPUT.AIM_AUTO'].every(x => ui.includes(x)) && source('../public/modules/arena-stage.js').includes('function drawFace('),
-      'V13.228 화면: 스킬 · 필살기 버튼을 끌면 화살표 · 부채꼴 · 원으로 조준하고 놓으면 그 방향, 바라보는 쪽 화살표, 대기실에서 조준 방식(직접 · 쉬움 · 자동)');
+    assert(build.includes('"v13228.css"') && ['function aimShape(', "addEventListener('pointermove'", 'press(d.btn, true, d.on ? d.code : -1)', 'aimCode(dx / g.w, dy / g.h)', 'function drawAim(', 'R.aimView', 'data-ar="aim"', 'INPUT.AIM_SMART', 'INPUT.AIM_AUTO'].every(x => ui.includes(x)) && source('../public/modules/arena-stage.js').includes('function drawFace('),
+      'V13.228 화면: 스킬 · 필살기 버튼을 끌면 화살표 · 부채꼴 · 원으로 조준하고 놓으면 그 방향, 바라보는 쪽 화살표, 대기실에서 조준 방식(V13.288 기본 · 직접)');
     const stage = source('../public/modules/arena-stage.js');
     assert(['function hitStop(', 'stage()?.hitStop(ms)', 'function flash(', 'function dmgNum(', "pop('급소!'", 'function combo(', 'function finale(', 'function shakeField(', 'function zoomAt(', 'now - (sfxAt.get(key)', "e.who === 'me' && e.hit) buzz"].every(x => ui.includes(x)) && css.includes('.ar-lite .ar-flash{filter:none') && stage.includes('if (!big && lite()) return;') && stage.includes('if (nums.length >= LIST_MAX.nums) nums.shift();'),
       'V13.228 타격감: 히트스톱(V13.238부터 연출 시간만) · 피격 섬광 · 큰 숫자(상한) · 치명타 · 콤보 · 마지막 한 방 슬로 · 경기장 흔들림 · 줌 · 소리 겹치기(0.05초) · 진동. 저사양은 조각만 줄이고 느낌은 그대로');

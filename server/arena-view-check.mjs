@@ -74,6 +74,6 @@ export async function runArenaViewChecks(assert) {
 
   // 6) 조준 표시는 바닥에 눕혀(무대) · 입력 방향은 기울기를 되돌려 규칙 방향으로
   assert(!ui.includes('id="ar-aim"') && ui.includes('scene.aim = R.drag?.on ? R.aimView : null;') && stage.includes('if (scene) { drawGround(scene, now); drawAim(scene); }')
-    && ui.includes("R.dir = dirCode(dx, dy / (geo().tilt || 1), 0.28);") && ui.includes('const g = geo(), code = aimCode(dx / g.w, dy / g.h);') && ui.includes('R.geo ||= (R.stage?.world?.()'),
+    && ui.includes("const ry = dy / (geo().tilt || 1);") && ui.includes("moveCode(dx, ry, R.dir, STICK_DEAD)") && ui.includes('const g = geo(), code = aimCode(dx / g.w, dy / g.h);') && ui.includes('R.geo ||= (R.stage?.world?.()'),
     'V13.240 조준 표시(화살표 · 부채꼴 · 원)는 무대가 바닥에 눕혀 그리고, 조이스틱 · 끌기 방향은 화면 기울기를 되돌려 규칙 방향으로 넣는다(규칙은 그대로)');
 }

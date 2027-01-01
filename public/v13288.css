@@ -1,0 +1,7 @@
+/* V13.288 펫 아레나 조작: 왼쪽 아래 넓은 자리 어디든 엄지가 닿은 곳이 조이스틱 중심. 터치가 확대 · 스크롤로 넘어가지 않게 */
+.ar-play{touch-action:none;overscroll-behavior:none;-webkit-touch-callout:none}
+.ar-play.cam .ar-joyzone{position:absolute;left:0;bottom:0;width:max(44%,100% - 222px);height:min(50svh,420px);touch-action:none}
+.ar-pad.fan .ar-stick{pointer-events:none;will-change:transform;transition:opacity .15s}
+.ar-pad.fan .ar-stick:not(.on){opacity:.6}
+.ar-pad.fan .ar-stick.on{opacity:.95}
+.ar-aimset{grid-template-columns:1fr 1fr}

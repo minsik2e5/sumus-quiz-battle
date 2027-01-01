@@ -25,6 +25,7 @@ export const LIVE = {
   AHEAD_MAX: 20,               // 폰 시계가 앞서도 1초 넘게 앞의 틱은 받지 않는다
   HASH_EVERY: 20,              // 1초마다 상태 요약을 보내 폰과 비교
   AI_AFTER_MS: 3000,           // 끊긴 지 3초면 컴퓨터가 대신 조종
+  CTL: 2,                      // V13.288 조작 코드 판(2: 기본 조준 21 · 이동 16방향 30~45). 모르는 폰이 있으면 모두 예전 코드만 쓴다
   IN_MAX: 24,                  // 메시지 하나에 조작 24개까지
   IN_PER_SEC: 12,              // 폰 → 방 메시지는 1초에 12개까지(넘으면 버림)
   MSG_MAX: 512,                // 512바이트 넘는 메시지는 버린다
@@ -60,7 +61,7 @@ export function liveTeam(pets, keys, n = LIVE.MODES['1v1'].team) {
 export const liveFighters = team => team.map(f => fighter({ key: f.key, form: f.form, level: f.level, s2: f.s2, tr: f.tr }));
 
 /* ---------- 손님 화면: 경기장을 180° 돌려 본다 ---------- */
-const flipDir = c => c >= 1 && c <= 8 ? ((c - 1 + 4) % 8) + 1 : c;
+const flipDir = c => c >= 1 && c <= 8 ? ((c - 1 + 4) % 8) + 1 : c >= INPUT.DIR16 ? INPUT.DIR16 + (c - INPUT.DIR16 + 8) % 16 : c;
 const flipAim = a => a == null || a < 0 ? a : (a + 8) % 16;
 // 화면 조작 [틱, 코드, 조준] → 엔진 조작(손님이면 방향 · 조준을 돌린다).
 export const mirrorInput = (x, on) => !on ? x : x.length > 2 ? [x[0], flipDir(x[1]), flipAim(x[2])] : [x[0], flipDir(x[1])];
@@ -97,7 +98,7 @@ export function createTimeline({ seed, teams }) {
       if (T.inputs[side].length + T.pending[side].length >= ARENA.INPUT_MAX - 40) break;
       const t = Math.min(Math.max(x[0], T.confirmed + 1, T.last[side], roomTick - LIVE.ROLLBACK_MAX), Math.max(T.confirmed + 1, roomTick + LIVE.AHEAD_MAX));
       T.pending[side].push([t, ...x.slice(1)]); T.last[side] = t; n++;
-      if (x[1] !== INPUT.AIM_EASY && x[1] !== INPUT.AIM_AUTO && x[1] !== INPUT.AIM_FREE) T.human[side]++;
+      if (x[1] !== INPUT.AIM_EASY && x[1] !== INPUT.AIM_AUTO && x[1] !== INPUT.AIM_FREE && x[1] !== INPUT.AIM_SMART) T.human[side]++;
     }
     return n;
   }
@@ -302,7 +303,7 @@ export function createTimelineN({ seed, mode, sides }) {
       if (T.inputs[side].length + T.pending[side].length >= ARENA.INPUT_MAX - 40) break;
       const t = Math.min(Math.max(x[0], T.confirmed + 1, T.last[side], roomTick - LIVE.ROLLBACK_MAX), Math.max(T.confirmed + 1, roomTick + LIVE.AHEAD_MAX));
       T.pending[side].push([t, ...x.slice(1)]); T.last[side] = t; n++;
-      if (x[1] !== INPUT.AIM_EASY && x[1] !== INPUT.AIM_AUTO && x[1] !== INPUT.AIM_FREE) T.human[side]++;
+      if (x[1] !== INPUT.AIM_EASY && x[1] !== INPUT.AIM_AUTO && x[1] !== INPUT.AIM_FREE && x[1] !== INPUT.AIM_SMART) T.human[side]++;
     }
     return n;
   }

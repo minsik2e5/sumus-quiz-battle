@@ -14,8 +14,8 @@ const hash = p => createHash('sha256').update(source(p).replace(/\r\n/g, '\n')).
 
 // 캔버스 전환 동안(①~④) 바뀌면 안 되는 파일. 규칙을 일부러 바꾸는 PR은 여기 값도 새로 적고 PR에 이유를 쓴다.
 const RULE_FILES = {
-  '../public/modules/arena-rules.js': 'f4a27579d08b42e2',
-  '../public/modules/arena-live-rules.js': 'c86eb6ae2b1db059',
+  '../public/modules/arena-rules.js': '3c9a5347100ead55', // V13.288 기본 조준 21 · 이동 16방향(예전 코드의 결과는 그대로: arena-control-check)
+  '../public/modules/arena-live-rules.js': '07d81e651224d066', // V13.288 새 코드 뒤집기 · CTL
   '../public/modules/arena-practice-rules.js': '0b1556e695d7e728',
   './arena.mjs': '65c08ead67fb47eb'
 };

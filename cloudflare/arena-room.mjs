@@ -104,8 +104,8 @@ export class ArenaRoom {
   pushLobby() { for (const ws of this.ctx.getWebSockets()) this.send(ws, this.lobbyView(this.ctx.getTags(ws)[0])); }
   startView(id) {
     const r = this.room, s = this.seatOf(id);
-    if (multiMode(r.mode)) return { type: 'start', mode: r.mode, seed: r.seed, start_at: r.start_at, side: s?.side || null, sides: r.sides.map(x => ({ side: x.side, tm: x.tm, team: x.team, x: x.x, y: x.y, bot: !!x.bot, name: x.name })), deco: this.decoView(), over: r.phase === 'over', now: Date.now() };
-    return { type: 'start', seed: r.seed, start_at: r.start_at, side: s?.side || null, teams: r.teams, names: r.names, deco: this.decoView(), over: r.phase === 'over', now: Date.now() };
+    if (multiMode(r.mode)) return { type: 'start', ctl: r.ctl || 1, mode: r.mode, seed: r.seed, start_at: r.start_at, side: s?.side || null, sides: r.sides.map(x => ({ side: x.side, tm: x.tm, team: x.team, x: x.x, y: x.y, bot: !!x.bot, name: x.name })), deco: this.decoView(), over: r.phase === 'over', now: Date.now() };
+    return { type: 'start', ctl: r.ctl || 1, seed: r.seed, start_at: r.start_at, side: s?.side || null, teams: r.teams, names: r.names, deco: this.decoView(), over: r.phase === 'over', now: Date.now() };
   }
   // V13.236 경기장 꾸미기: 경기장 · 링은 방장 것, 입장 효과는 사람마다(자리 이름 → 효과). 메인이 열린 것만 보낸다(server/arena-deco.mjs decoOf).
   decoView() {
@@ -170,6 +170,8 @@ export class ArenaRoom {
     for (const old of this.ctx.getWebSockets(tag)) old.close(4000, 'replaced'); // 한 사람에 연결 하나
     this.ctx.acceptWebSocket(server, [tag]);
     this.seen.set(tag, Date.now());
+    // V13.288 이 폰이 아는 조작 코드 판. 판 시작 때 가장 낮은 것으로 정해 모두에게 알린다(예전 앱이 섞이면 예전 코드만).
+    if (r.phase === 'lobby') { (r.ctls ||= {})[tag] = Number(url.searchParams.get('ctl')) || 1; await this.save(); }
     if (r.phase === 'lobby') this.pushLobby();
     else if (r.phase === 'play') { this.send(server, this.startView(tag)); this.send(server, this.allView()); this.back(tag); this.startPulse(); }
     else if (r.phase === 'over') { this.send(server, this.startView(tag)); this.send(server, this.overView()); }
@@ -258,6 +260,7 @@ export class ArenaRoom {
   /* ---------- 판 ---------- */
   async begin(now = Date.now()) {
     const r = this.room;
+    r.ctl = Math.min(...r.seats.map(s => r.ctls?.[s.id] || 1));
     if (multiMode(r.mode)) return this.beginN(now);
     // 엔진 쪽 이름: 방장 'me'(아래) · 손님 'foe'(위).
     r.seats.forEach((s, i) => { s.side = SIDES[i]; });

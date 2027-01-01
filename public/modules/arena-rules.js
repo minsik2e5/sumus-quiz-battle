@@ -45,6 +45,7 @@ export const ARENA = {
   KNOCK_TICKS: 3,
   // V13.228 크리티컬: 상대 뒤에서(상대가 바라보는 쪽의 반대 ±45°) 또는 기절한 상대를 때리면 1.5배. 무작위가 아니라 규칙으로 정한다.
   CRIT: 1.5,
+  SMART_FACE: 8,             // V13.288 기본 조준: 상대가 여럿이면 보던 쪽 상대를 이만큼(경기장 %) 가깝게 친다
   BACK: -0.7071,             // cos 135°
   FACE_LOCK: 6,              // 공격 · 스킬을 쓰고 0.3초 동안은 쏜 쪽을 바라본다(그동안 움직여도 몸을 돌리지 않는다)
   DAILY: 5,                  // 하루에 코인을 받는 판
@@ -67,7 +68,9 @@ export const ARENA_N = {
 // 조작 기록 [틱, 코드]: 0 멈춤 · 1~8 방향(위부터 시계 방향) · 10 공격 · 11 스킬 1 · 12 필살기 · 13 회피 · 14 교체 · 15 스킬 2.
 // V13.228 [틱, 코드, 조준]: 공격 · 스킬 · 필살기에 조준 방향(0~15, 위부터 시계 방향 16방향)을 붙일 수 있다(버튼을 끌어서 조준).
 //   조준이 없으면 바라보는 방향(+ 보정). 16 쉬운 조준(보정 ±40°) · 17 자동 조준(늘 상대 쪽, 예전 방식) · 18 직접 조준(±25°, 처음 값).
-export const INPUT = { STOP: 0, ATK: 10, SKILL: 11, ULT: 12, DODGE: 13, SWAP: 14, SKILL2: 15, AIM_EASY: 16, AIM_AUTO: 17, AIM_FREE: 18, AI_ON: 19, AI_OFF: 20 };
+export const INPUT = { STOP: 0, ATK: 10, SKILL: 11, ULT: 12, DODGE: 13, SWAP: 14, SKILL2: 15, AIM_EASY: 16, AIM_AUTO: 17, AIM_FREE: 18, AI_ON: 19, AI_OFF: 20, AIM_SMART: 21, DIR16: 30 };
+// V13.288 21 기본 조준(톡 = 가까운 상대 쪽, 끌면 그 방향) · 30~45 이동 16방향(위부터 시계 방향). 예전 코드(1~8 · 16~18)의 뜻은 그대로라
+//   예전 폰이 보낸 기록 · 저장된 다시 보기는 한 틱도 달라지지 않는다.
 // V13.230 실시간 친구 대전: 19 컴퓨터가 대신 조종(끊김 3초) · 20 다시 사람이 조종. 방(cloudflare/arena-room.mjs)만 넣는다(폰이 보낸 것은 cleanInputs가 18까지만 받는다).
 export const PLAYER_CODE_MAX = 18;
 export const AIMABLE = [10, 11, 12, 15];
@@ -82,6 +85,16 @@ export function aimCode(dx, dy) {
   return best;
 }
 const D = 0.7071;
+// V13.288 이동 방향 코드 → 단위 벡터(0 멈춤 · 1~8 예전 8방향 · 30~45 새 16방향).
+export const dirVec = c => c >= INPUT.DIR16 ? DIR16[c - INPUT.DIR16] || DIRS[0] : DIRS[c] || DIRS[0];
+// V13.288 조이스틱 (dx, dy) → 이동 16방향 코드. prev: 지금 코드. 경계에서 떨리지 않게 한 칸의 반(11.25°)보다 4° 더 넘어가야 바꾸고(cos 15.25°),
+//   죽은 구역은 들어갈 때(dead)보다 나올 때(70%)가 더 작다.
+export function moveCode(dx, dy, prev = 0, dead = 0.16) {
+  const l = Math.sqrt(dx * dx + dy * dy), on = prev >= INPUT.DIR16;
+  if (!(l >= (on ? dead * 0.7 : dead))) return 0;
+  if (on) { const [x, y] = DIR16[prev - INPUT.DIR16]; if (x * dx + y * dy >= 0.9648 * l) return prev; }
+  return INPUT.DIR16 + aimCode(dx, dy);
+}
 export const DIRS = [[0, 0], [0, -1], [D, -D], [1, 0], [D, D], [0, 1], [-D, D], [-1, 0], [-D, -D]];
 // 조이스틱 (dx, dy) → 방향 코드(삼각함수 없이: tan 22.5° ≈ 0.4142).
 export function dirCode(dx, dy, dead = 0.25) {
@@ -380,7 +393,7 @@ export function cleanInputs(raw, maxTick = ARENA.MAX_TICKS + 400, maxCode = PLAY
   for (const x of Array.isArray(raw) ? raw.slice(0, ARENA.INPUT_MAX) : []) {
     const t = Math.round(Number(x?.[0])), c = Math.round(Number(x?.[1]));
     if (!Number.isFinite(t) || t < last || t > maxTick) break;
-    if (!((c >= 0 && c <= 8) || (c >= 10 && c <= Math.min(maxCode, INPUT.AI_OFF)))) break;
+    if (!((c >= 0 && c <= 8) || (c >= 10 && c <= Math.min(maxCode, INPUT.AI_OFF)) || c === INPUT.AIM_SMART || (c >= INPUT.DIR16 && c < INPUT.DIR16 + 16))) break;
     if (x.length > 2 && x[2] != null) {
       const a = Math.round(Number(x[2]));
       if (!AIMABLE.includes(c) || !(a >= 0 && a <= 15)) break;
@@ -399,6 +412,29 @@ export const AI = [
   { dodge: 0.25, slow: 1.3, skill: 0.08, aim: 0.85, acc: 0.5 },
   { dodge: 0.36, slow: 1.23, skill: 0.1, aim: 0.9, acc: 0.57 }
 ];
+// V13.288 상대가 기본 조준(21)을 쓰면 컴퓨터도 이 솜씨로: 사람이 움직이면서도 잘 맞히게 된 만큼 맞췄다(보통 학생 승률은 예전과 같다).
+//   직접 조준 · 예전 기록은 위의 표 그대로(저장된 다시 보기 · 배포 중에 끝낸 판의 결과가 바뀌지 않는다).
+export const AI_SMART = [
+  { dodge: 0.15, slow: 1.34, skill: 0.062, aim: 0.72, acc: 0.5 },
+  { dodge: 0.33, slow: 1.08, skill: 0.092, aim: 0.9, acc: 0.63 },
+  { dodge: 0.445, slow: 1.035, skill: 0.112, aim: 0.935, acc: 0.695 }
+];
+// V13.288 기본 공격이 닿는 거리(몸 가운데끼리, 경기장 %): 근접은 달려드는 거리까지, 구슬은 날아가는 거리까지.
+export function atkReach(f) {
+  const sh = SHOT[f?.shape] || SHOT.beam;
+  return sh.melee ? sh.melee + ARENA.BODY + ARENA.MELEE_LUNGE : 4 + sh.v * sh.life + sh.r + ARENA.BODY;
+}
+// V13.288 기본 조준이 고르는 상대: 사거리 안을 먼저, 가까운 쪽. 거리가 비슷하면 보던 쪽(fx · fy)을 먼저. 화면의 발밑 표시도 이 함수를 쓴다.
+//   { o 상대, near 사거리 안인가 } 또는 null.
+export function smartPick(s, list, reach) {
+  let best = null, bv = Infinity;
+  for (const o of list) {
+    const dx = o.x - s.x, dy = o.y - s.y, d = Math.sqrt(dx * dx + dy * dy), near = d <= reach;
+    const v = d - (d > 0.01 ? ARENA.SMART_FACE * (dx * s.fx + dy * s.fy) / d : 0) + (near ? 0 : 1000);
+    if (v < bv) { bv = v; best = { o, near }; }
+  }
+  return best;
+}
 const wantNone = () => ({ atk: false, skill: false, skill2: false, ult: false, dodge: false, swap: false, atkA: -1, skillA: -1, skill2A: -1, ultA: -1 });
 
 // 전투. me · foe: fighter() 3개씩. 내 조작은 push([틱, 코드])로(틱 순서대로) 넣고 한 틱씩 step()으로 돌린다.
@@ -422,7 +458,7 @@ export function createArena({ seed, me, foe, foeLevel = 1, meAi = null, foeIdle 
     t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
-  const brain = new Proxy({}, { get: (_, who) => S.ai[who] == null ? null : AI[S.ai[who]] });
+  const brain = new Proxy({}, { get: (_, who) => S.ai[who] == null ? null : (foeOf(S[who]).aimMode === 3 ? AI_SMART : AI)[S.ai[who]] });
   // 시작 자리 · 바라보는 쪽(여러 명 판은 가운데 쪽). hx · hy는 다음 펫이 나오는 자리.
   const home = (who, p) => {
     if (!p) return { x: 50, y: who === 'me' ? 72 : 28, fx: 0, fy: who === 'me' ? -1 : 1, hx: 50, hy: who === 'me' ? 78 : 22 };
@@ -478,7 +514,13 @@ export function createArena({ seed, me, foe, foeLevel = 1, meAi = null, foeIdle 
   // V13.228 조준: 이번 공격 방향 [x, y, 상대에게 맞췄나]. 자동 조준이면 늘 상대 쪽. 끌어서 조준(code 0~15)이면 그 방향(한 칸 반 안이면 상대 쪽).
   //   톡 누르면 바라보는 방향, 그 ±25°(쉬운 조준 ±40°) 안에 상대가 있으면 상대 쪽으로 맞춘다.
   //   V13.232 여러 명: 보정 안에 든 다른 팀 펫 중 조준 방향에 가장 가까운 펫에게(넷째 값 = 맞춘 펫).
+  //   V13.288 기본 조준(aimMode 3): 톡이면 smartPick이 고른 상대 쪽(쏜 순간의 자리, 따라가지 않는다), 끌면(code) 끈 방향. 사거리 밖이어도 상대 쪽으로 나간다(헛침).
   function aimVec(s, code = -1) {
+    if (s.aimMode === 3 && code < 0) {
+      const t = smartPick(s, foes(s).filter(o => active(o)?.cur > 0 && o.enter <= 0), atkReach(active(s)))?.o;
+      if (!t) return [s.fx, s.fy, false, null];
+      const [tx, ty] = aimAt(s, t); return [tx, ty, true, t];
+    }
     if (multi) {
       const seenOf = o => active(o)?.cur > 0 && o.enter <= 0 && gap(s, o) > 0.01;
       if (s.aimMode === 2) { const o = foeOf(s), [tx, ty] = aimAt(s, o); return [tx, ty, seenOf(o), o]; }
@@ -621,8 +663,9 @@ export function createArena({ seed, me, foe, foeLevel = 1, meAi = null, foeIdle 
   function basic(s, ev, code = -1) {
     const a = active(s), sh = SHOT[a.shape], b = brain[s.who];
     s.cd = Math.round(a.atkTicks * (s.boost > 0 ? 0.7 : 1) * (s.slow > 0 ? 1.3 : 1) * (b ? b.slow : 1) * (a.melee ? 1.1 : 1));
-    if (sh.melee) return melee(s, 1, 'atk', ev, code);
-    shoot(s, 1, 'atk', ev, sh, code);
+    if (sh.melee) melee(s, 1, 'atk', ev, code); else shoot(s, 1, 'atk', ev, sh, code);
+    // V13.288 기본 조준: 이어서 공격하는 동안은 계속 상대를 본다(0.3초마다 몸이 앞뒤로 홱홱 돌지 않게). 걷는 방향은 그대로.
+    if (s.aimMode === 3) s.lock = Math.max(s.lock, s.cd + 2);
   }
   function skill(s, ev, code = -1) {
     const a = active(s), k = a.skill;
@@ -728,7 +771,7 @@ export function createArena({ seed, me, foe, foeLevel = 1, meAi = null, foeIdle 
     for (const h of hits) damage(s, h, K.power * (a.ultPow || 1), 'ult', ev, a.ultExtra);
   }
   function dodge(s, ev) {
-    let [dx, dy] = DIRS[s.dir] || [0, 0];
+    let [dx, dy] = dirVec(s.dir);
     if (!dx && !dy) { const [nx, ny] = aimAt(s, foeOf(s)); dx = -ny; dy = nx; } // 방향이 없으면 옆으로
     s.dash = ARENA.DODGE_TICKS; s.dvx = dx * ARENA.DODGE_SPEED; s.dvy = dy * ARENA.DODGE_SPEED; s.dashHit = true; s.dashKind = 'dodge';
     s.inv = ARENA.DODGE_TICKS + 1; s.dodgeCd = active(s).dodgeCd || ARENA.DODGE_CD;
@@ -742,6 +785,7 @@ export function createArena({ seed, me, foe, foeLevel = 1, meAi = null, foeIdle 
     return true;
   }
 
+  const walks = s => s.aimMode === 3 && s.dash <= 0 && s.chan <= 0;
   // 한 쪽의 한 틱: 상태 시간 줄이기 → 버튼 → 움직이기.
   function tickSide(s, ev) {
     const a = active(s), o = foeOf(s);
@@ -802,19 +846,20 @@ export function createArena({ seed, me, foe, foeLevel = 1, meAi = null, foeIdle 
         }
       }
       if (w.dodge && s.dodgeCd <= 0) { w.dodge = false; s.chan = 0; return dodge(s, ev); }
-      const [dx, dy] = s.root > 0 ? [0, 0] : DIRS[s.dir] || [0, 0], v = a.move * 0.45;
+      const [dx, dy] = s.root > 0 ? [0, 0] : dirVec(s.dir), v = a.move * 0.45;
       if (dx || dy) { s.x = clampX(s.x + dx * v); s.y = clampY(s.y + dy * v); }
       s.fx = s.cnx; s.fy = s.cny; s.lock = 1;
       return;
     }
     if (w.swap) { w.swap = false; if (s.swapCd <= 0 && swap(s, ev)) return; }
     const go = ready(s);
+    let acted = false; // V13.288 기본 조준: 스킬을 쓴 틱에도 걷기가 끊기지 않는다(돌진 · 불 뿜기는 그대로)
     if (w.ult) { w.ult = false; const c = w.ultA; w.ultA = -1; if (s.gauge >= ARENA.GAUGE_MAX && go) return ult(s, ev, c); }
     if (w.dodge) { w.dodge = false; if (s.dodgeCd <= 0) return dodge(s, ev); }
-    if (w.skill && s.skill <= 0 && go) { w.skill = false; const c = w.skillA; w.skillA = -1; return skill(s, ev, c); }
-    if (w.skill2 && s.skill2 <= 0 && go) { w.skill2 = false; const c = w.skill2A; w.skill2A = -1; return skill2(s, ev, c); }
-    if (w.atk && s.cd <= 0 && go) { w.atk = false; const c = w.atkA; w.atkA = -1; basic(s, ev, c); }
-    const [dx, dy] = DIRS[s.dir] || [0, 0], v = a.move * (s.slow > 0 ? 0.6 : 1);
+    if (w.skill && s.skill <= 0 && go) { w.skill = false; const c = w.skillA; w.skillA = -1; skill(s, ev, c); if (!walks(s)) return; acted = true; }
+    if (!acted && w.skill2 && s.skill2 <= 0 && go) { w.skill2 = false; const c = w.skill2A; w.skill2A = -1; skill2(s, ev, c); if (!walks(s)) return; acted = true; }
+    if (!acted && w.atk && s.cd <= 0 && go) { w.atk = false; const c = w.atkA; w.atkA = -1; basic(s, ev, c); }
+    const [dx, dy] = dirVec(s.dir), v = a.move * (s.slow > 0 ? 0.6 : 1);
     // V13.229 묶임(덩굴): 제자리(돌아보기 · 공격은 된다). 얼음 장판: 미끄러진다(앞 걸음이 조금씩 남는다).
     let mx = s.root > 0 ? 0 : dx * v, my = s.root > 0 ? 0 : dy * v;
     if (s.slide > 0) { const k = SK2.icefield.slide; mx = s.sx * k + mx * (1 - k); my = s.sy * k + my * (1 - k); }
@@ -873,7 +918,7 @@ export function createArena({ seed, me, foe, foeLevel = 1, meAi = null, foeIdle 
       const [, c, a] = x, w = side.want, code = a == null ? -1 : a;
       if (c === INPUT.AI_ON) { S.ai[side.who] = 1; return; }
       if (c === INPUT.AI_OFF) { S.ai[side.who] = null; side.want = wantNone(); side.dir = 0; return; }
-      if (c <= 8) side.dir = c;
+      if (c <= 8 || c >= INPUT.DIR16) side.dir = c;
       else if (c === INPUT.ATK) { w.atk = true; w.atkA = code; }
       else if (c === INPUT.SKILL) { w.skill = true; w.skillA = code; }
       else if (c === INPUT.ULT) { w.ult = true; w.ultA = code; }
@@ -883,6 +928,7 @@ export function createArena({ seed, me, foe, foeLevel = 1, meAi = null, foeIdle 
       else if (c === INPUT.AIM_EASY) side.aimMode = 1;
       else if (c === INPUT.AIM_AUTO) side.aimMode = 2;
       else if (c === INPUT.AIM_FREE) side.aimMode = 0;
+      else if (c === INPUT.AIM_SMART) side.aimMode = 3;
     }
   }
   // 날아가는 공격 · 지진.

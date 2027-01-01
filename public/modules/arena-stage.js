@@ -942,7 +942,15 @@ export function createStage(field, host) {
     view.gx = clamp(view.gx, Math.min(view.x, lo + hw), Math.max(view.x, hi - hw)); view.gy = clamp(view.gy, Math.min(view.y, top + up), Math.max(view.y, bot - down));
   }
   // V13.240 조준 표시(예전 DOM .ar-aim): 바닥에 눕혀 그린다 — 화살표 · 부채꼴 · 원(놓일 자리). 방향은 규칙 방향 그대로.
+  // V13.288 겨누는 상대 발밑 얇은 고리 하나(사거리 안이면 또렷하게, 밖이면 흐린 점선). 누구인지는 arena.js가 규칙과 같은 함수로 정해 준다.
+  function drawMark(sc) {
+    const k = sc.mark; if (!k?.who || !alive(sc.cur[k.who])) return;
+    const at = placeOf(sc, k.who); ctx.save(); ctx.translate(at.x / 100 * GW, at.y / 100 * GH + 7); ctx.scale(1, VIEW.tilt);
+    ctx.globalAlpha = k.near ? .95 : .4; ctx.lineWidth = U * .32; ctx.strokeStyle = '#fde68a'; if (!k.near) ctx.setLineDash([U * 1.3, U * 1.1]);
+    ctx.beginPath(); ctx.arc(0, 0, BODY_U * U * 1.34, 0, TAU); ctx.stroke(); ctx.restore();
+  }
   function drawAim(sc) {
+    drawMark(sc);
     const a = sc.aim, v = sc.cur; if (!a || !alive(v.me)) return;
     const at = placeOf(sc, 'me'), x = at.x / 100 * GW, y = at.y / 100 * GH, u = U, ang = Math.atan2(a.ay, a.ax);
     ctx.save();

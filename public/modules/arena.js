@@ -7,7 +7,7 @@ import { playSound, unlockSound, soundOn, preloadSound } from './sound.js';
 import { arenaSound, arenaHitSound, ARENA_SFX_KEYS, METEOR_HIT } from './arena-sfx.js';
 import { coinShower, countUp } from './celebrate.js';
 import { ELEMENTS, fxLite } from './battle-fx.js';
-import { ARENA, BEATS, INPUT, ROLE, DIR16, SK2, ZONES_MAX, TREE, createArena, fighter, dirCode, aimCode, petTree, cleanTree, EL_SKILLS } from './arena-rules.js';
+import { ARENA, BEATS, INPUT, ROLE, DIR16, SK2, ZONES_MAX, TREE, createArena, fighter, dirCode, moveCode, aimCode, atkReach, smartPick, petTree, cleanTree, EL_SKILLS } from './arena-rules.js';
 import { ARENA_ART } from './arena-art.js';
 import { uiGroup, loadArt, artUrl, warmBitmap } from './arena-ui-art.js';
 import { openLive, liveClick, closeLive, keepReplay } from './arena-live.js';
@@ -54,8 +54,11 @@ const LITE_KEY = 'sumus-arena-lite', LITE_DAYS = 7;
 const HITSTOP = { atk: 40, skill: 70, skill2: 70, ult: 120 };
 const STATUS_POP = new Set(['burn', 'root', 'freeze', 'zap', 'stun', 'slow', 'poison', 'knock', 'pull']);
 const AIM_KEY = 'sumus-arena-aim';
-const AIM_MODES = [['free', '직접 조준', '움직이는 쪽 · 버튼 끌기'], ['easy', '쉬운 조준', '보정이 넓어요'], ['auto', '자동 조준', '늘 상대 쪽']];
-const DRAG_PX = 16;
+// V13.288 조준 두 가지. 기본: 이동은 이동, 공격 · 스킬은 톡 누르면 가까운 상대에게(버튼을 끌면 직접). 직접: 예전 방식(바라보는 쪽).
+//   저장은 대기실에서 버튼을 눌렀을 때만 하므로 'free'가 저장돼 있으면 본인이 고른 것이다. 저장이 없거나(예전 처음 값) 쉬운 · 자동이었으면 새 기본으로.
+const AIM_MODES = [['smart', '기본 조준', '톡 누르면 가까운 상대에게'], ['free', '직접 조준', '움직이는 쪽으로 나가요']];
+const loadAim = () => (load(AIM_KEY, '') === 'free' ? 'free' : 'smart');
+const DRAG_PX = 18, STICK_DEAD = 0.16, STICK_FOLLOW = 1.15;
 let R = null;
 // V13.232 (④단계) 여러 명 판: 화면 칸 'me' · 'foe' · 'o2' · 'o3'(펫 최대 4마리). 1:1은 예전처럼 'me' · 'foe'만.
 const SLOTS = () => R?.slotList || ['me', 'foe'];
@@ -108,7 +111,7 @@ export function openArena(A, exit, opts = {}) {
   const ready = readyPets(A).map(x => x.key);
   const saved = load(TEAM_KEY(), []).filter(k => ready.includes(k));
   R.team = (saved.length ? saved : ready).slice(0, ARENA.TEAM);
-  R.aim = AIM_MODES.some(m => m[0] === load(AIM_KEY, 'free')) ? load(AIM_KEY, 'free') : 'free';
+  R.aim = loadAim();
   // 스킬 ② 고르기: 서버에 기억한 것(R.view.s2) 위에 이 폰에서 방금 고른 것.
   R.picks = { ...(R.view?.s2 || {}), ...load(PICK_KEY(), {}) };
   R.trees = { ...(R.view?.tr || {}), ...load(TREE_KEY(), {}) };
@@ -358,8 +361,8 @@ function lobby(again = false, keep = false) {
     <details class="ar-card ar-help"${R.helpOpen ? ' open' : ''}>
       <summary><i aria-hidden="true">i</i>싸우는 방법 · 조준 방식<small>${esc(AIM_MODES.find(m => m[0] === R.aim)?.[1] || '')}</small></summary>
       <ol class="ar-rules">
-        <li><span>왼쪽 <em>조이스틱</em>으로 움직이면 그쪽을 바라봐요. <em>공격</em>은 바라보는 쪽으로!</span></li>
-        <li><span><em>스킬 · 필살기 버튼을 끌면</em> 원하는 쪽으로 조준, 톡 누르면 바라보는 쪽. 등 뒤 · 기절한 상대는 <em>치명타</em></span></li>
+        <li><span>왼쪽 아래 <em>아무 데나</em> 엄지를 대고 밀면 움직여요. <em>공격</em>은 ${R.aim === 'free' ? '움직이는 쪽으로!' : '톡 누르면 가까운 상대에게! 꾹 누르면 계속 공격해요'}</span></li>
+        <li><span><em>스킬 · 필살기 버튼을 끌면</em> 원하는 쪽으로 조준, 톡 누르면 ${R.aim === 'free' ? '바라보는 쪽' : '상대 쪽'}. 등 뒤 · 기절한 상대는 <em>치명타</em></span></li>
         <li><span>날아오는 공격은 <em>회피</em>로 피해요(잠깐 무적). 바닥에 빨간 표시가 뜨면 피하기!</span></li>
         <li><span>때리고 맞으면 <em>필살기 게이지</em>가 차요. 꽉 차면 필살기! 위험하면 <em>교체</em></span></li>
       </ol>
@@ -478,7 +481,8 @@ function field() {
     <p class="ar-note" id="ar-note" role="status" aria-live="polite"></p>
     <div class="ar-combo" id="ar-combo" aria-hidden="true"><b id="ar-combo-n"></b><small>콤보!</small></div>
     <div class="ar-pad fan" id="ar-pad">
-      <div class="ar-stick" id="ar-stick" aria-label="움직이기"><i id="ar-knob"></i></div>
+      <div class="ar-joyzone" id="ar-joyzone" aria-label="움직이기(아무 데나 대고 밀기)"></div>
+      <div class="ar-stick" id="ar-stick" aria-hidden="true"><i id="ar-knob"></i></div>
       <div class="ar-btns">
         <button type="button" class="ar-btn swap" data-btn="swap" aria-label="교체"><i class="ui"></i><b>🔄</b><small>교체</small>${CD('swap')}</button>
         <button type="button" class="ar-btn dodge" data-btn="dodge" aria-label="회피"><i class="ui"></i><b>💨</b><small>회피</small>${CD('dodge')}</button>
@@ -525,9 +529,10 @@ function play(r) {
   bindPad();
   R.prev = R.sim.view(); R.cur = R.prev;
   // 조준 방식(대기실에서 고른 것)은 첫 틱 조작으로 넣는다: 서버도 같은 조작 기록으로 다시 돌린다.
-  const mode = { easy: INPUT.AIM_EASY, auto: INPUT.AIM_AUTO }[R.aim];
+  //   V13.288 친구가 아직 예전 앱이면(R.live.narrow) 예전 코드만 쓴다: 늘 상대 쪽(17) · 8방향. 두 폰의 전투가 어긋나지 않게.
+  const mode = R.aim === 'free' ? 0 : R.live?.narrow ? INPUT.AIM_AUTO : INPUT.AIM_SMART;
   if (mode) { const x = [0, mode]; R.inputs.push(x); R.sim.push(x); }
-  Object.assign(R, { drag: null, numN: 0, finale: false });
+  Object.assign(R, { drag: null, numN: 0, finale: false, mark: null });
   for (const who of SLOTS()) { const el = $(`ar-hud-${who}`); if (el) el.innerHTML = hudHtml(who, who === 'me' ? '나' : R.names[who], R.cur[who].team); }
   // 쓰러짐 별 그림도 미리 받아 둔다. V13.235 효과 그림(그림 66) · 컷인 펫 그림도 판 시작 전에 디코드해 둔다.
   warmArt();
@@ -547,9 +552,9 @@ async function countIn() {
 
 // V13.238 무대에 넘기는 것: 지금 장면(앞 · 지금 틱 상태) · 팀 판별 · 저사양 · 품질이 바뀔 때.
 function stageHost() {
-  const scene = { slots: null, prev: null, cur: null, face: true, ally: who => isAlly(who), practice: false, coneRange: SK2.breath.range + ARENA.BODY, aim: null };
+  const scene = { slots: null, prev: null, cur: null, face: true, ally: who => isAlly(who), practice: false, coneRange: SK2.breath.range + ARENA.BODY, aim: null, mark: null };
   return {
-    scene: () => { if (!R?.cur || !R.prev) return null; scene.slots = SLOTS(); scene.prev = R.prev; scene.cur = R.cur; scene.practice = !!R.live?.practice; scene.aim = R.drag?.on ? R.aimView : null; return scene; },
+    scene: () => { if (!R?.cur || !R.prev) return null; scene.slots = SLOTS(); scene.prev = R.prev; scene.cur = R.cur; scene.practice = !!R.live?.practice; scene.aim = R.drag?.on ? R.aimView : null; scene.mark = R.mark; return scene; },
     // V13.240 바닥(꾸미기 경기장 이름 → 코드 바닥 색 · 그림 72 floor-<이름>)
     floor: () => curBg,
     // V13.240 렉 방지: 판 동안 뒤 배경 그림 층을 숨기고(바닥 층이 덮음), 판이 끝나 무대가 멈추면 되돌린다.
@@ -608,34 +613,44 @@ const liteOn = () => { const at = Number(pref(LITE_KEY, 0)); return at > 0 && Da
 function applyLite(tier = R?.stage?.tier ?? 3) { const on = tier <= 1; app()?.classList.toggle('ar-lite', on); fxLite(on); if (R) R.lite = on; }
 
 /* 조이스틱 · 버튼(누르는 순간 반응하도록 pointerdown) */
+// V13.288 떠다니는 조이스틱: 왼쪽 아래 넓은 자리(#ar-joyzone) 어디든 엄지가 닿은 곳이 중심. 멀리 끌면 중심이 따라오고, 떼면 제자리로.
+//   두 손가락 · 길게 누르기 · 가장자리 밀기가 아이폰 사파리의 확대 · 메뉴 · 뒤로 가기로 넘어가면 조작이 끊기므로(pointercancel) 판 화면의 터치는 기본 동작을 막는다.
 function bindPad() {
-  const stick = $('ar-stick'), pad = $('ar-pad');
-  if (!stick || !pad) return;
-  let id = null, cx = 0, cy = 0, rad = 50;
+  const stick = $('ar-stick'), pad = $('ar-pad'), zone = $('ar-joyzone'), play = $('ar-play');
+  if (!stick || !pad || !zone) return;
+  let id = null, cx = 0, cy = 0, hx = 0, hy = 0, rad = 50;
+  const base = () => { stick.style.transform = id == null ? '' : `translate(${(cx - hx).toFixed(1)}px, ${(cy - hy).toFixed(1)}px)`; };
   const move = e => {
-    const dx = (e.clientX - cx) / rad, dy = (e.clientY - cy) / rad, l = Math.sqrt(dx * dx + dy * dy), k = l > 1 ? 1 / l : 1;
-    R.dir = dirCode(dx, dy / (geo().tilt || 1), 0.28); // V13.240 바닥이 기울어 보이니 화면 세로를 규칙 세로로 바꿔 준다
-    drawStick(dx * k, dy * k);
+    let dx = (e.clientX - cx) / rad, dy = (e.clientY - cy) / rad, l = Math.sqrt(dx * dx + dy * dy);
+    if (l > STICK_FOLLOW) { const k = (l - STICK_FOLLOW) / l; cx += dx * k * rad; cy += dy * k * rad; dx -= dx * k; dy -= dy * k; l = STICK_FOLLOW; base(); }
+    const ry = dy / (geo().tilt || 1); // V13.240 바닥이 기울어 보이니 화면 세로를 규칙 세로로 바꿔 준다
+    R.dir = R.live?.narrow ? dirCode(dx, ry, STICK_DEAD) : moveCode(dx, ry, R.dir, STICK_DEAD);
+    const k = l > 1 ? 1 / l : 1; drawStick(dx * k, dy * k);
   };
-  stick.addEventListener('pointerdown', e => {
-    if (!R?.playing) return;
+  zone.addEventListener('pointerdown', e => {
+    if (!R?.playing || id != null) return;
     e.preventDefault(); unlockSound();
-    const b = stick.getBoundingClientRect(); cx = b.left + b.width / 2; cy = b.top + b.height / 2; rad = b.width * 0.42;
-    id = e.pointerId; try { stick.setPointerCapture(id); } catch {}
-    move(e);
+    const b = stick.getBoundingClientRect(); hx = b.left + b.width / 2; hy = b.top + b.height / 2; rad = b.width * 0.42; cx = e.clientX; cy = e.clientY;
+    id = e.pointerId; try { zone.setPointerCapture(id); } catch {}
+    stick.classList.add('on'); base(); move(e);
   });
-  stick.addEventListener('pointermove', e => { if (e.pointerId === id) move(e); });
-  const up = e => { if (e.pointerId !== id) return; id = null; R.dir = 0; drawStick(0, 0); };
-  stick.addEventListener('pointerup', up); stick.addEventListener('pointercancel', up);
-  // 스킬 · 필살기: 누른 채 끌면 조준(경기장에 화살표 · 부채꼴 · 원), 놓으면 나간다. 톡 누르면 바라보는 방향.
-  //   조준이 필요 없는 스킬(순간이동 · 폭발 · 함정 · 치유 · 지키기 · 강화)과 자동 조준은 누르는 순간 나간다.
+  zone.addEventListener('pointermove', e => { if (e.pointerId === id) move(e); });
+  const up = e => { if (e.pointerId !== id) return; id = null; if (R) R.dir = 0; stick.classList.remove('on'); base(); drawStick(0, 0); };
+  for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) zone.addEventListener(t, up);
+  // 스킬 · 필살기: 누른 채 끌면 조준(경기장에 화살표 · 부채꼴 · 원), 놓으면 나간다. 톡 누르면 상대 쪽(직접 조준이면 바라보는 방향).
+  //   조준이 필요 없는 스킬(순간이동 · 폭발 · 함정 · 치유 · 지키기 · 강화)은 누르는 순간 나간다.
+  //   V13.288 끌기는 손가락이 닿은 점부터 잰다(전에는 버튼 가운데부터라, 가장자리를 톡 눌러도 엉뚱한 쪽 조준이 되었다).
+  const held = new Map(); // 손가락 → 버튼(손가락마다 따로 떼어진다)
   pad.addEventListener('pointerdown', e => {
     const b = e.target.closest('[data-btn]'); if (!b) return;
     e.preventDefault(); unlockSound();
-    b.classList.add('down');
+    b.classList.add('down'); held.set(e.pointerId, b);
     try { b.setPointerCapture(e.pointerId); } catch {}
     const btn = b.dataset.btn;
-    if (R?.playing && R.aim !== 'auto' && aimShape(btn)) { const r = b.getBoundingClientRect(); R.drag = { id: e.pointerId, btn, x: r.left + r.width / 2, y: r.top + r.height / 2, code: -1, on: false }; return; }
+    if (R?.playing && !(R.live?.narrow && R.aim !== 'free') && aimShape(btn)) {
+      const d = R.drag; if (d) { hideAim(); press(d.btn, true, d.on ? d.code : -1); } // 앞 손가락이 누르던 스킬은 버리지 않고 바로
+      R.drag = { id: e.pointerId, btn, x: e.clientX, y: e.clientY, code: -1, on: false }; return;
+    }
     press(btn, true);
   });
   pad.addEventListener('pointermove', e => {
@@ -648,14 +663,24 @@ function bindPad() {
     d.on = true; if (d.code !== code) { d.code = code; drawAim(); }
   });
   const release = e => {
-    const b = e.target.closest('[data-btn]'); if (!b) return;
-    b.classList.remove('down');
-    if (b.dataset.btn === 'atk') press('atk', false);
+    const b = held.get(e.pointerId); if (!b) return;
+    held.delete(e.pointerId);
+    if (![...held.values()].includes(b)) { b.classList.remove('down'); if (b.dataset.btn === 'atk') press('atk', false); }
     const d = R?.drag;
     if (d && d.id === e.pointerId) { R.drag = null; hideAim(); if (e.type === 'pointerup') press(d.btn, true, d.on ? d.code : -1); }
   };
-  pad.addEventListener('pointerup', release); pad.addEventListener('pointercancel', release);
+  for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) pad.addEventListener(t, release);
   pad.addEventListener('contextmenu', e => e.preventDefault());
+  // 누르는 글자 · 버튼(이모트 등 data-ar)은 그대로 눌리게 두고, 나머지 터치의 확대 · 스크롤 · 길게 누르기 메뉴만 막는다.
+  play?.addEventListener('touchstart', e => { if (e.cancelable && !e.target.closest?.('[data-ar]')) e.preventDefault(); }, { passive: false });
+  for (const t of ['gesturestart', 'gesturechange']) play?.addEventListener(t, e => e.preventDefault(), { passive: false });
+}
+// V13.288 겨누는 상대(발밑 얇은 표시 하나): 규칙과 같은 함수로 고른다. 틱마다 한 번.
+function aimMark() {
+  const m = R.cur.me, f = R.teams.me[m.idx];
+  if (R.aim === 'free' || R.live?.replay || !f || m.enter > 0 || m.out >= 0) return null;
+  const t = smartPick(m, SLOTS().filter(w => w !== 'me' && !isAlly(w)).map(w => R.cur[w]).filter(o => o && o.enter <= 0 && !(o.out >= 0) && o.team[o.idx]?.cur > 0), atkReach(f));
+  return t && { who: SLOTS().find(w => R.cur[w] === t.o), near: t.near };
 }
 // 이 버튼은 조준할 수 있나: 'arrow' 화살표 · 'fan' 부채꼴 · 'circle' 원, 조준이 필요 없으면 null.
 function aimShape(btn) {
@@ -794,7 +819,7 @@ function tickOnce(show) {
   for (const c of q) if (R.inputs.length < ARENA.INPUT_MAX - 2) add(c);
   R.prev = R.cur;
   const ev = R.sim.step();
-  R.cur = R.sim.view();
+  R.cur = R.sim.view(); R.mark = aimMark();
   for (const e of ev) onEvent(e, show);
 }
 function onEvent(e, show) {
