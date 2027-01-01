@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>② 놀이터 구역 — SUMUS 섬 지도 시안</title>
+<link rel="stylesheet" href="mock.css">
+<style>
+  .scene { position: absolute; left: 0; top: 0; width: 390px; height: 300px; }
+  .pet { position: absolute; z-index: 3; filter: drop-shadow(0 3px 0 rgba(43,33,64,.25)); animation: hop 2s ease-in-out infinite; will-change: transform; }
+  @keyframes hop { 0%, 100% { transform: translateY(0) } 40% { transform: translateY(-7px) } }
+  .back { position: absolute; z-index: 21; left: 12px; top: 76px; height: 36px; padding: 0 14px 0 10px; border-radius: 999px; background: var(--paper); font-size: 15px; display: flex; align-items: center; gap: 4px; }
+  .back svg { width: 18px; height: 18px; fill: none; stroke: var(--ink); stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
+  .sheet { position: absolute; z-index: 4; left: 0; right: 0; top: 268px; bottom: 76px; padding: 26px 16px 20px; overflow: hidden; }
+  .sheet::before { content: ''; position: absolute; left: 0; right: 0; top: -12px; height: 16px; background: radial-gradient(circle at 10px 16px, var(--paper) 10px, transparent 10.5px) 0 0 / 20px 16px repeat-x; }
+  .sheet-edge { position: absolute; z-index: 4; left: 0; right: 0; top: 256px; height: 16px; background: radial-gradient(circle at 10px 16px, var(--ink) 11.5px, transparent 12px) 0 0 / 20px 16px repeat-x; }
+  h1 { position: relative; display: inline-block; margin: 0 0 4px; font-weight: 400; font-size: 30px; line-height: 1.1; padding: 0 10px; }
+  h1 svg { position: absolute; left: -12px; top: -9px; width: calc(100% + 24px); height: calc(100% + 18px); overflow: visible; }
+  h1 svg path { stroke-dasharray: 420; stroke-dashoffset: 420; animation: draw .7s .25s ease-out forwards; }
+  @keyframes draw { to { stroke-dashoffset: 0 } }
+  .lead { margin: 6px 0 14px; font: 15px/1.4 system-ui, 'Pretendard', sans-serif; color: var(--ink-soft); }
+  .lead b { color: var(--blue); font-weight: 700; }
+  .meta { position: absolute; right: 16px; top: 30px; display: flex; gap: 6px; }
+  .chip { height: 28px; padding: 0 10px; border-radius: 999px; background: #fff; border: var(--line-s) solid var(--ink); display: flex; align-items: center; gap: 4px; font-size: 13px; }
+  .chip img { width: 20px; }
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px 12px; }
+  .card { display: block; text-align: left; border-radius: var(--r-m); background: #fff; overflow: hidden; animation: enter .4s cubic-bezier(.2,.8,.2,1) both; }
+  .card:nth-child(2) { animation-delay: .06s } .card:nth-child(3) { animation-delay: .12s } .card:nth-child(4) { animation-delay: .18s }
+  .card .pic { position: relative; height: 96px; background: #ccc center / cover; border-bottom: var(--line) solid var(--ink); }
+  .card .bar { position: absolute; left: 6px; right: 6px; bottom: 6px; height: 24px; border-radius: 8px; background: rgba(23,18,46,.88); color: #fff; display: flex; align-items: center; justify-content: space-between; padding: 0 8px; font-size: 12px; overflow: hidden; }
+  .card .bar i { position: absolute; left: 0; bottom: 0; height: 3px; background: var(--yellow); font-style: normal; }
+  .card .bar .lv { color: var(--yellow); }
+  .card .name { display: flex; align-items: center; justify-content: space-between; padding: 7px 10px 8px; font-size: 16px; }
+  .card .name small { font-size: 11px; color: var(--ink-soft); }
+  .card .up { position: absolute; top: 6px; left: 6px; background: var(--coral); color: #fff; border: 2px solid var(--ink); border-radius: 6px; font-size: 11px; padding: 0 5px; transform: rotate(-6deg); }
+</style></head>
+<body><div class="phone">
+  <img class="scene" src="art/zone-playground.svg" alt="놀이터 구역">
+  <img class="pet" src="../../public/assets/pets/fox-2-happy.webp" style="left:150px;top:176px;width:86px" alt="">
+  <img class="pet" src="../../public/assets/pets/hamster-2-cheer.webp" style="left:222px;top:196px;width:66px;animation-delay:-.7s" alt="">
+  <img class="pet" src="../../public/assets/pets/penguin-2-happy.webp" style="left:16px;top:196px;width:64px;animation-delay:-1.3s" alt="">
+
+  <header class="topbar">
+    <div class="res"><img src="../../public/assets/ui/streak.webp" alt=""><span class="num">12</span><small>일 연속</small></div>
+    <div class="me"><span class="face"><img src="../../public/assets/pets/cat-2-happy.webp" alt=""></span><span class="me-lv">Lv.7</span></div>
+    <div class="res" style="justify-self:end"><img src="../../public/assets/ui/coin.webp" alt=""><span class="num">1,950</span></div>
+    <div class="bell"><img src="../../public/assets/ui/bell.webp" alt=""><span class="dot"></span></div>
+  </header>
+  <button class="back chunky" data-href="01-home.html"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg>섬 지도</button>
+
+  <div class="sheet-edge"></div>
+  <section class="sheet paper-grid">
+    <h1>놀이터<svg viewBox="0 0 120 50" preserveAspectRatio="none"><path d="M10 28 C6 10 50 2 82 6 C112 10 118 30 100 40 C76 52 24 50 12 38 C2 30 4 18 18 10" fill="none" stroke="#ff6b6b" stroke-width="3" stroke-linecap="round"/></svg></h1>
+    <div class="meta"><span class="chip">오늘 남은 판 <b class="num">4</b></span></div>
+    <p class="lead">공부로 모은 코인으로 쉬어 가는 곳. <b>최고 기록</b>을 넘기면 단계가 올라요.</p>
+    <div class="grid">
+      <button class="card chunky" id="c-match" data-href="03-list.html"><div class="pic" style="background-image:url(../../public/assets/match/entry.webp)"><span class="bar"><span class="lv">단계 4</span><span class="num">최고 18.4초</span><i style="width:62%"></i></span></div><div class="name">짝 맞추기<small>기억</small></div></button>
+      <button class="card chunky"><div class="pic" style="background-image:url(../../public/assets/claw/entry.webp)"><span class="up">UP</span><span class="bar"><span class="lv">단계 2</span><span class="num">인형 7개</span><i style="width:30%"></i></span></div><div class="name">인형뽑기<small>손감각</small></div></button>
+      <button class="card chunky"><div class="pic" style="background-image:url(../../public/assets/timing/entry.webp)"><span class="bar"><span class="lv">단계 3</span><span class="num">최고 ±0.04</span><i style="width:48%"></i></span></div><div class="name">10초 맞추기<small>집중</small></div></button>
+      <button class="card chunky"><div class="pic" style="background-image:url(../../public/assets/runner/entry.webp)"><span class="bar"><span class="lv">단판</span><span class="num">최고 2,340m</span><i style="width:74%"></i></span></div><div class="name">펫 대행진<small>순발력</small></div></button>
+      <button class="card chunky"><div class="pic" style="background-image:url(../../public/assets/fishing/bg-entry.webp)"><span class="bar"><span class="lv">단계 1</span><span class="num">도감 12/40</span><i style="width:20%"></i></span></div><div class="name">낚시<small>수집</small></div></button>
+      <button class="card chunky"><div class="pic" style="background-image:url(../../public/assets/hunt/entry.webp)"><span class="bar"><span class="lv">단계 2</span><span class="num">최고 9,100</span><i style="width:40%"></i></span></div><div class="name">보물 사냥<small>운 · 눈치</small></div></button>
+    </div>
+  </section>
+  <p class="mock-note top" style="top:248px">임시 그림 — 그림 주문서로 교체</p>
+</div>
+<script type="module">import { mountNav } from './nav.js'; mountNav('home');</script>
+</body></html>
