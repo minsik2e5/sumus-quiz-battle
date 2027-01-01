@@ -61,7 +61,7 @@ const players = new Map(), turnT = new Map(), fx = [], trail = []; let lamps = [
 const nm = (id) => (HK.roster.get(id) || {}).name || '친구';
 
 HK.init({
-  kind: 'zb', no: 11, title: '좀비 섬 (맛보기)', emoji: '🧟', cfgKey: 'sumus-zb:cfg', defaults: { time: 75, rounds: 3 },
+  kind: 'zb', no: 13, title: '좀비 섬 (맛보기)', emoji: '🧟', cfgKey: 'sumus-zb:cfg', defaults: { time: 75, rounds: 3 },
   settings: [{ k: 'rounds', label: '판 수', opts: [[1, '1판'], [2, '2판'], [3, '3판']] }, { k: 'time', label: '한 판', opts: [[60, '1분'], [75, '1분 15초'], [90, '1분 30초']] }],
   summary: (c) => `${c.rounds}판 · ${mmss(c.time)}`,
   how: '① 처음 10초는 <b>누가 좀비인지</b> 그 사람 폰에만 보여요<br>② 사람은 <b>등불 5개</b>를 켜면 배가 와요. 배를 타면 탈출!<br>③ 좀비에게 닿으면 <b>나도 좀비</b>가 되어 친구를 쫓아요',

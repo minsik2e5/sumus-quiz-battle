@@ -12,12 +12,13 @@ html body .b{display:flex;flex-direction:column;gap:1em;width:100%;max-width:116
 .need{display:none;padding:.6em 1em;border-radius:1em;background:#ffe9ee;color:#b3203f;font-weight:800;text-align:center}.need.on{display:block}.need.on:has(+ .resume.on){display:none}
 .resume{display:none;align-items:center;gap:1em;padding:.55em .8em .55em 1.3em;border-radius:1.2em;font-weight:800;font-size:1.1em}.resume.on{display:flex}.resume span{flex:1}
 /* 게임 고르기: 두 줄, 게임이 늘면 칸이 좁아지며 그대로 두 줄 */
-.pick{flex:1 1 0;min-height:10.5em;max-height:24em;display:grid;grid-template-columns:repeat(var(--n,5),minmax(0,1fr));grid-auto-rows:1fr;gap:.85em}
+.pick{flex:1 1 0;min-height:10.5em;max-height:24em;display:grid;grid-template-columns:repeat(var(--n,5),minmax(0,1fr));grid-auto-rows:1fr;gap:1.05em .85em}
 .pick button{position:relative;min-width:0;min-height:0;border:0;border-radius:1.5em;padding:0;overflow:hidden;cursor:pointer;font:inherit;background:linear-gradient(#9be7f5,#5fc8ea);box-shadow:0 0 0 .3em #fff,0 .62em 0 .1em var(--c-lip),0 1.4em 1.8em -.8em rgba(0,50,90,.55);transition:transform .12s}
 .pick img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;pointer-events:none}
 .pick button::after{content:'';position:absolute;inset:50% 0 0;background:linear-gradient(transparent,rgba(30,20,50,.34));pointer-events:none}
 .pick b{position:absolute;left:.5em;bottom:.3em;z-index:1;font:400 1.62em/1.2 var(--f-disp);color:#fff;-webkit-text-stroke:.24em #3A3046;paint-order:stroke fill;white-space:nowrap;pointer-events:none}
 .pick i{position:absolute;left:.5em;top:.45em;z-index:1;min-width:1.75em;height:1.75em;padding:0 .4em;border-radius:99px;display:grid;place-items:center;background:#fff;color:var(--c-ink);font:400 1.08em/1 var(--f-disp);pointer-events:none}
+.pick s{position:absolute;right:.6em;top:.55em;z-index:1;padding:.3em .75em;border-radius:99px;background:#ffd23e;color:#3A3046;font:400 .95em/1.2 var(--f-disp);text-decoration:none;pointer-events:none}.pick button.on s{display:none}
 .pick em{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);font-style:normal;font-size:3.4em;pointer-events:none}
 .beta button{border:0;cursor:pointer;font:800 1em/1 inherit;font-family:inherit;padding:.75em 1.15em;border-radius:99px;background:#fff;color:var(--c-ink);box-shadow:0 .28em 0 var(--c-lip);white-space:nowrap}
 .beta button b{color:#7c4fd0}
@@ -167,7 +168,7 @@ document.querySelector('.cols').insertAdjacentHTML('beforeend', NEW.map(g => `<s
 const pic = (g) => `<img src="/img/home/${g.id}.webp" alt="" onerror="this.outerHTML='<em>${g.emoji || '🎮'}</em>'">`;
 const MAIN = GAMES.filter(g => !g.beta), BETA = GAMES.filter(g => g.beta);
 document.getElementById('first').style.setProperty('--n', Math.ceil(MAIN.length / 2));
-document.getElementById('first').innerHTML = MAIN.map(g => `<button data-v="${g.id}">${pic(g)}<i>${g.no}</i><b>${escH(g.label)}</b></button>`).join('');
+document.getElementById('first').innerHTML = MAIN.map(g => `<button data-v="${g.id}">${pic(g)}<i>${g.no}</i>${g.fresh ? '<s>새 게임</s>' : ''}<b>${escH(g.label)}</b></button>`).join('');
 document.getElementById('beta').innerHTML = BETA.map(g => `<button data-v="${g.id}">맛보기 <b>${g.emoji} ${escH(g.label)}</b></button>`).join('');   // 시험판은 머리 줄의 작은 버튼으로
 for (const g of GAMES) { // 설정 칸 왼쪽의 큰 그림 + 제목 + 한 줄 소개
   let p = document.querySelector(`.part[data-g="${g.id}"]`);

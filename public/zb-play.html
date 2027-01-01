@@ -59,7 +59,7 @@ let hidden = false, lamps = [], endAt = 0, revealAt = 0, boat = null, myPt = 0, 
 const P = () => PK.phase, R = () => P().R || 1.87, hunt = () => P().phase === 'play' && P().sub === 'hunt';
 
 PK.init({
-  kind: 'zb', no: 11, title: '좀비 섬 (맛보기)', emoji: '🧟', bg: 'mg', warm: ['idle', 'happy', 'wow', 'sad'], goText: '숨어라!',
+  kind: 'zb', no: 13, title: '좀비 섬 (맛보기)', emoji: '🧟', bg: 'mg', warm: ['idle', 'happy', 'wow', 'sad'], goText: '숨어라!',
   onJoined: () => { resize(); render(); },
   onPhase: (p, prev) => {
     const now = performance.now(); endAt = now + (p.left || 0); revealAt = now + (p.revealIn || 0);

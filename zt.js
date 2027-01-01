@@ -1,4 +1,4 @@
-// 좀비 동네 (시험판) — 서버. 숫자·자리는 public/zt-map.js, 두 게임 공용 틀은 town-game.js, 화면과 주고받는 말은 docs/zt-protocol.md
+// PART 11 좀비 동네 — 서버. 숫자·자리는 public/zt-map.js, 두 게임 공용 틀은 town-game.js, 화면과 주고받는 말은 docs/zt-protocol.md
 // 한 판: 숨은 좀비(10초, 좀비 폰만 앎) → 정체 공개 → 추격. 사람은 정전된 동네의 스위치(늘 두 곳이 열림)를 정한 수만큼 켜면 막차가 오고, 타면 탈출.
 // 좀비에게 닿으면 1.5초 뒤 좀비가 됨. 사람이 줄면 켤 스위치도 줄고, 해독제로 좀비 친구를 되돌릴 수 있음. 시간이 다 되거나 동네에 사람이 없으면 판 끝. (둥근 섬에서 하는 것은 zb.js)
 // 숨은 좀비가 새지 않게: 공개 전에는 명단·단계·위치 어디에도 표시가 없고, 그 사람 폰에만 'zt:me' 로 알림
@@ -218,7 +218,7 @@ module.exports = function createZT(ctx) {
   const snap = (r, now) => B.snap(r, now, flag(r.g, now), r.g.pw.map(v => Math.round(v * 100)));
 
   const game = makeGame(ctx, {
-    kind: 'zt', name: '좀비 동네 (맛보기)', readyMs: 3600,
+    kind: 'zt', name: '좀비 동네', readyMs: 3600,
     cfg(c) { const t = +c.time, n = +c.rounds; return { time: [150, 180, 210].includes(t) ? t : 180, rounds: [1, 2, 3].includes(n) ? n : 2, tut: B.tut.cfg(c.tut) }; },
     label: (res) => `${res.rounds}판`,
     initPlayer(r, p, late) {

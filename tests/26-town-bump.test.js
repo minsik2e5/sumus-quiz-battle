@@ -33,4 +33,15 @@ module.exports = [
     for (const k of Object.keys(O.grid)) assert.deepEqual(N.grid[k], O.grid[k], '벽 지도가 다름: ' + k); for (const k of ['U', 'O', 'tour', 'paths']) assert.deepEqual(N[k], O[k], k + ' 가 다름');
   } },
   { name: '잡기 점수: 적은 반은 10점, 많은 반은 15점, 줄어드는 곳 없음', async fn() { let last = 0; for (let n = 3; n <= 40; n++) { const p = C.catchPt(n); assert.ok(p >= last && Number.isInteger(p)); last = p; } assert.equal(C.catchPt(4), 10); assert.equal(C.catchPt(8), 10); assert.equal(C.catchPt(18), 15); assert.equal(C.catchPt(40), 15); } },
+  { name: '부딪히면 흔들리는 고깔·입간판: 두 동네에 같은 목록, 막힌 자리 위에 있고, 밀린 쪽으로 기울었다 스스로 서며, 지나가는 먼 사람에게는 안 흔들림', async fn() {
+    const { sways, KIND, MAX } = await import('../public/town-sway.js'), old = require('../public' + T.OLD + 'town.json').sway, W = T.world(META), S = sways(META.sway); assert.deepEqual(old, META.sway); assert.ok(META.sway.length > 50 && META.sway.every(q => q.length === 7 && KIND[q[0]] && q[5] < 2));
+    for (const p of S.all) assert.ok(W.hit ? W.hit(p.x, p.z) : W.wall(p.x, p.z), '벽이 없는 자리에 흔들리는 물건 ' + [p.x, p.z]);
+    for (const k of [0, 1, 2]) for (const side of [0, 1]) {   // 앞에서, 옆에서 걸어와 물건 겉에서 멈춤
+      const p = S.all.find(q => q.k === k), a = side ? [p.c, -p.s] : [p.s, p.c], far = (side ? p.w : p.d) + .2, w = { id: 'a', x: p.x + a[0] * 2, z: p.z + a[1] * 2 }, by = { id: 'b', x: p.x + a[0] * 2, z: p.z + a[1] * 2 }; let top = 0, way = 0; S.live.clear(); p.hit.clear();
+      for (let t = 0; t < 1.2; t += 1 / 30) { by.x += 3.5 / 30 * a[1]; by.z -= 3.5 / 30 * a[0]; S.step([by], p.x, p.z, 1 / 30); } assert.ok(!S.live.has(p), '멀리 지나갔는데 흔들림');
+      for (let t = 0; t < 1.5; t += 1 / 30) { const d = Math.hypot(w.x - p.x, w.z - p.z); if (d > far) { w.x -= a[0] * 3.5 / 30; w.z -= a[1] * 3.5 / 30; } S.step([w], p.x, p.z, 1 / 30); const l = Math.hypot(p.ax, p.az); if (l > top) { top = l; way = -(p.ax * a[0] + p.az * a[1]) / l; } }
+      assert.ok(top > .04 && top <= KIND[k].max + .001 && way > .9, `${k}번 물건: 기운 각 ${top.toFixed(2)}, 방향 ${way.toFixed(2)}`); for (let t = 0; t < 3; t += 1 / 30) S.step([], p.x, p.z, 1 / 30); assert.ok(!S.live.size && !p.ax && !S.n, k + '번 물건이 안 멈춤');
+    }
+    const many = S.all.filter(q => q.k).slice(0, 12).map((q, i) => ({ id: i, x: q.x + .3, z: q.z })); S.step(many, 0, 0, .03, 999); for (const w of many) w.x -= .1; S.step(many, 0, 0, .03, 999); assert.ok(S.live.size > MAX && S.n === MAX, '한 번에 그리는 수 ' + S.n);
+  } },
 ];

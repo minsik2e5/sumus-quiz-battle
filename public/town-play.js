@@ -138,7 +138,7 @@ export function townPlay(G) {
   function people() { if (!E) return; const ids = new Set(PK.roster.keys()); ids.add(my()); for (const [id, q] of PK.roster) { const w = E.person(id, { name: q.name, spec: id === my() ? PK.av : AV.of(q), me: id === my() }); if (w) w.noTag = false; } if (PK.me && !E.who.has(my())) E.person(my(), { name: PK.me.name, spec: PK.av, me: true }); for (const id of [...E.who.keys()]) if (!ids.has(id) && String(id)[0] !== '~') E.drop(id); }
   async function boot() {
     lv = Q.has('lv') ? clamp(+Q.get('lv'), 0, 2) | 0 : gfx === 'auto' ? best() : +gfx;
-    try { if (Q.get('flat')) throw new Error('flat'); E = await openTown($('#gl'), { dir: DIR, at: [START.x, START.z], max: 64, step: (p) => { if (loadP < 1) { loadP = Math.min(.97, p); bar(); } } }); M = E.M; X = E.game(); E.level(lv); E.R.domElement.addEventListener('webglcontextlost', (e) => { e.preventDefault(); toFlat('폰이 힘들어해서 지도 화면으로 바꿨어요'); }); size(); }
+    try { if (Q.get('flat')) throw new Error('flat'); E = await openTown($('#gl'), { dir: DIR, at: [START.x, START.z], max: 64, step: (p) => { if (loadP < 1) { loadP = Math.min(.97, p); bar(); } } }); M = E.M; X = E.game(); E.level(lv); if (E.sway) E.sway.on = (p, w, f) => { if (w.me && f > .45 && P().phase === 'play') { K.snd('tock'); PK.buzz(8); } }; E.R.domElement.addEventListener('webglcontextlost', (e) => { e.preventDefault(); toFlat('폰이 힘들어해서 지도 화면으로 바꿨어요'); }); size(); }
     catch (e) { console.warn('3D', e.message); if (e.message !== 'flat' && PK.report) PK.report('3d: ' + e.message); try { M = M || await (await fetch(DIR + 'town.json')).json(); } catch (_) { loadP = -1; render(); return; } E = X = null; flat = true; }
     W = TW.world(M); pic = mapPic(M, 1); if (flat) toFlat(); loadP = 1; loadedAt = now(); if (me.ready) me.yaw = cy = face(); people(); lobbyCam(); place(); G.loaded && G.loaded(K); ask('loaded'); render();
   }
@@ -198,7 +198,7 @@ export function townPlay(G) {
     const dg = clamp(h.danger || 0, 0, 1), e = $('#edge'); e.classList.toggle('z', z); e.style.opacity = z ? .3 : dg * (.62 + .38 * Math.sin(T * (6 + dg * 9))); K.danger = dg;   // 쫓는 쪽이 가까우면 가장자리가 붉어지고 두근두근
     if (dg > .05 && t > beat) { beat = t + 900 - dg * 560; if (!K.snd('heart', dg)) { PK.tone(62, .13, 'sine', .3); PK.tone(52, .15, 'sine', .26, .15); } if (dg > .6) PK.buzz(18); }
   }
-  const chip = () => { const p = P(), ph = p.phase; return (ph === 'play' && !tut.on) || ph === 'break' ? `${p.round} / ${p.rounds}판` : tut.on ? '연습' : '맛보기'; };
+  const chip = () => { const p = P(), ph = p.phase; return (ph === 'play' && !tut.on) || ph === 'break' ? `${p.round} / ${p.rounds}판` : tut.on ? '연습' : G.title; };
   const GN = [['auto', '자동'], ...LV.map((q, i) => [i, q.n])];
   function choose(k, v) { if (k === 'view') { view.set(v); render(); } if (k === 'gfx') setGfx(v); if (k === 'snd' && (v === '1') === PK.muted) $('#pkMute').click(); }
   SET = gear(box, { opened: () => $('#slow').classList.add('hidden'), head: () => `<b>${PK.esc((PK.me || {}).name || '')}</b><i>${chip()}</i>`, set: choose, rows: () => seg('view', '화면 방향', VIEWS, view.mode) + (flat ? '<div class="tv-row"><span>그래픽</span><em>이 폰은 지도 화면으로 해요</em></div>' : seg('gfx', '그래픽', GN, gfx)) + seg('snd', '소리', [[1, '켬'], [0, '끔']], PK.muted ? 0 : 1) });

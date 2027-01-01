@@ -8,7 +8,7 @@ const V = CR.V, J = CR.JAIL, now = () => performance.now(), mmss = (s) => `${Mat
 let Q = null, pw = 0, kn = 0, lastSpot = '', half = 0, hideAt = 0, jailO = null, yard = 0, yardT = 0, huntAt = 0; const seen = new Map(), held = new Map();   // held = 보석을 집은 때(오래 들고 있는 도둑을 먼저 비춤)
 
 const K = townHost({
-  kind: 'cr', no: 13, title: '경찰과 도둑 (맛보기)', emoji: '🚓', cfgKey: 'sumus-cr:cfg', defaults: { time: 180, rounds: 3 }, map: CR,
+  kind: 'cr', no: 12, title: '경찰과 도둑', emoji: '🚓', cfgKey: 'sumus-cr:cfg', defaults: { time: 180, rounds: 3 }, map: CR,
   settings: [{ k: 'rounds', label: '판 수', opts: [[1, '1판'], [2, '2판'], [3, '3판']] }, { k: 'time', label: '한 판', opts: [[150, '2분 30초'], [180, '3분'], [210, '3분 30초']] }, { k: 'size', label: '맵 크기', opts: [['auto', '자동'], ['wide', '넓게'], ['full', '전체']] }],
   summary: (c) => `${c.rounds}판 · ${mmss(c.time)}`,
   how: '① 도둑은 <b>보석</b> 곁에 가만히 서서 집고 <b>⛺ 아지트</b>로 날라요. 목표를 채우면 도둑 승리!<br>② 경찰은 도둑에게 <b>닿으면</b> 잡아요. 잡힌 도둑은 <b>시계탑 감옥</b>으로!<br>③ 감옥 문 앞에서 버티면 <b>친구 3명</b>이 풀려나요. 경찰은 판마다 새로 뽑아요',
@@ -64,7 +64,7 @@ const K = townHost({
   draw(X, p, t, T, dt) { if (!ready() || Q.hold) return; for (const [id, w] of K.E.who) { const e = K.S.map.get(id); w.jailed = !!e && !!(e.f & 512); } const live = p.phase === 'play' && p.sub !== 'tut'; Q.draw(t, T, dt, { pw: live ? pw : 0, kn, n: (p.n || {}).j || 0, side: '', labels: false, lamp: 1 }); },
 
   sum(p) { const s = p.sum, r = s.win === 'r'; return `<h2>${r ? '🦹 도둑 승리!' : '🚓 경찰 승리!'}</h2><p>${s.why === 'goal' ? `보석 ${s.got}개를 모두 아지트로 날랐어요` : s.why === 'all' ? '도둑을 모두 잡았어요!' : s.why === 'left' ? '도둑이 모두 나갔어요' : `시간 끝! 보석 ${s.got} / ${s.goal}개`}</p><p>${r ? `끝까지 안 잡힌 도둑 ${s.free.length}명` : `경찰 ${K.names(s.cops, 4)}`}</p><div class="t">${s.top.map((x, i) => `<div>${K.esc(K.nm(x.id))}<small>${i ? '' : '이번 판 최고 '}+${x.pt}점</small></div>`).join('')}</div>`; },
-  end(r) { const rk = r.ranking || []; return { badge: '맛보기 · 경찰과 도둑', title: rk[0] ? `🚓 ${rk[0].name} 우승!` : '경찰과 도둑 끝!', ask: '🚓 선부동의 주인공은', subtitle: `${r.rounds}판 점수를 더한 순서`, ranking: rk.map(x => ({ id: x.id, name: x.name, color: x.color, av: x.av, main: `${x.score}점`, stats: [`보석 ${x.jewels}개`, `구출 ${x.saves}명`, `잡기 ${x.catches}명`] })) }; },
+  end(r) { const rk = r.ranking || []; return { badge: 'PART 12 · 경찰과 도둑', title: rk[0] ? `🚓 ${rk[0].name} 우승!` : '경찰과 도둑 끝!', ask: '🚓 선부동의 주인공은', subtitle: `${r.rounds}판 점수를 더한 순서`, ranking: rk.map(x => ({ id: x.id, name: x.name, color: x.color, av: x.av, main: `${x.score}점`, stats: [`보석 ${x.jewels}개`, `구출 ${x.saves}명`, `잡기 ${x.catches}명`] })) }; },
 });
 const cops = () => [...K.S.map].filter(([, e]) => e.f & 8).map(([id]) => id);
 /** 감옥 장면: 카메라를 문 바깥에 세워 시계탑이 문 뒤로 보이게(가운데를 보면 시계탑이 가려져 뚫림). L = 문 앞에 있는 사람들 → 가장 가까운 문 */

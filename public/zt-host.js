@@ -11,7 +11,7 @@ const AW = [['bite', '🧟 잡기왕', '명'], ['lamp', '💡 스위치왕', '�
 try { const k = 'sumus-zt:cfg', c = JSON.parse(localStorage.getItem(k) || 'null'); if (c && ![150, 180, 210].includes(+c.time)) { c.time = 180; localStorage.setItem(k, JSON.stringify(c)); } } catch (e) { }
 
 const K = townHost({
-  kind: 'zt', no: 12, title: '좀비 동네 (맛보기)', emoji: '🚌', cfgKey: 'sumus-zt:cfg', defaults: { time: 180, rounds: 2 }, map: ZT,
+  kind: 'zt', no: 11, title: '좀비 동네', emoji: '🚌', cfgKey: 'sumus-zt:cfg', defaults: { time: 180, rounds: 2 }, map: ZT,
   settings: [{ k: 'rounds', label: '판 수', opts: [[1, '1판'], [2, '2판'], [3, '3판']] }, { k: 'time', label: '한 판', opts: [[150, '2분 30초'], [180, '3분'], [210, '3분 30초']] }],
   summary: (c) => `${c.rounds}판 · ${mmss(c.time)}`,
   how: '① 처음 10초는 <b>누가 좀비인지</b> 그 사람 폰에만 보여요<br>② 사람은 <b>스위치 앞에 가만히</b> 서서 불을 켜요. 다 켜면 막차! 타면 탈출!<br>③ 좀비에게 닿으면 <b>나도 좀비</b>. 환한 곳에서는 좀비가 느려요<br>④ <b>해독제</b>를 주우면 좀비 친구를 되돌리고, <b>음료</b>는 잠깐 빨라져요',
@@ -77,6 +77,6 @@ const K = townHost({
     ${L.length ? `<div class="t aw">${L.map(([k, n, u]) => `<div><i>${n}</i>${K.esc(K.nm(b[k][0]))}<small>${b[k][1]}${u}</small></div>`).join('')}</div>` : ''}
     <div class="t">${s.top.map((x, i) => `<div>${K.esc(K.nm(x.id))}<small>${i ? '' : '이번 판 최고 '}+${x.pt}점</small></div>`).join('')}</div>${s.king && p.round < p.rounds ? `<p class="kg">👑 다음 판에 좀비가 되면 <b>왕좀비</b>: ${K.esc(K.nm(s.king))}</p>` : ''}`;
   },
-  end(r) { const rk = r.ranking || []; return { badge: '맛보기 · 좀비 동네', title: rk[0] ? `🧟 ${rk[0].name} 우승!` : '좀비 동네 끝!', ask: '🧟 좀비 동네의 주인공은', subtitle: `${r.rounds}판 점수를 더한 순서`, ranking: rk.map(x => ({ id: x.id, name: x.name, color: x.color, av: x.av, main: `${x.score}점`, stats: [`탈출 ${x.escs}번`, `잡기 ${x.bites}명`, `스위치 ${x.lamps}개`, ...(x.cures ? [`구조 ${x.cures}명`] : [])] })) }; },
+  end(r) { const rk = r.ranking || []; return { badge: 'PART 11 · 좀비 동네', title: rk[0] ? `🧟 ${rk[0].name} 우승!` : '좀비 동네 끝!', ask: '🧟 좀비 동네의 주인공은', subtitle: `${r.rounds}판 점수를 더한 순서`, ranking: rk.map(x => ({ id: x.id, name: x.name, color: x.color, av: x.av, main: `${x.score}점`, stats: [`탈출 ${x.escs}번`, `잡기 ${x.bites}명`, `스위치 ${x.lamps}개`, ...(x.cures ? [`구조 ${x.cures}명`] : [])] })) }; },
 });
 const change = (id, t) => { turnT.set(id, t); K.fx(id, 'turn', 1500); };

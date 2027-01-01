@@ -1,6 +1,6 @@
-# 경찰과 도둑 (3D 선부동을 걷는 맛보기) `/cr` · `/crp`
+# 경찰과 도둑 (3D 선부동을 걷는 게임) `/cr` · `/crp`
 
-시험판(`games.js` 의 `beta: true`)이라 홈 타일에는 없고 머리 줄 「맛보기」에서 고른다. 공용 약속은 `docs/town-games.md`, 방·입장·결과 단계는 `docs/minigame-protocol.md`.
+PART 12. 홈 타일에서 고른다(`games.js` 의 `fresh: true` = 「새 게임」 표시). 공용 약속은 `docs/town-games.md`, 방·입장·결과 단계는 `docs/minigame-protocol.md`.
 
 파일: 서버 `cr.js` · 숫자와 자리 `public/cr-map.js`(CR, 서버·폰·빔이 같이 씀) · 물건 `public/cr-3d.js` · 화면 `public/cr-play.*`, `public/cr-host.*` · 테스트 `tests/23-cr.test.js`(`ONE=1` 로 하나만) · 균형 `tools/sian/cr/human/`(사람처럼 뛰는 봇, 목표는 이것으로 맞춤) · `tools/sian/cr/balance.js`(게임 봇끼리)
 

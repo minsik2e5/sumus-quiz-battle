@@ -1,4 +1,4 @@
-// 경찰과 도둑 (3D 선부동을 걷는 맛보기 = 시험판) — 서버. 숫자·자리는 public/cr-map.js, 공용 틀은 town-game.js, 화면과 주고받는 말은 docs/cr-protocol.md
+// PART 12 경찰과 도둑 (3D 선부동을 걸어 다님) — 서버. 숫자·자리는 public/cr-map.js, 공용 틀은 town-game.js, 화면과 주고받는 말은 docs/cr-protocol.md
 // 한 판: 도둑이 먼저 흩어짐(10초, 경찰은 파출소에서 기다림) → 도둑은 보석을 집어 아지트로 나르고, 경찰은 닿으면 잡아 시계탑 감옥에 넣음.
 // 남은 도둑이 감옥 울타리에서 버티면 문이 열려 친구가 풀림. 보석 목표를 채우면 도둑 승, 모두 갇히거나 시간이 다 되면 경찰 승. 판 점수를 더해 순위.
 const makeGame = require('./minigame');
@@ -197,7 +197,7 @@ module.exports = function createCR(ctx) {
   const flag = (g, now) => (p) => (p.away ? 64 : 1) | (p.st === 'c' ? 8 : 0) | (p.st === 't' || (p.st === 'c' && now < p.stun) ? 16 : 0) | (p.st === 'h' && (p.on >= 0 || (g.by && g.by.includes(p))) ? 128 : 0) | (p.jw >= 0 ? 256 : 0) | (p.st === 'j' ? 512 : 0) | (g.fog.length && misty(g, p, now) ? 1024 : 0) | (p.st === 'h' && now < p.safe ? 2048 : 0) | (p.slow ? 4096 : 0);
 
   const game = makeGame(ctx, {
-    kind: 'cr', name: '경찰과 도둑 (맛보기)', readyMs: 3600,
+    kind: 'cr', name: '경찰과 도둑', readyMs: 3600,
     cfg(c) { const t = +c.time, n = +c.rounds; return { time: [150, 180, 210].includes(t) ? t : 180, rounds: [1, 2, 3].includes(n) ? n : 3, size: C.SIZES.includes(c.size) ? c.size : 'auto', tut: B.tut.cfg(c.tut) }; },
     label: (res) => `${res.rounds}판`,
     initPlayer(r, p, late) {

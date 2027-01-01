@@ -1,6 +1,6 @@
 # 좀비 동네 `/zt` · `/ztp`
 
-시험판(`games.js` 의 `beta: true`)이라 홈 타일에는 없고 머리 줄 「맛보기」에서 고른다. 두 게임(좀비 동네·경찰과 도둑)이 같이 쓰는 지도·서버 틀·화면 틀·튜토리얼은 `docs/town-games.md`, 방·입장·대기실 같은 바탕은 `docs/minigame-protocol.md`. 여기는 좀비 동네만의 것.
+PART 11. 홈 타일에서 고른다(`games.js` 의 `fresh: true` = 「새 게임」 표시). 두 게임(좀비 동네·경찰과 도둑)이 같이 쓰는 지도·서버 틀·화면 틀·튜토리얼은 `docs/town-games.md`, 방·입장·대기실 같은 바탕은 `docs/minigame-protocol.md`. 여기는 좀비 동네만의 것.
 
 파일: 서버 `zt.js`(움직임·구르기·위치 소식은 `town-game.js`) · 숫자와 자리 `public/zt-map.js`(ZT, 서버·폰·빔이 같이 씀. 숫자는 모두 `ZT.V` 한곳) · 화면 `public/zt-play.*`(폰), `public/zt-host.*`(빔)(조작·카메라·지도는 공용 틀 `town-play.js`·`town-host.js`) · 테스트 `tests/22-zt.test.js`(규칙은 빨리감기 `sim()` 으로) · 균형 재기 `tools/sian/zombie/balance-town.js`
 

@@ -18,7 +18,7 @@ let told = 0;
 function card() { const t = now(); if (t - told < 6000) return; told = t; K.cool(0); PK.buzz([60, 60, 60]); setTimeout(() => { if (K.me.st === 'h' && P().sub === 'hide') K.card(hidden ? { role: 'hidden', title: '쉿! 숨은 좀비', sub: '아무도 몰라요. 사람 옆에 붙어 있어요' } : { role: 'human', title: '너는 사람!', sub: '누가 좀비인지 몰라요. 조심!' }); }, 700); }
 
 const K = townPlay({
-  kind: 'zt', no: 12, title: '좀비 동네 (맛보기)', emoji: '🚌', goText: '흩어져라!', map: ZT, dust: '#9dff5a',
+  kind: 'zt', no: 11, title: '좀비 동네', emoji: '🚌', goText: '흩어져라!', map: ZT, dust: '#9dff5a',
   endBig: (e) => `${e.score}점`, endLine: (e) => [e.escs && `탈출 ${e.escs}번`, e.bites && `잡기 ${e.bites}명`, e.lamps && `스위치 ${e.lamps}개`, e.cures && `구조 ${e.cures}명`, e.nears && `아슬아슬 ${e.nears}번`], endFirst: '동네의 주인공!',
   lobby: () => '<h3>🚌 막차를 타라!</h3><ol><li>처음 10초는 <b class="hy">누가 좀비인지</b> 그 사람 폰에만 보여요</li><li>사람: <b class="hy">스위치 앞에 가만히</b> 서서 불을 켜면 막차가 와요</li><li>좀비에게 닿으면 <b class="hr">나도 좀비</b>! 환한 곳에서는 좀비가 느려요</li><li><b class="hg">해독제</b>를 주우면 좀비 친구를 되돌려요</li></ol>',
   won(p) { const s = p.sum || {}, me = K.my(), out = [...(s.esc || []), ...(s.stay || [])]; return out.length ? out.includes(me) : K.me.st === 'z'; },   // 사람: 탈출하거나 버틴 사람 · 좀비: 아무도 못 빠져나가면 이김

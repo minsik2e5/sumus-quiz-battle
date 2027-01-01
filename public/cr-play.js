@@ -10,7 +10,7 @@ const cop = () => my.st === 'c', carry = () => my.jw >= 0, live = () => P().phas
 const later = (n, ms = 1500) => setTimeout(() => K.hint(n), ms), sfx = (n, f, ...a) => { if (!K.snd(n, ...a)) f(); };
 
 const K = townPlay({
-  kind: 'cr', no: 13, title: '경찰과 도둑 (맛보기)', emoji: '🚓', goText: '흩어져라!', map: CR, dust: '#8fc4ff',
+  kind: 'cr', no: 12, title: '경찰과 도둑', emoji: '🚓', goText: '흩어져라!', map: CR, dust: '#8fc4ff',
   endBig: (e) => `${e.score}점`, endLine: (e) => [e.jewels && `보석 ${e.jewels}개`, e.saves && `구출 ${e.saves}명`, e.catches && `잡기 ${e.catches}명`], endFirst: '선부동의 주인공!',
   lobby: () => '<h3>🚓 경찰과 도둑</h3><ol><li>도둑: 보석 곁에 <b class="hy">가만히</b> 서서 집고 <b class="hr">아지트</b>로!</li><li>경찰: 도둑에게 <b class="hb">닿으면</b> 시계탑 감옥으로!</li><li>감옥 문 앞에서 버티면 <b class="hy">친구를 구해요</b></li></ol>',
   ghost: '#b48cff', won(p) { const s = p.sum || {}; return (s.win === 'c') === (s.cops || []).includes(K.my()); },
